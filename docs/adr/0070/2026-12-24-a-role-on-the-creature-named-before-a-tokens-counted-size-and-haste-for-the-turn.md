@@ -20,9 +20,13 @@ to 10.83, Emil .84 to 1.31, Lasting Fayth (Zanarkand's back) 2.12 to 5.04, Fract
 
 - **One more at each use** (quick pass R2T.S1): a line that leaves behind what it counts makes its n-th token by the uses so far:
   Alien Invasion 13.5 to 19.6, Iroh, Tea Master 11.2 to 18.5 (HIGH where a gift comes back). One of two piles another player splits
-  is half the cards: Intrude on the Mind 5.49 to 7.33.
+  is the rest of what you keep, three of five:
+  Intrude on the Mind 5.49 to 9.17.
 - **On the card itself** the same counts reach two more: the creature cards buried and those of the cards its own line mills first
   (Ooze Patrol 0 to 4.33), and "each creature that left the battlefield" as those that died, LOW (Kutzil's Flanker 0 to .39).
+  Outside limited's pool: Moldgraf Millipede 3.04 to 4.65, Grave Strength 1.78 to 3.12, Ceti Eel 0 to 4.33. "A creature left the
+  battlefield" being read as one that died also moves a card of none of the three effects: Tale of Momo's own discount falls from
+  1.07 to .20 mana (LOW: a creature of yours dies on .05 to .16 of turns).
 - **A count no file holds keeps its word**: Slime Against Humanity's own copies in the graveyard and exile, the X of a loyalty
   ability (Kasmina, Enigma Sage), the damage dealt (Primo, the Unbounded), the counters on the card (Lattice Library).
 - A printed number of counters is the boost number's, as before (Additive Evolution).
@@ -37,12 +41,16 @@ the count reads, times how often a creature of its size attacks on its first abl
 in the opponent's LIFE points, never added to win chance. It now takes a spell's tokens too, the tokens of a line that names every
 creature of yours or every one of a type they have, and a trigger's that any turn can set off, on the share of its events that fall on
 your own turn. Rally at the Hornburg .57 life, Midnight Mayhem .81, Artistic Process 1.20 (one of three options, whole), Song of
-Totentanz 1.33, Salt Road Skirmish .54, Baral and Kari Zev .32, Krenko, Baron of Tin Street .10. LOW: another keyword of that one
+Totentanz 1.33, Baral and Kari Zev .32, Krenko, Baron of Tin Street .10. LOW: another keyword of that one
 attack, and the creatures beside the tokens, are not read.
+
+A token that lives one turn has no haste figure: its body already reads its one attack and no block, so the haste would count
+that attack twice (Salt Road Skirmish, Harried Dronesmith, Old Hob, Alleycat Blues, Molten Duplication, Devastating Onslaught;
+their bodies are unchanged). A token that stays keeps both figures.
 
 Expedite (.35 life) gives it to a creature of the turn it is cast: a card drawn beside it no longer hides that.
 
-Three figures that were there are now heard by the card's row (Molten Duplication, Devastating Onslaught, Pull). Two keywords handed
+A figure that was there is now heard by the card's row (Pull). Two keywords handed
 out were inside another number: the flying and lifelink a token gets for good are in its body (Dragonbroods' Relic), and the defender
 of a creature an Aura locks is the attack the lock takes (Stasis Field).
 

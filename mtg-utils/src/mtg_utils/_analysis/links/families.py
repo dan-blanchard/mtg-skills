@@ -1108,6 +1108,8 @@ def _boost_why(card: dict, link: BoostLink, board: Board) -> str:
     if ab.ability_link(link, card):
         return ab.link_ability_boost(link, card, board).word
     if tr.one_turn(link):
+        if bi.link_boosted(link, card, board).word == bi.HASTE_BY_ITS_BODY:
+            return bi.HASTE_BY_ITS_BODY
         return tr.link_trick(link, card, board).word
     return bi.link_boosted(link, card, board).word
 
@@ -2400,6 +2402,21 @@ def _boost_folds(link: bo.BoostLink) -> tuple[str, ...]:
     return ("PreventDamage",) if tr.keeps_it_whole(link) else ()
 
 
+def _shows(link: object) -> list[str]:
+    """What a boost's or a lock's row shows of its link for the meter's carriers
+    (``answers.SHOWS``)."""
+    if isinstance(link, bo.BoostLink):
+        out = [
+            (answers.LOWERS_A_CREATURE, bi.lowers(link) or link.lowered_count),
+            (answers.SAVES_ONLY, not bi.folded_keywords(link) - bo.PROTECTIVE_KEYWORDS),
+            (answers.SIZES, link.sets_base),
+        ]
+        return [name for name, so in out if so]
+    if isinstance(link, lk.LockLink) and link.left_size is not None:
+        return [answers.SIZES]
+    return []
+
+
 FAMILIES: tuple[Family, ...] = (
     Family(
         "leave",
@@ -3577,6 +3594,7 @@ def link_rows(
                         row["input"], row["once"] = QUICK, at_once.OWN_MADE
                     elif value and at_once.narrower(link):
                         row["input"], row["once"] = QUICK, at_once.NARROWER_KIND
+            row.update(dict.fromkeys(_shows(link), True))
             if getattr(link, "alongside", False):
                 row["alongside"] = True
             if _second_effect(link, card):

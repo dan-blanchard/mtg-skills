@@ -471,8 +471,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   card put into a hand (0.45%) and a later cast (0.22%) for the draws; a made token's own ability and its counters
   (0.56%) for the bodies. TWO EFFECTS OF ONE KIND in a line are told apart by nothing yet, but for the card's own
   return beside other cards' (`answers.BESIDE_ITS_OWN`): of 168 units of limited where one figure answers for two, 37
-  were judged wrong, of which 22 say now what is unread and 15 still count as read (0.08% of play: Skulduggery's +1/+1 beside its -1/-1, Swiftfoot Boots' haste beside its hexproof, the
-  Swords' protection; all in `impact/mend-counts-e/twice.tsv`, judged), so each figure should say WHICH effect it
+  were judged wrong, of which 28 say now what is unread and 9 do not; 6 of the 9 are on cards that count as read (.03% of
+  play; all in `impact/mend-counts-e/twice.tsv`, judged), so each figure should say WHICH effect it
   reads; a made token's own static is not typed (Synapse Necromage).
   A MADE TOKEN'S OWN STATIC is a miss (Synapse Necromage reads as READ, its Fungus tokens' "can't block" unread):
   `answers.typed` takes a line's effects, statics and handed-out bodies, never the `static_abilities` of a `Token`
@@ -8776,8 +8776,9 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - End Hostilities counts every opposing artifact and enchantment, attached to a creature or not (no count of the attached ones): reads high.
 - "Draw a card for each permanent destroyed this way" (Death Begets Life) is one card a cast; its own figures say about 2.56. Nothing reads a count of what the same instruction destroyed, for creatures or any other kind.
 - `labels._ONE_KILL_ROUTES` holds "defense", so the `removal` key takes damage to a battle for a kill. The tuner reads that key: a slice of its own, scored.
-- Unyielding Gatekeeper's leave link carries the option of its casting (`|cast`) where its unit's option is `|target`, so `test_every_link_of_an_option_carries_it` would fail with the card in the snapshot (seen on d99f271dd too).
+- Unyielding Gatekeeper's leave links carry the option `|target` where its unit's option is `|cast`, so `test_every_link_of_an_option_carries_it` would fail with the card in the snapshot (seen on d99f271dd too).
 - Basking Broodscale's adapt mana reads .553 where .262 is right.
+- Zimone, All-Questioning makes Primo only on a prime number of lands, and `token_counts.size_levels` reads the plain spread of lands, so 4/4 and 6/6 stand in it: 9.53 where 9.07 is expected on limited.
 - `waits.card_wait_links` keeps one arm of "a noncreature spell or a Dragon spell" (Runescale Stormbrood, Firespitter Whelp, Harnesser of Storms): read by the paused plan value alone.
 
 ### For our own parser

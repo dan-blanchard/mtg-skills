@@ -171,8 +171,9 @@ OWN_USES = "n:own_uses"
 #: The same where each use puts its counter there AFTER it counts them: the uses before
 #: this one.
 EARLIER_USES = "n:earlier_uses"
-#: One of the two piles a player's cards were split into, another player choosing which
-#: goes where: this and the cards split.
+#: The pile given up of the two a player's cards were split into, another player
+#: choosing which goes where: this and the cards split. It is what the pile kept
+#: leaves (:func:`pile_kept`).
 HALF_OF = "n:half_of:"
 #: The creature cards in your graveyard once the same line has milled cards: this, the
 #: cards milled, a colon and the types of card it counts (the milled ones of each type,
@@ -190,6 +191,12 @@ TOKEN_KINDS: tuple[str, ...] = tuple(
     f"{PERMANENT}Subtype:{kind}"
     for kind in ("Clue", "Food", "Lander", "Map", "Treasure")
 )
+
+
+def pile_kept(seen: int) -> int:
+    """The cards of the pile you keep of ``seen`` cards split in two: the smaller
+    half, never none (CR 700.3d: a pile can hold none, so stated LOW)."""
+    return max(1, seen // 2)
 
 
 @functools.cache
@@ -811,7 +818,8 @@ def levels(key: str, board: Board, turn: int, *, out: bool, itself: bool) -> Spr
     if key == POWER:
         return _around(board.mean_power())
     if key.startswith(HALF_OF):
-        return _around(int(key.removeprefix(HALF_OF)) / TWO)
+        split = int(key.removeprefix(HALF_OF))
+        return _around(split - pile_kept(split))
     if key.startswith(VALUE):
         return _around(_mean_value(key.removeprefix(VALUE), board, turn))
     if (one := _there_or_not(key, board, turn)) is not None:

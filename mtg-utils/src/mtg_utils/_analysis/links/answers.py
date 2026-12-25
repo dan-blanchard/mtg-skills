@@ -120,10 +120,16 @@ NOUGHT = "0"
 
 #: WHO CARRIES WHOM: the whole list, one row a sentence. A row is (carrier family,
 #: its verbs, the arriving body's quick-pass rows, carried family, the carried words,
-#: why); empty verbs, rows or words mean any. A word is (module, constant). Nothing
-#: outside this list carries: the effect stays open. It may only shrink
-#: (``test_links_word_carriers.py`` pins it).
+#: what the carrier's link shows, what the carried link shows, why); empty verbs,
+#: rows, words or shows mean any. What a link row shows: :data:`SHOWS`. A word is
+#: (module, constant). Nothing outside this list carries: the effect stays open. It
+#: may only shrink (``test_links_word_carriers.py`` pins it).
 _REMOVES = ("Pump", "PumpAll", "AddToughness")
+#: What a link row shows of its link, beside its word (``families.link_rows``): it
+#: lowers a creature, it gives no keyword but a save, it says a size.
+LOWERS_A_CREATURE, SAVES_ONLY, SIZES = "lowers", "saves_only", "sizes"
+SHOWS = (LOWERS_A_CREATURE, SAVES_ONLY, SIZES)
+_MANA = "Mana"
 _HASTE = ("boosts", "HASTE_WORD")
 _LAND_PUT = ("arrivals_impact", "LAND_PUT")
 CARRIES = (
@@ -133,6 +139,8 @@ CARRIES = (
         (),
         "boost",
         (),
+        (),
+        (LOWERS_A_CREATURE,),
         "a shrink: the removal number reads what it takes off the battlefield",
     ),
     (
@@ -141,6 +149,8 @@ CARRIES = (
         (),
         "boost",
         (_HASTE,),
+        (),
+        (),
         "a theft: the haste it gives is the taken creature's attack",
     ),
     (
@@ -149,6 +159,8 @@ CARRIES = (
         (),
         "boost",
         (("boosts", "PROTECTION_WORD"), ("trick_impact", "PROTECTIVE_RIDER")),
+        (),
+        (SAVES_ONLY,),
         "a hexproof or the like beside a pump: the protection number reads it",
     ),
     (
@@ -157,6 +169,8 @@ CARRIES = (
         ("UNEARTH", "ONE_TURN_PUT"),
         "boost",
         (_HASTE,),
+        (),
+        (),
         "a creature put for one turn: its rent is the turn it is there with haste",
     ),
     (
@@ -165,6 +179,8 @@ CARRIES = (
         ("AVERAGE",),
         "boost",
         (("boosts", "KEYWORD_WORD"),),
+        (),
+        (),
         "a put that sets a size and a keyword: the arriving body is read",
     ),
     (
@@ -173,6 +189,8 @@ CARRIES = (
         ("GRANTED",),
         "boost",
         (("trick_impact", "MODAL"),),
+        (),
+        (),
         "a mode that returns a creature at a new size: the returned body is read",
     ),
     (
@@ -181,6 +199,8 @@ CARRIES = (
         (),
         "enters",
         (("arrivals_impact", "NO_VIEW"), ("arrivals_impact", "WATCHED")),
+        (),
+        (),
         "an earthbent land that comes back: a step of the earthbend, its body counted",
     ),
     (
@@ -189,6 +209,8 @@ CARRIES = (
         (),
         "enters",
         (("arrivals_impact", "BACK_AS_IT_WAS"),),
+        (),
+        (),
         "a blink: the card that comes back is no new card",
     ),
     (
@@ -197,6 +219,8 @@ CARRIES = (
         (),
         "leave",
         (("ability_classes", "YOURS_GIVEN_UP"),),
+        (),
+        (),
         "your own permanent returned to hand: the draw number counts the card back",
     ),
     (
@@ -205,6 +229,8 @@ CARRIES = (
         (),
         "enters",
         (_LAND_PUT, ("arrivals_impact", "UNTYPED_PUT")),
+        (),
+        (),
         "a card a search or a look finds: the draw number counts the card found",
     ),
     (
@@ -213,6 +239,8 @@ CARRIES = (
         (),
         "enters",
         (_LAND_PUT,),
+        (),
+        (),
         "a land put onto the battlefield: the mana number reads it",
     ),
     (
@@ -221,7 +249,19 @@ CARRIES = (
         (),
         "boost",
         (("boost_impact", "NOTHING_HELD"),),
+        (),
+        (),
         "an Equipment put on the token it makes: the body counts the token",
+    ),
+    (
+        "locks",
+        (),
+        (),
+        "boost",
+        (("boosts", "SHRINK_WORD"),),
+        (SIZES,),
+        (SIZES,),
+        "a lock carries the size it sets: the body it locks is read",
     ),
 )
 
@@ -491,8 +531,10 @@ def _carriers() -> tuple[tuple[Any, ...], ...]:
             tuple(bodies.quick_row(getattr(bodies, one)) for one in rows),
             carried,
             frozenset(read(*word) for word in words),
+            theirs,
+            shows,
         )
-        for family, verbs, rows, carried, words, _why in CARRIES
+        for family, verbs, rows, carried, words, theirs, shows, _why in CARRIES
     )
 
 
@@ -508,8 +550,17 @@ def _carries(other: Mapping[str, Any], link: Mapping[str, Any]) -> bool:
             or any(f" {row} " in f" {other.get('inputs', '')} " for row in rows)
         )
         and (not words or link.get("why") in words)
-        for family, verbs, rows, carried, words in _carriers()
+        and all(other.get(one) for one in theirs)
+        and all(link.get(one) for one in shows)
+        for family, verbs, rows, carried, words, theirs, shows in _carriers()
     )
+
+
+def _their_mana(name: str, names: Collection[str], link: Mapping[str, Any]) -> bool:
+    """Whether ``link`` is the mana the line makes beside the effect ``name``: the
+    table lets its figure stand for a card you may cast later, not its word, which the
+    mana answers for itself (a token's own ability: Glimpse the Impossible)."""
+    return link["verb"] == _MANA != name and link["family"] == "mana" and _MANA in names
 
 
 def _left_open(
@@ -528,6 +579,7 @@ def _left_open(
         str(link["why"])
         for link in links
         if link["state"] != "sized"
+        and not _their_mana(name, names, link)
         and link.get("why") not in ("", None, NOUGHT)
         and link.get("role") != "cost"
         and not _says(link, standing)

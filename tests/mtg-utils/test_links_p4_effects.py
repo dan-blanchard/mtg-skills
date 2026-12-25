@@ -141,6 +141,11 @@ def test_a_copied_card_is_a_card_once():
 
 def test_a_size_set_that_only_a_word_answers_is_open():
     """Water Wings: the protection number reads the hexproof, the size it sets has the
-    boost family's word and no figure (a word is no answer, G745)."""
+    boost family's word and no figure (a word is no answer, G745), and the flying
+    beside the hexproof is no save for it to hold."""
     silent = {name for a in _classes("Water Wings").values() for name in a.silent}
-    assert silent == {"GenericEffect/SetPower", "GenericEffect/SetToughness"}
+    assert silent == {
+        "GenericEffect/AddKeyword",
+        "GenericEffect/SetPower",
+        "GenericEffect/SetToughness",
+    }

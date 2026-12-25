@@ -145,8 +145,7 @@ def test_an_attach_beside_an_unread_boost_is_not_carried(name):
 
 # invariant: an attach onto a player is no moved Equipment
 def test_an_attach_to_a_player_moves_no_equipment():
-    got = _line("Curse of Leeches // Leeching Lurker", 0)
-    assert got.cls in (ac.E, ac.Z)
+    assert "moves-equipment" not in _keys("Curse of Leeches // Leeching Lurker")
 
 
 # invariant: a spell's grant is no permanent's protected stay

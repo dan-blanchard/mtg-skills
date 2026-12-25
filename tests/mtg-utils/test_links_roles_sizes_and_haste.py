@@ -106,7 +106,7 @@ BODIES = "creature tokens' bodies"
         # a 1/1 and one more counter at each use: the uses before it, and this one too
         ("Alien Invasion", 19.58, 0.03),
         ("Iroh, Tea Master", 18.65, 0.03),
-        ("Intrude on the Mind", 7.29, 0.03),  # one of two piles of five cards
+        ("Intrude on the Mind", 9.17, 0.03),  # three of five to the graveyard: a 3/3
         # the back of a land: a 1/1 and a counter for each land
         ("Zanarkand, Ancient Metropolis // Lasting Fayth", 5.01, 0.03),
     ],
@@ -203,13 +203,13 @@ ATTACKS = "theirs, attacks of your creatures it gives haste"
 OWN_ATTACK = "theirs, its own haste's arrival attack"
 
 
+# invariant: tokens that stay keep the figure they had
 @pytest.mark.parametrize(
     ("name", "hand"),
     [
         ("Rally at the Hornburg", 0.571),  # every Human: its two Soldiers
         ("Midnight Mayhem", 0.808),  # three Gremlins; menace and lifelink unread
         ("Artistic Process", 1.200),  # a 3/3 flier, one of three options
-        ("Salt Road Skirmish", 0.538),  # two Warriors of that turn alone
         ("Song of Totentanz", 1.328),  # as many Rats as the X paid
         # half of the artifacts lost go on a turn of yours, three in four spells
         ("Krenko, Baron of Tin Street", 0.103),
@@ -226,19 +226,34 @@ def test_haste_beside_a_card_drawn_waits_for_a_creature_of_that_turn():
     assert not _not_read("Expedite")
 
 
-# invariant: the tokens of an ability were read, and so were a copy's and a card's
-# put there for the turn
+# invariant: the tokens of an ability were read, and so was a card put there for the
+# turn
 @pytest.mark.parametrize(
     ("name", "part", "before"),
     [
         ("Mardu Monument", ATTACKS, 0.733),
-        ("Molten Duplication", OWN_ATTACK, 0.588),
-        ("Devastating Onslaught", OWN_ATTACK, 0.572),
         ("Push // Pull", OWN_ATTACK, 0.418),
     ],
 )
 def test_the_haste_read_before_stays(name, part, before):
     assert _near(_figure(name, "boosts", part), before)
+
+
+@pytest.mark.parametrize(
+    ("name", "body"),
+    [
+        ("Salt Road Skirmish", 2.087),  # two Warriors of that turn alone
+        ("Harried Dronesmith", 3.31),
+        ("Old Hob, Alleycat Blues", 2.29),
+        ("Molten Duplication", 1.53),  # a copy, TK.2
+        ("Devastating Onslaught", 3.44),
+    ],
+)
+def test_a_token_of_one_turn_attacks_once_by_its_body(name, body):
+    assert _figure(name, "boosts", ATTACKS) == 0
+    assert _figure(name, "boosts", OWN_ATTACK) == 0
+    assert _near(_figure(name, "creature tokens' bodies", "yours"), body)
+    assert not _not_read(name)
 
 
 @pytest.mark.parametrize(

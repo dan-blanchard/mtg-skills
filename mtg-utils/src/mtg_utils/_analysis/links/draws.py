@@ -5226,7 +5226,9 @@ def _own_count(unit: AbilityUnit, link: DrawLink) -> DrawLink:
             for n in after
         )
     if piled and seen and link.route == "to_hand":
-        half = max(1, seen // 2)
+        from mtg_utils._analysis.links.how_many import pile_kept
+
+        half = pile_kept(seen)
         looked = None if link.looked is None else half
         return replace(link, amount=half, amount_kind="fixed", looked=looked)
     if link.verb == "Draw" and link.counts == "Offset" and link.discard_when:

@@ -62,6 +62,51 @@ def test_a_figure_that_holds_something_else_carries_nothing(card, silent):
     assert silent in _words(card)
 
 
+@pytest.mark.parametrize(
+    ("card", "silent"),
+    [
+        # a raise beside the removal's shrink
+        (test_card("Skulduggery"), "Pump"),
+        # a keyword beside the protection number's that is no save
+        (test_card("Lotusguard Disciple"), "GenericEffect/AddKeyword"),
+        # its Spawns' mana, and not the card it lets you play
+        (test_card("Glimpse the Impossible"), "Mana"),
+    ],
+    ids=lambda v: v.get("name") if isinstance(v, dict) else "",
+)
+def test_a_carried_row_leaves_what_it_does_not_hold(card, silent):
+    assert set(_words(card)) == {silent}
+
+
+@pytest.mark.parametrize(
+    "card",
+    [
+        # a shrink alone, of a printed or a counted size, and a hexproof alone:
+        # carried as before
+        test_card("Disfigure"),
+        test_card("Cloud of Darkness"),
+        test_card("Snakeskin Veil"),
+    ],
+    ids=lambda v: v["name"],
+)
+def test_a_row_still_carries_its_own_sentence(card):  # invariant: read before
+    assert _words(card) == {}
+
+
+@pytest.mark.parametrize(
+    "card",
+    [
+        # the lock carries the size it sets
+        test_card("Stasis Field"),
+        # a Curse put on a player: its attach boosts nobody, its drain is read
+        test_card("Accursed Witch // Infectious Curse"),
+    ],
+    ids=lambda v: v["name"],
+)
+def test_a_line_with_nothing_unread_is_read(card):
+    assert _words(card) == {}
+
+
 def test_sizzling_soloist_events_word_is_no_answer():
     assert _words(test_card("Sizzling Soloist"))
 
@@ -133,11 +178,14 @@ CARRIERS = {
     ("draw", "enters"),
     ("mana", "enters"),
     ("body", "boost"),
+    ("locks", "boost"),
 }
 
 
 def test_the_carriers_only_shrink():
     assert {(row[0], row[3]) for row in answers.CARRIES} <= CARRIERS
-    assert len(answers.CARRIES) <= 12
+    assert len(answers.CARRIES) <= 13
     assert all(row[-1] for row in answers.CARRIES)
+    shown = {one for row in answers.CARRIES for one in (*row[5], *row[6])}
+    assert shown <= set(answers.SHOWS)
     assert arrivals_impact.LAND_PUT  # the words are read from their own modules

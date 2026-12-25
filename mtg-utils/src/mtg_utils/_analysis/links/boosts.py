@@ -143,10 +143,13 @@ from mtg_utils._card_ir.crosswalk.reads import (
     list_field,
     memo_on,
     mod_keyword_name,
+    names_a_targeted_player,
     names_attached_object,
+    negative_pt_field,
     node_duration,
     normalised_keyword_name,
     permanents_given_up,
+    pt_mod_signs,
     settap_state,
     static_mode_tag,
     tag_of,
@@ -379,6 +382,9 @@ class BoostLink:
     #: for "-X/-X" (Toxic Deluge), ``(1, 0)`` for "+X/+0"; ``0`` where that stat is
     #: no X. A shrink by X is a shrink.
     x_signs: tuple[int, int] = (0, 0)
+    #: A counted change that lowers ("-1/-1 for each Desert"): phase's negative
+    #: factor, which neither ``power`` nor ``toughness`` holds.
+    lowered_count: bool = False
     #: How many counters, where :attr:`amount` is ``fixed``; else ``None``.
     count: int | None = None
     #: Where :attr:`amount` is ``counted``: what it counts where a board carries
@@ -445,6 +451,8 @@ class BoostLink:
     #: boosts are copied onto this link from the card's own statics) or
     #: ``another`` (another Aura or Equipment, whose boosts are not this card's).
     moves: str = ""
+    #: An ``Attach`` onto a player ("attached to target opponent": a Curse, CR 303.4).
+    onto_player: bool = False
     #: A static's condition, or a wrapper's ("as long as", an intervening if).
     conditional: bool = False
     #: That condition's signature (``terms.condition_leaf``: ``Not(SourceIsTapped)``),
@@ -1546,6 +1554,7 @@ def _static_links(
                         counts=counts,
                         count_per=count_per,
                         x_signs=x_signs,
+                        lowered_count=-1 in pt_mod_signs(sdef),
                         keywords=keywords,
                         held=held,
                         conditional=conditional,
@@ -1746,6 +1755,7 @@ def _granted_link(
         toughness=toughness,
         amount=how,
         x_signs=x_signs,
+        lowered_count=_counts_down(n),
         held=UNREAD if not duration else _held(duration),
         duration=duration,
         granted=True,
@@ -1758,6 +1768,11 @@ def _granted_link(
 
 def _granted_delivery(mod: object) -> str:
     return "granted:trigger" if "Trigger" in (tag_of(mod) or "") else "granted:ability"
+
+
+def _counts_down(node: TypedMirrorNode) -> bool:
+    """Whether a pump's counted power or toughness is a negative one."""
+    return any(negative_pt_field(node, field) for field in ("power", "toughness"))
 
 
 def _pump_pt(
@@ -2154,6 +2169,7 @@ def _pump_link(
             counts=counts,
             count_per=count_per,
             x_signs=x_signs,
+            lowered_count=_counts_down(node),
             held=_pump_held(unit, c, duration, base.delivery),
             duration=duration,
             conditional=_conditional(unit, node),
@@ -2297,6 +2313,7 @@ def _generic_links(
                 counts=counts,
                 count_per=count_per,
                 x_signs=x_signs,
+                lowered_count=-1 in pt_mod_signs(st),
                 keywords=keywords,
                 held=held,
                 duration=duration,
@@ -2342,6 +2359,7 @@ def _attach_link(
             verb="Attach",
             held=ATTACHED,
             moves="itself" if itself else "another",
+            onto_player=names_a_targeted_player(target),
             first_bearer=_made_bearer(unit, node, target) if itself else None,
             bearer_chance=_die_share(unit, node) if itself else 1.0,
             bearer_paid=itself and _made_for_a_cost(unit, node, target),

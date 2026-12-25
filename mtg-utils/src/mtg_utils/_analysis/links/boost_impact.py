@@ -513,6 +513,9 @@ TRIGGER_KEYWORD_HELD = (
 MOVES_ITSELF = "an Aura moved to another creature by its own ability: learned"
 #: an attach of the card onto a player (an Aura that enchants one): no creature's boost
 PLAYER_BEARER = "attaches to a player: no creature's boost"
+#: A token that lives one turn is read by its body as its one attack and no block
+#: (:func:`token_stay`): haste given it is that attack, not a second one.
+HASTE_BY_ITS_BODY = "haste on a token of one turn: its body reads the one attack"
 TRIGGER_KEYWORDS = frozenset(
     {"exalted", "battle cry", "battlecry", "evolve", "prowess", "fabricate"}
 )
@@ -592,6 +595,7 @@ WORDS: tuple[str, ...] = (
     TRIGGER_KEYWORD_HELD,
     MOVES_ITSELF,
     PLAYER_BEARER,
+    HASTE_BY_ITS_BODY,
     MOVES_ANOTHER,
     ITS_TOKENS_ATTACH,
     OWN_BEARER,
@@ -1359,7 +1363,7 @@ def _itself_word(link: BoostLink, card: dict) -> str:
         link.amount not in ("fixed", "")
         or link.power is None
         or link.toughness is None
-        or _lowers(link)
+        or lowers(link)
         or link.token_unread
         or link.side != "yours"
         or not _own_sizable(link)
@@ -1386,7 +1390,7 @@ def _keyword_counter_word(link: BoostLink, card: dict) -> str:
     column or the flying kind, on the card's own creature body (placed once) or
     on a creature of yours; a protective one is the protection slice's."""
     kws = folded_keywords(link)
-    if not kws or _lowers(link):
+    if not kws or lowers(link):
         return KEYWORD_COUNTER
     if kws <= PROTECTIVE_KEYWORDS:
         return PROTECTION_WORD
@@ -2123,16 +2127,21 @@ def made_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part | N
 
     made = [lk for lk in card_token_body_links(card) if lk.unit == link.unit]
     yours = _on_your_turn(link, board)
+    kws = folded_keywords(link)
     if (
-        bp.HASTE not in folded_keywords(link)
+        bp.HASTE not in kws
         or link.held != TURN
         or link.power
         or link.toughness
-        or yours is None
         or len(made) != 1
-        or made[0].source != PRINTED
         or not _names_the_made(link, made[0].kinds)
     ):
+        return None
+    if made[0].one_turn:
+        # its body already attacks that once, of a printed token or a copy
+        word = HASTE_BY_ITS_BODY if kws == {bp.HASTE} else ONE_TURN_WORD
+        return Part(kind, link.unit, link.ability, word=word)
+    if yours is None or made[0].source != PRINTED:
         return None
     first = bp.haste_arrival_input()["first"]["by_kind"]
 
@@ -3168,7 +3177,7 @@ def _anthem_word(link: BoostLink) -> str:
     return _static_word(link)
 
 
-def _lowers(link: BoostLink) -> bool:
+def lowers(link: BoostLink) -> bool:
     return (link.power or 0) < 0 or (link.toughness or 0) < 0 or min(link.x_signs) < 0
 
 
@@ -3176,7 +3185,7 @@ def _static_word(link: BoostLink) -> str:
     """Why a static of yours (on a group, or on the creature it is attached to)
     reads 0 for what it changes, ``""`` where the number sizes it."""
     kws = folded_keywords(link)
-    if _lowers(link):
+    if lowers(link):
         return LOWERS
     if link.amount == "x":
         return X_WORD
@@ -3352,7 +3361,7 @@ def bearer_word(link: BoostLink, card: dict, *, first: bool = False) -> str:
     (then read as a plain Equipment), is read (batch B4, the boosts' alone)."""
     if link.token_unread:
         return link_word(link)
-    if link.verb == _ATTACH_VERB and _enchants_a_player(card):
+    if link.verb == _ATTACH_VERB and (link.onto_player or _enchants_a_player(card)):
         return PLAYER_BEARER
     if link.verb == _ATTACH_VERB and link.moves != _ITSELF:
         its_own = any(one.token_attached for one in card_boost_links(card))
@@ -3388,7 +3397,7 @@ def _attached_word(link: BoostLink, card: dict) -> str:
         return NO_CELL
     if link.bearer_is and (word := _narrow_cells(_asked_of_bearer(link))[1]):
         return word
-    if _lowers(link) or _DEFENDER in folded_keywords(link):
+    if lowers(link) or _DEFENDER in folded_keywords(link):
         return LOWERS if link.side == "yours" else SHRINK_WORD
     return _static_word(link)
 

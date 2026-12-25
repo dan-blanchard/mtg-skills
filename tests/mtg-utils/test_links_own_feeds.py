@@ -239,7 +239,8 @@ def test_nobody_else_activates_this_creatures_ability():
     [
         # "one or more Dragons", a Dragon with haste: its own .315 on each of 1.65
         # turns out (.52) and on the turns it brings none the others', a Dragon among
-        # them one in forty: .52 looks x .95, a card and half a one each: .75
+        # them one in sixteen on the turns he is out (.061): .52 looks x .95, a card and
+        # half a one each: .75
         ("Zurgo and Ojutai", 0.68, 0.82),
         # "one or more Birds", a Bird: .30 turns with a hit, x .95: .29
         ("Kastral, the Windcrested", 0.26, 0.32),
@@ -278,7 +279,7 @@ def test_a_kind_that_is_no_creature_type_reads_its_counted_share():
 
 
 def test_a_double_strikers_own_hit_counts_twice():
-    """Moria Marauder, an Orc with double strike: its own .61 hits twice (CR 702.4b)
+    """Moria Marauder, a Goblin with double strike: its own .61 hits twice (CR 702.4b)
     and .13 of the .64 others': 1.30, x .475 cards a hit: .62. Once over it would be
     .33."""
     assert 0.605 < cards_gained(testkit.test_card("Moria Marauder"), LIMITED) < 0.632
