@@ -33,9 +33,10 @@ def _kinds(name: str) -> list[str]:
 
 
 def _lines(name: str) -> list[tuple[str, str, str, float]]:
+    """On the kinds' reading (a card's own count is ``test_links_own_door.py``'s)."""
     return [
         (x.kind, x.group, x.side, round(x.amount, 2))
-        for x in learned.learned_lines(test_card(name), im.BOARDS["limited"])
+        for x in learned.learned_lines(test_card(name), im.LIMITED)
     ]
 
 

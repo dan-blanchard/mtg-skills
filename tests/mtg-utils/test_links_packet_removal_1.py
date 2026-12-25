@@ -16,8 +16,12 @@ assert test_card_ir  # the snapshot keeps each card's phase records
 PLAIN_KILL, BITE = 0.722, 0.96
 
 
+# (the kinds' reading; a card's own count is ``test_links_own_door.py``'s)
+KINDS = {**BOARDS, "limited": LIMITED}
+
+
 def _parts(card: dict, family: str, board: str = "limited") -> dict[str, float]:
-    figures = fam.figures_of(fam.by_name(family), card, BOARDS[board], None)
+    figures = fam.figures_of(fam.by_name(family), card, KINDS[board], None)
     return {figure.part: figure.value for figure in figures if figure.value}
 
 

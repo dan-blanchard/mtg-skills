@@ -1,6 +1,6 @@
 """The families that read a card's own counts in limited (ADR-0070's amendment "a
-counted ability goes off as often as it did"): cards drawn, seen and lost, life, taps
-and mill. Real cards against the file (``data/own_counts.json``); each range is worked by hand from the
+counted ability goes off as often as it did"): cards drawn, seen and lost, life, taps,
+mill and the events of no number of their own. Real cards against the file (``data/own_counts.json``); each range is worked by hand from the
 card's uses a copy there and the general delivered share, .95."""
 
 from itertools import pairwise
@@ -10,6 +10,7 @@ import pytest
 from mtg_utils import testkit
 from mtg_utils._analysis import value_readout
 from mtg_utils._analysis.links import draw_impact as di
+from mtg_utils._analysis.links import effect_events_impact as ei
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import own_counts as oc
@@ -217,6 +218,65 @@ def test_a_mill_other_cards_set_off_comes_down():
     before, after = cards_milled(card, LIMITED), cards_milled(card, COUNTED)
     assert after.theirs < before.theirs
     assert after.yours < before.yours
+
+
+# ── events of no number of their own ─────────────────────────────────────────
+
+
+def _events(name, verb, board=COUNTED):
+    return dict(ei.events(testkit.test_card(name), board).parts)[verb, "yours"]
+
+
+@pytest.mark.parametrize(
+    ("name", "verb", "times"),
+    [
+        # an arrival's target: .854 a copy, a permanent of theirs to detain each time
+        ("Lyev Skyknight", "Detain", 0.854),
+        # a death's: .437
+        ("Brokers Veteran", "PutCounter/shield", 0.437),
+        # "[+1]: You may exile a nonland card with mana value 3 or less from your hand":
+        # .672 a copy, such a card there in .854 of them (nobody logged the offer)
+        ("Jace Reawakened", "CastFromZone", 0.574),
+        # five mana and its tap for a meld: nobody pays without the other half
+        ("Hanweir Battlements", "Meld", 0.075),
+    ],
+)
+def test_an_effect_happens_as_often_as_its_line_was_logged(name, verb, times):
+    assert _events(name, verb) == pytest.approx(times, abs=0.002)
+    assert _events(name, verb, LIMITED) != pytest.approx(times, abs=0.002)
+
+
+def test_an_if_you_dont_is_the_offers_other_share():
+    """Devouring Sugarmaw, "At the beginning of your upkeep, you may sacrifice an
+    artifact, enchantment, or token. If you don't, tap this creature": 1.230 upkeeps a
+    copy, .177 of them paid, so it is tapped in .823."""
+    counted = oc.use(
+        testkit.test_card("Devouring Sugarmaw // Have for Dinner"),
+        "Devouring Sugarmaw|0",
+    )
+    assert sum(counted.uses) == pytest.approx(1.230, abs=0.002)
+    assert counted.accepted == pytest.approx(0.177, abs=0.001)
+    got = _events("Devouring Sugarmaw // Have for Dinner", "SetTapState/Tap")
+    assert got == pytest.approx(1.230 * 0.823, abs=0.003)
+
+
+# invariant: its other half is asked before it triggers (CR 603.4), so a ceiling holds
+# that chance: not taken off a second time
+@pytest.mark.parametrize(
+    "name", ["Gisela, the Broken Blade", "Vanille, Cheerful l'Cie"]
+)
+def test_a_ceiling_of_a_meld_holds_its_other_half(name):
+    assert _events(name, "Meld") == pytest.approx(_events(name, "Meld", LIMITED))
+
+
+# invariant: a word that turns into a chance is taken off before the ceiling is held
+def test_a_ceiling_brings_no_reading_up():
+    """Legion Loyalist, "Battalion — Whenever this creature and at least two other
+    creatures attack": .913 a copy in its own decks, .903 for ours."""
+    card = testkit.test_card("Legion Loyalist")
+    assert oc.use(card, "Legion Loyalist|0").mark == oc.CEILING
+    verb = "GenericEffect/AddStaticMode"
+    assert _events("Legion Loyalist", verb) == _events("Legion Loyalist", verb, LIMITED)
 
 
 # ── one copy, one count ──────────────────────────────────────────────────────

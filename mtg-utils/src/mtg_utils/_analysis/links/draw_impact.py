@@ -1567,7 +1567,7 @@ def _ceilinged(
     on what it reads repeating at its own rate."""
     link = own_counts.on(card, fed.on(gates.on(link, card), card, board), board)
     once = _over_a_game(link, card, board, deck=deck, note=note)
-    repeating = _at_its_rate(link, board, stays_as(card))
+    repeating = own_counts.at_its_rate(link, _at_its_rate(link, board, stays_as(card)))
     # counting once is a ceiling (the owner's ruling of 2026-12-02): the
     # reading with fewer uses, whatever a use is worth — a use that loses
     # cards takes no more uses for it (``impact.count_once_ceiling``)

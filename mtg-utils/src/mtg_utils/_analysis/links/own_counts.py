@@ -544,7 +544,7 @@ def _is_damage_by_a_kind(side: object) -> bool:
 
 #: The families whose numbers read a card's own counts, by their link's class: the
 #: reading several families share (``life_impact.reading``) asks for no other's.
-READ_BY = frozenset({"DrawLink", "LifeLink", "MillLink", "TapLink"})
+READ_BY = frozenset({"DrawLink", "EffectEventLink", "LifeLink", "MillLink", "TapLink"})
 
 
 def where_read[L](card: dict, link: L, board: Board) -> L:
@@ -656,6 +656,21 @@ def left_of(
     off its uses afterwards: that chance where it is of the line's own condition."""
     counted: Use | None = getattr(link, "own_use", None)
     return holds_on if counted is not None and counted.asked else None
+
+
+def at_its_rate[L](once: object, again: L) -> L:
+    """``again``, ``once`` read repeating at its own rate (``impact.repeat_reading``):
+    a condition that was a word on ``once`` is a chance taken off ``again``'s uses, so
+    a ceiling holds after it (``Use.asked``)."""
+    counted: Use | None = getattr(again, "own_use", None)
+    if (
+        counted is None
+        or counted.holds
+        or getattr(once, "conditional", False)
+        or not getattr(again, "conditional", False)
+    ):
+        return again
+    return replace(cast("Any", again), own_use=counted._replace(asked=True))
 
 
 def level(

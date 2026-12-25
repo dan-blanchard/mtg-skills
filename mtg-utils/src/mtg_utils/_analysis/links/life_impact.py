@@ -860,7 +860,7 @@ def reading(link: LifeLink, card: dict, board: Board) -> LifeLink:
     2026-12-02, ``impact.count_once_ceiling``: the reading with fewer uses)."""
     link = fed.on(gates.on(link, card), card, board)
     link = own_counts.where_read(card, link, board)
-    again = _at_its_rate(link, board, stays_as(card))
+    again = own_counts.at_its_rate(link, _at_its_rate(link, board, stays_as(card)))
     return count_once_ceiling(
         link, again, lambda one: _uses_over_a_game(one, card, board)
     )
