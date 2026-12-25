@@ -3692,7 +3692,8 @@ def read_by_face(
             same = not face.back and fig in whole
             part = f"{face.part}: {fig.part}" if face.back else fig.part
             status = fig.status if same or _info(fig) or not fig.value else QUICK
-            out.append(replace(fig, part=part, status=status))
+            words = (*fig.words, face.word) if face.word else fig.words
+            out.append(replace(fig, part=part, status=status, words=words))
     return tuple(out)
 
 

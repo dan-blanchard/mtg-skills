@@ -89,16 +89,17 @@ def test_an_earthbends_land_is_as_it_was():  # invariant: a known answer said fi
 
 
 def test_a_crafted_back_reads_the_paid_curve_by_hand():
-    card = test_card("Oteclan Landmark")
+    # one whose own returns are counted reads those (test_links_back_face)
+    card = test_card("Spring-Loaded Sawblades")
     how = bf.way(card)
     assert how is not None
-    assert (how.kind, how.mana) == (bf.CRAFT, 3)
-    # the paid curve times an artifact on the battlefield, by turn (7.31, 7.54 without)
-    for board, figure in zip(BOARDS, (3.86, 4.20), strict=True):
+    assert (how.kind, how.mana, how.crafted) == (bf.CRAFT, 4, False)
+    # the paid curve times an artifact on the battlefield, by turn
+    for board, figure in zip(BOARDS, (3.39, 3.06), strict=True):
         got = an.presence(card, board)
         assert got.value == pytest.approx(figure, abs=TOLERANCE)
         assert got.status == "quick pass"
-    assert not _open("Oteclan Landmark")
+    assert not _open("Spring-Loaded Sawblades")
 
 
 def test_a_vehicle_on_the_back_is_worth_what_it_is_crewed():
@@ -165,7 +166,7 @@ def test_the_mana_of_a_body_for_a_turn_is_its_own_figure():
 
 
 def test_a_crafted_back_with_no_counted_material_is_open():
-    card = test_card("Kaslem's Stonetree // Kaslem's Strider")
+    card = test_card("Waterlogged Hulk // Watertight Gondola")
     row = families.card_row(card, im.BRAWL)
     assert row["body"]["unread"] == bf.NO_MATERIAL
     lines = cv.classify(row)

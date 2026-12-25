@@ -90,6 +90,20 @@
    "what": "kinds.<kind>.by_card: a card's own share of turning over, by its oracle id, of what its kind's `share` is of and at the same turns; from 500 casts on, its row stopping before a cell of fewer than 100 copies",
    "population": "the kinds' own (`population`), the same cells kept apart by card; no result read",
    "written_by": "impact/left-numbers-2/add_own_shares.py"
+  },
+  "by_siege": {
+   "what": "kinds.siege_stays / siege_once / siege.by_card: the own rows of the Sieges whose back is no creature (siege: Invasion of Kaladesh, whose back is a Vehicle), of what each kind's `share` is of; a row stops before a cell of fewer than 500 casts, and a Siege with fewer than 3 such cells has none",
+   "written_by": "impact/mend-left-numbers-2/add_siege_shares.py",
+   "sources": [
+    {
+     "path": "impact/siege-backs/cells.MOM.json",
+     "sha256": "3e2f07348514f11cbf6a4da970701b6a540c66b6c608509835a1797636d56dd9"
+    },
+    {
+     "path": "impact/siege-backs/ever.json",
+     "sha256": "7fe4121261660386fa1d038ffbe55dbc1eaeac65af5ed914c9140563293f7580"
+    }
+   ]
   }
  },
  "rules": {
@@ -1270,6 +1284,21 @@
      ],
      "casts": 16428
     },
+    "bc6f4f73-e10c-44ae-926d-9e5f6ddc14be": {
+     "name": "Invasion of Kaladesh",
+     "share": [
+      0.1057,
+      0.2764,
+      0.4504,
+      0.5357,
+      0.5717,
+      0.5671,
+      0.5385,
+      0.5112,
+      0.4296
+     ],
+     "casts": 12073
+    },
     "462fa2a4-651b-4fc1-b73b-1bd4508c8f75": {
      "name": "Invasion of Kamigawa",
      "share": [
@@ -1704,7 +1733,95 @@
    "at": "own turns after the turn it is cast",
    "what": "a Siege's back that is no creature and stays on the battlefield",
    "casts": 68536,
-   "cards": 7
+   "cards": 7,
+   "by_card": {
+    "e462e78d-2d26-4a2d-8d8f-5f31abe5c924": {
+     "name": "Invasion of Belenon",
+     "share": [
+      0.0697,
+      0.2527,
+      0.414,
+      0.5175,
+      0.5701,
+      0.6312,
+      0.6574,
+      0.6778,
+      0.6988
+     ],
+     "casts": 22023
+    },
+    "a3c1af66-63c8-41ec-a401-a3da1131dc67": {
+     "name": "Invasion of Innistrad",
+     "share": [
+      0.1616,
+      0.3153,
+      0.4259,
+      0.4992,
+      0.514,
+      0.6081,
+      0.624,
+      0.6459,
+      0.6849
+     ],
+     "casts": 9008
+    },
+    "66914a34-59b3-48a0-9305-ebd956d34f02": {
+     "name": "Invasion of Kaldheim",
+     "share": [
+      0.1728,
+      0.3814,
+      0.5158,
+      0.5942,
+      0.6142,
+      0.682,
+      0.7189,
+      0.719,
+      0.6949
+     ],
+     "casts": 8007
+    },
+    "530dc119-e266-4525-abe9-7fab599e9de2": {
+     "name": "Invasion of New Capenna",
+     "share": [
+      0.1482,
+      0.2747,
+      0.3639,
+      0.4308,
+      0.4437,
+      0.5281,
+      0.5389,
+      0.5516,
+      0.5342
+     ],
+     "casts": 13044
+    },
+    "b5fe62f0-d914-4789-afd3-3831dcdbed7b": {
+     "name": "Invasion of Shandalar",
+     "share": [
+      0.1031,
+      0.1984,
+      0.2952,
+      0.3371,
+      0.2889
+     ],
+     "casts": 2259
+    },
+    "7f8dad7f-a573-469f-9095-4ba3886b4f0b": {
+     "name": "Invasion of Tolvada",
+     "share": [
+      0.1209,
+      0.3263,
+      0.4287,
+      0.4816,
+      0.4932,
+      0.546,
+      0.5527,
+      0.581,
+      0.577
+     ],
+     "casts": 11005
+    }
+   }
   },
   "siege_once": {
    "share": [
@@ -1722,7 +1839,80 @@
    "at": "own turns after the turn it is cast",
    "what": "a Siege's back cast by then: for a sorcery, or a back that spends itself",
    "casts": 145089,
-   "cards": 13
+   "cards": 13,
+   "by_card": {
+    "8faa4330-07bb-4b65-810a-bbce29d3cd42": {
+     "name": "Invasion of Alara",
+     "share": [
+      0.0537,
+      0.1625,
+      0.2452,
+      0.3018,
+      0.3547,
+      0.4029,
+      0.4185
+     ],
+     "casts": 6905
+    },
+    "86c32a56-3272-4738-b0b3-a8aa49a17ce4": {
+     "name": "Invasion of Gobakhan",
+     "share": [
+      0.2003,
+      0.3322,
+      0.4801,
+      0.5835,
+      0.649,
+      0.6928,
+      0.7261,
+      0.7494,
+      0.7747
+     ],
+     "casts": 12525
+    },
+    "fee0aa18-5103-4814-94e3-87ad3eaf5a6f": {
+     "name": "Invasion of Kylem",
+     "share": [
+      0.3727,
+      0.5144,
+      0.6155,
+      0.6776,
+      0.7177,
+      0.7638,
+      0.7831
+     ],
+     "casts": 4626
+    },
+    "480ea052-87d7-4fea-ac97-b6121b78f863": {
+     "name": "Invasion of New Phyrexia",
+     "share": [
+      0.0533,
+      0.3097,
+      0.4609,
+      0.5253,
+      0.5617,
+      0.5797,
+      0.6038,
+      0.6229,
+      0.5742
+     ],
+     "casts": 8795
+    },
+    "73c7fdb3-4742-4d08-8658-daa4435c49b1": {
+     "name": "Invasion of Vryn",
+     "share": [
+      0.1037,
+      0.256,
+      0.3809,
+      0.4837,
+      0.5675,
+      0.6277,
+      0.6654,
+      0.7024,
+      0.7372
+     ],
+     "casts": 31427
+    }
+   }
   },
   "nth": {
    "share": [

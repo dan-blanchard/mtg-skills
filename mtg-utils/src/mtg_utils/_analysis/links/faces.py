@@ -154,6 +154,8 @@ class FaceRead:
     half: bool = False
     #: one of the two ways to cast a split card, each at its full number: never added
     either: bool = False
+    #: what its figures say of the count they are read on (``back_face.Turning.word``)
+    word: str = ""
 
 
 def joined(read: Sequence[FaceRead], got: Sequence[float]) -> float:
@@ -268,7 +270,7 @@ def _boards(
             row = out.setdefault(cast + at, {})
             for t in range(at, len(up)):
                 if behind:
-                    still = weight * _own_stay(board, behind, t - at, cast + at)
+                    still = weight * _own_stay(board, behind, t - at, cast + at, value)
                 elif t > at:
                     still *= own[t] / own[t - 1] if own[t - 1] else 0
                     still *= min(1, up[t] / up[t - 1]) if up[t - 1] else 0
@@ -286,8 +288,9 @@ def _boards(
         cls=arrival_class(stays),
         new=tuple(new),
     )
-    comes = tuple(new) if how.cell else ()
-    row = bf.ROWS[how.kind] if how.cell else ""
+    counted = how.cell or how.crafted
+    comes = tuple(new) if counted else ()
+    row = how.row if counted else ""
     return (
         replace(board, face=Face(turned=tuple(turned), comes=comes, row=row)),
         replace(board, arrival=turning, face=Face(out=stay)),
@@ -610,7 +613,7 @@ def _again_boards(
     return (
         replace(
             board,
-            face=Face(turned=tuple(turned), comes=tuple(come), row=bf.ROWS[how.kind]),
+            face=Face(turned=tuple(turned), comes=tuple(come), row=how.row),
         ),
         replace(
             board,
@@ -879,10 +882,10 @@ def reads(card: dict, board: Board) -> tuple[FaceRead, ...]:
             printed_value(card),
             stays_as(card),
             of_casts=bf.of_every_cast(how),
-            behind="planeswalker" if walks else "",
+            behind="planeswalker" if walks else bf.stays_behind(how, whole_card),
         )
     views = _views(card)
     return (
         FaceRead(views[0], front, str(views[0]["name"]), back=False),
-        FaceRead(views[1], back, str(views[1]["name"]), back=True),
+        FaceRead(views[1], back, str(views[1]["name"]), back=True, word=how.word),
     )

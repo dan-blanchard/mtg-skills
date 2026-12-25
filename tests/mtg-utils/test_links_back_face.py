@@ -14,11 +14,11 @@ import pytest
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import body_presence as bp
-from mtg_utils._analysis.links import families
-from mtg_utils._analysis.links.impact import BRAWL, LIMITED
+from mtg_utils._analysis.links import faces, families
+from mtg_utils._analysis.links.impact import BRAWL, LIMITED, printed_value
 from mtg_utils.testkit import test_card
 
-DIGEST = "e9c9dc9f789736581a9aa988a08bf308a1d7bac729ed04384c9ef098b63dbd8d"
+DIGEST = "a340a210605e358f999633f8f1e220745ea0bf767f3c218d585981d306b0ede7"
 
 KINDS = [
     ("Blightreaper Thallid", bf.PAID),
@@ -102,6 +102,37 @@ def test_a_cards_own_counted_share_comes_before_its_kinds():
     assert own == pytest.approx([0.0509, 0.0697, 0.0946], abs=0.002)
     pooled = bf.turned(bf.Turning(bf.OWN), LIMITED, 3, 4, 3.0)
     assert pooled == pytest.approx(0.157, abs=0.002)
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "comes", "body"),
+    [
+        # by hand (hand_craft.py): cast .83 of the copies seen, its own .4995 returns a
+        # game with a cast; from each the rents of a 6/6 (3.45 on the pooled curve
+        # times an artifact there)
+        ("Inverted Iceberg", LIMITED, 0.415, 6.26),
+        ("Inverted Iceberg", BRAWL, 0.399, 6.63),
+        ("Oteclan Landmark", LIMITED, 0.518, 7.41),
+        ("Oteclan Landmark", BRAWL, 0.498, 7.50),
+        ("Unstable Glyphbridge", LIMITED, 0.452, 6.71),
+    ],
+)
+def test_a_crafted_card_reads_its_own_returns(name, board, comes, body):
+    card = test_card(name)
+    how = bf.way(card)
+    assert how is not None
+    # what it exiles is in the count: nothing asks for it a second time
+    assert (how.kind, how.crafted, how.material) == (bf.CRAFT, True, None)
+    assert bf.presence(card, board).value == pytest.approx(body, abs=0.02)
+    enters = next(f for f in families.FAMILIES if f.name == "enters")
+    figures = families.read_by_face(enters, card, board, None)
+    came = [f.value for f in figures if f.unit == "arrivals" and f.value]
+    assert came == pytest.approx([comes], abs=0.002)
+    # the lines of the back come as often as the back does
+    _front, back = faces.reads(card, board)
+    casts = back.board.arrival.turns(printed_value(card), board.reaches)
+    shares = sum(share * board.reaches[turn] for turn, share in casts)
+    assert shares == pytest.approx(comes, abs=0.002)
 
 
 def test_a_cost_with_tap_waits_a_turn():

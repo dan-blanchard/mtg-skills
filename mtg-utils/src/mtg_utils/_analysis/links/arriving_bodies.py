@@ -255,11 +255,12 @@ def _uncounted(link: EnterLink, board: Board) -> float:
 
 
 def counted_face(link: EnterLink, card: dict, board: Board) -> Face | None:
-    """The face whose own cell counts the comings of ``link``, a return of the card as
-    its other face (``back_face.counted``), ``None`` for any other link: the creature
-    that comes stands on the body's line (``back_face.presence``), on no second."""
+    """The face whose own card counts the comings of ``link``, a return of the card as
+    its other face (``back_face.counted``, a craft's ``Turning.crafted``), ``None`` for
+    any other link: the creature that comes stands on the body's line
+    (``back_face.presence``), on no second."""
     face = board.face
-    if face is None or not face.comes or way(link, card) != OTHER_FACE:
+    if face is None or not face.comes or way(link, card) not in _AS_THE_BACK:
         return None
     return face
 

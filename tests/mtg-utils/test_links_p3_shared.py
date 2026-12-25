@@ -14,6 +14,7 @@ from importlib.resources import files
 import pytest
 
 from mtg_utils._analysis.links import (
+    back_face,
     faces,
     families,
     five_colours,
@@ -40,7 +41,7 @@ def _figure(card: dict, family: str, unit: str, part: str = "") -> float:
 def test_the_pinned_files() -> None:
     held = {
         "five_colours.json": "53810eb034c4e7a95c5541e39368c22bde67c3fe739716fc94e2e3ea08e7f3ca",
-        "back_faces.json": "e9c9dc9f789736581a9aa988a08bf308a1d7bac729ed04384c9ef098b63dbd8d",
+        "back_faces.json": "a340a210605e358f999633f8f1e220745ea0bf767f3c218d585981d306b0ede7",
     }
     for name, digest in held.items():
         raw = files("mtg_utils").joinpath(f"data/{name}").read_bytes()
@@ -125,8 +126,6 @@ def test_a_plan_is_there_until_its_last_counter() -> None:
     ],
 )
 def test_a_sieges_back_that_is_no_creature(name: str, kind: str) -> None:
-    from mtg_utils._analysis.links import back_face
-
     card = test_card(name)
     how = back_face.siege_back(card)
     assert how is not None
@@ -134,6 +133,53 @@ def test_a_sieges_back_that_is_no_creature(name: str, kind: str) -> None:
     assert not open_lines(card)
     _front, back = faces.reads(card, LIMITED)
     assert back.back
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "own", "word"),
+    [
+        # of its casts, those whose back stands (has been cast) at once, one and three
+        # own turns on: 22,023 casts, 31,427 casts
+        (
+            "Invasion of Belenon // Belenon War Anthem",
+            "siege_stays",
+            (0.070, 0.253, 0.518),
+            "",
+        ),
+        (
+            "Invasion of Vryn // Overloaded Mage-Ring",
+            "siege_once",
+            (0.104, 0.256, 0.484),
+            "",
+        ),
+        (
+            "Invasion of Kylem // Valor's Reach Tag Team",
+            "siege_once",
+            (0.373, 0.514, 0.678),
+            "",
+        ),
+        # 694 casts, under 500 of them two turns on: the curve of all such Sieges
+        (
+            "Invasion of Arcavios // Invocation of the Founders",
+            "siege_stays",
+            (0.120, 0.289, 0.494),
+            back_face.POOLED_SIEGE,
+        ),
+    ],
+)
+def test_a_siege_reads_its_own_casts(
+    name: str, kind: str, own: tuple[float, ...], word: str
+) -> None:
+    how = back_face.siege_back(test_card(name))
+    assert how is not None
+    assert (how.kind, how.word) == (kind, word)
+    got = [back_face.turned(how, LIMITED, 3, 3 + later, 4) for later in (0, 1, 3)]
+    assert got == pytest.approx(own, abs=0.001)
+    # the word stands beside every figure of the back
+    for fam in families.FAMILIES:
+        for figure in families.read_by_face(fam, test_card(name), LIMITED, None):
+            back = figure.part.startswith(faces.TURNED_PART)
+            assert (back_face.POOLED_SIEGE in figure.words) is (back and bool(word))
 
 
 def test_a_mage_ring_copies_once_where_its_siege_fell() -> None:
