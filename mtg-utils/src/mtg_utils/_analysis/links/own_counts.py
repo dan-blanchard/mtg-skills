@@ -544,7 +544,16 @@ def _is_damage_by_a_kind(side: object) -> bool:
 
 #: The families whose numbers read a card's own counts, by their link's class: the
 #: reading several families share (``life_impact.reading``) asks for no other's.
-READ_BY = frozenset({"DrawLink", "EffectEventLink", "LifeLink", "MillLink", "TapLink"})
+READ_BY = frozenset(
+    {
+        "DrawLink",
+        "EffectEventLink",
+        "GraveyardLink",
+        "LifeLink",
+        "MillLink",
+        "TapLink",
+    }
+)
 
 
 def where_read[L](card: dict, link: L, board: Board) -> L:
@@ -586,6 +595,8 @@ def on[L](card: dict, link: L, board: Board) -> L:
     (:func:`once`)."""
     if (
         not board.own_counts
+        # (what is still asked of it was read before its condition was lifted)
+        or getattr(link, "own_use", None) is not None
         or _another_objects(link)
         or (at := gates.unit_of(card, link)) is None
     ):

@@ -1,6 +1,6 @@
 """The families that read a card's own counts in limited (ADR-0070's amendment "a
 counted ability goes off as often as it did"): cards drawn, seen and lost, life, taps,
-mill and the events of no number of their own. Real cards against the file (``data/own_counts.json``); each range is worked by hand from the
+mill, graveyards and the events of no number of their own. Real cards against the file (``data/own_counts.json``); each range is worked by hand from the
 card's uses a copy there and the general delivered share, .95."""
 
 from itertools import pairwise
@@ -15,6 +15,7 @@ from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import own_counts as oc
 from mtg_utils._analysis.links.draws import card_draw_links
+from mtg_utils._analysis.links.graveyard_impact import graveyard_cards_moved
 from mtg_utils._analysis.links.impact import BOARDS, LIMITED
 from mtg_utils._analysis.links.life import card_life_links
 from mtg_utils._analysis.links.mill_impact import cards_milled
@@ -277,6 +278,35 @@ def test_a_ceiling_brings_no_reading_up():
     assert oc.use(card, "Legion Loyalist|0").mark == oc.CEILING
     verb = "GenericEffect/AddStaticMode"
     assert _events("Legion Loyalist", verb) == _events("Legion Loyalist", verb, LIMITED)
+
+
+# ── graveyards ───────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "side", "uses"),
+    [
+        # "[+2]: Surveil 2, then exile a card from a graveyard": .249 a copy
+        ("Kaya, Spirits' Justice", "theirs", 0.249),
+        # "Whenever this land attacks, ... exile up to one target card from a
+        # graveyard": .498
+        ("Restless Cottage", "theirs", 0.498),
+    ],
+)
+def test_a_graveyard_loses_a_card_as_often_as_it_was_logged(name, side, uses):
+    got = graveyard_cards_moved(testkit.test_card(name), COUNTED)
+    assert getattr(got, side) == pytest.approx(uses * 0.95, abs=0.002)
+
+
+def test_a_ceilings_condition_is_taken_off_once():
+    """Roving Actuator, "Void — When this creature enters, if a nonland permanent left
+    the battlefield this turn or a spell was warped this turn, exile up to one target
+    instant or sorcery card": .412 a copy, the condition in it."""
+    card = testkit.test_card("Roving Actuator")
+    assert oc.use(card, "Roving Actuator|0").mark == oc.CEILING
+    got = graveyard_cards_moved(card, COUNTED).yours
+    assert got < graveyard_cards_moved(card, LIMITED).yours
+    assert got == pytest.approx(0.412 * 0.95, abs=0.003)
 
 
 # ── one copy, one count ──────────────────────────────────────────────────────
