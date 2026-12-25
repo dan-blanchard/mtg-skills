@@ -13,9 +13,11 @@ given to last turn's. Such a condition holds at the stated share of any conditio
 creature this turn" asks nothing of the creature itself but its partner, and is no combat with the card. As many creatures as
 block in an attack, times the partner's kind among all creatures: STATED, a kind blocks and is blocked as often as any.
 
-**Cast for its madness cost**: a cast from exile (CR 702.35a), never the cast from the hand the numbers count, as mayhem's
-(`reads.cast_zone_holds`): the card does not supply the discard. Grave Scrabbler's card back counts nothing, LOW: .41 of limited's
-casts of such cards are made at that cost (`data/cheaper_casts.json`), a share only the mana saved reads. The signals keep it.
+**If its cost was paid** (`holds.PAID_COST`; ruling G787): a condition on a cost whose keyword `data/cheaper_casts.json` counts
+(madness, spectacle, surge, sneak; plot's card asks none) reads that keyword's share of casts, counted on limited and carried
+elsewhere; its "instead" arm takes the share, the plain arm the rest. A madness cast is one of the casts counted, for its card
+goes from the hand to exile and is cast from there in the same discard (CR 702.35a): Grave Scrabbler's return comes .41 as
+often as with no condition. Mayhem stays never (the owner's ruling G70).
 
 **Held for that fight** (ruling G787, `impact.waits_for_a_partner`, `impact.partner_wait`): a spell or an ability used once at one
 such opposing creature takes the plain kill times the chance that such a fight has been on some turn since it could be cast, the

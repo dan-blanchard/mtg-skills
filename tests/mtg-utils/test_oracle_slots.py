@@ -16,11 +16,12 @@ from test_our_rules_are_listed import snapshot_records
 
 from mtg_utils import _card_ir
 from mtg_utils._analysis.links import families as fm
-from mtg_utils._analysis.links import how_many
+from mtg_utils._analysis.links import holds, how_many
 from mtg_utils._analysis.links.impact import LIMITED
 from mtg_utils._analysis.signals import extract_signals
 from mtg_utils._card_ir import trees
 from mtg_utils._card_ir.crosswalk.reads import (
+    cast_zone_holds,
     combat_with_one_object,
     iter_typed_nodes,
     partner_kind,
@@ -989,11 +990,41 @@ def test_a_card_back_for_madness_is_a_payload_without_the_ledger():
     assert ("creature_recursion", "you", "hand") in keys
 
 
-def test_a_cast_from_the_hand_is_never_one_for_madness():
-    """The numbers count a cast from the hand, and a madness cast is one from exile (CR
-    702.35a): as mayhem's, its card back is worth nothing there. Disturbing Plot's, with
-    no condition, comes by .74."""
-    [never] = [f for f in _figures("Grave Scrabbler", "draw") if f.part == "yours"]
-    [always] = [f for f in _figures("Disturbing Plot", "draw") if f.part == "yours"]
-    assert never.value == 0
-    assert 0.65 <= always.value <= 0.8
+def test_a_card_back_for_madness_comes_as_often_as_the_cost_is_paid():
+    """A card cast for madness goes from the hand to exile and is cast from there in the
+    same discard (CR 702.35a), so it is among the casts counted (ruling G787): by hand
+    .41 of them (50,610 of 145,379) times the .76 of Grave Scrabbler's return with no
+    condition."""
+    [back] = [f for f in _figures("Grave Scrabbler", "draw") if f.part == "yours"]
+    assert 0.29 <= back.value <= 0.33
+
+
+@pytest.mark.parametrize(
+    ("card", "family", "part", "low", "high"),
+    [
+        # by hand: spectacle .515 of the .76 it loses with no condition; surge .773
+        ("Rafter Demon", "draw", "theirs: cards lost", 0.37, 0.41),
+        ("Tyrant of Valakut", "leave", "theirs", 0.37, 0.42),
+    ],
+)
+def test_a_cost_the_file_counts_is_paid_at_its_share(card, family, part, low, high):
+    [figure] = [f for f in _figures(card, family) if f.part == part]
+    assert low <= figure.value <= high
+
+
+def test_mayhem_is_still_never_paid():
+    """Mayhem casts from a graveyard (CR 702.187b), a cast the numbers never count (the
+    owner's ruling G70): Sandman's Quicksand takes your creatures on every cast."""
+    [tree] = trees.trees_for(
+        test_card("Sandman's Quicksand"), bulk=test_card("Sandman's Quicksand")
+    )
+    [mayhem] = [
+        n
+        for unit in tree.units
+        for n in iter_typed_nodes(unit.node)
+        if getattr(n, "variant", "") == "Mayhem"
+    ]
+    assert cast_zone_holds(mayhem) is False
+    assert holds.turn_asks(mayhem) is None
+    [yours] = [f for f in _figures("Sandman's Quicksand", "leave") if f.part == "yours"]
+    assert 0.72 <= yours.value <= 0.8

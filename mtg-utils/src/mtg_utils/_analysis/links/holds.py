@@ -56,6 +56,9 @@ _OR, _AT_LEAST = " or ", " >= "
 #: life, up to 4 (CR 702.179d, 702.179e): three rises.
 MAX_SPEED = "turns:max speed"
 CAST_THIS_TURN = "turns:cast instant or sorcery"
+#: "If its <cost> was paid" (``CastVariantPaid``), the cost a keyword
+#: ``data/cheaper_casts.json`` counts: the key ends in that keyword.
+PAID_COST = "paid cost:"
 #: You have an enduring story: three artifacts, legendaries and Sagas at once give it
 #: for the rest of the game (CR 702.195a).
 STORIED = "turns:enduring story"
@@ -472,6 +475,13 @@ def turn_asks(cond: object) -> tuple[str, int, bool] | None:
     if got := asked(cond):
         return got
     cond = unwrapped(cond)
+    if tag_of(cond) in ("CastVariantPaid", "CastVariantPaidInstead"):
+        from mtg_utils._analysis.links.cost_impact import cheaper_casts_input
+
+        # not mayhem, which the file does not count and the numbers never meet (G70)
+        variant = getattr(cond, "variant", "")
+        counted = variant in cheaper_casts_input()["keyword"]
+        return (PAID_COST + variant, 1, False) if counted else None
     if more := _joined(cond) or _of_the_turn(cond):
         return more
     if rare := rare_conditions.asks(cond):

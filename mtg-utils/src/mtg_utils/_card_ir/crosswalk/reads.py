@@ -8370,14 +8370,16 @@ _SAME_COPY_CASTS: Mapping[str, str] = MappingProxyType({"foretell": "Exile"})
 #: may cast it from your graveyard by paying [cost] rather than paying its
 #: mana cost", as long as you discarded it this turn) and escape (CR
 #: 702.138a: "You may cast this card from your graveyard by paying [cost]
-#: rather than paying its mana cost"), and madness, a slot of ours, from the
-#: exile its discard puts it into (CR 702.35a). "If this spell's mayhem cost
+#: rather than paying its mana cost"). Madness is not one: its card goes from
+#: the hand to exile and is cast from there in the same discard (CR 702.35a),
+#: so that cast is among those the numbers count, at its counted share
+#: (``holds.PAID_COST``; ruling G787). "If this spell's mayhem cost
 #: was paid" and "unless it escaped" are then conditions on the cast's zone
 #: (:func:`cast_zone_holds`), never met on the cast from the hand the
 #: per-card numbers count, as a flashback cast's is not (the owner's rulings
 #: of 2026-12-06: "Never, like flashback"; "Never, like mayhem").
 _VARIANT_CAST_ZONES: Mapping[str, str] = MappingProxyType(
-    {"Mayhem": "Graveyard", "Escape": "Graveyard", "Madness": "Exile"}
+    {"Mayhem": "Graveyard", "Escape": "Graveyard"}
 )
 
 #: phase's condition tags that name one cast variant by the tag alone (no
