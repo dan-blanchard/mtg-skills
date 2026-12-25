@@ -6,11 +6,14 @@ ability, and to the card itself for another creature given up.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import families as fa
+from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.impact import BOARDS
 from mtg_utils._analysis.value_readout import card_readout
 from mtg_utils.testkit import test_card
@@ -98,3 +101,35 @@ def test_a_creature_is_given_up_as_often_as_it_buys_something():
         if figure.part == "yours: paid"
     )
     assert 0.55 < paid < 0.65
+
+
+def test_an_equip_s_haste_waits_for_its_condition_and_its_mana():
+    """Multiclass Baldric ("haste if you control a Warrior", equip {2}): by hand 1.4 life
+    were it always on, a Warrior out on about a sixth of the turns: .2; and the mana to
+    equip beside the cast is not there on the first turns."""
+    baldric = test_card("Multiclass Baldric")
+    life = bi.boosted(baldric, LIMITED).life
+    assert 0.10 < life < 0.40
+    dear = replace(LIMITED, spare_mana=LIMITED.spare_mana / 4)
+    assert bi.boosted(baldric, dear).life < 0.9 * life
+
+
+def test_a_price_is_charged_on_the_turns_its_ability_can_be_used():
+    """Reaper of Flight Moonsilver: "Activate only if there are four or more card types
+    among cards in your graveyard": by hand .36 uses a game, on under half of the turns."""
+    read = card_readout(test_card("Reaper of Flight Moonsilver"), LIMITED)
+    (paid,) = (
+        figure.value
+        for family in read.families
+        if family.family == "removal"
+        for figure in family.figures
+        if figure.part == "yours: paid"
+    )
+    assert 0.08 < paid < 0.20
+
+
+# invariant: a trigger that aims at any creature of yours is no haste on what arrives
+def test_a_haste_aimed_at_another_creature_is_not_the_arriving_one_s():
+    links = card_boost_links(test_card("Dowsing Device // Geode Grotto"))
+    assert links
+    assert not any(map(bi._as_it_enters, links))

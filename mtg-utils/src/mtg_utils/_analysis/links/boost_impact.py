@@ -2029,11 +2029,14 @@ def _as_it_enters(link: BoostLink) -> bool:
     )
 
 
-def _worn_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part | None:
+def _worn_haste(
+    link: BoostLink, card: dict, board: Board, kind: str, when: When | None = None
+) -> Part | None:
     """The haste an Equipment's creature has, on one that arrives and is equipped the
     same turn: a creature a turn while the Equipment is out, as often as the mana its
-    equip asks beside the cast is there, its attack that turn (the mana is the equip's
-    own figure). ``None`` where it moves for more than mana."""
+    equip asks beside the cast is there (and ``when`` its condition holds), its attack
+    that turn (the mana is the equip's own figure). ``None`` where it moves for more
+    than mana."""
     moves = [
         one
         for one in card_boost_links(card)
@@ -2050,7 +2053,8 @@ def _worn_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part | 
         # the arrivals a source out on ``turn`` meets are the next turn's
         return min(1.0, (turn + 1) * board.spare_mana / asks) if asks else 1.0
 
-    life = given_haste(replace(link, who="one"), card, board, beside)[0]
+    held = both(when, beside)
+    life = given_haste(replace(link, who="one"), card, board, held)[0]
     if not life:
         return None
     here = "measured" if _measured(board) else "carried"
@@ -5373,7 +5377,7 @@ def link_boosted(
         # read here as well it was counted twice
         return Part(kind, link.unit, link.ability, word=ONE_TURN_WORD)
     if word == HASTE_GRANT and link.held == ATTACHED and kind == EQUIPMENT:
-        worn = _worn_haste(link, card, board, kind)
+        worn = _worn_haste(link, card, board, kind, when)
         if worn is not None:
             return worn
     static_haste = word == HASTE_GRANT and link.held == STATIC

@@ -6,6 +6,7 @@ import pytest
 
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import answers, boosts, save_impact, trick_impact
+from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.families import card_row
 from mtg_utils._analysis.links.impact import BOARDS
 from mtg_utils._analysis.value_readout import card_readout
@@ -158,3 +159,21 @@ def test_the_word_needs_the_save_s_figure():
     boost = next(lk for lk in links if lk["why"] == trick_impact.KEYWORD_ONLY)
     assert boost.pop(answers.ON_THE_SAVED)
     assert any(a.silent for a in ac.classify(row))
+
+
+def test_a_group_s_keyword_is_none_of_one_creature_s_save():
+    """Faith's Shield: "target permanent you control gains protection ..."; at 5 or less
+    life "you and each permanent you control": the row counted one creature's save."""
+    card = test_card("Faith's Shield")
+    held = {
+        link.who: save_impact.holds_beside(link, card)
+        for link in card_boost_links(card)
+    }
+    assert held == {"one": True, "group": False}
+
+
+def test_a_cycled_save_is_as_often_as_the_card_is_cycled():
+    """Agonasaur Rex on Brawl, where no line has its own count: the cycled share of its
+    cast turns, by hand .0349 a seen copy's kept creatures times about .28."""
+    kept = save_impact.saves(test_card("Agonasaur Rex"), BOARDS["brawl"]).kept
+    assert 0.007 < kept < 0.013

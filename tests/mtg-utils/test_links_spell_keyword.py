@@ -68,7 +68,16 @@ def test_a_sorcery_s_haste_is_the_attack_of_what_arrived_that_turn():
 
 
 # invariant: a raise beside a counter, and an instant's keyword, are no sorcery's keyword
-@pytest.mark.parametrize("name", ["Ent's Fury", "Snakeskin Veil"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Ent's Fury",
+        "Snakeskin Veil",
+        "Show of Confidence",  # an instant's vigilance
+        "Battlefield Promotion",  # an instant's first strike
+        "Flame On!",  # flying has no column of its own
+    ],
+)
 def test_what_is_no_sorcery_s_keyword_stands(name):
     card = test_card(name)
     assert _parts(name) == []

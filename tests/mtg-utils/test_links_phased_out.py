@@ -51,7 +51,7 @@ def _open(name: str) -> dict[str, str]:
         ("Slip Out the Back", (0.040, 0.048), (0.34, 0.42)),
         # by hand: .062 casts kicked once and .019 kicked twice, a creature there each
         # time: .10; about 6 points a creature on turns 8 to 10
-        ("Temporal Firestorm", (0.075, 0.105), (0.42, 0.65)),
+        ("Temporal Firestorm", (0.085, 0.105), (0.42, 0.65)),
     ],
 )
 def test_yours_phased_out_is_kept(name, kept, points):
@@ -120,7 +120,10 @@ def test_the_leave_links_hold_no_phasing(name):
     assert all(link.verb != "PhaseOut" for link in links)
 
 
-@pytest.mark.parametrize("name", ["Slip Out the Back", "Clever Concealment"])
+# "target creature" is anybody's: read as your save, never as theirs too
+@pytest.mark.parametrize(
+    "name", ["Slip Out the Back", "Clever Concealment", "Reality Ripple"]
+)
 def test_yours_phased_out_takes_nothing_of_theirs(name):
     assert ph.phased_links(test_card(name)) == ()
     assert _removed(name) == 0
