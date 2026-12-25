@@ -5691,7 +5691,7 @@ def _granted_repeats(kind: str, trigger: object, holder: object) -> bool:
     return group or not own_move
 
 
-def _granted_use(
+def granted_use(
     tree: ConceptTree, definition: TypedMirrorNode, kind: str, holder: object
 ) -> tuple[str, bool] | None:
     """The measured use rate an activated ability an Aura or Equipment gives
@@ -5763,7 +5763,7 @@ def _granted_links(
         words += (HOLDER_MAY_PAY,)
     made: _Made | None = None
     its_end = is_made_tokens_end(trigger, holder)
-    granted_use = _granted_use(tree, definition, kind, holder)
+    used = granted_use(tree, definition, kind, holder)
     # a granted trigger's own unit, for which player its instructions name
     # (CR 603.3a: it is its holder's trigger, read as a printed one is):
     # "this creature has 'Whenever this creature deals combat damage to a
@@ -5808,8 +5808,8 @@ def _granted_links(
         condition = delayed.get(id(effect))
         for link in found:
             link = _with_unpriced(link, words)  # noqa: PLW2901
-            if granted_use is not None and condition is None:
-                kind_of_use, sick = granted_use
+            if used is not None and condition is None:
+                kind_of_use, sick = used
                 link = replace(link, use_kind=kind_of_use, sick=sick)  # noqa: PLW2901
             if its_end:
                 link = replace(link, own_death=True)  # noqa: PLW2901
@@ -7676,7 +7676,7 @@ def _link_blockers(link: DeathLink) -> tuple[str, ...]:
     out = list(delivery_blockers(link.delivery, repeatable=link.repeatable))
     if link.delivery == "granted:activated" and link.use_kind:
         # an ability an Aura or Equipment gives its host is used at its
-        # cost's measured rate (``_granted_use``), not counted once
+        # cost's measured rate (``granted_use``), not counted once
         out = [w for w in out if w != "an ability on another permanent or a token"]
     if link.repeatable and link.route == "legend":
         # a copy dies to the legend rule only when you copy a legendary

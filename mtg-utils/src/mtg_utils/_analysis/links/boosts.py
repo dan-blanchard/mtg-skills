@@ -3692,18 +3692,27 @@ def _paid_as_counted(link: BoostLink) -> BoostLink:
 
 def _untaps_attacker(unit: AbilityUnit) -> bool:
     """Whether a trigger ``unit`` grants untaps an attacking creature of the attack it
-    waits for, the creature that holds it among them (CR 508.1f, 701.26b)."""
+    waits for, the creature that holds it among them (CR 508.1f, 701.26b), or the
+    creature that holds it as it deals its combat damage (CR 510.2)."""
     for granted in iter_granted_triggers(unit):
         trigger = cast("Any", granted.trigger)
         effect = getattr(getattr(trigger, "execute", None), "effect", None)
         if (
-            trigger_def_event(trigger) != "attacks"
-            or tag_of(getattr(trigger, "valid_card", None)) != "SelfRef"
-            or tag_of(effect) != "SetTapState"
+            tag_of(effect) != "SetTapState"
             or str(settap_state(cast("Any", effect))) != "Untap"
         ):
             continue
-        target = getattr(effect, "target", None)
+        target, event = getattr(effect, "target", None), trigger_def_event(trigger)
+        if (
+            event == "deals_damage"
+            and getattr(trigger, "damage_kind", None) == "CombatOnly"
+            and tag_of(getattr(trigger, "valid_source", None)) == "SelfRef"
+            and tag_of(target) == "SelfRef"
+        ):
+            return True
+        held = tag_of(getattr(trigger, "valid_card", None)) == "SelfRef"
+        if event != "attacks" or not held:
+            continue
         if tag_of(target) == "SelfRef" or "Attacking" in filter_predicates(target):
             return True
     return False

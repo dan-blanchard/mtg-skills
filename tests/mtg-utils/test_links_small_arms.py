@@ -14,7 +14,7 @@ from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import made_body_impact as mb
 from mtg_utils._analysis.links import noncreature_impact as nc
-from mtg_utils._analysis.links import paid
+from mtg_utils._analysis.links import paid, tap_impact, taps
 from mtg_utils._analysis.links.enters import card_enter_links
 from mtg_utils._analysis.links.impact import BOARDS
 from mtg_utils.testkit import test_card
@@ -307,3 +307,58 @@ def test_a_body_of_what_the_damage_has_over_is_no_use_of_its_own():
     the spare damage makes."""
     got = _figures("Bolg of the North", "removal")
     assert got["yours: paid"] == pytest.approx(got["theirs"], abs=0.001)
+
+
+# --- a tap the card hands on, its own tap, and an untap of yours ----------------------
+
+
+def test_the_tap_a_counters_creature_is_handed_is_one_attack_of_it():
+    """Bola Slinger: .80 arrivals, a creature of yours attacking on .51 to .59 of those
+    turns: .44 taps, beside the .44 of its own attacks."""
+    card = test_card("Bola Slinger")
+    own, handed = sorted(
+        (tap_impact.link_tapped(card, link, LIMITED).tapped, link.handed)
+        for link in taps.card_tap_links(card)
+    )
+    assert {own[1], handed[1]} == {"", taps.ITS_ATTACK}
+    assert 0.36 < min(own[0], handed[0]) <= max(own[0], handed[0]) < 0.52
+    got = _figures("Bola Slinger", "taps")["theirs: tapped"]
+    assert got == pytest.approx(own[0] + handed[0], abs=0.001)
+    assert _silent("Bola Slinger") == set()
+
+
+@pytest.mark.parametrize("name", ["Wrench", "Trusty Boomerang"])
+def test_the_tap_an_equipped_creature_has_is_used_as_an_ability_is(name):
+    """A one-mana Equipment out from turn 2 or so for about five turns, an ability with
+    a {T} and mana used on about an eighth of them: .5 to .7."""
+    (link,) = taps.card_tap_links(test_card(name))
+    assert (link.handed, link.use_kind) == (taps.AT_WILL, "mana_tap")
+    assert 0.45 < _figures(name, "taps")["theirs: tapped"] < 0.75
+
+
+def test_a_tap_a_token_equipment_hands_on_stays_unread():
+    # invariant: Icingdeath's Equipment is a token that comes as the Dragon dies: when
+    # a creature wears it nobody reads
+    card = test_card("Icingdeath, Frost Tyrant")
+    (link,) = taps.card_tap_links(card)
+    assert (link.granted, link.handed) == (True, "")
+    assert tap_impact.permanents_tapped(card, LIMITED).tapped == 0
+
+
+def test_a_creature_tapped_for_what_follows_is_one_of_yours_tapped():
+    """Spider-Man, To the Rescue: once an arrival (.84 of a three-mana creature's)."""
+    card = test_card("Spider-Man, To the Rescue")
+    got = tap_impact.permanents_tapped(card, LIMITED)
+    assert 0.75 < got.own < 0.9
+    assert (got.tapped, got.kept) == (0, 0)
+    assert _silent("Spider-Man, To the Rescue") == set()
+
+
+def test_a_creature_that_untaps_as_it_deals_its_damage_has_vigilance():
+    """Quintessential Katana: +1/+1 and an untap in every combat it lives through: what
+    Wrench's +1/+1 and vigilance is worth (both cost {W} and equip for {2})."""
+    got = _figures("Quintessential Katana", "boosts")["yours"]
+    assert got == pytest.approx(_figures("Wrench", "boosts")["yours"], abs=0.001)
+    assert 3.2 < got < 4.4
+    # its "attach it to the Ninja" keeps its word
+    assert _silent("Quintessential Katana") == set()

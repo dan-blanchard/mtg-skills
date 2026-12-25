@@ -3960,7 +3960,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "'whenever this creature attacks, untap target attacking creature' handed to an Equipment's or Aura's creature (Sage's Nouliths): it attacks and still stands untapped to block, as a creature with vigilance does (CR 702.20b), at vigilance's rent on that creature. LOW: its player may untap a better attacker of the same attack. An untap of lands (Bear Umbra) is not this. Words: 'SILENT Untap'.",
+   "why": "'whenever this creature attacks, untap target attacking creature' handed to an Equipment's or Aura's creature (Sage's Nouliths): it attacks and still stands untapped to block, as a creature with vigilance does (CR 702.20b), at vigilance's rent on that creature. LOW: its player may untap a better attacker of the same attack. An untap of lands (Bear Umbra) is not this. Words: 'SILENT Untap'. 'Whenever this creature deals combat damage, untap it' (Quintessential Katana) the same: a creature that attacks nearly always deals its damage and stands untapped to block; HIGH where it dies there, LOW for the blocker that untaps.",
    "decision": "74, 75, 80, 227; G690",
    "example": "Sage's Nouliths"
   },
@@ -6145,10 +6145,27 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "\"Tap one or two target untapped creatures you control. They each deal damage equal to their power to target creature an opponent controls\", \"tap any number of untapped creatures you control. This creature gets +1/+1 for each\": what the line gives up is an event of its own, apart from what it does and worth nothing yet, like every other tap (decision 67). ONE a use, a floor (LOW for \"any number\", and for the second creature where you have it). HIGH where the creature tapped had attacked already or would not fight that turn, or the line may be refused",
+   "why": "\"Tap one or two target untapped creatures you control. They each deal damage equal to their power to target creature an opponent controls\", \"tap any number of untapped creatures you control. This creature gets +1/+1 for each\": what the line gives up is an event of its own, apart from what it does and worth nothing yet, like every other tap (decision 67). ONE a use, a floor (LOW for \"any number\", and for the second creature where you have it). HIGH where the creature tapped had attacked already or would not fight that turn, or the line may be refused The card itself tapped as it arrives (\"When Spider-Man enters, you may tap him. When you do, another target creature gains indestructible\"): one of yours tapped each time it is paid.",
    "decision": "decisions 67, 74, 75; the coordinator's order for the small boosts",
    "example": "Coordinated Clobbering",
    "mark": "quick pass W3.own_tap: ONE untapped creature of yours a use (a floor)"
+  },
+  {
+   "id": "W5.handed_tap",
+   "word": "tap_impact.HANDED_ROW",
+   "family": "taps",
+   "formula": "a tap in an ability the card hands to a creature of yours",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the chance and the rate are counted ones the code reads"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'Equipped creature has {3}, {T}: Tap target creature' (Wrench): an activated ability's measured use rate at its cost, as a printed one's, from the turn the Equipment is out; HIGH where no creature wears it or the creature would rather attack. 'Whenever this creature attacks, tap target creature an opponent controls', handed for one turn to the creature its counter goes on (Bola Slinger, CR 702.165a): one attack, on the counted share of your turns on which a creature of yours attacks (turn_counts.json); LOW, you may wait a turn for the attack, HIGH where the counter stays on the card itself.",
+   "decision": "67, 74, 75",
+   "example": "Bola Slinger",
+   "mark": "quick pass W5.handed_tap: a tap the card hands to a creature of yours"
   },
   {
    "id": "C3E.stays",

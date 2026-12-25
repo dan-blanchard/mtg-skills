@@ -33,7 +33,9 @@ statics (``reads.iter_static_defs``, ``static_mode_tag``), a rider's duration
 facts (``boosts._with_use_facts``). It reads no clause text, no ``.raw`` and no
 ``.description``; the lane that taps (``lanes.stax_and_tempo``) is neither cloned
 nor called. Out of the family: a tap as a cost (an ability's own payment), the
-card tapping itself, its own "enters tapped" (another slice), and every untap.
+card tapping itself, but for what follows in its line ("you may tap him. When you
+do": :func:`_pays_with_itself`), its own "enters tapped" (another slice), and every
+untap.
 """
 
 from __future__ import annotations
@@ -44,6 +46,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import how_many, terms
 from mtg_utils._analysis.links.boosts import (
+    PAID_THEN,
     BoostLink,
     _bearer_side,
     _condition,
@@ -57,6 +60,8 @@ from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.deaths import (
     _narrowing,
     ability_key,
+    ability_mana,
+    granted_use,
 )
 from mtg_utils._analysis.links.how_often import Event
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
@@ -76,6 +81,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_core_types,
     fixed_count,
     granted_target_taps,
+    iter_nested_granted_bodies,
     iter_static_defs,
     iter_typed_nodes,
     list_field,
@@ -88,7 +94,9 @@ from mtg_utils._card_ir.crosswalk.reads import (
     skipped_step,
     static_mode_tag,
     tag_of,
+    trigger_def_event,
     trigger_turn_constraint,
+    trigger_watched,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.trees import trees_for
@@ -104,6 +112,10 @@ if TYPE_CHECKING:
 TAP = "tap"
 ENTERS_TAPPED = "enters_tapped"
 KEEPS_DOWN = "keeps_down"
+
+#: How a creature handed the tap uses it (:attr:`TapLink.handed`).
+AT_WILL = "an activated ability of the creature it is attached to"
+ITS_ATTACK = "one attack of the creature handed it for a turn"
 RULE_TAP = "701.26a"
 RULE_KEPT = "502.3"
 RULE_STUN = "122.1d"
@@ -255,6 +267,9 @@ class TapLink:
     targeted: bool = False
     #: The tap is in an ability the card hands out (``reads.granted_target_taps``).
     granted: bool = False
+    #: How the creature handed that ability uses it (:func:`_handed`): :data:`AT_WILL`
+    #: or :data:`ITS_ATTACK`; ``""`` for any other.
+    handed: str = ""
     #: The bearer it taps is one the same card takes control of (a
     #: ``ChangeController`` modification on the attached object).
     stolen: bool = False
@@ -585,6 +600,20 @@ def _tap_links(tree: ConceptTree, unit: AbilityUnit, base: TapLink) -> list[TapL
             continue
         target = getattr(node, "target", None)
         if tag_of(target) == "SelfRef":
+            if _pays_with_itself(tree, unit, node):
+                out.append(
+                    replace(
+                        base,
+                        option=option_of(tree, unit, node=node),
+                        rule=RULE_TAP,
+                        verb=TAP,
+                        who="self",
+                        side="yours",
+                        types=("Creature",),
+                        creature=True,
+                        **_record_facts(tree, node),
+                    )
+                )
             continue
         riders, kept_by, unread = _riders(tree, unit, node)
         counted = unread or any(rider.key for rider in riders)
@@ -611,6 +640,7 @@ def _tap_links(tree: ConceptTree, unit: AbilityUnit, base: TapLink) -> list[TapL
                 targeted=obj is not None
                 and effect_targets_object(unit.node, node, unit, obj),
                 granted=id(node) in granted,
+                **(_handed(tree, unit, node) if id(node) in granted else {}),
                 stolen=stolen and facts["who"] == "bearer",
                 conditional=_stated_condition(tree, node),
                 **facts,
@@ -621,6 +651,46 @@ def _tap_links(tree: ConceptTree, unit: AbilityUnit, base: TapLink) -> list[TapL
             )
         )
     return out
+
+
+def _pays_with_itself(tree: ConceptTree, unit: AbilityUnit, node: object) -> bool:
+    """Whether the tap ``node`` of a creature card itself is one you may make for what
+    follows ("you may tap him. When you do", CR 603.12; "you may tap it. If you do",
+    118.12)."""
+    may = effect_wrapper_field(unit.node, node, "optional") is True
+    after = [c.node for c in unit.effects if c.node is not node]
+    asks = any(_condition(unit, one, None) in PAID_THEN for one in after)
+    return may and asks and tree.is_type("Creature")
+
+
+def _handed(tree: ConceptTree, unit: AbilityUnit, node: object) -> dict[str, Any]:
+    """How the tap ``node`` in an ability the card hands out is used: the activated
+    ability of the creature an Equipment or an Aura is attached to, at its cost
+    (:data:`AT_WILL`: Wrench), or the attack trigger a creature of yours has for one
+    turn (:data:`ITS_ATTACK`: backup, CR 702.165a: Bola Slinger); ``{}`` for any
+    other."""
+    for sdef in iter_static_defs(unit.node):
+        holder = getattr(sdef, "affected", None)
+        for kind, body in iter_nested_granted_bodies(sdef):
+            if not any(one is node for one in iter_typed_nodes(body)):
+                continue
+            if kind == "trigger":
+                once = unit.origin == "trigger" and tag_of(holder) == "ParentTarget"
+                its = tag_of(trigger_watched(body)) == "SelfRef"
+                attack = its and trigger_def_event(body) == "attacks"
+                return {"handed": ITS_ATTACK} if once and attack else {}
+            use = granted_use(tree, body, str(getattr(body, "kind", "")), holder)
+            if use is None:
+                return {}
+            return {
+                "handed": AT_WILL,
+                "delivery": "granted:activated",
+                "repeatable": True,
+                "mana_in": ability_mana(getattr(body, "cost", None)),
+                "use_kind": use[0],
+                "sick": use[1],
+            }
+    return {}
 
 
 def _stated_condition(tree: ConceptTree, node: object) -> bool:

@@ -316,7 +316,7 @@ def just_done(qty: object, before: Sequence[object]) -> str:
     graveyard of a player who has just milled (The Mouth of Sauron); ``""`` for any
     other."""
     q, tag = cast("Any", qty), tag_of(qty)
-    last = cast("Any", before[-1]) if before else None
+    last = cast("Any", before[-1] if before else None)
     done = tag_of(last)
     if tag == "PreviousEffectAmount" and str(q.channel) == "Excess":
         return SOME
