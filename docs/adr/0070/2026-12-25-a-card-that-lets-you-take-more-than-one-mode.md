@@ -51,7 +51,12 @@ choice another player makes takes none.
 together: 2 in one use", "... on 0.16 of the uses", "at most 5 times in one use", "one after another, each
 once".
 
-**What moved.** @@MOVED@@
+**What moved.** 49 of the 7,226 cards of limited's pool, .143 of its nonland play, and the same 49 on Brawl. 33 are
+pumps and keywords of a modal spell now at their full number (Widow's Bite .051 creatures killed to .103);
+Violent Urge gains its double strike under delirium (.13 damage); the others take more than one mode: removal (Avengers Disassembled 1.05 to 1.41), cards (Call Damage Control .69 to .81,
+Decoy Ploy .22 to .41, Scour for Scrap .70 to .79), and the Seasons' and Confluences' purchases. Two fell:
+Gollum, Riddle Master (4.95 to 2.98 points, each mode once a game) and Practiced Offense, whose lifelink is no
+longer added to its double strike.
 
 ## Before anything reads these numbers
 
