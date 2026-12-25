@@ -43,7 +43,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Vampire beside its discard).
   (a) The families that read no counts still take the better of a use that repeats and one that ends the card, though both
   were counted. (b) A misread of what ONE use does, and a condition nobody counts, weigh more now that the uses are right. The
-  conditions read at .7 on counted uses, all HIGH: Tannuk, Memorial Ensign (the second landfall of a turn: 1.57 cards),
+  conditions read at .7 on counted uses, all HIGH: Tannuk, Memorial Ensign (the second landfall of a turn: 1.53 cards),
   Sparring Dummy (a Lesson milled), Haliya, Guided by Light (3 life in a turn), Viv Vision, Teen Synthezoid (power 4 of a
   2/2), Kellan, Daring Traveler (a creature of mana value 3 or less on top), Y'shtola Rhul (the first of two end steps),
   Fevered Visions, Beorn, Unholy Annex (a Demon), and Inferno of the Star Mounts, whose "when its power becomes 20" takes

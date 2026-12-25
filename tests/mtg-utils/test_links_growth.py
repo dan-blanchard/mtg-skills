@@ -229,6 +229,8 @@ def test_a_cast_no_file_counts_is_unsized(name, word) -> None:
             assert (part.value, part.word) == (0, word)
 
 
+# invariant: held while phase's record had the "if" on the instruction; the rule that
+# puts it on the trigger must not lose it
 def test_a_boost_that_asks_for_a_kicked_spell_is_no_boost_for_every_cast() -> None:
     """Bloodstone Goblin, "if that spell was kicked": asked of the trigger's own
     condition as of its instruction's."""
