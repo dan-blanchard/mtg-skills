@@ -15,19 +15,19 @@ from mtg_utils._analysis.links import (
     made_body_impact,
     mana_impact,
     mana_use,
+    token_counts,
 )
 from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
 from mtg_utils._analysis.links.life_impact import life_moved
-from mtg_utils._analysis.links.token_counts import own_tokens
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
 
 def _alive(name: str, kind: str, turn: int) -> float:
-    held = own_tokens(test_card(name), (kind,), LIMITED, turn)
+    held = token_counts.own_tokens(test_card(name), (kind,), LIMITED, turn)
     return sum(one.count for one in held)
 
 
