@@ -232,6 +232,7 @@ ALONE = "send it alone, as one plain command"
         "rm ~/Documents/one.pdf",
     ],
 )
+# invariant: what was free stays free; a pattern rule must not stop it
 def test_what_lies_in_a_work_folder_is_deleted_freely(world: World, command: str):
     """No age, and no question of who made it."""
     assert _ask(world, command) == ""
