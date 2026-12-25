@@ -99,6 +99,8 @@ def _rows_of(parts) -> set[str]:
     return {name for p in parts if p.status == qp.QUICK for name, _s in p.inputs}
 
 
+# invariant: these hold on the base of 2026-12-25 too, by design; the one point the card's
+# own tokens moved (History of Benalia, chapter III) stands in test_links_own_tokens.py
 @pytest.mark.parametrize("board", range(3))
 @pytest.mark.parametrize(("name", "row"), list(POINTS))
 def test_a_one_turn_boost_reads_its_uses_by_rule_or_its_thin_cell(name, row, board):

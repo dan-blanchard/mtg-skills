@@ -102,8 +102,9 @@ def test_artifacts_tapped_are_the_artifacts_you_have():
     card = testkit.test_card("Secluded Starforge")
     link = next(lk for lk in card_boost_links(card) if lk.verb == "Pump")
     assert (link.amount, link.counts) == ("counted", f"{having.YOURS}Type:Artifact")
-    # its own Robot, made at five mana, is an artifact more on a few late turns
-    assert 0.12 <= ab.ability_boosts(card, LIMITED).yours <= 0.38
+    # its own Robot, made at five mana, is an artifact more on a few late turns: .31 of
+    # the average deck's alone
+    assert 0.32 <= ab.ability_boosts(card, LIMITED).yours <= 0.38
 
 
 def test_two_kinds_no_file_counts_as_one_are_counted_apart():

@@ -12,7 +12,9 @@ from mtg_utils._analysis.links import (
     mana_use,
 )
 from mtg_utils._analysis.links.boosts import card_boost_links
+from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
+from mtg_utils._analysis.links.life_impact import life_moved
 from mtg_utils._analysis.links.token_counts import own_tokens
 from mtg_utils.testkit import test_card
 
@@ -176,3 +178,33 @@ def test_the_land_it_made_a_creature_taps_each_turn():
     card = test_card("Badgermole Cub")
     assert 3.0 < mana_impact.mana_made(card, LIMITED) < 3.8
     assert 0.9 < mana_use.mana_with_a_use(card, LIMITED).yours < 1.3
+
+
+@pytest.mark.parametrize(
+    ("board", "low", "high"),
+    # ONE each attack is .70 on Brawl and .73 on Commander; the Treasures of the upkeeps
+    # before make it a third more, whose spells take most of them
+    [(BRAWL, 0.8, 1.1), (COMMANDER, 0.85, 1.15)],
+    ids=lambda b: getattr(b, "name", ""),
+)
+def test_its_treasures_are_counted_where_no_game_reaches_the_last_turn(
+    board, low, high
+):
+    # no game of Brawl's counts reaches turn 20: nothing made then is left over
+    aimed = life_moved(test_card("Smaug the Magnificent"), board).aimed
+    assert low < aimed < high
+
+
+# invariant: the draw reads as on the base of 2026-12-25, where the scope was unread
+def test_you_gain_1_life_beside_each_opponents_loss_is_yours():
+    # .6 times you gain life with its own {T} among them (.2 without), half of them paid
+    # and delivered: .3
+    drawn = cards_gained(test_card("Niv-Mizzet, Ghost Counsel"), LIMITED)
+    assert 0.2 < drawn < 0.4
+
+
+# invariant: the average deck's artifacts never reach six, so the condition's one value
+# stands, as on the base: the small chance its own Constructs bring is not put in its place
+def test_its_own_tokens_never_lower_a_condition_on_several():
+    drawn = cards_gained(test_card("Metallurgic Summonings"), COMMANDER)
+    assert 0.0395 < drawn < 0.0405

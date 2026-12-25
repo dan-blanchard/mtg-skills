@@ -658,7 +658,7 @@ def own_kind(key: str) -> tuple[str, ...] | None:
 
 def counts_its_own(key: str, card: dict) -> bool:
     """Whether what the card's own text makes of the permanents ``key`` counts is itself
-    counted (``token_counts.own_tokens``, ``own_things``), so that the number is the
+    counted (``token_counts.own_number``), so that the number is the
     average deck's and its own beside it."""
     from mtg_utils._analysis.links.token_counts import makes_of
 

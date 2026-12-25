@@ -1074,7 +1074,9 @@ def _held(
 ) -> float | None:
     """The counted chance that you have as many of a kind as ``threshold`` asks on own
     turn ``turn`` (``how_many.levels_of``: a permanent that is out is one of its own
-    kind); ``None`` where no file answers, or none so many."""
+    kind); ``None`` where no file answers, or none so many: there the tokens the card
+    makes itself raise the one condition value, once for each asked, and never lower
+    it."""
     if threshold is None or not threshold[0]:
         return None
     key, least = threshold
@@ -1083,12 +1085,18 @@ def _held(
         _counts_itself(key, tree) for tree in trees_for(card) if tree.name == link.card
     )
     out = stays == ck.CREATURE.lower()
-    spread = how_many.levels_of(
-        key, card, board, turn, out=out, itself=itself, asker=link
-    )
-    if not spread or max(n for n, _share in spread) < least:
-        return None
-    return sum(share for n, share in spread if n >= least)
+
+    def chance(asker: DrawLink | None) -> float | None:
+        spread = how_many.levels_of(
+            key, card, board, turn, out=out, itself=itself, asker=asker
+        )
+        so_many = [share for n, share in spread if n >= least]
+        return sum(so_many) if so_many else None
+
+    held = chance(link)
+    if held is None or chance(None) is not None or held > _condition(None) ** least:
+        return held
+    return None
 
 
 def _one_seen(link: DrawLink, turn: int, seen: float | None, note: Note) -> float:

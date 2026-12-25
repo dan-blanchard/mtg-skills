@@ -951,6 +951,8 @@ def _things_alive(
         ):
             if on > turn or (on == turn and not (begins or when < at)):
                 continue
+            if not board.reaches[on]:
+                continue  # no game of the board's lasts so long (Brawl's last turn)
             left = sum(board.reaches[on:]) / board.reaches[on]
             there = 1 - used * min(1.0, (turn - on) / left)
             total += times * many * there * copies.share(on, turn, lag, again=again)
@@ -985,6 +987,8 @@ class _Copies(NamedTuple):
         copies' alone (a chapter's uses are not scaled by its Saga's stay,
         ``impact.at_chapter``: what they brought is there beside the Sagas that are)."""
         first = on - lag
+        if not self.reaches[on]:
+            return 0.0  # no game lasts so long, so no copy is out
         went = tuple(self.rows) if again else (first,)
         asked = went
         if self.came is not None:

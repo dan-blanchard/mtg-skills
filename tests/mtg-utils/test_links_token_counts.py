@@ -231,10 +231,9 @@ def test_an_arm_of_a_choice_keeps_its_own_reading():
     )  # the curve by size, 2026-12-24
 
 
-@pytest.mark.parametrize(
-    "name",
-    ["Ocelot Pride", "Ob Nixilis, the Ascended"],
-)
+# invariant: these two hold on the base of 2026-12-25 too, by design; the card whose own
+# Foods are counted since (Of Herbs and Stewed Rabbit) stands in test_links_how_many.py
+@pytest.mark.parametrize("name", ["Ocelot Pride", "Ob Nixilis, the Ascended"])
 def test_a_supply_of_the_cards_own_is_not_the_average_decks(name):
     card = test_card(name)
     (link,) = card_body_links(card)

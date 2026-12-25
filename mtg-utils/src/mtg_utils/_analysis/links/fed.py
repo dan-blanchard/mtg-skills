@@ -44,7 +44,9 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 from mtg_utils._analysis.links import having
 from mtg_utils._card_ir.crosswalk.core import iter_cost_leaves, tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
+    OPPONENT_WRAPPER_ACTORS,
     activated_ability_units,
+    effect_owner_player_scope,
     filter_controller,
     filter_core_types,
     filter_predicates,
@@ -197,8 +199,9 @@ def does_it(tree: ConceptTree, unit: AbilityUnit) -> tuple[tuple[int, object], .
     def brings(node: object, line: AbilityUnit) -> bool:
         if placed:
             return placed(node)
-        # "each opponent discards a card" names its players on the line
-        each = tag_of(getattr(line.node, "player_scope", None)) == "Opponent"
+        # "each opponent discards a card" names its players round the instruction; "and
+        # you gain 1 life" behind it is yours all the same
+        each = effect_owner_player_scope(line.node, node) in OPPONENT_WRAPPER_ACTORS
         return tag_of(node) in does and (each or _of_another(node)) == theirs
 
     found: list[tuple[int, object]] = []
