@@ -1661,7 +1661,11 @@ def _over_a_game(
             )
             total += part.times(count)
             continue
-        found = _found(link, board, turn, note=note)
+        found = (
+            1.0
+            if own_counts.return_was_there(card, link)
+            else _found(link, board, turn, note=note)
+        )
         if link.route == "to_hand" and link.grave_kind and link.discard_when == "after":
             # a return, THEN a discard: the discard is made whatever was there. One
             # paid as a cost, or made first as the return's price, is paid only where

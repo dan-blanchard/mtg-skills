@@ -70,9 +70,13 @@ from mtg_utils._analysis.links.deaths import energy_given
 from mtg_utils._analysis.links.life import LIFE_TOKENS
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree, tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
+    change_zone_dirs,
     chapter_number,
+    effect_filter,
+    effect_targets,
     effect_targets_optional,
     filter_controller_side,
+    filter_named_zones,
     fixed_count,
     iter_typed_nodes,
     list_field,
@@ -88,8 +92,13 @@ from mtg_utils._card_ir.unit_text import unit_key
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.impact import Board
+    from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
 
 OWN, CEILING, PRINTED_ONLY, SILENT = "own", "ceiling", "printed only", "silent"
+#: The ``target`` tags that name no object: the card itself, or a player, who is
+#: always there (CR 115.1). And the deliveries whose use is paid for (CR 602.1a, 606.4).
+_NO_OBJECT = frozenset({"Controller", "Player", "ScopedPlayer", "SelfRef"})
+_PAID_FOR = ("activated", "loyalty")
 AT_LEAST = "at least"
 #: The marks a program sets, the strictest last: a paragraph of two units has one.
 MARKS = (OWN, CEILING, PRINTED_ONLY)
@@ -727,17 +736,58 @@ def told(
     return None
 
 
-def aimed(card: dict, link: object) -> bool:
+def aimed(card: dict, link: object, zone: str = "") -> bool:
     """Whether the count of ``link``'s line holds that a target was there: an ability
-    that must choose one and cannot leaves the stack unlogged (CR 603.3d); one of "up to
-    one target" is logged without any, so there the chance stays the number's."""
+    that must choose one and cannot leaves the stack unlogged, or cannot be begun (CR
+    603.3d; 602.2b with 601.2c); one of "up to one target" is logged without any, so
+    there the chance stays the number's. The line names a target object: a player is
+    always there, and a choice made as it resolves is logged without one. ``zone``: the
+    target asked for is in that zone."""
     if getattr(link, "own_use", None) is None:
         return False
     at = gates.unit_of(card, link)
     if at is None:
         return False
     unit = at[0].units[at[1]]
-    return not any(effect_targets_optional(unit.node, one.node) for one in unit.effects)
+    if any(effect_targets_optional(unit.node, one.node) for one in unit.effects):
+        return False
+    return _names_a_target(unit, zone)
+
+
+def _names_a_target(unit: AbilityUnit, zone: str) -> bool:
+    """Whether an effect of ``unit`` targets an object (CR 115.1), in ``zone``."""
+    for one in unit.effects:
+        node = one.node
+        if not effect_targets(unit.node, node, unit):
+            continue
+        if tag_of(getattr(node, "target", None)) in _NO_OBJECT:
+            continue
+        if not zone or zone in _zones(node):
+            return True
+    return False
+
+
+def _zones(node: TypedMirrorNode) -> tuple[str | None, ...]:
+    """The zones an effect says its object is taken from."""
+    return (change_zone_dirs(node)[0], *filter_named_zones(effect_filter(node)))
+
+
+def return_was_there(card: dict, link: object) -> bool:
+    """Whether the count of ``link``'s line, one that takes a card out of a graveyard,
+    holds that the card was there: the line names it as a target (:func:`aimed`); or
+    a price is paid for a return that names none, which nobody pays for an empty
+    graveyard (G770 (4), G791 (3)). Never where the ability mills first: its use is
+    logged before the card has to be there."""
+    counted: Use | None = getattr(link, "own_use", None)
+    seen = cast("Any", link)
+    if counted is None or not counted.holds or seen.mills_first:
+        return False
+    if aimed(card, link, "Graveyard"):
+        return True
+    at = gates.unit_of(card, link)
+    if at is None or seen.branch or seen.delivery not in _PAID_FOR:
+        return False
+    return not _names_a_target(at[0].units[at[1]], "Graveyard")
 
 
 def by_turn[L](card: dict, link: L, board: Board) -> tuple[L, Callable[[int], float]]:

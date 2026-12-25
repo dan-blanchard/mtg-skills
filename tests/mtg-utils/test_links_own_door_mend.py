@@ -1,0 +1,63 @@
+"""What the counted uses of a card do not take off a second time, and the lines a
+counted board adds (ADR-0070's amendment "a counted line is used as often as it was").
+Real cards against ``data/own_counts.json``; each range is worked by hand."""
+
+import pytest
+
+from mtg_utils import testkit
+from mtg_utils._analysis.links import draw_impact as di
+from mtg_utils._analysis.links import own_counts as oc
+from mtg_utils._analysis.links.draws import card_draw_links
+from mtg_utils._analysis.links.effect_events import card_effect_event_links
+from mtg_utils._analysis.links.impact import BOARDS
+
+COUNTED = BOARDS["limited"]
+
+
+def _gained(name, route):
+    """Cards one seen copy of ``name`` gets by its links of ``route``."""
+    card = testkit.test_card(name)
+    return sum(
+        di.link_draws(link, card, COUNTED).gained
+        for link in card_draw_links(card)
+        if link.route == route
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "gained"),
+    [
+        # logged .370 a copy, each use with its target; delivered .95
+        ("Mudflat Village", 0.352),
+        # .467 a copy (two lines' shares are its own); a dies trigger's target
+        ("Undead Butler", 0.444),
+        ("Night Nurse, Healer of Heroes", 0.473),
+        ("Lotus-Eye Mystics", 0.433),
+        ("Ironclad Slayer", 0.263),
+        ("Groundskeeper", 0.675),
+        # no target, but {3} and the land are paid: nobody pays for an empty graveyard
+        ("Haunted Fengraf", 0.412),
+        # "then you may return a land card": no target and no price, the chance stays
+        ("Pothole Mole", 0.708),
+    ],
+)
+def test_a_counted_return_is_not_thinned_by_the_graveyard_again(name, gained):
+    assert _gained(name, "to_hand") == pytest.approx(gained, abs=0.003)
+
+
+def test_a_line_that_names_no_target_holds_none():
+    """Bilbo, Thief in the Night casts from a graveyard with no target."""
+    card = testkit.test_card("Bilbo, Thief in the Night")
+    link = next(
+        one for one in card_effect_event_links(card) if one.verb == "CastFromZone"
+    )
+    assert not oc.aimed(card, oc.on(card, link, COUNTED))
+
+
+# invariant: the lift such a line had before the line had to name a target
+def test_a_copied_ability_names_its_target():
+    """Echo, Perceptive Prodigy copies "target activated or triggered ability": an
+    object on the stack, targeted."""
+    card = testkit.test_card("Echo, Perceptive Prodigy")
+    link = next(one for one in card_effect_event_links(card) if one.verb == "CopySpell")
+    assert oc.aimed(card, oc.on(card, link, COUNTED))
