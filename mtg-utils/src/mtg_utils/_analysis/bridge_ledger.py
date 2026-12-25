@@ -4342,13 +4342,6 @@ BRIDGES.update(
 
 
 # ── Item (o): the pattern-free theme pages' parse gaps (2026-10-25) ──────────────
-# A "where X is …" burn whose damage clause phase drops: only the binding
-# survives, as a ``where_x_binding`` residue (Power Surge's "deals X damage to
-# that player, where X is the number of untapped lands …").
-_WHERE_X_PLAYER_BURN_RX = re.compile(
-    r"\bdeals X damage to (?:that player|target opponent)\b[^.]*, where X is\b",
-    re.IGNORECASE,
-)
 # Builder's Bane's "deals damage to each player equal to the number of artifacts
 # they controlled …" parks whole as an ``unparsed_quantity`` residue.
 _EACH_PLAYER_EQUAL_DAMAGE_RX = re.compile(
@@ -4520,29 +4513,6 @@ BRIDGES.update(
     {
         b.bridge_id: b
         for b in (
-            Bridge(
-                bridge_id="where_x_player_burn_dropped",
-                key="direct_damage",
-                kind="dropped_clause",
-                todo=(
-                    "upstream phase-rs report candidate (Dan posts): a 'deals X "
-                    "damage to that player / target opponent, where X is …' burn "
-                    "keeps only the where_x_binding residue, its damage clause "
-                    "dropped. The recovery stage reads the burn from the "
-                    "binding's sentence since 2026-11-25 (Dwarven Shrine, Power "
-                    "Surge, Psychic Allergy); Concert Kaboomist's 'is turned face "
-                    "up' twin stays out of that read. Retires on the bump that "
-                    "types the damage"
-                ),
-                census=(
-                    "1 hit / the legal corpus's where-X player burns no read "
-                    "serves (Concert Kaboomist), MTGJSON 2026-11-24 @ phase "
-                    "v0.131.0, 2026-11-25"
-                ),
-                pins=("Concert Kaboomist",),
-                gap=_no_player_reaching_damage_node,
-                match=_oracle_match(_WHERE_X_PLAYER_BURN_RX),
-            ),
             Bridge(
                 bridge_id="each_player_equal_damage_parse_failure",
                 key="direct_damage",

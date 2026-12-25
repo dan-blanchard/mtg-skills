@@ -38,7 +38,11 @@ from mtg_utils._analysis.links.creature_body import CreatureBody, card_body
 from mtg_utils._analysis.links.impact import printed_value
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._card_ir.crosswalk.core import tag_of
-from mtg_utils._card_ir.crosswalk.reads import list_field, normalised_keyword_name
+from mtg_utils._card_ir.crosswalk.reads import (
+    list_field,
+    normalised_keyword_name,
+    since_your_last_turn,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -182,6 +186,7 @@ def _no_spell(unit: AbilityUnit) -> bool:
     qty = getattr(getattr(counted[0], "lhs", None), "qty", None)
     return (
         tag_of(qty) == "SpellsCast"
+        and not since_your_last_turn(qty)
         and getattr(qty, "scope", None) == "Controller"
         and getattr(counted[0], "comparator", None) == "EQ"
         and getattr(getattr(counted[0], "rhs", None), "value", None) == 0

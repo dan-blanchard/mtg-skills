@@ -380,7 +380,7 @@ def acted_on(body: dict) -> Named | None:
     )
     chosen = isinstance(target, dict) and target.get("type") in ("Typed", "Or")
     single = effect.get("scope", {"type": "Single"}) == {"type": "Single"}
-    if chosen and one and single and kind in _ON_A_TARGET:
+    if chosen and one and single and kind in ON_A_TARGET:
         return Named(PARENT, kinds_of(target))
     return UNTOLD
 
@@ -444,7 +444,7 @@ def paid_as(cost: object) -> str | None:
 #: another: each time or part of it names an object of its own.
 _SEVERAL = ("player_scope", "repeat_for", "instruction_join")
 #: Instructions whose typed ``target`` is one object chosen as a target.
-_ON_A_TARGET = frozenset(
+ON_A_TARGET = frozenset(
     {
         "SetTapState",
         "PutCounter",
@@ -458,4 +458,4 @@ _ON_A_TARGET = frozenset(
     }
 )
 #: Those that may choose several, an effect for a while among them.
-_ON_TARGETS = _ON_A_TARGET | {"GenericEffect"}
+_ON_TARGETS = ON_A_TARGET | {"GenericEffect"}

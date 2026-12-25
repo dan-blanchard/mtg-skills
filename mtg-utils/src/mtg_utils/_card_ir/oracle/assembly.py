@@ -420,7 +420,9 @@ def type_every_parked(place: Place) -> bool:
     done, i = False, 0
     while i < len(chain := list(links(place.head))):
         if parked(chain[i]) is not None:
-            read = type_parked(place, chain, i) or take_of_a_look(place, chain, i)
+            # a player phase numbered as it let go of the instruction keeps the number
+            here = replace(place, group=_chosen_here([chain[i]]) or place.group)
+            read = type_parked(here, chain, i) or take_of_a_look(here, chain, i)
             done = read or done
         i += 1
     return done

@@ -47,6 +47,7 @@ def _another_spell(condition: dict) -> bool:
         and condition.get("comparator") == "GE"
         and (condition.get("rhs") or {}).get("value") == 1
         and counted.get("type") == "SpellsCast"
+        and not counted.get("window")
         and counted.get("scope") == "Controller"
         and filt.get("type_filters") == ["Card"]
         and [one.get("type") for one in filt.get("properties") or ()] == ["Another"]

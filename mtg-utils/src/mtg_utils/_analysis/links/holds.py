@@ -39,6 +39,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     life_gained_by,
     list_field,
     present,
+    since_your_last_turn,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING
 
@@ -177,6 +178,8 @@ def asked(cond: object) -> tuple[str, int, bool] | None:
     if tag_of(leaf) not in ("IsPresent", "ControlsType"):
         qty = getattr(getattr(leaf, "lhs", None), "qty", None)
         number = fixed_count(getattr(leaf, "rhs", None))
+        if since_your_last_turn(qty):
+            return None
         an_event = entered_this_turn(qty) or tag_of(qty) == "LifeGained"
         if an_event and getattr(leaf, "comparator", "") == "GE":
             return _this_turn(qty, number)
@@ -405,7 +408,7 @@ def _of_the_turn(cond: object) -> tuple[str, int, bool] | None:
         return (f"{YOUR_ATTACK}attackers", leaf.count, False) if asks else None
     qty = getattr(getattr(leaf, "lhs", None), "qty", None)
     least, fewer = _number(leaf)
-    if not least or qty is None:
+    if not least or qty is None or since_your_last_turn(qty):
         return None
     negated = NOT if fewer else ""
     if tag_of(qty) == "PropertyAggregate":
@@ -536,6 +539,7 @@ def turn_asks(cond: object) -> tuple[str, int, bool] | None:
     kinds = {t for arm in filter_arms(filt) for t in filter_core_types(arm)}
     if (
         tag_of(qty) == "SpellsCast"
+        and not since_your_last_turn(qty)
         and getattr(qty, "scope", None) == "Controller"
         and kinds == {"Instant", "Sorcery"}
         and getattr(cond, "comparator", "") == "GE"

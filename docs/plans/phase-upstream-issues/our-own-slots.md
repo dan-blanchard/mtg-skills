@@ -182,3 +182,52 @@ the fact; **Looked for**, the types read and the words they were searched by.
 - **Today**: the discard is parked with its "unless". Its first half has a place: `BattlefieldEntriesThisTurn` over `FaceDown`. The
   second has none: `TriggerMode::TurnFaceUp` is the event, and a permanent that is face up does not say that it was turned.
 - **Looked for** on 2026-12-25 in `PlayerActionKind`, `QuantityRef`, `AbilityCondition`, `FilterProp`, by `face`, `turned`, `morph`.
+
+## TurnWindow::SinceYourLastTurnEnded
+
+- **Says**: "since your last turn" (Marchesa, Resolute Monarch: "if you haven't been dealt combat damage since your last turn").
+- **Declared** in `types/ability.rs`, `TurnWindow`, the axis of `SpellsCast`, `LifeLost` and `DamageDealtThisTurn`:
+
+```rust
+    /// CR 500.1: from the end of the scoped player's own last turn until now ("since your last turn", "since your last turn ended").
+    SinceYourLastTurnEnded,
+```
+
+- **Without it**: nothing changes, it is one more value.
+- **Today**: the condition is parked with the draw and the loss behind it. `LastTurn` is the turn just completed, whoever's: of three
+  opponents only the last one's. A test of phase's own forbids to fold the one into the other. Its parser has the name already, in the
+  reader behind `OpponentSpellsCastSinceLastTurn`, which counts one thing alone. Premature Burial ("that entered since your last turn
+  ended") stays unread: `EnteredThisTurn` has no window.
+- **Looked for** on 2026-12-25 in `TurnWindow`, `HistoryWindow`, `QuantityRef`, `ControlWindow`, by `last`, `since`, `window`.
+
+## TurnWindow::SinceYourLastTurnBegan
+
+- **Says**: "since the beginning of your last turn" (Concert Kaboomist: "the number of noncreature spells you've cast since the
+  beginning of your last turn").
+- **Declared** in `types/ability.rs`, `TurnWindow`, before `SinceYourLastTurnEnded`:
+
+```rust
+    /// CR 500.1: from the beginning of that turn ("since the beginning of your last turn").
+    SinceYourLastTurnBegan,
+```
+
+- **Without it**: nothing changes, it is one more value.
+- **Today**: phase drops the damage and parks "where X is ...". The spells of your own last turn count, and those of every turn after
+  it, this one with them: neither `ThisTurn` nor `LastTurn` nor the two together.
+- **Looked for** on 2026-12-25 in `TurnWindow`, `HistoryWindow`, `QuantityRef`, `ControlWindow`, by `last`, `since`, `window`.
+
+## TurnWindow::OwnLastTurn
+
+- **Says**: "during their last turn" (Arboria: "unless that player cast a spell or put a nontoken permanent onto the battlefield during
+  their last turn").
+- **Declared** in `types/ability.rs`, `TurnWindow`, last:
+
+```rust
+    /// CR 500.1 + CR 800.4i: that player's own last turn itself ("during their last turn"). `LastTurn` is the turn just completed, whoever's.
+    OwnLastTurn,
+```
+
+- **Without it**: nothing changes, it is one more value.
+- **Today**: `Unrecognized` on the static, and no rule of ours writes the value yet: the line asks it of the player who would be
+  attacked. In a game of two "their last turn" is the turn just completed as you attack; with an extra turn, or with more players, not.
+- **Looked for** on 2026-12-25 in `TurnWindow`, `HistoryWindow`, `QuantityRef`, `ControlWindow`, by `last`, `since`, `window`.

@@ -17,6 +17,7 @@ from dataclasses import dataclass, replace
 from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle import doc
 from mtg_utils._card_ir.oracle.context import (
+    ON_A_TARGET,
     PARENT,
     UNTOLD,
     ParseContext,
@@ -205,21 +206,17 @@ def _done_for_each(body: Body, members: dict) -> Body | None:
 # ── A second target of one verb ──────────────────────────────────────────────
 
 
-#: Instructions that are the same for each target. An amount ("deals 3 damage") may be
-#: said for all of them at once.
-_DONE_TO_EACH = frozenset({"Destroy", "SetTapState", "ChangeZone", "Bounce"})
-
-
 def _beside_the_target(
     ctx: ParseContext, first: Body, rest: str
 ) -> tuple[Body, str] | None:
     """ "Destroy target creature" with " and up to one other target creature" behind it,
     no verb of its own: the same done to it, an instruction beside the first. Nothing
-    where the first says more than what it does to its target."""
+    where the first says more than what it does to its target, or an amount ("deals 3
+    damage"), which may be said for all of them at once."""
     second = comb.seq(comb.tag(" and "), a_second_target(ctx)).run(rest)
     alone = Body(first.effect, multi_target=first.multi_target)
     chosen = (first.effect.get("target") or {}).get("type") in ("Typed", "Or")
-    chosen = chosen and first.effect["type"] in _DONE_TO_EACH
+    chosen = chosen and first.effect["type"] in ON_A_TARGET
     if second is None or not chosen or alone.fields() != first.fields():
         return None
     (_and, thing), left = second

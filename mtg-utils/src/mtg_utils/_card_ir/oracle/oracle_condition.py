@@ -27,7 +27,6 @@ from mtg_utils._card_ir.oracle.context import (
 )
 from mtg_utils._card_ir.oracle.oracle_nom import (
     ANY_COUNTER_NOUN,
-    ANY_OF,
     ARTICLE,
     CARDS_LIE,
     COLOR,
@@ -42,7 +41,15 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     separated,
     whole,
 )
-from mtg_utils._card_ir.oracle.oracle_quantity import deeds
+from mtg_utils._card_ir.oracle.oracle_quantity import (
+    SPELL_KIND,
+    SPELLS,
+    WINDOW,
+    damage_dealt,
+    deeds,
+    player,
+    spells_cast,
+)
 from mtg_utils._card_ir.oracle.oracle_target import (
     CARD_OF,
     FACE_DOWN,
@@ -364,29 +371,6 @@ _THEY_CAST = {
     "that player cast": ("ScopedPlayer", False),
     "that player didn't cast": ("ScopedPlayer", True),
 }
-_SPELL_TYPE = one_of(
-    {
-        **{t.lower(): (t,) for t in ("Creature", "Artifact", "Enchantment")},
-        **{f"non{t.lower()}": ({"Non": t},) for t in ("Creature", "Artifact")},
-        "instant or sorcery": ("Instant", "Sorcery"),
-    }
-)
-
-
-def _of_a_color(read: tuple[list[str], list[str]]) -> tuple[tuple, ...] | None:
-    colors, said = read
-    if len(set(said)) > 1 or len(set(colors)) != len(colors):
-        return None
-    return tuple(("Card", {"type": "HasColor", "color": c}) for c in colors)
-
-
-#: The kinds of a spell, any one of them: its type, or its color.
-_SPELL_KIND = comb.alt(
-    _SPELL_TYPE.map(lambda types: tuple((t, None) for t in types)),
-    map_opt(separated(COLOR, *ANY_OF), _of_a_color),
-)
-_SPELL = comb.alt(lit("spells"), lit("spell"))
-_HAND = {"type": "InZone", "zone": "Hand"}
 
 
 def _cast(read: list) -> Compare | None:
@@ -395,14 +379,7 @@ def _cast(read: list) -> Compare | None:
         return None
     if scope == "Opponents" and least != 1:
         return None  # one opponent's two spells, not two opponents' one each
-    qty: dict = {"type": "SpellsCast", "scope": scope}
-    nodes = [
-        _typed((kind,) if kind else (), *([_HAND] if hand else []), *filter(None, [of]))
-        for kind, of in kinds or ((None, None),)
-    ]
-    if kinds or hand:
-        one = len(nodes) == 1
-        qty["filter"] = nodes[0] if one else {"type": "Or", "filters": nodes}
+    qty = spells_cast(scope, kinds, from_hand=bool(hand))
     return Compare(qty, "EQ" if denied else "GE", 0 if denied else least)
 
 
@@ -412,8 +389,44 @@ def _spells_cast(ctx: ParseContext) -> comb.Parser[Condition]:
     if ctx.player == {"type": "ScopedPlayer"}:
         who = comb.alt(who, one_of(_THEY_CAST))
     hand = comb.opt(lit("from your hand"))
-    kind = comb.opt(_SPELL_KIND)
-    return map_opt(say(who, _HOW_MANY, kind, _SPELL, hand, "this turn"), _cast)
+    kind = comb.opt(SPELL_KIND)
+    return map_opt(say(who, _HOW_MANY, kind, SPELLS, hand, "this turn"), _cast)
+
+
+#: Whom damage was dealt to, and whether the sentence denies it.
+_WHO_WAS_DEALT = one_of(
+    {
+        **{f"you {was}": ("You", False) for was in ("were", "have been")},
+        **{f"you {was}": ("You", True) for was in ("weren't", "haven't been")},
+        **{f"an opponent {was}": ("Opponent", False) for was in ("was", "has been")},
+        **{f"a player {was}": (None, False) for was in ("was", "has been")},
+        "you've been": ("You", False),
+    }
+)
+_DAMAGE_KIND = one_of({"combat": "CombatOnly", "noncombat": "NoncombatOnly"})
+
+
+def _was_dealt(read: list) -> Compare | None:
+    (who, denied), many, kind, window = read
+    least, most = many or (1, None)
+    if most is not None or (many and (denied or who != "You")):
+        return None  # "a player was dealt 4 or more": one of them, not all together
+    qty = damage_dealt(player(who), kind, window)
+    return Compare(qty, "EQ" if denied else "GE", 0 if denied else least)
+
+
+#: "You haven't been dealt combat damage since your last turn".
+_DAMAGE_DEALT = map_opt(
+    say(
+        _WHO_WAS_DEALT,
+        "dealt",
+        comb.opt(_AT_LEAST),
+        comb.opt(_DAMAGE_KIND),
+        "damage",
+        WINDOW,
+    ),
+    _was_dealt,
+)
 
 
 def _lands_played(read: list) -> Compare | None:
@@ -856,6 +869,7 @@ KINDS: tuple[Callable[[ParseContext], comb.Parser[Any]], ...] = (
     lambda _ctx: _LANDS_PLAYED,
     _happened,
     lambda _ctx: _YOU_DEED,
+    lambda _ctx: _DAMAGE_DEALT,
     _controls,
     _most,
     lambda _ctx: _BEARER_IS_YOURS,

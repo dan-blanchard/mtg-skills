@@ -107,6 +107,19 @@ def spells_cast_this_turn(node: object) -> bool:
     )
 
 
+#: Two values of phase's ``TurnWindow`` that are slots of ours (``oracle.slots``).
+_SINCE_YOUR_LAST = frozenset({"SinceYourLastTurnBegan", "SinceYourLastTurnEnded"})
+
+
+def since_your_last_turn(node: object) -> bool:
+    """Whether ``node`` counts what happened since your last turn began, or since it
+    ended ("if you haven't been dealt combat damage since your last turn"): every
+    opponent's turn between is in it, and no figure of ours is of more turns than one,
+    so nothing that counts one turn may answer it."""
+    window = getattr(node, "window", MISSING)
+    return isinstance(window, str) and window in _SINCE_YOUR_LAST
+
+
 def entries_turn(node: object) -> str | None:
     """The turn whose entries onto the battlefield ``node`` counts: ``"ThisTurn"``,
     phase's ``BattlefieldEntriesThisTurn``, or ``"LastTurn"``, a slot of ours on it ("if

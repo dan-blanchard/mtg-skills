@@ -547,3 +547,131 @@ def test_a_deed_of_this_turn_is_asked_as_phase_asks_it(said, deed):
     condition = asked["does"]["condition"]
     assert condition["lhs"]["qty"] == {**phases, "action": deed}
     assert (condition["comparator"], condition["rhs"]["value"]) == ("GE", 1)
+
+
+# ── since your last turn (slots of ours on phase's window of a turn) ─────────────────
+
+
+@pytest.mark.parametrize(
+    ("words", "read"),
+    [
+        ("since your last turn", "SinceYourLastTurnEnded"),
+        ("since the end of your last turn", "SinceYourLastTurnEnded"),
+        ("since the beginning of your last turn", "SinceYourLastTurnBegan"),
+        ("last turn", "LastTurn"),
+        ("this turn", None),
+        ("since your last upkeep", ""),
+        ("since their last turn", ""),
+        ("during your last turn", ""),
+        ("since your last turn ended", ""),
+        ("since the beginning of your last upkeep", ""),
+    ],
+)
+@pytest.mark.parametrize(
+    ("card", "starts", "counts"),
+    [
+        ("Boarded Window", "At the beginning of each end step", "DamageDealtThisTurn"),
+        ("Volcanic Torrent", "~ deals X damage", "SpellsCast"),
+    ],
+)
+def test_the_words_of_a_window_and_no_others(card, starts, counts, words, read):
+    place = _place(card, starts)
+    said = _written(place, place.words.replace("this turn", words))
+    if read == "":
+        assert said is None
+        return
+    [qty] = [n for n in _nodes(said) if n.get("type") == counts]
+    assert qty.get("window") == read
+
+
+@pytest.mark.parametrize(
+    ("said", "asks"),
+    [
+        ("you haven't been dealt combat damage", ("You", "CombatOnly", "EQ", 0)),
+        ("you weren't dealt damage", ("You", None, "EQ", 0)),
+        ("you've been dealt noncombat damage", ("You", "NoncombatOnly", "GE", 1)),
+        ("you were dealt 3 or more damage", ("You", None, "GE", 3)),
+        ("an opponent was dealt combat damage", ("Opponent", "CombatOnly", "GE", 1)),
+        ("a player has been dealt damage", (None, None, "GE", 1)),
+        # of one of them, not of all together
+        ("an opponent was dealt 3 or more damage", None),
+        ("a player was dealt 3 or more damage", None),
+        ("you haven't been dealt 3 or more damage", None),
+        ("you were dealt 3 or fewer damage", None),
+        ("you dealt combat damage", None),
+        ("you were dealt excess damage", None),
+        ("you were dealt damage by a creature", None),
+        ("you were dealt damage twice", None),
+    ],
+)
+def test_who_was_dealt_damage_is_asked_as_phase_asks_it(said, asks):
+    place = _place("Boarded Window", "At the beginning of each end step")
+    was = "you were dealt 4 or more damage"
+    assert was in place.words
+    made = _written(place, place.words.replace(was, said))
+    if asks is None:
+        assert made is None
+        return
+    whose, kind, comparator, least = asks
+    asked = made["asks"]
+    qty = asked["lhs"]["qty"]
+    who = {"type": "Typed", "controller": whose}
+    anyone = {"type": "Player"}
+    to = {"type": "And", "filters": [anyone, who]} if whose else anyone
+    assert qty["target"] == to
+    assert qty.get("damage_kind") == kind
+    assert (asked["comparator"], asked["rhs"].get("value", 0)) == (comparator, least)
+
+
+def _rec_of(card: str) -> dict:
+    return corrected_record(_record(card))
+
+
+def _links_of(card: str, family: str) -> list[dict]:
+    row = card_row(test_card(card), LIMITED)
+    return [
+        link
+        for unit in row["units"]
+        for link in unit["links"]
+        if link["family"] == family
+    ]
+
+
+def test_marchesa_asks_the_turns_since_your_last_one():
+    [trig] = [
+        t for t in _rec_of("Marchesa, Resolute Monarch")["triggers"] if t["phase"]
+    ]
+    asked = trig["condition"]
+    assert asked["lhs"]["qty"]["window"] == "SinceYourLastTurnEnded"
+    assert asked["lhs"]["qty"]["damage_kind"] == "CombatOnly"
+    assert (asked["comparator"], asked["rhs"]["value"]) == ("EQ", 0)
+    draw = trig["execute"]
+    assert draw["effect"]["type"] == "Draw"
+    assert draw["sub_ability"]["effect"]["type"] == "LoseLife"
+
+
+def test_marchesas_card_has_the_word_of_its_condition():
+    """No file holds how often you are dealt no combat damage: one card counted, with
+    the word every condition nobody counts has, and the life beside it."""
+    for family in ("draw", "life"):
+        [one] = _links_of("Invasion of Fiora // Marchesa, Resolute Monarch", family)
+        assert one["once"] == "a condition"
+        assert 0.03 < one["value"] < 0.12
+
+
+def test_kaboomists_damage_is_one_point_a_use():
+    """How many noncreature spells no file holds: ONE, the life family's floor. Its two
+    triggers, as it enters and as it is turned up, keep phase's number for the player."""
+    trigs = [
+        t
+        for t in _rec_of("Concert Kaboomist")["triggers"]
+        if (t["execute"] or {}).get("effect", {}).get("type") == "DealDamage"
+    ]
+    assert [t["mode"] for t in trigs] == ["ChangesZone", "TurnFaceUp"]
+    for trig in trigs:
+        assert trig["execute"]["declares_chosen_group"] == 2**31
+        qty = trig["execute"]["effect"]["amount"]["qty"]
+        assert qty["filter"]["type_filters"] == [{"Non": "Creature"}]
+        assert qty["window"] == "SinceYourLastTurnBegan"
+    for link in _links_of("Concert Kaboomist", "life"):
+        assert 0.5 < link["value"] < 1

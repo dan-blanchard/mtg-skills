@@ -131,7 +131,7 @@ Aether Vial	rs
 Aetherblade Agent	s
 Aetherflame Wall	s
 Aetherflux Conduit	r
-Aetherflux Reservoir	sr
+Aetherflux Reservoir	ss
 Aetherize	r
 Aetherling	srurss
 Aethermage's Touch	us
@@ -957,6 +957,7 @@ Blue Sun's Twilight	rr
 Blue Sun's Zenith	sr
 Blur of Heroism	s
 Blustersquall	s
+Boarded Window	s
 Body Count	r
 Body Dropper	ss
 Body Launderer	rr
@@ -3805,6 +3806,7 @@ Hunting Grounds	r
 Hunting Wilds	rrr
 Huntmaster of the Fells	ssr
 Hurkyl's Prodigy	s
+Hurkyl, Master Wizard	rrr
 Hurricane	r
 Hurska Sweet-Tooth	srr
 Hustle	r
@@ -5117,7 +5119,7 @@ Narset's Rebuke	uu
 Narset's Reversal	u
 Narset, Enlightened Exile	u
 Narset, Enlightened Master	sr
-Narset, Jeskai Waymaster	rr
+Narset, Jeskai Waymaster	rd
 Narset, Parter of Veils	u
 Nashi, Moon Sage's Scion	uu
 Nashi, Searcher in the Dark	u
@@ -5252,6 +5254,7 @@ Noble's Purse	sr
 Nobody	ss
 Nocturnal Raid	r
 Nog, Ambitious Cadet	rsr
+Noise Marine	s
 Nomads en-Kor	r
 Norin the Wary	srsr
 Norin, Swift Survivalist	rr
@@ -8264,6 +8267,7 @@ Volatile Wanderglyph	ss
 Volcanic Eruption	rr
 Volcanic Fallout	r
 Volcanic Spite	srs
+Volcanic Torrent	s
 Voldaren Bloodcaster	ss
 Voldaren Pariah	srr
 Voldaren Thrillseeker	rur
@@ -8318,7 +8322,7 @@ Wand of the Worldsoul	rrr
 Wandering Archaic	u
 Wanted Scoundrels	r
 War Balloon	s
-War Elemental	rr
+War Elemental	dr
 War Machine, Avenging Arsenal	s
 War Oracle	r
 War's Toll	r

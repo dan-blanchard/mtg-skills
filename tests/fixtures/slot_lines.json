@@ -148,5 +148,25 @@
     "slot": "PlayerActionKind::TurnFaceUp",
     "card": "Oblivious Bookworm",
     "reading": "c61e1b53bc0cd40d36a05d00081dee9ca92d3cd2e6bfaebf5d23084ee7239440"
+  },
+  {
+    "slot": "TurnWindow::SinceYourLastTurnEnded",
+    "card": "Marchesa, Resolute Monarch",
+    "reading": "f893824d39c37ef93716ab5f07fb0eb57fedc4d55ef9f6566e223c867daa0ef8"
+  },
+  {
+    "slot": "TurnWindow::SinceYourLastTurnBegan",
+    "card": "Concert Kaboomist",
+    "reading": "7c1147d2f8093bd81e945eea12f83eab8023df35d97e6672734451f98fdfe1c5"
+  },
+  {
+    "slot": "TurnWindow::SinceYourLastTurnEnded",
+    "card": "Premature Burial",
+    "reading": "f868b102008ac43457030fc76210944baf0299cf0a8eff6bca1237d0cca475ba"
+  },
+  {
+    "slot": "TurnWindow::OwnLastTurn",
+    "card": "Arboria",
+    "reading": "36d9da177cb2e35f2a9e6323e472f8600afa0c26728766002e4cd29068700809"
   }
 ]

@@ -740,10 +740,9 @@ def _x_instruction(
     target, target player draws X cards, and you gain X life, where X is …" —
     Niv-Mizzet, Guildpact: one residue per verb); ``after`` is where the
     sentence's typed trigger condition ends (:func:`trigger_condition_end`), so
-    the instruction is the effect alone ("When ~ is turned face up, it deals X
-    damage to target opponent" — Concert Kaboomist: the condition is phase's
-    ``TurnFaceUp`` mode, never part of the effect). An instruction on "the top
-    X cards" after one on your library is read with the library it elides
+    the instruction is the effect alone, the condition never part of it. An
+    instruction on "the top X cards" after one on your library is read with the
+    library it elides
     (:func:`with_elided_library`: Magus of the Mind's "Shuffle your library,
     then exile the top X cards" exiles the top of your library). ``None`` when no
     instruction names X. An instruction starts at a sentence break, at "then",

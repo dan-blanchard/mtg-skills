@@ -66,6 +66,8 @@ STILL_OPEN: dict[str, str] = {
     "Rampaging Soulrager": "a static with a condition, 'two or more' of them",
     "Soul Swindler": "a static with a condition",
     "Promising Stairs": "phase drops the condition on the win",
+    "Premature Burial": "'entered since', a property that has no window",
+    "Arboria": "a static with a condition, whose player is the one attacked",
 }
 
 ZOMBIES = {
@@ -406,6 +408,10 @@ def test_our_nodes_are_the_shapes_and_the_slots():
         "Soul Swindler",
         "Desolation",
         "Oblivious Bookworm",
+        "Marchesa, Resolute Monarch",
+        "Concert Kaboomist",
+        "Premature Burial",
+        "Arboria",
     ],
 )
 def test_phase_reads_the_line_as_before_canary(card):
@@ -503,6 +509,25 @@ NONCREATURE_CAST = {
     "scope": "Controller",
     "filter": _of({"Non": "Creature"}),
 }
+YOUR_SPELLS = {"type": "SpellsCast", "scope": "Controller"}
+YOUR_DAMAGE = {
+    "type": "DamageDealtThisTurn",
+    "source": {"type": "Any"},
+    "target": {
+        "type": "And",
+        "filters": [{"type": "Player"}, {"type": "Typed", "controller": "You"}],
+    },
+}
+#: Lines phase reads that count what happened this turn, and each of our windows there.
+OF_THIS_TURN = [
+    ("Noise Marine", "When ~ enters", YOUR_SPELLS),
+    ("Volcanic Torrent", "~ deals X damage", YOUR_SPELLS),
+    ("Boarded Window", "At the beginning of each end step", YOUR_DAMAGE),
+]
+OUR_WINDOWS = {
+    "since your last turn": "SinceYourLastTurnEnded",
+    "since the beginning of your last turn": "SinceYourLastTurnBegan",
+}
 DEVOURED_ALL = {"type": "DevouredCount"}
 DEVOURED_VAMPIRES = {**DEVOURED_ALL, "filter": _of({"Subtype": "Vampire"})}
 
@@ -588,6 +613,20 @@ BOUNTY, WITHERED = _with_a_counter("bounty"), _with_a_counter("M1M1")
             "At the beginning",
             "you turned a permanent face up",
             "you've cast a creature spell",
+            "SpellsCast",
+        ),
+        (
+            "Marchesa, Resolute Monarch",
+            "At the beginning",
+            "since your last turn",
+            "this turn",
+            "DamageDealtThisTurn",
+        ),
+        (
+            "Concert Kaboomist",
+            "When ~ enters",
+            "since the beginning of your last turn",
+            "this turn",
             "SpellsCast",
         ),
     ],
@@ -731,6 +770,11 @@ def test_the_rest_of_the_line_is_read(card, starts, phrase, nearest, form):
             "you turned a permanent face up",
             NONCREATURE_CAST,
             _deed("TurnFaceUp"),
+        ),
+        *(
+            (card, starts, "this turn", said, counts, {**counts, "window": window})
+            for card, starts, counts in OF_THIS_TURN
+            for said, window in OUR_WINDOWS.items()
         ),
         (
             "Wary Farmer",
@@ -983,6 +1027,10 @@ def test_other_words_beside_last_turn_are_not_read(asked, read):
         ("Tishana, Voice of Thunder", "ObjectCount"),
         # "if you lost life last turn": phase's own window
         ("First Response", "LifeLost"),
+        # "if you were dealt 4 or more damage this turn"
+        ("Boarded Window", "DamageDealtThisTurn"),
+        # "the number of spells you've cast this turn"
+        ("Volcanic Torrent", "SpellsCast"),
         # "if another creature entered the battlefield under your control this turn"
         ("Wary Farmer", "BattlefieldEntriesThisTurn"),
         # "tap all creatures that blocked this creature this turn"
@@ -1051,19 +1099,23 @@ def test_a_dragon_that_counts_goblins_names_them():
 # ── last turn's entries are never this turn's ───────────────────────────────────
 
 
-def _last_turns(node: object) -> object:
-    """``node`` with every count of this turn's entries made one of last turn's."""
+def _in_another_turn(node: object, window: str, count: str) -> object:
+    """``node`` with each ``count`` of this turn made one of ``window``."""
     if isinstance(node, dict):
-        node = {k: _last_turns(v) for k, v in node.items()}
-        counts = node.get("type") == "BattlefieldEntriesThisTurn"
-        return {**node, "window": "LastTurn"} if counts else node
-    return [_last_turns(v) for v in node] if isinstance(node, list) else node
+        node = {k: _in_another_turn(v, window, count) for k, v in node.items()}
+        return {**node, "window": window} if node.get("type") == count else node
+    if isinstance(node, list):
+        return [_in_another_turn(v, window, count) for v in node]
+    return node
 
 
-def _twin(card: str) -> dict:
-    """A made-up card: ``card``, but it asks what entered last turn."""
-    twin = {**test_card(card), "oracle_id": f"last-turn-{test_card(card)['oracle_id']}"}
-    recs = [_last_turns(rec) for rec in test_phase_records(card)]
+def _twin(
+    card: str, window: str = "LastTurn", count: str = "BattlefieldEntriesThisTurn"
+) -> dict:
+    """A made-up card: ``card``, but it asks ``count`` of another turn."""
+    own = f"{window}-{test_card(card)['oracle_id']}"
+    twin = {**test_card(card), "oracle_id": own}
+    recs = [_in_another_turn(rec, window, count) for rec in test_phase_records(card)]
     trees.seed_records(twin["oracle_id"], recs)
     trees.seed_trees(twin["oracle_id"], trees.build_trees(twin["oracle_id"], recs))
     assert trees.has_memoized_trees(twin["oracle_id"])

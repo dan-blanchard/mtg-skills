@@ -31,6 +31,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_core_types,
     filter_predicates,
     list_field,
+    since_your_last_turn,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.trees import trees_for
@@ -219,6 +220,8 @@ def board_counts() -> Mapping[str, Any]:
 def key_of(qty: object) -> str:
     """The key of what a bare quantity counts, ``""`` where nothing answers."""
     q = cast("Any", qty)
+    if since_your_last_turn(q):
+        return ""
     tag = tag_of(q)
     whose = tag_of(getattr(q, "player", None)) or tag_of(getattr(q, "scope", None))
     if tag == "HandSize":
@@ -266,6 +269,8 @@ def amount_key(
     if key:
         return key, times
     q = cast("Any", getattr(count, "qty", None) if tag_of(count) == "Ref" else None)
+    if since_your_last_turn(q):
+        return "", 0
     tag = tag_of(q)
     if tag == "ObjectCount" and "EquippedBy" in filter_predicates(q.filter):
         # "equipped creatures you control": no more than your Equipment (HIGH: one that

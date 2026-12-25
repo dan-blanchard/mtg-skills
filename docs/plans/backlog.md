@@ -6254,8 +6254,8 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   Portyr's "cost {X} less" binding (its `unparsed_quantity` twin holds the
   verb) and Florian, Voldaren Scion's and Surveyor's Scope's look / search,
   whose following moves phase types (no signal is lost). Niv-Mizzet,
-  Guildpact's damage and draw, Concert Kaboomist's face-up burn and Magus of
-  the Mind's impulse exile are read since the v0.133.0 reads block. A
+  Guildpact's damage and draw and Magus of the Mind's impulse exile are read
+  since the v0.133.0 reads block (Concert Kaboomist by our own parser). A
   `where_x_binding` residue is read from its instruction alone, never the
   "where X is …" half (Dan's ruling on Bound // Determined, 2026-11-25).
 

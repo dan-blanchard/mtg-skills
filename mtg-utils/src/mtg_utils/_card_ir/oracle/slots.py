@@ -183,4 +183,14 @@ SLOTS: tuple[Slot, ...] = (
         ),
     ),
     _deed("TurnFaceUp"),
+    Slot(
+        name="TurnWindow::SinceYourLastTurnEnded",
+        looks=(Look(says="SinceYourLastTurnEnded"),),
+    ),
+    Slot(
+        name="TurnWindow::SinceYourLastTurnBegan",
+        looks=(Look(says="SinceYourLastTurnBegan"),),
+    ),
+    # its one card stays unread, nothing writes it yet
+    Slot(name="TurnWindow::OwnLastTurn", looks=(Look(says="OwnLastTurn"),)),
 )

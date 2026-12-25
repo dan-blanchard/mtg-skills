@@ -15,8 +15,10 @@ from collections.abc import Callable
 from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle.context import PARENT, SELF, TRIGGERING, ParseContext
 from mtg_utils._card_ir.oracle.oracle_nom import (
+    ANY_OF,
     CARDS,
     CARDS_LIE,
+    COLOR,
     NUMBER,
     bag,
     lit,
@@ -221,6 +223,105 @@ def _doors(ctx: ParseContext) -> comb.Parser[dict]:
     return map_opt(say("unlocked", door, "among", filters(ctx)), count)
 
 
+# ── What happened in a turn ──────────────────────────────────────────────────
+
+#: Phase's ``TurnWindow`` of a count: this turn (it leaves that out), the turn before,
+#: whoever's, and two of ours, that begin as your own last turn did, or as it ended.
+WINDOW = comb.alt(
+    one_of(
+        {
+            "this turn": None,
+            "last turn": "LastTurn",
+            "since your last turn": "SinceYourLastTurnEnded",
+        }
+    ),
+    say(
+        "since",
+        one_of(
+            {
+                "the beginning of": "SinceYourLastTurnBegan",
+                "the end of": "SinceYourLastTurnEnded",
+            }
+        ),
+        "your last turn",
+    ).map(lambda read: read[0]),
+)
+
+
+def _in(window: str | None, qty: dict) -> dict:
+    return qty if window is None else {**qty, "window": window}
+
+
+_SPELL_TYPE = one_of(
+    {
+        **{t.lower(): (t,) for t in ("Creature", "Artifact", "Enchantment")},
+        **{f"non{t.lower()}": ({"Non": t},) for t in ("Creature", "Artifact")},
+        "instant or sorcery": ("Instant", "Sorcery"),
+    }
+)
+
+
+def _of_a_color(read: tuple[list[str], list[str]]) -> tuple[tuple, ...] | None:
+    colors, said = read
+    if len(set(said)) > 1 or len(set(colors)) != len(colors):
+        return None
+    return tuple(("Card", {"type": "HasColor", "color": c}) for c in colors)
+
+
+#: The kinds of a spell, any one of them: its type, or its color.
+SPELL_KIND = comb.alt(
+    _SPELL_TYPE.map(lambda types: tuple((t, None) for t in types)),
+    map_opt(separated(COLOR, *ANY_OF), _of_a_color),
+)
+SPELLS = comb.alt(lit("spells"), lit("spell"))
+_HAND = {"type": "InZone", "zone": "Hand"}
+
+
+def spells_cast(
+    scope: str,
+    kinds: tuple[tuple, ...] | None,
+    *,
+    from_hand: bool = False,
+    window: str | None = None,
+) -> dict:
+    """How many spells of any of ``kinds`` were cast: phase's ``SpellsCast``."""
+    hand = (_HAND,) if from_hand else ()
+    nodes = [
+        Filter((kind,) if kind else (), None, (*hand, *((of,) if of else ()))).node()
+        for kind, of in kinds or ((None, None),)
+    ]
+    qty: dict = {"type": "SpellsCast", "scope": scope}
+    if kinds or from_hand:
+        one = len(nodes) == 1
+        qty["filter"] = nodes[0] if one else {"type": "Or", "filters": nodes}
+    return _in(window, qty)
+
+
+#: "Noncreature spells you've cast this turn".
+_SPELLS_CAST = say(comb.opt(SPELL_KIND), SPELLS, "you've cast", WINDOW).map(
+    lambda read: {
+        "type": "Ref",
+        "qty": spells_cast("Controller", read[0], window=read[2]),
+    }
+)
+
+
+def player(controller: str | None) -> dict:
+    """A player as phase's records of damage name them."""
+    anyone = {"type": "Player"}
+    if controller is None:
+        return anyone
+    return {"type": "And", "filters": [anyone, Filter((), controller).node()]}
+
+
+def damage_dealt(to: dict, kind: str | None = None, window: str | None = None) -> dict:
+    """The damage dealt to an object or a player: phase's ``DamageDealtThisTurn``."""
+    only = {"damage_kind": kind} if kind else {}
+    anybodys = {"type": "Any"}
+    qty = {"type": "DamageDealtThisTurn", "source": anybodys, "target": to, **only}
+    return _in(window, qty)
+
+
 def deeds(kind: str, who: str = "Controller") -> dict:
     """How often a player did something this turn, by phase's count of it."""
     return {"type": "PlayerActionsThisTurn", "player": {"type": who}, "action": kind}
@@ -243,7 +344,14 @@ def counted(ctx: ParseContext) -> comb.Parser[dict]:
 
     def go(s: str) -> tuple[dict, str] | None:  # built where the words come to it
         zones = comb.alt(_IN_A_ZONE, _OF_A_KEYWORD)
-        kinds = _devoured(ctx), _doors(ctx), _DEEDS, _objects(ctx), those(ctx)
+        kinds = (
+            _devoured(ctx),
+            _doors(ctx),
+            _DEEDS,
+            _SPELLS_CAST,
+            _objects(ctx),
+            those(ctx),
+        )
         there = comb.alt(_colors(ctx), *kinds)
         what = comb.alt(zones, there)
         return what.run(s)
@@ -375,11 +483,6 @@ def multiplied(effect: dict, counts: dict) -> dict | None:
     return out if out != effect else None
 
 
-def _player(controller: str) -> dict:
-    whose = Filter((), controller).node()
-    return {"type": "And", "filters": [{"type": "Player"}, whose]}
-
-
 def _itself(ctx: ParseContext) -> comb.Parser[dict]:
     return map_opt(already_named(ctx), lambda t: t.node if t.node == SELF else None)
 
@@ -395,14 +498,11 @@ def _damage_dealt(ctx: ParseContext) -> comb.Parser[dict]:
     """ "The damage dealt to you this turn", "the amount of damage dealt to it this
     turn", of the card itself: no record holds that of another object."""
     to = comb.alt(
-        one_of({"you": _player("You"), "your opponents": _player("Opponent")}),
+        one_of({"you": player("You"), "your opponents": player("Opponent")}),
         _itself(ctx),
     )
     dealt = say("the", comb.opt(lit("amount of")), "damage dealt to", to, "this turn")
-    anybodys = {"type": "Any"}
-    return dealt.map(
-        lambda read: _ref("DamageDealtThisTurn", source=anybodys, target=read[1])
-    )
+    return dealt.map(lambda read: {"type": "Ref", "qty": damage_dealt(read[1])})
 
 
 #: All the cards of one zone of yours: phase has a word for each.
