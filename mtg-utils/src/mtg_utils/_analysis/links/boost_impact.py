@@ -2118,6 +2118,17 @@ def _counts_beside(link: BoostLink, card: dict) -> bool:
     )
 
 
+def _gives_creatures(link: BoostLink, card: dict) -> bool:
+    """Whether what a use of ``link`` gives up is creatures alone: its payment's own
+    leave link says the kind."""
+    paid = [
+        one.types
+        for one in card_leave_links(card)
+        if one.role == "cost" and one.ability == link.ability and one.whose != "self"
+    ]
+    return bool(paid) and all(kinds == ("Creature",) for kinds in paid)
+
+
 def _bought_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part | None:
     """Haste a creature buys itself for mana ("{R}: this creature gains haste") or for
     another creature given up (``Board.untapped_others``): its own arrival-turn attack
@@ -2125,7 +2136,7 @@ def _bought_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part 
     life, _status = own_haste(replace(link, conditional=False), card, board)
     came = arrival_rows(card, board)
     cost = printed_value(card) + link.mana_in
-    given = link.permanents_given
+    given = link.permanents_given if _gives_creatures(link, card) else 0
 
     def pays(turn: int) -> float:
         fits = _mana_fits(cost, board, turn) if link.mana_in else 1.0
@@ -2328,7 +2339,7 @@ def haste_part(
             return on_its_turns(whole, now) if now else None
         return qp.quick(whole, qp.row(COUNT_IF_ROW)) if qp.admits(link) else None
     bought = link.use_kind == "mana" or (
-        link.use_kind == "other_cost" and link.permanents_given
+        link.use_kind == "other_cost" and _gives_creatures(link, card)
     )
     if link.who == "self" and bought and link.held == TURN:
         return _bought_haste(link, card, board, kind)

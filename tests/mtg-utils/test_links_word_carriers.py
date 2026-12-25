@@ -72,6 +72,7 @@ def test_a_figure_that_holds_something_else_carries_nothing(card, silent):
     ],
     ids=lambda v: v.get("name") if isinstance(v, dict) else "",
 )
+# invariant: what no carried row holds keeps its word
 def test_a_carried_row_leaves_what_it_does_not_hold(card, silent):
     assert set(_words(card)) == {silent}
 

@@ -154,6 +154,7 @@ def test_a_cast_of_a_colour_pair_is_no_cast_of_any_spell(name):
     assert {p.word for p in got.parts} == {bi.UNNAMED_CAST}
 
 
+# invariant: haste given to another creature for a land given up stays unread
 def test_haste_bought_for_another_with_a_permanent_reads_no_life():
     assert ab.ability_boosts(test_card("Need for Speed"), LIMITED).life == 0
 

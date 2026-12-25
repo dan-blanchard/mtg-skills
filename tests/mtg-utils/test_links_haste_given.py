@@ -146,3 +146,13 @@ def test_a_haste_aimed_at_another_creature_is_not_the_arriving_one_s():
     links = card_boost_links(test_card("Dowsing Device // Geode Grotto"))
     assert links
     assert not any(map(bi._as_it_enters, links))
+
+
+# invariant: another creature is asked for only where a creature is the price
+def test_an_artifact_given_up_asks_for_no_creature():
+    """Hungering Puppetbeast: "{1}, Sacrifice another artifact: ... It gains your choice
+    of trample, hexproof, or haste": read on its mana, as it was."""
+    life = bi.boosted(test_card("Hungering Puppetbeast"), LIMITED).life
+    assert life == 0
+    got = ab.ability_boosts(test_card("Hungering Puppetbeast"), LIMITED).life
+    assert 1.05 < got < 1.20
