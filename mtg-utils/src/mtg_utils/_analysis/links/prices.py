@@ -1,0 +1,469 @@
+"""PRICES NO EFFECT'S NUMBER HOLDS (ADR-0070's amendment "every price is charged by
+somebody"): what a line of a card asks of your board that is no permanent, card or life
+given up, so that ``paid`` and the families' own prices leave it: creatures of yours
+TAPPED for it (saddle, CR 702.171a; enlist, CR 702.154a; "tap two untapped creatures you
+control"), +1/+1 COUNTERS taken off a creature of yours, and the mana that KEEPS a card
+(cumulative upkeep, CR 702.24a). Each is a figure of its own below 0, never netted
+against what the line brings.
+
+HOW OFTEN: as often as what the line buys is counted (``paid.bought``), on the turns the
+line is used (``effect_events_impact.unit_use_turns``: another creature has to be there
+where the supply says so); a line that buys nothing counted is not paid for
+(:data:`NOTHING_BOUGHT`).
+
+HOW MUCH. A creature tapped in your own turn before combat: a plain creature's rents of
+that round, as a Vehicle's crew costs (``body_presence.crew_rent``: a token's rents, the
+cheapest creatures that will do), HIGH where the one tapped would have stayed at home.
+One tapped for an attack after the attackers are chosen (enlist, "whenever this creature
+attacks, you may tap ...") had not attacked: its block of the next round alone, half a
+round (row B5.2 of ``data/quick_pass.json``). A player pays only where it pays: where
+all a line brings is points, the price is never more than they are, as a crewed
+Vehicle's body never reads below 0 (row B1.3). NO FIGURE, a word: a creature tapped at
+instant speed, for nothing that needs your own turn (it is tapped at the opponent's end
+of turn, :data:`AT_THEIR_END`), after combat, or for a spell's additional cost
+(:data:`FOR_A_CAST`), and where a land, an artifact or a permanent that lies idle pays
+(:data:`IDLE_PAYS`). A creature's own {T} is no price here (the owner's decision of
+2026-12-15: a body is read gross).
+
+A counter taken off: what the body is worth with it less without it, for the turns left
+(the size curve's stock at the end of that turn). Cumulative upkeep: 1 mana, then 2,
+then 3, on each turn the card is still out, at the share of a mana that had a use
+(``mana_impact.tapped_price_on``), beside an Equipment's equip mana.
+
+Every value comes from a pinned file or the board; no number of its own but 0 and 1."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, Any
+
+from mtg_utils._analysis.links import animated, having
+from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import effect_events_impact as ei
+from mtg_utils._analysis.links import paid as pa
+from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.back_face import turns_over as _turns_it_over
+from mtg_utils._analysis.links.creature_body import card_body
+from mtg_utils._analysis.links.deaths import ability_key
+from mtg_utils._analysis.links.impact import (
+    arrival_profiles,
+    printed_value,
+    stays_as,
+)
+from mtg_utils._analysis.links.mana_impact import tapped_price_on
+from mtg_utils._analysis.links.supplies import cost_count, others_tapped
+from mtg_utils._analysis.links.terms import terms
+from mtg_utils._card_ir.crosswalk.reads import (
+    at_instant_speed,
+    cost_mana_value,
+    filter_predicates,
+    iter_cost_leaves,
+    or_arms,
+    tag_of,
+)
+from mtg_utils._card_ir.trees import trees_for
+
+if TYPE_CHECKING:
+    from mtg_utils._analysis.links.impact import Board
+    from mtg_utils._analysis.links.terms import Payment, TermsKey
+    from mtg_utils._card_ir.crosswalk.core import AbilityUnit
+    from mtg_utils._card_ir.trees import ConceptTree
+
+    type Turns = tuple[tuple[int, float], ...]
+
+#: What a price takes, by the terms record's word (``terms.What``).
+TAPPED = "other_permanents_tapped"
+OWN_COUNTERS, OTHER_COUNTERS = "own_counters", "other_counters"
+KEPT = "mana"
+#: The words of a figure, and of a price that has none.
+CREW = "creatures of yours tapped before combat, as a crew is (high: one may stay home)"
+BLOCK = "a creature that did not attack, tapped: its block of that round"
+COUNTER = "a +1/+1 counter taken off: its step for the turns left"
+UPKEEP = "INFO: the mana that keeps it, on the turns it is kept, never added"
+CAPPED = "paid only where it pays: no more than the points it brings"
+NOTHING_BOUGHT = "not paid: nothing it buys is counted"
+AT_THEIR_END = "tapped at the opponent's end of turn or after combat: no price"
+FOR_A_CAST = "creatures tapped as a spell is cast: which would have fought is not read"
+THE_BODYS = "it buys the card's own body: the creatures tapped are not taken off"
+IDLE_PAYS = "a land, an artifact or an idle permanent pays: no price"
+
+_SADDLE, _SADDLED, _ENLISTED = "Saddle", "IsSaddled", "Enlisted"
+_UPKEEP_LEAF, _TAP_LEAF, _COUNTER_LEAF = "PerCounter", "TapCreatures", "RemoveCounter"
+_PLUS_ONE = "P1P1"
+#: The events of your own attack, after the attackers are chosen (CR 508.1).
+_ATTACKS = frozenset({"Attacks", "AttackersDeclared", "YouAttack", _ENLISTED})
+#: The steps of a turn from which a creature tapped has fought already.
+_AFTER_COMBAT = frozenset({"End", "PostCombatMain", "EndCombat", "Cleanup"})
+_MODES = "mode_abilities"
+#: What a +1/+1 counter adds to: power and toughness.
+_BOTH = len(("power", "toughness"))
+
+
+@dataclass(frozen=True)
+class Asked:
+    """A payment as ``paid.bought`` reads one: a price of the ability ``ability`` of
+    the unit ``unit``, no family's link of its own."""
+
+    unit: str
+    ability: str
+    delivery: str
+    #: Which mode of a modal ability is paid for, ``None`` for the whole ability.
+    mode: int | None = None
+    optional: bool = False
+    conditional: bool = False
+    whose: str = "yours"
+    use_kind: str = ""
+    spends: tuple[tuple[str, int], ...] = ()
+
+
+@dataclass(frozen=True)
+class Price:
+    """One price of one line: what it takes, how often a game, and its figure."""
+
+    unit: str
+    what: str
+    leaf: str
+    count: int | None
+    uses: float = 0.0
+    #: Points of win chance, or mana that had a use for :data:`KEPT`; below 0.
+    value: float = 0.0
+    word: str = ""
+
+    @property
+    def nothing(self) -> bool:
+        """Whether it is not paid, as nothing it buys is counted."""
+        return self.word == NOTHING_BOUGHT
+
+
+def _place(tree: ConceptTree, key: TermsKey) -> int | None:
+    """Where in ``tree.units`` the unit of ``key`` stands (a key counts within its own
+    origin: the first trigger, the first ability)."""
+    return next(
+        (
+            at
+            for at, unit in enumerate(tree.units)
+            if unit.origin == key.origin and unit.index == key.unit
+        ),
+        None,
+    )
+
+
+def _mode(unit: AbilityUnit) -> str:
+    """The event a trigger waits for, ``""`` for any other unit."""
+    mode = getattr(unit.node, "mode", None)
+    return (tag_of(mode) or str(mode)) if unit.origin == "trigger" else ""
+
+
+def _leaf(unit: AbilityUnit, key: TermsKey, one: Payment) -> object | None:
+    """The typed cost leaf of a payment, by its key."""
+    node: Any = unit.node
+    if key.path[0] == "costs":
+        node = getattr(node, "cost", None)
+    else:
+        for step in key.path:
+            if node is None:
+                return None
+            node = node[step] if isinstance(step, int) else getattr(node, step, None)
+    if tag_of(node) == one.leaf:
+        return node
+    leaves = (leaf for leaf in iter_cost_leaves(node) if tag_of(leaf) == one.leaf)
+    return next(leaves, None)
+
+
+def _types(filt: object) -> frozenset[str]:
+    """The core types one filter's words name, over its arms."""
+    found: set[str] = set()
+
+    def read(words: object) -> None:
+        for word in words if isinstance(words, (list, tuple)) else (words,):
+            if isinstance(word, str):
+                found.add(word)
+            elif (inner := getattr(word, "data", None)) is not None:
+                read(inner)
+
+    for arm in or_arms(filt):
+        read(getattr(arm, "type_filters", None) or ())
+    return frozenset(found)
+
+
+def _bought(card: dict, asked: Asked, board: Board) -> tuple[Turns, bool]:
+    """(when a game the line is paid for: as often as what it buys is counted, on the
+    turns it is used; whether all it buys is points)."""
+    face, _bar, index = asked.unit.rpartition("|")
+    own = ei.unit_use_turns(card, face, int(index), board)
+    buys = pa.bought(card, asked, board)
+    total = sum(n for _t, n in own)
+    if not buys.what or not total or buys.uses == 0:
+        return (), False
+    uses = total if buys.uses is None else buys.uses * buys.chance
+    points = set(buys.what) <= {"boosts"}
+    return tuple((turn, n * uses / total) for turn, n in own), points
+
+
+def _points(card: dict, unit: str, board: Board) -> float:
+    """The points of win chance the boosts of one line bring over a game."""
+    from mtg_utils._analysis.links import families as fa
+
+    row = fa.by_name("boost")
+    if row.counted is None or row.value is None:
+        return 0.0
+    links = [got for got in row.counted(card, None) if row.unit(got) == unit]
+    return sum(row.value(card, got, None, board, lambda _s: None) for got in links)
+
+
+def _creatures(leaf: object, count: int, board: Board, turn: int) -> float:
+    """How many creatures a tap of ``count`` takes on own turn ``turn``: all of them, or
+    what your artifacts there leave over for a price an artifact pays as well."""
+    if "Artifact" not in _types(getattr(leaf, "filter", None)):
+        return float(count)
+    there = (
+        having.chance("Type:Artifact", n, board, turn, out=False, itself=False) or 0.0
+        for n in range(1, count + 1)
+    )
+    return max(0.0, count - sum(there))
+
+
+def _held_to_your_turn(tree: ConceptTree, unit: AbilityUnit, *, buys_mana: bool) -> str:
+    """Why a tap at the ability of ``unit`` has no figure, ``""`` for one held to your
+    own turn before combat is over: at sorcery speed, by an event of your turn, or for
+    mana, which is spent there."""
+    if unit.kind == "Activated":
+        own = buys_mana or not at_instant_speed(tree, unit)
+        return "" if own else AT_THEIR_END
+    phase = getattr(unit.node, "phase", None)
+    late = (tag_of(phase) or str(phase)) in _AFTER_COMBAT
+    return AT_THEIR_END if late or _mode(unit) == "DamageDone" else ""
+
+
+def _tapped(
+    card: dict, tree: ConceptTree, at: int, key: TermsKey, one: Payment, board: Board
+) -> Price:
+    """Creatures of yours tapped as an ability's cost, or as it resolves."""
+    unit = tree.units[at]
+    name = f"{tree.name}|{at}"
+    got = Price(name, TAPPED, one.leaf, one.count)
+    if one.when == "cast":
+        return replace(got, word=FOR_A_CAST)
+    leaf = _leaf(unit, key, one)
+    filt = getattr(leaf, "filter", None)
+    named = cost_count(getattr(getattr(leaf, "requirement", None), "count", None))
+    types = _types(filt)
+    creatures = not types or "Creature" in types or "Token" in filter_predicates(filt)
+    if leaf is None or named is None or not creatures or "Land" in types:
+        return replace(got, word=IDLE_PAYS)
+    spend = others_tapped(tree, leaf, ("tapped", named))
+    tokens = "Token" in filter_predicates(filt)  # the card asking is none
+    count = spend[1] if spend is not None and not tokens else named
+    asked = Asked(
+        name,
+        ability_key(tree, at, unit),
+        "activated" if unit.kind == "Activated" else "triggered",
+        optional=one.when == "resolution",
+    )
+    turns, points = _bought(card, asked, board)
+    if not turns:
+        woken = animated.becomes(card)
+        whole = woken is not None and at in woken.units
+        whole = whole or _turns_it_over(unit)
+        return replace(got, count=count, word=THE_BODYS if whole else NOTHING_BOUGHT)
+    buys_mana = any("mana" in word for word in pa.bought(card, asked, board).what)
+    if word := _held_to_your_turn(tree, unit, buys_mana=buys_mana):
+        return replace(got, count=count, uses=sum(n for _t, n in turns), word=word)
+    if buys_mana:
+        turns = _with_a_use(card, name, asked.ability, turns, board)
+    share, word = (_half(), BLOCK) if _mode(unit) in _ATTACKS else (1.0, CREW)
+    paid = share * sum(
+        n * _creatures(leaf, count, board, turn) * bp.crew_rent("yours", 1, turn)
+        for turn, n in turns
+    )
+    return _charged(
+        replace(got, count=count, word=word), card, turns, paid, board, points=points
+    )
+
+
+def _with_a_use(
+    card: dict, unit: str, ability: str, turns: Turns, board: Board
+) -> Turns:
+    """``turns`` of a tap for mana held to the mana that had a use: a creature is tapped
+    for mana that is spent."""
+    from mtg_utils._analysis.links import families as fa
+
+    row, used = fa.by_name("mana"), sum(n for _t, n in turns)
+    if row.counted is None or row.value is None:
+        return turns
+    made = sum(
+        row.value(card, got, None, board, lambda _s: None) / (got.amount or 1)
+        for got in row.counted(card, None)
+        if ability in (got.ability, unit)
+    )
+    return tuple((t, n * min(1.0, made / used)) for t, n in turns) if used else turns
+
+
+def _half() -> float:
+    """What a creature tapped after the attack loses of a round: its block."""
+    return qp.factor(qp.row(bp.TAPPED_ROW))
+
+
+def _charged(
+    got: Price, card: dict, turns: Turns, paid: float, board: Board, *, points: bool
+) -> Price:
+    """``got`` at ``paid`` points; no more than all it buys where that is points."""
+    most = _points(card, got.unit, board) if points else paid
+    if paid > most:
+        got = replace(got, word=f"{got.word}; {CAPPED}")
+    return replace(
+        got, uses=sum(n for _t, n in turns), value=-max(0.0, min(paid, most))
+    )
+
+
+def _keyword_taps(card: dict, tree: ConceptTree, board: Board) -> list[Price]:
+    """A Mount's saddle, on the counted share of its attacks made saddled, and enlist,
+    on the attacks that find another creature."""
+    out: list[Price] = []
+    needed = dict(tree.card_keyword_amounts).get(_SADDLE)
+    for index, unit in enumerate(tree.units):
+        saddled = _SADDLED in filter_predicates(getattr(unit.node, "valid_card", None))
+        enlists = _mode(unit) == _ENLISTED
+        if not (saddled and needed) and not enlists:
+            continue
+        name = f"{tree.name}|{index}"
+        asked = Asked(name, ability_key(tree, index, unit), "triggered:attacks")
+        got = Price(name, TAPPED, _SADDLE if saddled else _ENLISTED, needed)
+        used = ei.unit_use_turns(card, tree.name, index, board)
+        _turns, points = _bought(card, asked, board)
+        if not _turns:
+            out.append(replace(got, word=NOTHING_BOUGHT))
+            continue
+        if saddled and needed:
+            paid = sum(n * bp.crew_rent("yours", int(needed), t) for t, n in used)
+            got = replace(got, word=CREW)
+        else:
+            used = tuple((t, n * board.untapped_others(1, t)) for t, n in used)
+            paid = _half() * sum(n * bp.crew_rent("yours", 1, t) for t, n in used)
+            got = replace(got, count=1, word=BLOCK)
+        out.append(_charged(got, card, used, paid, board, points=points))
+    # one saddling (one creature enlisted) serves every line that asks for it: the most
+    return [max(out, key=lambda p: -p.value)] if out else []
+
+
+def _printed(card: dict) -> int:
+    """The power and toughness printed on the front face, together."""
+    front = next(iter(card.get("card_faces") or [card]))
+    sizes = (str(front.get(k) or card.get(k) or "") for k in ("power", "toughness"))
+    return sum(int(size) for size in sizes if size.isdigit())
+
+
+def _counter(
+    card: dict, tree: ConceptTree, at: int, key: TermsKey, one: Payment, board: Board
+) -> Price | None:
+    """A +1/+1 counter taken off a creature of yours; ``None`` for another kind, a store
+    of uses that no board misses."""
+    unit = tree.units[at]
+    kind = getattr(_leaf(unit, key, one), "counter_type", None)
+    kind = getattr(kind, "data", kind)
+    body = bp.usual(card_body(card))
+    # any counter ("remove a counter from ..."): a +1/+1 counter, the one there most
+    if kind not in (_PLUS_ONE, None) or not body.creature:
+        return None
+    path = key.path
+    asked = Asked(
+        name := f"{tree.name}|{at}",
+        ability_key(tree, at, unit),
+        "activated" if one.when == "activation" else "triggered",
+        mode=int(path[path.index(_MODES) + 1]) if _MODES in path else None,
+        optional=one.when == "resolution",
+    )
+    got = Price(name, one.what, one.leaf, one.count)
+    turns, _points_only = _bought(card, asked, board)
+    if not turns:
+        return replace(got, word=NOTHING_BOUGHT)
+    # a counter is one more power and one more toughness (CR 122.1a)
+    size, step = body.size or 0, _BOTH * (one.count or 1)
+    if one.uses is None and size == _printed(card):
+        size += step  # the size read holds no counter: the one taken off was on it
+    paid = sum(
+        n
+        * (
+            bp.size_worth("yours", bp.class_of(body), size, turn, stock=True)
+            - bp.size_worth("yours", bp.class_of(body), size - step, turn, stock=True)
+        )
+        for turn, n in turns
+    )
+    return replace(got, uses=sum(n for _t, n in turns), value=-paid, word=COUNTER)
+
+
+def _kept(
+    card: dict, tree: ConceptTree, at: int, key: TermsKey, one: Payment, board: Board
+) -> Price:
+    """Cumulative upkeep's mana (CR 702.24a): one more each upkeep it is still out."""
+    base = getattr(_leaf(tree.units[at], key, one), "base", None)
+    each = cost_mana_value(getattr(base, "cost", base)) or 1
+    paid = uses = 0.0
+    for cast, weights in arrival_profiles(printed_value(card), board, stays_as(card)):
+        for turn, share in weights:
+            if turn > cast:
+                uses += share
+                paid += share * (turn - cast) * each * tapped_price_on(turn, "use")
+    name = f"{tree.name}|{at}"
+    return Price(name, KEPT, one.leaf, one.count, uses, -paid, UPKEEP)
+
+
+def prices(card: dict, board: Board) -> tuple[Price, ...]:
+    """Every price of ``card`` no effect's number holds, one a line and kind."""
+    out: list[Price] = []
+    for tree in trees_for(card):
+        for key, one in terms(tree).payments.items():
+            if (at := _place(tree, key)) is None:
+                continue
+            if one.what == TAPPED and one.leaf == _TAP_LEAF:
+                out.append(_tapped(card, tree, at, key, one, board))
+            elif one.what in (OWN_COUNTERS, OTHER_COUNTERS):
+                if one.leaf == _COUNTER_LEAF and (
+                    (got := _counter(card, tree, at, key, one, board)) is not None
+                ):
+                    out.append(got)
+            elif one.what == KEPT and one.leaf == _UPKEEP_LEAF:
+                out.append(_kept(card, tree, at, key, one, board))
+        out += _keyword_taps(card, tree, board)
+    return tuple(out)
+
+
+#: The words of a price that has no figure (:func:`no_figure_says`), and what it takes.
+NO_FIGURE = "a price no figure holds"
+_TAKES = {
+    TAPPED: "other permanents of yours tapped",
+    OWN_COUNTERS: "of its own counters removed",
+    OTHER_COUNTERS: "counters removed from permanents of yours",
+}
+
+
+def no_figure_says(card: dict, board: Board) -> tuple[str, ...]:
+    """The prices ``card`` asks that no family's figure holds, one a line of the card,
+    each with why. Words for a reader; nothing here is a number."""
+    out: list[str] = []
+    for one in prices(card, board):
+        if not one.value:
+            count = "" if one.count is None else f"{one.count} "
+            face, _bar, unit = one.unit.rpartition("|")
+            takes = f"{count}{_TAKES.get(one.what, one.what)}"
+            out.append(f"{NO_FIGURE}, {face} unit {unit}: {takes} ({one.word})")
+    return tuple(dict.fromkeys(out))
+
+
+__all__ = [
+    "AT_THEIR_END",
+    "BLOCK",
+    "CAPPED",
+    "COUNTER",
+    "CREW",
+    "FOR_A_CAST",
+    "IDLE_PAYS",
+    "NOTHING_BOUGHT",
+    "NO_FIGURE",
+    "THE_BODYS",
+    "UPKEEP",
+    "Asked",
+    "Price",
+    "no_figure_says",
+    "prices",
+]

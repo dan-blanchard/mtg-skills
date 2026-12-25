@@ -61,8 +61,6 @@ PAID = "yours: paid"
 #: The words of a payment's figure: what it was paid for, or that it keeps its own rate.
 PAID_FOR = "paid for"
 TURNED = "its other face, as often as counted"
-#: The words of a price that has no figure (:func:`no_figure_says`).
-NO_FIGURE = "a price no figure holds"
 OWN_RATE = "paid at the ability's own rate: nothing it buys says how often it is used"
 #: The same where all it buys is a save of its own card (:attr:`Bought.saves`).
 SAVES_RATE = "paid at the ability's own rate: its save counts where it met an answer"
@@ -163,6 +161,8 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                 mine = at == unit if at else getattr(got, "ability", "") == link.ability
                 if not mine or fam.role(got) == "cost" or _pays(got) or _life_paid(got):
                     continue
+                if _another_mode(link, got):
+                    continue
                 if side == "yours" and not _comes_back(got):
                     continue  # what it takes of yours is a gain only as it comes home
                 if handed and not _is_handed(got):
@@ -258,6 +258,13 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
         tuple(dict.fromkeys(word for _waits, _option, word, *_rest in does)),
         chance,
     )
+
+
+def _another_mode(link: Any, got: Any) -> bool:  # noqa: ANN401 - any family's link
+    """Whether ``got`` stands in another mode than the one ``link`` pays for ("choose
+    one: put a counter on it; or remove a counter ... If you do, draw a card")."""
+    mode, option = getattr(link, "mode", None), getattr(got, "option", None)
+    return mode is not None and option is not None and option.option != mode
 
 
 def _its_own_uses(card: dict, unit: str, board: Board) -> float:
@@ -736,29 +743,4 @@ def words(card: dict, links: list[DeathLink], board: Board) -> tuple[str, ...]:
             out.append(f"{PAID_FOR}: {', '.join(got.what)}")
         if got.saves or got.uses is None:
             out.append(SAVES_RATE if got.saves else OWN_RATE)
-    return tuple(dict.fromkeys(out))
-
-
-#: What a price can give up that no family counts, by the terms record's word
-#: (``terms.What``), as a sheet says it.
-_NO_FIGURE = {
-    "other_permanents_tapped": "other permanents of yours tapped",
-    "own_counters": "of its own counters removed",
-    "other_counters": "counters removed from permanents of yours",
-}
-
-
-def no_figure_says(card: dict) -> tuple[str, ...]:
-    """The prices ``card`` asks that no family's figure holds, one a line of the card:
-    your other permanents tapped, counters removed ("Tap two untapped creatures you
-    control: ..."). Words for a reader; nothing here is a number."""
-    from mtg_utils._analysis.links.terms import terms
-
-    out: list[str] = []
-    for tree in trees_for(card):
-        for key, one in terms(tree).payments.items():
-            if one.what in _NO_FIGURE and one.leaf in ("TapCreatures", "RemoveCounter"):
-                count = "" if one.count is None else f"{one.count} "
-                price = f"{count}{_NO_FIGURE[one.what]}"
-                out.append(f"{NO_FIGURE}, {tree.name} unit {key.unit}: {price}")
     return tuple(dict.fromkeys(out))

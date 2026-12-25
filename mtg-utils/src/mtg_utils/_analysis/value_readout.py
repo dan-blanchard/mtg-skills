@@ -36,6 +36,7 @@ from mtg_utils._analysis.links import errs
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import fit as ft
 from mtg_utils._analysis.links import paid as pa
+from mtg_utils._analysis.links import prices as pr
 from mtg_utils._analysis.links.answers import said
 from mtg_utils._analysis.links.face_down import turning
 from mtg_utils._analysis.links.impact import BOARDS, Board
@@ -107,7 +108,7 @@ class CardReadout:
     errors: tuple[str, ...] = ()
     #: The word of a gift the card may promise (``families.gift_word``), "" for none.
     gift: str = ""
-    #: The prices it asks that no figure holds (``paid.no_figure_says``).
+    #: The prices it asks that no figure holds (``prices.no_figure_says``).
     prices: tuple[str, ...] = ()
 
 
@@ -250,7 +251,7 @@ def card_readout(
         _not_read(abilities),
         tuple(errors),
         gift=fm.gift_word(card),
-        prices=pa.no_figure_says(card),
+        prices=pr.no_figure_says(card, board),
     )
 
 

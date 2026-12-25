@@ -140,6 +140,7 @@ from mtg_utils._analysis.links import mill_impact as mm
 from mtg_utils._analysis.links import noncreature_impact as nc
 from mtg_utils._analysis.links import paid as pa
 from mtg_utils._analysis.links import plan_value as pv
+from mtg_utils._analysis.links import prices as asked
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
@@ -3381,6 +3382,45 @@ def _second_cast(card: dict, board: Board) -> dict | None:
     }
 
 
+#: The family of the prices no effect's number holds (``prices``): what its figures are
+#: called.
+PRICES = "prices"
+CREATURES_TAPPED = "yours: creatures tapped as a price"
+COUNTERS_TAKEN = "yours: counters taken off as a price"
+KEPT_BY_MANA = "what keeps it: mana"
+
+
+def _prices_read(
+    card: dict, board: Board, _deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    """What the card's lines ask that is no permanent, card or life given up, by kind,
+    each below 0 and never netted against what the line brings (``prices.prices``)."""
+    parts: dict[tuple[str, str], list[asked.Price]] = {}
+    for one in asked.prices(card, board):
+        kind = {asked.TAPPED: CREATURES_TAPPED, asked.KEPT: KEPT_BY_MANA}
+        unit = MANA_WITH_A_USE if one.what == asked.KEPT else WIN_POINTS
+        parts.setdefault((kind.get(one.what, COUNTERS_TAKEN), unit), []).append(one)
+    return tuple(
+        Figure(
+            part,
+            sum(one.value for one in ones),
+            unit,
+            QUICK,
+            tuple(dict.fromkeys(one.word for one in ones if one.value)),
+        )
+        for (part, unit), ones in parts.items()
+    )
+
+
+def _prices(card: dict, board: Board) -> dict | None:
+    """The prices' row: ``None`` for a card with no such price that has a figure. It
+    covers no ability: a price is no effect."""
+    figures = [f for f in _prices_read(card, board, None) if f.value]
+    if not figures:
+        return None
+    return {"parts": {f.part: f.value for f in figures}, "status": QUICK}
+
+
 #: The body's family.
 BODY = "body"
 CARD_FAMILIES: tuple[CardFamily, ...] = (
@@ -3404,6 +3444,13 @@ CARD_FAMILIES: tuple[CardFamily, ...] = (
         read=_second_cast_read,
         label=SECOND_CAST,
         units=UNITS,
+    ),
+    CardFamily(
+        PRICES,
+        row=_prices,
+        read=_prices_read,
+        label=PRICES,
+        units=(WIN_POINTS, MANA_WITH_A_USE),
     ),
 )
 
