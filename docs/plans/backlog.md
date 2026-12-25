@@ -7,21 +7,24 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 ## Open
 
 - **Prices: what `prices-1` left** (2026-12-25; ADR-0070's amendment "every price is charged by somebody"; the list and its tool
-  `~/mtg/tuner-work/cause-graph/impact/prices-1/`, `price_meter.py`). Sixty-nine payments nobody charges, by kind: (a) an Equipment
+  `~/mtg/tuner-work/cause-graph/impact/prices-1/`, `price_meter.py`). Sixty-seven payments nobody charges, by kind: (a) an Equipment
   that gives ITSELF up by the ability it hands its creature (Sunfire Torch, Spare Dagger, Deconstruction Hammer, Citizen's Crowbar):
   its boost's stay does not end there, HIGH. (b) A creature exiled as a cost and handed back later (Fear of Abduction). (c) A land
   given up where the mana number declines its half of a use the card-draw number counts (Redrock Sentinel): one use, two answers.
-  (d) A kind no split knows: "sacrifice a Room", "an Aura attached to this creature" (Intruding Soulrager, Faunsbane Troll; the Troll's
-  is a token of its own). (e) A whole hand discarded or exiled (Byway Barterer, Vaultguard Trooper, Herigast): nobody counts how many
-  cards it holds then. (f) Something handed to an opponent, an exchange, "for each card in your hand" (Hand of Vecna, whose other equip
-  asks {2}). FAULTS OF SIZE: "tap three untapped artifacts or creatures" does not ask whether three are there (Warden of the Inner Sky,
-  Baylen, the Haymaker, Sunshot Militia: HIGH); the taps of a spell's cost (teamwork, CR 702.194a; convoke's kin) have a word alone, for
-  nobody counted which of them would have fought; a creature nobody saddles as often as the line is read (the uses by kind, another
-  slice). An alternative cost of several permanents (Delraich) is still filed as aimed at your own. A ritual cast as a prepared copy
+  (d) A kind no split knows: "sacrifice a Room", "an Aura attached to this creature" (Intruding Soulrager, Faunsbane Troll; the
+  Troll's is a token of its own). (e) A whole hand discarded or exiled (Byway Barterer, Vaultguard Trooper, Herigast): nobody counts
+  how many cards it holds then. (f) Something handed to an opponent, an exchange, "for each card in your hand" (Hand of Vecna, whose
+  other equip asks {2}). FAULTS OF SIZE: a line that takes counters off does not ask whether they are there (Crystalline Crawler,
+  HIGH); "tap three untapped artifacts or creatures" does not ask whether three are there (Warden of the Inner Sky, Baylen, the
+  Haymaker, Sunshot Militia: HIGH); the taps of a spell's cost (teamwork, CR 702.194a; convoke's kin) have a word alone, for nobody
+  counted which of them would have fought; a creature nobody saddles as often as the line is read (the uses by kind, another slice).
+  An alternative cost of several permanents (Delraich) is still filed as aimed at your own. A ritual cast as a prepared copy
   (Yavimaya Bloomsage's Channel) keeps its loss, though nobody would cast it at one. OPEN, for what they buy has no number: life not
   charged (Koh, the Face Stealer, Ripples of Undeath, Scientist Supreme of A.I.M.); a permanent charged beside no gain (Daretti,
-  Rocketeer Engineer, Endless Sands, Arcbound Ravager, Dauntless Dismantler, Vodalian Hexcatcher, Dreadmobile, Bound by Moonsilver).
-  How often an offer "you may ... if you do" is taken: `accepted.tsv` lists the lines a count would settle.
+  Rocketeer Engineer, Endless Sands, Arcbound Ravager, Dauntless Dismantler, Vodalian Hexcatcher, Dreadmobile, Bound by Moonsilver);
+  a permission's own price for each cast it allows (Maestros Ascendancy's creature, a life at Festival of Embers and Valgavoth,
+  Terror Eater), where the casts are counted by a family that does not know what they cost. How often an offer "you may ... if you
+  do" is taken: `accepted.tsv` lists the lines a count would settle.
 
 - **Bodies by size: what the slice `body-curve` left** (2026-12-24; ADR-0070's amendment "a body is worth its size, point by
   point"; notes and every reader in `~/mtg/tuner-work/cause-graph/impact/body-curve/notes.md`). FIRST, the boosts: a counter, a pump
