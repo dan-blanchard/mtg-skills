@@ -47,6 +47,7 @@ from mtg_utils._analysis.links.taps import card_tap_links
 from mtg_utils._analysis.write_back import WriteBackSidecar
 from mtg_utils._card_ir.crosswalk.core import is_dies_return_trigger
 from mtg_utils._card_ir.crosswalk.reads import (
+    entries_turn,
     filter_core_types,
     filter_inanyzone_zones,
     filter_inzone_zones,
@@ -1303,7 +1304,7 @@ class _Reader:
             self.want(at, at.form, LIFE_GAINED, whose=whose)
         elif tag == _ZONE_COUNT:
             self.rows(at, at.form, self._moved(node), filt)
-        elif tag == "BattlefieldEntriesThisTurn":
+        elif entries_turn(node) is not None:
             self.rows(at, at.form, ENTERS, filt, whose)
         else:
             return False

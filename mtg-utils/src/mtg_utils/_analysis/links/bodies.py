@@ -68,6 +68,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     earthbend_effects,
     effect_is_delayed,
     effect_wrapper_field,
+    entered_this_turn,
     filter_controller,
     filter_core_types,
     filter_named_zones,
@@ -925,7 +926,7 @@ def _event_asked(cond: object) -> tuple[str, int, bool] | None:
     if tag_of(qty) == "AttackedThisTurn":
         return ATTACKED, 1, False
     words = list_field(filt, "type_filters") if not filter_predicates(filt) else []
-    if tag_of(qty) == "BattlefieldEntriesThisTurn" and len(words) == 1:
+    if entered_this_turn(qty) and len(words) == 1:
         row = ENTERED.get(str(words[0]))
         return (row, 1, False) if row else None
     if tag_of(qty) != "ZoneChangeCountThisTurn" or filter_controller(filt) != "You":

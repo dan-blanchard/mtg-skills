@@ -28,6 +28,7 @@ from mtg_utils._analysis.links import (
 )
 from mtg_utils._card_ir.crosswalk import tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
+    entered_this_turn,
     filter_controller,
     filter_core_types,
     filter_inzone_zones,
@@ -134,7 +135,6 @@ def _creature_first(token: str) -> tuple[bool, str]:
 #: A condition node that only says WHEN or INSTEAD OF WHAT the one inside it is
 #: asked, and the field that holds that one.
 _WRAPS = {"EventTime": "condition", "ConditionInstead": "inner"}
-_THIS_TURN = frozenset({"BattlefieldEntriesThisTurn", "LifeGained"})
 
 
 def _this_turn(qty: object, least: int | None) -> tuple[str, int, bool] | None:
@@ -170,7 +170,8 @@ def asked(cond: object) -> tuple[str, int, bool] | None:
     if tag_of(leaf) not in ("IsPresent", "ControlsType"):
         qty = getattr(getattr(leaf, "lhs", None), "qty", None)
         number = fixed_count(getattr(leaf, "rhs", None))
-        if tag_of(qty) in _THIS_TURN and getattr(leaf, "comparator", "") == "GE":
+        an_event = entered_this_turn(qty) or tag_of(qty) == "LifeGained"
+        if an_event and getattr(leaf, "comparator", "") == "GE":
             return _this_turn(qty, number)
         at_least = number if getattr(leaf, "comparator", "") == "GE" else None
         if at_least and tag_of(qty) == "LifeLost":
@@ -320,7 +321,7 @@ def _event_of(qty: object) -> str:
             and set(filter_predicates(filt)) <= {"InZone"}
         )
         return "spells" if _yours(qty) and (any_kind or from_hand) else ""
-    if kind == "BattlefieldEntriesThisTurn":
+    if entered_this_turn(qty):
         plain = _yours(qty) and not filter_predicates(filt)
         return "nonland_enters" if plain and _is_nonland(filt) else ""
     if kind == "ZoneChangeCountThisTurn":

@@ -109,6 +109,7 @@ class T_qty__BattlefieldEntriesThisTurn(TypedMirrorNode):
     _tag: ClassVar[str | None] = "BattlefieldEntriesThisTurn"
     filter: U_filter
     player: U_player
+    window: str = MISSING
 
 
 @dataclass(frozen=True)

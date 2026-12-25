@@ -23,6 +23,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     counter_kind,
     counter_kind_any,
     effect_player_reach,
+    entered_this_turn,
+    entries_turn,
     filter_controller,
     filter_core_types,
     filter_inzone_zones,
@@ -1215,7 +1217,7 @@ def _condition_need(
                 desc,
                 keys=_TYPE_TOKEN_KEYS["creature"],
             )
-    if qtag == "BattlefieldEntriesThisTurn":
+    if entries_turn(qty) is not None:
         # "If another Human entered the battlefield under your control this
         # turn" (Éowyn, Shieldmaiden): the cards that put one onto the
         # battlefield — members of the type, and makers of its tokens.
@@ -1226,10 +1228,11 @@ def _condition_need(
         subs = filter_subtypes(filt) if _present(filt) else ()
         types, keys = _type_need(core, subs)
         idents = frozenset(f"{TOKEN_MAKER}|you|{sub}" for sub in subs)
+        turn = "this" if entered_this_turn(qty) else "last"
         if types or keys or idents:
             return Need(
                 "condition",
-                f"{' '.join(sorted(core + subs))} entering this turn",
+                f"{' '.join(sorted(core + subs))} entering {turn} turn",
                 desc,
                 types=types,
                 keys=keys,

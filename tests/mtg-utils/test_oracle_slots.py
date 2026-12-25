@@ -18,6 +18,8 @@ from mtg_utils import _card_ir
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import how_many
 from mtg_utils._analysis.links.impact import LIMITED
+from mtg_utils._analysis.signals import extract_signals
+from mtg_utils._card_ir import trees
 from mtg_utils._card_ir.mirror.build import our_nodes, slots_in
 from mtg_utils._card_ir.mirror.infer import infer_schema
 from mtg_utils._card_ir.mirror.loader import MirrorDriftError, fits, strict_load_card
@@ -345,6 +347,7 @@ def test_our_nodes_are_the_shapes_and_the_slots():
         "Voracious Dragon",
         "Hellkite Hatchling",
         "Thromok the Insatiable",
+        "Ephara, God of the Polis",
     ],
 )
 def test_phase_reads_the_line_as_before_canary(card):
@@ -382,12 +385,21 @@ def _place(card: str, starts: str) -> Place:
 
 def _written(place: Place, words: str) -> dict | None:
     """What our grammar writes for ``words`` in that place, ``None`` where it reads
-    none."""
+    none: the bodies, and what the trigger itself asks."""
     spoken = replace(place, words=words)
     ctx = assembly._context(spoken, list(links(spoken.head)), 0)
     reads = assembly._reads(spoken, ctx, (0, len(words)))
     made = assembly.chained(reads) if reads else None
-    return None if made is None else _said(made)
+    if made is None:
+        return None
+    asks = reads[0].condition if reads[0].of_the_trigger else None
+    return {"does": _said(made), "asks": _said(asks)}
+
+
+def _phases(place: Place) -> dict:
+    """The same of the record phase has for it."""
+    asks = (place.trig or {}).get("condition")
+    return {"does": _said(place.head), "asks": _said(asks)}
 
 
 def _put(node: object, old: dict, new: dict) -> object:
@@ -406,26 +418,52 @@ def _of(kind: str, whose: str | None = None) -> dict:
 
 CREATURES = {"type": "ObjectCount", "filter": _of("Creature", "You")}
 VAMPIRES = {"type": "ObjectCount", "filter": _of({"Subtype": "Vampire"}, "You")}
+ENTRIES = {"type": "BattlefieldEntriesThisTurn", "player": {"type": "Controller"}}
+CREATURES_CAME = {**ENTRIES, "filter": _of("Creature")}
+ANOTHER_CAME = {
+    **ENTRIES,
+    "filter": {**_of("Creature"), "properties": [{"type": "Another"}]},
+}
 DEVOURED_ALL = {"type": "DevouredCount"}
 DEVOURED_VAMPIRES = {**DEVOURED_ALL, "filter": _of({"Subtype": "Vampire"})}
 
 
 @pytest.mark.parametrize(
-    ("card", "starts", "phrase", "nearest"),
+    ("card", "starts", "phrase", "nearest", "form"),
     [
-        ("Skullmulcher", "When ~ enters", "it devoured", "you control"),
-        ("Marrow Chomper", "When ~ enters", "it devoured", "you control"),
-        ("Tar Fiend", "When ~ enters", "it devoured", "you control"),
-        ("Voracious Dragon", "When ~ enters", "it devoured", "you control"),
+        ("Skullmulcher", "When ~ enters", "it devoured", "you control", "ObjectCount"),
+        (
+            "Marrow Chomper",
+            "When ~ enters",
+            "it devoured",
+            "you control",
+            "ObjectCount",
+        ),
+        ("Tar Fiend", "When ~ enters", "it devoured", "you control", "ObjectCount"),
+        (
+            "Voracious Dragon",
+            "When ~ enters",
+            "it devoured",
+            "you control",
+            "ObjectCount",
+        ),
+        # phase's own test ("test_you_had_another_enter_this_turn") reads it too
+        (
+            "Ephara, God of the Polis",
+            "At the beginning of each upkeep",
+            "last turn",
+            "this turn",
+            "BattlefieldEntriesThisTurn",
+        ),
     ],
 )
-def test_the_rest_of_the_line_is_read(card, starts, phrase, nearest):
+def test_the_rest_of_the_line_is_read(card, starts, phrase, nearest, form):
     """With the words of the nearest form in the phrase's stead the line is read whole."""
     place = _place(card, starts)
     assert phrase in place.words
     said = _written(place, place.words.replace(phrase, nearest))
     assert said is not None
-    assert "ObjectCount" in json.dumps(said)
+    assert form in {n.get("type") for n in _nodes(said)}
 
 
 @pytest.mark.parametrize(
@@ -463,13 +501,38 @@ def test_the_rest_of_the_line_is_read(card, starts, phrase, nearest):
             VAMPIRES,
             DEVOURED_VAMPIRES,
         ),
+        (
+            "Wary Farmer",
+            "At the beginning of your end step",
+            "this turn",
+            "last turn",
+            ANOTHER_CAME,
+            {**ANOTHER_CAME, "window": "LastTurn"},
+        ),
+        (
+            "Waterspout Warden",
+            "Whenever ~ attacks",
+            "under your control this turn",
+            "under your control last turn",
+            ANOTHER_CAME,
+            {**ANOTHER_CAME, "window": "LastTurn"},
+        ),
+        # "if you had two or more creatures enter the battlefield under your control"
+        (
+            "Park Heights Pegasus",
+            "Whenever ~ deals combat damage",
+            "this turn",
+            "last turn",
+            CREATURES_CAME,
+            {**CREATURES_CAME, "window": "LastTurn"},
+        ),
     ],
 )
 def test_the_phrase_in_a_line_phase_reads_changes_its_one_part(
     card, starts, was, now, phases, ours
 ):
     place = _place(card, starts)
-    read = _said(place.head)
+    read = _phases(place)
     assert _written(place, place.words) == read
     changed = _put(read, phases, ours)
     assert changed != read
@@ -487,10 +550,35 @@ def test_the_phrase_in_a_line_phase_reads_changes_its_one_part(
         ("When ~ enters, draw a card for each creature it sacrificed.", False),
     ],
 )
-def test_other_words_beside_the_phrase_are_not_read(words, read):
+def test_other_words_beside_it_devoured_are_not_read(words, read):
     assert (
         _written(_place("Skullmulcher", "When ~ enters"), words) is not None
     ) == read
+
+
+@pytest.mark.parametrize(
+    ("asked", "read"),
+    [
+        ("you had a creature enter the battlefield under your control last turn", True),
+        ("a creature entered the battlefield under your control last turn", True),
+        # whose is not said, and phase counts them a player
+        ("you had a creature enter the battlefield last turn", False),
+        ("a creature entered the battlefield last turn", False),
+        # nothing says how many died last turn
+        ("a creature died under your control last turn", False),
+        ("a creature died last turn", False),
+        ("a creature died this turn", True),
+        ("three cards were put into exile last turn", False),
+        (
+            "you had a creature enter the battlefield under your control last turns",
+            False,
+        ),
+    ],
+)
+def test_other_words_beside_last_turn_are_not_read(asked, read):
+    place = _place("Ephara, God of the Polis", "At the beginning")
+    words = f"At the beginning of each upkeep, if {asked}, draw a card."
+    assert (_written(place, words) is not None) == read
 
 
 @pytest.mark.parametrize(
@@ -500,6 +588,10 @@ def test_other_words_beside_the_phrase_are_not_read(words, read):
         ("Knight-Errant of Eos", "ConvokedCreatureCount"),
         # "for each creature you control"
         ("Tishana, Voice of Thunder", "ObjectCount"),
+        # "if you lost life last turn": phase's own window
+        ("First Response", "LifeLost"),
+        # "if another creature entered the battlefield under your control this turn"
+        ("Wary Farmer", "BattlefieldEntriesThisTurn"),
     ],
 )
 def test_the_nearest_forms_own_line_still_gives_that_form(card, nearest):
@@ -548,3 +640,83 @@ def test_a_dragon_that_counts_goblins_names_them():
     """The ledger's row for it went with the reading."""
     keys = {(s.key, s.scope, s.subject) for s in test_signals("Voracious Dragon")}
     assert ("subtype_ref", "you", "Goblin") in keys
+
+
+# ── last turn's entries are never this turn's ───────────────────────────────────
+
+
+def _last_turns(node: object) -> object:
+    """``node`` with every count of this turn's entries made one of last turn's."""
+    if isinstance(node, dict):
+        node = {k: _last_turns(v) for k, v in node.items()}
+        counts = node.get("type") == "BattlefieldEntriesThisTurn"
+        return {**node, "window": "LastTurn"} if counts else node
+    return [_last_turns(v) for v in node] if isinstance(node, list) else node
+
+
+def _twin(card: str) -> dict:
+    """A made-up card: ``card``, but it asks what entered last turn."""
+    twin = {**test_card(card), "oracle_id": f"last-turn-{test_card(card)['oracle_id']}"}
+    recs = [_last_turns(rec) for rec in test_phase_records(card)]
+    trees.seed_records(twin["oracle_id"], recs)
+    trees.seed_trees(twin["oracle_id"], trees.build_trees(twin["oracle_id"], recs))
+    assert trees.has_memoized_trees(twin["oracle_id"])
+    return twin
+
+
+@pytest.mark.parametrize(
+    ("card", "family"),
+    [
+        # a kind that entered, as what a condition asks (``holds``)
+        ("Akal Pakal, First Among Equals", "draw"),
+        # two nonland permanents (``holds``' celebration)
+        ("Ash, Party Crasher", "boost"),
+        # a number of Goblins (``how_many``)
+        ("Hobgoblin Bandit Lord", "life"),
+        # what a body is made for (``bodies``)
+        ("Gargoyle Flock", "body"),
+        # the land that came (``boosts``)
+        ("Groundswell", "boost"),
+    ],
+)
+def test_a_twin_that_asks_last_turn_gets_no_figure_of_this_turn(card, family):
+    fam = next(f for f in fm.FAMILIES if f.name == family)
+
+    def values(record: dict) -> list[float]:
+        read = fm.read_by_face(fam, record, LIMITED, None)
+        return [round(f.value, 6) for f in read]
+
+    real, twin = values(test_card(card)), values(_twin(card))
+    assert any(real)
+    assert real != twin
+
+
+def test_a_twin_that_asks_last_turn_is_no_attacker_that_just_entered():
+    keys = {s.key for s in test_signals("Iron Man, Master of Machines")}
+    twins = {s.key for s in extract_signals(_twin("Iron Man, Master of Machines"))}
+    assert keys - twins == {"entered_attacker"}
+
+
+# invariant: a new reader of the count asks its window by the shared read
+def test_the_shared_read_alone_names_the_count_of_entries():
+    package = Path(_card_ir.__file__).parents[1]
+    named = {
+        path.relative_to(package).as_posix()
+        for path in package.rglob("*.py")
+        if '"BattlefieldEntriesThisTurn"' in path.read_text()
+        and "generated" not in path.parts
+        and "_card_ir/oracle" not in path.as_posix()
+    }
+    assert named == {
+        "_card_ir/crosswalk/reads.py",
+        # what kind of thing a condition asks, for either turn
+        "_analysis/links/terms.py",
+    }
+
+
+def test_a_card_under_last_turns_condition():
+    """Ephara: a four-mana card comes by .756, one card at the one condition value,
+    .7: nobody has counted how often last turn brought a creature."""
+    [figure] = [f for f in _figures("Ephara, God of the Polis", "draw") if f.value]
+    assert figure.part == "yours"
+    assert 0.47 <= figure.value <= 0.59

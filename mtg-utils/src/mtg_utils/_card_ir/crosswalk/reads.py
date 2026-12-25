@@ -110,6 +110,23 @@ def spells_cast_this_turn(node: object) -> bool:
     )
 
 
+def entries_turn(node: object) -> str | None:
+    """The turn whose entries onto the battlefield ``node`` counts: ``"ThisTurn"``,
+    phase's ``BattlefieldEntriesThisTurn``, or ``"LastTurn"``, a slot of ours on it ("if
+    you had another creature enter the battlefield under your control last turn":
+    ``oracle.slots``); ``None`` for any other node. Whoever has a figure of this turn
+    asks :func:`entered_this_turn`; what a card wants to enter is the same for both."""
+    if tag_of(node) != "BattlefieldEntriesThisTurn":
+        return None
+    window = getattr(node, "window", MISSING)
+    return window if isinstance(window, str) else "ThisTurn"
+
+
+def entered_this_turn(node: object) -> bool:
+    """Whether ``node`` counts what entered the battlefield THIS turn."""
+    return entries_turn(node) == "ThisTurn"
+
+
 def life_gained_by(node: object) -> object:
     """The player whose life gained THIS TURN ``node`` counts ("if you gained life
     this turn", "for each 1 life you gained this turn"): phase's ``LifeGained``
@@ -9797,8 +9814,9 @@ def zone_change_count_reads(
 def entered_this_turn_filters(root: object) -> Iterator[object]:
     """The ``filter`` of every entered-this-turn QTY node under ``root`` —
     the "if a creature entered the battlefield under your control this turn"
-    condition family (Bellowing Elk; CR 603.6a-adjacent state check). A
-    filterless node (Cactuar's self-check) yields nothing.
+    condition family (Bellowing Elk; CR 603.6a-adjacent state check), and "last
+    turn" of the same (Ephara, God of the Polis): what is wanted to enter is the
+    same. A filterless node (Cactuar's self-check) yields nothing.
 
     Two shapes: the legacy ``EnteredThisTurn`` qty (controller rides the
     filter itself), and phase v0.32.0's entry-ledger ``BattlefieldEntries
@@ -9813,7 +9831,7 @@ def entered_this_turn_filters(root: object) -> Iterator[object]:
             f = getattr(n, "filter", MISSING)
             if _present(f):
                 yield f
-        elif t == "BattlefieldEntriesThisTurn":
+        elif entries_turn(n) is not None:
             if tag_of(getattr(n, "player", None)) != "Controller":
                 continue
             f = getattr(n, "filter", MISSING)

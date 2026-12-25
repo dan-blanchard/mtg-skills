@@ -127,6 +127,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_target_count,
     effect_targets,
     effect_wrapper_field,
+    entered_this_turn,
     filter_can_name_creature,
     filter_controller,
     filter_core_types,
@@ -912,7 +913,7 @@ def _record_key(qty: object) -> str:
         filt = getattr(q.source, "filter", None)
         yours = filter_controller(filt) == "You" and not filter_predicates(filt)
         return "colours" if yours else ""
-    if tag == "BattlefieldEntriesThisTurn":
+    if entered_this_turn(q):
         plain = filter_core_types(q.filter) == ("Land",)
         plain = plain and not filter_predicates(q.filter)
         yours = tag_of(q.player) == "Controller"

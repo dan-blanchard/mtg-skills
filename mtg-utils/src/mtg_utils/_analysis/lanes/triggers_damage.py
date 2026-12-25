@@ -23,7 +23,6 @@ from mtg_utils._analysis.text_reads import (
     _BASE_PT_ANIMATE_HOOK,
     _BASE_PT_RAW_HOOK,
     _DAMAGE_REDIRECT_MIRROR,
-    _ETB_HAD_RE,
     _creature_etb_clause,
     _detect_self_damage_prevention,
 )
@@ -594,24 +593,6 @@ def _unimplemented_ability_creature_etb(node: object) -> str | None:
     return _creature_etb_clause(desc.lower())
 
 
-def _delayed_had_enter_creature_etb(trig: object) -> bool:
-    """Whether a trigger DEFINITION's own ``description`` matches the
-    legacy ``_ETB_HAD_RE`` delayed-payoff idiom: "at the beginning of
-    upkeep, if you HAD a creature enter the battlefield ... last turn, …"
-    (Ephara, God of the Polis). Unlike :func:`_unknown_mode_creature_etb`
-    this is NOT gated on an Unknown mode — phase correctly classifies
-    Ephara's trigger as a ``phase``-event (upkeep) trigger, not a
-    ``ChangesZone``/enters event at all, so there's no ``etb`` event for a
-    structural arm to ever reach (ADR-0027 β's original rationale for
-    riding the whole-card kept-mirror here). Scoped per-unit like the other
-    fallback arms — full-corpus re-measure confirms only Ephara's own
-    description matches this specific idiom, so it's safe unconditional on
-    ``mode`` (commander-legal corpus: 1 hit, 0 collateral).
-    """
-    desc = getattr(trig, "description", "") or ""
-    return _ETB_HAD_RE.search(desc.lower()) is not None
-
-
 def _watches_your_permanents(vc: object) -> bool:
     """An enters watcher over permanents you control of more than one type:
     "another permanent you control" (Amareth — the ``Permanent`` core type), or
@@ -653,12 +634,11 @@ def _etb_trigger_lanes(tree: ConceptTree) -> list[Signal]:
       Elk — Creature core, controller You; the batch-10 "no phase condition
       node" comment was STALE for this slice). The Celebration nonland-
       permanent forms (Ash, Party Crasher) and the filterless self-check
-      (Cactuar) fail the Creature/You gates (measured live parity); Ephara
-      HERSELF still parses condition-less as an ``EnteredThisTurn`` qty (no
-      such node at all) — recovered a different way this batch, **Arm 8**
-      below.
+      (Cactuar) fail the Creature/You gates (measured live parity). Ephara's
+      "last turn" comes here too, read by our own parser
+      (``reads.entries_turn``).
 
-      ADR-0038 W3 batch 6 (draw-etb-tokens cluster): five more arms, all
+      ADR-0038 W3 batch 6 (draw-etb-tokens cluster): four more arms, all
       reusing :func:`iter_nested_trigger_defs` /
       :func:`iter_delayed_trigger_condition_defs`'s shared granted-trigger
       descent (the SAME two iterators ``creature_cast_trigger`` /
@@ -677,14 +657,7 @@ def _etb_trigger_lanes(tree: ConceptTree) -> list[Signal]:
       fallback for a WHOLE-ability ``Unimplemented`` node (the Stickers
       family's ``{TK}``-templated lines — Familiar Beeble Mascot, Cool
       Fluffy Loxodon, Geek Lotus Warrior; full-corpus re-measure: exactly
-      these 3 fire, nothing else), and **Arm 8**
-      :func:`_delayed_had_enter_creature_etb`'s per-trigger description
-      fallback for the legacy ``_ETB_HAD_RE`` delayed-payoff idiom (Ephara,
-      God of the Polis's condition-less upkeep check — phase models it as
-      a ``phase``-event trigger with no ``etb`` event at all, so no
-      structural arm can ever reach it; unconditional on ``mode`` since
-      full-corpus re-measure shows only Ephara's own description matches).
-      Also widened: the
+      these 3 fire, nothing else). Also widened: the
       compound ``entersorattacks`` event (Kindred Discovery) folds into
       :func:`is_creature_etb_trigger_def` directly (CR 603.2 — one trigger
       condition naming two alternative events; the predicate only asserts
@@ -766,8 +739,6 @@ def _etb_trigger_lanes(tree: ConceptTree) -> list[Signal]:
                 scope = _unknown_mode_creature_etb(unit.node)
                 if scope is not None:
                     fire("creature_etb", scope)
-                elif _delayed_had_enter_creature_etb(unit.node):
-                    fire("creature_etb", "you")
         elif unit.origin == "ability":
             scope = _unimplemented_ability_creature_etb(unit.node)
             if scope is not None:

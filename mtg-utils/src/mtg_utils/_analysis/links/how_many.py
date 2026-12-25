@@ -26,6 +26,7 @@ from mtg_utils._analysis.links import card_kinds, having, turn_events
 from mtg_utils._card_ir.crosswalk import tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
     _iter_typed_nodes,
+    entered_this_turn,
     filter_controller,
     filter_core_types,
     filter_predicates,
@@ -334,7 +335,7 @@ def _of_this_turn(qty: object) -> str:
     if tag_of(q) == "SacrificedThisTurn":
         whole = filter_core_types(filt) == ("Permanent",) and not _more_asked(filt)
         return SACRIFICED if whole else ""
-    if tag_of(q) == "BattlefieldEntriesThisTurn" and not filter_predicates(filt):
+    if entered_this_turn(q) and not filter_predicates(filt):
         kind = _anyones(filt)
         return CAME_IN + kind if kind and having.enters(having.ENTERS + kind) else ""
     return ""

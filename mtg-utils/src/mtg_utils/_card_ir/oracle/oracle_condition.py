@@ -442,7 +442,11 @@ _BEFELL = one_of(
         "left the battlefield": _left,
     }
 )
+#: "You had ... enter the battlefield".
+_BEFELL_YOU = one_of({"enter the battlefield": _entered})
 _UNDER_YOURS = comb.opt(lit("under your control")).map(bool)
+#: The turn it happened in. The last one is a slot of ours, on what entered alone.
+_WHICH_TURN = one_of({"this turn": None, "last turn": "LastTurn"})
 _YOU_OWN_IT = {"type": "Owned", "controller": "You"}
 #: Where cards went: from which zone, to which, and whose they are.
 _CARDS_WENT = comb.alt(
@@ -462,10 +466,15 @@ def _cards_went(read: list) -> dict:
 
 def _happened(ctx: ParseContext) -> comb.Parser[Condition]:
     """``<how many> <kind> entered under your control this turn``, ``died this turn``,
+    ``you had <how many> <kind> enter the battlefield under your control last turn``,
     ``<how many> <kind> cards were put into exile this turn``."""
 
-    def so_many(read: list) -> Condition:
-        many, qty, _turn_said = read
+    def so_many(read: list) -> Condition | None:
+        many, qty, turn = read
+        if turn is not None:
+            if qty["type"] != "BattlefieldEntriesThisTurn":
+                return None
+            qty = {**qty, "window": turn}
         return Compare(qty, *_compared(*many))
 
     another = another_than_it(ctx) or None
@@ -473,18 +482,18 @@ def _happened(ctx: ParseContext) -> comb.Parser[Condition]:
     how = comb.alt(_HOW_MANY.map(lambda many: (many, ())), other)
 
     def permanents(s: str) -> tuple[Condition, str] | None:
-        read = how.run(s)
+        had = comb.tag("you had ").run(s)
+        befell = _BEFELL_YOU if had else _BEFELL
+        read = how.run(had[1] if had else s)
         if read is None or read[1][:1] != " ":
             return None
         (many, than), rest = read
         what = one_kind(ctx, other=than)
         counted = map_opt(
-            say(what, _BEFELL, _UNDER_YOURS), lambda r: r[1](r[0], yours=r[2])
+            say(what, befell, _UNDER_YOURS), lambda r: r[1](r[0], yours=r[2])
         )
-        return (
-            say(comb.succeed(many), counted, comb.value(None, lit("this turn")))
-            .map(so_many)
-            .run(rest[1:])
+        return map_opt(say(comb.succeed(many), counted, _WHICH_TURN), so_many).run(
+            rest[1:]
         )
 
     went = say(CARD_OF, _CARDS_WENT).map(_cards_went)

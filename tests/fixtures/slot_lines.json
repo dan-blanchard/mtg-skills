@@ -28,5 +28,10 @@
     "slot": "QuantityRef::DevouredCount",
     "card": "Thromok the Insatiable",
     "reading": "9826bde268ae13f0fce011c0e09225d738e27471fa6f1e5f499001c4a409409d"
+  },
+  {
+    "slot": "QuantityRef::BattlefieldEntriesThisTurn.window",
+    "card": "Ephara, God of the Polis",
+    "reading": "6ae657a4e75083b157b386367eaecc7bfd1777ba8c7cdf0cc28b5a647cff5452"
   }
 ]

@@ -65,4 +65,24 @@ SLOTS: tuple[Slot, ...] = (
             ),
         ),
     ),
+    Slot(
+        name="QuantityRef::BattlefieldEntriesThisTurn.window",
+        looks=(Look(at="window", of="BattlefieldEntriesThisTurn"),),
+        nodes=(
+            Node(
+                at="qty",
+                node={
+                    "type": "BattlefieldEntriesThisTurn",
+                    "player": {"type": "Controller"},
+                    "filter": {
+                        "type": "Typed",
+                        "type_filters": ["Creature"],
+                        "controller": None,
+                        "properties": [{"type": "Another"}],
+                    },
+                    "window": "LastTurn",
+                },
+            ),
+        ),
+    ),
 )

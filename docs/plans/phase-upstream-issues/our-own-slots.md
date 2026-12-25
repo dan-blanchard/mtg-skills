@@ -28,3 +28,19 @@ the fact; **Looked for**, the types read and the words they were searched by.
 - **Looked for** on 2026-12-25 in `QuantityRef`, `FilterProp`, `ObjectScope`, `CountScope`, `ThisWayCause`, `TargetFilter`,
   `CardTypeSetSource`, by `devour`, `convok`, `crew`, `sacrific`. Phase's own test (`oracle_effect/tests.rs`) says that the
   devoured-Goblins amount stays unparsed.
+
+## QuantityRef::BattlefieldEntriesThisTurn.window
+
+- **Says**: "last turn", of what entered (Ephara, God of the Polis).
+- **Declared** in `types/ability.rs`, on `QuantityRef::BattlefieldEntriesThisTurn`:
+
+```rust
+    /// CR 603.4: the turn looked at. Default `ThisTurn` keeps the meaning of older data.
+    #[serde(default, skip_serializing_if = "TurnWindow::is_this_turn")]
+    window: TurnWindow,
+```
+
+- **Without it**: this turn, as today.
+- **Today**: the line is parked. `SpellsCast`, `LifeLost` and `DamageDealtThisTurn` have this very field; nothing asks it of what
+  entered. With "this turn" in the same sentence phase reads it whole (its test `test_you_had_another_enter_this_turn`).
+- **Looked for** on 2026-12-25 in `QuantityRef`, `FilterProp`, `TurnWindow`, `HistoryWindow`, by `last_turn`, `lastturn`, `entered`.
