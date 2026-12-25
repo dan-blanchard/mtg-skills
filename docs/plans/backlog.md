@@ -8986,3 +8986,16 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **A price of its own tokens paid as a trigger resolves** ("you may sacrifice a Food. If you do", The Goose Mother, Bristlebud
   Farmer) reads the one condition value, not the card's own Foods. LOW.
 - **The tap of a token that copies its maker** (The Notary Hobbits: each of the two makes mana too) is in no figure.
+
+### Left by the review of "what a card makes itself" (2026-12-25)
+
+- **The Great Goblin** adds Goblin, Orc and Army (.33), but an amassed Army is a Goblin or an Orc there (CR 701.47a); the
+  counted Goblin-or-Orc share is .12.
+- **Jenova, Ancient Calamity**: the share of "Mutant" (.19) is pooled over the sets that ask for it, another set's Mutants
+  (.43 there, .013 in her own): a third of her deaths.
+- **Path of Annihilation**: option 1 of the readout (the Spawns kept) holds no tap: .235, not 1.09.
+- **One Food of one chapter** reads 1.05 on its own turn (`token_counts._things_alive` has no cap; `alive_on` has).
+- **Life of the Party's** copies are the opponents' and the count reads them as yours (.38 to .63): for our parser's list.
+- **Wilhelt, the Rotcleaver** (.43) rests on a Zombie to give up that the average deck has not.
+- **Kardur, Doomscourge**: "an attacking creature dies" counts both sides' deaths on your turn alone.
+

@@ -1196,7 +1196,7 @@ def _its_body(link: BoostLink, card: dict) -> bool:
     # "this creature and enchanted creature each get +X/+X" on a printed 0/0: the raise
     # is what sizes the body; the other arm is the bearer's
     sizes = (
-        link.held == "static"
+        link.held == STATIC
         and link.amount == "counted"
         and body.counted is not None
         and not body.power
@@ -1272,9 +1272,9 @@ def unsized_word(link: BoostLink, card: dict) -> str:
         return ITS_BODY
     if _attached(link):
         return _attached_word(link, card)
-    if link.held == "static" and link.who == GROUP:
+    if link.held == STATIC and link.who == GROUP:
         return _anthem_word(link)
-    if link.held == "static" and link.who == "self":
+    if link.held == STATIC and link.who == "self":
         return _itself_word(link, card)
     if link.held != COUNTER:
         return link_word(link)
@@ -1427,9 +1427,9 @@ def _arriving_word(link: BoostLink) -> str:
 def _kind_of_link(link: BoostLink, card: dict) -> str:
     if _attached(link):
         return _attached_kind(card)
-    if link.held == "static" and link.who == GROUP:
+    if link.held == STATIC and link.who == GROUP:
         return ANTHEM
-    if link.held == "static" and link.who == "self":
+    if link.held == STATIC and link.who == "self":
         return ON_ITSELF
     if link.who == "self":
         return ENTERS if link.enters_with else ITSELF
@@ -2261,7 +2261,7 @@ def haste_part(
         life, used = given_haste(link, card, board, when)
         inputs = ((GIVEN_HASTE, here), (HALF_POWER, STATED))
         among = link.who == "group" and not link.others and _own_creature(link, card)
-        lasts = link.held == "static" and when is None
+        lasts = link.held == STATIC and when is None
         if lasts and among and _counts_itself(link, card):
             # "Goblins you control have haste": the Goblin that says so, as it comes (a
             # haste for the turn may wait for a creature that has it)
@@ -2424,7 +2424,7 @@ def _with_the_turned(
     n, cell = _beside_it(link, card, board, turn)
     if link.side == "theirs" or link.cast or not link.narrowed:
         return n, cell
-    at = token_counts.Moment.END if link.held == "static" else token_counts.moment(link)
+    at = token_counts.Moment.END if link.held == STATIC else token_counts.moment(link)
     turned = token_counts.turned_into(card, link.narrowed, board, turn, at=at)
     if not turned:
         return n, cell
@@ -5217,7 +5217,7 @@ def link_boosted(
         # an ability used at will is the ability number's (``ability_boost_impact``):
         # read here as well it was counted twice
         return Part(kind, link.unit, link.ability, word=ONE_TURN_WORD)
-    static_haste = word == HASTE_GRANT and link.held == "static"
+    static_haste = word == HASTE_GRANT and link.held == STATIC
     if static_haste or (word == HASTE_WORD and when is None):
         given = haste_part(link, card, board, kind, when)
         if given is not None:
@@ -5254,7 +5254,7 @@ def link_boosted(
             )
             if read.value:
                 return qp.quick(read, qp.row(ITSELF_ALONE_ROW))
-        if word == THIN and link.held == "static":
+        if word == THIN and link.held == STATIC:
             read = _on_own_tokens(link, card, board)
             if read is not None:
                 return read
@@ -5274,7 +5274,7 @@ def link_boosted(
             # met by the choice made as it enters: each choice at its full number
             read = link_boosted(answered(link), card, board, when)
             return qp.quick(read, qp.row(CHOSEN_MODE_ROW)) if read.value else read
-        if word == NO_CELL and link.held == "static" and link.narrowed in _COUNTERED:
+        if word == NO_CELL and link.held == STATIC and link.narrowed in _COUNTERED:
             read = _on_countered(link, card, board)
             if read is not None:
                 return read
@@ -5298,12 +5298,12 @@ def link_boosted(
                 if board.name != LIMITED.name:
                     return Part(kind, link.unit, link.ability, word=CHOSEN_UNCOUNTED)
                 return qp.quick(read, qp.row(CHOSEN_ROW))
-        if word == NO_CELL and link.held == "static" and link.narrowed == _WITH_COUNTER:
+        if word == NO_CELL and link.held == STATIC and link.narrowed == _WITH_COUNTER:
             # no counter of the card's own: the board's stated share of your creatures
             read = link_boosted(replace(link, narrowed=()), card, board, when)
             if read.value:
                 return having_part(read, board.with_counter, WITH_COUNTER_ROW)
-        if word == NO_CELL and link.held == "static" and _ATTACKING in link.narrowed:
+        if word == NO_CELL and link.held == STATIC and _ATTACKING in link.narrowed:
             rest = tuple(t for t in link.narrowed if t != _ATTACKING)
             read = link_boosted(replace(link, narrowed=rest), card, board, when)
             if read.value:
