@@ -569,6 +569,8 @@ class EnterLink:
     class_level: int = 0
     #: For a look at the top cards of a library, how many it looks at; 0 for none.
     looks: int = 0
+    #: Whether it looks at X cards, the X paid ("Reveal the top X cards").
+    looks_x: bool = False
     #: ... and how many of them it may take ("put a Hero, Equipment, or Vehicle card
     #: from among them onto the battlefield": one); 0 for any number.
     keeps: int = 0
@@ -1377,10 +1379,18 @@ def _types(read: _Read, node: TypedMirrorNode, found: _Found) -> tuple[str, ...]
     return (PERMANENT,) if whole and not out else ()
 
 
+#: The body phase gives a card put face down that is no creature there.
+_NO_BODY = "Noncreature"
+
+
 def _is_creature(read: _Read, node: TypedMirrorNode, found: _Found) -> bool:
     """Whether the card put can be a creature: the leave family's read of a put
     (``deaths._made_by``) where it reads this one, else the shared
     ``reads.filter_can_name_creature``."""
+    if getattr(getattr(node, "face_down_profile", None), "body", None) == _NO_BODY:
+        # "return it to the battlefield face down … It's a Forest land. (It has no other
+        # types or abilities.)" (Yedora, Grave Gardener)
+        return False
     if found.named_by == "self":
         return read.tree.is_type("Creature")
     if found.named_by == "holder":
@@ -1523,9 +1533,15 @@ def _keeps(node: object) -> int:
     """How many cards of a look it may take, 0 for any number (phase writes the greatest
     number it holds)."""
     most, looks = getattr(node, "keep_count", None), getattr(node, "count", None)
-    if not isinstance(most, int) or most > (_fixed_count(looks) or 0):
+    if not isinstance(most, int) or most > (_fixed_count(looks) or SEARCH_COUNT_CAP):
         return 0
     return most
+
+
+def _is_x(count: object) -> bool:
+    """Whether a count is the X the card's cost asks."""
+    qty = getattr(count, "qty", None)
+    return tag_of(qty) == "Variable" and getattr(qty, "name", None) == "X"
 
 
 def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
@@ -1622,6 +1638,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
             getattr(getattr(read.trigger, "constraint", None), "level", None) or 0
         ),
         looks=(_fixed_count(getattr(node, "count", None)) or 0) if tag == "Dig" else 0,
+        looks_x=tag == "Dig" and _is_x(getattr(node, "count", None)),
         keeps=_keeps(node) if tag == "Dig" else 0,
         beside=_beside(found) if types else (),
         saddled=_SADDLED

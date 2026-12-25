@@ -41,6 +41,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import boosts, having
+from mtg_utils._analysis.links.bodies import copies_what_it_makes
 from mtg_utils._analysis.links.boosts import (
     BoostLink,
     _condition,
@@ -398,7 +399,9 @@ def event_name(unit: AbilityUnit, node: object) -> str:
         statics = [c.node for c in unit.statics if id(c.node) not in own]
         return change_name(unit, statics[0]) if statics and tag_of(statics[0]) else tag
     if tag == "CopyTokenOf" and _copies_no_creature(node):
-        return COPY_OF_NO_CREATURE
+        # "a copy of target artifact token you control" beside a mode that makes an
+        # artifact creature: that body's copy (Oltec Matterweaver)
+        return tag if copies_what_it_makes(unit, node) else COPY_OF_NO_CREATURE
     if tag == "CopyTokenOf" and tag_of(getattr(node, "target", None)) == _SELF:
         return COPY_OF_ITSELF
     if tag in _OWN_COUNTERS and tag_of(getattr(node, "target", None)) == _SELF:

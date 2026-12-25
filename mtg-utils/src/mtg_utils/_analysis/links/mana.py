@@ -1003,6 +1003,9 @@ class ManaLink:
     #: It happens only where that player pays an earlier instruction's "unless":
     #: what their choice leaves (``terms.paid_to_escape``).
     in_place: bool = False
+    #: Whether its search is made a second time where a condition of its own holds after
+    #: the first (:func:`_repeats_once`: Claim Jumper).
+    again: bool = False
     #: The exclusive outcomes it sits in, outermost first
     #: (:class:`~links.outcomes.Branch`, the record's at its key, as a death
     #: link's: a die's row, a coin flip's win or loss, a mode chosen at
@@ -3858,6 +3861,7 @@ def _record_facts(
     if terms.paid_to_escape(found):
         # one choice of theirs: what it leaves (:attr:`ManaLink.in_place`)
         facts.update(conditional=False, condition="", condition_reads=(), in_place=True)
+    facts["again"] = built.link.verb == "SearchLibrary" and _repeats_once(unit)
     if built.decided_by is None:
         return facts
     at_put = _record_facts(
@@ -3869,6 +3873,19 @@ def _record_facts(
         share=share,
     )
     return {**facts, **_decided_facts(tree, built.decided_by, at_put)}
+
+
+def _repeats_once(unit: AbilityUnit) -> bool:
+    """:attr:`ManaLink.again`: whether the line's process is done once more where a
+    condition holds then ("Then if an opponent controls more lands than you, repeat this
+    process once")."""
+    said = (getattr(one, "repeat_until", None) for one in unit.iter_typed())
+    return any(
+        tag_of(one) == "WhileCondition"
+        and isinstance(getattr(one.data, "max_iterations", None), int)
+        for one in said
+        if isinstance(one, TypedMirrorNode)
+    )
 
 
 #: The facts a search takes from the put that decides where its land goes

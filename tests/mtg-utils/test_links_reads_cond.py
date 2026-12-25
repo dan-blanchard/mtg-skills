@@ -73,8 +73,9 @@ def test_during_your_turn_takes_the_events_own_turn_whole(name, low, high):
         ("Stolen Vitality", "boosts", 0.76, 0.88),
         # life lost on either turn before an upkeep, .52 falling to .33: .42 of 2.23
         ("First Response", "tokens", 0.85, 1.04),
-        # more lands than you on .43 of your turns, .5 of a card each, 2.2 turns out
-        ("Verge Rangers", "card draw", 0.43, 0.53),
+        # more lands than you on .43 of your turns, .5 of a card each, 2.2 turns out,
+        # and lands alone: .425 of the deck over its .575 spells
+        ("Verge Rangers", "card draw", 0.32, 0.39),
         # an offer not taken up is no condition of the turn's: both arms as before
         ("Covenant of Minds", "card draw", 2.02, 2.47),
     ],

@@ -649,6 +649,12 @@
    "side": "benefit",
    "measure": "events"
   },
+  "begins in play": {
+   "name": "a creature begins the game in play",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
   "mill theirs": {
    "name": "puts cards from an opponent's library into their graveyard",
    "group": "limits",
@@ -1248,6 +1254,7 @@
   "re-entered": "re-entered",
   "back in hand": "back in hand",
   "put into play": "put into play",
+  "begins in play": "begins in play",
   "mill theirs": "mill theirs",
   "graveyard theirs": "graveyard theirs",
   "GenericEffect/GrantTrigger/yours": "GenericEffect/GrantTrigger/yours",

@@ -789,19 +789,25 @@ class DrawLink:
     #: there are three or more Lesson cards in your graveyard"): what it counts, as the
     #: boards count it (``""`` where no file answers), and how many it asks.
     threshold: tuple[str, int] | None = None
-    #: For a selection of a counted number of cards ("surveil X, where X is the number
-    #: of artifacts you control"): what is counted, as the boards count it, and how
+    #: For a selection of a counted number of cards, or a look at as many that any may
+    #: be kept of ("surveil X, where X is the number of artifacts you control", "Look at
+    #: the top X cards"): what is counted, as the boards count it, and how
     #: many a time; ``None`` for a fixed number, and where no file answers.
     looks_at: tuple[str, int] | None = None
     #: For an amount that is a count (:attr:`amount` ``None``): what it counts
     #: (``how_many.amount_key``) and how many times it; ``None`` where no file answers.
     amount_at: tuple[str, int] | None = None
     #: For a gain whose one condition is what the card on top of your library is ("look
-    #: at the top card. If it's a creature card, put it into your hand"): the card types
-    #: it asks (:func:`_top_asked`); and whether that card may go to your graveyard
-    #: where it is none of them.
-    top_is: tuple[str, ...] = ()
+    #: at the top card. If it's a creature card, put it into your hand"): what it asks,
+    #: in the words of :attr:`takes` (:func:`_top_asked`), as for the look beside it,
+    #: which counts that card where it is left; and, with no such look, whether that
+    #: card may go to your graveyard or the bottom of the library.
+    top_is: tuple[tuple[str, ...], ...] = ()
     buries: bool = False
+    #: For a card taken from those an earlier instruction of the same line looked at:
+    #: whether that look has a link of its own (route ``select``, its ``looked`` set),
+    #: which counts the cards left.
+    left_beside: bool = False
     #: For a gain in place of a discard an opponent could not make ("each opponent
     #: discards a card. For each opponent who can't, you draw a card"): it asks that
     #: their hand is empty.
@@ -1875,12 +1881,14 @@ def _threshold(asked: object, comparator: str = "GE") -> tuple[str, int] | None:
 
 #: What puts a wanted card on top of your library before a line looks at it.
 _SELECTS = frozenset({"Scry", "Surveil"})
+#: The object an earlier instruction of the line named.
+_PARENT = "ParentTarget"
 
 
-def _top_asked(read: _Read, node: object) -> tuple[str, ...]:
-    """:attr:`DrawLink.top_is`: the types the one condition of an instruction asks of
+def _top_asked(read: _Read, node: object) -> tuple[tuple[str, ...], ...]:
+    """:attr:`DrawLink.top_is`: what the one condition of an instruction asks of
     the card on top of your library, its own or that of the reveal before it. ``()``
-    for a condition that asks more of the card (a mana value, a subtype), beside a
+    for a condition that asks something of the card no share is held of, beside a
     second one, and after a scry, which looks for such a card first."""
     if read.unit is None or getattr(read.unit.node, "condition", None) not in (
         None,
@@ -1900,10 +1908,23 @@ def _top_asked(read: _Read, node: object) -> tuple[str, ...]:
     ]
     if len(asked) != 1 or any(tag_of(n) in _SELECTS for n in nodes[:at]):
         return ()
-    more = ("additional_filter", "subtype_filter")
-    if any(getattr(asked[0], one, None) not in (None, MISSING) for one in more):
+    on_top = shown is not None and tag_of(getattr(node, "target", None)) == _PARENT
+    if tag_of(asked[0]) == "TargetMatchesFilter" and on_top:
+        # "If it's a Mount card", "If it's a permanent card"
+        arms = take_arms(getattr(asked[0], "filter", None))
+        return () if any(UNREAD in arm for arm in arms) else arms
+    if getattr(asked[0], "subtype_filter", None) not in (None, MISSING):
         return ()
-    return revealed_card_types(asked[0])
+    types = revealed_card_types(asked[0])
+    more = getattr(asked[0], "additional_filter", None)
+    if not types or more in (None, MISSING):
+        return ((TAKES_TYPES + "|".join(types),),) if types else ()
+    # "a creature card with mana value 3 or less"
+    most = getattr(getattr(more, "value", None), "value", None)
+    below = tag_of(more) == "Cmc" and getattr(more, "comparator", None) == "LE"
+    if not below or not isinstance(most, int):
+        return ()
+    return ((TAKES_TYPES + "|".join(types), f"{_NO_MORE_THAN}{most}"),)
 
 
 def _off_the_top(read: _Read, node: object, route: str) -> dict[str, object]:
@@ -1914,11 +1935,15 @@ def _off_the_top(read: _Read, node: object, route: str) -> dict[str, object]:
 
 def _buried_if_not(read: _Read) -> bool:
     """:attr:`DrawLink.buries`: "If you don't put the card into your hand, you may put
-    it into your graveyard"."""
+    it into your graveyard", "on the bottom of your library"."""
     return any(
-        tag_of(step.node) == "ChangeZone"
-        and getattr(step.node, "destination", None) == "Graveyard"
-        and tag_of(getattr(step.node, "target", None)) == "ParentTarget"
+        (
+            getattr(step.node, "destination", None) == "Graveyard"
+            if tag_of(step.node) == "ChangeZone"
+            else tag_of(step.node) == "PutAtLibraryPosition"
+            and tag_of(getattr(step.node, "position", None)) == "Bottom"
+        )
+        and tag_of(getattr(step.node, "target", None)) == _PARENT
         for step in read.steps
     )
 
@@ -1978,9 +2003,15 @@ def _from_the_look(read: _Read, at: int, link: DrawLink) -> DrawLink:
 def _looks_at(unit: AbilityUnit, link: DrawLink) -> tuple[str, int] | None:
     """:attr:`DrawLink.looks_at`: what a counted scry, surveil or look counts
     (``how_many.amount_key``), where a file answers it."""
-    if link.route != "select" or link.amount_kind != "counted" or link.verb == SEARCH:
+    kept = link.route == "to_hand" and link.verb == "Dig" and not link.takes
+    if kept and (
+        link.looked is not None or (link.amount is None and link.amount_kind != "x")
+    ):
+        return None  # a fixed look (:func:`_filters`), a pile somebody else makes
+    chosen = link.route == "select" and link.amount_kind == "counted"
+    if not kept and (not chosen or link.verb == SEARCH):
         return None
-    if _taken_from_the_look([c.node for c in unit.effects]):
+    if not kept and _taken_from_the_look([c.node for c in unit.effects]):
         return None  # the card taken is read, and the rest gone in a random order
     from mtg_utils._analysis.links import how_many
 
@@ -2136,6 +2167,8 @@ def _filters(link: DrawLink) -> int | None:
     if link.route == "play" and link.takes:
         return 0  # the rest are read as they go to the hand, or gone unchosen
     if link.route == "select":
+        if link.looked is not None:
+            return 0  # the cards left of those looked at: by what the look may take
         if link.verb != "SearchLibrary":
             return link.amount
         # a tutor to the top of its searcher's library: one card filtered
@@ -2469,7 +2502,8 @@ TAKES_POWER = "power:"
 TAKES_KEYWORD = "keyword:"
 UNREAD = "unread"
 #: A bound on the mana value ("mv<=2", "mv>=6", "mv=4|5"), the supertype.
-MANA_VALUES = ("mv<=", "mv>=", "mv=")
+_NO_MORE_THAN = "mv<="
+MANA_VALUES = (_NO_MORE_THAN, "mv>=", "mv=")
 LEGENDARY = "legendary"
 #: Predicates that say where a card is or whose, never what it is.
 _NO_KIND = frozenset({"InZone", "Another", "Owned"})
@@ -3865,8 +3899,11 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     if picked is not None:
         # "return a nonland card of an opponent's choice from your graveyard"
         target, zone = picked, "Graveyard"
-    # a card from among the cards just milled is in the graveyard (CR 701.17c)
-    mill = None if zone else milled_set(read.root, node)
+    # a card from among the cards just milled is in the graveyard (CR 701.17c); "all Elf
+    # cards from among them" says so itself, and one of a kind nobody reads stays a card
+    asked = take_arms(getattr(target, "filter", None))
+    every = tag == "ChangeZoneAll" and zone == "Graveyard" and asked != ((UNREAD,),)
+    mill = milled_set(read.root, node) if every or not zone else None
     if mill is not None:
         zone = "Graveyard"
     if dest != "Hand" or zone in ("Hand", "Battlefield", "Stack", "Command"):
@@ -3893,7 +3930,10 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
         amount, kind, counts = (
             count_amount(most) if most is not None else (1, "fixed", "")
         )
-        if multi is not None and kind == "fixed":
+        if mill is not None and multi is not None and most in (None, MISSING):
+            # "any number of creature cards from among the milled cards"
+            amount, kind = None, "open"
+        elif multi is not None and kind == "fixed":
             kind = "up_to" if getattr(multi, "min", 0) == 0 else kind
     if effect_owner_player_scope(read.root, node) is not None:
         # "each player … returns to their hand each card they exiled" (Memory
@@ -3930,7 +3970,7 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
         facts.update(_put_this_turn(read, facts, whose, amount))
     if mill is not None:
         facts["milled"] = count_amount(getattr(mill, "count", None))[0]
-        facts["takes"] = take_arms(getattr(target, "filter", None))
+        facts["takes"] = asked
     facts["each_color"] = bool(_colors_of(target)) and len(
         {c for s in read.steps for c in _colors_of(getattr(s.node, "target", None))}
     ) == len(COLOURS)
@@ -3967,7 +4007,9 @@ def _of_a_dig(read: _Read, at: int, link: DrawLink) -> DrawLink:
     ("you may reveal a creature card ... If you don't put it onto the battlefield, put
     it into your hand": Break Out; "put all creature cards revealed this way into your
     hand": Zimone's Experiment): the look's cards and its kind, so that the card is
-    found as often as the kind is there (the ruling G596 (2)); else ``link``."""
+    found as often as the kind is there (the ruling G596 (2)); "Reveal the top five
+    cards … Put all creature cards revealed this way into your hand" (Garruk, Caller of
+    Beasts) every card of the kind among them; else ``link``."""
     step = read.steps[at]
     target = getattr(step.node, "target", None)
     named = tag_of(target)
@@ -3977,13 +4019,18 @@ def _of_a_dig(read: _Read, at: int, link: DrawLink) -> DrawLink:
         "TrackedSetFiltered",
     ):
         return link
+    before = [s.node for s in reversed(read.steps[:at]) if _together(s, step)]
+    shown = next((n for n in before if tag_of(n) in ("Dig", "RevealTop")), None)
+    if tag_of(shown) == "RevealTop" and link.counts == "All":
+        arms = take_arms(getattr(target, "filter", None))
+        n = count_amount(getattr(shown, "count", None))[0]
+        read_ = arms and n and not any(UNREAD in arm for arm in arms)
+        return replace(link, looked=n, takes=arms) if read_ else link
     dig = next(
         (
-            s.node
-            for s in reversed(read.steps[:at])
-            if _together(s, step)
-            and tag_of(s.node) == "Dig"
-            and getattr(s.node, "destination", None) is None
+            node
+            for node in before
+            if tag_of(node) == "Dig" and getattr(node, "destination", None) is None
         ),
         None,
     )
@@ -4055,6 +4102,23 @@ def _dig_link(read: _Read, at: int, hands: _Hands, used: set[int]) -> DrawLink |
             counts="",
             **facts,
         )
+    others = (("permanent",),)
+    if dest == "Battlefield" and rest == "Hand" and looked:
+        # "Put any number of permanent cards from among them onto the battlefield and
+        # the rest into your hand" (Genesis Ultimatum): the others, which are none
+        if take_arms(getattr(node, "filter", None)) != others:
+            return None
+        facts = _base(read, step, "to_hand", "Dig", ROUTES["to_hand"], whose)
+        facts.update(_gain_facts(read, at, whose, hands))
+        return DrawLink(
+            whose=whose,
+            amount=None,
+            amount_kind="open",
+            counts="",
+            looked=looked,
+            takes=((f"{TAKES_TYPES}Instant|Sorcery",),),
+            **facts,
+        )
     if dest in ("Battlefield", "Exile"):
         return None
     choice = _split(read.steps, at, looked, pile=True) if not keep else None
@@ -4087,6 +4151,19 @@ def _dig_link(read: _Read, at: int, hands: _Hands, used: set[int]) -> DrawLink |
             return None
         used.update(id(s.node) for s in later)
     facts = _base(read, step, "select", "Dig", "CR 701.20e + 401.4", whose)
+    if looked and dest is None and isinstance(keep, int) and 0 < keep < looked:
+        # the cards it keeps are the next instructions' ("You may reveal up to two
+        # creature and/or land cards from among them": Zimone's Experiment): those LEFT,
+        # of the kinds it may take, are what it looks past
+        return DrawLink(
+            whose=whose,
+            amount=keep,
+            amount_kind="fixed",
+            counts="",
+            looked=looked,
+            takes=take_arms(getattr(node, "filter", None)),
+            **facts,
+        )
     return DrawLink(
         whose=whose,
         amount=looked,
@@ -5468,6 +5545,32 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
         # cascade goes off as the card is cast (CR 702.85a)
         out.append(replace(link, ability=f"{tree.name}|kw:{link.verb}", cast=True))
     out = _back_to_its_owner(_with_cycling(out))
+    own = {link.unit for link in out if link.route == "select" and link.looked}
+    out = [
+        replace(link, left_beside=True)
+        if link.unit in own and link.route == "to_hand" and link.looked
+        else link
+        for link in out
+    ]
+    # "Look at the top card … If it's a creature card, you may … put it into your hand.
+    # If you don't, you may put it on the bottom": one card, taken or left, and the
+    # look's own link counts it left
+    asked = {link.unit: link.top_is for link in out if link.top_is}
+    left = {
+        link.unit
+        for link in out
+        if link.unit in asked and link.route == "select" and link.verb == "Dig"
+    }
+    out = [
+        link
+        if link.unit not in left
+        else replace(link, buries=False)
+        if link.top_is
+        else replace(link, top_is=asked[link.unit])
+        if link.route == "select" and link.verb == "Dig"
+        else link
+        for link in out
+    ]
     # one card exiled from the cards looked at and played, the rest gone in a random
     # order: the look itself chooses nothing
     taken = {link.unit for link in out if link.route == "play" and link.takes}

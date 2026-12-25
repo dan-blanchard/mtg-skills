@@ -485,7 +485,7 @@ def link_cards(
     deck: DrawDeck | None = None,
     note: Note = None,
     lost: float | None = None,
-    seen: float | None = None,
+    seen: how_many.Spread | None = None,
     counted: float | None = None,
 ) -> Cards:
     """The cards one use of ``link`` on your own turn ``turn`` moves, before
@@ -496,9 +496,9 @@ def link_cards(
     the measured share cracked (``token_cracked``) times its crack
     (``crack``); a selection its filtered cards only. Cards the same use takes from your
     hand, and those it filters, beside them. ``lost``: how often a loss under a
-    condition is made, where a count answers it (:func:`_made`). ``seen``: the cards a
-    counted scry, surveil or look sees (:func:`_seen`); ``counted``: what a counted
-    amount comes to (:func:`_counted`)."""
+    condition is made, where a count answers it (:func:`_made`). ``seen``: how many
+    cards a counted scry, surveil or look sees, with shares (:func:`_seen`);
+    ``counted``: what a counted amount comes to (:func:`_counted`)."""
     if link.repeats_event:
         link = _past_the_event(link)
     filtered = float(link.filters or 0)
@@ -538,7 +538,15 @@ def link_cards(
     if link.route == "select":
         if seen is not None:
             _note(note, SEEN_COUNTED)
-            filtered += seen
+            filtered += _mean(seen)
+        if link.looked is not None:
+            # the cards of a look that another link of its line takes from
+            _note(note, LOOKED_TAKE)
+            filtered += _others_that_fit(link, turn)
+        if link.top_is:
+            # one card, left where the line does not take it
+            _note(note, TOP_KIND)
+            filtered *= 1 - _on_top(link) * qp.factor(qp.row(TOP_ROW))
         return Cards(taken=taken, filtered=filtered)
     if link.route == "token":
         made = _amount(link, turn, note, counted)
@@ -571,19 +579,26 @@ def link_cards(
     elif link.milled != 0 or _by_chance(link):
         gained = cards_kept(link, turn, note)
         if _by_chance(link):
-            filtered = _others_that_fit(link, turn)
+            filtered = 0.0 if link.left_beside else _others_that_fit(link, turn)
     else:
         if link.verb in DIGITAL_TO_HAND:
             # a seek, a conjure or a draft into your hand: a card gained, as
             # a draw's (the owner's decision 70, stated)
             _note(note, DIGITAL_CARD)
         gained = _amount(link, turn, note, counted)
+        if seen is not None:
+            # "Look at the top X cards of your library. Put one of those cards into your
+            # hand": those left, and no more taken than it sees
+            _note(note, SEEN_COUNTED)
+            most = gained
+            gained = sum(share * min(most, n) for n, share in seen)
+            filtered += _mean(seen) - gained
     if link.their_hand_empty:
         gained *= _empty_handed(turn)
     if link.top_is:
         # row R2D.G2.c1: the card on top is one of the kind as often as a deck's are
         _note(note, TOP_KIND)
-        there = ck.off_the_top(link.top_is) * qp.factor(qp.row(TOP_ROW))
+        there = _on_top(link) * qp.factor(qp.row(TOP_ROW))
         gained *= there
         filtered += (1 - there) * link.buries
     if link.discarded_later:
@@ -885,13 +900,91 @@ _GRAVES: tuple[tuple[str, tuple[str, ...], frozenset[str]], ...] = (
 )
 
 
+#: What each kind of card a graveyard is counted by asks of a card, in the words of an
+#: arm (``draws._arm_words``), and the kinds of a graveyard it holds
+#: (:data:`_BURIED_AS`).
+_COUNTED_AS: dict[str, frozenset[str]] = {
+    "all": frozenset(),
+    "creature": frozenset({"creature"}),
+    "land": frozenset({f"{TAKES_TYPES}Land"}),
+    "noncreature": frozenset({"noncreature", "nonland"}),
+    "permanent": frozenset({"permanent"}),
+    "spells": frozenset({f"{TAKES_TYPES}Instant|Sorcery"}),
+}
+#: A graveyard's cards by kind: the key its mean is counted by, the keys inside that one
+#: which are apart, and the words such a card meets.
+_BURIED_AS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
+    ("creature", (), ("creature",)),
+    ("land", (), (f"{TAKES_TYPES}Land",)),
+    ("permanent", ("creature", "land"), ("permanent", "noncreature", "nonland")),
+    ("spells", (), (f"{TAKES_TYPES}Instant|Sorcery",)),
+)
+
+
+def _narrow_return(link: DrawLink) -> tuple[str, ...]:
+    """The words of the one arm of a return from your graveyard that asks more of a card
+    than the kind the graveyard is counted by ("creature card with mana value 3 or
+    less", "Rat creature cards"), ``()`` for any other link: a second arm is a second
+    kind of card, there or not, and a card of each colour is read as such."""
+    if link.route != "to_hand" or link.from_zone != "Graveyard" or link.each_color:
+        return ()
+    kind = _COUNTED_AS.get(link.grave_kind)
+    if kind is None or link.milled != 0 or len(link.takes) != 1:
+        return ()
+    arm = link.takes[0]
+    return arm if frozenset(arm) - kind else ()
+
+
+def _of_the_kind(link: DrawLink, board: Board, turn: int) -> float:
+    """Row RK.1: of the cards of the counted kind in your graveyard at the end of own
+    turn ``turn``, the share a return that asks more of them may take
+    (:func:`_narrow_return`): each kind of card there (:data:`_BURIED_AS`) by the share
+    of such cards in a deck that meet every word a file answers."""
+    arm = _narrow_return(link)
+    words = tuple(w for w in arm if w != UNREAD and not w.startswith(TAKES_KEYWORD))
+    there = fits = 0.0
+    for key, less, held in _BURIED_AS:
+        mean = bp.buried(f"{GRAVE}yours:{key}", board, turn) - sum(
+            bp.buried(f"{GRAVE}yours:{one}", board, turn) for one in less
+        )
+        counted = _arm_share((*_COUNTED_AS[link.grave_kind], *held), link.card)
+        if not counted:
+            continue
+        there += mean
+        fits += mean * (_arm_share((*words, *held), link.card) or 0.0) / counted
+    return min(1.0, fits / there) if there else 0.0
+
+
+def _narrowed_find(link: DrawLink, found: float, board: Board, turn: int) -> float:
+    """``found``, the chance that a card of the counted kind is there for a return on
+    own turn ``turn``, for a return that asks more of it (:func:`_narrow_return`): as
+    often as one of its cards does (Poisson's, as the counts' own reading), and the
+    condition value where a term is read by nothing ("with no abilities"), as a search
+    so narrowed (row R2D.G4)."""
+    arm = _narrow_return(link)
+    if not arm or found >= 1:
+        return found
+    got = 1 - (1 - found) ** _of_the_kind(link, board, turn - 1)
+    return got * _condition(None) if UNREAD in arm else got
+
+
+def _read_in_part(link: DrawLink) -> list[tuple[str, ...]]:
+    """The arms of a return no arm of which is read whole ("enchantment card that isn't
+    a God"), each less its unread term; ``[]`` for any other, and where nothing of one
+    is read."""
+    if not link.takes or not all(UNREAD in arm for arm in link.takes):
+        return []
+    rest = [tuple(word for word in arm if word != UNREAD) for arm in link.takes]
+    return [arm for arm in rest if arm and not arm[0].startswith(TAKES_KEYWORD)]
+
+
 def _buried_mean(link: DrawLink, board: Board | None, turn: int) -> float | None:
     """Row RK.1: how many cards of the kind a return names your graveyard holds at the
     end of own turn ``turn``: of its creature cards, its other nonland permanent cards
     and its instants and sorceries, the share of each that is of the kind in a deck; a
     subtype's or a power's, its share of the nonland permanent cards. ``None`` where no
     arm is read."""
-    arms = [arm for arm in link.takes if UNREAD not in arm]
+    arms = [arm for arm in link.takes if UNREAD not in arm] or _read_in_part(link)
     sized = [arm for arm in arms if _arm_share(arm) is not None]
     if not sized:
         return None
@@ -1112,7 +1205,13 @@ def comes(link: DrawLink, board: Board, turn: int) -> float:
     if _seeks(link):
         size = _sought_unread if _sought_apart(link) else _sought
         return share * (size(link, 0.0, _library(board, turn)) or 0.0)
-    return share * (ck.off_the_top(link.top_is) if link.top_is else 1.0)
+    return share * (_on_top(link) if link.top_is else 1.0)
+
+
+def _on_top(link: DrawLink) -> float:
+    """The chance that the card on top of your library is one ``link`` asks for
+    (``DrawLink.top_is``): the kind's share of a deck, in the sets that play it."""
+    return min(1.0, sum(_arm_share(arm, link.card) or 0.0 for arm in link.top_is))
 
 
 def _condition(note: Note) -> float:
@@ -1155,26 +1254,37 @@ def _held(
     return None
 
 
-def _one_seen(link: DrawLink, turn: int, seen: float | None, note: Note) -> float:
+def _mean(spread: how_many.Spread) -> float:
+    """The mean of a count's levels."""
+    return sum(n * share for n, share in spread)
+
+
+def _one_seen(
+    link: DrawLink, turn: int, seen: how_many.Spread | None, note: Note
+) -> float:
     """Row R2D.G4.c1: the chance that the cards looked at hold one that may be exiled
     and cast ("You may exile a nonland card from among them"): its kind's share of a
     deck, a narrowing nobody counts at the condition value (:func:`_narrowed`)."""
     _note(note, ONE_OF_THE_LOOK)
-    n = link.looked if link.looked is not None else round(seen or 0)
+    n = link.looked if link.looked is not None else round(_mean(seen or ()))
     share = sum(
         _narrowed(a, turn, note) * (_arm_share(a, link.card) or 0.0) for a in link.takes
     )
     return having.tail(n, min(1.0, share), 1) * qp.factor(qp.row(ONE_SEEN_ROW))
 
 
-def _seen(link: DrawLink, card: dict, board: Board, turn: int) -> float | None:
+def _seen(
+    link: DrawLink, card: dict, board: Board, turn: int
+) -> how_many.Spread | None:
     """Row R2D.G1.c1: how many cards a counted scry, surveil or look sees on own turn
-    ``turn`` ("where X is the number of artifacts you control"): the mean of what it
-    counts (``how_many.levels_of``), the times it is counted; ``None`` for any other
-    link."""
+    ``turn`` ("where X is the number of artifacts you control"), with shares: what it
+    counts (``how_many.levels_of``), the times it is counted, an X at the shared stated
+    X; ``None`` for any other link."""
     if link.looks_at is None:
         return None
     key, times = link.looks_at
+    if key == how_many.X:
+        return ((round(X_COST_VALUE) * times, 1.0),)
     stays = stays_as(card)
     itself = bool(stays) and any(
         _counts_itself(key, tree) for tree in trees_for(card) if tree.name == link.card
@@ -1183,8 +1293,8 @@ def _seen(link: DrawLink, card: dict, board: Board, turn: int) -> float | None:
     spread = how_many.levels_of(
         key, card, board, turn, out=out, itself=itself, asker=link
     )
-    mean = sum(n * share for n, share in spread)
-    return mean * times * qp.factor(qp.row(SEEN_ROW))
+    factor = qp.factor(qp.row(SEEN_ROW))
+    return tuple((n * times, share * factor) for n, share in spread) or None
 
 
 def _counted(link: DrawLink, card: dict, board: Board, turn: int) -> float | None:
@@ -1648,6 +1758,25 @@ def _uses_over_a_game(link: DrawLink, card: dict, board: Board) -> float:
     return met * _delivered(link, board)
 
 
+def _as_it_counters(link: DrawLink, card: dict, board: Board, note: Note) -> float:
+    """The share of a spell's casts, as every spell of its cost is cast, on which the
+    counter it is stops a spell: it is cast at a spell alone (CR 601.2c), and what else
+    it does comes with that one ("Counter target spell that targets you or a permanent
+    you control. Draw a card": Hindering Light). 1 for any other link, for another mode
+    of the spell, and beside a counter "unless its controller pays": what else that one
+    does comes when they pay as well, and the counter number holds no such cast."""
+    from mtg_utils._analysis.links.counter_impact import share_of_its_casts
+    from mtg_utils._analysis.links.countering import card_countering_links
+
+    if link.delivery != "spell" or not any(
+        (one.ability, one.option) == (link.ability, link.option) and not one.unless_cost
+        for one in card_countering_links(card)
+    ):
+        return 1.0
+    _note(note, WITH_ITS_COUNTER)
+    return share_of_its_casts(card, link.ability, board)
+
+
 def _over_a_game(
     link: DrawLink,
     card: dict,
@@ -1662,8 +1791,9 @@ def _over_a_game(
     before = 0.0
     # a once-only use's turns are alternatives: no search came before it
     again = _repeats(link, board, stays_as(card))
+    countered = _as_it_counters(link, card, board, note)
     for turn, used in _use_profile(link, card, board, note=note):
-        count = used * _met(link, card, board, turn, note)
+        count = used * _met(link, card, board, turn, note) * countered
         lost = _made(link, card, board, turn)
         seen = _seen(link, card, board, turn)
         named = _counted(link, card, board, turn)
@@ -1732,11 +1862,14 @@ def _found(link: DrawLink, board: Board, turn: int, *, note: Note = None) -> flo
         _note(note, RETURNED_TAKE)
         if link.grave_kind:
             held = bp.buried_share(link.grave_kind, asked, board, turn - 1)
+            held = _narrowed_find(link, held, board, turn)
         else:
             mean = _buried_mean(link, board, turn - 1)
             if mean is None:
                 return 0.0
             held = bp.mean_share(mean, asked)
+            if _read_in_part(link):
+                held *= _condition(None)  # the term nothing reads, as a search's
         share = take_share(link) or 0.0
         nth = range(1, asked + 1)
         milled = sum(having.tail(link.mills_first, share, j) for j in nth) / asked
@@ -1750,9 +1883,13 @@ def _found(link: DrawLink, board: Board, turn: int, *, note: Note = None) -> flo
             and (link.delivery == "spell" or link.own_moment)
         ):
             _note(note, "returns_at_the_cast")
-            return at_cast["share"]
-        _note(note, "found_at_the_end_of_the_turn_before")
-        return bp.buried_share(link.grave_kind, asked, board, turn - 1)
+            found = at_cast["share"]
+        else:
+            _note(note, "found_at_the_end_of_the_turn_before")
+            found = bp.buried_share(link.grave_kind, asked, board, turn - 1)
+        if _narrow_return(link):
+            _note(note, RETURNED_TAKE)
+        return _narrowed_find(link, found, board, turn)
     if link.route != "play" or link.from_zone != "Graveyard" or _off_the_top(link):
         return 1.0
     kind = link.grave_kind or "spells"
@@ -2151,6 +2288,9 @@ NARROWED_ROW = "R2D.G4"
 #: your graveyard of a kind no file counts there, or after the same ability's own mill.
 RETURNED_TAKE = "the quick pass's reading of a return of a kind, or after its own mill"
 _ELSEWHERE[RETURNED_TAKE] = QUICK
+#: What else a counterspell does, as often as it counters (:func:`_as_it_counters`).
+WITH_ITS_COUNTER = "as often as the counter number has the spell stop one"
+_ELSEWHERE[WITH_ITS_COUNTER] = QUICK
 RETURNED_KIND = "unsized: a return of a kind of card no graveyard was counted by"
 MILLED_X = "unsized: a card taken from a counted number of milled cards"
 MILLED_KIND = "unsized: a kind of milled card the deck's composition does not hold"

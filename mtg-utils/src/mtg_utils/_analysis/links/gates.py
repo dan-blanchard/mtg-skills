@@ -38,6 +38,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     cost_mana_asked,
     filter_controller,
     filter_predicates,
+    fixed_count,
     gating_wrappers,
     iter_typed_nodes,
     list_field,
@@ -109,13 +110,22 @@ _IF_MISSED = frozenset(
 OTHER_COLOUR_ROW = "R2K.G9.e7"
 
 
+#: What the one card a line shows off the top of a library is, before its kind
+#: (:func:`on_top`); the instructions that show it; and the kind's tokens in the words
+#: of ``draws``' arms.
+ON_TOP = "on_top:"
+_FROM_THE_TOP = frozenset({"Dig", "ExileTop", "RevealTop"})
+_DECK_WORDS = {"Subtype": "kinds:", "Type": "types:"}
+
+
 @dataclass(frozen=True)
 class Gate:
     """One thing a line waits for: its ``kind`` (a key of ``holds``), how many (or which
     level), the ``mana`` that level asks, and ``when`` it is looked at; the ``colours``
     a price beside the cast asks that the card's own cost does not; whether the card
     that asks is a creature of yours that is ``out``, and ``itself`` one of the kind;
-    the ``first`` link of the line, whose offer a :data:`MISSED` one waits to miss."""
+    the ``first`` link of the line, whose offer a :data:`MISSED` one waits to miss; the
+    ``asker``, in whose sets' decks the card :data:`ON_TOP` is one of the kind."""
 
     kind: str
     least: int = 1
@@ -125,6 +135,7 @@ class Gate:
     out: bool = False
     itself: bool = False
     first: object = None
+    asker: str = ""
 
 
 @functools.cache
@@ -508,6 +519,9 @@ def when(gate: Gate, mana_value: float, board: Board, stays: Stays) -> When | No
         return lambda turn: dungeon_completed(kind, gate.when, turn)
     if kind == how_many.ON_IT:
         return lambda _turn: board.with_counter
+    if kind.startswith(ON_TOP):
+        top = on_top(kind, gate.asker)
+        return None if top is None else lambda _turn: top
     if kind.startswith(having.TARGET):
         named = tuple(kind.removeprefix(having.TARGET).split(having.AND))
         tokens = tuple(one for one in named if one != having.CREATURE)
@@ -857,6 +871,46 @@ def _your_pick(target: object, card: dict, link: object) -> bool:
     )
 
 
+def _shows_the_top(card: dict, link: object) -> bool:
+    """Whether a line looks at, reveals or exiles the one card on top of a library, so
+    that "that card" is no target ("exile the top card of your library. If that card is
+    a Hero card, …": Daredevil, Man Without Fear)."""
+    at = unit_of(card, link)
+    return at is not None and any(
+        tag_of(one.node) in _FROM_THE_TOP
+        and fixed_count(getattr(one.node, "count", None)) == 1
+        for one in at[0].units[at[1]].effects
+    )
+
+
+def of_the_top(kind: str, card: dict, link: object) -> str:
+    """``kind``, what "that card" must be (:data:`having.TARGET`), as what the card on
+    top of your library is where the line names no target and shows that one."""
+    if not kind.startswith(having.TARGET) or not _shows_the_top(card, link):
+        return kind
+    if _target_asked(kind, card, link) is not None:
+        return kind
+    return ON_TOP + kind.removeprefix(having.TARGET)
+
+
+def on_top(kind: str, asker: str) -> float | None:
+    """How often the card on top of your library is of ``kind`` (:data:`ON_TOP`): its
+    share of a deck of the sets that play ``asker`` (``draw_impact._arm_share``);
+    ``None`` for a kind no file counts in a deck."""
+    from mtg_utils._analysis.links.draw_impact import _arm_share
+
+    words = []
+    for one in kind.removeprefix(ON_TOP).split(having.AND):
+        head, _, name = one.partition(":")
+        if one == having.CREATURE:
+            words.append("creature")
+        elif head in _DECK_WORDS and name:
+            words.append(_DECK_WORDS[head] + name)
+        else:
+            return None
+    return _arm_share(tuple(words), asker)
+
+
 def _of_the_target(kind: str, card: dict, link: object) -> str:
     """What a condition on a link's TARGET asks: where that target
     (:func:`_target_asked`) is a creature of yours, that you have one of the kind (you
@@ -866,6 +920,8 @@ def _of_the_target(kind: str, card: dict, link: object) -> str:
     named = kind.removeprefix(having.TARGET)
     if _arm(link) is not None and "HasColor:" in named:
         return ""
+    if (top := of_the_top(kind, card, link)) != kind:
+        return top
     if not _your_pick(_target_asked(kind, card, link), card, link):
         return kind
     creature = having.CREATURE in named.split(having.AND)
@@ -953,7 +1009,8 @@ def _gate(cond: object, card: dict, link: object) -> Gate | None:
         asked_at = AS_YOURS_LEAVES
     if asked_at == AS_IT_DIES and others:
         least += 1
-    gate = Gate(kind, least, when=asked_at, out=out, itself=itself)
+    asker = str(card.get("name") or "") if kind.startswith(ON_TOP) else ""
+    gate = Gate(kind, least, when=asked_at, out=out, itself=itself, asker=asker)
     if named == holds.THEIR_OWN_TURN and gate.when != ITS_EVENT:
         return None  # whose it is only the event's own rate says
     read = when(gate, printed_value(card), LIMITED, stays)
@@ -962,7 +1019,9 @@ def _gate(cond: object, card: dict, link: object) -> Gate | None:
 
 def _stated(node: object) -> list[object]:
     """Every condition typed on ``node`` or on an effect inside it, each once; one
-    inside another is that one's own."""
+    inside another is that one's own, and one of a repeat ("Then if an opponent controls
+    more lands than you, repeat this process once": Claim Jumper) gates the next pass
+    alone."""
     found: list[object] = []
 
     def walk(one: object) -> None:
@@ -975,7 +1034,7 @@ def _stated(node: object) -> list[object]:
                 if name == "condition" and isinstance(value, TypedMirrorNode):
                     if value not in found:
                         found.append(value)
-                else:
+                elif name != "repeat_until":
                     walk(value)
 
     walk(node)
@@ -995,6 +1054,7 @@ def _over_all(node: object, count: int) -> object | None:
 #: What a sentence asks of an offer made before it: "if you do", followed as printed
 #: (CR 608.2c), and "when you do", a reflexive trigger (CR 603.12).
 _OF_AN_OFFER = frozenset({"EffectOutcome", "WhenYouDo"})
+_PLAYER_DID = "ScopedPlayerMatches"
 #: A condition that asks about what the line did before it, or joins another's.
 _OF_THE_ONE_BEFORE = _OF_AN_OFFER | {
     "PreviousEffectAmount",
@@ -1002,6 +1062,14 @@ _OF_THE_ONE_BEFORE = _OF_AN_OFFER | {
     "Not",
     "And",
 }
+
+
+def _of_an_offer(cond: object) -> bool:
+    """Whether a condition asks only whether an offer before it was taken up
+    (:data:`_OF_AN_OFFER`), or whether its player did as the line told them ("If you
+    search your library this way, shuffle")."""
+    done = getattr(cond, "filter", None) if tag_of(cond) == _PLAYER_DID else None
+    return tag_of(cond) in _OF_AN_OFFER or tag_of(done) == "PerformedActionThisWay"
 
 
 def _of_its_sentence(node: object, link: object) -> object | None:
@@ -1072,7 +1140,7 @@ def unit_gates(
         # one that gates every other: what waits on a later one waits on it too, and an
         # "if you do" among them is a condition only where :func:`_waits_on_another`
         # (what a line used again gives up each time is ``paid``'s: one chance, once)
-        alone = alone and all(c is over or tag_of(c) in _OF_AN_OFFER for c in stated)
+        alone = alone and all(c is over or _of_an_offer(c) for c in stated)
         stated = [over]
     if len(stated) != 1:
         return (), False

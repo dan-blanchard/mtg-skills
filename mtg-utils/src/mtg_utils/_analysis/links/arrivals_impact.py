@@ -364,6 +364,8 @@ _ZONE_SIDES: dict[str, str] = {
 _NO_NARROWING: frozenset[str] = frozenset(
     {"Non:Land", "SameZoneOwner", "NoTwoAlike:Name"}
 )
+#: A Saga, as a put's narrowing token and as a kind a deck's cards are counted by.
+_SAGA, _SAGA_KIND = "Subtype:Saga", "kinds:Saga"
 #: What "noncreature, nonland permanent card" asks beside its zone (Astelli Reclaimer).
 _NOT_A_CREATURE: frozenset[str] = frozenset({"Non:Creature", "Non:Land"})
 #: The mana value bound tokens (``deaths._narrowing``: ``Cmc:LE:3``).
@@ -1003,7 +1005,7 @@ def link_arrivals(
     of the card's links read together (:func:`arrivals`); ``timed`` is a
     one-shot's. A link the number words is read by the quick pass's row for its
     word where one reads it (:func:`quick_reading`), else 0."""
-    link = gates.beside(link, card)
+    link = as_it_stands(gates.beside(link, card))
     if link_word(link):
         got = quick_reading(link, card, board) or LinkArrived(Events())
     else:
@@ -1242,6 +1244,18 @@ def _chance_inputs(
         (_CHANCE_INPUTS.get(name, name), input_status(name, board, _as_life(link)))
         for name in dict.fromkeys(used)
     )
+
+
+def as_it_stands(link: EnterLink) -> EnterLink:
+    """``link``, a put of a Saga read as a creature's where most Sagas of the decks of
+    the sets that play its card are creatures as well ("Return target Saga card … to the
+    battlefield": FINAL FANTASY's Summons, on Rydia, Summoner of Mist): no more of them
+    are than those decks play enchantment creatures (``card_kinds.played``)."""
+    if link.creature or _SAGA not in link.narrowed:
+        return link
+    sagas = ck.of_spells(_SAGA_KIND, link.card)
+    bodies = ck.played(lambda has, _mv: {_CREATURE, "Enchantment"} <= has, link.card)
+    return replace(link, creature=True) if bodies > sagas - bodies else link
 
 
 def _put(link: EnterLink, cards: float) -> Events:
@@ -1488,7 +1502,7 @@ def quick_reading(link: EnterLink, card: dict, board: Board) -> LinkArrived | No
     got: LinkArrived | None = None
     if formula == ONE_CARD:
         got = _one_card(link, card, board)
-    if formula == USES and _uses_reads(link, word):
+    if formula == USES and _uses_reads(link, word) and not _of_a_look(link):
         got = _by_uses(link, card, board, row)
     elif (
         formula == TIMED_BY_USES
@@ -1533,6 +1547,30 @@ _ENERGY = "energy"
 _TWO_ZONES = "InAnyZone"
 
 
+def _of_a_look(link: EnterLink) -> bool:
+    """Whether a put takes cards of a kind a deck's cards are counted by from the top N
+    of a library ("Look at the top five cards of your library. Put any number of
+    permanent cards from among them onto the battlefield"): as many as the look holds,
+    at most what the text allows (:func:`_of_a_kind`), never one a use."""
+    return bool(_looks(link)) and _kind_share(_as_looked(link)) is not None
+
+
+def _looks(link: EnterLink) -> int:
+    """How many cards a look at the top of a library sees, an X at the shared X; 0 for
+    no look and a count no number fixes."""
+    return round(X_COST_VALUE) if link.looks_x else link.looks
+
+
+def _as_looked(link: EnterLink) -> EnterLink:
+    """``link`` less a mana value bound nobody counts ("less than or equal to the number
+    of lands you control"), which the one condition value stands for as it does in a
+    search for a narrowed kind (:func:`_of_a_kind`)."""
+    if not _looks(link):
+        return link
+    kept = tuple(t for t in link.narrowed if t != f"{_MV}:{_AT_MOST}:counted")
+    return replace(link, narrowed=kept)
+
+
 def _kind_share(link: EnterLink) -> tuple[float, ...] | None:
     """The share of a deck's creature cards, of its other nonland permanent cards, and
     of all its nonland cards, that ``link`` may take: its card types
@@ -1563,6 +1601,8 @@ def _kind_share_in(link: EnterLink, at: str) -> tuple[float, ...] | None:
     asked = [t for t in asked if t != f"{_MV}:EQ:{_X}"]
     if link.types and (both := _creatures_under(link, asked, at)) is not None:
         return both / whole, 0.0, both
+    if _looks(link) and (parts := _permanents_under(link, asked, at)) is not None:
+        return parts[0] / whole, parts[1] / rest, sum(parts)
     if set(asked) == _NOT_A_CREATURE - _NO_NARROWING and not link.types:
         return 0.0, 1.0, ck.played(others, at)
     if not asked and link.types and set(link.types) <= _EVERY_PERMANENT:
@@ -1590,6 +1630,41 @@ def _kind_share_in(link: EnterLink, at: str) -> tuple[float, ...] | None:
     if link.creature:
         return share / (whole + rest), share / (whole + rest), share
     return 0.0, share / rest, share
+
+
+def _permanents_under(
+    link: EnterLink, asked: list[str], at: str
+) -> tuple[float, float] | None:
+    """The shares of a deck's nonland cards, in the sets that play ``at``, that are
+    creature cards and that are other nonland permanent cards, of those a look may take:
+    "permanent cards", "noncreature, nonland permanent cards", "creature cards that
+    aren't Humans", each under the mana value it names; ``None`` for any other term."""
+    bounds = [t for t in asked if t.startswith(f"{_MV}:{_AT_MOST}:")]
+    others = {t for t in asked if t not in bounds}
+    numbers = [t.rpartition(":")[-1] for t in bounds]
+    if len(bounds) > 1 or not all(n.isdigit() or n == _X for n in numbers):
+        return None
+    most = None
+    for number in numbers:
+        most = X_COST_VALUE if number == _X else int(number)
+
+    def under(where: Callable[[frozenset[str]], bool]) -> float:
+        return ck.played(
+            lambda has, mv: where(has) and (most is None or mv <= most), at
+        )
+
+    creatures = under(lambda has: _CREATURE in has)
+    rest = under(lambda has: has <= _EVERY_PERMANENT and _CREATURE not in has)
+    if link.types == (PERMANENT,) and not others - _NO_NARROWING:
+        return creatures, rest
+    if not link.types and others | {"Non:Land"} == _NOT_A_CREATURE:
+        return 0.0, rest
+    barred = {t.removeprefix(f"{_NON}:") for t in others if t.startswith(f"{_NON}:")}
+    named = barred - {*_EVERY_PERMANENT, _LAND}
+    if link.types == (_CREATURE,) and named and len(barred) == len(others) and not most:
+        kept = creatures - ck.of_spells("kinds:" + "|".join(sorted(named)), at)
+        return max(0.0, kept), 0.0
+    return None
 
 
 def _creatures_under(link: EnterLink, asked: list[str], at: str) -> float | None:
@@ -1629,7 +1704,8 @@ def _of_a_kind(link: EnterLink, card: dict, board: Board) -> LinkArrived | None:
     comes to hold; from your library the chance the cards left, or those it looks at,
     hold one; from your hand the cards in it. The mana an X asks is the kind's mean mana
     value. Events only; ``None`` for another player's zone and a kind nobody counts."""
-    asks = replace(link, card=ck.asker(link.card, board))
+    asks = replace(_as_looked(link), card=ck.asker(link.card, board))
+    uncounted = asks.narrowed != link.narrowed
     shares = _kind_share(asks)
     if (
         shares is None
@@ -1638,7 +1714,7 @@ def _of_a_kind(link: EnterLink, card: dict, board: Board) -> LinkArrived | None:
         or link.named_by in _WATCHED_BY
         # the battlefield arm of a return to hand (BATTLEFIELD_ARM: Doctor Jane Foster)
         or (link.from_zone == "hand" and link.named_by == _FOUND and link.conditional)
-        or (link.verb == "Dig" and not link.looks)  # a look nobody fixes the depth of
+        or (link.verb == "Dig" and not _looks(link))  # nobody fixes its depth
     ):
         return None
     from mtg_utils._analysis.links import draw_impact as di
@@ -1659,10 +1735,10 @@ def _of_a_kind(link: EnterLink, card: dict, board: Board) -> LinkArrived | None:
             elif _per_use(link) > 1:
                 each = min(_per_use(link), there)
             cards += min(count * each, max(0.0, there - cards))
-        elif link.looks:
+        elif looks := _looks(link):
             # "a card from among them" is one, however many of the look fit
-            held = (having.tail(link.looks, a_card, n + 1) for n in range(link.keeps))
-            cards += count * (sum(held) if link.keeps else link.looks * a_card)
+            held = (having.tail(looks, a_card, n + 1) for n in range(link.keeps))
+            cards += count * (sum(held) if link.keeps else looks * a_card)
         elif link.from_zone in ("hand+graveyard", "graveyard+hand"):
             there = _kind_there(asks, supply_cell(_YOURS, turn, plan.moment))
             there += di._hand_at(turn) * a_card  # noqa: SLF001
@@ -1678,6 +1754,8 @@ def _of_a_kind(link: EnterLink, card: dict, board: Board) -> LinkArrived | None:
             return None
     used: list[str] = []
     cards *= chance(_as_life(plan.read), note=used.append) * qp.factor(qp.row(KIND_ROW))
+    if uncounted:
+        cards *= board.conditional
     if _ENERGY in link.unpriced and any(_X in term for term in link.narrowed):
         cards *= board.conditional  # a mana value its few energy counters hold to
     marks = (EVENTS_ONLY, *((ONCE,) if plan.once else ()))

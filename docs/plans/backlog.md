@@ -9139,3 +9139,25 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   attack. An opponent attacking with two or more (Mangara, the Diplomat; Trouble in Pairs) reads it
   too: direction not counted.
 
+
+### Left by "what a look, a permission or a return holds of its kind" (2026-12-25)
+
+- **For our own parser**: "legendary and/or enchantment cards" reads as cards that are both (Nashi, Searcher in the Dark: the cards
+  to the hand unread, its count is the combat damage); "and the other into your graveyard" is on no node (Steam Augury, Intrude on
+  the Mind, Epiphany at the Drownyard: what goes to your graveyard is not milled, LOW).
+- **A return of one of two kinds reads the creature cards alone**, LOW: "artifact or creature" (Interceptor Mechan, Pyretic
+  Rebirth), "creature or planeswalker" (Archenemy's Charm), "creature or enchantment" (Neva, Stalked by Nightmares), "creature or
+  battle" (Wildwood Escort), "instant, sorcery, or creature" (Possessed Skaab). A put of "power equal to or less than this" (Body
+  Launderer), "total mana value 4 or less" (Lively Dirge, Joshua, Phoenix's Dominant, The Rise of Sozin) or "mana value X" (Relentless
+  Dead, Fabrication Foundry) reads any card of the kind, HIGH. Every line: `impact/judged-looks/kinds.tsv`.
+- **Terms no file counts stand at the condition value .7**: "with no abilities" (Rise from the Wreck), "historic" (Samwise Gamgee),
+  "that has an Adventure" (Edgewall Inn), "with different mana values" (Long Rest). HIGH for the rare ones; a count of a deck's
+  cards by those terms would end it.
+- **Looks whose count nobody holds** keep their old reading: Choco, Seeker of Paradise and Karn, Living Legacy (an event's amount),
+  Sinuous Benthisaur (a sum of two counts). Mikey & Don, Party Planners' permission for lands or three kinds is as good as any.
+- **"Repeat this process" is counted once** outside a search: Zimone and Dina (at eight lands), Grindstone, The Tale of Tamiyo, Ad
+  Nauseam. Claim Jumper's second search is the ladder's `sometimes`: no file counts two lands behind.
+- **A counterspell's own rider falls with the counter's figure** (Hindering Light .10): the counter number for "that targets you or a
+  permanent you control" is itself low, and the card is drawn where the spell cannot be countered.
+- **A creature that begins the game in play** (Quicksilver, Brash Blur) has the event and no points: a copy in the opening hand would
+  be cast on an early turn anyway, so its gain is about its one mana; no reading holds that difference.

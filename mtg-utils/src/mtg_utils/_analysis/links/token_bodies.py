@@ -267,7 +267,7 @@ def _needs(tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode) -> str:
     if any("Graveyard" in filter_inzone_zones(arm) for arm in arms):
         # a copy the count reads keeps the count's own terms
         return "" if makes_creature_tokens(tree, unit, node) else A_CARD
-    if not any(
+    if not bl.copies_its_own_token(tree, unit, node) and not any(
         "Token" in filter_predicates(arm) and not list_field(arm, "type_filters")
         for arm in arms
     ):

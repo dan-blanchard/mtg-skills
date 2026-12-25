@@ -176,7 +176,9 @@ def test_a_word_the_batch_leaves_keeps_it(name, word, why):
 
 def test_a_count_the_text_names_is_put_each_use():
     """Tooth and Nail ("up to two creature cards from your hand"): two a use at
-    hold share 1; a dig's kept cards (Turntimber Symbiosis) one a use, marked."""
+    hold share 1; a dig's kept card (Turntimber Symbiosis: "a creature card from
+    among" the top seven) as often as one of them is of its kind: at .343 creatures of
+    a limited deck, .947 of its .5 uses."""
     card = test_card("Tooth and Nail")
     (link,) = (lk for lk in card_enter_links(card) if ar.link_word(lk) == ar.HAND)
     plan = ar.use_plan(link, card, LIMITED)
@@ -188,7 +190,8 @@ def test_a_count_the_text_names_is_put_each_use():
     dig = ar.arrivals(
         test_card("Turntimber Symbiosis // Turntimber, Serpentine Wood"), LIMITED
     )
-    assert ar.ONE_A_USE in dig.yours_creature.why
+    assert ar.ONE_A_USE not in dig.yours_creature.why
+    assert 0.45 < dig.yours_creature.value < 0.495
 
 
 def test_a_quick_reading_is_the_worst_status():

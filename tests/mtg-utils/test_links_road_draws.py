@@ -47,8 +47,8 @@ def _lost(name: str, board=LIMITED) -> di.CardsLost:
         ("Tainted Indulgence", LIMITED, 1.0, 1.2),
         # it comes and it goes, a card each
         ("Cryogen Relic", LIMITED, 1.4, 1.65),
-        # X of twice X cards, X at the stated three
-        ("Stargaze", LIMITED, 1.6, 2.2),
+        # X of twice X cards, X at the stated three, and the other three a quarter each
+        ("Stargaze", LIMITED, 2.1, 2.7),
         # three cards with three Lessons buried (.099 of its casts), else one and two
         # filtered: .743 x (3 x .099 + 1.5 x .901) = 1.225
         ("Accumulate Wisdom", LIMITED, 1.1, 1.35),
