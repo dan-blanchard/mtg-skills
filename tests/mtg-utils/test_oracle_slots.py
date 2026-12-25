@@ -64,6 +64,7 @@ STILL_OPEN: dict[str, str] = {
     "Tetzin, Gnome Champion": "a trigger's event, whose adjective is a subtype",
     "The Golden-Gear Colossus": "phase drops what the target is, and whose",
     "Rampaging Soulrager": "a static with a condition, 'two or more' of them",
+    "Soul Swindler": "a static with a condition",
     "Promising Stairs": "phase drops the condition on the win",
 }
 
@@ -114,7 +115,7 @@ def test_a_heading_holds_its_five_parts(slot):
 
 def _made_up(slot: Slot, look: Look) -> dict:
     """A record as phase would write it with the slot in it."""
-    if slot.nodes:
+    if slot.nodes and not (look.says and look.at):
         return {"abilities": [{n.at: copy.deepcopy(n.node)} for n in slot.nodes]}
     return {"condition": {"type": look.of, look.at: look.says}}
 
@@ -399,6 +400,12 @@ def test_our_nodes_are_the_shapes_and_the_slots():
         "Misty Salon",
         "Rampaging Soulrager",
         "Promising Stairs",
+        "Black Hole",
+        "Storybook Ride",
+        "Squirrel Squatters",
+        "Soul Swindler",
+        "Desolation",
+        "Oblivious Bookworm",
     ],
 )
 def test_phase_reads_the_line_as_before_canary(card):
@@ -476,6 +483,26 @@ ANOTHER_CAME = {
     "filter": {**_of("Creature"), "properties": [{"type": "Another"}]},
 }
 DOORS = {"type": "UnlockedDoorCount", "filter": _of({"Subtype": "Room"}, "You")}
+
+
+def _deed(kind: str, whose: str = "Controller") -> dict:
+    who = {"type": whose}
+    return {"type": "PlayerActionsThisTurn", "player": who, "action": kind}
+
+
+VISITS = _deed("VisitAttraction")
+TAPPERS = {
+    "type": "PlayerAttribute",
+    "relation": {"type": "All"},
+    "attr": _deed("TapLandForMana", "ScopedPlayer"),
+    "comparator": "GE",
+    "value": ONE,
+}
+NONCREATURE_CAST = {
+    "type": "SpellsCast",
+    "scope": "Controller",
+    "filter": _of({"Non": "Creature"}),
+}
 DEVOURED_ALL = {"type": "DevouredCount"}
 DEVOURED_VAMPIRES = {**DEVOURED_ALL, "filter": _of({"Subtype": "Vampire"})}
 
@@ -541,6 +568,27 @@ BOUNTY, WITHERED = _with_a_counter("bounty"), _with_a_counter("M1M1")
             "unlocked doors among Rooms",
             "creatures",
             "ObjectCount",
+        ),
+        (
+            "Black Hole",
+            "Destroy",
+            "Attractions you've visited this turn",
+            "creatures you control",
+            "ObjectCount",
+        ),
+        (
+            "Squirrel Squatters",
+            "Whenever ~ attacks",
+            "Attraction you've visited this turn",
+            "creature you control",
+            "ObjectCount",
+        ),
+        (
+            "Oblivious Bookworm",
+            "At the beginning",
+            "you turned a permanent face up",
+            "you've cast a creature spell",
+            "SpellsCast",
         ),
     ],
 )
@@ -611,6 +659,78 @@ def test_the_rest_of_the_line_is_read(card, starts, phrase, nearest, form):
             "is the number of unlocked doors among Rooms you control",
             CREATURES,
             DOORS,
+        ),
+        (
+            "Angel of Renewal",
+            "When ~ enters",
+            "creature you control",
+            "Attraction you've visited this turn",
+            CREATURES,
+            VISITS,
+        ),
+        (
+            "Ajani, Wise Counselor",
+            "[+2]",
+            "creature you control",
+            "Attraction you've visited this turn",
+            CREATURES,
+            VISITS,
+        ),
+        (
+            "Craterhoof Behemoth",
+            "When ~ enters",
+            "is the number of creatures you control",
+            "is the number of Attractions you've visited this turn",
+            CREATURES,
+            VISITS,
+        ),
+        (
+            "Abyssal Gatekeeper",
+            "When ~ dies",
+            "each player",
+            "each player who tapped a land for mana this turn",
+            {"type": "All"},
+            TAPPERS,
+        ),
+        (
+            "Akki Blizzard-Herder",
+            "When ~ dies",
+            "each player",
+            "each player who tapped a land for mana this turn",
+            {"type": "All"},
+            TAPPERS,
+        ),
+        (
+            "Barter in Blood",
+            "Each player",
+            "Each player",
+            "Each player who tapped a land for mana this turn",
+            {"type": "All"},
+            TAPPERS,
+        ),
+        (
+            "Alicia Masters, Skilled Sculptor",
+            "At the beginning of combat",
+            "you've cast a noncreature spell",
+            "you turned a permanent face up",
+            NONCREATURE_CAST,
+            _deed("TurnFaceUp"),
+        ),
+        (
+            "H.E.R.B.I.E., Lovable Robot",
+            "At the beginning of combat",
+            "you've cast a noncreature spell",
+            "you turned a permanent face up",
+            NONCREATURE_CAST,
+            _deed("TurnFaceUp"),
+        ),
+        (
+            "Human Torch",
+            "At the beginning of combat",
+            "you've cast a noncreature spell",
+            "you turned a permanent face up",
+            NONCREATURE_CAST,
+            _deed("TurnFaceUp"),
         ),
         (
             "Wary Farmer",
@@ -871,6 +991,8 @@ def test_other_words_beside_last_turn_are_not_read(asked, read):
         ("Latchkey Faerie", "CastVariantPaid"),
         # "a creature spell that has an Adventure"
         ("Edgewall Innkeeper", "HasAdventure"),
+        # "for each dilemma you've faced this turn"
+        ("Captain Benjamin Sisko", "PlayerActionsThisTurn"),
         # "you may reveal that card and put it into your hand"
         ("Amareth, the Lustrous", "Reveal"),
     ],

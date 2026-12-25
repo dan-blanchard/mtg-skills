@@ -20,6 +20,7 @@ from test_oracle_slots import (
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import card_kinds, how_many
 from mtg_utils._analysis.links import draw_impact as di
+from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.families import card_row
 from mtg_utils._analysis.links.impact import LIMITED
@@ -279,3 +280,270 @@ def test_misty_salons_spirit_is_one_by_one_at_least():
     for turn in (2, 5, 8):
         levels = how_many.levels(how_many.DOORS, LIMITED, turn, out=False, itself=False)
         assert levels == ((1, 1.0),)
+
+
+# ── what a player did this turn ─────────────────────────────────────────────────
+
+VISITED = "Attractions you've visited this turn"
+
+
+@pytest.mark.parametrize(
+    ("card", "starts", "words", "read"),
+    [
+        (
+            "Storybook Ride",
+            "Visit",
+            f"Draw cards equal to the number of {VISITED}.",
+            True,
+        ),
+        (
+            "Storybook Ride",
+            "Visit",
+            "Draw a card for each Attraction you visited.",
+            False,
+        ),
+        (
+            "Storybook Ride",
+            "Visit",
+            "Draw a card for each Attraction you've visited.",
+            False,
+        ),
+        (
+            "Storybook Ride",
+            "Visit",
+            "Draw a card for each Attraction you control.",
+            True,
+        ),
+        (
+            "Storybook Ride",
+            "Visit",
+            "Draw a card for each Attraction an opponent has visited this turn.",
+            False,
+        ),
+        (
+            "Black Hole",
+            "Destroy",
+            "Destroy target creature and another target land.",
+            True,
+        ),
+        ("Black Hole", "Destroy", "Destroy target creature and another land.", False),
+        (
+            "Black Hole",
+            "Destroy",
+            "Destroy target creature and up to X other target lands.",
+            False,
+        ),
+        ("Black Hole", "Destroy", "Destroy up to X target creatures.", False),
+        (
+            "Murder",
+            "Destroy",
+            "Each player who tapped a land this turn sacrifices a land of their choice.",
+            False,
+        ),
+        (
+            "Murder",
+            "Destroy",
+            "Each player who tapped a land for mana sacrifices a land of their choice.",
+            False,
+        ),
+        (
+            "Murder",
+            "Destroy",
+            "Each player who tapped a creature for mana this turn draws a card.",
+            False,
+        ),
+        (
+            "Murder",
+            "Destroy",
+            "Each opponent who tapped a land for mana this turn draws a card.",
+            False,
+        ),
+        (
+            "Murder",
+            "Destroy",
+            "Draw a card unless you turned a permanent face up this turn.",
+            True,
+        ),
+        (
+            "Murder",
+            "Destroy",
+            "Draw a card unless you turned a permanent face down this turn.",
+            False,
+        ),
+        (
+            "Murder",
+            "Destroy",
+            "Draw a card unless a permanent was turned face up this turn.",
+            False,
+        ),
+        (
+            "Murder",
+            "Destroy",
+            "Draw a card unless you turned ~ face up this turn.",
+            False,
+        ),
+        (
+            "Murder",
+            "Destroy",
+            "Draw a card unless a creature died face down this turn.",
+            False,
+        ),
+        ("Murder", "Destroy", "Draw a card unless you pay {2}.", False),
+    ],
+)
+def test_other_words_beside_a_deed_are_not_read(card, starts, words, read):
+    assert (_written(_place(card, starts), words) is not None) == read
+
+
+@pytest.mark.parametrize(
+    ("card", "starts"),
+    [
+        ("Kiora, Master of the Depths", "[+1]"),
+        ("Nissa, Genesis Mage", "[+2]"),
+        ("Sword of Sinew and Steel", "Whenever equipped"),
+        ("Captain's Claws", "Whenever equipped"),
+        ("Falconer Adept", "Whenever ~ attacks"),
+        ("Evendo Brushrazer", "Whenever you sacrifice"),
+        ("Chakra Meditation", "Whenever you cast"),
+        ("Shoreline Looter", "Whenever ~ deals"),
+        ("Anthropological Mission", "Whenever you cast"),
+    ],
+)
+def test_the_forms_around_a_deed_are_phases_own(card, starts):
+    """A second target of one verb, tokens that enter attacking, the top cards exiled, a
+    discard with an "unless": as phase writes them where it reads them."""
+    place = _place(card, starts)
+    assert _written(place, place.words) == _phases(place)
+
+
+def test_an_unless_behind_two_instructions_under_an_if_is_not_read():
+    """Of which of the two it is said the words do not tell."""
+    place, asked = (
+        _place("Murder", "Destroy"),
+        "you've cast a noncreature spell this turn",
+    )
+    one = f"If you've cast a creature spell this turn, draw a card unless {asked}."
+    assert _written(place, one) is not None
+    two = one.replace("draw a card", "draw a card and gain 1 life")
+    assert _written(place, two) is None
+
+
+def test_an_unless_of_two_halves_asks_that_neither_is_so():
+    """ "Unless A or B" is no discard where A is, or B. The "if you do" in front is
+    asked as well."""
+    nodes = [*_nodes(corrected_record(_record("Oblivious Bookworm")))]
+    [gated] = [n for n in nodes if (n.get("effect") or {}).get("type") == "Discard"]
+    did, came, turned = gated["condition"]["conditions"]
+    assert did == {"type": "EffectOutcome", "signal": "OptionalEffectPerformed"}
+    hidden = {
+        **_of("Permanent"),
+        "controller": None,
+        "properties": [{"type": "FaceDown"}],
+    }
+    who = {"type": "Controller"}
+    entered = {"type": "BattlefieldEntriesThisTurn", "player": who, "filter": hidden}
+    up = {"type": "PlayerActionsThisTurn", "player": who, "action": "TurnFaceUp"}
+    for half, counts in ((came, entered), (turned, up)):
+        assert half["lhs"]["qty"] == counts
+        assert (half["comparator"], half["rhs"]["value"]) == ("LT", 1)
+
+
+def test_desolations_first_sentence_is_read_with_each_player_in_its_place():
+    """Its second ("to each player who sacrificed a Plains this way") no rule of ours
+    reads: phase writes the damage to each player, as before."""
+    place = _place("Desolation", "At the beginning")
+    [first, second] = place.words.split(". ", 1)
+    who = "each player who tapped a land for mana this turn"
+    assert who in first
+    said = _written(place, f"{first.replace(who, 'each player')}.")
+    assert said["does"]["player_scope"] == {"type": "All"}
+    assert _written(place, f"{first}.")["does"]["player_scope"] != {"type": "All"}
+    assert _written(place, second) is None
+
+
+def test_the_first_kill_is_over_at_once():
+    """Phase wrote the amount's "this turn" on the kill itself."""
+    [spell] = corrected_record(_record("Black Hole"))["abilities"]
+    assert spell["duration"] is None
+    assert spell["sub_ability"]["multi_target"]["max"]["qty"]["action"] == (
+        "VisitAttraction"
+    )
+
+
+@pytest.mark.parametrize(
+    ("card", "family"),
+    [
+        ("Black Hole", "leave"),
+        ("Squirrel Squatters", "body"),
+        ("Squirrel Squatters", "token body"),
+    ],
+)
+def test_a_count_of_visits_has_its_word_and_no_size(card, family):
+    """No file holds how many Attractions a turn visits, and few decks hold one."""
+    links = [
+        link
+        for unit in card_row(test_card(card), LIMITED)["units"]
+        for link in unit["links"]
+        if link["family"] == family and link.get("why") == how_many.NOBODY_COUNTS
+    ]
+    assert links
+    assert all(link["state"] == "unsized" for link in links)
+
+
+def test_the_kill_black_hole_always_has_stays_as_it_was():
+    """One creature, as Assassinate's: the count of visits adds none it can show."""
+    [one] = [
+        round(link["value"], 3)
+        for unit in card_row(test_card("Black Hole"), LIMITED)["units"]
+        for link in unit["links"]
+        if link["side"] == "theirs" and link["state"] == "sized"
+    ]
+    assert 0.6 < one < 0.75
+
+
+def test_a_player_taps_lands_on_their_own_turn():
+    """Desolation at each end step: one land a round of each player, not one a turn."""
+    [link] = [
+        one
+        for one in card_leave_links(test_card("Desolation"))
+        if one.verb == "Sacrifice"
+    ]
+    assert (link.turns, link.active_player, link.types) == ("each", True, ("Land",))
+    # out from turn three, it sees some three end steps of an opponent's
+    taken = [
+        one["value"]
+        for unit in card_row(test_card("Desolation"), LIMITED)["units"]
+        for one in unit["links"]
+        if one["verb"] == "Sacrifice"
+    ]
+    assert len(taken) == 2
+    assert all(2.5 < value < 3.3 for value in taken)
+
+
+@pytest.mark.parametrize(
+    ("said", "deed"),
+    [
+        ("you've surveilled", "Surveil"),
+        ("you've scried", "Scry"),
+        ("you turned a permanent face up", "TurnFaceUp"),
+        ("you've surveilled twice", None),
+        ("an opponent turned a permanent face up", None),
+        ("you turned two permanents face up", None),
+    ],
+)
+def test_a_deed_of_this_turn_is_asked_as_phase_asks_it(said, deed):
+    """Phase reads Darkblade Agent's "as long as you've surveilled this turn"."""
+    [phases] = [
+        node
+        for node in _nodes(_record("Darkblade Agent"))
+        if node.get("type") == "PlayerActionsThisTurn"
+    ]
+    place = _place("Murder", "Destroy")
+    words = f"If {said} this turn, {place.words[0].lower()}{place.words[1:]}"
+    asked = _written(place, words)
+    if deed is None:
+        assert asked is None
+        return
+    condition = asked["does"]["condition"]
+    assert condition["lhs"]["qty"] == {**phases, "action": deed}
+    assert (condition["comparator"], condition["rhs"]["value"]) == ("GE", 1)

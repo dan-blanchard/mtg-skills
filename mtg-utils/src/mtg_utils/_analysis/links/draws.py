@@ -138,7 +138,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
 from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
 from mtg_utils._card_ir.paid_costs import ANY_NUMBER, cost_count
-from mtg_utils._card_ir.recovery import parked_discard
+from mtg_utils._card_ir.recovery import escaped_discard, parked_discard
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -1347,16 +1347,28 @@ def _add(total: int | None, more: int | None) -> int | None:
     return None if total is None or more is None else total + more
 
 
+def _all_of(asked: object) -> list[object]:
+    """Each condition of an "and", or the one there is."""
+    return list_field(asked, "conditions") if tag_of(asked) == "And" else [asked]
+
+
+def _on_the_game(asked: object) -> bool:
+    held = getattr(getattr(asked, "lhs", None), "qty", None)
+    counts = tag_of(asked) == "QuantityCheck"
+    return counts and tag_of(held) != "PreviousEffectAmount"
+
+
 def _gated_loss(root: object, node: object, gain: _Step) -> bool:
     """Whether a condition on the game, which the gaining instruction is not under,
     gates a loss from the hand (:attr:`DrawLink.loss_if`); not one about what the same
-    ability just did ("if you do", "if you draw one or more cards this way")."""
+    ability just did ("if you do", "if you draw one or more cards this way") alone:
+    "if you do, discard a card unless you turned a permanent face up this turn" is."""
     asked = effect_owner_condition(root, node)
     other = effect_owner_otherwise(root, node)
-    held = getattr(getattr(asked, "lhs", None), "qty", None)
+    game = [one for one in _all_of(asked) if tag_of(one) != "EffectOutcome"]
     return (
-        tag_of(asked) == "QuantityCheck"
-        and tag_of(held) != "PreviousEffectAmount"
+        bool(game)
+        and all(map(_on_the_game, game))
         and other is None
         and effect_owner_condition(root, gain.node) is None
     )
@@ -1405,7 +1417,7 @@ def _takes(
                 continue
             out.discards = _add(out.discards, n)
             out.discard_when = out.discard_when or ("before" if i < at else "after")
-        elif (escaped := legacy.drawn_escaped_discard(tree, unit, node)) is not None:
+        elif (escaped := escaped_discard(unit, node)) is not None:
             n, how = escaped
             # an escape met on every use takes no card (Wonderscape Sage's own
             # pick of the land its cost returns)

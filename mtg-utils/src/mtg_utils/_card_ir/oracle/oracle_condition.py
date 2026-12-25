@@ -42,8 +42,10 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     separated,
     whole,
 )
+from mtg_utils._card_ir.oracle.oracle_quantity import deeds
 from mtg_utils._card_ir.oracle.oracle_target import (
     CARD_OF,
+    FACE_DOWN,
     HAS_WITH,
     ON_THEM,
     STATES_OF_ONE,
@@ -177,6 +179,13 @@ class Joined:
     of: tuple[Condition, ...]
 
 
+@dataclass(frozen=True)
+class Denied:
+    """That another is not so, where its own words do not say that ("unless ...")."""
+
+    of: Condition
+
+
 Condition = (
     CountersOn
     | Compare
@@ -191,6 +200,7 @@ Condition = (
     | YourTurn
     | YouDid
     | Joined
+    | Denied
 )
 
 # ── How many ─────────────────────────────────────────────────────────────────
@@ -500,6 +510,16 @@ def _cards_went(read: list) -> dict:
     return _went(origin, to, Filter(kinds, None, (*whose, {"type": "NonToken"})))
 
 
+def _entered_so(read: list) -> dict | None:
+    """What befell permanents, and how they came: "entered ... face down"."""
+    what, befell, hidden, yours = read
+    if hidden is not None:
+        if befell is not _entered:
+            return None
+        what = replace(what, properties=(*what.properties, FACE_DOWN))
+    return befell(what, yours=yours)
+
+
 def _happened(ctx: ParseContext) -> comb.Parser[Condition]:
     """``<how many> <kind> entered under your control this turn``, ``died this turn``,
     ``you had <how many> <kind> enter the battlefield under your control last turn``,
@@ -525,9 +545,8 @@ def _happened(ctx: ParseContext) -> comb.Parser[Condition]:
             return None
         (many, than), rest = read
         what = one_kind(ctx, other=than)
-        counted = map_opt(
-            say(what, befell, _UNDER_YOURS), lambda r: r[1](r[0], yours=r[2])
-        )
+        down = comb.opt(lit("face down"))
+        counted = map_opt(say(what, befell, down, _UNDER_YOURS), _entered_so)
         return map_opt(say(comb.succeed(many), counted, _WHICH_TURN), so_many).run(
             rest[1:]
         )
@@ -535,6 +554,18 @@ def _happened(ctx: ParseContext) -> comb.Parser[Condition]:
     went = say(CARD_OF, _CARDS_WENT).map(_cards_went)
     cards = say(_HOW_MANY, went, comb.value(None, lit("this turn"))).map(so_many)
     return comb.alt(comb.Parser(permanents), cards)
+
+
+_FACE_UP = say("turned", ARTICLE, "permanent", "face up")
+#: What a player did, by phase's word for it; the last is a slot of ours.
+_DID = comb.alt(
+    one_of({"scried": "Scry", "surveilled": "Surveil"}),
+    comb.value("TurnFaceUp", _FACE_UP),
+)
+#: "You've surveilled this turn", "you turned a permanent face up this turn".
+_YOU_DEED = say(one_of({"you've": None, "you": None}), _DID, "this turn").map(
+    lambda read: Compare(deeds(read[1]), "GE", 1)
+)
 
 
 # ── What a player controls, and what lies in a graveyard ─────────────────────
@@ -824,6 +855,7 @@ KINDS: tuple[Callable[[ParseContext], comb.Parser[Any]], ...] = (
     _spells_cast,
     lambda _ctx: _LANDS_PLAYED,
     _happened,
+    lambda _ctx: _YOU_DEED,
     _controls,
     _most,
     lambda _ctx: _BEARER_IS_YOURS,
@@ -883,6 +915,30 @@ def zone_asked(read: Condition | None) -> str | None:
 
 
 # ── A condition as each layer of phase's tree writes it ──────────────────────
+
+
+#: The other way round, comparator by comparator.
+_ELSE = {"GE": "LT", "LT": "GE", "GT": "LE", "LE": "GT", "EQ": "NE", "NE": "EQ"}
+
+
+def denied(read: Condition) -> Condition:
+    """What an "unless" asks: that ``read`` is not so. None of several is so where not
+    one of them is."""
+    if isinstance(read, Joined):
+        how = "And" if read.how == "Or" else "Or"
+        return Joined(how, tuple(denied(one) for one in read.of))
+    if isinstance(read, Compare):
+        return replace(read, comparator=_ELSE[read.comparator], one=None)
+    return Denied(read)
+
+
+def both(front: dict | None, behind: dict | None) -> dict | None:
+    """What the "if" in front of an instruction and the "unless" behind it ask, as they
+    are written."""
+    if front is None or behind is None:
+        return front or behind
+    more = behind["conditions"] if behind["type"] == "And" else [behind]
+    return {"type": "And", "conditions": [front, *more]}
 
 
 def _held(kind: str | None) -> dict:
@@ -1056,6 +1112,9 @@ def lower(read: Condition, layer: Layer, ctx: ParseContext) -> dict | None:
         case Joined(how, of):
             nodes = [lower(c, layer, ctx) for c in of]
             return None if None in nodes else {"type": how, "conditions": nodes}
+        case Denied(of):
+            node = lower(of, layer, ctx)
+            return node and _not(node, denied=True)
         case Compare():
             return _compare(read, layer)
         case Holds():

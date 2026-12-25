@@ -3783,6 +3783,25 @@
     },
     {
       "ckey": "attr",
+      "tag": "PlayerActionsThisTurn",
+      "count": 1,
+      "fields": {
+        "action": {
+          "kinds": [
+            "str"
+          ],
+          "seen": 1
+        },
+        "player": {
+          "kinds": [
+            "tagged"
+          ],
+          "seen": 1
+        }
+      }
+    },
+    {
+      "ckey": "attr",
       "tag": "PlayerChosenNumber",
       "count": 6,
       "fields": {
@@ -19718,7 +19737,7 @@
     {
       "ckey": "player",
       "tag": "ScopedPlayer",
-      "count": 202,
+      "count": 203,
       "fields": {}
     },
     {

@@ -45,6 +45,19 @@ class Slot:
     nodes: tuple[Node, ...] = ()
 
 
+def _deed(kind: str, *nodes: Node) -> Slot:
+    """A deed of a player's: counted, asked of an instruction, or an event's."""
+    return Slot(
+        name=f"PlayerActionKind::{kind}",
+        looks=(
+            Look(says=kind, at="action", of="PlayerActionsThisTurn"),
+            Look(says=kind, at="action", of="PerformedActionThisWay"),
+            Look(says=kind, at="player_actions"),
+        ),
+        nodes=nodes,
+    )
+
+
 SLOTS: tuple[Slot, ...] = (
     Slot(
         name="QuantityRef::DevouredCount",
@@ -157,4 +170,17 @@ SLOTS: tuple[Slot, ...] = (
             ),
         ),
     ),
+    _deed("VisitAttraction"),
+    _deed(
+        "TapLandForMana",
+        Node(
+            at="attr",
+            node={
+                "type": "PlayerActionsThisTurn",
+                "player": {"type": "ScopedPlayer"},
+                "action": "TapLandForMana",
+            },
+        ),
+    ),
+    _deed("TurnFaceUp"),
 )

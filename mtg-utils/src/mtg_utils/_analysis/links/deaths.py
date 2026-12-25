@@ -124,9 +124,11 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_owner_player_scope,
     effect_owner_reads_chosen_group,
     effect_owner_targets_per_opponent,
+    effect_scope_deed,
     effect_takes_any_number,
     effect_target_constraints,
     effect_target_count,
+    effect_targets_deeds,
     effect_targets_object,
     effect_targets_optional,
     effect_trigger_def,
@@ -1098,6 +1100,10 @@ class DeathLink:
     #: 601.2c): a count its controller chooses, where :attr:`reach` stays
     #: ``one`` and :attr:`targets` 1. Read by nothing yet.
     any_number: bool = False
+    #: Whether it takes as many targets as you did something this turn, which no file
+    #: holds and a turn may well hold none of (``reads.effect_targets_deeds``: "up to X
+    #: other target creatures, where X is the number of Attractions you've visited").
+    targets_deeds: bool = False
     #: Whether the permanent that leaves is a target the link's controller
     #: chose (CR 115.1; ``reads.effect_targets_object``; a clause phase left
     #: unparsed by the recovery stage's ``TARGET_OBJECT`` mark). Not
@@ -1226,7 +1232,8 @@ class DeathLink:
     landfall: bool = False
     #: Whether the permanent it takes is the active player's ("destroy target
     #: nonartifact creature that player controls" on each player's upkeep —
-    #: The Abyss): each player's turn takes one of that player's.
+    #: The Abyss; "each player who tapped a land for mana this turn", Desolation):
+    #: each player's turn takes one of that player's.
     active_player: bool = False
     #: For a trigger on an event of the creature an Equipment is attached to
     #: ("Whenever equipped creature deals combat damage to a player" — Sword
@@ -1544,6 +1551,7 @@ def _death_link(
     keeps_power: int | None = None,
     targets: int = 1,
     any_number: bool = False,
+    targets_deeds: bool = False,
     targeted: bool = False,
     amount_x: bool = False,
     one_player: bool = False,
@@ -1625,6 +1633,7 @@ def _death_link(
         keeps_power=keeps_power,
         targets=targets,
         any_number=any_number,
+        targets_deeds=targets_deeds,
         targeted=targeted,
         amount_x=amount_x,
         one_player=one_player,
@@ -2726,7 +2735,13 @@ def _link(
             (reach == "one" and filter_controller(target) == "ScopedPlayer")
             or (
                 root is not None
-                and effect_owner_player_scope(root, node) == "TriggeringPlayer"
+                and (
+                    effect_owner_player_scope(root, node) == "TriggeringPlayer"
+                    # "each player who tapped a land for mana this turn": the one
+                    # whose turn it is (stated; LOW, a land may be tapped on
+                    # another's)
+                    or effect_scope_deed(root, node) == "TapLandForMana"
+                )
             )
         )
     )
@@ -2894,6 +2909,7 @@ def _link(
         and reach == "one"
         and tag != "EachDealsDamageEqualToPower"
         and effect_takes_any_number(root, node),
+        targets_deeds=root is not None and effect_targets_deeds(root, node),
         # a target the controller chose; never the object an Aura or
         # Equipment is on (CR 115.1b), nor the card itself where phase binds
         # its "sacrifice this creature" to the ability's target (Heart Wolf:
@@ -9462,6 +9478,12 @@ def lowers_itself_by_choice(link: DeathLink) -> bool:
         and link.role == "effect"
         and link.delivery == "activated"
     )
+
+
+def counts_nothing_known(link: DeathLink) -> bool:
+    """Whether how much, or how many, it does is a count no file holds and which is
+    often none: a kind devoured, or what you did this turn."""
+    return link.targets_deeds or sized_by_a_kind_devoured(link)
 
 
 def sized_by_a_kind_devoured(link: DeathLink) -> bool:

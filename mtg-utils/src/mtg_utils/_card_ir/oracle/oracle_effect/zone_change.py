@@ -9,12 +9,20 @@ from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle.context import (
     EXILED,
     SELF,
+    UNTOLD,
     Named,
     ParseContext,
     kinds_of,
 )
 from mtg_utils._card_ir.oracle.oracle_effect.body import Arm, Body, on
-from mtg_utils._card_ir.oracle.oracle_nom import lit, map_opt, one_of, say
+from mtg_utils._card_ir.oracle.oracle_nom import (
+    AMOUNT,
+    fixed,
+    lit,
+    map_opt,
+    one_of,
+    say,
+)
 from mtg_utils._card_ir.oracle.oracle_target import (
     CARD_OF,
     Filter,
@@ -64,6 +72,20 @@ def exile(ctx: ParseContext) -> comb.Parser[Body]:
     until = comb.opt(comb.value("UntilHostLeavesPlay", leaves))
     what = comb.alt(one_thing(ctx), group(ctx))
     return map_opt(say("exile", what, until), body)
+
+
+def exile_the_top(_ctx: ParseContext) -> comb.Parser[Body]:
+    """ "exile the top two cards of your library"."""
+
+    def body(read: list) -> Body:
+        many = read[0]
+        you = {"type": "Controller"}
+        top = {"player": you, "count": fixed(many), "position": {"type": "Top"}}
+        return Body({"type": "ExileTop", **top}, acted_on=UNTOLD)
+
+    one = comb.value(1, lit("card"))
+    several = say(AMOUNT, "cards").map(lambda read: read[0])
+    return say("exile the top", comb.alt(one, several), "of your library").map(body)
 
 
 _HOME = one_of({"to its owner's hand": 1, "to their owners' hands": 2})
@@ -157,6 +179,7 @@ def each_returns_all(_ctx: ParseContext) -> comb.Parser[Body]:
 
 ARMS: tuple[Arm, ...] = (
     exile,
+    exile_the_top,
     return_to_hand,
     return_to_battlefield,
     put_the_card,

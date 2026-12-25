@@ -36,8 +36,6 @@ from mtg_utils._card_ir.trees import derived_memo, phase_records_for, trees_for
 
 #: "For each opponent who can't, ...", after a discard or a sacrifice each one makes.
 NOTHING_TO_GIVE = "an opponent with nothing to give up: how often is uncounted"
-#: "If you do, discard a card unless ...": phase parks the discard with its condition.
-UNLESS = "a discard unless a condition: unread"
 #: "Each of that player's opponents", on a trigger any player's cast sets off.
 WHO_CASTS = "which player casts first is unread"
 #: A back face reached by a turning nobody counted (the draw family's
@@ -218,9 +216,6 @@ def _shape(unit: AbilityUnit) -> Opened | None:
         return Opened(ENERGY_PAID)
     if "OpponentOfTriggeringPlayer" in tags and unit.trigger_event == "cast_spell":
         return Opened(WHO_CASTS)
-    unless = any(getattr(n, "name", "") == "Unsupported unless clause" for n in nodes)
-    if unless and "Draw" in tags and "OptionalEffectPerformed" in signals:
-        return Opened(UNLESS)
     if any(
         tag_of(n) == "ChangeZone"
         and getattr(n, "destination", None) == "Battlefield"

@@ -37,6 +37,7 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     SPELL_TYPES,
     SUBTYPE,
     TOKENS,
+    X,
     fixed,
     lit,
     map_opt,
@@ -553,7 +554,7 @@ def _kinds(found: list[Filter]) -> frozenset[str]:
 # ── How many, and the words for an object already named ──────────────────────
 
 
-def _up_to(count: int) -> dict | None:
+def _up_to(count: int | dict) -> dict | None:
     return {"min": 0, "max": fixed(count)}
 
 
@@ -561,11 +562,13 @@ def _exactly(count: int) -> dict | None:
     return None if count == 1 else {"min": count, "max": fixed(count)}
 
 
-#: "target", "another target", "up to two target", "two other target".
+_X = comb.value(X, lit("X"))
+#: "target", "another target", "up to two target", "up to X other target", "two other
+#: target".
 _TARGETS = comb.alt(
     comb.value((None, False), lit("target")),
     comb.value((None, True), say("another", "target")),
-    say("up to", NUMBER, comb.opt(lit("other")), "target").map(
+    say("up to", comb.alt(NUMBER, _X), comb.opt(lit("other")), "target").map(
         lambda r: (_up_to(r[0]), r[1] is not None)
     ),
     say(NUMBER, comb.opt(lit("other")), "target").map(
@@ -578,15 +581,19 @@ _GROUP = say(comb.alt(lit("each"), lit("all")), comb.opt(lit("other"))).map(
 )
 
 
-def _said(ctx: ParseContext, how: str) -> comb.Parser[Thing]:
-    """``target ...``, ``each ...`` or ``a ...`` with the filter behind it."""
+def _said(
+    ctx: ParseContext, how: str, than: tuple[dict, ...] | None = None
+) -> comb.Parser[Thing]:
+    """``target ...``, ``each ...`` or ``a ...`` with the filter behind it. ``than``:
+    what "other" says here, where the caller knows."""
 
     def go(s: str) -> tuple[Thing, str] | None:
         read = (_TARGETS if how == "target" else _GROUP).run(s)
         if read is None or read[1][:1] != " ":
             return None
         multi, said_other = read[0]
-        other = another_than_it(ctx, group=how == "group") if said_other else ()
+        others = than or another_than_it(ctx, group=how == "group")
+        other = others if said_other else ()
         if other is None:
             return None
         found = filters(ctx, other=other).run(read[1][1:])
@@ -662,6 +669,12 @@ def already_named(ctx: ParseContext) -> comb.Parser[Thing]:
 def one_thing(ctx: ParseContext) -> comb.Parser[Thing]:
     """An object named before, or targets."""
     return comb.alt(already_named(ctx), _said(ctx, "target"))
+
+
+def a_second_target(ctx: ParseContext) -> comb.Parser[Thing]:
+    """ "Another target creature", "up to one target land" said right behind a first
+    target, of the same verb: "other" is what phase says of any object there."""
+    return _said(ctx, "target", (_prop("Another"),))
 
 
 def _beside_it(others: Thing) -> bool:

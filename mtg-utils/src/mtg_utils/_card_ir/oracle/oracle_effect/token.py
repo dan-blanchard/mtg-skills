@@ -118,14 +118,19 @@ _QUOTED = comb.seq(
 ).map(lambda read: static("CantBlock", SELF, [], f"{read[1]}."))
 
 
+#: How it enters: "tokens that are tapped and attacking".
+_ATTACKING = say(comb.alt(lit("that's"), lit("that are")), "tapped and attacking")
+
+
 def _creature(read: list) -> Body:
-    owner, count, tapped, size, colors, names, artifact, _token_word, held = read
+    (owner, count, tapped, size, colors, names, artifact, *_word, held), attacks = read
     power, toughness = size
     kinds = [*(["Artifact"] if artifact else []), "Creature", *names]
     return _token(
         owner,
         count,
-        tapped=tapped is not None,
+        tapped=tapped is not None or attacks is not None,
+        enters_attacking=attacks is not None,
         name=" ".join(names),
         power=power,
         toughness=toughness,
@@ -176,7 +181,8 @@ def create(ctx: ParseContext) -> comb.Parser[Body]:
         say("creature", TOKENS),
         comb.opt(comb.preceded(comb.tag("with "), comb.alt(KEYWORDS, _QUOTED))),
     )
-    return comb.alt(known, map_opt(role, _role), creature.map(_creature))
+    attacking = say(creature, comb.opt(_ATTACKING))
+    return comb.alt(known, map_opt(role, _role), attacking.map(_creature))
 
 
 ARMS: tuple[Arm, ...] = (create,)

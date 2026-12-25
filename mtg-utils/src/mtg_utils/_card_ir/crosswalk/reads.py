@@ -4608,9 +4608,9 @@ PARKED_UNLESS = "Unsupported unless clause"
 #: The escapes of a parked discard's "unless" read as a condition at the one
 #: condition value (the coordinator's G110 as revised, under the owner's
 #: delegation, by the owner's ONE-VALUE: "An additional-cost condition reads
-#: the same value"): an additional cost of the card's paid, a state of this
-#: turn (``clause_grammar.UnlessEscape``).
-UNLESS_CONDITIONS: frozenset[str] = frozenset({"additional_cost", "this_turn"})
+#: the same value"): an additional cost of the card's paid
+#: (``clause_grammar.UnlessEscape``).
+UNLESS_CONDITIONS: frozenset[str] = frozenset({"additional_cost"})
 #: The escapes of a parked discard's "unless" that are an action of the
 #: controller's own as the ability resolves ("unless you waterbend {2}" —
 #: Waterbending Lesson; CR 701.67a: "Waterbend [cost]" means "Pay [cost]"),
@@ -7911,6 +7911,16 @@ def effect_reflexive_condition(root: object, effect_node: object) -> object:
     return None
 
 
+def effect_scope_deed(root: object, effect_node: object) -> str:
+    """What each of the players ``effect_node`` is done by did this turn, by phase's
+    action ("each player who tapped a land for mana this turn": ``TapLandForMana``, one
+    of ours), else ``""``."""
+    scope = getattr(_find_owner_wrapper(root, effect_node), "player_scope", None)
+    did = getattr(scope, "attr", None)
+    asked = tag_of(did) == "PlayerActionsThisTurn"
+    return str(getattr(did, "action", "")) if asked else ""
+
+
 def effect_owner_player_scope(root: object, effect_node: object) -> str | None:
     """The actor tag on the ability wrapper that DIRECTLY owns ``effect_node``
     (the wrapper whose ``.effect`` IS it — :func:`_owner_index`), or ``None``
@@ -9315,6 +9325,14 @@ def effect_takes_any_number(root: object, effect_node: object) -> bool:
     no sweep, and no fixed number (:func:`effect_target_count` reads 1)."""
     taken = _owner_multi_target(root, effect_node)
     return isinstance(taken, TypedMirrorNode) and getattr(taken, "max", None) is None
+
+
+def effect_targets_deeds(root: object, effect_node: object) -> bool:
+    """Whether ``effect_node``'s wrapper takes as many targets as a player did something
+    this turn ("up to X other target creatures, where X is the number of Attractions
+    you've visited this turn"): :func:`effect_target_count` reads 1."""
+    most = getattr(_owner_multi_target(root, effect_node), "max", None)
+    return tag_of(getattr(most, "qty", None)) == "PlayerActionsThisTurn"
 
 
 def effect_targets_x(root: object, effect_node: object) -> bool:

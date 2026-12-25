@@ -4,12 +4,6 @@ C2	Azure Beastbinder	test_links_p3_effects.py::test_a_figure_is_the_hand_figure[
 C2	Tom, Bert, and William	test_links_packet_effects_1.py::test_the_line_is_read[Tom, Bert, and William-1]
 C3	Lord Skitter's Blessing	test_links_wants.py::test_a_card_stands_in_the_list[Lord Skitter's Blessing-equipped or enchanted-one attached-want]
 C3	Security Rhox	test_links_p3_shared.py::test_another_cost_takes_the_casts_it_can_pay[Security Rhox-asks1-5-0.007-0.011]
-C4	Oblivious Bookworm	test_links_packet_effects_4.py::test_what_a_line_nobody_answered_for_reads[Oblivious Bookworm-draw-yours-1.13-1.38]
-C4	Oblivious Bookworm	test_links_record_fixes_part_seven.py::test_a_conditions_escape_on_a_repeating_trigger_is_a_loss_under_it
-C4	Oblivious Bookworm	test_links_record_fixes_part_seven.py::test_fix_round_1_numbers[Oblivious Bookworm-brawl-1.1672]
-C4	Oblivious Bookworm	test_links_record_fixes_part_seven.py::test_fix_round_1_numbers[Oblivious Bookworm-commander-1.0795]
-C4	Oblivious Bookworm	test_links_record_fixes_part_seven.py::test_fix_round_1_numbers[Oblivious Bookworm-limited-1.2503]
-C4	Oblivious Bookworm	test_links_silent_clauses.py::test_a_discard_under_an_unless_is_read
 C7	Medomai the Ageless	test_links_p3_worth.py::test_a_body_its_own_text_limits[Medomai the Ageless-9.0-12.5-R2T.G3.w3]
 C8	Arrow Storm	test_links_instead_outcomes.py::test_an_instead_held_keeps_mains_reading[Arrow Storm-0.496]
 C8	Arrow Storm	test_links_mends_b.py::test_a_figure_is_the_hand_figure[Arrow Storm-life-aimed-2.7-3.3]

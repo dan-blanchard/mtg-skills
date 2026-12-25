@@ -339,18 +339,17 @@ ALLOWLIST: dict[str, TokenRule] = {
     # ADR-0038 post-giants main-session batch: the discard ACTION idiom
     # (CR 701.8a): "discard a card unless <condition>" — the giants-wave
     # discard_outlet agent's ONLY remaining class (Timeline Inquiry,
-    # Waterbending Lesson, Tainted Indulgence, Oblivious Bookworm,
-    # Wonderscape Sage: a period-separated "Draw N cards. Then discard a
-    # card unless ..." tail phase parks whole as one Unimplemented
-    # residue). Corpus census at introduction: 22 residues tokenize to
-    # "discard"; several are OPPONENT-directed ("each opponent discards" —
-    # Bladecoil Serpent; "Target player discards" — Tainted Specter), and
-    # a recovered node carries NO typed target — so every lane reading
-    # recovered discard nodes MUST direction-gate on the seam's
-    # ``OTHER_PLAYER`` mark, never trust scope alone: another player discards,
-    # or the cards are theirs (a truncated subject leaves "discard all cards
-    # with that name revealed this way" — Nebuchadnezzar — or "… spliced onto
-    # that spell" — Minamo's Meddling). Its reading goes to ``clause`` like
+    # Waterbending Lesson, Tainted Indulgence, Wonderscape Sage: a
+    # period-separated "Draw N cards. Then discard a card unless ..." tail
+    # phase parks whole as one Unimplemented residue). Corpus census at
+    # introduction: 22 residues tokenize to "discard"; several are
+    # OPPONENT-directed ("each opponent discards" — Bladecoil Serpent; "Target
+    # player discards" — Tainted Specter), and a recovered node carries NO typed
+    # target — so every lane reading recovered discard nodes MUST direction-gate
+    # on the seam's ``OTHER_PLAYER`` mark, never trust scope alone: another player
+    # discards, or the cards are theirs (a truncated subject leaves "discard all
+    # cards with that name revealed this way" — Nebuchadnezzar — or "… spliced
+    # onto that spell" — Minamo's Meddling). Its reading goes to ``clause`` like
     # ``make_token``'s, keeping the overlay's own scope.
     "discard": TokenRule(
         concept="discard",
@@ -1068,7 +1067,7 @@ def parked_discard(unit: AbilityUnit, node: object) -> int | None:
     player's (:func:`is_theirs`: "discards each nonland card revealed this way"
     — Fall). ``None`` where it is no such discard or its count is no number
     the clause states alone: a discard under a condition ("discard a card
-    unless …" — Oblivious Bookworm: :func:`escaped_discard`), beside an
+    unless …" — Timeline Inquiry: :func:`escaped_discard`), beside an
     alternative, or of no number ("discard the rest")."""
     found = recovered_on(unit, node)
     if found is None or found.recovered_by != "discard" or is_theirs(found):

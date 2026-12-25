@@ -37,7 +37,8 @@ class Body:
     other creature that shares a color with it"). ``repeat_for``: it is done once for
     each of so many. ``resolves``: what it acts on is no target, and is picked as the
     instruction is followed. ``onset``: phase's word for a base size that is there from
-    the moment the object is."""
+    the moment the object is. ``slot``: it is one of the targets of a list with one
+    verb ("untap target creature and target land")."""
 
     effect: dict
     duration: str | None = None
@@ -52,6 +53,7 @@ class Body:
     repeat_for: dict | None = None
     onset: str | None = None
     resolves: bool = False
+    slot: bool = False
 
     def fields(self) -> dict:
         """The fields it writes on phase's body, those at rest left out."""
@@ -66,6 +68,7 @@ class Body:
             "repeat_timing": "SimultaneousInstances" if self.repeat_for else None,
             "entry_onset": self.onset,
             "target_choice_timing": "Resolution" if self.resolves else None,
+            "instruction_join": "ListSlot" if self.slot else None,
         }
         return {name: value for name, value in said.items() if value is not None}
 

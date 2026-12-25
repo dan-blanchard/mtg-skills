@@ -2,9 +2,10 @@
 ``clause_shell.rs``).
 
 ``[Then] [if <condition>,] [for each opponent, | for each of those <kind>,]
-<instruction>[ for each <thing>][, then | and <instruction>]... [if <condition>]
-[, where X is <amount>].`` Each instruction is read with what the one before it acted
-on, and keeps where it stands, so that it can be laid beside phase's own bodies.
+<instruction>[ for each <thing>][, then | and <instruction>]...
+[if | unless <condition>][, where X is <amount>].`` Each instruction is read with what
+the one before it acted on, and keeps where it stands, so that it can be laid beside
+phase's own bodies.
 "<instruction> or <instruction>" is one, a choice, and stands alone or beside a "then":
 "draw a card and gain 2 life or discard a card" does not tell what the choice is
 between, nor "draw a card or gain 2 life if ..." what is under the condition."""
@@ -14,6 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from mtg_utils._card_ir import _combinators as comb
+from mtg_utils._card_ir.oracle import doc
 from mtg_utils._card_ir.oracle.context import (
     PARENT,
     UNTOLD,
@@ -24,6 +26,7 @@ from mtg_utils._card_ir.oracle.oracle_condition import (
     Condition,
     YouDid,
     condition,
+    denied,
     lower,
     spoken_of,
     zone_asked,
@@ -52,18 +55,24 @@ from mtg_utils._card_ir.oracle.oracle_quantity import (
     multiplied,
     those,
 )
-from mtg_utils._card_ir.oracle.oracle_target import KINDS_OF_CARD, already_named
+from mtg_utils._card_ir.oracle.oracle_target import (
+    KINDS_OF_CARD,
+    a_second_target,
+    already_named,
+)
 
 
 @dataclass(frozen=True)
 class Clause:
-    """One instruction, where it stands and the "if" behind it."""
+    """One instruction, where it stands and the "if" behind it. ``untold``: it with its
+    X, where the sentence says behind it what that is."""
 
     start: int
     end: int
     body: Body
     only_if: dict | None = None
     told_at: int | None = None
+    untold: Body | None = None
 
 
 @dataclass(frozen=True)
@@ -133,10 +142,17 @@ def _with_x(node: object, amount: dict) -> object:
     return node
 
 
+def _said_x(body: Body, amount: dict) -> Body:
+    """``body`` with ``amount`` for its X: how much it does, or on how many targets."""
+    effect = _with_x(body.effect, amount)
+    return replace(body, effect=effect, multi_target=_with_x(body.multi_target, amount))
+
+
 def _counts_x(clause: Clause) -> bool:
     """Whether the X of ``clause`` is how much, or how many, its instruction does."""
     own = {name: held for name, held in clause.body.effect.items() if held != X}
-    return _with_x(own, {}) == own
+    rest = replace(clause.body, effect=own)
+    return _said_x(rest, {}) == rest
 
 
 def _where_x_is(
@@ -146,7 +162,7 @@ def _where_x_is(
     stands without the other: an X that nobody tells is not an amount of ours, but for
     the one that was paid, where it is an instruction's own number: phase writes that
     as it stands, and the X of a boost in two other forms."""
-    unsaid = [c for c in clauses if _with_x(c.body.effect, {}) != c.body.effect]
+    unsaid = [c for c in clauses if _said_x(c.body, {}) != c.body]
     read = comb.seq(_WHERE_X, amount(ctx, OF_X)).run(rest)
     if read is None or not unsaid:
         told = not unsaid or (ctx.paid_x and all(map(_counts_x, unsaid)))
@@ -154,9 +170,8 @@ def _where_x_is(
     (_where, counts), left = read
     said = []
     for clause in clauses:
-        effect = _with_x(clause.body.effect, counts)
-        body = replace(clause.body, effect=effect)
-        said.append(replace(clause, body=body))
+        told_of = _said_x(clause.body, counts)
+        said.append(replace(clause, body=told_of, untold=clause.body))
     ends = clauses[-1].end
     front = ends + len(", ")
     said[-1] = replace(said[-1], end=ends + len(rest) - len(left), told_at=front)
@@ -185,6 +200,42 @@ def _done_for_each(body: Body, members: dict) -> Body | None:
     if on != PARENT and not chooses_no_target(body):
         return None
     return replace(body, repeat_for=members, acted_on=UNTOLD)
+
+
+# ── A second target of one verb ──────────────────────────────────────────────
+
+
+#: Instructions that are the same for each target. An amount ("deals 3 damage") may be
+#: said for all of them at once.
+_DONE_TO_EACH = frozenset({"Destroy", "SetTapState", "ChangeZone", "Bounce"})
+
+
+def _beside_the_target(
+    ctx: ParseContext, first: Body, rest: str
+) -> tuple[Body, str] | None:
+    """ "Destroy target creature" with " and up to one other target creature" behind it,
+    no verb of its own: the same done to it, an instruction beside the first. Nothing
+    where the first says more than what it does to its target."""
+    second = comb.seq(comb.tag(" and "), a_second_target(ctx)).run(rest)
+    alone = Body(first.effect, multi_target=first.multi_target)
+    chosen = (first.effect.get("target") or {}).get("type") in ("Typed", "Or")
+    chosen = chosen and first.effect["type"] in _DONE_TO_EACH
+    if second is None or not chosen or alone.fields() != first.fields():
+        return None
+    (_and, thing), left = second
+    effect = {**first.effect, "target": thing.node}
+    return Body(effect, multi_target=thing.multi, acted_on=UNTOLD, slot=True), left
+
+
+# ── "Unless" ─────────────────────────────────────────────────────────────────
+
+
+def _unless(ctx: ParseContext, rest: str) -> tuple[dict, str] | None:
+    """The condition under which an instruction with "unless ..." behind it is followed:
+    that what stands there is not so."""
+    read = comb.seq(comb.tag(" unless "), condition(ctx)).run(rest)
+    node = read and lower(denied(read[0][1]), "instruction", ctx)
+    return (node, read[1]) if read and node else None
 
 
 # ── What is taken of the cards looked at ─────────────────────────────────────
@@ -292,6 +343,10 @@ def sentence(ctx: ParseContext, words: str, at: int = 0) -> Sentence | None:
         clauses.append(Clause(*at_words, done))
         if done.also is not None:
             clauses.append(Clause(*at_words, done.also))
+        beside = None if headed else _beside_the_target(ctx, done, rest)
+        if beside is not None:
+            done, rest = beside
+            clauses.append(Clause(at_words[1] + len(" and "), size - len(rest), done))
         chose, who = done.declares is not None, _declared(done)
         ctx = ctx.after(done.acted_on, done.actor, chose=chose, who=who)
         ctx = ctx.having_done({"effect": done.effect, **done.fields()})
@@ -310,8 +365,17 @@ def sentence(ctx: ParseContext, words: str, at: int = 0) -> Sentence | None:
         if node is None or _is_a_choice(last.body):
             return None
         clauses[-1] = Clause(last.start, size - len(rest), last.body, node)
+    elif (escape := _unless(ctx, rest)) is not None:
+        node, last = escape[0], clauses[-1]
+        # "if you do, <one> and <another> unless ...": of which is not said
+        if _is_a_choice(last.body) or (guard is not None and len(clauses) > 1):
+            return None
+        rest = escape[1]
+        clauses[-1] = Clause(last.start, size - len(rest), last.body, node)
     told = _where_x_is(ctx, clauses, rest)
-    if told is None or told[1] not in ("", "."):
+    if told is None:
+        return None
+    if told[1] not in ("", ".") and not doc.is_a_reminder(told[1]):
         return None
     clauses = told[0]
     return Sentence(guard, start, tuple(clauses), before, ctx)

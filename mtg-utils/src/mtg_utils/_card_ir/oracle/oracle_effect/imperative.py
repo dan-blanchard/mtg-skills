@@ -23,6 +23,7 @@ from mtg_utils._card_ir.oracle.oracle_effect.body import (
 )
 from mtg_utils._card_ir.oracle.oracle_nom import (
     AMOUNT,
+    ARTICLE,
     CARDS,
     COUNT,
     COUNTER_NOUN,
@@ -34,7 +35,7 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     one_of,
     say,
 )
-from mtg_utils._card_ir.oracle.oracle_quantity import OF_THE_SOURCE, amount
+from mtg_utils._card_ir.oracle.oracle_quantity import OF_THE_SOURCE, amount, deeds
 from mtg_utils._card_ir.oracle.oracle_target import (
     FACE_DOWN,
     Filter,
@@ -71,6 +72,21 @@ _EACH = {
     "each opponent": Actor(CONTROLLER, _OPPONENTS),
     "each player": Actor(CONTROLLER, {"type": "All"}),
 }
+#: "Each player who <deed> this turn": those of the players whose count of it is one or
+#: more. The deed is a slot of ours, for phase has no word of a tapped land.
+_WHO_DID = comb.alt(
+    comb.value("TapLandForMana", say("tapped", ARTICLE, "land", "for mana"))
+)
+
+
+def _each_who(read: list) -> Actor:
+    done = deeds(read[0], "ScopedPlayer")
+    asked = {"attr": done, "comparator": "GE", "value": fixed(1)}
+    of_all = {"type": "PlayerAttribute", "relation": {"type": "All"}, **asked}
+    return Actor(CONTROLLER, of_all)
+
+
+_EACH_WHO = say("each player who", _WHO_DID, "this turn").map(_each_who)
 
 
 _AN_OPPONENT = Filter((), "Opponent", ()).node()
@@ -83,7 +99,7 @@ _YOU = Actor(CONTROLLER, third=False)
 
 def _named_actor(ctx: ParseContext) -> comb.Parser[Actor]:
     """A third person the words name: "each opponent", "target player"."""
-    each = one_of(_EACH)
+    each = comb.alt(_EACH_WHO, one_of(_EACH))
     if not ctx.chose:
         chosen = one_of(_TARGET).map(lambda who: replace(who, chosen=ctx.group))
         each = comb.alt(chosen, each)

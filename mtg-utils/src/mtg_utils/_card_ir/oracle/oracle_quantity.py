@@ -221,12 +221,29 @@ def _doors(ctx: ParseContext) -> comb.Parser[dict]:
     return map_opt(say("unlocked", door, "among", filters(ctx)), count)
 
 
+def deeds(kind: str, who: str = "Controller") -> dict:
+    """How often a player did something this turn, by phase's count of it."""
+    return {"type": "PlayerActionsThisTurn", "player": {"type": who}, "action": kind}
+
+
+#: A visit is a deed of ours, and an Attraction visited twice counts once: the words say
+#: Attractions.
+_DEEDS = comb.value(
+    {"type": "Ref", "qty": deeds("VisitAttraction")},
+    say(
+        comb.alt(lit("Attractions"), lit("Attraction")),
+        "you've visited",
+        "this turn",
+    ),
+)
+
+
 def counted(ctx: ParseContext) -> comb.Parser[dict]:
     """What "the number of" or "for each" counts."""
 
     def go(s: str) -> tuple[dict, str] | None:  # built where the words come to it
         zones = comb.alt(_IN_A_ZONE, _OF_A_KEYWORD)
-        kinds = _devoured(ctx), _doors(ctx), _objects(ctx), those(ctx)
+        kinds = _devoured(ctx), _doors(ctx), _DEEDS, _objects(ctx), those(ctx)
         there = comb.alt(_colors(ctx), *kinds)
         what = comb.alt(zones, there)
         return what.run(s)

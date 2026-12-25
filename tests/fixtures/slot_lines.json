@@ -118,5 +118,35 @@
     "slot": "QuantityRef::UnlockedDoorCount",
     "card": "Promising Stairs",
     "reading": "887132758b6c0ce9018986798d299c17ce230716b6dd91b91cdebaea73c05094"
+  },
+  {
+    "slot": "PlayerActionKind::VisitAttraction",
+    "card": "Black Hole",
+    "reading": "56baeac0de7b812fe142487208acadeafb14fe7f4db25ef6d3f640d9eb09d912"
+  },
+  {
+    "slot": "PlayerActionKind::VisitAttraction",
+    "card": "Storybook Ride",
+    "reading": "56baeac0de7b812fe142487208acadeafb14fe7f4db25ef6d3f640d9eb09d912"
+  },
+  {
+    "slot": "PlayerActionKind::VisitAttraction",
+    "card": "Squirrel Squatters",
+    "reading": "94a3d97a6b8ba6e25b4983fc5e218d7e450a73403bee22f61621c6e68c242434"
+  },
+  {
+    "slot": "PlayerActionKind::VisitAttraction",
+    "card": "Soul Swindler",
+    "reading": "78f7e0d0f458dfda838ed3ade067d7384e439c51e765b9781cacc1bef57b6b01"
+  },
+  {
+    "slot": "PlayerActionKind::TapLandForMana",
+    "card": "Desolation",
+    "reading": "28c5263d559a5a084e6893456f40ef8ec6158505ebb77190b15b84a3d3dc8a2f"
+  },
+  {
+    "slot": "PlayerActionKind::TurnFaceUp",
+    "card": "Oblivious Bookworm",
+    "reading": "c61e1b53bc0cd40d36a05d00081dee9ca92d3cd2e6bfaebf5d23084ee7239440"
   }
 ]

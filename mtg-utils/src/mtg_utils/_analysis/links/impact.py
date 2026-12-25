@@ -68,12 +68,12 @@ from mtg_utils._analysis.links.deaths import (
     card_counter_placements,
     card_leave_links,
     card_meets_narrowing,
+    counts_nothing_known,
     kept_by_you,
     leave_arms_read,
     lowers_itself_by_choice,
     names_its_own_tokens,
     sacrificer_unread,
-    sized_by_a_kind_devoured,
     waits_on_an_unpaid_cost,
 )
 from mtg_utils._analysis.links.outcomes import (
@@ -6435,7 +6435,7 @@ def counted_links(
         and not waits_on_an_unpaid_cost(card, link)
         and not already_left(link)
         and not lowers_itself_by_choice(link)
-        and not sized_by_a_kind_devoured(link)
+        and not counts_nothing_known(link)
         # one way out of a counted offer: ``life_impact.permanents_given``
         and rare_conditions.their_answer(link, "permanent") is None
     ]

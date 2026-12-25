@@ -4468,21 +4468,6 @@ def _secret_choice_edict_parked(tree: ConceptTree) -> bool:
     return _says(_SECRET_CHOICE_EDICT_RX, tree.residues("unrecognized_clause_head"))
 
 
-# Desolation's "each player who tapped a land for mana this turn sacrifices a land
-# of their choice": phase v0.133.0 parks the clause as an ``unbound_subject``
-# residue, and the links read a parked sacrifice of creatures only, so no edict
-# link carries it (``links.labels.edicts``) — though every player it names
-# sacrifices a land they pick (CR 701.21a, 101.4).
-_TAPPED_LAND_EDICT_RX = re.compile(
-    r"\bwho tapped a land for mana this turn sacrifices a land\b",
-    re.IGNORECASE,
-)
-
-
-def _tapped_land_edict_parked(tree: ConceptTree) -> bool:
-    return _says(_TAPPED_LAND_EDICT_RX, tree.residues("unbound_subject"))
-
-
 # Choice of Damnations' "that player sacrifices all but that many permanents of
 # their choice" (its ruling: "that opponent chooses that many permanents and then
 # sacrifices the rest"): phase v0.133.0 types the sacrifice as one permanent of
@@ -4728,27 +4713,6 @@ BRIDGES.update(
                 gap=_secret_choice_edict_parked,
                 match=_secret_choice_edict_parked,
                 scope="opponents",
-            ),
-            Bridge(
-                bridge_id="tapped_land_edict_parse_failure",
-                key="edict_makers",
-                kind="upstream_parse_failure",
-                todo=(
-                    "upstream phase-rs report candidate (Dan posts): Desolation's "
-                    "'each player who tapped a land for mana this turn sacrifices "
-                    "a land of their choice' parks as unbound_subject, so no edict "
-                    "link carries it; retires on the bump that types the sacrifice "
-                    "with its per-player condition (or once the links read a parked "
-                    "land sacrifice)"
-                ),
-                census=(
-                    "1 hit / the legal corpus (Desolation), MTGJSON @ phase "
-                    "v0.133.0, 2026-12-11"
-                ),
-                pins=("Desolation",),
-                gap=_tapped_land_edict_parked,
-                match=_tapped_land_edict_parked,
-                scope="each",
             ),
             *_with_crime_twin(
                 Bridge(

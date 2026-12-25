@@ -135,3 +135,50 @@ the fact; **Looked for**, the types read and the words they were searched by.
   loses its condition: you win without one. `ObjectCount` counts Rooms, not their halves; `ObjectCountDistinct` counts a permanent
   once, and a Room with both doors unlocked has two names.
 - **Looked for** on 2026-12-25 in `QuantityRef`, `FilterProp`, `AbilityCondition`, by `door`, `room`, `unlock`, `half`.
+
+## PlayerActionKind::VisitAttraction
+
+- **Says**: "Attractions you've visited" (Squirrel Squatters: "for each Attraction you've visited this turn").
+- **Declared** in `types/event_kinds.rs`, `PlayerActionKind`, beside `FaceDilemma`:
+
+```rust
+    /// CR 701.52a: the player rolled to visit their Attractions, and an Attraction with that number lit up "has been visited". An
+    /// Attraction visited twice in a turn is one Attraction visited.
+    VisitAttraction,
+```
+
+- **Without it**: nothing changes, it is one more value.
+- **Today**: the three lines are parked; `Effect::RollToVisitAttractions` and `TriggerMode::VisitAttraction` hold no count, and none
+  of the type's twelve values is a visit. `PlayerActionsThisTurn` reads the same words of a dilemma ("for each dilemma you've faced
+  this turn", Captain Benjamin Sisko). Soul Swindler's condition is left as text.
+- **Looked for** on 2026-12-25 in `PlayerActionKind`, `QuantityRef`, `StaticCondition`, `TriggerMode`, by `visit`, `attraction`.
+
+## PlayerActionKind::TapLandForMana
+
+- **Says**: "tapped a land for mana" (Desolation: "each player who tapped a land for mana this turn").
+- **Declared** in `types/event_kinds.rs`, `PlayerActionKind`:
+
+```rust
+    /// CR 106.12: the player activated a mana ability of a land that has {T} in its cost.
+    TapLandForMana,
+```
+
+- **Without it**: nothing changes, it is one more value. The players are phase's own `PlayerFilter::PlayerAttribute`, by their count.
+- **Today**: the instruction is parked (`unbound_subject`) under "each player". `TriggerMode::TapsForMana` is the event, not whether
+  it happened; `ManaSpentToCast` is of one spell; a tapped land may be tapped for another reason, and one tapped may stand untapped.
+- **Looked for** on 2026-12-25 in `PlayerActionKind`, `PlayerFilter`, `QuantityRef`, by `tap`, `mana`, `land`.
+
+## PlayerActionKind::TurnFaceUp
+
+- **Says**: "turned a permanent face up" (Oblivious Bookworm: "unless ... you turned a permanent face up this turn").
+- **Declared** in `types/event_kinds.rs`, `PlayerActionKind`:
+
+```rust
+    /// CR 708.8: the player turned a face-down permanent face up, by the special action or by an instruction.
+    TurnFaceUp,
+```
+
+- **Without it**: nothing changes, it is one more value.
+- **Today**: the discard is parked with its "unless". Its first half has a place: `BattlefieldEntriesThisTurn` over `FaceDown`. The
+  second has none: `TriggerMode::TurnFaceUp` is the event, and a permanent that is face up does not say that it was turned.
+- **Looked for** on 2026-12-25 in `PlayerActionKind`, `QuantityRef`, `AbilityCondition`, `FilterProp`, by `face`, `turned`, `morph`.
