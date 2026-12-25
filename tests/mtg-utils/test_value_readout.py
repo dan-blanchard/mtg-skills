@@ -22,6 +22,7 @@ from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import noncreature_impact as nc
 from mtg_utils._analysis.links.mana import TAPPED_ENTRY
+from mtg_utils._analysis.links.prices import OPEN
 from mtg_utils._tuner import TuneParams, tune
 from mtg_utils.hydrated_deck import HydratedDeck
 
@@ -242,12 +243,15 @@ def test_an_ability_no_number_sizes_is_listed():
 @pytest.mark.parametrize(
     ("name", "said"),
     [
-        # "Tap two untapped artifacts and/or creatures you control: ..."
-        ("Sunshot Militia", ("2 other permanents of yours tapped",)),
+        # "Tap two untapped artifacts and/or creatures you control: ...": a figure
+        ("Sunshot Militia", ()),
         # "{2}{W}, Remove two +1/+1 counters from among creatures you control: ..."
-        ("Hopeful Initiate", ("2 counters removed from permanents of yours",)),
+        ("Hopeful Initiate", ()),
         # "Remove two +1/+1 counters from this creature: Regenerate it."
-        ("Experiment One", ("2 of its own counters removed",)),
+        (
+            "Experiment One",
+            (f"2 of its own counters removed ({OPEN})",),
+        ),
         # a near miss: a mana price and the card's own tap are in the figures
         ("Prodigal Pyromancer", ()),
         ("Sepulcher Ghoul", ()),

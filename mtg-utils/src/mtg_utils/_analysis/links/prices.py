@@ -75,13 +75,24 @@ if TYPE_CHECKING:
 TAPPED = "other_permanents_tapped"
 OWN_COUNTERS, OTHER_COUNTERS = "own_counters", "other_counters"
 KEPT = "mana"
+#: What another family's figure holds (``paid.given``, ``draw_impact.cards_lost``,
+#: ``life_impact.life_moved``): said here only where it is not paid.
+_GIVEN = {
+    "discard": "a card discarded",
+    "life": "life paid",
+    "the_card": "the card itself",
+    "named_sacrifice": "a permanent of yours given up",
+    "plain_creature": "a creature of yours given up",
+    "return": "a permanent of yours returned to its owner's hand",
+}
 #: The words of a figure, and of a price that has none.
 CREW = "creatures of yours tapped before combat, as a crew is (high: one may stay home)"
 BLOCK = "a creature that did not attack, tapped: its block of that round"
 COUNTER = "a +1/+1 counter taken off: its step for the turns left"
 UPKEEP = "INFO: the mana that keeps it, on the turns it is kept, never added"
 CAPPED = "paid only where it pays: no more than the points it brings"
-NOTHING_BOUGHT = "not paid: nothing it buys is counted"
+NOTHING_BOUGHT = pa.NOTHING_BOUGHT
+OPEN = "open: what it buys has no number yet, so neither has the price"
 AT_THEIR_END = "tapped at the opponent's end of turn or after combat: no price"
 FOR_A_CAST = "creatures tapped as a spell is cast: which would have fought is not read"
 THE_BODYS = "it buys the card's own body: the creatures tapped are not taken off"
@@ -128,11 +139,6 @@ class Price:
     #: Points of win chance, or mana that had a use for :data:`KEPT`; below 0.
     value: float = 0.0
     word: str = ""
-
-    @property
-    def nothing(self) -> bool:
-        """Whether it is not paid, as nothing it buys is counted."""
-        return self.word == NOTHING_BOUGHT
 
 
 def _place(tree: ConceptTree, key: TermsKey) -> int | None:
@@ -184,6 +190,12 @@ def _types(filt: object) -> frozenset[str]:
     for arm in or_arms(filt):
         read(getattr(arm, "type_filters", None) or ())
     return frozenset(found)
+
+
+def _why_not(card: dict, asked: Asked, board: Board) -> str:
+    """Why a line is not paid for: all it buys is worth 0, or no number reads it."""
+    buys = pa.bought(card, asked, board)
+    return NOTHING_BOUGHT if buys.uses == 0 else OPEN
 
 
 def _bought(card: dict, asked: Asked, board: Board) -> tuple[Turns, bool]:
@@ -265,12 +277,13 @@ def _tapped(
         woken = animated.becomes(card)
         whole = woken is not None and at in woken.units
         whole = whole or _turns_it_over(unit)
-        return replace(got, count=count, word=THE_BODYS if whole else NOTHING_BOUGHT)
+        word = THE_BODYS if whole else _why_not(card, asked, board)
+        return replace(got, count=count, word=word)
     buys_mana = any("mana" in word for word in pa.bought(card, asked, board).what)
     if word := _held_to_your_turn(tree, unit, buys_mana=buys_mana):
         return replace(got, count=count, uses=sum(n for _t, n in turns), word=word)
     if buys_mana:
-        turns = _with_a_use(card, name, asked.ability, turns, board)
+        turns = pa.with_a_use(card, (name, asked.ability), turns, board)
     share, word = (_half(), BLOCK) if _mode(unit) in _ATTACKS else (1.0, CREW)
     paid = share * sum(
         n * _creatures(leaf, count, board, turn) * bp.crew_rent("yours", 1, turn)
@@ -279,24 +292,6 @@ def _tapped(
     return _charged(
         replace(got, count=count, word=word), card, turns, paid, board, points=points
     )
-
-
-def _with_a_use(
-    card: dict, unit: str, ability: str, turns: Turns, board: Board
-) -> Turns:
-    """``turns`` of a tap for mana held to the mana that had a use: a creature is tapped
-    for mana that is spent."""
-    from mtg_utils._analysis.links import families as fa
-
-    row, used = fa.by_name("mana"), sum(n for _t, n in turns)
-    if row.counted is None or row.value is None:
-        return turns
-    made = sum(
-        row.value(card, got, None, board, lambda _s: None) / (got.amount or 1)
-        for got in row.counted(card, None)
-        if ability in (got.ability, unit)
-    )
-    return tuple((t, n * min(1.0, made / used)) for t, n in turns) if used else turns
 
 
 def _half() -> float:
@@ -332,7 +327,7 @@ def _keyword_taps(card: dict, tree: ConceptTree, board: Board) -> list[Price]:
         used = ei.unit_use_turns(card, tree.name, index, board)
         _turns, points = _bought(card, asked, board)
         if not _turns:
-            out.append(replace(got, word=NOTHING_BOUGHT))
+            out.append(replace(got, word=_why_not(card, asked, board)))
             continue
         if saddled and needed:
             paid = sum(n * bp.crew_rent("yours", int(needed), t) for t, n in used)
@@ -376,7 +371,7 @@ def _counter(
     got = Price(name, one.what, one.leaf, one.count)
     turns, _points_only = _bought(card, asked, board)
     if not turns:
-        return replace(got, word=NOTHING_BOUGHT)
+        return replace(got, word=_why_not(card, asked, board))
     # a counter is one more power and one more toughness (CR 122.1a)
     size, step = body.size or 0, _BOTH * (one.count or 1)
     if one.uses is None and size == _printed(card):
@@ -424,6 +419,18 @@ def prices(card: dict, board: Board) -> tuple[Price, ...]:
                     out.append(got)
             elif one.what == KEPT and one.leaf == _UPKEEP_LEAF:
                 out.append(_kept(card, tree, at, key, one, board))
+            elif one.what in _GIVEN and one.when in ("activation", "resolution"):
+                name, how = f"{tree.name}|{at}", tree.units[at].kind
+                asked = Asked(
+                    name,
+                    ability_key(tree, at, tree.units[at]),
+                    "activated" if how == "Activated" else "triggered",
+                    optional=one.when == "resolution",
+                )
+                if pa.bought(card, asked, board).what == (NOTHING_BOUGHT,):
+                    out.append(
+                        Price(name, one.what, one.leaf, one.count, word=NOTHING_BOUGHT)
+                    )
         out += _keyword_taps(card, tree, board)
     return tuple(out)
 
@@ -445,7 +452,7 @@ def no_figure_says(card: dict, board: Board) -> tuple[str, ...]:
         if not one.value:
             count = "" if one.count is None else f"{one.count} "
             face, _bar, unit = one.unit.rpartition("|")
-            takes = f"{count}{_TAKES.get(one.what, one.what)}"
+            takes = _GIVEN.get(one.what) or f"{count}{_TAKES[one.what]}"
             out.append(f"{NO_FIGURE}, {face} unit {unit}: {takes} ({one.word})")
     return tuple(dict.fromkeys(out))
 
@@ -460,6 +467,7 @@ __all__ = [
     "IDLE_PAYS",
     "NOTHING_BOUGHT",
     "NO_FIGURE",
+    "OPEN",
     "THE_BODYS",
     "UPKEEP",
     "Asked",

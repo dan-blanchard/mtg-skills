@@ -82,7 +82,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.costs import X_COST_VALUE
@@ -143,8 +143,12 @@ from mtg_utils._analysis.links.mana_impact import (
     rules_rate,
     tapped_price_on,
 )
+from mtg_utils._analysis.links.mana_impact import card_use_turns as mana_use_turns
 from mtg_utils._analysis.links.outcomes import add, combine, taken
 from mtg_utils._card_ir.trees import trees_for
+
+if TYPE_CHECKING:
+    from mtg_utils._analysis.links.mana import ManaLink
 
 #: Why a link counts 0 where the number does not size it.
 COMBAT = "combat: life that waits on combat damage (a later design)"
@@ -780,9 +784,7 @@ def _over_a_game(
     :func:`chance`."""
     total = Life()
     board = as_it_ends(card, link, board)
-    for turn, count in uses(
-        link, printed_value(card), board, stays_as(card), note=note
-    ):
+    for turn, count in _used_on(link, card, board, note):
         got = amount(turn) if amount is not None else None
         total += link_life(link, turn, board, card, amount=got, note=note).times(count)
     return total.times(chance(link, note=note))
@@ -826,7 +828,7 @@ def _uses_over_a_game(link: LifeLink, card: dict, board: Board) -> float:
     """How many times one reading of a link is expected to move life over a
     game: the count-once ceiling's measure (``impact.count_once_ceiling``)."""
     board = as_it_ends(card, link, board)
-    profile = uses(link, printed_value(card), board, stays_as(card))
+    profile = _used_on(link, card, board)
     return sum(count for _turn, count in profile) * chance(link)
 
 
@@ -841,6 +843,49 @@ def reading(link: LifeLink, card: dict, board: Board) -> LifeLink:
     )
 
 
+#: The concepts of an instruction that makes mana, or a token that does.
+_MAKES_MANA = frozenset({"ramp", "make_token"})
+
+
+def _mana_it_buys(link: LifeLink, card: dict) -> ManaLink | None:
+    """The mana link of the ability a payment of life is the price of ("{T}, Pay 1 life:
+    Add one mana of any color"; "{1}, {T}, Pay 1 life: Create a Treasure token"), or
+    ``None``: its ability makes no mana, or it is no such payment."""
+    from mtg_utils._analysis.links import gates
+    from mtg_utils._analysis.links.mana import card_mana_links
+
+    if link.route != "pay" or link.whose != "yours" or link.surface != "activation":
+        return None
+    unit = gates.unit_named(card, link.unit)
+    if unit is None or not any(one.concept in _MAKES_MANA for one in unit.effects):
+        return None
+    # abilities of one {T} share a key: the mana asked tells them apart
+    made = (
+        one
+        for one in card_mana_links(card)
+        if one.ability == link.ability
+        and one.kind in ("mana", "token")
+        and (one.delivery, one.mana_in) == (link.delivery, link.mana_in)
+    )
+    return next(made, None)
+
+
+def _used_on(
+    link: LifeLink, card: dict, board: Board, note: Note = None
+) -> tuple[tuple[int, float], ...]:
+    """:func:`uses` of one reading of ``card``'s: life paid for mana as often as the
+    mana number makes it (one activation, one rate), as a pain land's damage is read."""
+    from mtg_utils._analysis.links import paid as pa
+
+    made = _mana_it_buys(link, card)
+    if made is not None:
+        turns = mana_use_turns(made, card, board)
+        if made.kind == "token" or stays_as(card) == "other_land":
+            return turns  # a token waits for its use; a land is tapped each turn
+        return pa.with_a_use(card, (made.ability,), turns, board)
+    return uses(link, printed_value(card), board, stays_as(card), note=note)
+
+
 def card_use_turns(
     link: LifeLink, card: dict, board: Board
 ) -> tuple[tuple[int, float], ...]:
@@ -851,7 +896,7 @@ def card_use_turns(
     out: dict[int, float] = {}
     for weight, route in _routes(link, card, board):
         read = reading(route, card, board)
-        profile = uses(read, printed_value(card), board, stays_as(card))
+        profile = _used_on(read, card, board)
         if weight == 1:
             return profile
         for turn, used in profile:

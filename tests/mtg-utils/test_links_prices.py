@@ -47,6 +47,10 @@ CARDS = {
         test_card("Nexus of Becoming"),
         test_card("Gastal Thrillroller"),
         test_card("Caves of Koilos"),
+        test_card("High-Society Hunter"),
+        test_card("Forsworn Paladin"),
+        test_card("Ronin, Shadow Stalker"),
+        test_card("Haunted Screen"),
     )
 }
 
@@ -112,8 +116,8 @@ def test_nobody_pays_more_points_than_the_line_brings():
         ("The Shire", asked.AT_THEIR_END),
         # X artifacts: they do not fight
         ("Secluded Starforge", asked.IDLE_PAYS),
-        # one mana of another colour, no net mana: nothing is counted for it
-        ("Scene of the Crime", asked.NOTHING_BOUGHT),
+        # one mana of another colour, no net mana: it fixes, and nothing counts that
+        ("Scene of the Crime", asked.OPEN),
         # teamwork (CR 702.194a): which creatures would have fought is not read
         ("Murdock's Crusade", asked.FOR_A_CAST),
     ],
@@ -129,3 +133,55 @@ def test_a_card_that_asks_nothing_has_no_such_row():  # invariant: no price, no 
     assert "prices" not in {
         f.name for f in fm.CARD_FAMILIES if f.row(card("Grizzly Bears"), LIMITED)
     }
+
+
+def _figure(name: str, family: str, part: str) -> fm.Figure | None:
+    read = vr.card_readout(card(name), LIMITED)
+    assert not read.errors
+    held = {(one.family, f.part): f for one in read.families for f in one.figures}
+    return held.get((family, part))
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # a life a mana, 2.84 mana a game: its other half, a pain land, reads the same
+        ("Mount Doom", -2.99, -2.7),
+        # a life a Treasure, 1.95 Treasures a game
+        ("Treasure Dredger", -2.05, -1.85),
+        # two life for two mana that only Equipment takes: .03 times a game
+        ("Ronin, Shadow Stalker", -0.1, -0.03),
+        # .97 of its mana had a use; the other colours' half of it cannot be more
+        ("Haunted Screen", -1.02, -0.92),
+    ],
+)
+def test_life_for_mana_is_paid_as_often_as_the_mana_is_made(name, low, high):
+    assert low < _figure(name, "life", "yours").value < high
+
+
+@pytest.mark.parametrize(
+    ("name", "family", "part"),
+    [
+        # +2/-2 and +1/+1 on a body that no size gains anything, a card each time
+        ("Ravenous Bloodseeker", "card draw", "yours: cards given up"),
+        ("Noose Constrictor", "card draw", "yours: cards given up"),
+        # 2X mana and the land for X Treasures; mana and a life for one
+        ("Treasure Vault", "removal", "yours: paid land"),
+        ("Forsworn Paladin", "life", "yours"),
+        # a creature for a counter on a 5/3 flier, whose band is the top one
+        ("High-Society Hunter", "removal", "yours: paid"),
+    ],
+)
+def test_nobody_pays_for_nothing(name, family, part):
+    """What the payment buys reads 0 and 0 is the answer: it is not made, and says so."""
+    assert _figure(name, family, part) is None
+    said = asked.no_figure_says(card(name), LIMITED)
+    assert any(asked.NOTHING_BOUGHT in one for one in said)
+
+
+def test_a_vehicle_woken_by_a_payment_is_paid_for():
+    """Capenna Express's Treasure buys what its body counts, a turn without a crew:
+    a price with a gain beside it stands, and says what it bought."""
+    paid = _figure("Capenna Express", "removal", "yours: paid token")
+    assert 0.6 < paid.value < 0.8
+    assert "a creature without its crew" in paid.words[0]

@@ -64,6 +64,8 @@ TURNED = "its other face, as often as counted"
 OWN_RATE = "paid at the ability's own rate: nothing it buys says how often it is used"
 #: The same where all it buys is a save of its own card (:attr:`Bought.saves`).
 SAVES_RATE = "paid at the ability's own rate: its save counts where it met an answer"
+#: The word of a price that is not paid: all it buys reads 0, and 0 is the answer.
+NOTHING_BOUGHT = "not paid: nothing it buys is counted"
 #: The words of a creature its own ability brings home (:func:`brings_itself_home`), and
 #: the row that says how often it does.
 BROUGHT_HOME = "brought home by its own ability: sometimes"
@@ -83,6 +85,10 @@ _NOTHING = float("inf")
 _READ = frozenset({"Non:Land", "Non:Creature", "HasSupertype:Legendary"})
 #: How the supply names a column of artifact tokens of one kind (``tok_food``).
 _NAMED_TOKEN = "tok_"
+
+
+#: Uses by own turn of a seen copy.
+Turns = tuple[tuple[int, float], ...]
 
 
 class Bought(NamedTuple):
@@ -125,7 +131,7 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     families (:class:`Bought`): the links of the payment's own unit, or of its ability's
     key where a family's link names no unit."""
     from mtg_utils._analysis.links import ability_boost_impact as ab
-    from mtg_utils._analysis.links import at_once, back_face, gates
+    from mtg_utils._analysis.links import animated, at_once, back_face, gates
     from mtg_utils._analysis.links import families as fa
     from mtg_utils._analysis.links import impact as im
     from mtg_utils._analysis.links import save_impact as sv
@@ -145,6 +151,7 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     # a one-turn boost whose uses are those it is paid for already
     priced = False
     needless: list[str] = []  # a save that nothing is seen to ask for
+    zeros, gap = False, False  # an effect worth 0; one no number reads yet
     # the saves of its own card, by the answers they met
     saves: list[tuple[bool, Any, str, float | None, float | None]] = []
     # an ability an Aura or Equipment hands out buys what IT does, not the boost its
@@ -173,8 +180,13 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                     continue  # its own tap is a drawback, not what it is paid for
                 found = fam.value(card, got, side, board, lambda _status: None)
                 if not found:
-                    if fam.why and fam.why(card, got, board) == sv.NEVER_LEAVES:
+                    why = fam.why(card, got, board) if fam.why else ""
+                    if why == sv.NEVER_LEAVES:
                         needless.append(fam.label or fam.name)
+                    elif _worth_nothing(got, why):
+                        zeros = True
+                    elif not getattr(got, "paid_on_resolution", False):
+                        gap = True  # (the payment itself is none)
                     continue
                 used = fa.times_used(fam, card, got, side, board)
                 if fam.name == "protection" and got.protects == "self" and used:
@@ -229,6 +241,11 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
         does = [one for one in does if one[0]]
     if needless and not does:
         return Bought(0.0, tuple(needless))
+    if zeros and not (gap or does or saves):
+        # nobody pays for nothing: 0 beside 0
+        return Bought(0.0, (NOTHING_BOUGHT,))
+    if not (gap or does or saves) and _wakes_it(card, unit):
+        return Bought(None, (animated.SOURCES[animated.WOKEN],))
     rate = fa.times_used(row, card, link, "yours", board) if row.name == "leave" else 0
     if saves and all(waits for waits, *_rest in does):
         # nothing else, or a rider some uses bring ("if the sacrificed creature was a
@@ -258,6 +275,38 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
         tuple(dict.fromkeys(word for _waits, _option, word, *_rest in does)),
         chance,
     )
+
+
+def _worth_nothing(got: Any, why: str) -> bool:  # noqa: ANN401 - any family's link
+    """Whether 0 IS the number of what a payment buys, by its family's word: a counter
+    or a pump that gains the body nothing, a fighter nothing would hurt, a Treasure for
+    the mana it cost. Mana of another colour is no such answer (it fixes, uncounted)."""
+    from mtg_utils._analysis.links import ability_boost_impact as ab
+    from mtg_utils._analysis.links import boost_impact as bi
+    from mtg_utils._analysis.links import fight_impact as fi
+    from mtg_utils._analysis.links import mana_use as mu
+
+    if why == mu.NO_NET:
+        return getattr(got, "kind", "") == "token"
+    return why in {
+        bi.NO_CROSSING,
+        bi.TOP_BAND,
+        bi.REACH,
+        ab.KEEPS_ITS_SIZE,
+        fi.UNHURT,
+    }
+
+
+def _wakes_it(card: dict, unit: str) -> bool:
+    """Whether the ability of the unit named ``unit`` is another way to wake a Vehicle
+    than its crew, a gain its own body counts (``animated``)."""
+    from mtg_utils._analysis.links import animated
+
+    how = animated.becomes(card)
+    if how is None or how.kind != animated.WOKEN:
+        return False
+    _face, _bar, index = unit.rpartition("|")
+    return index.isdigit() and int(index) in how.units
 
 
 def _another_mode(link: Any, got: Any) -> bool:  # noqa: ANN401 - any family's link
@@ -363,6 +412,29 @@ def used_beside(card: dict, link: Any, board: Board) -> float | None:  # noqa: A
         and not getattr(got, "alongside", False)
     ]
     return max((n for n in used if n), default=None)
+
+
+def with_a_use(
+    card: dict, places: tuple[str, ...], turns: Turns, board: Board
+) -> Turns:
+    """``turns`` of a price paid for mana, held to the mana that had a use, of the
+    ability named one of ``places`` (its unit or its key): nobody pays for mana that
+    empties unspent."""
+    from mtg_utils._analysis.links import families as fa
+
+    row, used = fa.by_name("mana"), sum(n for _t, n in turns)
+    if row.counted is None or row.value is None or not used:
+        return turns
+    # (abilities of one {T} are used in turn: the most, never the sum)
+    made = max(
+        (
+            row.value(card, got, None, board, lambda _s: None) / (got.amount or 1)
+            for got in row.counted(card, None)
+            if got.ability in places
+        ),
+        default=0.0,
+    )
+    return tuple((turn, n * min(1.0, made / used)) for turn, n in turns)
 
 
 def _any_of(uses: list[float], rate: float) -> float:
