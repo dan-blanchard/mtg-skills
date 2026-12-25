@@ -4,7 +4,8 @@ as often as what it buys is used, on real cards through the readout, limited and
 import pytest
 
 from mtg_utils._analysis import value_readout as vr
-from mtg_utils._analysis.links import paid
+from mtg_utils._analysis.links import ability_classes as ac
+from mtg_utils._analysis.links import families, paid
 from mtg_utils._analysis.links.ability_boost_impact import link_ability_boost
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED, impact
@@ -148,6 +149,29 @@ def test_an_effect_that_hands_over_no_uses_keeps_the_abilitys_own_rate():
 )
 def test_a_price_comes_as_often_as_what_it_buys(name, unit, price, low, high):
     assert low <= _figures(name, LIMITED, unit)[price].value <= high
+
+
+@pytest.mark.parametrize("board", [LIMITED, BRAWL])
+def test_a_drawback_is_no_purchase(board):
+    """Yiazmat's "gains indestructible until end of turn. Tap it.": its own tap is what
+    the save costs, not what the sacrifice buys, and the counted turns of a back that
+    only comes show no leaving to save it from (G778 (2)): the price is 0, not the .061
+    creatures and .029 artifacts the tap was paid with."""
+    name = "Sidequest: Hunt the Mark // Yiazmat, Ultimate Mark"
+    parts = {
+        *_figures(name, board, CREATURES),
+        *_figures(name, board, "permanents removed (noncreature)"),
+    }
+    assert not {part for part in parts if paid.PAID in part}
+    # the line is read again: a zero answer, no gap
+    card = test_card(name)
+    (line,) = (
+        one
+        for one in ac.classify(families.card_row(card, board))
+        if (one.face, one.unit) == ("Yiazmat, Ultimate Mark", 0)
+    )
+    assert line.cls == "A"
+    assert not vr.card_readout(card, board).not_read
 
 
 def vr_words(figure):

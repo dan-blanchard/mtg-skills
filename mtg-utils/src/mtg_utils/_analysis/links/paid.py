@@ -43,6 +43,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 from mtg_utils._analysis.links import land_uses
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cost_changes import FREE_CAST
+from mtg_utils._analysis.links.effect_events import TAPS_ITSELF
 from mtg_utils._analysis.links.labels import blinks
 from mtg_utils._card_ir.trees import trees_for
 
@@ -121,6 +122,7 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     from mtg_utils._analysis.links import at_once, back_face, gates
     from mtg_utils._analysis.links import families as fa
     from mtg_utils._analysis.links import impact as im
+    from mtg_utils._analysis.links import save_impact as sv
     from mtg_utils._analysis.links.boosts import card_boost_links
 
     row = fa.by_name("leave" if hasattr(link, "role") else "draw")
@@ -136,6 +138,7 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     beside: set[int] = set()  # events read beside a counted effect
     # a one-turn boost whose uses are those it is paid for already
     priced = False
+    needless: list[str] = []  # a save that nothing is seen to ask for
     # an ability an Aura or Equipment hands out buys what IT does, not the boost its
     # line gives beside it (Lunarch Mantle's +2/+2)
     handed = _is_handed(link) and any(
@@ -156,8 +159,12 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                     continue
                 if getattr(got, "what", "") == FREE_CAST:
                     continue  # the mana of a card the draw link already buys
+                if getattr(got, "verb", "") == TAPS_ITSELF:
+                    continue  # its own tap is a drawback, not what it is paid for
                 found = fam.value(card, got, side, board, lambda _status: None)
                 if not found:
+                    if fam.why and fam.why(card, got, board) == sv.NEVER_LEAVES:
+                        needless.append(fam.label or fam.name)
                     continue
                 used = fa.times_used(fam, card, got, side, board)
                 if used is not None and _only_its_rider(link, got):
@@ -219,6 +226,8 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
             # what only kills: nobody pays for a use that finds nothing to kill (a
             # spell's price is paid with every cast)
             most[option] = min(most[option], kills[option] / chance)
+    if needless and not does:
+        return Bought(0.0, tuple(needless))
     rate = fa.times_used(row, card, link, "yours", board) if row.name == "leave" else 0
     known = does and all(used is not None for *_kind, used, _kills in does)
     return Bought(

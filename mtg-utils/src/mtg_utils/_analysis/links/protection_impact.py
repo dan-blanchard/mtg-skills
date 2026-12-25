@@ -1404,8 +1404,9 @@ def link_protected(
         from mtg_utils._analysis.links import save_impact
 
         got = save_impact.link_save(link, card, board)
+        value, status, word = got.points, got.status, got.word
         return Part(
-            link.unit, link.ability, link.verb, value=got.points, status=got.status
+            link.unit, link.ability, link.verb, value=value, status=status, word=word
         )
     if link.protects != "self":
         unit = link.mirrors or link.unit

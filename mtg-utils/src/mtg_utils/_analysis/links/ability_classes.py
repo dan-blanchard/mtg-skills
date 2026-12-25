@@ -660,6 +660,7 @@ ZERO_ANSWERS = frozenset(
         ci.OWN_RAISE_TARGET,
         ci.NOT_CHEAPER,
         pi.NO_SUCH_ANSWER,
+        sv.NEVER_LEAVES,
         mu.SWAP,
         mu.NO_NET,
         mu.RETURNED_LAND,
@@ -684,6 +685,7 @@ QUICK_ZEROS = frozenset(
         tr.RIDER_HASTE,
         ci.OWN_RAISE_TARGET,
         pi.NO_SUCH_ANSWER,
+        sv.NEVER_LEAVES,
         ab.KEEPS_ITS_SIZE,
         bi.GRANTER_SPENT,
         mu.RETURNED_LAND,
@@ -1132,6 +1134,8 @@ def _only_the_move(
         allowed |= FLIPPED_FOR
     if all(lk["why"] in TAPS_NOTHING_MORE for lk in excused):
         allowed |= THE_TAP
+    if any(lk["why"] == sv.NEVER_LEAVES for lk in excused):
+        allowed |= THE_TAP  # "Tap it.", read beside the save (``effect_events``)
     if all(lk["why"] == ar.ITSELF_NO_CREATURE for lk in excused):
         allowed |= BODY_TAKEN_OFF
     if all(lk["why"] == ck.NO_SECOND_COPY for lk in excused):
