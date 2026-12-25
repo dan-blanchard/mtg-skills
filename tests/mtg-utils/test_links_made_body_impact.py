@@ -93,7 +93,9 @@ def test_a_body_an_opponent_gets_and_one_that_waits_for_a_death():
         ("Expose the Culprit", mb.NO_NEW_BODY),
     ],
 )
-def test_the_kinds_the_review_took_out_read_zero_with_their_word(name, word):
+def test_the_kinds_the_review_took_out_read_zero_with_their_word(  # invariant: F2, F3
+    name, word
+):
     """The review's F2 ("X times": phase drops the X; the spell's cost holds {X}) and F3
     (cloak of creatures already on the battlefield); its F1, a body beside a counter or
     a removal, is read since the tree names the player: ``test_links_small_arms``."""

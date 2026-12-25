@@ -72,9 +72,9 @@ def test_a_face_down_body_beside_a_removal_is_yours(name, least, most):
     assert "ManifestDread" not in _silent(name)
 
 
+# invariant: the tree names the other player
 @pytest.mark.parametrize("name", ["Unwanted Remake", "Reality Shift"])
-def test_a_body_its_controller_gets_stays_theirs(name):
-    # invariant: the tree names the other player
+def test_a_body_its_controller_gets_stays_theirs(name):  # invariant: as above
     got = mb.made_bodies(test_card(name), LIMITED)
     assert got.value == 0
     assert got.theirs < 0
@@ -93,8 +93,8 @@ def test_an_artifact_of_yours_taken_back_is_counted_as_one_aimed_at_your_own():
     assert _silent("Nobody") == set()
 
 
+# invariant: its mana makes both, and the draw number counts the card back
 def test_the_land_a_bounce_land_returns_is_no_loss():
-    # invariant: its mana makes both, and the draw number counts the card back
     removed = nc.permanents_removed(test_card("Arid Archway"), LIMITED)
     assert removed.yours.kinds.total == 0
 
@@ -105,8 +105,8 @@ def test_a_land_returned_each_end_step_is_counted():
     assert 1.8 < removed.yours.kinds.land < 2.8
 
 
+# invariant: "you may return another ... If you do": the price's own part holds it
 def test_a_permanent_given_up_as_a_price_is_not_counted_twice():
-    # invariant: "you may return another ... If you do": the price's own part holds it
     got = nc.permanents_removed(test_card("Stockpiling Celebrant"), LIMITED)
     assert got.yours.kinds.total == got.yours.creatures.total == 0
 
@@ -164,8 +164,8 @@ def test_a_die_that_returns_the_card_to_hand():
 # --- a sacrifice beside another effect ------------------------------------------------
 
 
+# invariant: Mistbreath Elder's "you may return this creature to its owner's hand"
 def test_a_creature_taken_home_from_the_battlefield_is_no_card_drawn():
-    # invariant: Mistbreath Elder's "you may return this creature to its owner's hand"
     assert card_draw_links(test_card("Mistbreath Elder")) == ()
 
 
@@ -217,9 +217,9 @@ def test_a_permanent_an_opponent_gives_to_be_spared_the_life_is_answered():
     assert _silent("Osseous Sticktwister") == set()
 
 
+# invariant: "Sacrifice this artifact", an ability handed to artifacts, is no price of
+# the card that hands it out
 def test_the_price_an_aura_hands_out_with_its_card_stays_its_own():
-    # invariant: "Sacrifice this artifact", an ability handed to artifacts, is no price
-    # of the card that hands it out
     assert paid.given(test_card("Senator Peacock"), LIMITED) == {}
 
 
@@ -319,6 +319,7 @@ def test_a_counter_placed_on_a_cast_from_elsewhere_is_the_second_casts():
     assert _silent("Antiquities on the Loose") == set()
 
 
+# invariant: the price stood so before the Army was counted; the count must not cut it
 def test_a_body_of_what_the_damage_has_over_is_no_use_of_its_own():
     """Bolg of the North: the creature given up is paid as often as it kills, whatever
     the spare damage makes."""
