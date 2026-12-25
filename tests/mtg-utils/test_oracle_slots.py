@@ -205,6 +205,7 @@ def test_a_form_of_ours_in_a_record_of_phases_stops_the_build(slot, at, node):
     assert slots_in(record, [slot]) == [slot.name]
 
 
+# invariant: the build already stops; this is the test that holds it to it
 def test_the_build_stops_on_a_record_that_says_a_slot_itself(tmp_path):
     """The build asks the search: phase's data saying a fact stops it before anything is
     written."""
@@ -1033,6 +1034,7 @@ def test_a_cost_the_file_counts_is_paid_at_its_share(card, family, part, low, hi
     assert low <= figure.value <= high
 
 
+# invariant: mayhem read so before; reading the other costs' shares must not take it
 def test_mayhem_is_still_never_paid():
     """Mayhem casts from a graveyard (CR 702.187b), a cast the numbers never count (the
     owner's ruling G70): Sandman's Quicksand takes your creatures on every cast."""
@@ -1054,6 +1056,7 @@ def test_mayhem_is_still_never_paid():
 # ── what a mutation of the four slots left unnoticed ────────────────────────────
 
 
+# invariant: the grammar is the base's; a mutation of it went unnoticed
 @pytest.mark.parametrize(
     ("words", "direction"),
     [
@@ -1068,12 +1071,14 @@ def test_who_blocked_is_told_by_the_words(words, direction):
     assert f'"direction": "{direction}"' in json.dumps(said)
 
 
+# invariant: the grammar is the base's; a mutation of it went unnoticed
 def test_this_combat_is_no_longer_than_the_combat():
     place = _place("You Cannot Pass!", "Destroy")
     said = _written(place, "Destroy target creature that blocked a Zombie this combat.")
     assert '"ThisCombat"' in json.dumps(said)
 
 
+# invariant: the grammar is the base's; a mutation of it went unnoticed
 def test_another_objects_madness_cost_is_not_read():
     """ "Its" is the card only where the sentence speaks of the card."""
     other = ParseContext(last=Named(TRIGGERING))
@@ -1082,18 +1087,21 @@ def test_another_objects_madness_cost_is_not_read():
     assert condition(own).run("its madness cost was paid") is not None
 
 
+# invariant: the layer is the base's; a mutation of it went unnoticed
 def test_a_static_ability_has_no_condition_on_a_cost():
     read = CastFor(Named(SELF), "Madness")
     assert lower(read, "static", ParseContext()) is None
     assert lower(read, "instruction", ParseContext()) is not None
 
 
+# invariant: the search is the base's; a mutation of it went unnoticed
 def test_an_instead_on_the_madness_cost_is_searched_for():
     madness = next(s for s in SLOTS if s.name == "CastVariantPaid::Madness")
     record = {"condition": {"type": "CastVariantPaidInstead", "variant": "Madness"}}
     assert slots_in(record, [madness]) == [madness.name]
 
 
+# invariant: the reads are the base's; a mutation of them went unnoticed
 def test_last_turns_entries_are_still_wanted_and_named():
     """Ephara wants creatures to enter, and her need says which turn it asks about."""
     ephara = test_card("Ephara, God of the Polis")
@@ -1102,6 +1110,7 @@ def test_last_turns_entries_are_still_wanted_and_named():
     assert "Creature entering last turn" in {n.label for n in commander_needs([ephara])}
 
 
+# invariant: the read is the base's; a mutation of it went unnoticed
 def test_a_planeswalker_has_no_size_from_the_goblins_devoured():
     """Damage of a size nobody knows, and no nought."""
     [link] = [
