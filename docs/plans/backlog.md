@@ -8912,7 +8912,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   Shop, Hungry Lynx's Rats). LOW for the second.
 - **A card's own cycling or discard** is the alternative no better than the cast in the removal, life and draw numbers (`alt:hand:`, 53
   links: Decree of Pain), and the better of the two in the token count (`hand:`), which is right: one copy goes one way.
-- **`how_often.is_counted`** (the draw and life numbers) takes a cast from the graveyard and a kicked one for counted (21 links: Ash
-  Zealot, Baron Helmut Zemo): `row_holds` is the question; only the word on the sheet would change.
+- **`how_often.is_counted`** (the draw and life numbers) takes the words "uncounted" and "kicked" for a count (21 links: Ash
+  Zealot's casts from a graveyard, Baron Helmut Zemo's black spells): `row_holds` is the question; only the sheet's word would change.
 - **The Lost and the Damned's land** ("enters from anywhere other than your hand") stands on the step "put into a graveyard".
 - `how_often.hits_a_player` compares phase's "Goblin" with creature types in lower case, so damage outside combat by a creature type is never a hit.
