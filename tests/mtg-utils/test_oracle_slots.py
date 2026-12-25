@@ -27,7 +27,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     partner_kind,
     tag_of,
 )
-from mtg_utils._card_ir.mirror.build import our_nodes, slots_in
+from mtg_utils._card_ir.mirror.build import build_substrate, our_nodes, slots_in
 from mtg_utils._card_ir.mirror.infer import infer_schema
 from mtg_utils._card_ir.mirror.loader import MirrorDriftError, fits, strict_load_card
 from mtg_utils._card_ir.mirror.schema import MirrorSchema
@@ -197,6 +197,16 @@ def _perpetual(**change: object) -> dict:
 def test_a_form_of_ours_in_a_record_of_phases_stops_the_build(slot, at, node):
     record = {"abilities": [{"kind": "Spell", at: [node]}]}
     assert slots_in(record, [slot]) == [slot.name]
+
+
+def test_the_build_stops_on_a_record_that_says_a_slot_itself(tmp_path):
+    """The build asks the search: phase's data saying a fact stops it before anything is
+    written."""
+    node = {"type": "DevouredCount", "filter": None, "scope": "Source"}
+    data = tmp_path / "card-data.json"
+    data.write_text(json.dumps([{"name": "a card", "abilities": [{"qty": node}]}]))
+    with pytest.raises(MirrorDriftError, match="says these facts itself"):
+        build_substrate(data, write_fixtures=False)
 
 
 @pytest.mark.parametrize(
