@@ -66,6 +66,8 @@ CARDS = {
         test_card("Koh, the Face Stealer"),
         test_card("Studious First-Year"),
         test_card("Life Matrix"),
+        test_card("Ray Fillet, Man Ray"),
+        test_card("Drake Hatcher"),
         test_card("Crystalline Crawler"),
         test_card("Triskelion"),
         test_card("Ulasht, the Hate Seed"),
@@ -468,3 +470,12 @@ def test_a_blitz_sacrifice_is_not_charged_on_the_cast_from_the_hand():
     assert (
         _figure("Tenacious Underdog", "removal", "yours, if aimed at your own") is None
     )
+
+
+def test_a_counter_taken_off_a_body_with_none_printed_was_on_it():
+    # "remove a counter from a creature you control": one size down from one up
+    assert -1.05 < sum(f.value for f in _parts("Ray Fillet, Man Ray").values()) < -0.75
+
+
+def test_an_incubation_counter_is_no_step_of_size():
+    assert not _parts("Drake Hatcher")
