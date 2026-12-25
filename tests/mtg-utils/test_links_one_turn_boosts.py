@@ -34,24 +34,25 @@ def _ability(name: str) -> list:
 
 
 # ── spells ───────────────────────────────────────────────────────────────────────
-# invariant: the cases left hold on the base too; two left the list (see it). It fails
-# when a pump on one creature or two reads a row counted on a pump of all
+# each event by what the pump gives (test_links_what_a_pump_gives.py). It fails too when a
+# pump on one creature or two reads a row counted on a pump of all
 @pytest.mark.parametrize(
     ("name", "row", "events"),
     [
         # Rush of Battle and Overrun left this list: a sorcery that pumps ALL your
         # creatures reads the rows counted on such spells (test_links_pump_of_all.py)
-        ("Compelled Duel", "B6.1", (0.093017, 0.201409, 0.662425)),
-        # +2/+2 and +1/+1 on two creatures: 6 over 2, size 3's row
-        ("Mabel's Mettle", "B6.2", (0.087841, 0.182015, 0.352259)),
-        ("Gaea's Might", "B6.3", (0.093017, 0.201409, 0.662425)),
-        # deathtouch alone kills; one of two modes
-        ("Widow's Bite", "B6.4", (0.051330, 0.0, 0.0)),
-        ("Deceive the Messenger", "B6.5", (0.0, 0.182015, 0.0)),
+        ("Compelled Duel", "B6.1", (0.093017, 0.223461, 0.662425)),
+        # +2/+2, and +1/+1 on another creature, which is never summed with the first
+        ("Mabel's Mettle", "B6.2", (0.087841, 0.214040, 0.352259)),
+        ("Gaea's Might", "B6.3", (0.093017, 0.223461, 0.662425)),
+        # deathtouch alone kills; one of two modes of .11328
+        ("Widow's Bite", "B6.4", (0.056640, 0.0, 0.0)),
+        # three power fewer keep yours as three toughness more do
+        ("Deceive the Messenger", "B6.5", (0.0, 0.214040, 0.0)),
         # double strike alone kills, keeps and hits twice (CR 702.4b)
-        ("Assault Strobe", "B6.4", (0.088921, 0.273405, 0.436647)),
+        ("Assault Strobe", "B6.4", (0.088564, 0.307892, 1.492460)),
         # first strike and deathtouch read as strike: your creature still kept
-        ("Stingerquill Charm", "B6.4", (0.029640, 0.091135, 0.0)),
+        ("Stingerquill Charm", "B6.4", (0.036104, 0.102631, 0.0)),
     ],
 )
 def test_a_pump_the_run_left_out_reads_its_row(name, row, events):

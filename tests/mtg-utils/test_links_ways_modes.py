@@ -249,7 +249,8 @@ def test_no_payment_made_makes_nothing() -> None:
 
 def test_a_chosen_modes_pump_is_read_at_no_share_of_the_casts() -> None:
     got = _figure("Tifa's Limit Break", "boosts", "yours, kept by a trick")
-    assert got == pytest.approx(0.190, abs=2e-3)
+    # +2/+2 keeps .2140, a doubled or tripled size .2235, taken on .41 of the casts
+    assert got == pytest.approx(0.218, abs=2e-3)
 
 
 @pytest.mark.parametrize(

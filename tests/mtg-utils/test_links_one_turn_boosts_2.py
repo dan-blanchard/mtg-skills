@@ -85,7 +85,7 @@ def test_a_spell_that_sets_a_base_reads_the_rise_on_your_average_creature():
     # 5/5 over the average creature's P+T of 4.31 on its cast turns: a rise of 5.69
     got = tr.tricks(test_card("Dreadful as the Storm"), LIMITED)
     assert (got.kills, got.kept, got.damage) == pytest.approx(
-        (0.0930, 0.2014, 0.6624), abs=0.0005
+        (0.0930, 0.2235, 0.6624), abs=0.0005
     )
     assert _rows(got.parts) == {"B6b.5"}
 
@@ -93,7 +93,9 @@ def test_a_spell_that_sets_a_base_reads_the_rise_on_your_average_creature():
 def test_the_rise_is_from_the_average_creature_of_its_cast_turns():
     card = test_card("Dreadful as the Storm")
     (link,) = [lk for lk in card_boost_links(card) if lk.base_set]
-    assert tr._raised(link, card, LIMITED).power == 6  # 10 - 4.31, by hand
+    raised = tr._raised(link, card, LIMITED)
+    # 10 - 4.31, by hand; of it the power 5 - 2.22
+    assert (raised.power, raised.toughness) == (3, 3)
 
 
 def test_a_base_no_larger_than_the_creature_takes_nothing_from_it():
@@ -104,7 +106,9 @@ def test_a_base_no_larger_than_the_creature_takes_nothing_from_it():
 
 def test_a_pump_that_also_gives_haste_reads_its_pump():
     got = tr.tricks(test_card("Wild Ride"), LIMITED)
-    assert got.kept == pytest.approx(0.1820, abs=0.0005)
+    # +3/+0: no toughness, nobody kept; what it deals is its band's
+    assert got.kept == pytest.approx(-0.0768, abs=0.0005)
+    assert got.damage == pytest.approx(0.3523, abs=0.0005)
     assert "B6b.6" in _rows(got.parts)
 
 
@@ -161,9 +165,9 @@ def test_a_back_face_reads_no_base_set():
     assert ab.BACK_FACE in {p.word for p in got.parts}
 
 
-# invariant: the second pick's -2/-0 is never added to the first's +0/+2
+# the second pick's -2/-0 is never added to the first's +0/+2, which deals nothing
 def test_a_second_pick_is_not_summed_with_the_first():
     got = tr.tricks(test_card("Rookie Mistake"), LIMITED)
     assert (got.kills, got.kept, got.damage) == pytest.approx(
-        (0.0930, 0.2014, 0.6624), abs=0.0005
+        (0.0, 0.2235, 0.0), abs=0.0005
     )

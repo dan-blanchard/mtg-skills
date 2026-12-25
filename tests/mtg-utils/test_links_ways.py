@@ -187,12 +187,12 @@ def test_the_code_holds_no_input_number_of_its_own():
 
 
 def test_a_trick_cast_for_less_scales_on_limited_too():
-    """Become Immense (delve): by hand, M-T's row (0.0930, 0.2014, 0.6624) times its
+    """Become Immense (delve): by hand, M-T's row (0.0930, 0.2235, 0.6624) times its
     casts 0.706 over the printed card's 0.659."""
     card = test_card("Become Immense")
     got = tr.tricks(card, ways.as_cast(card, im.LIMITED))
     assert 0.0992 < got.kills < 0.1002
-    assert 0.2148 < got.kept < 0.2170
+    assert 0.2383 < got.kept < 0.2408
     assert 0.7065 < got.damage < 0.7135
 
 
@@ -244,12 +244,13 @@ def test_a_figure_read_on_the_cards_own_arrival_is_no_better_than_stated(name, s
 
 
 def test_a_second_casts_trick_scales_by_the_second_casts_own_casts():
-    """Bulk Up's flashback comes later and less often than its first cast: its kept
-    creatures are not the first cast's .2014 (limited as Brawl reads it)."""
+    """Bulk Up's flashback comes later and less often than its first cast: a doubled
+    power keeps nobody, and loses fewer than the first cast's .0768 (limited as Brawl
+    reads it): .85 of it."""
     got = _figure(
         test_card("Bulk Up"),
         im.LIMITED,
         "second cast",
         "second cast (flashback): boosts: yours, kept by a trick",
     )
-    assert 0.1700 < got < 0.1718
+    assert -0.0656 < got < -0.0648

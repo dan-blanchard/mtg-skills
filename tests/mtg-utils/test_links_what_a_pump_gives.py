@@ -1,0 +1,185 @@
+"""What a pump gives says what it does (ADR-0070's amendment "what a pump gives: its
+toughness keeps, its power deals"): the trick run's rows split by the toughness, the power
+and the keyword given (``data/trick_inputs.json``, ``rows.*.split``), on real cards, a
+copy seen on limited. The hand values are the file's cells, printed by
+``~/mtg/tuner-work/cause-graph/impact/judged-boosts/hand.py``."""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from mtg_utils import testkit
+from mtg_utils._analysis.links import ability_classes
+from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links import trick_impact as tr
+
+
+def _near(value: float, hand: float) -> bool:
+    return abs(value - hand) <= max(0.005 * abs(hand), 1e-5)
+
+
+def _got(name: str) -> tr.Tricks:
+    return tr.tricks(testkit.test_card(name), im.LIMITED)
+
+
+def _quick(got: tr.Tricks) -> set[str]:
+    return {name for p in got.parts for name, said in p.inputs if said == qp.QUICK}
+
+
+# ── the file ───────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    ("row", "split", "event", "of_row"),
+    [
+        (row, "saved_by_toughness", "saved", "saved")
+        for row in ("R1", "R1|3-4", "R2", "R2|evasion", "R2|other", "R2|strike")
+    ]
+    + [
+        (row, "by_power", event, event)
+        for row in ("R1", "R1|3-4", "R2", "R2|other")
+        for event in ("kills", "damage")
+    ],
+)
+def test_the_cells_weighed_by_their_casts_are_the_row(row, split, event, of_row):
+    held = tr.trick_inputs()["rows"][row]
+    cells = held["split"][split].values()
+    casts = math.fsum(c["casts"] for c in cells)
+    back = math.fsum(c[event] * c["casts"] for c in cells) / casts
+    assert back == pytest.approx(held[of_row], abs=1e-9)
+
+
+@pytest.mark.parametrize("row", ["R2|evasion", "R2|strike"])
+@pytest.mark.parametrize("event", ["kills", "damage"])
+def test_the_cells_by_keyword_are_the_row_too(row, event):
+    held = tr.trick_inputs()["rows"][row]
+    cells = [
+        cell
+        for by_power in held["split"]["by_keyword"].values()
+        for power, cell in by_power.items()
+        if power != "all"
+    ]
+    casts = math.fsum(c["casts"] for c in cells)
+    back = math.fsum(c[event] * c["casts"] for c in cells) / casts
+    assert back == pytest.approx(held[event], abs=1e-9)
+
+
+def test_a_cell_is_read_from_a_thousand_casts_on():
+    line = tr.trick_inputs()["meta"]["split"]["read_from_single_casts"]
+    assert line == 1000
+    rush = tr.trick_inputs()["rows"]["R1"]["split"]["saved_by_toughness"]["0"]
+    # one card, Boulder Rush: 1,231 casts, a creature lost more often than kept
+    assert (len(rush["cards"]), rush["single_casts"], rush["read"]) == (1, 1231, True)
+    assert _near(rush["saved_a_cast"]["counted_casts_alone"], -0.1349)
+
+
+# ── toughness keeps ────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Rimrock Knight",  # Boulder Rush, +2/+0
+        "Turn Inside Out",  # +3/+0: its band has no such member, its row pooled has
+        "Felonious Rage",  # +2/+0 and haste
+        "Wild Ride",  # +3/+0 and haste, a sorcery
+        "Fake Your Own Death",  # +2/+0; its return is counted beside it
+        "Bulk Up",  # doubled power: +X/+0
+    ],
+)
+def test_a_pump_of_power_alone_saves_nobody(name):
+    """All combat damage is dealt at once (CR 510.2): a creature that hits harder dies as
+    before. The one such card of the run, a copy seen: -.0768."""
+    got = _got(name)
+    kept = {round(p.kept, 4) for p in got.parts if p.row}
+    assert kept == {-0.0768}
+
+
+@pytest.mark.parametrize(
+    ("name", "kept"),
+    [
+        ("Giant Growth", 0.223461),  # +3/+3
+        ("Titanic Growth", 0.223461),  # +4/+4
+        ("Killian's Confidence", 0.12592),  # +1/+1
+        ("Yip Yip!", 0.21404 + 0.0130),  # +2/+2 in its own band, and its rider
+        ("Uncaged Fury", 0.223095),  # +1/+1 and double strike
+        ("The Chase Is On", 0.307892),  # +3/+0, first strike keeps it (CR 702.7b)
+    ],
+)
+def test_the_creatures_kept_go_by_the_toughness_given(name, kept):
+    assert abs(_got(name).kept - kept) < 0.002
+
+
+def test_no_toughness_beside_a_keyword_nobody_cast_reads_the_pump_of_all():
+    """Venomous Words, +2/+0 and deathtouch: no such pump in the run (those of no
+    toughness with a keyword all give first strike): the pump of all's, -.1273."""
+    got = _got("Scathing Shadelock")
+    assert _near(got.kept, -0.1273)
+    assert "PG.1" in _quick(got)
+
+
+# ── power deals ────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("name", ["Shield Wall", "Rookie Mistake"])
+def test_a_pump_of_toughness_alone_deals_and_kills_nothing(name):
+    """+0/+2: a creature deals damage equal to its power (CR 510.1a)."""
+    got = _got(name)
+    assert (got.kills, got.damage) == (0, 0)
+    assert _near(got.kept, 0.223461)
+
+
+def test_toughness_beside_hexproof_is_the_saves_alone():
+    """Chase Inspiration, +0/+3 and hexproof: nothing dealt, nobody killed, and the
+    creature kept is the protection number's: an answered zero with its word."""
+    got = _got("Chase Inspiration")
+    assert (got.kills, got.kept, got.damage) == (0, 0, 0)
+    assert tr.NO_POWER in got.words
+    assert tr.NO_POWER in ability_classes.ZERO_ANSWERS
+
+
+def test_two_creatures_that_each_get_their_own_are_read_apart():
+    """Martial Glory, "+3/+0 ... target creature gets +0/+3": the mean of the two, never
+    a +2/+2: kept (-.0768 + .2140) / 2, dealt (.3523 + 0) / 2."""
+    got = _got("Martial Glory")
+    assert _near(got.kept, (-0.076833 + 0.21404) / 2)
+    assert _near(got.kills, 0.087841 / 2)
+    assert _near(got.damage, 0.352259 / 2)
+
+
+# ── by keyword and power ───────────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    ("name", "kills", "damage"),
+    [
+        ("Jump Scare", 0.082552, 0.359689),  # +2/+2 and flying
+        ("Mordenkainen's Polymorph", 0.082552, 0.359689),  # a rise to 4/4, flying
+        ("Awaken the Bear", 0.1105, 1.242392),  # +3/+3 and trample
+        ("Bestow Greatness", 0.086744, 1.885536),  # +4/+4 and trample
+        ("Quick Draw", 0.108313, 0.133408),  # +1/+1 and first strike
+        ("Uncaged Fury", 0.088564, 1.49246),  # +1/+1 and double strike
+        ("Pillar Launch", 0.134248, 0.228239),  # +2/+2 and reach
+        ("High Stride", 0.132289, 0.047127),  # +1/+3 and reach
+        ("Ancestral Anger", 0.107597, 1.348858),  # +X/+0 and trample: every power
+    ],
+)
+def test_what_a_pump_deals_goes_by_its_keyword_and_its_power(name, kills, damage):
+    got = _got(name)
+    assert _near(got.kills, kills)
+    assert _near(got.damage, damage)
+
+
+@pytest.mark.parametrize(
+    ("name", "row"),
+    [
+        ("Assault Strobe", "PG.2"),  # double strike alone: +1/+1 and it was counted
+        ("Killian's Confidence", "PG.2"),  # +1/+1: every plain pump counted gave two
+        ("Angelic Blessing", "PG.3"),  # +3/+3 and flying: +2/+2 and it was
+        ("Storm the Seedcore", "PG.2"),  # trample alone
+    ],
+)
+def test_a_stand_in_says_which_way_it_errs(name, row):
+    got = _got(name)
+    assert row in _quick(got)
+    assert qp.row(row)["direction"] == {"PG.2": "high", "PG.3": "low"}[row]
+
+
+def test_a_cell_the_run_counted_has_no_stand_in():
+    for name in ("Jump Scare", "Giant Growth", "Bestow Greatness", "Quick Draw"):
+        assert not _quick(_got(name)) & {"PG.1", "PG.2", "PG.3"}

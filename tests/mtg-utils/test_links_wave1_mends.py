@@ -87,8 +87,8 @@ def test_the_class_curve_is_the_scripts_byte_for_byte():
         ("Hanweir Battlements", "boosts", HASTE, 1.2, 1.4),
         # creatures tapped by an attack, on every turn: 2.88 turns x .44 for .78
         ("Lost in the Maze", "protection", "yours", 0.7, 0.9),
-        # +2/+2's .35, and flying and lifelink's .5 at 1 - (1 - .2) ** 2.1 = .4
-        ("Revelation of Power", "boosts", "theirs, a trick's damage", 0.47, 0.62),
+        # +2/+2's .352, with flying .360, at 1 - (1 - .2) ** 2.1 = .4
+        ("Revelation of Power", "boosts", "theirs, a trick's damage", 0.34, 0.38),
         # an artifact gone: 2.27 turns x (.10 yours + .10 theirs + .13 his outlet's) x .7
         ("Krenko, Baron of Tin Street", "tokens", "yours", 0.47, 0.62),
         # 2.77 turns x (.056 discards + .22 of its own loot) x .7 paid x .7 a creature

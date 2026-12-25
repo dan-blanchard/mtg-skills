@@ -647,6 +647,7 @@ ZERO_ANSWERS = frozenset(
         tap_impact.ALREADY_REMOVED,
         bi.ON_ITS_RETURN,
         tr.FIGHTS,
+        tr.NO_POWER,
         tr.RIDER_POOLED,
         tr.RIDER_HASTE,
         bi.TOP_BAND,

@@ -324,9 +324,9 @@ def test_a_counter_maker_reads_points_stated_and_counters_placed_beside(board):
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, (0.093017, 0.201409, 0.662425)),
+        (LIMITED, (0.093017, 0.223461, 0.662425)),
         # recomputed: hold's level (the plan's hand script on the new arrival.json)
-        (COMMANDER, (0.086550, 0.187407, 0.616372)),
+        (COMMANDER, (0.086550, 0.207926, 0.616372)),
     ],
 )
 def test_a_trick_reads_kills_kept_and_damage_apart(board, hand):

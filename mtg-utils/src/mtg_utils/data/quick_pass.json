@@ -5934,6 +5934,54 @@
    "example": "How to Start a Riot"
   },
   {
+   "id": "PG.1",
+   "word": "trick_impact.KEPT_OF_ALL",
+   "family": "boost",
+   "formula": "the creatures kept by a pump of ALL your creatures, for the toughness given",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the cell of data/trick_inputs.json as it stands"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a pump of one creature with a keyword (evasion, reach, lifelink, deathtouch) and NO toughness: none was cast in the trick run, so your creatures kept are those of the count of pumps of all your creatures for that toughness (`ALL|instant`, G751: -.13 a copy seen). LOW: a whole team sent into the fight loses more than one creature does (Boulder Rush, one creature, +2/+0 and no keyword: -.08)",
+   "decision": "74, 75, 88; G751; order judged-boosts",
+   "example": "Scathing Shadelock // Venomous Words"
+  },
+  {
+   "id": "PG.2",
+   "word": "trick_impact.GAVE_MORE",
+   "family": "boost",
+   "formula": "the nearest counted cell of the trick run, whose pumps gave more power",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the cell of data/trick_inputs.json as it stands"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "what a pump kills and deals goes by the power it gives (and, for evasion and strike, by its keyword): where no pump of that power was cast a thousand times, the nearest power counted of the same keyword stands in, or the row pooled where none of the keyword was. HIGH: those pumps gave more power than this card. A keyword alone (no power at all) reads the least power counted with it, only what the keyword brings by itself",
+   "decision": "74, 75, 88; order judged-boosts",
+   "example": "Assault Strobe"
+  },
+  {
+   "id": "PG.3",
+   "word": "trick_impact.GAVE_LESS",
+   "family": "boost",
+   "formula": "the nearest counted cell of the trick run, whose pumps gave less power",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the cell of data/trick_inputs.json as it stands"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "as PG.2 where the card gives more power than the pumps counted (+3/+3 and flying, where +2/+2 and flying was the most counted; +2/+0 and double strike, where +1/+1 was)",
+   "decision": "74, 75, 88; order judged-boosts",
+   "example": "Angelic Blessing"
+  },
+  {
    "id": "R3.3",
    "word": "impact.SMALLEST",
    "family": "leave",

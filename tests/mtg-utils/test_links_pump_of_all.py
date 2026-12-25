@@ -122,19 +122,19 @@ def test_a_protective_keyword_beside_it_keeps_no_creature_here():
     assert kept == 0
 
 
-# invariant: these read the same on the base; the test fails when a pump of fewer than
-# all your creatures, or of everyone's, is let into the rows of a pump of all
+# the test fails when a pump of fewer than all your creatures, or of everyone's, is let
+# into the rows of a pump of all
 @pytest.mark.parametrize(
     ("name", "by_hand"),
     [
         ("Vampiric Fury", (0.0, 0.0, 0.0)),  # Vampires only: its word
         ("Magnify", (0.0, 0.0, 0.0)),  # all creatures, theirs too: its word
         # "each other creature": one creature's row, times a reach of at least one
-        ("Phalanx Tactics", (0.093, 0.201, 0.662)),
+        ("Phalanx Tactics", (0.093, 0.126, 0.662)),
         # non-Human creatures, one mode of two: .73 of one creature's row
-        ("Return of the Wildspeaker", (0.034, 0.073, 0.239)),
-        # toughness alone was counted by nobody
-        ("Shield Wall", (0.093, 0.201, 0.662)),
+        ("Return of the Wildspeaker", (0.034, 0.081, 0.239)),
+        # toughness alone keeps, and deals nothing (CR 510.1a)
+        ("Shield Wall", (0.0, 0.2235, 0.0)),
     ],
 )
 def test_a_pump_of_fewer_keeps_its_reading(name, by_hand):

@@ -4,7 +4,9 @@
   "PASS R2 per seen copy (0.1027, 0.2436, 0.6846) (report (0.1027, 0.2436, 0.6846))",
   "PASS R3 per seen copy (0.0349, -0.0061, 0.4965) (report (0.0349, -0.0061, 0.4965))",
   "INFO F1 (R1 own_attack kills per single cast) 0.087956 n 32925",
-  "INFO F2 (R1 oppo_attack saved per single cast) 0.365880 n 46938"
+  "INFO F2 (R1 oppo_attack saved per single cast) 0.365880 n 46938",
+  "PASS Boulder Rush: 1231 counted casts, -0.135 creatures kept a cast (cs.PIO: -.135)",
+  "PASS the cells of every split row, weighed by their casts, are the row's own figure a copy seen, to 1e-9"
  ],
  "meta": {
   "bias": "the control's remaining bias is not one-signed and nothing bounds the trick's own choice of fight; the placebo bounds only 'a spell was cast' (G215)",
@@ -84,9 +86,28 @@
    {
     "name": "script",
     "path": "~/mtg/tuner-work/cause-graph/impact/boost-number-b4/trick_inputs.py",
-    "sha256": "2cc692a5dafc0bcc21eff0ac19ed3d9a10691578c5369c9aebc9f38234937f99"
+    "sha256": "355b0d34269615d947ad36c90328b592b129ef6b7b8c25779b404ad2689c4e27"
+   },
+   {
+    "name": "export",
+    "path": "~/mtg/tuner-work/cause-graph/impact/trick-measure/export/out/card_groups.0f7abcd6r2.parquet",
+    "sha256": "366542b777ac7644198674b77a5bd0738243c5f487d9c7be429b8b71e1378d3e"
+   },
+   {
+    "name": "membership",
+    "path": "~/mtg/tuner-work/cause-graph/impact/trick-measure/run/out/membership.parquet",
+    "sha256": "79690ede11da466c7f687d8ed519f798f752d9ec80e3d9fe05e09dbe5bc0ba4f"
    }
   ],
+  "split": {
+   "casts_by_card": {
+    "files": "~/mtg/tuner-work/cause-graph/impact/trick-measure/run/out/cs.<SET>.parquet",
+    "sha256_of_their_sha256s": "ec70746dd318e501b421ec2e88d18105f0747e3d9b53d633fc272e61467e963d"
+   },
+   "plan": "~/mtg/tuner-work/cause-graph/impact/judged-boosts/PLAN.md",
+   "read_from_single_casts": 1000,
+   "what": "the rows R1 and R2 split by what the pump gives: `saved_by_toughness`, `by_power` (kills, damage), `by_keyword` and power (evasion, strike), a figure a copy seen at its ROW's cast share, with its casts and two errors a cast (error_casts: chance; error_cards: between its members). A cell with `read` false (under the line of counted casts) is not read"
+  },
   "statuses": {
    "cast_share": "MEASURED on limited; Brawl and Commander read the board's own (Board.arrival)",
    "per_cast": "MEASURED: the user's single casts with no ability logged (n_ab = 0) and a comparator",
@@ -179,7 +200,18 @@
     ]
    ]
   ],
-  "other": "other"
+  "keyword_steps": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "other": "other",
+  "steps": [
+   0,
+   1,
+   2
+  ]
  },
  "rows": {
   "ALL|attacking": {
@@ -310,7 +342,112 @@
    "multi": 110622,
    "n_seen": 327121,
    "saved": 0.20140932654673283,
-   "single_casts": 86921
+   "single_casts": 86921,
+   "split": {
+    "by_power": {
+     "2": {
+      "cards": [
+       "Antagonize",
+       "Artful Maneuver",
+       "Become Immense",
+       "Colossal Growth",
+       "For the Family",
+       "Full Bore",
+       "Giant Growth",
+       "Gimli's Fury",
+       "Minecart Daredevil // Ride the Rails",
+       "Protect // Serve",
+       "Refuse to Yield",
+       "Rimrock Knight // Boulder Rush",
+       "Titanic Growth",
+       "Yip Yip!",
+       "You're Not Alone"
+      ],
+      "casts": 233887.0,
+      "damage": 0.6624247470305803,
+      "damage_a_cast": {
+       "counted_casts_alone": 0.48878243719862224,
+       "error_cards": 0.2287280730537615,
+       "error_casts": 0.00957262965018433,
+       "mean": 0.9264860623864963
+      },
+      "kills": 0.09301676448897149,
+      "kills_a_cast": {
+       "counted_casts_alone": 0.1740845760340735,
+       "error_cards": 0.012509479117329041,
+       "error_casts": 0.0017559401347090474,
+       "mean": 0.1300958882554261
+      },
+      "read": true,
+      "single_casts": 86921
+     }
+    },
+    "kept_from": {
+     "0": "R1",
+     "1": "R1",
+     "2": "R1"
+    },
+    "mean_power": 2.6402940601235603,
+    "saved_by_toughness": {
+     "0": {
+      "cards": [
+       "Rimrock Knight // Boulder Rush"
+      ],
+      "casts": 3848.999216786583,
+      "read": true,
+      "saved": -0.07683272344415033,
+      "saved_a_cast": {
+       "counted_casts_alone": -0.1352912060376531,
+       "error_cards": null,
+       "error_casts": 0.014666378662374304,
+       "mean": -0.10746042886425453
+      },
+      "single_casts": 1231
+     },
+     "1": {
+      "cards": [
+       "Minecart Daredevil // Ride the Rails"
+      ],
+      "casts": 41027.35300053214,
+      "read": true,
+      "saved": 0.12592049024377994,
+      "saved_a_cast": {
+       "counted_casts_alone": 0.16145729160900252,
+       "error_cards": null,
+       "error_casts": 0.004980518425832493,
+       "mean": 0.1761159734787976
+      },
+      "single_casts": 10819
+     },
+     "2": {
+      "cards": [
+       "Antagonize",
+       "Artful Maneuver",
+       "Become Immense",
+       "Colossal Growth",
+       "For the Family",
+       "Full Bore",
+       "Giant Growth",
+       "Gimli's Fury",
+       "Protect // Serve",
+       "Refuse to Yield",
+       "Titanic Growth",
+       "Yip Yip!",
+       "You're Not Alone"
+      ],
+      "casts": 189010.64778268128,
+      "read": true,
+      "saved": 0.2234613147071297,
+      "saved_a_cast": {
+       "counted_casts_alone": 0.31863955980255987,
+       "error_cards": 0.022482190787896997,
+       "error_casts": 0.002265688645151279,
+       "mean": 0.31253934048626464
+      },
+      "single_casts": 74871
+     }
+    }
+   }
   },
   "R1|3-4": {
    "busy": 23730,
@@ -323,7 +460,78 @@
    "multi": 55062,
    "n_seen": 155047,
    "saved": 0.18201549407842516,
-   "single_casts": 43184
+   "single_casts": 43184,
+   "split": {
+    "by_power": {
+     "2": {
+      "cards": [
+       "Artful Maneuver",
+       "For the Family",
+       "Minecart Daredevil // Ride the Rails",
+       "Yip Yip!",
+       "You're Not Alone"
+      ],
+      "casts": 111997.0,
+      "damage": 0.35225852197700114,
+      "damage_a_cast": {
+       "counted_casts_alone": 0.2419834617806976,
+       "error_cards": 0.09168898863093711,
+       "error_casts": 0.01108891118699421,
+       "mean": 0.487661518227882
+      },
+      "kills": 0.08784135284384118,
+      "kills_a_cast": {
+       "counted_casts_alone": 0.17171664959551614,
+       "error_cards": 0.020938411680325963,
+       "error_casts": 0.002235152254485225,
+       "mean": 0.12160627726081094
+      },
+      "read": true,
+      "single_casts": 43184
+     }
+    },
+    "kept_from": {
+     "0": "R1",
+     "1": "R1|3-4",
+     "2": "R1|3-4"
+    },
+    "mean_power": 2.0,
+    "saved_by_toughness": {
+     "1": {
+      "cards": [
+       "Minecart Daredevil // Ride the Rails"
+      ],
+      "casts": 41657.089815363266,
+      "read": true,
+      "saved": 0.12793994787750942,
+      "saved_a_cast": {
+       "counted_casts_alone": 0.16145729160900252,
+       "error_cards": null,
+       "error_casts": 0.004996045813110445,
+       "mean": 0.17711818261707193
+      },
+      "single_casts": 10819
+     },
+     "2": {
+      "cards": [
+       "Artful Maneuver",
+       "For the Family",
+       "Yip Yip!",
+       "You're Not Alone"
+      ],
+      "casts": 70339.91018463674,
+      "read": true,
+      "saved": 0.2140404124923582,
+      "saved_a_cast": {
+       "counted_casts_alone": 0.29325254179858057,
+       "error_cards": 0.027514231381577662,
+       "error_casts": 0.0035143217254936946,
+       "mean": 0.2963143998116259
+      },
+      "single_casts": 32365
+     }
+    }
+   }
   },
   "R2": {
    "busy": 97958,
@@ -336,7 +544,153 @@
    "multi": 190628,
    "n_seen": 648187,
    "saved": 0.24356048200076477,
-   "single_casts": 174283
+   "single_casts": 174283,
+   "split": {
+    "by_power": {
+     "1": {
+      "cards": [
+       "Acrobatic Leap",
+       "Escape from Orthanc",
+       "High Stride",
+       "Leaping Ambush",
+       "Quick Draw",
+       "Uncaged Fury"
+      ],
+      "casts": 71033.57786657548,
+      "damage": 0.214621843296841,
+      "damage_a_cast": {
+       "counted_casts_alone": 0.10071394299339763,
+       "error_cards": 0.28421747760481664,
+       "error_casts": 0.016532777891854422,
+       "mean": 0.29904104165280065
+      },
+      "kills": 0.11328017428365908,
+      "kills_a_cast": {
+       "counted_casts_alone": 0.18698566794149787,
+       "error_cards": 0.01127218101736128,
+       "error_casts": 0.0031574518485879043,
+       "mean": 0.15783771491303197
+      },
+      "read": true,
+      "single_casts": 33144
+     },
+     "2": {
+      "cards": [
+       "Aerial Boost",
+       "Aim High",
+       "Arachnoid Adaptation",
+       "Awaken the Bear",
+       "Bestow Greatness",
+       "Blitzball Shot",
+       "Bull's Strength",
+       "Fanatical Strength",
+       "Give In to Violence",
+       "Grotesque Mutation",
+       "Interjection",
+       "Jump Scare",
+       "Pillar Launch",
+       "Revelation of Power",
+       "Rig for War",
+       "Rush of Adrenaline",
+       "Smaug's Fury",
+       "Staggering Size",
+       "Sure Strike"
+      ],
+      "casts": 394170.42213342455,
+      "damage": 0.769326255553132,
+      "damage_a_cast": {
+       "counted_casts_alone": 0.5063465578957566,
+       "error_cards": 0.24593790058339496,
+       "error_casts": 0.007761934251276523,
+       "mean": 1.0719324803918668
+      },
+      "kills": 0.10074647098545118,
+      "kills_a_cast": {
+       "counted_casts_alone": 0.17839697125830545,
+       "error_cards": 0.013200843327023312,
+       "error_casts": 0.0014892988124505986,
+       "mean": 0.14037401395655807
+      },
+      "read": true,
+      "single_casts": 141139
+     }
+    },
+    "kept_from": {
+     "0": "ALL|instant",
+     "1": "R2",
+     "2": "R2"
+    },
+    "mean_power": 2.212866429887023,
+    "saved_by_toughness": {
+     "0": {
+      "cards": [
+       "Rig for War",
+       "Smaug's Fury",
+       "Sure Strike"
+      ],
+      "casts": 25608.526209654752,
+      "read": true,
+      "saved": 0.3248839815703414,
+      "saved_a_cast": {
+       "counted_casts_alone": 0.4909591326602584,
+       "error_cards": 0.04045075809196812,
+       "error_casts": 0.006400847453759419,
+       "mean": 0.45267360848602944
+      },
+      "single_casts": 7869
+     },
+     "1": {
+      "cards": [
+       "Grotesque Mutation",
+       "Quick Draw",
+       "Rush of Adrenaline",
+       "Uncaged Fury"
+      ],
+      "casts": 21269.060805431032,
+      "read": true,
+      "saved": 0.16660342536424913,
+      "saved_a_cast": {
+       "counted_casts_alone": 0.2671435025743718,
+       "error_cards": 0.07481293284129523,
+       "error_casts": 0.007395506465211293,
+       "mean": 0.23213509444582708
+      },
+      "single_casts": 6103
+     },
+     "2": {
+      "cards": [
+       "Acrobatic Leap",
+       "Aerial Boost",
+       "Aim High",
+       "Arachnoid Adaptation",
+       "Awaken the Bear",
+       "Bestow Greatness",
+       "Blitzball Shot",
+       "Bull's Strength",
+       "Escape from Orthanc",
+       "Fanatical Strength",
+       "Give In to Violence",
+       "High Stride",
+       "Interjection",
+       "Jump Scare",
+       "Leaping Ambush",
+       "Pillar Launch",
+       "Revelation of Power",
+       "Staggering Size"
+      ],
+      "casts": 418326.4129849142,
+      "read": true,
+      "saved": 0.24249487715406493,
+      "saved_a_cast": {
+       "counted_casts_alone": 0.3680103355612724,
+       "error_cards": 0.018593127755326212,
+       "error_casts": 0.0015536988146840766,
+       "mean": 0.33787763419459393
+      },
+      "single_casts": 160311
+     }
+    }
+   }
   },
   "R2|evasion": {
    "busy": 66448,
@@ -349,7 +703,188 @@
    "multi": 134365,
    "n_seen": 451846,
    "saved": 0.2310301390749782,
-   "single_casts": 121328
+   "single_casts": 121328,
+   "split": {
+    "by_keyword": {
+     "flying": {
+      "1": {
+       "cards": [
+        "Acrobatic Leap",
+        "Escape from Orthanc"
+       ],
+       "casts": 25443.619012691546,
+       "damage": 0.09608659100932701,
+       "damage_a_cast": {
+        "counted_casts_alone": 0.047718532775659316,
+        "error_cards": 0.03217166021428069,
+        "error_casts": 0.02502101429973748,
+        "mean": 0.1340979034277854
+       },
+       "kills": 0.09706496468863313,
+       "kills_a_cast": {
+        "counted_casts_alone": 0.17068803324832563,
+        "error_cards": 0.0007132343090617227,
+        "error_casts": 0.004797268896802832,
+        "mean": 0.1354633162058404
+       },
+       "read": true,
+       "single_casts": 12470
+      },
+      "2": {
+       "cards": [
+        "Aerial Boost",
+        "Jump Scare",
+        "Revelation of Power"
+       ],
+       "casts": 132410.64142859244,
+       "damage": 0.359688814879277,
+       "damage_a_cast": {
+        "counted_casts_alone": 0.18556416776248696,
+        "error_cards": 0.09477767274310027,
+        "error_casts": 0.012370503607767607,
+        "mean": 0.5019796774458769
+       },
+       "kills": 0.08255166826710315,
+       "kills_a_cast": {
+        "counted_casts_alone": 0.16476091682775326,
+        "error_cards": 0.02069746887159995,
+        "error_casts": 0.0022376314607029757,
+        "mean": 0.11520864173451656
+       },
+       "read": true,
+       "single_casts": 53607
+      },
+      "all": {
+       "damage": 0.31720029074127953,
+       "kills": 0.08489098292186993
+      }
+     },
+     "trample": {
+      "2": {
+       "cards": [
+        "Bull's Strength",
+        "Rush of Adrenaline"
+       ],
+       "casts": 14221.122974752874,
+       "damage": 0.8620675585264352,
+       "damage_a_cast": {
+        "counted_casts_alone": 0.5629160491467544,
+        "error_cards": 0.008746818635541836,
+        "error_casts": 0.03949952387350252,
+        "mean": 1.2030966131401557
+       },
+       "kills": 0.13656151854204526,
+       "kills_a_cast": {
+        "counted_casts_alone": 0.22368522936318638,
+        "error_cards": 0.000688477101484811,
+        "error_casts": 0.006992697661665023,
+        "mean": 0.19058448356883978
+       },
+       "read": true,
+       "single_casts": 5436
+      },
+      "3": {
+       "cards": [
+        "Awaken the Bear",
+        "Blitzball Shot",
+        "Fanatical Strength",
+        "Staggering Size"
+       ],
+       "casts": 115815.89135548231,
+       "damage": 1.2423915299754182,
+       "damage_a_cast": {
+        "counted_casts_alone": 0.938198447391719,
+        "error_cards": 0.14680720627677296,
+        "error_casts": 0.015630481093121873,
+        "mean": 1.7338745984855508
+       },
+       "kills": 0.11050012060185098,
+       "kills_a_cast": {
+        "counted_casts_alone": 0.17563120387924971,
+        "error_cards": 0.021638119836205904,
+        "error_casts": 0.002907959888928585,
+        "mean": 0.1542133438763303
+       },
+       "read": true,
+       "single_casts": 38710
+      },
+      "4": {
+       "cards": [
+        "Bestow Greatness"
+       ],
+       "casts": 35874.72522848086,
+       "damage": 1.8855357225712415,
+       "damage_a_cast": {
+        "counted_casts_alone": 1.5620190784512509,
+        "error_cards": null,
+        "error_casts": 0.030688139958744923,
+        "mean": 2.6314429992677586
+       },
+       "kills": 0.08674379483075118,
+       "kills_a_cast": {
+        "counted_casts_alone": 0.1402310579156566,
+        "error_cards": null,
+        "error_casts": 0.005705378263449482,
+        "mean": 0.1210591498770581
+       },
+       "read": true,
+       "single_casts": 11105
+      },
+      "all": {
+       "damage": 1.3488576984962701,
+       "kills": 0.10759719573495471
+      }
+     }
+    },
+    "kept_from": {
+     "0": "ALL|instant",
+     "1": "R2|evasion",
+     "2": "R2|evasion"
+    },
+    "mean_power": 2.399330739812739,
+    "saved_by_toughness": {
+     "1": {
+      "cards": [
+       "Rush of Adrenaline"
+      ],
+      "casts": 4601.008859722001,
+      "read": true,
+      "saved": 0.11925733524896837,
+      "saved_a_cast": {
+       "counted_casts_alone": 0.15666570732651164,
+       "error_cards": null,
+       "error_casts": 0.014953869132564109,
+       "mean": 0.16643486315087241
+      },
+      "single_casts": 1429
+     },
+     "2": {
+      "cards": [
+       "Acrobatic Leap",
+       "Aerial Boost",
+       "Awaken the Bear",
+       "Bestow Greatness",
+       "Blitzball Shot",
+       "Bull's Strength",
+       "Escape from Orthanc",
+       "Fanatical Strength",
+       "Jump Scare",
+       "Revelation of Power",
+       "Staggering Size"
+      ],
+      "casts": 319164.991140278,
+      "read": true,
+      "saved": 0.23264143002152635,
+      "saved_a_cast": {
+       "counted_casts_alone": 0.3531490907817396,
+       "error_cards": 0.01907081235068135,
+       "error_casts": 0.001742713714184185,
+       "mean": 0.3246730650825182
+      },
+      "single_casts": 119899
+     }
+    }
+   }
   },
   "R2|other": {
    "busy": 18627,
@@ -362,7 +897,103 @@
    "multi": 34506,
    "n_seen": 124942,
    "saved": 0.2774549620530143,
-   "single_casts": 39537
+   "single_casts": 39537,
+   "split": {
+    "by_power": {
+     "1": {
+      "cards": [
+       "High Stride",
+       "Leaping Ambush"
+      ],
+      "casts": 36656.47390518456,
+      "damage": 0.04712736955417942,
+      "damage_a_cast": {
+       "counted_casts_alone": -0.010102187811721737,
+       "error_cards": 0.0008298625128471689,
+       "error_casts": 0.01815559609278997,
+       "mean": 0.0633540397331456
+      },
+      "kills": 0.1322888589610406,
+      "kills_a_cast": {
+       "counted_casts_alone": 0.20288689982725663,
+       "error_cards": 0.010595099498610691,
+       "error_casts": 0.004656092333968722,
+       "mean": 0.17783792531079215
+      },
+      "read": true,
+      "single_casts": 17454
+     },
+     "2": {
+      "cards": [
+       "Aim High",
+       "Arachnoid Adaptation",
+       "Give In to Violence",
+       "Grotesque Mutation",
+       "Pillar Launch"
+      ],
+      "casts": 56284.52609481543,
+      "damage": 0.2282392877804358,
+      "damage_a_cast": {
+       "counted_casts_alone": 0.09450828852033824,
+       "error_cards": 0.10952944333139067,
+       "error_casts": 0.01688256730150993,
+       "mean": 0.3068255462482996
+      },
+      "kills": 0.13424849697764438,
+      "kills_a_cast": {
+       "counted_casts_alone": 0.2348883457060507,
+       "error_cards": 0.02649283506334193,
+       "error_casts": 0.004139826674044791,
+       "mean": 0.18047229650402777
+      },
+      "read": true,
+      "single_casts": 22083
+     }
+    },
+    "kept_from": {
+     "0": "ALL|instant",
+     "1": "R2|other",
+     "2": "R2|other"
+    },
+    "mean_power": 1.5953157801552975,
+    "saved_by_toughness": {
+     "1": {
+      "cards": [
+       "Grotesque Mutation"
+      ],
+      "casts": 6321.79141314585,
+      "read": true,
+      "saved": 0.07036642689696782,
+      "saved_a_cast": {
+       "counted_casts_alone": 0.10579660713242826,
+       "error_cards": null,
+       "error_casts": 0.016212492287396137,
+       "mean": 0.09459465800196849
+      },
+      "single_casts": 1454
+     },
+     "2": {
+      "cards": [
+       "Aim High",
+       "Arachnoid Adaptation",
+       "Give In to Violence",
+       "High Stride",
+       "Leaping Ambush",
+       "Pillar Launch"
+      ],
+      "casts": 86619.20858685415,
+      "read": true,
+      "saved": 0.29256905215691686,
+      "saved_a_cast": {
+       "counted_casts_alone": 0.4163513703091497,
+       "error_cards": 0.030575052288782927,
+       "error_casts": 0.0037012086088369675,
+       "mean": 0.39330502700196374
+      },
+      "single_casts": 38083
+     }
+    }
+   }
   },
   "R2|strike": {
    "busy": 12883,
@@ -375,7 +1006,169 @@
    "multi": 21757,
    "n_seen": 71399,
    "saved": 0.27340474372156753,
-   "single_casts": 13418
+   "single_casts": 13418,
+   "split": {
+    "by_keyword": {
+     "doublestrike": {
+      "1": {
+       "cards": [
+        "Uncaged Fury"
+       ],
+       "casts": 7278.817915050155,
+       "damage": 1.4924600578818183,
+       "damage_a_cast": {
+        "counted_casts_alone": 1.797139897796687,
+        "error_cards": null,
+        "error_casts": 0.09598634160816433,
+        "mean": 2.1972525243356076
+       },
+       "kills": 0.08856446491898189,
+       "kills_a_cast": {
+        "counted_casts_alone": 0.15550519919005604,
+        "error_cards": null,
+        "error_casts": 0.013036896739058485,
+        "mean": 0.13038774008186874
+       },
+       "read": true,
+       "single_casts": 1469
+      },
+      "all": {
+       "damage": 1.4924600578818183,
+       "kills": 0.08856446491898189
+      }
+     },
+     "firststrike": {
+      "1": {
+       "cards": [
+        "Quick Draw"
+       ],
+       "casts": 5181.278419320701,
+       "damage": 0.13340827020417004,
+       "damage_a_cast": {
+        "counted_casts_alone": 0.1595304963239047,
+        "error_cards": null,
+        "error_casts": 0.09008061373216118,
+        "mean": 0.19640837751422846
+       },
+       "kills": 0.10831315582189412,
+       "kills_a_cast": {
+        "counted_casts_alone": 0.17095837604297848,
+        "error_cards": null,
+        "error_casts": 0.013398501435331313,
+        "mean": 0.1594624618538759
+       },
+       "read": true,
+       "single_casts": 1751
+      },
+      "2": {
+       "cards": [
+        "Interjection"
+       ],
+       "casts": 7109.111578453985,
+       "damage": 0.0772273789152633,
+       "damage_a_cast": {
+        "counted_casts_alone": 0.13051750793287412,
+        "error_cards": null,
+        "error_casts": 0.04551568773356625,
+        "mean": 0.11369688077965408
+       },
+       "kills": 0.0882685805203482,
+       "kills_a_cast": {
+        "counted_casts_alone": 0.14835456884579792,
+        "error_cards": null,
+        "error_casts": 0.010652568184704078,
+        "mean": 0.1299521285970749
+       },
+       "read": true,
+       "single_casts": 2329
+      },
+      "3": {
+       "cards": [
+        "Rig for War",
+        "Smaug's Fury",
+        "Sure Strike"
+       ],
+       "casts": 28927.792087175163,
+       "damage": 0.31362479858659653,
+       "damage_a_cast": {
+        "counted_casts_alone": 0.30535154077251425,
+        "error_cards": 0.043023405960522204,
+        "error_casts": 0.025545514140360364,
+        "mean": 0.46172952954377394
+       },
+       "kills": 0.08569725970918021,
+       "kills_a_cast": {
+        "counted_casts_alone": 0.15783095969432182,
+        "error_cards": 0.008313826713185802,
+        "error_casts": 0.005777900167444905,
+        "mean": 0.126166539084392
+       },
+       "read": true,
+       "single_casts": 7869
+      },
+      "all": {
+       "damage": 0.2501982351048106,
+       "kills": 0.08898365066969903
+      }
+     }
+    },
+    "kept_from": {
+     "0": "R2|strike",
+     "1": "R2|strike",
+     "2": "R2|strike"
+    },
+    "mean_power": 2.3464748844835297,
+    "saved_by_toughness": {
+     "0": {
+      "cards": [
+       "Rig for War",
+       "Smaug's Fury",
+       "Sure Strike"
+      ],
+      "casts": 28927.792087175163,
+      "read": true,
+      "saved": 0.30789174522623425,
+      "saved_a_cast": {
+       "counted_casts_alone": 0.4909591326602584,
+       "error_cards": 0.040977560799777546,
+       "error_casts": 0.006244992203728956,
+       "mean": 0.4532891254594697
+      },
+      "single_casts": 7869
+     },
+     "1": {
+      "cards": [
+       "Quick Draw",
+       "Uncaged Fury"
+      ],
+      "casts": 12460.096334370855,
+      "read": true,
+      "saved": 0.2230950977572317,
+      "saved_a_cast": {
+       "counted_casts_alone": 0.38902895455629044,
+       "error_cards": 0.10475403381536486,
+       "error_casts": 0.009679216995060745,
+       "mean": 0.32844849959314154
+      },
+      "single_casts": 3220
+     },
+     "2": {
+      "cards": [
+       "Interjection"
+      ],
+      "casts": 7109.111578453985,
+      "read": true,
+      "saved": 0.22125057932540088,
+      "saved_a_cast": {
+       "counted_casts_alone": 0.3426246599570585,
+       "error_cards": null,
+       "error_casts": 0.011981892839000943,
+       "mean": 0.3257329342692187
+      },
+      "single_casts": 2329
+     }
+    }
+   }
   },
   "R3": {
    "busy": 24379,

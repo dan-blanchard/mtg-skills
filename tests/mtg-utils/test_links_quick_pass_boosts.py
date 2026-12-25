@@ -68,11 +68,12 @@ EVENTS = {
     ),
     # Q2.7, a pump-all x max(1, your creatures x attack rate): excludes no floor on
     # limited and Brawl (x 0.882, x 0.806) and the floor on Commander (1.147 -> 1)
-    # (Phalanx Tactics, "each other creature you control", in Charge's place)
+    # (Phalanx Tactics, "each other creature you control", in Charge's place: +1/+1
+    # keeps .1259)
     ("Phalanx Tactics", tr.GROUP_ROW): (
-        (0.093017, 0.201409, 0.662425),
-        (0.072915, 0.157882, 0.519267),
-        (0.095299, 0.206351, 0.678679),
+        (0.093017, 0.125920, 0.662425),
+        (0.072915, 0.098707, 0.519267),
+        (0.095299, 0.129010, 0.678679),
     ),
     # PA.1, every creature of yours +1/+1: the count of a pump of all (G751), on no
     # board times what it reaches: excludes Commander's 1.147
@@ -82,18 +83,18 @@ EVENTS = {
         (0.1930, 0.0402, 1.5565),
     ),
     # Q2.6, two pump-all modes of two, each its own unit at 1/2, added: excludes one
-    # mode counted once an ability, x 0.5. +2/+0 now by the count of a pump of all
-    # (.2073, -.1273, 1.6718), +0/+2 as before (.0930, .2014, .6624)
+    # mode counted once an ability, x 0.5. +2/+0 by the count of a pump of all
+    # (.2073, -.1273, 1.6718), +0/+2 keeps .2235 and deals nothing
     ("Fortify", tr.MODAL_ROW): (
-        (0.1502, 0.0371, 1.1671),
-        (0.1171, 0.0289, 0.9103),
-        (0.1403, 0.0463, 1.0863),
+        (0.1037, 0.0481, 0.8359),
+        (0.0808, 0.0375, 0.6517),
+        (0.0893, 0.0555, 0.7199),
     ),
-    # Q2.8, the pump alone beside a Role token (R1)
+    # Q2.8, the pump alone beside a Role token (R1): +2/+0 keeps nobody
     ("Monstrous Rage", tr.BESIDE_ROW): (
-        (0.093017, 0.201409, 0.662425),
-        (0.077247, 0.167262, 0.550117),
-        (0.086600, 0.187515, 0.616728),
+        (0.093017, -0.076833, 0.662425),
+        (0.077247, -0.063807, 0.550117),
+        (0.086600, -0.071533, 0.616728),
     ),
 }
 

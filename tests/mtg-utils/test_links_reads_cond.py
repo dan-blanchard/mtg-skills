@@ -69,8 +69,8 @@ def test_during_your_turn_takes_the_events_own_turn_whole(name, low, high):
         # attacker, never the .48 .63 of one creature's own attacks: .711 x .59
         ("Noble Hierarch", "boosts", 0.38, 0.46),
         # half a cast's turns: the trample a spell gives on your turn, .52 of its casts,
-        # .352 and .52 x .494
-        ("Stolen Vitality", "boosts", 0.55, 0.67),
+        # .352 and .52 x .890 (+3 power and trample)
+        ("Stolen Vitality", "boosts", 0.76, 0.88),
         # life lost on either turn before an upkeep, .52 falling to .33: .42 of 2.23
         ("First Response", "tokens", 0.85, 1.04),
         # more lands than you on .43 of your turns, .5 of a card each, 2.2 turns out
