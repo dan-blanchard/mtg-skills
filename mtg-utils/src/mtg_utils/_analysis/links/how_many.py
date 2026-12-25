@@ -1112,7 +1112,7 @@ def _beside_its_own(
     others = key.startswith(having.OTHERS)
     kind = key.removeprefix(having.OTHERS if others else having.YOURS)
     itself = itself and not others and (out or kind in having.PERMANENTS)
-    if kind.removeprefix(having.CREATURE + having.AND) == _TOKEN:
+    if set(kind.split(having.AND)) == {having.CREATURE, _TOKEN}:
         return _tokens_of_yours(board, turn, out=out)
     if arms := counted_arms(kind, board):
         each = [having.levels(a, board, turn, out=out, itself=False) for a in arms]

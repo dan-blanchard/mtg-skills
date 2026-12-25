@@ -604,7 +604,15 @@ def _tapped_by_its_own(link: ManaLink, card: dict) -> ManaLink:
                 continue
             kind = tuple(t for t in _narrowing(to) if t != having.CREATURE)
             if kind and token_counts.makes_of(card, kind, chosen=False):
-                key = _HANDED + having.YOURS + having.AND.join(kind)
+                # "creature tokens" keeps its creature, which the average deck's
+                # count of tokens asks (``how_many._tokens_of_yours``)
+                creatures = having.CREATURE in filter_core_types(to)
+                asked = (
+                    (having.CREATURE, *kind)
+                    if creatures and kind == ("Token",)
+                    else kind
+                )
+                key = _HANDED + having.YOURS + having.AND.join(asked)
                 sick = not token_counts.makes_things(card, kind)
                 return replace(link, unpriced=(), amount=None, counts=key, sick=sick)
     return link

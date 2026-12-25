@@ -432,3 +432,11 @@ def test_one_or_more_goes_off_once_an_attack_with_any_of_the_kind_in_it():
     # attack (each attacker counted on its own: .275)
     drawn = cards_gained(test_card("Bitter Work"), LIMITED)
     assert 0.23 < drawn < 0.26
+
+
+# invariant: the reading of the base, held against the creature tokens' share
+def test_tokens_you_control_that_are_no_creature_tokens_take_no_creatures_share():
+    # "each token you control", Treasures and Food among them: not the share of your
+    # creatures that are tokens (.365 by it)
+    gained = life_moved(test_card("For the Common Good"), LIMITED).yours
+    assert 0.6 < gained < 0.8
