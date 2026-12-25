@@ -57,6 +57,21 @@ any other session every hook ends at once. Nobody but the owner switches one off
    in it, or moves `main` from elsewhere: the merge alone does that; skipping git's commit check; `deck-tune` and `build-signals-index` without a cache of their own. The app ASKS THE
    OWNER before a write to Claude Code's settings, the guards' memory, or their code in the main checkout. Each of
    these has cost a day's work here, or could.
+   Two of the refusals are a QUESTION TO THE OWNER instead, and only where the WHOLE typed command is one of two plain
+   forms, from the main session in his own terminal window (`CLAUDE_CODE_ENTRYPOINT` is `cli`) in a mode that shows him
+   a prompt (`default`, `acceptEdits`, `plan`, `auto`; never `bypassPermissions`), with no `PermissionRequest` hook, which
+   would answer for him, in a settings file or an enabled plugin.
+   - A delete: the word `rm`, options of `r R f d v` alone, then one to twenty paths, each written in full (`/…` or
+     `~/…`) from letters, digits and `. _ - + / @ :` only. No `cd`, second command, pattern, variable, quote, `sudo` or
+     `env`. Each path is there, is no link, lies below `~/mtg/`, `~/mtg-skills-work/` or `~/.cache/mtg-skills/` (with
+     links and `..` followed), is none of those, neither is, holds nor lies in the guards' folder, holds no temporary
+     folder of the sessions, and has no `.git` or bare repository in it or above it up to that place. Files count as
+     folders do. One path that fails: the whole step is judged as if there were no question. The question names every
+     path with its number of files, size and age.
+   - A clean: `uv cache clean`, `--force` allowed, then package names (small letters, digits, dashes), nothing else.
+
+   Every other step is judged as it was. What the check cannot see: a mod, a flag such as `--permission-prompt-tool`, or
+   a program that starts `claude` from a window of the owner's and so hands on the same `CLAUDE_CODE_ENTRYPOINT`.
 
 ## A refusal, and a false alarm
 A refusal says what is missing and the command that mends it. It has a number. If it is wrong, launch a
