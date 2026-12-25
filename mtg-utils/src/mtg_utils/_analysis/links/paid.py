@@ -147,7 +147,8 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     # a one-turn boost whose uses are those it is paid for already
     priced = False
     needless: list[str] = []  # a save that nothing is seen to ask for
-    saves: list[str] = []  # the saves of its own card, by the answers they met
+    # the saves of its own card, by the answers they met
+    saves: list[tuple[bool, Any, str, float | None, float | None]] = []
     # an ability an Aura or Equipment hands out buys what IT does, not the boost its
     # line gives beside it (Lunarch Mantle's +2/+2)
     handed = _is_handed(link) and any(
@@ -177,7 +178,9 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                     continue
                 used = fa.times_used(fam, card, got, side, board)
                 if fam.name == "protection" and got.protects == "self" and used:
-                    saves.append(fam.label or fam.name)
+                    option = getattr(got, "option", None)
+                    waits = bool(getattr(got, "conditional", False))
+                    saves.append((waits, option, fam.label or fam.name, used, None))
                     continue
                 if used is not None and _only_its_rider(link, got):
                     # as often as the tap finds a creature, "if you do" once
@@ -224,6 +227,17 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
         # what the line gives without the payment is not bought ("create two tokens.
         # You may sacrifice a creature. If you do, draw a card")
         does = [one for one in does if one[0]]
+    if needless and not does:
+        return Bought(0.0, tuple(needless))
+    rate = fa.times_used(row, card, link, "yours", board) if row.name == "leave" else 0
+    if saves and all(waits for waits, *_rest in does):
+        # nothing else, or a rider some uses bring ("if the sacrificed creature was a
+        # Human"): no number counts every use
+        own_uses = _its_own_uses(card, unit, board) or rate
+        said = tuple(dict.fromkeys(word for _waits, _option, word, *_rest in saves))
+        return Bought(own_uses or None, said, saves=True)
+    # beside another effect a save is one more thing a use may be for ("Choose one -")
+    does += saves
     most: dict[Any, float] = {}
     kills: dict[Any, float] = {}  # what each option kills
     more: set[Any] = set()  # the options that buy something else too
@@ -238,14 +252,6 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
             # what only kills: nobody pays for a use that finds nothing to kill (a
             # spell's price is paid with every cast)
             most[option] = min(most[option], kills[option] / chance)
-    if needless and not does:
-        return Bought(0.0, tuple(needless))
-    rate = fa.times_used(row, card, link, "yours", board) if row.name == "leave" else 0
-    if saves and all(waits for waits, *_rest in does):
-        # nothing else, or a rider some uses bring ("if the sacrificed creature was a
-        # Human"): no number counts every use
-        own_uses = _its_own_uses(card, unit, board) or rate
-        return Bought(own_uses or None, tuple(saves), saves=True)
     known = does and all(used is not None for *_kind, used, _kills in does)
     return Bought(
         _any_of(list(most.values()), rate or 0.0) if known else None,

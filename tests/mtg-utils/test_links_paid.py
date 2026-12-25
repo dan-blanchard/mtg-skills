@@ -188,6 +188,15 @@ def test_a_discard_that_protects_its_own_card_is_paid_at_every_use(name, uses):
     assert got == pytest.approx(0.95 * uses, rel=0.01)
 
 
+def test_a_save_beside_another_option_is_one_more_thing_a_use_is_for():
+    # "Choose one - Tap target permanent [...]; or Koma gains indestructible": .451 uses
+    # tap something and .072 meet an answer, of the .62 its line says
+    got = _figures("Koma, Cosmos Serpent", LIMITED, CREATURES)[paid.PAID]
+    assert got.value == pytest.approx(0.470, abs=0.002)
+    assert got.value > 0.4506
+    assert paid.SAVES_RATE not in vr_words(got)
+
+
 def test_a_save_of_the_others_is_no_save_of_its_own_card():
     # Selfless Spirit is sacrificed for your other creatures: one use, as it is counted
     got = _figures("Selfless Spirit", LIMITED, CREATURES)[paid.PAID]
