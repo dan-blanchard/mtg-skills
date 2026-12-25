@@ -96,6 +96,12 @@ _PARTY_TYPES = ("Cleric", "Rogue", "Warrior", "Wizard")
 #: Deeds of yours this turn no file counts and a turn may well hold none of ("for each
 #: dilemma you've faced this turn"): NONE, with its word (digest G743 (12)).
 DEEDS = NEW + "deeds"
+#: The creatures the card itself devoured as it entered (CR 702.82b): ONE, a floor, as
+#: the counters it got for them are read; only those of a kind, of which there may well
+#: be none: NONE, with its word.
+DEVOURED = NEW + "devoured"
+DEVOURED_KIND = NEW + "devoured_kind"
+UNREAD_KIND = "unsized: how many of a kind it devoured, which no file holds"
 #: The word of an amount read at :data:`DEEDS`.
 NOBODY_COUNTS = "unsized: a count of what you did this turn, which no file holds"
 #: The opponents' creatures that died this turn: either side's less yours (stated: by
@@ -217,6 +223,8 @@ def key_of(qty: object) -> str:
         return DRAWN if whose == "Controller" else ""
     if tag == "EventContextAmount":
         return SOME
+    if tag == "DevouredCount":
+        return DEVOURED_KIND if tag_of(getattr(q, "filter", None)) else DEVOURED
     if tag == "Power":
         return "" if whose in ("Source", None) else POWER
     if tag == "ZoneChangeCountThisTurn":
@@ -809,11 +817,11 @@ def levels(key: str, board: Board, turn: int, *, out: bool, itself: bool) -> Spr
         return _merged((max(0, n + int(more)), share) for n, share in inner)
     if key in (PARTY, IN_COMMON) or key.startswith(ANYONES):
         return ((1, 1.0),) if itself else ()  # no file holds these: itself, a floor
-    if key == DEEDS:
+    if key in (DEEDS, DEVOURED_KIND):
         return ((0, 1.0),)
     if not answered(key, board):
         return ()
-    if key == SOME:
+    if key in (SOME, DEVOURED):
         return ((1, 1.0),)
     if key == POWER:
         return _around(board.mean_power())

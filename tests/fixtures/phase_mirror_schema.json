@@ -16364,7 +16364,7 @@
     {
       "ckey": "filter",
       "tag": "Typed",
-      "count": 7795,
+      "count": 7796,
       "fields": {
         "controller": {
           "kinds": [
@@ -16372,19 +16372,19 @@
             "str",
             "variant1"
           ],
-          "seen": 7795
+          "seen": 7796
         },
         "properties": {
           "kinds": [
             "list"
           ],
-          "seen": 7795
+          "seen": 7796
         },
         "type_filters": {
           "kinds": [
             "list"
           ],
-          "seen": 7795
+          "seen": 7796
         }
       }
     },
@@ -22267,6 +22267,19 @@
             "tagged"
           ],
           "seen": 56
+        }
+      }
+    },
+    {
+      "ckey": "qty",
+      "tag": "DevouredCount",
+      "count": 2,
+      "fields": {
+        "filter": {
+          "kinds": [
+            "tagged"
+          ],
+          "seen": 1
         }
       }
     },

@@ -2144,10 +2144,13 @@ def _counted_loss(link: DrawLink) -> float | None:
     """Row R2.1: what a counted discard asks: a share of the hand (``half``: "discards
     half the cards in their hand"; ``whole``: "discards their hand") or, for the colours
     of mana spent, the row's stated two, under 0 so that it is told from a share.
-    ``None`` for any other count."""
+    So are the creatures the card devoured, ONE for each time they count (a floor:
+    ``how_many.DEVOURED``). ``None`` for any other count."""
     if link.up_to or link.declinable:
         # "discard any number of cards": your choice, no count
         return None
+    if link.amount_at is not None and link.amount_at[0] == how_many.DEVOURED:
+        return -float(link.amount_at[1])
     row = qp.row(COUNTED_LOSS_ROW)
     read = {HALF: row["half"], WHOLE: row["whole"], SPENT: -float(row["colours"])}
     return read.get(link.counts) if link.amount_kind == "counted" else None

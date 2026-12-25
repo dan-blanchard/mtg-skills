@@ -642,7 +642,8 @@ def _of_a_size(link: DeathLink) -> bool:
     """Whether damage has a size the number can read: a fixed one, a bite's power, a
     count; not an X its player pays, nor "that much" of what nobody counts (read as ONE
     elsewhere, which would remove no planeswalker: a 0 nobody measured)."""
-    counted = link.amount_at is not None and link.amount_at[0] != how_many.SOME
+    unknown = (how_many.SOME, how_many.DEVOURED_KIND)
+    counted = link.amount_at is not None and link.amount_at[0] not in unknown
     return link.amount is not None or link.bite or counted
 
 

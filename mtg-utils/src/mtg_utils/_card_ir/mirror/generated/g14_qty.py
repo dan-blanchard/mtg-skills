@@ -239,6 +239,12 @@ class T_qty__Devotion(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_qty__DevouredCount(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "DevouredCount"
+    filter: U_filter = MISSING
+
+
+@dataclass(frozen=True)
 class T_qty__DistinctCardTypes(TypedMirrorNode):
     _tag: ClassVar[str | None] = "DistinctCardTypes"
     source: U_source
@@ -789,6 +795,7 @@ type U_qty = (
     | T_qty__DamageDealtThisTurn
     | T_qty__DescendedThisTurn
     | T_qty__Devotion
+    | T_qty__DevouredCount
     | T_qty__DistinctCardTypes
     | T_qty__DistinctColorsAmong
     | T_qty__DistinctCounterKindsAmong

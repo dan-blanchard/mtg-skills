@@ -411,7 +411,6 @@ _REMOVAL_LEDGER_PINS = frozenset(
         "Porcuparrot",
         "Rumbling Aftershocks",
         "Sentinel Tower",
-        "Voracious Dragon",
         "Shackles of Treachery",
         "Callidus Assassin",
         "Evil Twin",
@@ -423,7 +422,7 @@ _REMOVAL_LEDGER_PINS = frozenset(
 )
 
 
-# invariant: two cards left the ledger's pins, the others stand
+# invariant: three cards left the ledger's pins, the others stand
 @pytest.mark.parametrize(
     ("name", "subjects"),
     [

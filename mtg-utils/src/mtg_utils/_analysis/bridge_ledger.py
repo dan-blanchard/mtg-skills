@@ -5448,7 +5448,6 @@ BRIDGES.update(
 # match too), so either way a bump that types the clause retires the row. A type
 # the card grants pages the tribe's main page only (scope ``any``): a grant is
 # the enabler, not a payoff.
-_GOBLINS_DEVOURED_RX = re.compile(r"\bnumber of Goblins it devoured\b", re.IGNORECASE)
 _ELF_CARD_TO_HAND_RX = re.compile(
     r"\bup to one Elf card from among them into your hand\b", re.IGNORECASE
 )
@@ -5484,10 +5483,6 @@ def _names_yours(tree: ConceptTree, subtype: str) -> bool:
 
 def _names_any(tree: ConceptTree, subtype: str) -> bool:
     return subtype in subtype_refs(tree).any_side
-
-
-def _goblins_devoured_parked(tree: ConceptTree) -> bool:
-    return _parked_says(tree, _GOBLINS_DEVOURED_RX)
 
 
 def _no_elf_reference(tree: ConceptTree) -> bool:
@@ -5561,17 +5556,6 @@ BRIDGES.update(
     {
         b.bridge_id: b
         for b in (
-            # A Goblin sacrifice outlet (CR 702.82a devour) whose payoff counts
-            # the Goblins it devoured.
-            _reference_row(
-                "goblins_devoured_parked",
-                "Goblin",
-                "upstream_parse_failure",
-                "Voracious Dragon's 'twice the number of Goblins it devoured'",
-                ("Voracious Dragon",),
-                _goblins_devoured_parked,
-                _oracle_match(_GOBLINS_DEVOURED_RX),
-            ),
             _reference_row(
                 "elf_card_to_hand_dropped",
                 "Elf",
@@ -7275,7 +7259,6 @@ _COUNTED_PARKED_DAMAGE_RX = re.compile(
     r"|deal damage to any target equal to the number of times that spell was kicked"
     r"|deal damage to any target equal to 1 plus the number of instant and sorcery "
     r"spells cast before that spell"
-    r"|deal damage to any target equal to twice the number of goblins it devoured"
     r"|where X is the number of card types the discarded card has"
     r"|where X is the number of different color pairs among permanents you control "
     r"that are exactly two colors"
@@ -7627,12 +7610,12 @@ BRIDGES.update(
                     ),
                     pins=(
                         "Ian the Reckless",
-                        # Morgue Burst and Zenith Flare are read by our own parser.
+                        # Our own parser reads Morgue Burst, Voracious Dragon and Zenith
+                        # Flare.
                         "Mount Velus Manticore",
                         "Porcuparrot",
                         "Rumbling Aftershocks",
                         "Sentinel Tower",
-                        "Voracious Dragon",
                     ),
                     gap=_counted_parked_damage_unlinked,
                     match=_counted_parked_damage,

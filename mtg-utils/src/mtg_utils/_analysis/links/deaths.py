@@ -50,7 +50,7 @@ from mtg_utils._analysis.links import (
     terms,
 )
 from mtg_utils._analysis.links.choices import Option, option_of
-from mtg_utils._analysis.links.how_many import BASIC_TYPES
+from mtg_utils._analysis.links.how_many import BASIC_TYPES, DEVOURED_KIND
 from mtg_utils._analysis.links.how_often import ENTERS_OR_ATTACKS
 from mtg_utils._analysis.links.outcomes import Branch, GroupKey, other_arm
 
@@ -9410,6 +9410,12 @@ def lowers_itself_by_choice(link: DeathLink) -> bool:
         and link.role == "effect"
         and link.delivery == "activated"
     )
+
+
+def sized_by_a_kind_devoured(link: DeathLink) -> bool:
+    """Whether its damage counts the creatures of one kind the card devoured ("twice the
+    number of Goblins it devoured"): often none, and no count of any other size."""
+    return link.amount_at is not None and link.amount_at[0] == DEVOURED_KIND
 
 
 def card_leave_links(

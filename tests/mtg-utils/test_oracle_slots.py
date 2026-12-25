@@ -6,20 +6,28 @@ import copy
 import json
 import re
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from test_oracle_echo import _said
 from test_oracle_shapes import phase_alone, without
 from test_our_rules_are_listed import snapshot_records
 
 from mtg_utils import _card_ir
+from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links import how_many
+from mtg_utils._analysis.links.impact import LIMITED
 from mtg_utils._card_ir.mirror.build import our_nodes, slots_in
 from mtg_utils._card_ir.mirror.infer import infer_schema
 from mtg_utils._card_ir.mirror.loader import MirrorDriftError, fits, strict_load_card
 from mtg_utils._card_ir.mirror.schema import MirrorSchema
+from mtg_utils._card_ir.open_lines import reading
+from mtg_utils._card_ir.oracle import assembly
 from mtg_utils._card_ir.oracle.slots import SLOTS, Look, Node, Slot
+from mtg_utils._card_ir.oracle.walk import Place, links, places
 from mtg_utils._card_ir.trees import _committed_schema, corrected_record, drifted_faces
-from mtg_utils.testkit import test_phase_records
+from mtg_utils.testkit import test_card, test_phase_records, test_signals
 
 REPO = Path(__file__).parents[2]
 PAGE = REPO / "docs/plans/phase-upstream-issues/our-own-slots.md"
@@ -29,7 +37,10 @@ LINES = json.loads((REPO / "tests/fixtures/slot_lines.json").read_text())
 
 #: Cards of a slot whose line no rule reads yet, each with the piece that is missing.
 #: A line that is read leaves this list; nothing else does.
-STILL_OPEN: dict[str, str] = {}
+STILL_OPEN: dict[str, str] = {
+    "Hellkite Hatchling": "a static with a condition, 'if it devoured a creature'",
+    "Thromok the Insatiable": "the X of the keyword itself, 'devoured this way'",
+}
 
 ZOMBIES = {
     "type": "Typed",
@@ -319,3 +330,221 @@ def test_our_nodes_are_the_shapes_and_the_slots():
     held = our_nodes()
     assert all((n.at, n.node) in held for s in SLOTS for n in s.nodes)
     assert all(isinstance(n, Node) for s in SLOTS for n in s.nodes)
+
+
+# ── what proves a slot that few cards print ─────────────────────────────────────
+
+
+@pytest.mark.retirement_canary
+@pytest.mark.parametrize(
+    "card",
+    [
+        "Skullmulcher",
+        "Marrow Chomper",
+        "Tar Fiend",
+        "Voracious Dragon",
+        "Hellkite Hatchling",
+        "Thromok the Insatiable",
+    ],
+)
+def test_phase_reads_the_line_as_before_canary(card):
+    """RETIRE-READY when it fails: where phase says the fact now, its form is written and
+    the slot goes; else the line's sum in ``slot_lines.json`` is written anew."""
+    sums = {reading(node) for node in _nodes(_record(card))}
+    [line] = [x for x in LINES if x["card"] == card]
+    assert line["reading"] in sums, f"{line['slot']}: RETIRE-READY — {card}"
+
+
+# invariant: the canary above names every card of the file beside the tests
+def test_the_canary_stands_for_every_line():
+    [marked] = [
+        mark
+        for mark in test_phase_reads_the_line_as_before_canary.pytestmark
+        if mark.name == "parametrize"
+    ]
+    assert marked.args[1] == [line["card"] for line in LINES]
+
+
+def _nodes(value: object) -> Iterator[dict]:
+    if isinstance(value, dict):
+        yield value
+        value = [*value.values()]
+    if isinstance(value, list):
+        for held in value:
+            yield from _nodes(held)
+
+
+def _place(card: str, starts: str) -> Place:
+    """The ability of ``card`` that starts so, with the record phase has for it."""
+    found = [p for rec in test_phase_records(card) for p in places(rec)]
+    return next(p for p in found if p.words.startswith(starts) and not p.behind)
+
+
+def _written(place: Place, words: str) -> dict | None:
+    """What our grammar writes for ``words`` in that place, ``None`` where it reads
+    none."""
+    spoken = replace(place, words=words)
+    ctx = assembly._context(spoken, list(links(spoken.head)), 0)
+    reads = assembly._reads(spoken, ctx, (0, len(words)))
+    made = assembly.chained(reads) if reads else None
+    return None if made is None else _said(made)
+
+
+def _put(node: object, old: dict, new: dict) -> object:
+    """``node`` with each part that is ``old`` changed into ``new``."""
+    if node == old:
+        return new
+    if isinstance(node, dict):
+        return {k: _put(v, old, new) for k, v in node.items()}
+    return [_put(v, old, new) for v in node] if isinstance(node, list) else node
+
+
+def _of(kind: str, whose: str | None = None) -> dict:
+    said = {"type": "Typed", "type_filters": [kind]}
+    return {**said, "controller": whose} if whose else said
+
+
+CREATURES = {"type": "ObjectCount", "filter": _of("Creature", "You")}
+VAMPIRES = {"type": "ObjectCount", "filter": _of({"Subtype": "Vampire"}, "You")}
+DEVOURED_ALL = {"type": "DevouredCount"}
+DEVOURED_VAMPIRES = {**DEVOURED_ALL, "filter": _of({"Subtype": "Vampire"})}
+
+
+@pytest.mark.parametrize(
+    ("card", "starts", "phrase", "nearest"),
+    [
+        ("Skullmulcher", "When ~ enters", "it devoured", "you control"),
+        ("Marrow Chomper", "When ~ enters", "it devoured", "you control"),
+        ("Tar Fiend", "When ~ enters", "it devoured", "you control"),
+        ("Voracious Dragon", "When ~ enters", "it devoured", "you control"),
+    ],
+)
+def test_the_rest_of_the_line_is_read(card, starts, phrase, nearest):
+    """With the words of the nearest form in the phrase's stead the line is read whole."""
+    place = _place(card, starts)
+    assert phrase in place.words
+    said = _written(place, place.words.replace(phrase, nearest))
+    assert said is not None
+    assert "ObjectCount" in json.dumps(said)
+
+
+@pytest.mark.parametrize(
+    ("card", "starts", "was", "now", "phases", "ours"),
+    [
+        (
+            "Craterhoof Behemoth",
+            "When ~ enters",
+            "is the number of creatures you control",
+            "is the number of creatures ~ devoured",
+            CREATURES,
+            DEVOURED_ALL,
+        ),
+        (
+            "Gruesome Scourger",
+            "When ~ enters",
+            "creatures you control",
+            "creatures it devoured",
+            CREATURES,
+            DEVOURED_ALL,
+        ),
+        (
+            "Tishana, Voice of Thunder",
+            "When ~ enters",
+            "creature you control",
+            "creature it devoured",
+            CREATURES,
+            DEVOURED_ALL,
+        ),
+        (
+            "Bishop of the Bloodstained",
+            "When ~ enters",
+            "Vampire you control",
+            "Vampire it devoured",
+            VAMPIRES,
+            DEVOURED_VAMPIRES,
+        ),
+    ],
+)
+def test_the_phrase_in_a_line_phase_reads_changes_its_one_part(
+    card, starts, was, now, phases, ours
+):
+    place = _place(card, starts)
+    read = _said(place.head)
+    assert _written(place, place.words) == read
+    changed = _put(read, phases, ours)
+    assert changed != read
+    assert _written(place, place.words.replace(was, now)) == changed
+
+
+@pytest.mark.parametrize(
+    ("words", "read"),
+    [
+        ("When ~ enters, draw a card for each creature it devoured.", True),
+        ("When ~ enters, draw a card for each creature that devoured it.", False),
+        ("When ~ enters, draw a card for each creature card it devoured.", False),
+        ("When ~ enters, draw a card for each creature it devoured this turn.", False),
+        ("When ~ enters, draw a card for each creature you devoured.", False),
+        ("When ~ enters, draw a card for each creature it sacrificed.", False),
+    ],
+)
+def test_other_words_beside_the_phrase_are_not_read(words, read):
+    assert (
+        _written(_place("Skullmulcher", "When ~ enters"), words) is not None
+    ) == read
+
+
+@pytest.mark.parametrize(
+    ("card", "nearest"),
+    [
+        # "the number of creatures that convoked this creature"
+        ("Knight-Errant of Eos", "ConvokedCreatureCount"),
+        # "for each creature you control"
+        ("Tishana, Voice of Thunder", "ObjectCount"),
+    ],
+)
+def test_the_nearest_forms_own_line_still_gives_that_form(card, nearest):
+    rec = corrected_record(_record(card))
+    assert {nearest} <= {n.get("type") for n in _nodes(rec)}
+    assert slots_in(rec, SLOTS) == []
+
+
+def _figures(name: str, family: str) -> list[fm.Figure]:
+    fam = next(f for f in fm.FAMILIES if f.name == family)
+    return [*fm.read_by_face(fam, test_card(name), LIMITED, None)]
+
+
+@pytest.mark.parametrize(
+    ("card", "family", "part", "low", "high"),
+    [
+        # a five-mana creature enters by .707: one creature devoured, a floor
+        ("Skullmulcher", "draw", "yours", 0.65, 0.80),
+        # the same mana, 2 life each: twice that
+        ("Marrow Chomper", "life", "yours", 1.35, 1.60),
+        # six mana, .59 or so; an opponent's hand holds a card by .97
+        ("Tar Fiend", "draw", "theirs", 0.52, 0.66),
+    ],
+)
+def test_a_creature_devoured_counts_as_one(card, family, part, low, high):
+    [figure] = [f for f in _figures(card, family) if part in f.part and f.value]
+    assert low <= figure.value <= high
+
+
+@pytest.mark.parametrize(
+    ("family", "word"),
+    [
+        ("leave", how_many.UNREAD_KIND),
+        ("life", "unsized: an amount of life the card counts, which no file holds"),
+    ],
+)
+def test_the_goblins_devoured_have_no_size(family, word):
+    """Voracious Dragon may well have devoured none."""
+    figures = _figures("Voracious Dragon", family)
+    assert not [f for f in figures if f.value and "aimed" not in f.part]
+    lines = fm.card_row(test_card("Voracious Dragon"), LIMITED)
+    assert word in json.dumps(lines, default=str)
+
+
+def test_a_dragon_that_counts_goblins_names_them():
+    """The ledger's row for it went with the reading."""
+    keys = {(s.key, s.scope, s.subject) for s in test_signals("Voracious Dragon")}
+    assert ("subtype_ref", "you", "Goblin") in keys

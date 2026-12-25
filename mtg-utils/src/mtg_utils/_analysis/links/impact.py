@@ -72,6 +72,7 @@ from mtg_utils._analysis.links.deaths import (
     lowers_itself_by_choice,
     names_its_own_tokens,
     sacrificer_unread,
+    sized_by_a_kind_devoured,
     waits_on_an_unpaid_cost,
 )
 from mtg_utils._analysis.links.outcomes import (
@@ -6231,6 +6232,7 @@ def counted_links(
         and not waits_on_an_unpaid_cost(card, link)
         and not already_left(link)
         and not lowers_itself_by_choice(link)
+        and not sized_by_a_kind_devoured(link)
         # one way out of a counted offer: ``life_impact.permanents_given``
         and rare_conditions.their_answer(link, "permanent") is None
     ]

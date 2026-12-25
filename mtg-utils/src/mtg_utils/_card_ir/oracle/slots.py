@@ -45,4 +45,24 @@ class Slot:
     nodes: tuple[Node, ...] = ()
 
 
-SLOTS: tuple[Slot, ...] = ()
+SLOTS: tuple[Slot, ...] = (
+    Slot(
+        name="QuantityRef::DevouredCount",
+        looks=(Look(says="DevouredCount"),),
+        nodes=(
+            Node(at="qty", node={"type": "DevouredCount"}),
+            Node(
+                at="qty",
+                node={
+                    "type": "DevouredCount",
+                    "filter": {
+                        "type": "Typed",
+                        "type_filters": [{"Subtype": "Goblin"}],
+                        "controller": None,
+                        "properties": [],
+                    },
+                },
+            ),
+        ),
+    ),
+)

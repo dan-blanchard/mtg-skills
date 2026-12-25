@@ -192,12 +192,29 @@ def those(ctx: ParseContext) -> comb.Parser[dict]:
     return map_opt(say("of those", _SEVERAL), told)
 
 
+def _devoured(ctx: ParseContext) -> comb.Parser[dict]:
+    """ "Creature it devoured", "Goblins it devoured": what this permanent sacrificed to
+    its devour ability as it entered (CR 702.82b), a slot of ours. Without a filter it
+    is every creature; what another object devoured has no form."""
+
+    def count(read: list) -> dict | None:
+        (types, props, card), _it = read
+        kind = Filter(types, None, props)
+        if card:
+            return None
+        whole = kind == Filter(("Creature",))
+        return _ref("DevouredCount", **({} if whole else {"filter": kind.node()}))
+
+    return map_opt(say(NOUN, _itself(ctx), "devoured"), count)
+
+
 def counted(ctx: ParseContext) -> comb.Parser[dict]:
     """What "the number of" or "for each" counts."""
 
     def go(s: str) -> tuple[dict, str] | None:  # built where the words come to it
         zones = comb.alt(_IN_A_ZONE, _OF_A_KEYWORD)
-        what = comb.alt(zones, _colors(ctx), _objects(ctx), those(ctx))
+        there = comb.alt(_colors(ctx), _devoured(ctx), _objects(ctx), those(ctx))
+        what = comb.alt(zones, there)
         return what.run(s)
 
     return comb.Parser(go)
@@ -299,6 +316,7 @@ _HOW_MUCH = {
     "DamageAll": ("amount",),
     "DamageEachPlayer": ("amount",),
     "DealDamage": ("amount",),
+    "Discard": ("count",),
     "Draw": ("count",),
     "GainLife": ("amount",),
     "LoseLife": ("amount",),
