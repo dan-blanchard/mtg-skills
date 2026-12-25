@@ -6331,6 +6331,23 @@
    "decision": "decisions 74, 80, 122 and 125; G765 (4)",
    "example": "Butcher of the Horde",
    "mark": "quick pass W7.given_up: its own arrival attack, for another creature given up"
+  },
+  {
+   "id": "W7.keyword",
+   "word": "ability_boost_impact.SPELL_KEYWORD_ROW",
+   "family": "boost",
+   "formula": "a sorcery's keyword for the turn beside its counter",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the keyword's own measured rent, half a round on the turn the spell is cast"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "'Put a +1/+1 counter on target creature you control. It gains vigilance until end of turn': a sorcery is cast in your main phase (CR 307.1), so the keyword is there for your own combat of that turn alone: one use of the keyword's measured rent on the average creature of yours, half a round, as an ability's use on your own turn is read, added to the counter's stock. LOW: the player gives it to the creature it helps most, and the other creatures with counters are left out; a keyword with no measured column keeps its word",
+   "decision": "decisions 30, 74 and 80; G765 (5)",
+   "example": "Dig Site Inventory",
+   "mark": "quick pass W7.keyword: one turn of the keyword's rent on the creature that got the counter"
   }
  ],
  "beyond": {

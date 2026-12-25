@@ -325,6 +325,10 @@ PROWESS_RULE = "A1.1"
 #: links alone: :data:`_ALONE_ROWS`), being turned face up, "enters or attacks", and
 #: a prowess whose single cast crosses no band.
 MIXED_ROW = "B6.6"
+#: A sorcery's keyword for the turn beside its counter (:func:`spell_keyword`).
+SPELL_KEYWORD_ROW = "W7.keyword"
+SPELL_USE = "one use of the keyword's rent, half a round, on the turn it is cast"
+_P1P1, _WITH_COUNTERS = "P1P1", ("Counters:GE:1",)
 TARGETS_ROW = "B6.7"
 NONCREATURE_ROW = "B6.8"
 #: A land's own ability at the run's rate of a nonland permanent's ability.
@@ -1204,6 +1208,63 @@ def _on_arrival(
     return worth + (
         after * _turn_worth(unit, card, board, turn, shares) if after else 0
     )
+
+
+def _its_counter(link: BoostLink, card: dict) -> BoostLink | None:
+    """The +1/+1 counters a spell puts on the very creatures ``link`` gives a keyword
+    for the turn ("Put a +1/+1 counter on target creature you control. It gains
+    vigilance until end of turn"; "creatures you control with counters on them", read
+    as those it just put them on: LOW); ``None`` where it puts none on them."""
+    for one in card_boost_links(card):
+        if (one.unit, one.held, one.counter) != (link.unit, bi.COUNTER, _P1P1):
+            continue
+        if one.side == "theirs" or one.conditional or one.option != link.option:
+            continue
+        if one.who == link.who or link.narrowed == _WITH_COUNTERS:
+            return one
+    return None
+
+
+def spell_keyword(link: BoostLink, card: dict, board: Board) -> bi.Part | None:
+    """A sorcery's keyword for one turn beside its counter on the same creature
+    (row :data:`SPELL_KEYWORD_ROW`): on each turn it is cast one use of the keyword's
+    own measured rent on the average creature of yours, half a round.
+    ``None`` for an instant, a raise, a keyword with no column, a condition."""
+    kws = folded_keywords(link)
+    if (
+        link.delivery != "spell"
+        or link.held != _TURN
+        or link.conditional
+        or link.side == "theirs"
+        or _pt(link)
+        or not kws
+        or len(bp.columns_of(kws)) != len(kws)
+        or "Instant" in tr.face_types(card, link.card)
+        or (counter := _its_counter(link, card)) is None
+    ):
+        return None
+    unit = replace(
+        link,
+        who=counter.who,
+        narrowed=counter.narrowed,
+        chosen_by_one=counter.chosen_by_one,
+        cast=True,
+    )
+    turns, _once = _profile(link, card, board, [])
+    value = sum(
+        w * _on_arrival(unit, card, board, t, _ONCE, sick=False) for t, w in turns
+    )
+    if not value:
+        return None
+    part = bi.Part(
+        bi.SPELL_KEYWORD,
+        link.unit,
+        link.ability,
+        value=value,
+        status=STATED,
+        inputs=((SPELL_USE, STATED),),
+    )
+    return qp.quick(part, qp.row(SPELL_KEYWORD_ROW))
 
 
 def _kbar(shares: tuple[tuple[float, float], ...]) -> float:

@@ -1140,10 +1140,11 @@ def _boost_value(
         if trick.cover:
             return trick.cover
         # haste for the turn alone: the attack of what it is given to (life points)
-        hasty = bi.link_boosted(link, card, board)
-        if hasty.life:
-            note(hasty.status)
-        return hasty.life
+        # or a sorcery's keyword beside its counter (points)
+        brief = bi.link_boosted(link, card, board)
+        if brief.life or brief.value:
+            note(brief.status)
+        return brief.life or brief.value
     got = bi.link_boosted(link, card, board)
     if got.value or got.life:
         note(got.status)

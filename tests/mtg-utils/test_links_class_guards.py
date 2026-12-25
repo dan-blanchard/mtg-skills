@@ -374,6 +374,9 @@ _READ_WITHOUT_A_LINK = frozenset(
         # haste as a creature arrives: its condition answered before the row is asked
         # (``boost_impact.haste_part``), a static's by its own word
         *("W7.enters", "W7.worn", "W7.given_up"),
+        # a sorcery's keyword beside its counter: its condition asked first, by id
+        # (``ability_boost_impact.spell_keyword``)
+        "W7.keyword",
     },
 )
 
