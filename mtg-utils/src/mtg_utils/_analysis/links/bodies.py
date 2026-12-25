@@ -23,11 +23,8 @@ from mtg_utils._analysis.links.choices import (
     is_given_up,
     option_of,
 )
-from mtg_utils._analysis.links.countering import EFFECT_READS as COUNTER_EFFECTS
 from mtg_utils._analysis.links.deaths import (
-    EFFECT_ROUTES,
     EXERTED,
-    LEAVE_ROUTES,
     TOKEN_MAKERS,
     AbilityCost,
     _event_blockers,
@@ -1018,26 +1015,8 @@ NEITHER = "neither"
 #: phase's effect tags that put a face-down 2/2 onto the battlefield.
 FACE_DOWN_TAGS: frozenset[str] = frozenset({"Manifest", "ManifestDread", "Cloak"})
 
-#: The effect tags that remove a permanent (destroy, sacrifice, exile or another move
-#: off the battlefield, a bounce or tuck) or counter a spell: the removal links' own
-#: routes (``deaths.EFFECT_ROUTES``, ``deaths.LEAVE_ROUTES``) and the countering
-#: link's (``countering.EFFECT_READS``), never a list of this module's own. A
-#: face-down body made in a unit that holds one may be the other player's:
-#: phase writes "its controller manifests dread" with no recipient.
-REMOVES_OR_COUNTERS: frozenset[str] = frozenset(
-    {
-        tag
-        for tag, (route, _reach) in EFFECT_ROUTES.items()
-        if route in ("destroy", "sacrifice", "move")
-    }
-    | set(LEAVE_ROUTES)
-    | set(COUNTER_EFFECTS)
-)
-
 #: The delivery of a trigger on a permanent entering the battlefield.
 ENTERS = "triggered:enters"
-#: The delivery of a trigger on a permanent leaving the battlefield.
-_LEAVES = "triggered:leaves"
 
 #: phase's effect that fills a tracked set with permanents the player chooses
 #: (a filter no zone names is the battlefield's).
@@ -1106,12 +1085,6 @@ class MadeBodyLink:
     #: The same ability transforms the Incubator it makes: a body at once, its {2} not
     #: asked.
     turned: bool = False
-    #: A face-down body made in a unit that also counters a spell or removes a
-    #: permanent, with no recipient on the tree ("Its controller manifests dread"):
-    #: whose it is is not read (:data:`REMOVES_OR_COUNTERS`); so too one made as the
-    #: card leaves the battlefield where another of its units removes a permanent
-    #: ("the exiled card's owner manifests dread").
-    recipient_unread: bool = False
     #: The face-down cards are permanents already on the battlefield (a tracked set
     #: of chosen permanents no zone filters): no new body is gained.
     from_battlefield: bool = False
@@ -1215,19 +1188,6 @@ def made_body_links(
         if not found:
             continue
         event = event_facts(tree, unit)
-        removes = any(
-            tag_of(other) in REMOVES_OR_COUNTERS
-            for _c, other in instructions(unit.effects)
-        )
-        # "When this leaves the battlefield, the exiled card's owner manifests dread"
-        # (Unidentified Hovership): no recipient on the tree, and the card another
-        # unit removed is an opponent's
-        removes_elsewhere = any(
-            tag_of(other) in REMOVES_OR_COUNTERS
-            for held in tree.units
-            if held is not unit
-            for _c, other in instructions(held.effects)
-        )
         chosen = [
             other
             for _c, other in instructions(unit.effects)
@@ -1307,10 +1267,6 @@ def made_body_links(
                     delayed=_later(unit, node),
                     other_player=whose == ELSEWHERE,
                     theirs=whose == THEIRS,
-                    recipient_unread=kind == FACE_DOWN
-                    and whose == YOURS
-                    and (removes or (delivery == _LEAVES and removes_elsewhere))
-                    and getattr(node, "target", None) is None,
                     from_battlefield=kind == FACE_DOWN
                     and tag_of(getattr(node, "object_source", None)) == "TrackedSet"
                     and any(

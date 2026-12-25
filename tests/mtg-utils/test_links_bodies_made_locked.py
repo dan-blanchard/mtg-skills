@@ -225,7 +225,7 @@ def test_an_aura_that_taps_nothing_holds_a_creature_already_tapped():
 def test_the_exiled_cards_owners_body_is_not_yours():
     (link,) = bl.card_made_body_links(testkit.test_card("Unidentified Hovership"))
     # repinned (packet bodies-2): the tree says whose, the exiled card's owner
-    assert (link.theirs, link.recipient_unread) == (True, False)
+    assert link.theirs
 
 
 #: ``impact/bodies-made-locked/counts/lock_cards.txt``: the played lock Auras.

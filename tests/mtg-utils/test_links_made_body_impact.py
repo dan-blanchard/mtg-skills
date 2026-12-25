@@ -89,17 +89,14 @@ def test_a_body_an_opponent_gets_and_one_that_waits_for_a_death():
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        # (Fear of Impostors' is the countered spell's controller's since p2-effects-2)
-        ("Glitch Interpreter", mb.RECIPIENT_UNREAD),
         ("Shagrat, Loot Bearer", mb.COUNTED),
         ("Expose the Culprit", mb.NO_NEW_BODY),
     ],
 )
 def test_the_kinds_the_review_took_out_read_zero_with_their_word(name, word):
-    """The review's F1 (the counter's or removal's "its controller manifests dread":
-    phase writes no recipient; where it hangs the player on the wrapper, Unwanted Remake
-    and Unidentified Hovership, the body is theirs, packet bodies-2), F2 ("X times": phase drops the X; the spell's cost
-    holds {X}), F3 (cloak of creatures already on the battlefield)."""
+    """The review's F2 ("X times": phase drops the X; the spell's cost holds {X}) and F3
+    (cloak of creatures already on the battlefield); its F1, a body beside a counter or
+    a removal, is read since the tree names the player: ``test_links_small_arms``."""
     for board in BOARDS.values():
         got = mb.made_bodies(testkit.test_card(name), board)
         assert (got.value, got.status, got.left) == (0, "", (word,)), board
