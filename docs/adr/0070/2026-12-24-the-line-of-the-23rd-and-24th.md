@@ -54,3 +54,34 @@ own amendment; this one says what holds for the whole and is in none of them.
   errs.
 - The token count still keeps only a card's best maker, also where two of its abilities each make one, and the parts of one ability
   that all happen at once are still compared and not added. Both are known, both are the next slices' work.
+
+### Merged (2026-12-25)
+
+- The merge gate on `48be8f824aadaaecb864c3c3b5639f6bc2b37e1f` (on main `68529f68f`) passed: VERDICT: TUNER-READ VALUES MOVED (scoring run needed): bodies on 2188 cards; events on 2412 cards; removal_row on 162 cards; theirs on 2808 cards; wipe_row on 4 cards; yours on 3995 cards; label booleans on 6 cards; lanes on 58 cards; need pages (Commander board): 160 in order, 160 in values, 638 needs on one side only; need pages (Historic Brawl board): 18 in order, 18 in values, 380 needs on one side only.
+  - NUMBERS: 35447 cards, 850728 cells; cards moved per value: bodies 2188, events 2412, gained 4882, mana 1646, removal_row 162, theirs 2808, wipe_row 4, yours 3995
+  - CARD BASICS: type line, mana value and formats differ on 0 cards []
+  - LINK FACTS: cards differing 27482; body 2856, boost 11168, death 6278, draw 8415, labels 6, labels (link facts under a label only) 1258, leave 9827, mana 3470, protection 2408; loose or errored: 0
+  - LINK VALUES: cards differing 11933; body 2183, draw 5246, mana 1681, removal 4620; loose or errored: 0 (the pieces of the numbers above: printed, not counted again)
+  - FAMILY VALUES: cards differing 26656; arrivals 831 cards, 2991 cells (changed word 125, gained a figure 67, lost a figure 23, moved 756); bodies made (no token) 453 cards, 1445 cells (changed word 5, gained a figure 12, lost a figure 4, moved 440); boosts 6257 cards, 14501 cells (changed status 117, changed word 934, gained a figure 227, lost a figure 30, moved 5919); card draw 5543 cards, 9618 cells (changed status 160, changed word 617, gained a figure 107, lost a figure 60, moved 5423); cost changes 702 cards, 2916 cells (changed status 9, changed word 201, gained a figure 203, lost a figure 1, moved 469); counterspells 11 cards, 50 cells (changed word 5, gained a figure 1, moved 7); creature body 19238 cards, 58480 cells (changed status 3409, changed word 15, gained a figure 35, lost a figure 2, moved 19223); creature tokens' bodies 2781 cards, 8328 cells (changed word 284, gained a figure 17, lost a figure 14, moved 2761); creatures taken 101 cards, 422 cells (changed word 41, gained a figure 30, moved 62); effect events 1892 cards, 3063 cells (changed word 291, gained a figure 24, lost a figure 12, moved 1848); flash ambush 424 cards, 1595 cells (moved 424); graveyard 421 cards, 586 cells (changed word 27, gained a figure 1, lost a figure 3, moved 418); life 3190 cards, 6019 cells (changed status 18, changed word 435, gained a figure 120, lost a figure 16, moved 3058); locks 97 cards, 315 cells (changed word 3, gained a figure 4, moved 94); mana 1765 cards, 5093 cells (changed status 27, changed word 209, gained a figure 96, lost a figure 34, moved 1674); mill 451 cards, 797 cells (changed status 22, changed word 46, gained a figure 9, lost a figure 8, moved 439); protection 1215 cards, 9292 cells (changed status 16, changed word 69, gained a figure 53, lost a figure 4, moved 1145); removal 5989 cards, 21066 cells (changed status 16, changed word 1503, gained a figure 1071, lost a figure 134, moved 5166); second cast 215 cards, 881 cells (changed word 6, gained a figure 30, lost a figure 36, moved 193); taps 503 cards, 889 cells (changed status 27, changed word 62, gained a figure 17, lost a figure 2, moved 486); tokens 2192 cards, 3539 cells (changed status 10, changed word 238, gained a figure 15, lost a figure 13, moved 2171); cards whose readout raised: base 0, head 0 (every family's figures, the five families the lines above count among them: printed, not counted again; the tuner never reads the readout)
+  - LANES: 35447 cards; changed 58 ['Alex Wilder, Runaway', "All Hallow's Eve", 'Ashiok, Wicked Manipulator', 'Become Brutes', 'Bounding Felidar', "Chandra's Flame Wave", "Chandra, Flame's Fury", 'Concord with the Kami', 'Darigaaz Reincarnated', 'Deathforge Shaman', 'Decomposition', 'Earth Rumble Wrestlers', 'Elephant Guide', 'Ennis, Debate Moderator', 'Grand Entryway // Elegant Rotunda', 'Green Dragon', 'Greener Pastures', 'Gremlin Infestation', 'Griffin Guide', 'Guff Rewrites History', 'Harrowing Swarm', 'Illuminator Virtuoso', 'Impatience', 'Lich Lord of Unx', 'Mercadian Atlas']; cards with an ERR value in base 0, in head 0
+  - NEED PAGES (Commander board): 505 needs; needs on one side only 638; pages changed in order 160; per-card values changed 160; commanders' need lists differ True
+  - NEED PAGES (Historic Brawl board): 344 needs; needs on one side only 380; pages changed in order 18; per-card values changed 18; commanders' need lists differ True
+  - source stamp: equal (4a813770c160)
+- CI's checks (run the way CI sees the machine): 9 suites done, 30459 tests passed (26981, 10, 23, 6, 13, 210, 3023, 181, 12); none failed.
+- Coverage (`proof-kit coverage --summary --against` the baseline):
+  - READ (nonland): 75.8% of play (8,087 of 11,142 cards)
+  - PRICED (nonland): 60.0% of play (6,134 of 11,142 cards)
+  - OWED (nonland): 0.1% of play (31 of 11,142 cards)
+  - READ (lands): 90.4% of play (606 of 726 cards)
+  - PRICED (lands): 84.1% of play (541 of 726 cards)
+  - OWED (lands): 0.0% of play (0 of 726 cards)
+  - limited: READ (nonland): 94.1% of play (5,819 of 6,832 cards)
+  - limited: PRICED (nonland): 76.8% of play (4,446 of 6,832 cards)
+  - limited: OWED (nonland): 0.0% of play (2 of 6,832 cards)
+  - limited: READ (lands): 98.9% of play (364 of 394 cards)
+  - limited: PRICED (lands): 93.7% of play (329 of 394 cards)
+  - limited: OWED (lands): 0.0% of play (0 of 394 cards)
+  - nonland: 837 cards changed class (8.51% of play weight); covered +816 (8.34%), -16 (0.16%)
+  - lands: 14 cards changed class (1.42% of play weight); covered +14 (1.42%), -0 (0.00%)
+- The slice is SCORED: its scoring run (`precon-score`) is reported beside this section.
+- Scoring run N241 against N236 (main), on the line without its last commit, which moves no figure: 14 of the 95 decks get other swaps. The commanders' need lists are the same: a wait's record gained two fields at their defaults, which renames 638 need pages on the Commander board and 380 on Brawl's. Compared without them, 78 cards came to a page or left one, sixteen of them on more than two, each of these read (in: Rankle, Pitiless Trickster, Zenith Flare, Morgue Burst, Spiked Pit Trap, Warchanter Skald, Tangled Colony, Notorious Throng, Predatory Advantage, White Glove Gourmand; out: Runesword, Dreadmaw's Ire; Green Dragon went from your creatures' deaths to theirs). 58 cards' signals moved, each judged with its slice.

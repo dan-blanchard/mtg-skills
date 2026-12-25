@@ -4212,8 +4212,9 @@ labels: the link gaps the census found", 2026-12-13; census
   (a) DEATH L28c, blocked: a static reduction under its own condition the record cannot
   place. Tahngarth's Rage's reading is ruled (G68: "Otherwise, it gets -2/-1" reads no
   condition, 0.516 theirs on Commander, not 0.361 nor 0.155); what blocks deleting the row is
-  the record carrying a condition there (Homarid's tide counter, a condition by G60, moves a
-  link fact only). (b) DEATH L17, closed by record fixes, part four, fix 6 (a
+  the record carrying a condition there. (Homarid stood under it too: since 2026-12-24 our own
+  parser types its "exactly one tide counter", and it reads its condition by the record.)
+  (b) DEATH L17, closed by record fixes, part four, fix 6 (a
   `misparsed_shapes` row); it was blocked by Disorienting Choice's "target artifact or
   enchantment that player controls", which phase writes as `controller: You` (a
   `misparsed_shapes` row; a link fact). (c) MANA L10 is deleted (G69), leaving two KNOWN-WRONG
@@ -4659,8 +4660,8 @@ labels: the link gaps the census found", 2026-12-13; census
   the record: Boneyard Parley ("Exile up to five target creature cards from graveyards. An
   opponent separates those cards into two piles ...") carries a "your creature leaves the
   battlefield" link its text does not support (0.788 on Commander), and its piles are cards
-  from graveyards, not creatures on the battlefield; Tahngarth's Rage and Homarid have
-  Outfitted Jouster's record gap (both readings call their -X/-X unconditional). Left by B2
+  from graveyards, not creatures on the battlefield; Tahngarth's Rage has Outfitted Jouster's
+  record gap (both readings call its -X/-X unconditional). Left by B2
   (ADR-0070's amendment "who gains: the trigger's player and the defending player"):
   Shakedown Heavy ("defending player may have you draw a
   card") stays read as your own draw, its decider for B1 / C3. The mana triggers on "that
