@@ -322,6 +322,7 @@ def test_a_token_is_a_tokens_body_at_its_size(name, worth):
     assert got == pytest.approx(worth, abs=5e-3)
 
 
+# invariant: the figure the base's code reads, by hand from the curve
 def test_an_evasive_tokens_premium_is_read_on_a_tokens_line():
     """Expendable Lackey leaves a 1/1 Fish that can't be blocked: what flying adds to
     a TOKEN 1/1 (3.47 were it read on a card's line)."""
@@ -329,6 +330,7 @@ def test_an_evasive_tokens_premium_is_read_on_a_tokens_line():
     assert got == pytest.approx(3.542, abs=0.01)
 
 
+# invariant: the figure the base's code reads, by hand from the curve
 def test_a_token_that_lives_by_its_counters_stays_beside_them_by_kind():
     """A 0/0 kept alive by a printed number of +1/+1 counters (Additive Evolution's
     three) or by its maker's own raise (Master of Waves' +1/+1 on Elementals): what
@@ -343,6 +345,7 @@ def test_a_token_that_lives_by_its_counters_stays_beside_them_by_kind():
         assert got == pytest.approx(worth, abs=5e-3)
 
 
+# invariant: the figure the base's code reads, by hand from the curve
 def test_counters_that_are_a_counted_size_are_read_on_the_curve():
     """Manifestation Sage's Fractal has as many counters as your hand holds: a counted
     size, read on the curve. Serpentine Curve's X nobody counts as a size: by kind."""

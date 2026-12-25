@@ -26,6 +26,7 @@ def _figure(name: str, family: str, part: str) -> float:
     return next((f.value for f in figures if f.part == part), 0.0)
 
 
+# invariant: tighter ranges round figures the base reads
 @pytest.mark.parametrize(
     ("card", "family", "part", "low", "high"),
     [

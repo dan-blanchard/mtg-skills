@@ -104,7 +104,7 @@ def test_a_crafted_back_reads_the_paid_curve_by_hand():
 def test_a_vehicle_on_the_back_is_worth_what_it_is_crewed():
     card = test_card("Waterlogged Hulk // Watertight Gondola")
     # on limited times an Island beside a blue card; Brawl's Islands are not counted
-    for board, figure in zip(BOARDS, (4.03, 0), strict=True):
+    for board, figure in zip(BOARDS, (4.95, 0), strict=True):
         got = an.presence(card, board)
         assert got.value == pytest.approx(figure, abs=TOLERANCE)
     assert bf.NO_MATERIAL in an.presence(card, im.BRAWL).marks

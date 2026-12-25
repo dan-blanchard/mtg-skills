@@ -48,7 +48,7 @@ from mtg_utils.testkit import test_card
         # the greatest mana value there: about 2 on turn 3, 3.2 on turn 5, 4 on turn 7
         ("Monstrous War-Leech", 8.9, 12.0, os_.ROW),
         # two cards a round, crewed by two: a 3/3 on turn 5, a 7/7 on turn 7
-        ("Unlicensed Hearse", 10.1, 13.7, os_.ROW),  # the curve by size, 2026-12-24
+        ("Unlicensed Hearse", 12.9, 15.2, os_.ROW),  # a crew at a token's rents
         # 7/7 flier less 3.4 to 2.4 cards in hand: 1.93 x about 8.5
         ("Stingerback Terror", 14.5, 18.5, "B1.2"),
     ],

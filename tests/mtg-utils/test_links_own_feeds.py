@@ -457,6 +457,7 @@ def test_a_line_that_scries_feeds_whenever_you_scry_or_surveil():
     assert 0.26 < boosted(testkit.test_card("Arwen Undómiel"), LIMITED).events < 0.32
 
 
+# invariant: the figure the base's code reads, by hand from the curve
 def test_a_body_made_at_a_hit_reads_the_same_hits() -> None:
     """Etrata, Deadly Fugitive cloaks at her kind's hits, by the same two parts as any
     other line: .46 cloaks a copy seen, never her own beside seven tenths of every hit

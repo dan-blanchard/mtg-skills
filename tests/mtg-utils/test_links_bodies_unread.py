@@ -57,21 +57,21 @@ from mtg_utils.testkit import test_card
         (
             "Veloheart Bike",
             "limited",
-            2.571119,
+            4.838092,
             "B1.3",
         ),  # the curve by size, 2026-12-24
-        ("Veloheart Bike", "brawl", 1.717982, "B1.3"),  # the curve by size, 2026-12-24
+        ("Veloheart Bike", "brawl", 3.132696, "B1.3"),  # the curve by size, 2026-12-24
         # 3+: a 6/5 flier once charged, less the creature tapped
         (
             "Galvanizing Sawship",
             "limited",
-            9.4436,
+            10.0766,
             "B1.4",
         ),  # the curve by size, 2026-12-24
         (
             "Galvanizing Sawship",
             "brawl",
-            6.5368,
+            7.0171,
             "B1.4",
         ),  # the curve by size, 2026-12-24
         # a 2/3 that can't attack without another artifact (the counted chance
@@ -144,9 +144,9 @@ def test_a_vehicle_with_haste_attacks_only_when_crewed():
 
 
 def test_a_vehicle_no_better_than_its_crew_answers_0():
-    """A 3/5 flier once charged, station 12+: the creatures tapped for it are worth as
+    """A 0/8 flier once charged, station 12+: the creatures tapped for it are worth as
     much on every own turn (CR 702.184a)."""
-    card = test_card("Lumen-Class Frigate")
+    card = test_card("Uthros Research Craft")
     got = bp.presence(card, LIMITED)
     assert (got.value, got.status) == (0, qp.QUICK)
     row = fm.card_row(card, LIMITED)

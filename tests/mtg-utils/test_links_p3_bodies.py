@@ -34,14 +34,15 @@ def _around(value: float) -> tuple[float, float]:
 @pytest.mark.parametrize(
     ("name", "kind", "hand"),
     [
-        # crewed 4.17; another Mount or Vehicle .33 .39 .42 on turns 5, 7, 9: over the 1.8
-        # turns out .39 of what it is worth awake over crewed, 2.97 more
-        ("Spire Mechcycle", an.FOR_ANOTHER, 7.1),
+        # crewed (a token's rent for each creature tapped); another Mount or Vehicle
+        # .33 .39 .42 on turns 5, 7, 9: over the 1.8 turns out .39 of what it is worth
+        # awake over crewed
+        ("Spire Mechcycle", an.FOR_ANOTHER, 8.03),
         # .69 sacrifices x .95 x half of a 4/4 trampler's 7.4
         ("Phantom Train", an.GROWN, 3.34),
         # three creatures tapped (three small rents, 9) for half a flier's 5: never; its
         # crewed 2/3 alone
-        ("Voyager Glidecar", an.GROWN, 4.06),
+        ("Voyager Glidecar", an.GROWN, 6.36),
     ],
 )
 def test_a_vehicle_awake_without_its_crew(name: str, kind: str, hand: float) -> None:

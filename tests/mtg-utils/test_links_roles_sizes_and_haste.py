@@ -99,6 +99,7 @@ BODIES = "creature tokens' bodies"
 # casts there, .95 a spell resolves) of the sizes counted there, each at its share, of a
 # token's rents over the turns it stays (``curve``: ``token rent``, the token's own step,
 # power less toughness where they differ)
+# invariant: the figure the base's code reads, by hand from the curve
 @pytest.mark.parametrize(
     ("name", "hand", "by"),
     [
@@ -135,6 +136,7 @@ def test_the_same_counters_are_no_boost_beside_the_size(name):
         assert (part.value, part.word) == (0, bi.ITS_SIZE)
 
 
+# invariant: the base's tokens stand within their own rents
 @pytest.mark.parametrize(
     "name",
     [
@@ -255,6 +257,7 @@ def test_the_haste_read_before_stays(name, part, before):
     assert _near(_figure(name, "boosts", part), before)
 
 
+# invariant: the figure the base's code reads, by hand from the curve
 @pytest.mark.parametrize(
     ("name", "body"),
     [

@@ -62,6 +62,7 @@ def test_a_bigger_price_is_paid_less_often():
     assert 0 < hall < cottage  # {5}{U} for a 7/7, {2}{B}{G} for a 4/4
 
 
+# invariant: the figure the base's code reads, by hand from the curve
 def test_the_token_a_lands_attack_makes_stays():
     """Den of the Bugbear's 3/2 brings a 1/1 that stays; Hive of the Eye Tyrant's 3/3,
     at the same price, brings none."""

@@ -19,13 +19,13 @@ TOLERANCE = 0.05
 BOARDS = (im.LIMITED, im.BRAWL)
 
 
-# (card, limited, Brawl: the curve by size, 2026-12-24; the same creature held from the cast,
+# (card, limited, Brawl: the curve by size, a crew at a token's rents; the same creature held from the cast,
 # limited, by its band)
 @pytest.mark.parametrize(
     ("name", "limited", "brawl", "held"),
     [
-        ("Rangers' Refueler", 9.60, 9.80, 18.39),
-        ("Rocketeer Boostbuggy", 10.31, 10.21, 14.12),
+        ("Rangers' Refueler", 10.77, 10.59, 18.39),
+        ("Rocketeer Boostbuggy", 11.41, 10.99, 14.12),
         ("Invasion Submersible", 6.30, 6.08, 12.80),
         ("Ride the Shoopuf", 3.72, 6.39, 18.39),
         ("Beorn's Hospitality", 3.75, 6.72, 19.93),
@@ -68,13 +68,12 @@ def test_counters_that_wake_it_ask_the_mana_to_lay_them():
     assert how is not None
     assert (how.kind, how.mana) == (an.FOR_GOOD, 3)
     got = an.presence(test_card("War Balloon"), im.LIMITED)
-    # by hand: crewed 2.95 / 1.60, then a 4/3 flier on the paid curve at 3 mana
-    assert got.value == pytest.approx(
-        11.48, abs=TOLERANCE
-    )  # the curve by size, 2026-12-24
+    # by hand: crewed (a token's rent for the creature tapped), then a 4/3 flier on the
+    # paid curve at 3 mana
+    assert got.value == pytest.approx(12.59, abs=TOLERANCE)  # a crew at a token's rents
     assert an.presence(test_card("War Balloon"), im.BRAWL).value == pytest.approx(
-        9.86,
-        abs=TOLERANCE,  # the curve by size, 2026-12-24
+        10.46,
+        abs=TOLERANCE,  # a crew at a token's rents
     )
 
 
@@ -85,8 +84,8 @@ def test_a_cost_of_five_colours_has_its_own_curve():
     assert (how.unread, how.five) == ("", "five_colours:any:5:mana")
     got = an.presence(card, im.LIMITED)
     # an 8/7 of about 7 points a round on .05 to .15 of the turns it is out, less a crew
-    # paid at its own size (the curve by size, 2026-12-24)
-    assert 2.0 <= got.value <= 3.2
+    # paid at its own size and a token's rents
+    assert 4.8 <= got.value <= 5.2
     assert 0 < an.asked(card, im.LIMITED) <= 0.3
 
 

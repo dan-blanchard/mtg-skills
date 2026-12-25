@@ -134,6 +134,7 @@ def test_the_meter_counts_the_ability_the_body_reads(card, row, read):
     assert (found.cls, found.input) == (ac.A, read)
 
 
+# invariant: a tighter range round the base's figure
 def test_the_turned_up_ability_and_each_body_go_with_their_casting():
     """Dog Walker's Dogs come when it is turned face up: the second casting's alone."""
     assert ch.card_options(WALKER) == (
