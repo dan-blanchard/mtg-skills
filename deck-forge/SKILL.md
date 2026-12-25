@@ -157,8 +157,8 @@ loop answers — you don't drive it from this session.
 - **Build from scratch:** the user picks a format from the served table (the
   Commander family or a 60-card constructed format). In the Commander family they
   then pick a commander, typed or via the UI's ★; to help discover one,
-  `/api/commanders` (or `card-search --is-commander --oracle ...`) finds commanders
-  by *signal*, not popularity. Set it via the UI (★) or `set-commander`. In a
+  `POST /api/commanders/discover` (the ones you own; or `card-search --is-commander --oracle ...`) finds
+  commanders by *signal*, not popularity. Set it via the UI (★) or `set-commander`. In a
   constructed format there is no commander: the deck's castable colours scope the
   lane searches (a caption under the Find pips; the pips stay unlocked), the
   Sideboard zone and a 4-copy stepper appear, and the size pill reads

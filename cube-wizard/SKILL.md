@@ -708,7 +708,7 @@ Python, no install needed.
 
 ### Step 11: Print Proxies (optional)
 
-When the user wants to print the cube for physical drafting:
+When the user wants to print the cube for physical drafting, run these two commands from the proxy-printer skill:
 
 ```bash
 fetch-art --from-deck cube.json --by-name        # ~15s; populates art catalog

@@ -8779,6 +8779,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 
 ### Tests, tools and pages
 
+- Not now (2026-12-24, the review of the skills' facts test): `tests/mtg-utils/test_skills_are_true.py` holds a second copy of readers `test_guides_are_true.py` has (`told`, `commands`, `kind`, `missing_path`, `FENCE` and four tests), and the older file should take the newer ones; a step moved on cube-wizard's page would not be noticed, since it says step numbers without their titles.
 - Five guards of the readers' line that no test holds, and no limited figure moves with all five out: `lk.spent` and a mill's side in `how_many.feeds_its_own`, `open_conditions` in `draws._waits_on_the_price`, `_sick` in `_buys_nothing_as_it_comes`, the supertype in `land_uses._second`. A card that needs each, or the guard goes.
 - `data/stay.json` and `data/narrowing_presence.json` have no digest pinned by a test.
 - `tests/fixtures/oracle_restore.tsv`: a sentence pinned as different can change again unseen, and a card that leaves the snapshot is not named.

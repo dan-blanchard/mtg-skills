@@ -32,7 +32,7 @@ For 60-card constructed: discovery (brainstorming candidates) may use training d
 | standard | 60 | 4 | 15 | Arena + Paper | standard | Rotating |
 | alchemy | 60 | 4 | 15 | Arena only | alchemy | Digital mechanics |
 | historic | 60 | 4 | 15 | Arena only | historic | All Arena sets |
-| timeless | 60 | 4 | 15 | Arena only | timeless | No bans |
+| timeless | 60 | 4 (restricted=1) | 15 | Arena only | timeless | No bans; restricted cards limited to 1 copy |
 | pioneer | 60 | 4 | 15 | Paper + Arena | pioneer | RTR forward |
 | modern | 60 | 4 | 15 | Paper + MTGO | modern | 8th Edition forward |
 | premodern | 60 | 4 | 15 | Paper + MTGO | premodern | 4th Edition through Scourge |
@@ -758,7 +758,7 @@ Run `mana-audit` after building to verify.
 | Fetch lands | 0 | 0-4 | 8-12 |
 | Utility lands | 0-2 | 2-4 | 2-4 |
 
-For Arena formats: Khans fetchlands are available (Pioneer and up), but Zendikar/Onslaught fetches are not. Use the Arena-available mana base (shock lands, fast lands, pathway lands, triomes, Khans fetches for Pioneer/Historic/Timeless).
+Fetch lands on Arena: Pioneer and Historic ban Polluted Delta and Windswept Heath; Timeless allows them, and Misty Rainforest and Verdant Catacombs too. Check a fetch land's `legalities` before you name it. Use the Arena-available mana base (shock lands, fast lands, pathway lands, triomes, and fetch lands only where the format allows them).
 
 ##### Color Fixing Guidance (60-Card)
 
@@ -912,9 +912,9 @@ Run all four checks in order. If any fail, fix and re-check from the top — eac
 legality-audit <deck.json> [--bulk-data <path>]
 ```
 
-Checks: format legality, copy limits (singleton for Commander/Brawl; 4-of rule + Vintage restricted for constructed), sideboard size (max 15 for constructed), deck minimum. Fix any violations before proceeding.
+Checks: format legality, copy limits (singleton for Commander/Brawl; 4-of rule + Vintage and Timeless restricted cards for constructed), sideboard size (max 15 for constructed), deck minimum. Fix any violations before proceeding.
 
-**Commander/Brawl note:** Historic Brawl bans many Commander staples (Sol Ring, Skullclamp, Hour of Reckoning, Triumph of the Hordes, etc.) that look like obvious includes if you're thinking in Commander terms — this check catches them. Color-identity violations typically mean a card slipped past the commander's identity gate.
+**Commander/Brawl note:** Historic Brawl is not Commander: Sol Ring, Skullclamp and Hour of Reckoning aren't on Arena at all (`not_legal`), and Mana Drain, Fierce Guardianship and Chrome Mox are `banned`, while Triumph of the Hordes is legal. Some look like obvious includes if you're thinking in Commander terms — this check catches them. Color-identity violations typically mean a card slipped past the commander's identity gate.
 
 #### 2. Price Check (must be within budget)
 
@@ -1041,7 +1041,7 @@ Run in this order (cheapest-to-fail first):
 legality-audit <deck.json> [--bulk-data <path>]
 ```
 
-Checks: format legality, copy limits (singleton for commander formats, 4-of + Vintage restricted for 60-card), sideboard size, deck minimum, color identity (commander formats). **Must PASS** before continuing. If FAIL, surface violations and ask user how to fix.
+Checks: format legality, copy limits (singleton for commander formats, 4-of + Vintage and Timeless restricted for 60-card), sideboard size, deck minimum, color identity (commander formats). **Must PASS** before continuing. If FAIL, surface violations and ask user how to fix.
 
 ### 2. Deck Stats
 
@@ -1981,7 +1981,7 @@ found", tell the user once: `playtest-install-phase` (~5–10 min, one-time).
 
 ## Step 14: Print Proxies (optional)
 
-When the user wants to playtest physically:
+When the user wants to playtest physically, run these two commands from the proxy-printer skill:
 
 ```bash
 fetch-art --from-deck deck.json --by-name      # ~15s; populates the art catalog

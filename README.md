@@ -91,12 +91,14 @@ All skills share CLI scripts via the `mtg_utils` package (`mtg-utils/`).
 | Standard | 60 | 4-of | 15 | Arena + Paper |
 | Alchemy | 60 | 4-of | 15 | Arena |
 | Historic | 60 | 4-of | 15 | Arena |
-| Timeless | 60 | 4-of | 15 | Arena |
+| Timeless | 60 | 4-of (restricted=1) | 15 | Arena |
 | Pioneer | 60 | 4-of | 15 | Paper + Arena |
 | Modern | 60 | 4-of | 15 | Paper |
 | PreModern | 60 | 4-of | 15 | Paper + MTGO |
 | Legacy | 60 | 4-of | 15 | Paper |
 | Vintage | 60 | 4-of (restricted=1) | 15 | Paper |
+
+Timeless has a restricted list: one copy each of Channel, Demonic Tutor, Necropotence and Tibalt's Trickery.
 
 ## Supported Cube Formats
 

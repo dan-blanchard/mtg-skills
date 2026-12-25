@@ -113,7 +113,7 @@ Each line's reasons and its full text: `docs/dev/conventions.md`.
 | standard | 60 | 4 | 15 | Yes | standard |
 | alchemy | 60 | 4 | 15 | Yes | alchemy |
 | historic | 60 | 4 | 15 | Yes | historic |
-| timeless | 60 | 4 | 15 | Yes | timeless |
+| timeless | 60 | 4 (restricted=1) | 15 | Yes | timeless |
 | pioneer | 60 | 4 | 15 | Yes | pioneer |
 | modern | 60 | 4 | 15 | No | modern |
 | premodern | 60 | 4 | 15 | No | premodern |

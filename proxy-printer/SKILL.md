@@ -168,7 +168,7 @@ catalog first, then the local catalog. First hit wins:
 This per-slug interleaving (instead of attributed-tier-then-local-tier)
 means a hand-curated local Vampire beats a generic attributed Creature,
 which is usually what you want. See
-[`docs/adr/0006-attributed-art-catalog.md`](../docs/adr/0006-attributed-art-catalog.md).
+[`docs/adr/0007-multi-source-attributed-art.md`](../docs/adr/0007-multi-source-attributed-art.md).
 
 Art is **P/T-independent** by design — every Soldier token shares
 `soldier.txt`; the P/T appears as text in the proxy.
@@ -252,7 +252,7 @@ the named cards. You're filling a catalog gap. Procedure:
 1. **Read 2-3 style references** from
    `mtg-utils/src/mtg_utils/data/card_art/*.txt` — pick files whose
    subjects relate to each card's theme (e.g. for a temple-themed
-   land, look at `temple.txt`, `monument.txt`, or other architectural
+   land, look at `shrine.txt`, `tower.txt`, or other architectural
    pieces). These show the size budget, ASCII vocabulary, and aesthetic
    of the existing collection.
 2. **Draw a small ASCII piece per card**, ≤30 chars wide × ≤18 lines
