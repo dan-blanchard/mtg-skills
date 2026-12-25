@@ -95,7 +95,7 @@ def figure(name: str, family: str, part: str) -> float:
         # "X PLUS 2 DAMAGE": X read as three, and two more on the turns a creature of
         # power four is there, .14 on turn 4 to .38 on turn 8 (kinds_held): .738 casts x
         # .95 x (3 + 2 x .3); x .44 in KTK, .46 to .49 from turn 6
-        ("Crater's Claws", "life", "aimed", 2.5, 2.9),
+        ("Crater's Claws", "life", "aimed", 2.6, 2.84),
         # AN ADVENTURE'S SPELL on the counted casts of such spells: of three mana .56 a
         # copy seen, two Rats a cast x .95; of seven mana .20, seven cards milled
         (

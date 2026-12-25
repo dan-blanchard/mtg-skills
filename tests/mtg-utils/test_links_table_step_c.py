@@ -626,6 +626,12 @@ C9_WITHIN = 0.0005
             COMMANDER,
             0.1075,
         ),  # repinned: hold's level (slice H)
+        # Shifting Woodland: "Delirium — {2}{G}{G}: This land becomes a copy of
+        # target permanent card in your graveyard until end of turn.": the card copied
+        # is no permanent beside it (CR 704.5j). Was 0.1204 / 0.1258 / 0.1527.
+        ("Shifting Woodland", LIMITED, 0),
+        ("Shifting Woodland", BRAWL, 0),
+        ("Shifting Woodland", COMMANDER, 0),
         # Thousand-Faced Shadow: "When this creature enters from your hand, if
         # it's attacking, create a token that's a copy of another target attacking
         # creature.": the trigger's own "if it's attacking". Was 0.1241 / 0.1169 /

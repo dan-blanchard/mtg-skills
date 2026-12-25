@@ -8,6 +8,9 @@ tenth either way.
 
 from __future__ import annotations
 
+import hashlib
+from importlib.resources import files
+
 import pytest
 
 from mtg_utils import testkit
@@ -44,10 +47,6 @@ def figure(name: str, family: str, part: str, board: Board = LIMITED) -> float:
         # A LINE'S CONDITION HOLDS FOR EACH OF ITS EFFECTS: the land shown of the top
         # card, and delirium for the use
         ("Wickerfolk Thresher", "mana", "had a use", 0.018, 0.024),
-        # the card in the arm "if you don't": delirium holds for the whole line, so it is
-        # one less the land's share of those turns, not of every turn
-        # invariant: the draw read so before the land arm waited for delirium too
-        ("Wickerfolk Thresher", "card draw", "yours", 0.115, 0.14),
         # a land that gives nothing with no coloured permanent out (CR 106.5)
         ("Meteor Crater", "mana", "tapped entry", -0.35, -0.28),
         # three mana beside a tutor, on the turns the graveyard holds two spells
@@ -88,8 +87,8 @@ def test_a_bar_on_attacking_is_the_bodys_alone(name: str) -> None:
     assert figure(name, "creature body", "yours") > 0
 
 
+# invariant: a body with no figure weighs nothing by its bar
 def test_a_bar_the_body_does_not_weigh_stays_a_learned_line() -> None:
-    # invariant: a body with no figure weighs nothing by its bar
     card = testkit.test_card("Sab-Sunen, Luxa Embodied")
     assert "N1" in [one.kind for one in learned.learned_lines(card, LIMITED)]
 
@@ -100,6 +99,9 @@ def test_only_limited_reads_a_cards_own_sets() -> None:
     assert dict(home.sets) == {"SOS": 1.0}
     for board in (BRAWL, COMMANDER):
         assert card_kinds.at_home(card, board) is board
+    # and where a reader has the card's name alone
+    assert card_kinds.asker("Kastral, the Windcrested", LIMITED)
+    assert not card_kinds.asker("Kastral, the Windcrested", BRAWL)
 
 
 # invariant: every card's sets are in the file by set now, and a reader that asked them by
@@ -110,16 +112,30 @@ def test_a_name_in_a_set_moves_nothing_on_brawl() -> None:
         < figure("Kastral, the Windcrested", "arrivals", "yours creature", BRAWL)
         < 0.053
     )
-    assert card_kinds.asker("Kastral, the Windcrested", LIMITED)
-    assert not card_kinds.asker("Kastral, the Windcrested", BRAWL)
+
+
+# invariant: the draw read so before the land arm waited for delirium too, and one that
+# took the two apart read .17
+def test_the_arm_after_a_missed_offer_shares_the_lines_condition() -> None:
+    """ "If you don't": one less the land's share of the turns delirium holds, not of
+    every turn."""
+    assert 0.115 < figure("Wickerfolk Thresher", "card draw", "yours") < 0.14
 
 
 def test_a_copy_of_its_own_size_is_the_body_it_prints() -> None:
     """ "Except it's a 4/4 black Zombie" (CR 707.9b): no loss of a creature of yours to
     the legend rule, and the line is read with the body."""
-    # invariant: the line was read as that loss before
-    card = testkit.test_card("Invasion of Amonkhet // Lazotep Convert")
-    assert card_readout(card, LIMITED).not_read == ()
+    name = "Invasion of Amonkhet // Lazotep Convert"
+    assert figure(name, "removal", "turned over: yours, if aimed at your own") == 0
+    assert card_readout(testkit.test_card(name), LIMITED).not_read == ()
+
+
+def test_the_counts_by_set_are_the_ones_measured() -> None:
+    """``impact/judged-mana/by-set/make_out.py``'s output (2026-12-25)."""
+    raw = files("mtg_utils").joinpath("data/kinds_in_play_by_set.json").read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == (
+        "5a87470d9c4eabe584973a081def489ed8e303e35424d5e5145a3fa75772939e"
+    )
 
 
 def test_the_share_of_spells_is_the_sets_own() -> None:
