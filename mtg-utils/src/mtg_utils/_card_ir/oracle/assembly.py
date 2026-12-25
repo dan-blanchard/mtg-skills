@@ -866,12 +866,13 @@ def beside(place: Place, rules: tuple[WriteOver, ...]) -> Iterator[Beside]:
 
 
 def _speaks_of(node: object, number: object) -> bool:
-    """Whether ``node`` names the choice phase gave this ``number``."""
+    """Whether ``node`` names the choice phase gave this ``number``: a player or an
+    object by its ``group``, an instruction by the choice it reads."""
     if isinstance(node, list):
         return any(_speaks_of(held, number) for held in node)
     if not isinstance(node, dict):
         return False
-    named = node.get("group") == number and "group" in node
+    named = number in (node.get("group"), node.get("reads_chosen_group"))
     return named or any(_speaks_of(held, number) for held in node.values())
 
 

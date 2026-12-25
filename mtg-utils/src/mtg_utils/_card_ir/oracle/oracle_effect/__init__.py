@@ -4,8 +4,6 @@ of them."""
 
 from __future__ import annotations
 
-from dataclasses import replace
-
 from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle.context import ParseContext
 from mtg_utils._card_ir.oracle.oracle_effect import (
@@ -28,5 +26,5 @@ INSTRUCTIONS: tuple[Arm, ...] = (
 def instruction(ctx: ParseContext) -> comb.Parser[Body]:
     """One instruction, "you may" in front of it where it is a choice (CR 608.2d)."""
     plain = comb.alt(*(arm(ctx) for arm in INSTRUCTIONS))
-    may = say("you may", plain).map(lambda read: replace(read[0], optional=True))
+    may = say("you may", plain).map(lambda read: imperative.if_you_may(read[0]))
     return comb.alt(may, plain)

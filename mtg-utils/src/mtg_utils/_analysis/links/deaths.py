@@ -1781,6 +1781,31 @@ def _spares_commanders(prop: object) -> bool:
     )
 
 
+def _host_token(prop: object) -> str | None:
+    """What an Aura or Equipment has to be on, where that leaves some of them out
+    ("target Aura attached to a land" - Savaen Elves: ``AttachedTo:Land``; "to a
+    creature you control" - Miracle Worker); ``None`` for "attached to a creature" or
+    "to a permanent", which nearly every one is (stated), and for one object named
+    before."""
+
+    held = getattr(prop, "to", None) if tag_of(prop) == "AttachedTo" else None
+    kind = getattr(held, "filter", None) if tag_of(held) == "Host" else None
+    if tag_of(kind) != "Typed":
+        return None
+    asks = [*filter_core_types(kind), *_narrowing(kind)]
+    if whose := getattr(kind, "controller", None):
+        asks.append(whose if isinstance(whose, str) else tag_of(whose) or "")
+    return (
+        None
+        if len(asks) == 1 and asks[0] in _HOSTS
+        else ":".join(["AttachedTo", *asks])
+    )
+
+
+#: What nearly every Aura or Equipment on the battlefield is on.
+_HOSTS = ("Creature", "Permanent")
+
+
 def _narrowing_token(prop: object) -> str:
     """One filter predicate as a token: its tag, with the colour, keyword or
     supertype it names, or the comparison it makes; a counter comparison with
@@ -1858,6 +1883,22 @@ def _narrowing_token(prop: object) -> str:
     return tag
 
 
+def _arms(filt: object) -> list[object]:
+    """The arms of an ``Or`` or an ``And`` that name what is on the battlefield: "target
+    nonland permanent or suspended card" (Venser's Diffusion) has one more, a card in
+    exile, which is no permanent and narrows none (CR 702.62b)."""
+    return [
+        arm
+        for arm in list_field(filt, "filters")
+        if tag_of(filt) != "Or"
+        or all(
+            getattr(prop, "zone", None) == "Battlefield"
+            for prop in list_field(arm, "properties")
+            if tag_of(prop) == "InZone"
+        )
+    ]
+
+
 def _arms_dropped(filt: object) -> tuple[str, ...]:
     """The core types of the arms of an ``Or`` filter (at any depth) whose own
     narrowing :func:`_narrowing` drops in flattening it: an arm asking a token
@@ -1869,7 +1910,7 @@ def _arms_dropped(filt: object) -> tuple[str, ...]:
         return ()
     flat = set(_narrowing(filt))
     out: list[str] = []
-    for arm in list_field(filt, "filters"):
+    for arm in _arms(filt):
         own = set(_narrowing(arm))
         if tag == "Or" and own - flat:
             out.extend(filter_core_types(arm) or ("",))
@@ -1888,7 +1929,7 @@ def _narrowing(filt: object) -> tuple[str, ...]:
     or less" - Puncturing Light)."""
     tag = tag_of(filt)
     if tag in ("Or", "And"):
-        arms = [set(_narrowing(arm)) for arm in list_field(filt, "filters")]
+        arms = [set(_narrowing(arm)) for arm in _arms(filt)]
         if not arms:
             return ()
         joined = set.intersection(*arms) if tag == "Or" else set.union(*arms)
@@ -1915,6 +1956,7 @@ def _narrowing(filt: object) -> tuple[str, ...]:
             and tag_of(getattr(prop, "reference", None)) == "LastCreated"
         )
     }
+    tokens.update(filter(None, map(_host_token, list_field(filt, "properties"))))
     words = getattr(filt, "type_filters", None) or ()
     for word in words:
         if isinstance(word, MirrorVariant):

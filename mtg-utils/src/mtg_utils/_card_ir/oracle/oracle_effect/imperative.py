@@ -231,14 +231,20 @@ def put_counters(ctx: ParseContext) -> comb.Parser[Body]:
 
 
 def remove_counters(ctx: ParseContext) -> comb.Parser[Body]:
-    """ "remove an egg counter from it"."""
+    """ "remove an egg counter from it", "from target creature", "from each creature you
+    control"."""
 
-    def body(read: list) -> Body:
+    def body(read: list) -> Body | None:
         count, kind, thing = read
+        if not thing.one and thing.said != "group":
+            return None  # "from each of up to two", or among them: the words say which
         held = {"counter_type": kind, "count": fixed(count), "target": thing.node}
+        if thing.said == "group":
+            held["scope"] = {"type": "All"}
         return on(thing, {"type": "RemoveCounter", **held})
 
-    return say("remove", COUNT, COUNTER_NOUN, "from", already_named(ctx)).map(body)
+    where = comb.alt(one_thing(ctx), group(ctx))
+    return map_opt(say("remove", COUNT, COUNTER_NOUN, "from", where), body)
 
 
 def tap_or_untap(ctx: ParseContext) -> comb.Parser[Body]:
@@ -547,11 +553,24 @@ def either_of(ctx: ParseContext, first: Body, second: Body) -> Body | None:
 
 
 def _yours(body: Body) -> dict:
-    """The effect of a branch, where phase says that what you sacrifice is yours."""
+    """The effect of a branch, or of what "you may" do, where phase says that what you
+    sacrifice is yours."""
     effect = body.effect
     if effect["type"] != "Sacrifice":
         return effect
-    return {**effect, "target": {**effect["target"], "controller": "You"}}
+    target = effect["target"]
+    if kinds := target.get("filters"):
+        yours = {**target, "filters": [{**k, "controller": "You"} for k in kinds]}
+    elif target["type"] == "Typed":
+        yours = {**target, "controller": "You"}
+    else:
+        return effect  # an object named before is yours already
+    return {**effect, "target": yours}
+
+
+def if_you_may(body: Body) -> Body:
+    """``body`` where "you may" stands in front of it (CR 608.2d)."""
+    return replace(body, effect=_yours(body), optional=True)
 
 
 def chooses_no_target(body: Body) -> bool:

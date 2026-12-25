@@ -338,8 +338,9 @@ def _sharing(ctx: ParseContext) -> comb.Parser[dict]:
 
 
 def _attached(ctx: ParseContext) -> comb.Parser[dict]:
-    """ "attached to it", "attached to that creature": what holds the Aura or the
-    Equipment is this card or the object chosen before."""
+    """ "attached to it", "attached to that creature", "attached to a creature": what
+    holds the Aura or the Equipment is this card, the object chosen before, or any of a
+    kind."""
 
     def held_by(read: list) -> dict | None:
         if read[0].node == SELF:
@@ -348,7 +349,17 @@ def _attached(ctx: ParseContext) -> comb.Parser[dict]:
             return None
         return _prop("AttachedTo", to={"type": "Host", "filter": PARENT})
 
-    return map_opt(say("attached to", already_named(ctx)), held_by)
+    def of_a_kind(s: str) -> tuple[dict, str] | None:
+        read = say("attached to", so_many(ctx)).run(s)
+        if read is None:
+            return None
+        ((count, thing),), rest = read
+        if count != 1 or thing.node["type"] != "Typed":
+            return None  # "a creature or land": phase has no such holder
+        return _prop("AttachedTo", to={"type": "Host", "filter": thing.node}), rest
+
+    before = map_opt(say("attached to", already_named(ctx)), held_by)
+    return comb.alt(before, comb.Parser(of_a_kind))
 
 
 #: A size one object has beside another's, by phase's ``Comparator``.
@@ -440,17 +451,26 @@ _SUSPENDED = say("suspended card", comb.opt(lit("you own"))).map(
 )
 
 
-def _or_suspended(found: list[Filter], s: str) -> tuple[list[Filter], str] | None:
-    """ "permanent with a time counter on it or suspended card": a permanent where it
-    is, or a card in exile."""
-    read = comb.preceded(comb.tag(" or "), _SUSPENDED).run(s)
+#: Between two groups of which one thing is done.
+_AND_EACH = " and each "
+
+
+def _or_suspended(
+    found: list[Filter], s: str
+) -> tuple[tuple[list[Filter], list[str]], str] | None:
+    """ "permanent with a time counter on it or suspended card", "each permanent and
+    each suspended card": a permanent where it is, or a card in exile."""
+
+    joint = comb.alt(comb.tag(" or "), comb.tag(_AND_EACH))
+    read = comb.seq(joint, _SUSPENDED).run(s)
     if read is None:
         return None
     here = [
         replace(f, properties=(*f.properties, _prop("InZone", zone="Battlefield")))
         for f in found
     ]
-    return [*here, read[0]], read[1]
+    (said, suspended), rest = read
+    return ([*here, suspended], [said]), rest
 
 
 # ── The whole filter ─────────────────────────────────────────────────────────
@@ -530,7 +550,8 @@ def filters(
                 out += [one] if one not in out else []
         beside = None if zoned else _or_suspended(out, rest)
         if beside is not None:
-            return (beside[0], [*joints, " or "]), beside[1]
+            (both, joint), rest = beside
+            return (both, [*joints, *joint]), rest
         return (out, joints), rest
 
     return comb.Parser(go)
@@ -612,7 +633,7 @@ def _said(ctx: ParseContext, how: str) -> comb.Parser[Thing]:
         if found is None:
             return None
         (kinds, joints), rest = found
-        if how != "group" and " and " in joints:
+        if how != "group" and any(j in (" and ", _AND_EACH) for j in joints):
             return None  # "target artifact and enchantment": two phrases, not one
         return Thing(joined(kinds), how, _kinds(kinds), multi), rest
 

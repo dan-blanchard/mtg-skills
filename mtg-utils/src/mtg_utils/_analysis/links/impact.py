@@ -646,6 +646,13 @@ def _identity(token: str) -> bool:
 TIMED_NAMED_K = 6.62
 
 
+def _any_of(token: str) -> tuple[str, ...]:
+    """The narrowings an ``Either`` token names one of (an ``Or`` of them); none for any
+    other."""
+    kind, _, rest = token.partition(":")
+    return tuple(rest.split("|")) if kind == "Either" else ()
+
+
 def narrowing_kind(token: str) -> str:
     """A narrowing token's kind, the unit ``cast_board.py`` measured a timed
     cast's share by: a power, toughness or mana-value bound by its comparison
@@ -2021,7 +2028,10 @@ class Board:
         "Measured presence for identity kinds"), token by token:
 
         - ``"figure"``: a kind with its own measured per-game figure f
-          (:attr:`timed_named`, at most 1);
+          (:attr:`timed_named`, at most 1); any of several kinds whose shares together
+          reach the whole board, at the largest figure of them, a floor (stated): one
+          of them is there no less often than that one alone ("attacking, blocking, or
+          tapped creature" - Sonar Strike: ``Tapped``'s);
         - ``"presence"``: what a creature IS (colour, colour count, creature
           type, keyword, supertype, card type, an "or" of them, measured as
           the or), the measured presence p of a matching opposing creature
@@ -2045,11 +2055,14 @@ class Board:
         basis = "none"
         for token in as_read(narrowed):
             share = self.names((token,))
+            measured = figures.get(narrowing_kind(token))
             if share >= 1.0:
-                continue
+                kinds = _any_of(token)
+                measured = max((figures[k] for k in kinds if k in figures), default=1.0)
+                if measured >= 1.0:
+                    continue
             if token in _COMBAT_STATES or token.partition(":")[0] in _COMBAT_NARROWINGS:
                 return None, "combat"
-            measured = figures.get(narrowing_kind(token))
             if measured is not None:
                 got, why = 1 - (1 - min(1.0, measured)) ** self.opponents, "figure"
             elif token in presence and _identity(token):
@@ -2089,9 +2102,9 @@ class Board:
         """One narrowing token's share, or ``None`` where the number has no
         reading for it."""
         kind, _, rest = token.partition(":")
-        if kind == "Either":
+        if kinds := _any_of(token):
             # one of several narrowings (an ``Or`` of them): at most their sum
-            parts = [self._names_one(part) for part in rest.split("|")]
+            parts = [self._names_one(part) for part in kinds]
             if any(part is None for part in parts):
                 return None
             return min(1.0, sum(p for p in parts if p is not None))

@@ -7,7 +7,7 @@ import json
 import pytest
 
 from mtg_utils._card_ir.oracle import assembly, oracle_target, read_own_words
-from mtg_utils._card_ir.oracle.context import ParseContext
+from mtg_utils._card_ir.oracle.context import PARENT, TRIGGERING, Named, ParseContext
 from mtg_utils._card_ir.oracle.oracle_effect import sequence
 from mtg_utils.testkit import test_phase_records
 
@@ -43,9 +43,9 @@ def _said(filt: dict) -> list[tuple[list, object, list]]:
     return [(k["type_filters"], k["controller"], k["properties"]) for k in kinds]
 
 
-def _reads(words: str) -> dict | None:
+def _reads(words: str, ctx: ParseContext | None = None) -> dict | None:
     """The instruction ``words`` say, or nothing where they are not read whole."""
-    read = sequence.sentence(ParseContext(), words)
+    read = sequence.sentence(ctx or ParseContext(), words)
     return read and read.clauses[0].body.effect
 
 
@@ -91,12 +91,88 @@ def test_another_creature_or_a_token():
     effect = _one("Old Man Willow", "Sacrifice")
     assert effect["count"] == {"type": "Fixed", "value": 1}
     assert _said(effect["target"]) == [
-        (["Creature"], None, [{"type": "Another"}]),
-        ([], None, [{"type": "Token"}]),
+        (["Creature"], "You", [{"type": "Another"}]),
+        ([], "You", [{"type": "Token"}]),
     ]
 
 
 # ── What an object is to another, and to its group ────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "on"),
+    [
+        ("Devout Harpist", (["Creature"], None, [])),
+        ("Piety Charm", (["Creature"], None, [])),
+        ("Miracle Worker", (["Creature"], "You", [])),
+        ("Savaen Elves", (["Land"], None, [])),
+    ],
+)
+def test_an_aura_attached_to_a_kind_of_permanent(name, on):
+    held = _one(name, "Destroy")["target"]
+    assert held["type_filters"] == [{"Subtype": "Aura"}]
+    (prop,) = held["properties"]
+    assert (prop["type"], prop["to"]["type"]) == ("AttachedTo", "Host")
+    assert _said(prop["to"]["filter"]) == [on]
+
+
+#: The object of the trigger's event, no target and not this card.
+EVENTS = ParseContext(event=Named(TRIGGERING))
+
+
+def test_what_the_events_object_holds_is_not_read():
+    """Phase's ``AttachedTo`` has a word for this card and for the target alone."""
+    words = "Destroy target Aura attached to it."
+    assert _reads(words, EVENTS) is None
+    assert _reads(words, ParseContext(last=Named(PARENT))) is not None
+
+
+@pytest.mark.parametrize("node", [PARENT, TRIGGERING])
+def test_a_color_shared_with_the_target_or_with_the_events_object(node):
+    words = "Destroy target creature that shares a color with it."
+    held = "event" if node == TRIGGERING else "last"
+    (prop,) = _reads(words, ParseContext(**{held: Named(node)}))["target"]["properties"]
+    assert (prop["type"], prop["reference"]) == ("SharesQuality", node)
+    assert _reads(words, ParseContext(event=Named({"type": "SelfRef"}))) is None
+
+
+# ── The modes of a modal spell ───────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "at", "effect"),
+    [
+        ("Timecrafting", 1, "PutCounter"),
+        ("Dust of Moments", 0, "RemoveCounter"),
+        ("Dust of Moments", 1, "PutCounterAll"),
+        ("Piety Charm", 0, "Destroy"),
+    ],
+)
+def test_a_mode_of_a_modal_spell_is_read_from_the_cards_own_words(name, at, effect):
+    """Phase has a mode's words in ``modal.mode_descriptions`` and not on its ability."""
+    before, after = _records(name)
+    assert before["abilities"][at]["description"] is None
+    assert after["abilities"][at]["effect"]["type"] == effect
+
+
+def test_a_mode_is_not_read_where_phase_counts_the_modes_otherwise():
+    rec = copy.deepcopy(test_phase_records("Piety Charm")[0])
+    rec["modal"]["mode_descriptions"].append("Draw a card.")
+    assert read_own_words(rec) == rec
+
+
+def test_time_counters_leave_each_permanent_and_each_suspended_card():
+    """CR 702.62b says which cards are suspended."""
+    effect = _one("Dust of Moments", "RemoveCounter")
+    assert (effect["count"]["value"], effect["scope"]) == (2, {"type": "All"})
+    assert _said(effect["target"]) == [
+        (["Permanent"], None, [HERE]),
+        (["Card"], None, SUSPENDED),
+    ]
+    assert _reads("Destroy target permanent and each suspended card.") is None
+    words = "Remove a counter from each of up to two target creatures."
+    assert _reads(words) is None
+    assert "scope" not in _reads("Remove a time counter from target permanent.")
 
 
 def test_an_equipment_attached_to_the_creature_that_deals_damage():
@@ -359,7 +435,7 @@ def test_a_size_of_its_own_and_one_beside_another(words, held):
             "Destroy target Equipment attached to ~.",
         ),
         (
-            "Destroy target Equipment attached to a creature.",
+            "Destroy target Equipment attached to a creature or land.",
             "Destroy target Equipment attached to ~.",
         ),
         # phase has another choice for a card that lies in a zone, and for several
@@ -405,6 +481,29 @@ def test_a_number_that_no_body_names_does_not_stop_the_write():
     first["sub_ability"]["player_scope"] = {"type": "DeclaredPlayers", "group": number}
     before = json.dumps(rec)
     assert json.dumps(read_own_words(rec)) == before
+
+
+def test_an_instruction_that_reads_the_numbered_choice_stops_the_write():
+    """Heated Argument's rider names the creature chosen first by
+    ``reads_chosen_group``, where others name it by ``group``."""
+    (argument,) = test_phase_records("Heated Argument")
+    body = argument["abilities"][0]
+    (number, rider) = body["declares_chosen_group"], body["sub_ability"]["sub_ability"]
+    assert rider["reads_chosen_group"] == number
+    rec = test_phase_records("Sonar Strike")[0]
+    (first,) = [body for body in rec["abilities"] if body["effect"]]
+    first["sub_ability"]["reads_chosen_group"] = first["declares_chosen_group"]
+    before = json.dumps(rec)
+    assert json.dumps(read_own_words(rec)) == before
+
+
+def test_what_one_kind_leaves_open_is_a_difference_unless_we_say_several():
+    """One kind in the place of several says nothing by a field at rest; one kind in the
+    place of ONE does: "whose" left open is not "yours"."""
+    phases = {"type": "Typed", "type_filters": ["Creature"], "controller": None}
+    ours = {**phases, "controller": "You"}
+    assert assembly._apart_in(ours, phases) == ["controller"]
+    assert assembly._apart_in({"type": "Or", "filters": [ours]}, phases) == []
 
 
 # ── What phase reads itself one day ──────────────────────────────────────────

@@ -28,11 +28,21 @@ def _figure(name: str, family: str, part: str) -> float:
     )
 
 
+DIFFUSION = ("Venser's Diffusion", "removal")
+
+
 @pytest.mark.parametrize(
     ("name", "family", "part", "low", "high"),
     [
-        # a kill of a tapped creature is under a plain kill's .72 to .75 a copy
-        ("Sonar Strike", "removal", "theirs", 0.4, 0.75),
+        # 4 damage kills .698 a copy; at a tapped creature alone it kills .937 of that,
+        # and at one of three kinds no less
+        ("Sonar Strike", "removal", "theirs", 0.64, 0.69),
+        # what Boomerang's kind returns: a nonland permanent, and beside them a card in
+        # exile, which is none; artifacts and enchantments are on .3 of their boards
+        (*DIFFUSION, "theirs: artifact, alternative to its creature", 0.15, 0.35),
+        (*DIFFUSION, "theirs: enchantment, alternative to its creature", 0.12, 0.3),
+        # nearly every Aura is on a creature: one is there in one game of fifteen
+        ("Devout Harpist", "removal", "theirs: enchantment", 0.03, 0.08),
         ("Radiant Strike", "removal", "theirs", 0.4, 0.75),
         ("Cut Short", "removal", "theirs", 0.4, 0.76),
         # one Forest to the hand at each turning up, beside the one put
@@ -45,7 +55,17 @@ def test_the_figures_of_mended_clauses(name, family, part, low, high):
     assert low <= _figure(name, family, part) <= high
 
 
+@pytest.mark.parametrize("name", ["Savaen Elves", "Miracle Worker"])
+def test_an_aura_on_some_permanents_alone_has_no_figure_of_all_auras(name):
+    """No figure says how many Auras lie on lands, or on creatures of yours."""
+    fams = card_readout(test_card(name), LIMITED).families
+    (removal,) = [fam for fam in fams if fam.family == "removal"]
+    assert removal.figures == ()
+    assert "a narrowing the supply cannot read" in str(removal)
+
+
 def test_a_strike_at_a_creature_aims_no_damage_at_a_player():
+
     assert _figure("Sonar Strike", "life", "theirs") == 0
     assert _figure("Sonar Strike", "life", "aimed") == 0
 
