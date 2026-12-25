@@ -1,0 +1,86 @@
+"""Haste given to a creature as it arrives is that turn's attack (CR 302.6, 702.10b;
+ADR-0070, the amendment "saves, and keywords for a turn"): to each creature whose
+arrival sets an ability off, to one an Equipment is moved to, once by an exhaust
+ability, and to the card itself for another creature given up.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from mtg_utils._analysis.links import ability_classes as ac
+from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import families as fa
+from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.value_readout import card_readout
+from mtg_utils.testkit import test_card
+
+LIMITED = BOARDS["limited"]
+GIVEN = "theirs, attacks of your creatures it gives haste"
+
+
+def _boosts(name: str) -> dict[str, float]:
+    read = card_readout(test_card(name), LIMITED)
+    assert not read.errors
+    return {
+        figure.part: figure.value
+        for family in read.families
+        if family.family == "boosts"
+        for figure in family.figures
+        if figure.value
+    }
+
+
+def _open(name: str) -> dict[str, str]:
+    rows = ac.classify(fa.card_row(test_card(name), LIMITED))
+    return {
+        effect: word
+        for row in rows
+        for effect, word in zip(row.silent, row.silent_words, strict=True)
+    }
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # an attack of the average arriving creature is .78 life (2.6 power, .43 of them
+        # attack, .7 unblocked). By hand: 1.9 turns out x .5 Allies a turn
+        ("Wartime Protestors", 0.55, 0.95),
+        # 2.3 turns out x .8 creatures a turn x .7 (a card to discard)
+        ("Olivia, Mobilized for War", 0.75, 1.20),
+        # used once: .75 of the copies x .7 creatures that turn
+        ("Draconautics Engineer", 0.25, 0.60),
+        # 3.1 turns out x .6 of them with an arrival
+        ("Swiftfoot Boots", 1.10, 1.70),
+        # a 5/4 flier's own: .6 cast x 5 x .7 x .9 unblocked x .9 (another to give up)
+        ("Butcher of the Horde", 1.10, 2.40),
+    ],
+)
+def test_haste_on_arrival_is_that_turn_s_attack(name, low, high):
+    assert low < _boosts(name)[GIVEN] < high
+    assert _open(name) == {}
+
+
+def test_the_equip_line_says_the_static_s_attack_and_counts_it_once():
+    got = bi.boosted(test_card("Swiftfoot Boots"), LIMITED)
+    each = [round(part.life, 9) for part in got.parts if part.life]
+    assert len(each) == 2
+    assert len(set(each)) == 1
+    assert got.life == pytest.approx(each[0])
+
+
+def test_an_equip_that_asks_more_is_moved_to_fewer_arrivals():
+    """Lightning Greaves asks nothing, Swiftfoot Boots one mana, for the same haste."""
+    asks = {
+        name: bi.boosted(test_card(name), LIMITED).life
+        for name in ("Lightning Greaves", "Swiftfoot Boots")
+    }
+    assert asks["Lightning Greaves"] >= asks["Swiftfoot Boots"] > 0
+
+
+# invariant: a token's own haste, and a creature taken for the turn, are read elsewhere
+def test_what_the_other_readers_hold_stands():
+    assert _boosts("Krenko, Baron of Tin Street")[GIVEN] == pytest.approx(
+        0.103, abs=0.01
+    )
+    assert GIVEN not in _boosts("Molten Primordial")

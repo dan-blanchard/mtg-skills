@@ -6280,6 +6280,57 @@
    "decision": "decisions 13, 74 and 80; G765 (3)",
    "example": "Temporal Firestorm",
    "mark": "quick pass W7.sweep: yours out of its own sweep, one a kick"
+  },
+  {
+   "id": "W7.enters",
+   "word": "boost_impact.ENTERS_HASTE_ROW",
+   "family": "boost",
+   "formula": "haste to each creature whose arrival sets it off",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted arrivals and the measured first able turn's attack"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'Whenever another Ally you control enters, put a +1/+1 counter on that creature and it gains haste until end of turn': it attacks on the turn it comes (CR 302.6, 702.10b), so every arrival its trigger names, on each own turn after the card is out, is one attack of the average creature that enters, as row B6b.2 reads a static's. LOW: the counter it comes with is no part of the attack, and the creatures that come on the card's own turn are left out; HIGH: one that has haste itself counts too",
+   "decision": "decisions 74 and 80; G765 (4)",
+   "example": "Wartime Protestors",
+   "mark": "quick pass W7.enters: the arrival attack of each creature its trigger names"
+  },
+  {
+   "id": "W7.worn",
+   "word": "boost_impact.WORN_HASTE_ROW",
+   "family": "boost",
+   "formula": "an Equipment's haste on a creature that arrives",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted arrivals and the measured first able turn's attack"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'Equipped creature has hexproof and haste' is worth something on the turn a creature comes alone (CR 302.6, 702.10b): one creature a turn at most is equipped as it arrives, on each own turn after the Equipment is out, where half your lands pay the equip beside it (Board.spare_mana). HIGH: the Equipment leaves the creature that wore it, and a creature with haste itself counts too; LOW: the turn the Equipment itself comes is left out, and the equips' own mana figure counts none for the arrivals",
+   "decision": "decisions 74 and 80; G765 (4)",
+   "example": "Swiftfoot Boots",
+   "mark": "quick pass W7.worn: the arrival attack of a creature equipped as it comes"
+  },
+  {
+   "id": "W7.given_up",
+   "word": "boost_impact.GIVEN_UP_HASTE_ROW",
+   "family": "boost",
+   "formula": "haste bought for another creature",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted arrivals and the measured first able turn's attack"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "'Sacrifice another creature: This creature gains your choice of vigilance, lifelink, or haste until end of turn': on the turn it comes the choice is haste, its own arrival attack at printed haste's own rates, as often as another creature of yours is there to give up; the creature given up stands in the payment's own figure (decision 122: an option at its full number). HIGH: few players give a creature up for one attack",
+   "decision": "decisions 74, 80, 122 and 125; G765 (4)",
+   "example": "Butcher of the Horde",
+   "mark": "quick pass W7.given_up: its own arrival attack, for another creature given up"
   }
  ],
  "beyond": {

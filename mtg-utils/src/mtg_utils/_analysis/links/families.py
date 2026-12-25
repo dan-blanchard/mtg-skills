@@ -1654,13 +1654,22 @@ def _boost_read(
     got = bi.boosted(card, board)
     trick = tr.tricks(card, board)
     ability = ab.ability_boosts(card, board)
-    to_others = {(bi.HASTE_ROW, QUICK), (bi.MADE_HASTE_ROW, QUICK)}
-    given = sum(p.life for p in got.parts if to_others & set(p.inputs))
+    to_others = {
+        (row, QUICK)
+        for row in (
+            bi.HASTE_ROW,
+            bi.MADE_HASTE_ROW,
+            bi.ENTERS_HASTE_ROW,
+            bi.WORN_HASTE_ROW,
+        )
+    }
+    hasty = [p for p in got.parts if p.life and bi.EQUIP_MIRROR not in p.marks]
+    given = sum(p.life for p in hasty if to_others & set(p.inputs))
     equips = got.asked or ability.equips
     own_life = (
         got.life
         if not given
-        else sum(p.life for p in got.parts if not to_others & set(p.inputs))
+        else sum(p.life for p in hasty if not to_others & set(p.inputs))
     )
     status = trick.status or None
     told = (fed.TALLIED, fed.TALLIED_LOW)

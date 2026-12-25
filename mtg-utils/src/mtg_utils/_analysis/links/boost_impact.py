@@ -1990,12 +1990,15 @@ def given_haste(
     """(life, its uses by own turn): haste given to your creatures as they enter
     (row B6b.2; CR 702.10b, 302.6): on each own turn after one the source ended out,
     the creatures entering that turn (the counted event, a creature a turn where it
-    names one) of the kind it reaches, each its :func:`_attack_life`."""
-    group = link.who == "group"
+    names one; every arrival its own trigger names: :func:`_as_it_enters`) of the kind
+    it reaches, each its :func:`_attack_life`."""
+    named = _as_it_enters(link)
+    group = link.who == "group" or named
     cells, word = _narrow_cells(link if group else replace(link, who="group"))
     if word:
         return 0.0, ()
-    enters = replace(link, event_row="enters_creature", conditional=False, gates=())
+    row = link.event_row if named else _A_CREATURE_ENTERS
+    enters = replace(link, event_row=row, conditional=False, gates=())
     life, used = 0.0, []
     rows = turn_weights(printed_value(card), board, stays_as(card))
     for turn, w in weighed(rows, when):
@@ -2012,6 +2015,56 @@ def given_haste(
     return life, tuple(used)
 
 
+def _as_it_enters(link: BoostLink) -> bool:
+    """Whether a trigger gives haste for the turn to the creature whose arrival sets
+    it off ("Whenever another Ally you control enters, ... it gains haste until end of
+    turn"): every one that enters while the card is out attacks that turn (CR 302.6,
+    702.10b). None for a creature it takes, or one it aims at."""
+    return (
+        link.delivery == "triggered:enters"
+        and link.event_row.startswith(_ENTERS)
+        and (link.who, link.held) == ("one", TURN)
+        and not link.targeted
+        and "GainControl" not in link.unit_effects
+    )
+
+
+def _worn_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part | None:
+    """The haste an Equipment's creature has, on one that arrives and is equipped the
+    same turn: a creature a turn while the Equipment is out, as often as the mana its
+    equip asks beside the cast is there, its attack that turn (the mana is the equip's
+    own figure). ``None`` where it moves for more than mana."""
+    moves = [
+        one
+        for one in card_boost_links(card)
+        if one.verb == _ATTACH_VERB
+        and one.moves == _ITSELF
+        and one.delivery == "activated"
+        and not (one.other_cost or one.conditional)
+    ]
+    if not moves:
+        return None
+    asks = min(one.mana_in for one in moves)
+
+    def beside(turn: int) -> float:
+        # the arrivals a source out on ``turn`` meets are the next turn's
+        return min(1.0, (turn + 1) * board.spare_mana / asks) if asks else 1.0
+
+    life = given_haste(replace(link, who="one"), card, board, beside)[0]
+    if not life:
+        return None
+    here = "measured" if _measured(board) else "carried"
+    part = Part(
+        kind,
+        link.unit,
+        link.ability,
+        status=STATED,
+        inputs=((GIVEN_HASTE, here), (HALF_POWER, STATED), (EQUIPS, STATED)),
+        life=life,
+    )
+    return qp.quick(part, qp.row(WORN_HASTE_ROW))
+
+
 #: What an ability does beside giving haste, where its creature is put into play for
 #: the turn alone and goes at its end: the one attack is all it does.
 _PUTS_IN = frozenset({"ChangeZone", "CopyTokenOf"})
@@ -2024,6 +2077,14 @@ _CHAPTER_GATES = frozenset({"counter_filter", "saga_chapter"})
 #: The other abilities of a land under one {T} (``BoostLink.key_units``).
 _LANDS_OWN = frozenset({"Mana", "Meld"})
 GIVEN_ONCE_ROW = "R2B.G10"
+#: Haste for the turn to each creature whose arrival sets the ability off.
+ENTERS_HASTE_ROW = "W7.enters"
+#: An Equipment's haste on a creature that arrives (:func:`_worn_haste`).
+WORN_HASTE_ROW = "W7.worn"
+#: Haste a creature buys itself for another creature given up.
+GIVEN_UP_HASTE_ROW = "W7.given_up"
+#: The event rows of what enters under your control.
+_ENTERS, _A_CREATURE_ENTERS = "enters", "enters_creature"
 #: Haste for the turn on the tokens the same line makes.
 MADE_HASTE_ROW = "R2B.G10.o4"
 GIVEN_ONCE = "haste given once, or to the creature put into play for the turn"
@@ -2041,13 +2102,30 @@ def _copied_kind(link: BoostLink, card: dict) -> str:
     return ""
 
 
+def _grows_itself_beside(link: BoostLink, card: dict) -> bool:
+    """Whether the counter an ability puts beside the haste it gives your others is on
+    the card itself ("Other creatures you control gain haste ... Put a +1/+1 counter on
+    this creature"): a figure of its own."""
+    return any(
+        one.unit == link.unit and one.held == COUNTER and one.who == "self"
+        for one in card_boost_links(card)
+    )
+
+
 def _bought_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part | None:
-    """Haste a creature buys itself for mana ("{R}: this creature gains haste"): its own
-    arrival-turn attack on the arrivals whose mana pays for both."""
+    """Haste a creature buys itself for mana ("{R}: this creature gains haste") or for
+    another creature given up (``Board.untapped_others``): its own arrival-turn attack
+    on the arrivals that can pay for it."""
     life, _status = own_haste(replace(link, conditional=False), card, board)
     came = arrival_rows(card, board)
     cost = printed_value(card) + link.mana_in
-    paid = [(t, w * _mana_fits(cost, board, t)) for t, w in came]
+    given = link.permanents_given
+
+    def pays(turn: int) -> float:
+        fits = _mana_fits(cost, board, turn) if link.mana_in else 1.0
+        return fits * (board.untapped_others(given, turn) if given else 1.0)
+
+    paid = [(t, w * pays(t)) for t, w in came]
     if not life or not came:
         return None
     share = sum(w for _t, w in paid) / sum(w for _t, w in came)
@@ -2060,7 +2138,7 @@ def _bought_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part 
         life=life * share,
         asked=link.mana_in * sum(w * tapped_price_on(t, "use") for t, w in paid),
     )
-    return qp.marked(part, qp.row(GIVEN_ONCE_ROW))
+    return qp.marked(part, qp.row(GIVEN_UP_HASTE_ROW if given else GIVEN_ONCE_ROW))
 
 
 def _haste_once(
@@ -2072,6 +2150,8 @@ def _haste_once(
         # another permanent given up (a land), a price this reading does not charge
         return None
     did = set(link.unit_effects) - (_WITH_A_CARD if link.cast else frozenset())
+    if _ONLY_ONCE in link.unpriced and _grows_itself_beside(link, card):
+        did -= {"PutCounter"}
     puts = did & _PUTS_IN
     if did - (_WAITS | _PUTS_IN | _GOES_AGAIN) or (puts and not did & _GOES_AGAIN):
         return None
@@ -2227,7 +2307,7 @@ def haste_part(
         folded_keywords(link) != {bp.HASTE}
         or link.side not in ("yours", "either")
         or link.back_face
-        or _ONLY_ONCE in link.unpriced
+        or (_ONLY_ONCE in link.unpriced and link.who != GROUP)
         or link.sets_base
     ):
         return None
@@ -2240,7 +2320,10 @@ def haste_part(
             now = haste_part(free, card, board, kind, both(when, held))
             return on_its_turns(whole, now) if now else None
         return qp.quick(whole, qp.row(COUNT_IF_ROW)) if qp.admits(link) else None
-    if link.who == "self" and link.use_kind == "mana" and link.held == TURN:
+    bought = link.use_kind == "mana" or (
+        link.use_kind == "other_cost" and link.permanents_given
+    )
+    if link.who == "self" and bought and link.held == TURN:
         return _bought_haste(link, card, board, kind)
     if link.who not in ("one", "group") or link.conditional:
         return None
@@ -2249,7 +2332,9 @@ def haste_part(
     if land and link.key_units > 1:
         beside -= _LANDS_OWN
     row, here = HASTE_ROW, "measured" if _measured(board) else "carried"
-    if link.gates or link.other_cost or beside or not link.repeatable:
+    if named := _as_it_enters(link):
+        row = ENTERS_HASTE_ROW
+    elif link.gates or link.other_cost or beside or not link.repeatable:
         once = _haste_once(link, card, board, when)
         if once is None:
             return None
@@ -2257,7 +2342,7 @@ def haste_part(
         life = sum(n * _attack_life(entry[_turn_key(t)]) for t, n in once)
         used, row = tuple(once), GIVEN_ONCE_ROW
         inputs = ((GIVEN_ONCE, qp.QUICK), (HALF_POWER, STATED))
-    else:
+    if named or row == HASTE_ROW:
         life, used = given_haste(link, card, board, when)
         inputs = ((GIVEN_HASTE, here), (HALF_POWER, STATED))
         among = link.who == "group" and not link.others and _own_creature(link, card)
@@ -4160,7 +4245,7 @@ def _mirror(link: BoostLink, card: dict, board: Board, kind: str) -> Part:
     copy), counted once on them (:func:`boosted`), and an equip's asked mana."""
     statics = _bearer_statics(card)
     parts = [link_boosted(lk, card, board) for lk in statics]
-    sized = [p for p in parts if p.value]
+    sized = [p for p in parts if p.value or p.life]
     if not sized:
         # a static that hands a triggered ability out is that line's own, not the
         # attach's: the equip falls to what its creature gets from it
@@ -4186,6 +4271,7 @@ def _mirror(link: BoostLink, card: dict, board: Board, kind: str) -> Part:
         link.unit,
         link.ability,
         value=sum(p.value for p in sized),
+        life=sum(p.life for p in sized),
         status=qp.QUICK if any(p.status == qp.QUICK for p in sized) else STATED,
         inputs=tuple(dict.fromkeys(inputs)),
         marks=tuple(dict.fromkeys([*marks, *([EQUIP_ASKED] if asked else [])])),
@@ -5271,6 +5357,10 @@ def link_boosted(
         # an ability used at will is the ability number's (``ability_boost_impact``):
         # read here as well it was counted twice
         return Part(kind, link.unit, link.ability, word=ONE_TURN_WORD)
+    if word == HASTE_GRANT and link.held == ATTACHED and kind == EQUIPMENT:
+        worn = _worn_haste(link, card, board, kind)
+        if worn is not None:
+            return worn
     static_haste = word == HASTE_GRANT and link.held == STATIC
     if static_haste or (word == HASTE_WORD and when is None):
         given = haste_part(link, card, board, kind, when)
@@ -5736,7 +5826,8 @@ def boosted(card: dict, board: Board) -> Boosted:
             else ""
         ),
         asked=min((p.asked for p in parts if p.asked), default=0.0),
-        life=sum(p.life for p in parts),
+        # an attach of the card itself mirrors its statics' haste too
+        life=sum(p.life for p in parts if EQUIP_MIRROR not in p.marks),
     )
 
 
