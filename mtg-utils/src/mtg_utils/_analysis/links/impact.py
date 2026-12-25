@@ -104,6 +104,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from mtg_utils._analysis.links.draws import DrawLink
     from mtg_utils._analysis.links.life import LifeLink
     from mtg_utils._analysis.links.mana import ManaLink
+    from mtg_utils._analysis.links.token_bodies import TokenBodyLink
 
 #: Whose permanent an event is about, as a wait asks: an opponent's, yours,
 #: or any player's (a trigger on any creature dying: one link is counted
@@ -1257,6 +1258,9 @@ class Board:
     #: token's trigger on its own leaving (:func:`as_it_ends`); empty for every other
     #: reading.
     token_ends: tuple[tuple[int, float], ...] = field(default=(), kw_only=True)
+    #: How often what those tokens' own trigger waits for comes on each own turn, over
+    #: the turns they are out (:func:`token_fires`); empty for every other reading.
+    token_fires: tuple[tuple[int, float], ...] = field(default=(), kw_only=True)
     #: Index N: the share of games that last at least N of your own turns
     #: (limited's from ``~/mtg/tuner-work/cause-graph/impact/board_counts.py``,
     #: ``board-counts.txt``, the phantom last turn dropped; Commander's from
@@ -4914,7 +4918,10 @@ def as_it_ends(
     sacrifices itself too (CR 700.4, 701.21a; ``Board.ends_itself``). For one on the
     leaving of a creature token the card makes, the board says how many of the tokens
     its maker makes leave on each turn (:func:`token_ends`,
-    ``Board.token_ends``)."""
+    ``Board.token_ends``). For any other trigger a token it makes has, how often its
+    event comes over the token's stay (:func:`token_fires`)."""
+    if (event := getattr(link, "token_event", None)) is not None:
+        return replace(board, token_fires=token_fires(card, link, board, event))
     if not link.own_death:
         return board
     if isinstance(board.face, OneTurn) and not link.delivery.startswith("granted:"):
@@ -5008,15 +5015,9 @@ def token_ends(
     at the share of tokens made on that turn that leave on each later one (the stay by
     class); one its maker sacrifices as the turn ends leaves then. Empty where the
     ability makes no creature token (a Role, an artifact)."""
-    from mtg_utils._analysis.links.token_bodies import card_token_body_links
-
-    ability = getattr(link, "ability", "")
-    face = ability.partition("|")[0]
-    mine = [m for m in card_token_body_links(card) if m.unit.partition("|")[0] == face]
-    made = [m for m in mine if m.unit == ability] or mine
-    if not made:
+    best = _maker_of(card, link, board)
+    if best is None:
         return ()
-    best = max(made, key=lambda one: body_worth(card, one, board))
 
     def gone(at: int, turn: int) -> float:
         if best.one_turn or turn <= at:
@@ -5031,6 +5032,52 @@ def token_ends(
         for turn in range(1, len(board.reaches))
     )
     return tuple((turn, count) for turn, count in left if count > 0)
+
+
+def _maker_of(
+    card: dict,
+    link: DeathLink | DrawLink | LifeLink | ManaLink | BodyLink,
+    board: Board,
+) -> TokenBodyLink | None:
+    """The line of ``card``'s that makes the creature token whose ability ``link`` is,
+    the best where several do; ``None`` where none makes a creature."""
+    from mtg_utils._analysis.links.token_bodies import card_token_body_links
+
+    ability = getattr(link, "ability", "")
+    face = ability.partition("|")[0]
+    mine = [m for m in card_token_body_links(card) if m.unit.partition("|")[0] == face]
+    made = [m for m in mine if m.unit == ability] or mine
+    return max(made, key=lambda one: body_worth(card, one, board), default=None)
+
+
+def token_fires(
+    card: dict,
+    link: DeathLink | DrawLink | LifeLink | ManaLink | BodyLink,
+    board: Board,
+    event: how_often.Event,
+) -> tuple[tuple[int, float], ...]:
+    """How often ``event`` comes on each own turn, what the trigger of a creature token
+    ``link``'s ability makes waits for ("Whenever you cast a noncreature spell, this
+    token deals 1 damage to each opponent"): each token the count reads
+    (:func:`body_worth`), over the turns one made on that turn is out
+    (``boost_impact.token_stay``) as a card's own trigger reads it
+    (``how_often.over``). Empty for a token of one turn, whose stay is half a round."""
+    from mtg_utils._analysis.links.boost_impact import token_stay
+
+    best = _maker_of(card, link, board)
+    if best is None or best.one_turn:
+        return ()
+
+    def comes(at: int) -> dict[int, float]:
+        stay = token_stay(at, board, one_turn=False)
+        return dict(how_often.over(event, board, [(at, stay)]))
+
+    by_turn = {at: comes(at) for at in range(1, len(board.reaches))}
+    fired = (
+        (turn, body_worth(card, best, board, lambda at, t=turn: by_turn[at].get(t, 0)))
+        for turn in by_turn
+    )
+    return tuple((turn, count) for turn, count in fired if count > 0)
 
 
 def leave_turns(

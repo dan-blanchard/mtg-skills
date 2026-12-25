@@ -55,8 +55,8 @@ def test_a_price_never_covers_its_line() -> None:
         if (one.unit, one.families) == (0, "protection")
     ]
     assert line.cls == "Z"
-    # a discard at each use its mana leaves: .7 to .8 uses, a cast's share of a turn out
-    assert 0.55 <= _figure("Mondo Gecko", "card draw", "yours: cards given up") <= 0.85
+    # a discard for each creature its hexproof saves, .026 of them
+    assert 0.02 <= _figure("Mondo Gecko", "card draw", "yours: cards given up") <= 0.026
 
 
 def test_another_card_of_its_own_name_is_no_price() -> None:

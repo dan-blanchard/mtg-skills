@@ -55,6 +55,23 @@ def _cast(name: str, board=COMMANDER, mana: float | None = None) -> float:
     )
 
 
+@pytest.mark.parametrize(
+    ("name", "part", "low", "high"),
+    [
+        # "Whenever this token attacks, you gain 1 life": made .83 times a seen copy, each
+        # out 2.7 of its later turns made on turn 3, 2.2 on turn 4, .42 attacks a turn
+        ("Moseo, Vein's New Dean", "yours", 0.6, 0.66),
+        ("Send in the Pest", "yours", 0.52, 0.58),
+        # "Whenever you cast a noncreature spell, this token deals 1 damage to each
+        # opponent": 1.4 a token of turn 3 (.06 to .12 on theirs, .33 to .44 on yours)
+        ("Cornered by Black Mages", "theirs", 0.62, 0.7),
+    ],
+)
+def test_a_tokens_own_trigger_goes_off_over_the_tokens_stay(name, part, low, high):
+    got = _moved(name, LIMITED)
+    assert low < getattr(got, part) < high
+
+
 # ── the reading rules ─────────────────────────────────────────────────────────
 
 

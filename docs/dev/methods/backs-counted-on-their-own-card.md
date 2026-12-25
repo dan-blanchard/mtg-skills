@@ -5,7 +5,7 @@ files:
 kind: measured
 script: outside the repo, beside the measurements under impact/: back-faces/inputs.py (the kinds), counts3-e/add_backs.py with counts3-e/cells.py (the block `cards`), from the saved cells run-counts-3/back_faces.json and run-counts-3b/cells.json; then mend-counts-e/add_cells.py, from its own counts (count.py, count.<SET>.json)
 sha256:
-  - 25781de28b1c979a46080b6a7992c6aa66045b33671d237daff97c55cc2f2745
+  - e9c9dc9f789736581a9aa988a08bf308a1d7bac729ed04384c9ef098b63dbd8d
 ---
 
 ## WHAT IT DOES

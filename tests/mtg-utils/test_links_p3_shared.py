@@ -40,7 +40,7 @@ def _figure(card: dict, family: str, unit: str, part: str = "") -> float:
 def test_the_pinned_files() -> None:
     held = {
         "five_colours.json": "53810eb034c4e7a95c5541e39368c22bde67c3fe739716fc94e2e3ea08e7f3ca",
-        "back_faces.json": "25781de28b1c979a46080b6a7992c6aa66045b33671d237daff97c55cc2f2745",
+        "back_faces.json": "e9c9dc9f789736581a9aa988a08bf308a1d7bac729ed04384c9ef098b63dbd8d",
     }
     for name, digest in held.items():
         raw = files("mtg_utils").joinpath(f"data/{name}").read_bytes()

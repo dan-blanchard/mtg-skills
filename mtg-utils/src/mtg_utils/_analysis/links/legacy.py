@@ -2472,7 +2472,10 @@ DEATH: tuple[Departure, ...] = (
         " creature's normal state and the controller chooses when to cast the"
         " Aura (0.516 of the opponents' creatures on Commander, not the"
         " condition value's 0.361 nor the rest of it, 0.155)",
-        2,
+        # 1 since our own parser types a static's condition phase left as its
+        # words: Homarid's "exactly one tide counter on this creature" is read
+        # as the condition it is (its own counters: the owner's ruling G60)
+        1,
         _static_unread,
         reads=_unread(_unread_carried),
         blocked_by="the record carries a condition there (terms._unplaced_held:"
@@ -2481,10 +2484,7 @@ DEATH: tuple[Departure, ...] = (
         " static applies to is or does, DEATH L32b's shape, or on whose turn"
         " it is, L32c's): with L28c deleted, Tahngarth's Rage's -2/-1"
         " 'Otherwise' would read the condition value (theirs 0.516 to 0.361 on"
-        " Commander) where the owner's ruling G68 reads none; Homarid's '-1/-1"
-        " as long as there is exactly one tide counter on this creature' (its"
-        " own counters, a condition by the owner's ruling G60) moves a link"
-        " fact and no number",
+        " Commander) where the owner's ruling G68 reads none",
     ),
     Departure(
         "L16e",

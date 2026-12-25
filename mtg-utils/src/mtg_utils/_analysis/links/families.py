@@ -289,6 +289,8 @@ CREATURE_TOKENS = "creature tokens"
 #: The life number's unit (``life_impact.life_moved``); and haste's arrival-turn
 #: attack (``body_presence.arrival_attack``), in ONE opponent's life points.
 LIFE_POINTS = "life points"
+#: The part those attacks stand under, a card's and a sneaked spell's tokens' alike.
+ARRIVAL_ATTACK = "arrival attack (one opponent)"
 #: The graveyard number's unit (``graveyard_impact.graveyard_cards_moved``).
 GRAVEYARD_CARDS = "cards moved from a graveyard"
 #: The counter number's unit (``counter_impact.spells_stopped``).
@@ -1004,7 +1006,9 @@ def _leave_value(
     if link.creature:
         whole = abs(im.card_link_impact(card, link, board, _sided(side)))
         if _sided(side) != "theirs":
-            return whole
+            if pa.brings_itself_home(link):
+                note(QUICK)
+            return whole * pa.home_share(link)
         if link.reach != "all" and (link.any_size or link.counted_amount):
             note(str(qp.row(ANY_SIZE_ROW)["status"]))
         if im.size_wait_read(link, board)[1] and im.held_for_its_size(card, link):
@@ -1192,6 +1196,7 @@ def _leave_read(
 
     lost = {part: taken(accepts) for part, accepts in sides}
     itself = any(link.whose == "self" for link in own if pa.is_payment(link))
+    home = any(map(pa.brings_itself_home, own))
     if itself and {"yours", pa.PAID} <= set(lost):
         # the card itself leaves once: what is no price is the rest of the two together
         # (a price of another permanent is a loss of its own, beside a sweep's)
@@ -1230,11 +1235,15 @@ def _leave_read(
                 max((one.status for one in fights), key=lambda s: RANK.get(s, 0))
                 or UNRECORDED
                 if part == YOUR_FIGHTER
+                else QUICK
+                if part == "yours" and home
                 else UNRECORDED,
                 pa.words(card, [link for link in own if pa.is_payment(link)], board)
                 if part == pa.PAID
                 else tuple(dict.fromkeys(one.word for one in fights if one.word))
                 if part == YOUR_FIGHTER
+                else (pa.BROUGHT_HOME,)
+                if part == "yours" and home
                 else (),
             )
             for part, _accepts in sides
@@ -1322,7 +1331,7 @@ def _leave_used(card: dict, link: DeathLink, side: str | None, board: Board) -> 
         use for _t, use, _p in nc.card_use_turns(card, link, board, _sided(side))
     )
     if link.creature or link.reach != "one":
-        return used
+        return used * pa.home_share(link)
     return min(used, _leave_value(card, link, side, board, lambda _status: None))
 
 
@@ -2179,6 +2188,11 @@ def _token_body_read(
     return (
         Figure("yours", got.body, WIN_POINTS, status, (*got.rows, *got.left)),
         Figure("their own boosts", got.boost, WIN_POINTS, status),
+        *(
+            (Figure(ARRIVAL_ATTACK, got.attack, LIFE_POINTS, QUICK),)
+            if got.attack
+            else ()
+        ),
     )
 
 
@@ -2715,7 +2729,7 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "token body",
-        units=(WIN_POINTS,),
+        units=(WIN_POINTS, LIFE_POINTS),
         label="creature tokens' bodies",
         built=lambda card, _side: tkb.card_token_body_links(card),
         # every token maker is counted: a body of a known size, or a copy's average
@@ -3108,7 +3122,7 @@ def _presence_read(
     if attack is not None:
         out.append(
             Figure(
-                "arrival attack (one opponent)",
+                ARRIVAL_ATTACK,
                 attack.life,
                 LIFE_POINTS,
                 attack.status if attack.status in RANK else None,

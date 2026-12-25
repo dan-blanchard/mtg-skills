@@ -2859,10 +2859,11 @@ def holding(
 ) -> When | None:
     """The chance on each own turn that you have what a conditional link asks
     (``link.asks``, read by ``gates.when`` as every family's is); ``None`` where it asks
-    another thing or no file answers. ``said``: the kind as the line says it, where the
-    caller reads "it" as one you have (:func:`rider_holds`)."""
+    another thing or no file answers, unless the card's own lines alone bring it about
+    (``fed.tallied``). ``said``: the kind as the line says it, where the caller reads
+    "it" as one you have (:func:`rider_holds`)."""
     if link.asks is None:
-        return None
+        return fed.tallied(link, card, board)
     if (left := gates.missed(link, card)) is not None:
         return gates.when(left, printed_value(card), board, stays_as(card))
     kind, least, others = link.asks
@@ -5148,12 +5149,13 @@ def link_boosted(
             read = _entered_haste(link, card, board, kind)
             if read is not None:
                 return read
-        if word in _CONDITIONS and link.asks:
+        said = link.asks[0] if link.asks else ""
+        if word in _CONDITIONS and (said or fed.tallied(link, card, board)):
             # a haste is worth its arrival turn: the chance on that turn is counted
             read = link_boosted(answered(link), card, board, when)
             if read.word in _NOTHING:
                 return read
-            if link.opponent_decides and link.asks[0] == rare_conditions.DECLINED:
+            if link.opponent_decides and said == rare_conditions.DECLINED:
                 ours = replace(answered(link), opponent_decides=False)
                 left = rare_conditions.left_by_them(board)
                 read = link_boosted(ours, card, board, when)
@@ -5161,7 +5163,7 @@ def link_boosted(
             held = holding(link, card, board)
             if held is not None and (read.value or read.life) and not read.word:
                 now = link_boosted(answered(link), card, board, both(when, held))
-                late = link.asks[0] == holds.MAX_SPEED or link.condition == _EQUIPPED
+                late = said == holds.MAX_SPEED or link.condition == _EQUIPPED
                 if late and kind == ON_ITSELF and read.life:
                     # your speed is 1 as the card arrives, so its own haste is
                     # worth nothing; an Equipment moves onto it for its equip cost

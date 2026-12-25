@@ -68,8 +68,9 @@ def test_the_card_is_one_of_them_only_where_it_can_be_the_target(name, low, high
         # (.9 + .33) / (.9 + .5), the Human beside it for the Human you have
         ("Elder Cathar", "boosts", "counters placed", 0.61, 0.74),
         # turned over on turn 7 or later, another legendary creature beside it on .26 .28
-        # .29 of those turns: .25 cards x .3, never a card each time by naming itself
-        ("Venat, Heart of Hydaelyn", "card draw", "turned over", 0.065, 0.09),
+        # .29 of those turns: .37 cards x .3, never a card each time by naming itself (its
+        # own share of turning over, .51 and .73 for the .30 and .46 of its kind)
+        ("Venat, Heart of Hydaelyn", "card draw", "turned over", 0.095, 0.125),
     ],
 )
 def test_what_a_dead_or_unnamed_card_brings(name, family, part, low, high):

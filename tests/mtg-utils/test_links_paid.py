@@ -47,19 +47,19 @@ def test_a_permanent_given_up_is_paid_once_a_use(name, limited, brawl):
     ("name", "creatures", "want"),
     [
         # three other creatures a use (held to the boards that have them)
-        # by hand .184 uses x 3
-        ("Akul the Unrepentant", 3, 0.553),
-        # two a use: by hand .289 uses with the arrival turn's boards, which pay for
-        # none ({T}: CR 602.5a): .284 x 2
-        ("Whisper, Blood Liturgist", 2, 0.574),  # from the code
+        # by hand .184 uses, .96 of them with a creature card in hand to put, x 3
+        ("Akul the Unrepentant", 3, 0.529),
+        # two a use: by hand .284 uses ({T}: CR 602.5a), three in four of them with a
+        # creature card in the graveyard to target (CR 602.2b), x 2
+        ("Whisper, Blood Liturgist", 2, 0.427),  # from the code
     ],
 )
 def test_a_price_of_n_creatures_is_n_creatures(name, creatures, want):
     got = _figures(name, LIMITED, CREATURES)[paid.PAID].value
     assert got == pytest.approx(want, rel=0.01)
-    # what the readers that want the permanent gone read is one a use, as before
+    # what the readers that want the permanent gone read is one a use, found or not
     uses = impact(test_card(name), LIMITED, "yours", accepts=paid.is_payment)[0]
-    assert got == pytest.approx(creatures * uses, rel=0.01)
+    assert 0.7 * creatures * uses < got < creatures * uses
 
 
 def test_a_price_nobody_counted_is_charged_on_its_own_share():
@@ -113,11 +113,41 @@ def test_a_choice_is_paid_for_by_any_of_its_options():
         assert got == pytest.approx(both, rel=0.03)
 
 
+# invariant: a counter on each creature is no count of uses, before and after; the
+# example of before (Undercity Necrolisk) is counted by its own counter now
 def test_an_effect_that_hands_over_no_uses_keeps_the_abilitys_own_rate():
-    # Undercity Necrolisk: a +1/+1 counter (no uses handed over) beside menace for a turn
-    got = _figures("Undercity Necrolisk", LIMITED, CREATURES)[paid.PAID]
-    assert got.value == pytest.approx(0.543, rel=0.01)
+    # Aron, Benalia's Ruin: a +1/+1 counter on each creature of yours, as many as are out
+    got = _figures("Aron, Benalia's Ruin", LIMITED, CREATURES)[paid.PAID]
+    assert got.value == pytest.approx(0.393, rel=0.01)
     assert paid.OWN_RATE in vr_words(got)
+
+
+@pytest.mark.parametrize(
+    ("name", "unit", "price", "low", "high"),
+    [
+        # "Discard a card: this creature gains indestructible": .121 creatures saved, and
+        # the hand holds a card on .95 of those turns
+        ("Guardian of New Benalia", GIVEN_UP, "yours: cards given up", 0.105, 0.121),
+        ("Mondo Gecko", GIVEN_UP, "yours: cards given up", 0.02, 0.026),
+        # "you may pay 1 life. If you do, return this enchantment": home .564 times
+        ("Corpses of the Lost", "life points", "yours", -0.565, -0.5),
+        # "{4}{W}{W}, Sacrifice this creature: search for an Equipment card": .111 found
+        ("Honored Knight-Captain", CREATURES, paid.PAID, 0.1, 0.12),
+        # "Sacrifice another creature: put a +1/+1 counter": .52 counters placed
+        ("Undercity Necrolisk", CREATURES, paid.PAID, 0.5, 0.525),
+        # "{1}{G}, {T}, Discard a card: return this creature": .485 uses x sometimes
+        (
+            "Bramble Familiar // Fetch Quest",
+            GIVEN_UP,
+            "yours: cards given up",
+            0.12,
+            0.15,
+        ),
+        ("Bramble Familiar // Fetch Quest", CREATURES, "yours", 0.13, 0.155),
+    ],
+)
+def test_a_price_comes_as_often_as_what_it_buys(name, unit, price, low, high):
+    assert low <= _figures(name, LIMITED, unit)[price].value <= high
 
 
 def vr_words(figure):

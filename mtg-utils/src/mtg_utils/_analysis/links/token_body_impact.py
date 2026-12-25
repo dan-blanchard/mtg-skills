@@ -16,6 +16,12 @@ cell), from the turn after it is made (CR 302.6); a triggered one at its event's
 rate; half a round each, as a card's (``ability_boost_impact``). The two are parts,
 added.
 
+TOKENS A SNEAKED SPELL MAKES ATTACKING (row ``TK.6``; CR 702.190a, 508.4): on the
+counted share of casts at the sneak cost they enter after blocks, so each deals its
+power to the player there and then (:attr:`TokenBodies.attack`, in one opponent's life
+points as a haste creature's arrival attack is, never added to the points), and,
+tapped, loses its first block.
+
 The makers of separate abilities that both come are added as the count adds them, by the
 one rule both ask (``impact.makers_added``). This module holds no number but 0 and 1.
 """
@@ -39,6 +45,7 @@ from mtg_utils._analysis.links.ability_boost_impact import (
 from mtg_utils._analysis.links.answers import NO_SIZE
 from mtg_utils._analysis.links.bodies import body_arms_read
 from mtg_utils._analysis.links.boosts import COUNTER
+from mtg_utils._analysis.links.cost_impact import cheaper_casts_input
 from mtg_utils._analysis.links.protection_impact import _on_cell
 from mtg_utils._analysis.links.token_bodies import (
     A_CARD,
@@ -63,6 +70,8 @@ ONCE_ROW, ONE_ROW = "TK.4", "TK.5"
 #: counters a token's own trigger puts on it.
 COUNTED_ROW, SOME_ROW = "R2T.S1", "R2T.G1"
 PRICE_ROW = token_counts.PRICE_ROW
+#: Tokens a spell makes attacking where its sneak cost was paid.
+SNEAK_ROW = "TK.6"
 SADDLED_ROW, GROWS_ROW = "R2T.S2", "R2T.S3"
 
 
@@ -81,6 +90,9 @@ SADDLED = "a token made as a Mount attacks while saddled: the counted share"
 GROWS = "a token its own trigger puts +1/+1 counters on: each stays"
 ONE_USE = "a repeating maker under an uncounted condition: one use"
 ONE_TOKEN = "a number of tokens nothing counts: one"
+SNEAKED = (
+    "tokens a spell makes attacking: unblocked, at the counted share of its sneaks"
+)
 #: Why a token's body reads 0.
 NEVER_MADE = "a token never made from the hand"
 #: A printed 0/0 its maker attaches itself to as it is made (living weapon, CR
@@ -91,16 +103,19 @@ WATCHED_ROW = "R2T.G4.watched.b2"
 _TURN = "turn"
 _ACTIVATED = "activated"
 _ATTACKS = "triggered:attacks"
+SNEAK = "Sneak"
 #: "Whenever this token and at least one other creature token attack", and its row.
 _TOGETHER, TOGETHER_ROW = "MinCoAttackers", "R2T.G2.o4"
 
 
 @dataclass(frozen=True)
 class TokenBodies:
-    """A card's tokens: their bodies and their own boosts, points of win chance."""
+    """A card's tokens: their bodies and their own boosts, points of win chance, and
+    apart from both the damage of those that enter attacking, one opponent's life."""
 
     body: float = 0.0
     boost: float = 0.0
+    attack: float = 0.0
     rows: tuple[str, ...] = ()
     left: tuple[str, ...] = ()
 
@@ -325,6 +340,37 @@ def _parts(
     )
 
 
+def _sneaked(card: dict, link: TokenBodyLink, board: Board) -> tuple[float, float]:
+    """(the damage, the first blocks lost in points) of the tokens ``link`` makes
+    attacking, on the counted share of casts at the sneak cost (``cheaper_casts.json``):
+    every one is unblocked (CR 508.4d) and deals its printed power. HIGH: the attacker
+    returned for it deals none, which no count holds."""
+    always = replace(
+        link,
+        conditional=False,
+        gated=False,
+        own_condition=False,
+        unpriced=(),
+        branch=(),
+    )
+    share = cheaper_casts_input()["keyword"][SNEAK]["share"]
+
+    def power(turn: int) -> float:
+        held = token_counts.bodies_on(card, link, board, turn)
+        return sum(part * max(body.power or 0, 0) for body, part in held)
+
+    def first_block(turn: int) -> float:
+        up = replace(always, tapped=False), replace(always, tapped=True)
+        whole, down = (_body_price(card, one, board, turn) for one in up)
+        return whole - down
+
+    damage, lost = (
+        share * im.body_worth(card, always, board, each)
+        for each in (power, first_block)
+    )
+    return damage, lost
+
+
 def link_value(card: dict, link: TokenBodyLink, board: Board) -> float:
     """One link's points, its tokens' bodies and own boosts."""
     return sum(_parts(card, link, board))
@@ -349,6 +395,7 @@ def token_bodies(card: dict, board: Board) -> TokenBodies:
         return TokenBodies(
             sum(one.body for one in got),
             sum(one.boost for one in got),
+            sum(one.attack for one in got),
             tuple(dict.fromkeys(row for one in got for row in one.rows)),
             tuple(dict.fromkeys(word for one in got for word in one.left)),
         )
@@ -375,6 +422,9 @@ def token_bodies(card: dict, board: Board) -> TokenBodies:
         return TokenBodies()
     given_up = counter_impact.token_given_up(card, board)
     body, boost = (over(part) * (1 - given_up) for part in (0, 1))
+    sneaked = [_sneaked(card, lk, board) for lk in links if lk.sneaked]
+    attack = sum(damage for damage, _lost in sneaked) * (1 - given_up)
+    body -= sum(lost for _damage, lost in sneaked) * (1 - given_up)
     rows = [row for lk in links for row in _rows_of(lk)] if body else []
     rows += [counter_impact.TOKEN_ROW] if given_up else []
     if body:
@@ -390,8 +440,9 @@ def token_bodies(card: dict, board: Board) -> TokenBodies:
         rows += [ONCE_ROW] if token_counts.reads_once(card, links, board) else []
         one = any(token_counts.number_unread(card, lk, board) for lk in links)
         rows += [ONE_ROW] if one else []
+        rows += [SNEAK_ROW] if attack else []
     if boost:
         own = [b for lk in links for b in lk.boosts]
         rows += [ABILITY_ROW] if any(map(reads_boost, own)) else []
         rows += [GROWS_ROW] if any(map(reads_growth, own)) else []
-    return TokenBodies(body, boost, tuple(dict.fromkeys(rows)), left)
+    return TokenBodies(body, boost, attack, tuple(dict.fromkeys(rows)), left)

@@ -209,6 +209,7 @@ _READ_WITHOUT_A_LINK = frozenset(
         "TK.3",
         "TK.4",
         "TK.5",
+        "TK.6",  # a sneaked spell's tokens: the counted share of casts, no condition value
         # a put asked in a way the supply holds no cell for: a condition the card does
         # not bring is refused by the link's own field (``own_condition``)
         "S3.1",

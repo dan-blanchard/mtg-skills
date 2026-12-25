@@ -521,8 +521,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   hands out are read once a coming and not at III's counted share (.133 a game for .12 in the games: two
   faults that cancel; `DeathLink.chapter` is 0 on an ability a chapter grants); a front Saga's mana is read on
   the turn the Saga comes, whatever its chapter (`mana_impact.uses`); (c) the removal number's own loss of a Saga creature on the back (Jecht,
-  Crystal Fragments) beside a stay that holds its end; (d) row BB.3's one pooled share for
-  twenty cards that differ much; (e) the turning's mana charged. The transform line itself is
+  Crystal Fragments) beside a stay that holds its end; (d) settled by `left-numbers-2`: each counted
+  card reads its own share; (e) the turning's mana charged. The transform line itself is
   N7 because its worth is the back face's, whose abilities have rows of their own (Fable's
   chapter III, Sheoldred's and Vorinclex's activations, the flips: 44 played cards,
   0.66%). Three keep the word because their unit has a payoff of its own beside the turn
@@ -8911,3 +8911,19 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - The second arm inside ONE family reads the one condition value, .3, not the rest of the first (Omnath, Locus of All), LOW.
 - The Zombie Havengul Runebinder makes gets the +1/+1 counter for certain (its ruling); the number does not say so, LOW.
 - Wickerfolk Thresher's land arm makes .533 mana whether delirium holds or not: HIGH, about .25 by hand.
+
+### Left by `left-numbers-2` (2026-12-25)
+
+- Prices: Mistbreath Elder's returned creature is forced at each upkeep and its counter has no figure, so the price stands alone; the
+  three lands Pearl Lake Ancient returns are no price in any number; a cost paid for something no number counts (an Equipment's equip,
+  an X) stays at the ability's own rate, HIGH; a named price ("another Phyrexian") stays at its narrowing's weight then, LOW: Bloated
+  Processor on Brawl, where its counter has no figure (.06, .74 on limited). Neither price nor purchase asks whether the named one is there.
+- A condition the card alone feeds: Obscura Ascendancy (its feeding line asks a spell of one mana value, which no file counts) and
+  Beastmaster Ascension (its event is no row of the boosts) stand as they were; +1/+1 counters other cards bring too (Skyknight Squire,
+  Vadmir, New Blood) are another shape; Airbender Ascension's fourth counter, a trigger counted once, reads .47 where .37 is right.
+- Backs: Thing in the Ice is read by the instants and sorceries it counts though its own turning is counted (`by_card` of `own`): which
+  of the two is nearer was not asked.
+- CREATURES cast by a sneak cost enter attacking and unblocked too (CR 702.190b; Foot Ninjas and the eight others of
+  `cheaper_casts.json`): their arrival attack, as a haste creature's, is on no line. LOW by their power x .468.
+- `returns.json` holds the spells that give a creature its return one by one too (Fake Your Own Death .69, Feign Death .83); the arrivals
+  and the mana numbers read their mean, .75.

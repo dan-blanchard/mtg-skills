@@ -7,7 +7,9 @@ transforms is no new object, CR 701.27c, one exiled to return is): on the
 turns it stands turned over the back's rents REPLACE the front's; the two are never both
 there. How often it stands so is COUNTED in the games (``data/back_faces.json``: the
 face up at the end of each own turn, no result read), one curve for each KIND of
-turning, never a card's own: paid for with mana, by own turns since your mana fits the
+turning, and within it the card's OWN share where it was played often enough (its row of
+the kind's ``by_card``; ruling G758: a card's own count before the pooled one). The
+kinds: paid for with mana, by own turns since your mana fits the
 cost (the board's own mana, so each board has its own turn); night; the card's own
 trigger or count; a back that is a Saga, which leaves its face again. A card whose
 front is no creature (a Siege defeated, CR 310.12b; a Saga's last chapter; another
@@ -182,7 +184,8 @@ class Turning:
     each Phyrexian symbol paid in ``life`` (the count of symbols), whether that cost
     ``taps`` the card, and whether its controller chooses to turn it. ``cell``: the
     oracle id of a card read on its own counted cell; ``again``: how the back of such a
-    card leaves again."""
+    card leaves again; ``card``: the oracle id of a card whose own share of its kind's
+    turning is counted."""
 
     kind: str
     mana: int = 0
@@ -194,6 +197,7 @@ class Turning:
     comes: walker_turns.Comes | None = None
     cell: str = ""
     again: Again | None = None
+    card: str = ""
 
 
 @dataclass(frozen=True)
@@ -402,10 +406,20 @@ def crafted_thing(card: dict) -> Turning | None:
 
 @card_read("back_face_way")
 def way(card: dict) -> Turning | None:
-    """What turns ``card`` to a creature on its back, whether or not a body is read:
-    ``None`` where the back is no creature (the games count none), or the way is not
-    read (:func:`unread_back`; an instant or sorcery in front). A craft is read, on the
+    """What turns ``card`` to a creature on its back, whether or not a body is read,
+    by the card's own counted share where the games hold it (:func:`_share`): ``None``
+    where the back is no creature (the games count none), or the way is not read
+    (:func:`unread_back`; an instant or sorcery in front). A craft is read, on the
     counted chance of its material (:func:`material_chance`)."""
+    how = _way(card)
+    own = split_id(str(card.get("oracle_id") or ""))[0]
+    if how is None or own not in _by_card(how.kind):
+        return how
+    return replace(how, card=own)
+
+
+def _way(card: dict) -> Turning | None:
+    """:func:`way`, by its kind alone."""
     front, behind = _front_tree(card), _back_tree(card)
     if front is None or behind is None:
         return None
@@ -702,8 +716,18 @@ def _at(curve: Sequence[float], turns: int) -> float:
     return float(curve[min(turns, len(curve) - 1)])
 
 
-def _share(kind: str, turns: int) -> float:
-    """The counted share of a kind at ``turns`` own turns."""
+def _by_card(kind: str) -> Mapping[str, Any]:
+    """The shares of a kind counted a card at a time, by oracle id."""
+    row = back_faces_input()["kinds"].get(_CURVES.get(kind, kind), {})
+    return row.get("by_card", {})
+
+
+def _share(how: Turning, turns: int) -> float:
+    """The counted share at ``turns`` own turns: the card's own (``Turning.card``)
+    before its kind's, pooled over all the cards of it (G698, G758)."""
+    if own := _by_card(how.kind).get(how.card):
+        return _at(own["share"], turns)
+    kind = _CURVES.get(how.kind, how.kind)
     return _at(back_faces_input()["kinds"][kind]["share"], turns)
 
 
@@ -772,7 +796,7 @@ def turned(
     if how.nth is not None:
         row = back_faces_input()["kinds"][NTH]
         if (how.nth.least, how.nth.event) == (row["least"], row["event"]):
-            return _share(NTH, turn - cast)
+            return _share(how, turn - cast)
         return how.nth.by(board, cast, turn)
     if how.comes is not None:
         return how.comes.by(board, cast, turn)
@@ -784,10 +808,10 @@ def turned(
     if (cell := _cell(how.cell)) is not None:
         return _at(cell["share"], turn - cast)
     if _CURVES.get(how.kind, how.kind) != PAID:
-        return _share(how.kind, turn - cast)
+        return _share(how, turn - cast)
     return since_paid(
         how.mana,
-        lambda turns: _share(PAID, turns),
+        lambda turns: _share(how, turns),
         board,
         range(cast + 1 if how.taps else cast, turn + 1),
         lambda at: mana_value if at == cast else 0.0,
@@ -921,7 +945,7 @@ def _behind(card: dict, how: Turning, board: Board) -> float:
             for turn, weight in profile
         )
     return sum(
-        weight * _share(how.kind, turn - cast) * _points(behind, board, turn)
+        weight * _share(how, turn - cast) * _points(behind, board, turn)
         for cast, profile in _stock(card, board)
         for turn, weight in profile
     )

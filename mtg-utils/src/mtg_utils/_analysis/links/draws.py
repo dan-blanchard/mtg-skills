@@ -42,7 +42,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links import legacy, terms
+from mtg_utils._analysis.links import how_often, legacy, terms
 from mtg_utils._analysis.links.choices import (
     Option,
     additional_cost,
@@ -932,6 +932,8 @@ class DrawLink:
     hosted: int | None = None
     landfall: bool = False
     rate_event: str | Event = ""
+    #: What a made token's own trigger waits for (``life.LifeLink.token_event``).
+    token_event: Event | None = None
     #: The kind of permanent of yours (a row of ``having.turn_counts``) whose second
     #: entering in a turn it waits for: "Whenever ... another Ally you control enters,
     #: ... If this is the second time this ability has resolved this turn, draw a card."
@@ -4990,6 +4992,12 @@ def _granted_links(
                 else ()
             )
             costs, life, discards, random = _leaf_costs(leaves)
+            ends = is_made_tokens_end(body, given_to)
+            event = (
+                how_often.of_a_token(tree, given_to, body)
+                if kind == "token" and body_kind == "trigger" and not ends
+                else None
+            )
             for _at, link in _body_links(read):
                 link = replace(  # noqa: PLW2901
                     link,
@@ -4998,7 +5006,8 @@ def _granted_links(
                     spends_itself=paid.spends_itself if paid is not None else False,
                     costs=costs,
                     life_paid=life,
-                    own_death=is_made_tokens_end(body, given_to) or link.own_death,
+                    own_death=ends or link.own_death,
+                    token_event=event,
                 )
                 link, discards = _cost_discard(link, discards, random=random)  # noqa: PLW2901
                 yield _as_holder(link, holder)

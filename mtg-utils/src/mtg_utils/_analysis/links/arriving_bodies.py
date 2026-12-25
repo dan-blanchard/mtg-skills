@@ -7,10 +7,10 @@ of the games going on, times the share of such creatures still out, times its re
 (``body_presence``). By the reading (:func:`way`):
 
 * the card itself coming back (``paid``, ``cards``, ``trigger``) and dying to return
-  (``dies``): one return a copy, at the counted share (``data/returns.json``), from the
-  turns the card leaves play (CR 700.4; a new object, CR 400.7), its own printed body;
-  a ``trigger`` that asks a price reads the ``paid`` share and wait, a free one the
-  free cards' own ratio held at 1;
+  (``dies``): one return a copy, at the counted share (``data/returns.json``), the
+  card's OWN before its kind's (:func:`_share`), from the turns the card leaves play
+  (CR 700.4; a new object, CR 400.7), its own printed body; a ``trigger`` that asks a
+  price reads its own upper end (G578), a free one the free cards' ratio held at 1;
 * craft (CR 702.167a, ``craft``): the artifact is cast at its own class's share and
   wait, the return comes at the counted share from the next own turn the mana fits, its
   body is the back face's; the materials given up are not charged;
@@ -51,6 +51,7 @@ from mtg_utils._analysis.links.labels import returns_itself
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._analysis.links.protection_impact import kept_worth
 from mtg_utils._card_ir.crosswalk.boosts import counter_pt
+from mtg_utils._card_ir.paid_costs import split_id
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.enters import EnterLink
@@ -213,6 +214,15 @@ def _share_row(kind: str, link: EnterLink | None) -> str:
     return TRIGGER_PAID if kind == TRIGGER and link and link.pays else kind
 
 
+def _share(row_name: str, card: dict) -> float:
+    """How often ``card`` comes back of the chances the model gives it: its OWN counted
+    share where the file holds it (``by_card``, by oracle id; G758), its kind's pooled
+    one where not."""
+    row = returns_input()["kinds"][row_name]
+    own = split_id(str(card.get("oracle_id") or ""))[0]
+    return float(row.get("by_card", {}).get(own, row)["share"])
+
+
 def _starts(kind: str, card: dict, board: Board) -> list[tuple[int, float]]:
     """``(turn, share)``: the own turns from which a return can be asked, each with the
     share of seen copies (among the games that reach it): the turns the card leaves
@@ -268,6 +278,7 @@ def returns(
     asks = link.asks if link and link.route == CAST else None
     event = asks is not None and asks[0].startswith((having.GAINED, having.ENTERS))
     row = returns_input()["kinds"][_share_row(kind, link)]
+    came = _share(_share_row(kind, link), card)
     reaches, last = board.reaches, len(board.reaches) - 1
     starts = _starts(kind, card, board)
     out: dict[int, float] = {}
@@ -283,11 +294,7 @@ def returns(
             now = before + (most - before) * held if event else max(before, fits * held)
             if at <= last and reaches[start] > 0:
                 out[at] = out.get(at, 0.0) + (
-                    float(row["share"])
-                    * share
-                    * (now - before)
-                    * reaches[at]
-                    / reaches[start]
+                    came * share * (now - before) * reaches[at] / reaches[start]
                 )
             before = now
     return tuple(sorted(out.items()))
@@ -397,7 +404,7 @@ def _again(
     death too (``EnterLink.comes_again``): each returned body leaves as one of its cost
     does, and comes back at the same counted share, on the own turn after."""
     on = bp.read_on(board)
-    share = float(returns_input()["kinds"][DIES]["share"])
+    share = _share(DIES, card)
     out, last = dict(turns), dict(turns)
     for _ in on.reaches:
         after: dict[int, float] = {}

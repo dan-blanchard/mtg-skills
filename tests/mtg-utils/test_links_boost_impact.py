@@ -235,6 +235,8 @@ def test_nothing_reads_the_number():
         # the amount a life link counts: its levels, the graveyard's mean card
         "_analysis/links/how_many.py",
         "_analysis/links/how_often.py",
+        # how long a made token stays (``token_stay``): its own trigger's turns
+        "_analysis/links/impact.py",
         # the locked body is read on the same mix of a board's creatures (batch B3)
         # an enduring story counted for a line learned by its turns
         "_analysis/links/learned.py",

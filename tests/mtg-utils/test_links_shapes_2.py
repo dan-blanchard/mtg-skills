@@ -62,14 +62,14 @@ def test_the_two_way_symbols_file_is_the_counted_one() -> None:
         ("Boomerang Basics", "card draw", "yours", 0.67, 0.82),
         # one of each: three tokens on .67 of its copies
         ("A Killer Among Us", "tokens", "yours", 1.8, 2.2),
-        # two 3/3s where one stood: twice .225
-        ("Polukranos Reborn", "tokens", "turned over: yours", 0.4, 0.5),
+        # two 3/3s where one stood: twice .276, its own share of turning over
+        ("Polukranos Reborn", "tokens", "turned over: yours", 0.5, 0.6),
         # the bite spell's reading, as Rocky Rebuke's: .69
         ("Monstrous Emergence", "removal", "theirs", 0.62, 0.76),
         # a card for each of the .7 to .8 uses
         ("Olivia's Dragoon", "card draw", "yours: cards given up", 0.65, 0.9),
-        # two cards for each of its .175 returns
-        ("Haunted Dead", "card draw", "yours: cards given up", 0.3, 0.38),
+        # two cards for each of its .28 returns (counted: .351 a game it was cast in)
+        ("Haunted Dead", "card draw", "yours: cards given up", 0.5, 0.62),
         # 8 among three of the X it is paid with, or 4 to each of two:
         # .66 cast x 2 x about .7
         ("Meteor Swarm", "removal", "theirs", 0.85, 1.05),

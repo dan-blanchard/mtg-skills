@@ -471,3 +471,35 @@ def test_a_body_made_at_a_hit_reads_the_same_hits() -> None:
         if family.family == "bodies made (no token)"
     )
     assert 4.9 < points < 5.4
+
+
+def _points(name: str, family: str) -> float:
+    """The points of win chance a family reads a card at, its first figure."""
+    readout = card_readout(testkit.test_card(name), LIMITED)
+    return next(f.figures[0].value for f in readout.families if f.family == family)
+
+
+@pytest.mark.parametrize(
+    ("name", "family", "low", "high"),
+    [
+        # "as long as there are three or more cards exiled with this creature": it exiles
+        # .81 a game over 3.4 turns out, .24 a turn, so three by the sixth turn after it
+        # came .18 of the time; over its turns out .05, not the general .5 (6.84, 1.03)
+        ("Veteran Survivor", "boosts", 0.5, 0.75),
+        ("Veteran Survivor", "protection", 0.05, 0.1),
+        # five growth counters, one each time you gain life (.09 to .19 a turn): 14.7
+        ("Comforting Counsel", "boosts", 0.02, 0.1),
+    ],
+)
+def test_a_condition_the_card_alone_feeds_is_there_as_its_lines_bring_it(
+    name: str, family: str, low: float, high: float
+) -> None:
+    assert low < _points(name, family) < high
+
+
+# invariant: a line that asks a spell of one mana value is no count of your casts
+def test_a_feeding_line_with_a_condition_of_its_own_is_not_counted() -> None:
+    card = testkit.test_card("Obscura Ascendancy")
+    (tree,) = trees_for(card)
+    assert fed.tally_asked(tree.units[1]) == ("soul", 5)
+    assert _points("Obscura Ascendancy", "boosts") == pytest.approx(1.05, abs=0.01)

@@ -23,7 +23,7 @@ POINTS = "yours, the arrivals' presence"
 MANA = "a return's mana"
 HAND_CARDS = "cards put from your hand"
 FILE = Path(ar.__file__).parents[2] / "data" / "returns.json"
-FILE_SHA256 = "447a39099121022a8b9d59b2fb10f760dacfe4f899a463b959f3395447d76cef"
+FILE_SHA256 = "96038b7d8e5b5901cdb408d2c2e201870624599bcf68a4492e057ed69d843461"
 
 EXAMPLES = {
     "tunnel": testkit.test_card("Tunnel Rats"),
@@ -69,16 +69,19 @@ EXAMPLES = {
 #: (card, board) -> (returns or puts, points, the returns' mana, cards from hand)
 HAND = {
     # the points of the printed bodies: the curve by size, 2026-12-24
-    ("tunnel", "limited"): (0.321, 2.17, -0.62, 0),
-    ("tunnel", "brawl"): (0.253, 1.79, -0.50, 0),
-    ("haunt", "limited"): (0.342, 1.89, -0.43, 0),
-    ("haunt", "brawl"): (0.325, 1.98, -0.45, 0),
-    ("skeleton", "limited"): (0.328, 1.77, -0.27, 0),
-    ("skeleton", "brawl"): (0.261, 1.45, -0.22, 0),
-    ("hellcat", "limited"): (0.454, 5.99, 0, 0),
-    ("hellcat", "brawl"): (0.368, 4.98, 0, 0),
-    ("vessel", "limited"): (0.432, 5.59, 0, 0),
-    ("vessel", "brawl"): (0.294, 3.83, 0, 0),
+    # each at the card's OWN counted returns (left-numbers-2/hand_returns.py): on
+    # limited its first returns a game with a cast x the share of copies cast
+    # (Haunt .383 x .903, Skeleton .620 x .873), on Brawl its own ratio over the pooled
+    ("tunnel", "limited"): (0.256, 1.73, -0.49, 0),
+    ("tunnel", "brawl"): (0.202, 1.43, -0.40, 0),
+    ("haunt", "limited"): (0.346, 1.90, -0.44, 0),
+    ("haunt", "brawl"): (0.328, 1.99, -0.45, 0),
+    ("skeleton", "limited"): (0.541, 2.92, -0.45, 0),
+    ("skeleton", "brawl"): (0.430, 2.39, -0.36, 0),
+    ("hellcat", "limited"): (0.467, 6.14, 0, 0),
+    ("hellcat", "brawl"): (0.377, 5.11, 0, 0),
+    ("vessel", "limited"): (0.597, 7.71, 0, 0),
+    ("vessel", "brawl"): (0.406, 5.28, 0, 0),
     ("fake", "limited"): (0.558, 4.83, 0, 0),
     ("fake", "brawl"): (0.437, 3.82, 0, 0),
     ("stamina", "limited"): (0.557, 4.88, 0, 0),
@@ -90,9 +93,9 @@ HAND = {
     ("company", "limited"): (0.701, 7.08, 0, 0),
     ("company", "brawl"): (0.497, 5.14, 0, 0),
     # craft (CR 702.167a): impact/arriving-bodies/hand_craft2.py, at the artifact's
-    # own class (share 0.864, wait 2); the file's mana value 1, cost 3
-    ("landmark", "limited"): (0.522, 7.47, -0.67, 0),
-    ("landmark", "brawl"): (0.501, 7.53, -0.70, 0),
+    # own class (its own share 0.857, wait 2); the file's mana value 1, cost 3
+    ("landmark", "limited"): (0.518, 7.41, -0.67, 0),
+    ("landmark", "brawl"): (0.497, 7.47, -0.70, 0),
 }
 BOARDS = {"limited": LIMITED, "brawl": BRAWL}
 
@@ -110,6 +113,22 @@ def test_a_returned_or_put_creature_reads_its_body(card, board):
     assert got[POINTS] == pytest.approx(points, rel=0.03)
     assert got[MANA] == pytest.approx(mana, abs=0.03)
     assert got[HAND_CARDS] == pytest.approx(cards, abs=0.003)
+
+
+def test_a_card_counted_by_itself_comes_back_as_often_as_it_was_seen_to():
+    """Phoenix Chick's return ("Whenever you attack with three or more creatures, you
+    may pay {R}{R}"), logged in .088 of the games it was cast in: .079 a seen copy, not
+    the .21 of the five priced returns pooled. Wickerfolk Indomitable, which no file
+    counts, keeps the pooled share of the returns for mana."""
+    chick = testkit.test_card("Phoenix Chick")
+    link = next(k for k in ar.card_enter_links(chick) if arb.way(k, chick) == "trigger")
+    got = arb.link_arrived(link, chick, LIMITED).events.yours_creature
+    assert got == pytest.approx(0.0878 * 0.903, abs=0.002)
+    paid = returns_input()["kinds"]["paid"]
+    own = {row["name"]: row["share"] for row in paid["by_card"].values()}
+    assert own["Haunt of the Dead Marshes"] == 0.8451
+    assert arb._share("paid", EXAMPLES["haunt"]) == 0.8451
+    assert arb._share("paid", EXAMPLES["bears"]) == paid["share"]
 
 
 def test_a_cheaper_return_happens_more_and_a_bigger_body_is_worth_more():
@@ -354,25 +373,26 @@ def test_the_priced_return_row_is_an_upper_end_under_the_activated_one():
 
 
 def test_persistent_marshstalkers_priced_return_in_events():
-    """By hand: what it read on the free and priced cards' one row (.251 / .197, share
-    .7867), times .6357 over .7867: 0.203 / 0.159 returns per seen copy."""
+    """By hand: its own upper end, a logged use in .209 of its games with a cast x .873
+    of its copies cast: 0.183; on Brawl what it read at .7867 (.197), at its own .5711:
+    0.143 returns per seen copy."""
     card = testkit.test_card("Persistent Marshstalker")
     link = next(
         lk for lk in ar.card_enter_links(card) if arb.way(lk, card) == "trigger"
     )
-    for board, want in ((LIMITED, 0.203), (BRAWL, 0.159)):
+    for board, want in ((LIMITED, 0.183), (BRAWL, 0.143)):
         got = arb.link_arrived(link, card, board).events.yours_creature
         assert got == pytest.approx(want, rel=0.01)
 
 
 # invariant: the code's figures; the review's blind hand figures were 8.47 for Evil
 # Reawakened (the creature and its two counters) and 4.13 for Infernal Vessel's
-# return as a 4/3
+# return as a 4/3, at the pooled share: its own count is 1.353 for .981
 @pytest.mark.parametrize(
     ("name", "points"),
     [
         ("Evil Reawakened", 8.13),
-        ("Infernal Vessel", 5.586),
+        ("Infernal Vessel", 7.705),
     ],  # from the code  ; the curve by size, 2026-12-24
 )
 def test_the_grown_body_is_pinned(name, points):

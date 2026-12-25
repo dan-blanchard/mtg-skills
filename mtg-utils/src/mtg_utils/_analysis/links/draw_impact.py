@@ -1313,6 +1313,8 @@ def uses(
     if link.back_face:
         once = transformed_once(mana_value, board, link.loyalty_wait, link.loyalty)
         return at_once.on_turns(link, board, once)
+    if board.token_fires and link.token_event is not None:
+        return at_once.on_turns(link, board, board.token_fires)
     if on_its_leaving(link, stays):
         # on the card's own leaving; an ability of a permanent that works
         # only from the graveyard, once, when it is there
@@ -2331,8 +2333,9 @@ def price_only(card: dict, link: DrawLink, board: Board) -> bool:
     return got.yours > 0 and not got.theirs
 
 
-#: The share of an optional discard's uses that what it pays for counts: (link, its
-#: own uses) -> share (``paid.share``, handed in by the registry).
+#: The share of the uses of a discard you choose to make, or of an ability's cost, that
+#: what it pays for counts: (link, its own uses) -> share (``paid.share``, handed in by
+#: the registry).
 Paid = Callable[[DrawLink, float], float]
 
 
@@ -2379,10 +2382,11 @@ def link_lost(
         * (1 - having.other_arm(link.or_pays, turn))
         for turn, count in profile
     )
-    if yours and link.declinable and paid is not None:
-        # a card given up for what an "if you do" waits on: one use, one payment
+    if yours and paid is not None and (link.declinable or is_price(link)):
+        # a card given up for what an "if you do" waits on, or as an ability's cost: one
+        # use, one payment
         lost_yours *= paid(link, sum(n for _t, n in profile))
-    if yours and is_price(link):
+    elif yours and is_price(link):
         lost_yours *= _as_often_as_it_returns(card, link, board, profile)
     return Lost(theirs * lost_theirs * share, yours * lost_yours * share)
 

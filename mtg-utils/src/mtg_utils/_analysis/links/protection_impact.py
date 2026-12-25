@@ -119,7 +119,7 @@ from typing import Any
 
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
-from mtg_utils._analysis.links import gates, having, own_limits
+from mtg_utils._analysis.links import fed, gates, having, own_limits
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import uncounterable_impact as uk
@@ -1315,10 +1315,13 @@ def _held(
 ) -> float | None:
     """How often what a lifted ``link`` waits for is there where the row reads it at the
     one condition value and a file counts it (``gates.share``: during your turn, two
-    creatures dead this turn); ``None`` for any other row or condition."""
+    creatures dead this turn), or the card's own lines alone bring it about
+    (``fed.tally_share``); ``None`` for any other row or condition."""
     if row["factor"].get("ref") != ["condition", "value"]:
         return None
-    return gates.share(replace(link, conditional=True), card, board)
+    asked = replace(link, conditional=True)
+    share = gates.share(asked, card, board)
+    return fed.tally_share(asked, card, board) if share is None else share
 
 
 def _scaled(

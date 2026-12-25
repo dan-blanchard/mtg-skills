@@ -41,7 +41,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links import five_colours, having, legacy, terms
+from mtg_utils._analysis.links import five_colours, having, how_often, legacy, terms
 from mtg_utils._analysis.links.choices import (
     Option,
     of_its_half,
@@ -689,6 +689,9 @@ class LifeLink:
     hosted: int | None = None
     landfall: bool = False
     rate_event: str | Event = ""
+    #: What a made token's own trigger waits for (``how_often.of_a_token``), its uses
+    #: counted over that token's stay (``impact.token_fires``); ``None`` for any other.
+    token_event: Event | None = None
     #: For "whenever a player casts ..., ... to that player": whose casts this half
     #: counts and of which kind, ``yours:<kind>`` or ``theirs:<kind>`` of
     #: ``data/own_cast_rates.json`` (:func:`_by_caster`); ``""`` for any other link.
@@ -1803,6 +1806,9 @@ def _granted_links(
                 tap=cost.tap if cost is not None else False,
                 spends_itself=cost.spends_itself if cost is not None else False,
                 own_death=granted.own_death or link.own_death,
+                token_event=None
+                if granted.own_death
+                else how_often.of_a_token(tree, granted.token, granted.trigger),
                 holders=how_many.THEIR_DEAD if theirs else "",
                 branch=made + link.branch,
             )
