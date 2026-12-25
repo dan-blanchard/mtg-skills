@@ -64,7 +64,7 @@ one.
 - A Vehicle or a Spacecraft is worth what it has over the cheapest plain creatures that tap for it,
   at their own size and at a token's rents (a tapped creature keeps its text): a 4/4 with crew 4
   (Esika's Chariot) reads what a card's rent holds over a token's there; LOW where the crew would
-  have stayed home.
+  have stayed home, HIGH for crew 1 and for crew 4 and more, where no set of yours adds up to N.
 - HIGH: a token made on own turns 1 to 3, by 1.4 to 3.5 points (the file says where).
 - "Can't be blocked" leans on flying's line, which holds a flier's blocks: HIGH for a body that only
   attacks.

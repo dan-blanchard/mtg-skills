@@ -19,8 +19,9 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   the band would not change is LOW now: Spire Mechcycle's counters, Great Hall of the Biblioplex's pump. (d) A flier
   of yours past size 6 and "can't be blocked" on a big body lean on flying's line, which errs LOW there if the other route is right.
   (e) The crew's price is the rent of a plain creature of that power without a card's text (a token's rent), tapped on every own
-  turn the Vehicle is crewed: an upper figure for what is given up, since a creature that came that turn or would have stayed home
-  gives up less (CR 702.122a, 302.6), and nobody has counted it. So an N/N with crew N (Esika's Chariot, Shorikai, Fell Flagship,
+  turn the Vehicle is crewed: LOW where no set of yours adds up to N (with crew 1 you often tap a 2/2 or a 3/3), HIGH where the
+  creature came that turn or would have stayed home (CR 702.122a, 302.6); nobody has counted it. By the verifier's estimate the two
+  cancel for crew 2 and 3, and the Vehicle reads HIGH by about .7 with crew 1 and by .7 to 1.2 with crew 4 and more. So an N/N with crew N (Esika's Chariot, Shorikai, Fell Flagship,
   Shadowed Caravel) reads what a CARD's rent holds over a token's at that size, on limited 1.6 to 2.3: not 0, and not a measure of
   crewing. A Spacecraft's creature is tapped only until the ship is charged (CR 702.184a), and the price there is the same rent:
   Uthros Research Craft (0/8) reads 0, Squadron Carrier, Lumen-Class Frigate and Candela almost 0 on limited. A creature that becomes
@@ -8793,6 +8794,10 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - Breaching Dragonstorm reads 1.005 cards and .383 mana where 1.436 and .547 are right by hand ("mana value 8 or less" is as good as sure).
 - Brilliant Ultimatum's piles count no lands.
 - The Watcher in the Water reads nothing until "draws a card on an opponent's turn" is counted.
+- On Commander and Brawl a trigger set off by other cards reads the average deck's rate, also in a deck built for it: 100 cards left Commander's removal row, some of them played for their event (Dragon Tempest .17, Witch of the Moors .17, Archfiend of Ifnir .08, Frontier Siege .32; Mayhem Devil on Brawl .12). The deck's own share is the fit's, and no fit is read on these boards yet: MostWanted, TemurRoar and EternalMight moved by it.
+- Sarkhan's Unsealing reads both its events (casts of power 4 to 6, of 7 and more) at the one condition value (2.54 to 4.26 removals on Commander): HIGH.
+- Iroh, Tea Master's Spirits count a gift on every turn he is out where the uses are read at .7 (17.44 for 16.10), and the 1.6 permanents given away are priced by nobody; Etrata's hits are spread over the turn she arrives too (5.15 for 4.87).
+- Squadron Carrier gives your creatures flying, itself too (.53 for .00); Uthros Research Craft counts itself as an artifact, so it is a 1/8 (.27 for 0).
 - `waits.card_wait_links` keeps one arm of "a noncreature spell or a Dragon spell" (Runescale Stormbrood, Firespitter Whelp, Harnesser of Storms): read by the paused plan value alone.
 
 ### For our own parser
