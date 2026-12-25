@@ -50,8 +50,9 @@ name are no second pump: a pump that then fights reads one creature, as before (
 - One permission phase types as several statics ("becomes a 3/2 creature. It can't be blocked").
 - An "instead" whose condition no number weighs: the better arm.
 - An instruction another player decides on ("each opponent may", "for each opponent who does", a
-  voter's own, a villainous choice: Tempt with Glory, This Is How It Ends), and every instruction of an ability with a
-  sentence phase left unread (Light Up the Night, Rite of Ruin): nobody says they are done together.
+  voter's own, a villainous choice: Tempt with Glory, This Is How It Ends), and every instruction of
+  an ability with a sentence phase left unread (Light Up the Night, Rite of Ruin): nobody says they
+  are done together.
 - Several instructions each on a condition of its OWN: how many hold nobody counted, so the best of
   them counts (Kathril, Aspect Warper). One condition over the whole ability is one: both are done
   (Dust Animus).
@@ -74,3 +75,13 @@ Over the whole pool (35,447 cards, limited's board; removal, boosts, tricks, eve
 mana, with card draw and second casts by limited's list alone) 140 cards move, each read against
 its text; none falls. One is known to read too high: Cuombajj Witches, whose second target phase
 does not say an opponent chooses.
+
+## Before anything reads these numbers
+
+- The tuner's removals a game and its need pages read these sums: 28 cards of the whole pool give more
+  removals a game, on all three boards.
+- A trick's second creature counts where a second one ATTACKS (.40 of the time on limited), not where
+  one merely stands there (.69): a trick's figures are per fight. LOW for a second blocker.
+- A doubling's second creature holds a counter at the board's stated share (.2): LOW on a card that
+  hands counters out itself (Bristly Bill).
+- "The best of them" is a floor wherever this amendment says that nobody counted the rest.
