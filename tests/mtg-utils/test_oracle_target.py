@@ -236,8 +236,7 @@ def test_a_size_of_its_own_and_one_beside_another(words, held):
             "Return target creature card from your graveyard to its owner's hand.",
         ),
         (
-            "Return target creature or suspended card from your graveyard to its owner's"
-            " hand.",
+            "Return target creature or suspended card in a graveyard to its owner's hand.",
             "Return target creature or suspended card to its owner's hand.",
         ),
     ],
