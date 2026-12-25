@@ -842,7 +842,56 @@ def _python(command: Command) -> tuple[str, list[str], str | None]:
     return "", [], None
 
 
-def _told(command: Command) -> tuple[list[Command], list[str], bool]:
+def _in_its_folder(
+    words: list[tuple[str, ...]] | None, main: str
+) -> list[tuple[str, ...]] | None:
+    """A git command of Python's with its list laid open, where the folder it acts in
+    can be read: every ``-C`` a whole path the text settles. Else ``None``, and it is
+    judged as it was, in the folder of the program that starts it."""
+    # imported here, so that this change stands without the one that imports it above
+    from .shell import MOST as MOST_WAYS
+
+    elsewhere = ("--git-dir", "--work-tree", "core.worktree")
+    if not words or any(
+        w.casefold().startswith(elsewhere) for alt in words for w in alt
+    ):
+        return None
+    got = list(words)
+    for k, alt in enumerate(words[:-1]):
+        if alt != ("-C",):
+            continue
+        folders = words[k + 1]
+        if len(folders) >= MOST_WAYS or any("$" in f or f[:1] != "/" for f in folders):
+            return None
+        # a worktree on disk shares main's branches, stash and settings: no copy
+        if any(os.path.isfile(f"{tree_of(f)}/.git") for f in folders):  # noqa: PTH113
+            return None
+        # main's checkout in other letters is main's checkout
+        folders = [
+            main
+            if os.path.isdir(tree_of(f)) and os.path.samefile(tree_of(f), main)  # noqa: PTH112, PTH121
+            else f
+            for f in folders
+        ]
+        # one of them may be main's: that one is judged
+        got[k + 1] = tuple(sorted(folders, key=lambda f: tree_of(f) != main))
+    return got
+
+
+#: A script or line with one of these may make a folder of its own lead into the
+#: repository: its git commands are judged as they were.
+_LEADS_BACK = re.compile(
+    r"\b(?:worktree|symlink(?:_to)?|GIT_(?:COMMON_)?DIR|GIT_WORK_TREE)\b"
+)
+
+
+def _no_way_back(command: Command, code: str) -> bool:
+    return not any(_LEADS_BACK.search(text) for text in (code, *command.sets))
+
+
+def _told(
+    command: Command, main_checkout: str
+) -> tuple[list[Command], list[str], bool]:
     """What a piece of Python does, as commands (a folder it deletes is an ``rm -r``),
     the files it writes, and whether that is all of them."""
     code, argv, file = _python(command)
@@ -862,10 +911,14 @@ def _told(command: Command) -> tuple[list[Command], list[str], bool]:
 
     for path in got.deletes:
         one([("rm",), ("-r",), path], None)
-    for words, where in got.programs:
+    main = tree_of(main_checkout)
+    alone = _no_way_back(command, code)
+    for k, (words, where) in enumerate(got.programs):
         head = words[0][0].rsplit("/", 1)[-1]
+        spliced = got.spliced.get(k) if alone and head == "git" else None
+        laid = _in_its_folder(spliced, main)
         if head in _STARTED or (head == "gh" and not file):
-            one(words, where)
+            one(laid or words, where)
     for text, where in got.texts:
         place = command.path(where[0]) if where else command.dir
         for inner in commands(text, place):
@@ -1051,7 +1104,7 @@ def guard(event: dict, state: State, settings: dict) -> Refuse | None:
     asks: str | None = None
     step = Step(event, state, settings)
     for command in parsed(event):
-        inside, writes, every = _told(command)
+        inside, writes, every = _told(command, settings["main"])
         for one in [command, *inside]:
             for rule in RULES:
                 why = rule(step, one)

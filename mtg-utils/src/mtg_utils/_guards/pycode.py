@@ -34,10 +34,12 @@ _DEEPEST = 24
 
 class Read:
     """What was found: each delete and write a word with its spellings, each program a
-    list of words and the folder it is given, each text what a shell is handed. ``uses``
+    list of words and the folder it is given, each text what a shell is handed.
+    ``spliced`` holds, by a program's place in ``programs``, its words with each written
+    list laid open (``[*git, "log"]``), where the call hands it no environment. ``uses``
     holds what it imports (``mtg_utils._guards.state``) and calls (``.record_pass``)."""
 
-    __slots__ = ("deletes", "programs", "texts", "uses", "writes")
+    __slots__ = ("deletes", "programs", "spliced", "texts", "uses", "writes")
 
     def __init__(self) -> None:
         self.uses: set[str] = set()
@@ -45,6 +47,7 @@ class Read:
         self.writes: list[Words] = []
         self.programs: list[tuple[list[Words], Words | None]] = []
         self.texts: list[tuple[str, Words | None]] = []
+        self.spliced: dict[int, list[Words]] = {}
 
 
 def read(
@@ -143,7 +146,9 @@ def _start(node: ast.Call, name: str, keys: dict, names: _Names, got: Read) -> N
     if name in _SHELL or (isinstance(shell, ast.Constant) and shell.value is True):
         got.texts += [(text, where) for text in names.value(what)]
         return
+    kept = True
     if isinstance(what, ast.Name):
+        kept = _once(what, names) is not None
         what = names.given(what) or what
     if isinstance(what, ast.List | ast.Tuple) and what.elts:
         words = [
@@ -153,7 +158,81 @@ def _start(node: ast.Call, name: str, keys: dict, names: _Names, got: Read) -> N
         if words[0][0].rsplit("/", 1)[-1] in ("sh", "bash", "zsh") and len(words) > 2:
             got.texts += [(text, where) for text in words[2]]
         else:
+            laid = _laid_open(what, names, 0)
+            hidden = any(k in keys for k in ("env", None))
+            if kept and laid and not hidden and len(laid) != len(what.elts):
+                got.spliced[len(got.programs)] = [names.value(e) for e in laid]
             got.programs.append((words, where))
+
+
+def _takes(node: ast.AST) -> list[str | None]:
+    """The names this piece of the text gives a value to, or takes away."""
+    match node:
+        case ast.Name(id=name, ctx=ast.Store() | ast.Del()):
+            return [name]
+        case ast.arg(arg=name):
+            return [name]
+        case ast.FunctionDef() | ast.AsyncFunctionDef() | ast.ClassDef():
+            return [node.name]
+        case ast.ExceptHandler(name=name) | ast.MatchAs(name=name):
+            return [name]
+        case ast.MatchStar(name=name) | ast.MatchMapping(rest=name):
+            return [name]
+        case ast.alias(name=name, asname=other):
+            return [other or name.split(".")[0]]
+        case ast.Global(names=held) | ast.Nonlocal(names=held):
+            return [*held]
+    return []
+
+
+def _once(used: ast.Name, names: _Names) -> ast.expr | None:
+    """What a name was given, where it was given that ONCE and is never touched after:
+    one plain ``name = [...]`` in the whole text, no other thing that takes the name,
+    and every use of it lays it into a list or hands it to a program's start. ``None``
+    for any other: ``g[2] = ...``, ``g.extend(...)``, ``del``, ``+=``, a second target
+    or assignment, a star, a ``case``, a function handed it or with a word so named."""
+    harmless: set[int] = set()
+    given: list[ast.expr] = []
+    taken = 0
+    for node in names.nodes:
+        taken += _takes(node).count(used.id)
+        match node:
+            case ast.Starred(ctx=ast.Load()):
+                harmless.add(id(node.value))
+            case ast.Call(args=[first, *_]) if _name(node.func) in _STARTS:
+                harmless.add(id(first))
+            case ast.Assign(targets=[ast.Name(id=name)], value=ast.List()):
+                given += [node.value] if name == used.id else []
+    touched = any(
+        isinstance(n, ast.Name)
+        and n.id == used.id
+        and isinstance(n.ctx, ast.Load)
+        and id(n) not in harmless
+        for n in names.nodes
+    )
+    return given[0] if len(given) == 1 and taken == 1 and not touched else None
+
+
+def _laid_open(
+    node: ast.List | ast.Tuple, names: _Names, deep: int
+) -> list[ast.expr] | None:
+    """The words of a list with each ``*name`` of a written list in its place; ``None``
+    where one of them is no written list, or one that may have changed (``_once``)."""
+    got: list[ast.expr] = []
+    for one in node.elts:
+        if not isinstance(one, ast.Starred):
+            got.append(one)
+            continue
+        held = one.value
+        if isinstance(held, ast.Name):
+            held = _once(held, names) or held
+        if deep >= _DEEPEST or not isinstance(held, ast.List | ast.Tuple):
+            return None
+        more = _laid_open(held, names, deep + 1)
+        if more is None:
+            return None
+        got += more
+    return got
 
 
 type _Place = tuple[int, int]
