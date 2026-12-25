@@ -94,6 +94,8 @@ _SUBTYPE = "Subtype:"
 _COLOURLESS = "ColorCount:EQ:0"
 #: The creature an amass makes (CR 701.47a).
 _ARMY = "Army"
+#: The kind a suspected creature is of (CR 701.60c).
+_SUSPECTED = "WithKeyword:Menace"
 #: The predefined tokens with "Sacrifice this token" in their own rule (CR 111.10).
 #: phase's event of counters put on a permanent, and its word for a +1/+1 counter.
 _COUNTERS, _PLUS_ONE = "counter_added", "P1P1"
@@ -458,7 +460,14 @@ def _is_of(made: set[str], kinds: Iterable[str]) -> bool:
 def fights_unread(tree: ConceptTree, kinds: Iterable[str]) -> bool:
     """Whether a line of ``tree``'s card brings a creature of the kind that no number
     says how often it fights: a land that is one until the turn ends, a Vehicle, an
-    Army."""
+    Army, a creature it suspects, which has menace (CR 701.60c)."""
+    if any(kind == _SUSPECTED for kind in kinds) and any(
+        tag_of(effect.node) == "Suspect"
+        for half in _halves(tree)
+        for unit in half.units
+        for effect in unit.effects
+    ):
+        return True
     return brings_its_kind(tree, kinds) and not makes_its_kind(tree, kinds)
 
 

@@ -583,9 +583,9 @@ def _tapped_by_its_own(link: ManaLink, card: dict) -> ManaLink:
     of yours the card's own lines make ("Eldrazi you control have ..." beside two
     Eldrazi Spawn), the ability of each of them there: used on every own turn, by as
     many as are out, a creature from the turn after (CR 302.6). Handed to what the card
-    does not make it stays one tap a game. "Whenever you tap a creature for mana" on a
-    card that makes a land of yours a creature goes off as that land is tapped, once on
-    every own turn (Badgermole Cub)."""
+    does not make, or by one of its options alone, it stays one tap a game. "Whenever
+    you tap a creature for mana" on a card that makes a land of yours a creature goes
+    off as that land is tapped, once on every own turn (Badgermole Cub)."""
     from mtg_utils._analysis.links import token_counts
     from mtg_utils._analysis.links.deaths import _narrowing
 
@@ -603,7 +603,7 @@ def _tapped_by_its_own(link: ManaLink, card: dict) -> ManaLink:
             ):
                 continue
             kind = tuple(t for t in _narrowing(to) if t != having.CREATURE)
-            if kind and token_counts.makes_of(card, kind):
+            if kind and token_counts.makes_of(card, kind, chosen=False):
                 key = _HANDED + having.YOURS + having.AND.join(kind)
                 sick = not token_counts.makes_things(card, kind)
                 return replace(link, unpriced=(), amount=None, counts=key, sick=sick)

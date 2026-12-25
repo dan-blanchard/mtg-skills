@@ -13,12 +13,12 @@ so many turns before. A token made on the very turn is there where its line come
 counted share of made ones used, spread evenly over the turns the game has left (stated).
 
 **A group** (`boost_impact.group_reach`): the card, its own tokens at their own size, the share of the others.
-Sandstorm Salvager .23 to .48 counters, Triceraton Commander .12 to 1.58 points. A static on a group already read
+Sandstorm Salvager .23 to .44 counters, Triceraton Commander .12 to 1.12 points. A static on a group already read
 its own tokens on their stay (`boost_impact._own_tokens`) and is not read twice. **Haste** by a static is one
 attack of each token the card's lines make before you attack: Howlsquad Heavy .06 to .90 life.
 
 **An amount** (`how_many.levels_of`, asked with the link that counts): the average deck's number and its own
-beside it. Horn of Gondor 1.29 to 1.82 Humans, Welcome to Sweettooth .76 to 1.34 counters, Of Herbs and Stewed
+beside it. Horn of Gondor 1.29 to 1.82 Humans, Welcome to Sweettooth .76 to 1.28 counters, Of Herbs and Stewed
 Rabbit's Halflings one for each of its two Foods. An amount of life you would LOSE for each Treasure of your own keeps its
 word: its player uses them first.
 
@@ -82,8 +82,9 @@ beside 3.55 in the logs: the ruled reading, LOW for a card that is all loop.
   other face (Gift of Compleation).
 - HIGH: "another Elf dies" keeps the card's own death among the counted share where it is an Elf; two types are added
   though one creature may be both; a "nontoken" one is counted with the tokens.
-- LOW: a token copying a creature nobody knows, one an option of a choice makes, one made as the card dies, one of
-  another face of the card; the tap of a token that copies its maker (The Notary Hobbits' two each make mana too).
+- LOW: a creature the card itself suspects (CR 701.60c) for a line that asks for menace, read as before; a token
+  copying a creature nobody knows, one an option of a choice makes (a tap handed to that kind stays one a game), one
+  made as the card dies, one of another face of the card; the tap of a token that copies its maker (The Notary Hobbits' two each make mana too).
 - HIGH: a boost of tokens is priced by the house's band step, as every boost is: a 2/2 made 4/4 rises two bands (3.8
   points a turn), by the two sizes' own rents 1.9 (Summon: Knights of Round 1.5 to 8.3).
 - Removal whose size counts such things reads one turn for all its uses, ONE at least (Smaug the Magnificent as before).

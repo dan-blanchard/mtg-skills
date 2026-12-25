@@ -881,15 +881,26 @@ def on_your_turn(made: BodyLink) -> bool:
     )
 
 
-def makes_of(card: dict, narrowed: Sequence[str]) -> bool:
+def makes_of(card: dict, narrowed: Sequence[str], *, chosen: bool = True) -> bool:
     """Whether a line of the card's own makes a token ``narrowed`` names that a count of
-    it reads (:func:`own_number`)."""
+    it reads (:func:`own_number`); ``chosen``: one an option of a choice makes, which
+    the count leaves out, is one too."""
     from mtg_utils._analysis.links.token_bodies import AVERAGE, card_token_body_links
 
     return any(
-        made.source != AVERAGE and is_named(card, made, narrowed)
+        made.source != AVERAGE
+        and (chosen or _whatever_chosen(made))
+        and is_named(card, made, narrowed)
         for made in card_token_body_links(card)
     ) or bool(_things(card, narrowed) or _twin(card, narrowed))
+
+
+def _whatever_chosen(made: TokenBodyLink) -> bool:
+    """Whether a token is made whatever its controller chooses: by no mode, and by none
+    of a planeswalker's abilities, of which one is used a turn (CR 606.3)."""
+    from mtg_utils._analysis.links.choices import is_given_up
+
+    return made.option is None or is_given_up(made.option)
 
 
 def makes_things(card: dict, narrowed: Sequence[str]) -> bool:
@@ -1230,7 +1241,6 @@ def own_tokens(
     (G756; LOW). None of a token gone at its
     turn's end but on that turn, none its card's own end makes, none of a copy of an
     unknown creature (LOW)."""
-    from mtg_utils._analysis.links.choices import is_given_up
     from mtg_utils._analysis.links.token_bodies import AVERAGE, card_token_body_links
 
     out: list[OwnToken] = []
@@ -1242,7 +1252,7 @@ def own_tokens(
             or (face and made.card != face)
             or (followed and made.counts)
             or (but and made.ability == but)
-            or not (made.option is None or is_given_up(made.option))
+            or not _whatever_chosen(made)
             or not is_named(card, made, narrowed)
         ):
             continue

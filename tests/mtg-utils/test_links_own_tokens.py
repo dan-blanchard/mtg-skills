@@ -280,6 +280,7 @@ def test_a_type_that_attacks_is_its_share_of_your_attackers_and_its_own(
     assert low < _events(name) < high
 
 
+# invariant: held before, and the counted share of a kind must not take it
 def test_an_army_its_own_lines_amass_attacks_as_a_creature_does():
     # no count of tokens holds an Army: the line reads one creature's attack each turn
     tree = trees_for(test_card("March from the Black Gate"))[0]
@@ -352,3 +353,21 @@ def test_a_tap_handed_to_less_than_one_token_a_turn_still_had_a_use():
     card = test_card("Insidious Roots")
     used = mana_use.mana_with_a_use(card, LIMITED).yours
     assert 0.1 < used < 0.2
+
+
+# invariant: held before; the average deck's menace holds no creature the card suspects
+def test_a_creature_the_card_suspects_is_no_average_creature_with_menace():
+    # J. Jonah Jameson: one creature suspected as he comes, a Treasure as it attacks
+    tree = trees_for(test_card("J. Jonah Jameson"))[0]
+    assert [how_often.event_of(tree, u) for u in tree.units if u.trigger_event] == [
+        None,
+        None,
+    ]
+    used = mana_use.mana_with_a_use(test_card("J. Jonah Jameson"), LIMITED).yours
+    assert 0.3 < used < 1
+
+
+# invariant: held before; an option's token stands in no count of the card's own
+def test_a_tap_handed_to_what_one_ability_of_a_walker_makes_stays_one_a_game():
+    # Tyvar Kell: 1.3 to 2 Elf Warriors a game by the zero ability, .1 Elves without
+    assert 0.15 < mana_use.mana_with_a_use(test_card("Tyvar Kell"), LIMITED).yours < 0.6

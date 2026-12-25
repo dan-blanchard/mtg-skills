@@ -170,6 +170,7 @@ def test_rage_extractor_on_a_deck_without_phyrexian_mana() -> None:
 
 
 # WHAT NEITHER A ROW NOR A NARROWING HOLDS narrows the event.
+# invariant: held before, and a counted kind must not take them
 @pytest.mark.parametrize(
     ("name", "row"),
     [
