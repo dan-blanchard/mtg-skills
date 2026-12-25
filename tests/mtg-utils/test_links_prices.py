@@ -398,3 +398,25 @@ def test_a_saddling_is_held_to_the_points_it_brings(name, low, high):
 )
 def test_others_tapped_cost_what_they_lose_on_the_turns_they_are_there(name, low, high):
     assert low < sum(f.value for f in _parts(name).values()) < high
+
+
+def _by_option(name: str, family: str) -> list[float]:
+    """The sum of ``family``'s figures of ``name``, whatever is chosen first."""
+    return [
+        sum(
+            f.value for one in got.families if one.family == family for f in one.figures
+        )
+        for got in vr.option_readouts(card(name), LIMITED)
+    ]
+
+
+def test_a_price_stands_under_the_option_that_asks_it():
+    # "Remove a counter from a creature you control": the second mode's alone
+    whatever, first, second = _by_option("Mister Hyde, Monster Within", fm.PRICES)
+    assert (whatever, first) == (0, 0)
+    assert -1.05 < second < -0.85
+
+
+def test_the_option_that_gives_a_creature_reads_it():
+    # Dusk Mangler's first way to pay: a creature of yours, .62 of one
+    assert 0.55 < _by_option("Dusk Mangler", "removal")[1] < 0.69

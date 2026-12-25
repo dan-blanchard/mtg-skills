@@ -39,8 +39,10 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
+from mtg_utils._analysis.card_reads import of_part, whole
 from mtg_utils._analysis.links import animated, having, land_uses
 from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import choices as ch
 from mtg_utils._analysis.links import effect_events_impact as ei
 from mtg_utils._analysis.links import paid as pa
 from mtg_utils._analysis.links import quick_pass as qp
@@ -148,6 +150,24 @@ class Price:
     #: :data:`ITSELF`; below 0.
     value: float = 0.0
     word: str = ""
+    #: The option of a choice whose line asks it (``choices.Option``), ``None`` for
+    #: a price asked whatever is chosen.
+    option: ch.Option | None = None
+
+
+def _option(card: dict, unit: str, key: TermsKey) -> ch.Option | None:
+    """The mode of a modal ability that asks the payment at ``key``."""
+    if _MODES not in key.path:
+        return None
+    mode = int(key.path[key.path.index(_MODES) + 1])
+    return next(
+        (
+            one
+            for one in ch.card_options(card)
+            if one.choice == unit and one.option == mode
+        ),
+        None,
+    )
 
 
 def _place(tree: ConceptTree, key: TermsKey) -> int | None:
@@ -563,16 +583,19 @@ def _of_casts_allowed(tree: ConceptTree) -> list[Price]:
 
 
 def prices(card: dict, board: Board) -> tuple[Price, ...]:
-    """Every price of ``card`` no effect's number holds, one a line and kind."""
-    out: list[Price | None] = []
-    for tree in trees_for(card):
-        out += [
-            _price_of(card, tree, at, key, one, board)
-            for key, one in terms(tree).payments.items()
-            if (at := _place(tree, key)) is not None
-        ]
-        out += [*_keyword_taps(card, tree, board), *_of_casts_allowed(tree)]
-    return tuple(one for one in out if one is not None)
+    """Every price of ``card`` no effect's number holds, one a line and kind; of a part
+    of the card (``card_reads.part_of``), those its own lines ask."""
+    full = whole(card)
+    out: list[Price] = []
+    for tree in trees_for(full):
+        for key, one in terms(tree).payments.items():
+            if (at := _place(tree, key)) is None:
+                continue
+            if (got := _price_of(full, tree, at, key, one, board)) is not None:
+                option = _option(full, f"{tree.name}|{at}", key)
+                out.append(replace(got, option=option))
+        out += [*_keyword_taps(full, tree, board), *_of_casts_allowed(tree)]
+    return of_part(card, tuple(out))
 
 
 #: The words of a price that has no figure (:func:`no_figure_says`), and what it takes.

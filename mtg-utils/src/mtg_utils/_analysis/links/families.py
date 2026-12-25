@@ -1195,8 +1195,10 @@ def _leave_read(
             # a fight's figure is the kill's, never your own fighter's
             if is_price(card, link) or link.fights_theirs or again(link):
                 return False
-            if pa.is_an_arm(link) and not (
-                whatever(link) or pa.takes_or_discards(card, link)
+            if (
+                pa.is_an_arm(link)
+                and card.get(PART) != link.option  # an option read alone is charged
+                and not (whatever(link) or pa.takes_or_discards(card, link))
             ):
                 return False  # its other arm is charged: one cast, one price
             return accepts is None or accepts(link)

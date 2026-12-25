@@ -347,6 +347,8 @@ def _part_readout(
         cast = cfam.name == fm.BODY and turned
         own = again or (cast and ch.is_casting(option))
         own = own if half is None else option == half
+        # a price stands with the line that asks it: each option's own (decision 122)
+        own = own or cfam.name == fm.PRICES
         beside = option is not None or cast or half is not None
         if (beside and not own) or not cfam.row(card, board):
             continue
