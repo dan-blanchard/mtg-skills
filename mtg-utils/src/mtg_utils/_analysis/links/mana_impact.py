@@ -622,11 +622,13 @@ def standing_land(
     as they came is still there: a made creature's own stay from their arrival (it has
     haste, so its arrival turn is one; a land returned as it dies is no creature, CR
     701.66a)."""
-    from mtg_utils._analysis.links.boost_impact import _stays as made_stays
-
     out: dict[int, tuple[float, float]] = {}
     for arrived, weights in arrival_profiles(when, board, stays):
-        there = made_stays(arrived, board, "creature", None)
+        there = {
+            turn: still / board.reaches[turn]
+            for turn, still in from_turn(arrived, board, "creature")
+            if board.reaches[turn]
+        }
         for turn, weight in weights:
             held, total = out.get(turn, (0.0, 0.0))
             out[turn] = held + weight * there.get(turn, 0.0), total + weight
