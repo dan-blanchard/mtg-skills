@@ -21,7 +21,7 @@ from mtg_utils._analysis.links.labels import creature_removals, removes_for_a_ro
 from mtg_utils.testkit import test_card
 
 FILE = Path(impact.__file__).parents[2] / "data" / "bounce_away.json"
-FILE_SHA256 = "5cf819d6dbabb1c759d491b8698242e63369dabbad03cf31ac428033d4faadd1"
+FILE_SHA256 = "233c6fe368b9b07a638024df9528397489099d099bf92f0287f2afe29d433b3e"
 
 
 @pytest.mark.parametrize(
@@ -117,6 +117,31 @@ def test_the_counts_are_the_pinned_file() -> None:
     # one round on, about half are back; airbend's owner pays {2}
     assert away["hand"][1][1] == pytest.approx(0.485, abs=0.0005)
     assert away["recast"][1][1] == pytest.approx(0.304, abs=0.0005)
+
+
+def test_a_library_has_a_row_a_place_and_what_its_owner_draws_again() -> None:
+    """The digest's G780, both counts: a creature put into its owner's library."""
+    got = impact.bounce_away_input()
+    away, costs = got["away"], got["draw_it_costs"]
+    # cast on turns 5 to 7, two rounds on: sooner back from the top than from hand
+    assert away["top"][1][2] == pytest.approx(0.3195, abs=0.0005)
+    assert away["top"][1][2] < away["hand"][1][2] < away["second"][1][2]
+    assert away["second"][1][2] == pytest.approx(0.5468, abs=0.0005)
+    # its owner picks: about half are sent to the bottom; the bottom, about none back
+    assert 0.5 < away["top_or_bottom"][1][2] < 0.56
+    assert min(min(band) for band in away["bottom"]) > 0.97
+    # by an ability, and by the few spells that do it, apart
+    assert away["shuffled"] != away["shuffled_by_an_ability"]
+    # rows by the spell's speed only where each speed holds enough creatures
+    assert {row.partition(": ")[0] for row in away if ": " in row} == {
+        "top",
+        "top_or_bottom",
+        "second_or_bottom",
+    }
+    # drawn again within three draws, less another copy of a creature that was killed
+    assert costs["top"]["drawn_again"] == pytest.approx(0.952 - 0.042, abs=0.001)
+    assert costs["second"]["cards"] == pytest.approx(1 - 0.218, abs=0.0005)
+    assert not {"bottom", "shuffled", "shuffled_by_an_ability"} & set(costs)
 
 
 @pytest.mark.parametrize(
