@@ -77,10 +77,12 @@ def test_a_sorcery_s_haste_is_the_attack_of_what_arrived_that_turn():
     assert _open("Kick in the Door") == {}
 
 
-@pytest.mark.parametrize("name", ["Season of Gathering", "Pack a Punch"])
+@pytest.mark.parametrize(
+    "name", ["Season of Gathering", "Kirol, History Buff // Pack a Punch"]
+)
 def test_a_keyword_the_trick_number_reads_is_not_read_twice(name):
     """Its trample's damage stands in the opponent's life already."""
-    card = test_card("Kirol, History Buff" if name == "Pack a Punch" else name)
+    card = test_card(name)
     keyword = next(
         link
         for link in card_boost_links(card)

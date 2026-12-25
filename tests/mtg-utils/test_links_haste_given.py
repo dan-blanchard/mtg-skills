@@ -10,6 +10,7 @@ from dataclasses import replace
 
 import pytest
 
+from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import families as fa
@@ -94,7 +95,7 @@ def test_an_exhaust_gives_haste_once():
     end of turn": Draconautics Engineer's line, on a creature a mana dearer (its range
     is the Engineer's, whose hand figure is above; no hand figure of its own)."""
     knuckleblade, engineer = (
-        bi.boosted(test_card(name), LIMITED).life
+        ab.ability_boosts(test_card(name), LIMITED).life
         for name in ("Audacious Knuckleblade", "Draconautics Engineer")
     )
     assert 0.15 < knuckleblade < 0.55
