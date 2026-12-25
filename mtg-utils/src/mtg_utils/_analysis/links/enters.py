@@ -44,6 +44,7 @@ from mtg_utils._analysis.links import asked_puts, legacy, terms
 from mtg_utils._analysis.links.boosts import rule_tokens
 from mtg_utils._analysis.links.choices import Option, option_of, spell_modes
 from mtg_utils._analysis.links.deaths import (
+    ATTACHED_EVENT,
     USE_FACTS,
     _chapters_away,
     _made_by,
@@ -115,6 +116,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     triggering_actor_side,
     triggers_once_an_object,
     waits_for_a_nth_counter,
+    watches_its_bearer_leave,
     zone_change_origins,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
@@ -1836,6 +1838,12 @@ def _tree_links(tree: ConceptTree) -> tuple[EnterLink, ...]:
                 link = replace(link, **used)  # type: ignore[arg-type]  # noqa: PLW2901
             elif late := ultimate_cost(tree, unit):
                 link = replace(link, **late)  # noqa: PLW2901
+            if link.named_by == "trigger" and watches_its_bearer_leave(unit, tree):
+                # "when enchanted creature dies, return it": how often such an Aura
+                # brings its creature back has a count of its own (``returns.json``'
+                # attached), a share of the casts, never the leave rate beside it
+                words.append(ATTACHED_EVENT)
+                link = replace(link, rate_event="")  # noqa: PLW2901
             if link.conditional:
                 words.append(legacy.A_CONDITION)
             if link.creature and bars_the_fight(static_modes(unit.node)):

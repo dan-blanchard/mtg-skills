@@ -6400,6 +6400,10 @@ def _itself_or(watched: object) -> object:
     return watched
 
 
+#: The word of an event of the one creature an Aura or Equipment is on.
+ATTACHED_EVENT = "an enchanted or equipped object's event"
+
+
 def _event_blockers(
     tree: ConceptTree, unit: AbilityUnit, rated: frozenset[str] = frozenset()
 ) -> tuple[str, ...]:
@@ -6445,7 +6449,7 @@ def _event_blockers(
     if event not in _RATED_EVENTS:
         return (f"the event {event}",)
     if tag_of(watched) == "AttachedTo":
-        return ("an enchanted or equipped object's event",)
+        return (ATTACHED_EVENT,)
     if tag_of(watched) in (None, "SelfRef") or plain_creatures(watched):
         return ()
     if event in ("dies", "sacrificed") and _watched_tokens(watched, tree) is not None:

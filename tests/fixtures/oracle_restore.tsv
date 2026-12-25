@@ -780,6 +780,7 @@ Benthic Djinn	s
 Benthic Explorers	r
 Beorn the Fierce	srr
 Beorn's Hospitality	rs
+Bequeathal	s
 Berserk	sr
 Berta, Wise Extrapolator	rrr
 Beseech the Mirror	u
@@ -869,6 +870,7 @@ Blightreaper Thallid	s
 Blightsower Thallid	ss
 Blightsteel Colossus	r
 Blind Fury	rr
+Blind Obedience	ur
 Blind Zealot	ss
 Blindblast	srs
 Blinding Angel	r
@@ -1363,6 +1365,7 @@ Chandra's Ignition	r
 Chandra's Incinerator	r
 Chandra's Outrage	r
 Chandra's Regulator	su
+Chandra's Spitfire	s
 Chandra, Acolyte of Flame	ssrrurr
 Chandra, Bold Pyromancer	rss
 Chandra, Chill of Compliance	srusrrs
@@ -1784,6 +1787,7 @@ Curse of Obsession	rr
 Curse of Opulence	sr
 Curse of Shaken Faith	r
 Curse of Silence	ssr
+Curse of Vengeance	sr
 Curse of the Bloody Tome	r
 Curse of the Cabal	rurrrr
 Curse of the Pierced Heart	r
@@ -1837,6 +1841,7 @@ Dandân	s
 Danitha, Benalia's Hope	r
 Danny Pink	rs
 Dapper Shieldmate	r
+Darien, King of Kjeldor	r
 Darigaaz Reincarnated	r
 Darigaaz's Whelp	r
 Daring Mechanic	s
@@ -1901,6 +1906,7 @@ Death Begets Life	sr
 Death Cloud	r
 Death Frenzy	sr
 Death Spark	s
+Death Tyrant	rs
 Death Wind	r
 Death by Dragons	r
 Death in Heaven	rrrr
@@ -2047,6 +2053,7 @@ Diabolic Vision	u
 Dialogue Tree	urr
 Diamond City	rrr
 Diamond Faerie	r
+Diamond Mare	sr
 Diaochan, Artful Beauty	r
 Dictate of Erebos	s
 Dictate of Karametra	r
@@ -2249,6 +2256,7 @@ Dreamscape Artist	r
 Dreamtide Whale	rrrr
 Dredge the Mire	rr
 Dredger's Insight	su
+Dredging Claw	r
 Dreg Mangler	u
 Dregscape Zombie	r
 Driven	rs
@@ -2568,6 +2576,7 @@ Evendo, Waking Haven	rrr
 Eventide's Shadow	rr
 Evercoat Ursine	rrr
 Evereth, Viceroy of Plunder	srrs
+Everett K. Ross, Hapless Attaché	s
 Everflowing Chalice	rr
 Evershrike	rrr
 Everybody Lives!	srr
@@ -2783,6 +2792,7 @@ Fiery Temper	srr
 Fifty Feet of Rope	rrr
 Fight On!	s
 Fight Rigging	srr
+Fight with Fire	sr
 Figure of Destiny	rrr
 Filigree Familiar	ss
 Filigree Racer	rrr
@@ -2856,6 +2866,7 @@ Flatline	s
 Flawless Maneuver	s
 Flaxen Intruder	ss
 Flayer Husk	r
+Flayer of the Hatebound	rr
 Fleecemane Lion	r
 Fleeting Distraction	ss
 Fleeting Effigy	ss
@@ -3108,6 +3119,7 @@ Ghired, Mirror of the Wilds	r
 Ghitu Embercoiler	srr
 Ghost Ark	r
 Ghost Council of Orzhova	srus
+Ghost Hounds	s
 Ghost Quarter	rsr
 Ghost Vacuum	srr
 Ghost of Ramirez DePietro	rr
@@ -3358,6 +3370,7 @@ Grenzo, Crooked Jailer	rr
 Grenzo, Havoc Raiser	rrr
 Greymond, Avacyn's Stalwart	r
 Griffin Aerie	r
+Griffin Guide	s
 Griffin Protector	s
 Grilka, Widowed Warrior	rsrr
 Grim Contest	rr
@@ -3644,6 +3657,7 @@ Hired Claw	ss
 Hired Hexblade	r
 Hisoka's Defiance	r
 Historian of Zhalfir	s
+Historian's Boon	ss
 History of Benalia	rrrr
 Hit	rr
 Hit It!	u
@@ -3842,6 +3856,7 @@ Inner-Flame Acolyte	sr
 Inner-Flame Igniter	sr
 Inniaz, the Gale Force	rr
 Innkeeper's Talent	rrs
+Innocent Bystander	r
 Innocuous Researcher	rrrsr
 Inquisition of Kozilek	u
 Insatiable Gorgers	rr
@@ -5286,6 +5301,7 @@ On the Trail	r
 Onakke Oathkeeper	s
 Ondu Spiritdancer	u
 One Ring to Rule Them All	rrrr
+One with the Kami	r
 Oni-Cult Anvil	sss
 Onward	s
 Oona's Grace	s
@@ -5404,6 +5420,7 @@ Parallax Wave	srrr
 Parallel Evolution	r
 Paranormal Analyst	r
 Pardic Arsonist	s
+Park Bleater	rr
 Paroxysm	u
 Part in Friendship	u
 Part the Veil	r
@@ -5783,6 +5800,7 @@ Rafiq of the Many	sr
 Rafter Demon	r
 Ragamuffin Raptor	s
 Ragavan, Nimble Pilferer	rr
+Rage Extractor	r
 Raggadragga, Goreguts Boss	rrs
 Raging Battle Mouse	s
 Raging Ravine	rusr
@@ -6007,6 +6025,7 @@ Restless Vinestalk	rrrsr
 Restoration Angel	r
 Restorative Technique	rs
 Restore Balance	uurr
+Restricted Office	s
 Resurrection Orb	r
 Resuscitate	rr
 Retaliation	s
@@ -6438,6 +6457,7 @@ Seven of Nine, Unassimilated	rsr
 Sever the Bloodline	r
 Severance Priest	ur
 Sevinne's Reclamation	sr
+Sevinne, the Chronoclasm	u
 Sewer Crocodile	u
 Sewer Nemesis	rr
 Sewer Rats	s
@@ -6449,6 +6469,7 @@ Shade's Form	rs
 Shadow Prophecy	u
 Shadow Summoning	s
 Shadow of the Goblin	ssss
+Shadow the Hedgehog	s
 Shadow, Mysterious Assassin	rr
 Shadowborn Apostle	r
 Shadowfax, Lord of Horses	r
@@ -6668,6 +6689,7 @@ Slumbering Trudge	rr
 Smallpox	s
 Smash	ss
 Smash to Smithereens	sr
+Smaug the Impenetrable	r
 Smaug the Magnificent	rs
 Smelted Chargebug	rrs
 Smite	r
@@ -6950,6 +6972,7 @@ Stolen Goods	rr
 Stolen Strategy	rr
 Stolen Uniform	rrrr
 Stolen Vitality	u
+Stone Haven Outfitter	d
 Stone Rain	s
 Stonecoil Serpent	r
 Stoneforge Mystic	rr
@@ -7935,6 +7958,7 @@ Valley Mightcaller	s
 Valley Questcaller	s
 Valley Rotcaller	r
 Valleymaker	srr
+Valor of the Worthy	s
 Valor's Flagship	ur
 Valor's Reach Tag Team	rs
 Vampire Scrivener	ss
@@ -8146,6 +8170,7 @@ Wand of the Worldsoul	rrr
 Wandering Archaic	u
 Wanted Scoundrels	r
 War Balloon	s
+War Elemental	rr
 War Machine, Avenging Arsenal	s
 War Oracle	r
 War's Toll	r

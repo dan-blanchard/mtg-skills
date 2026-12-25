@@ -10666,6 +10666,43 @@ def is_self_leaves_trigger(unit: AbilityUnit) -> bool:
     return tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
 
 
+def watches_its_bearer_leave(unit: AbilityUnit, tree: ConceptTree) -> bool:
+    """Whether UNIT is an Aura's or Equipment's trigger on the ONE object it is on
+    leaving the battlefield ("When enchanted creature dies"; "this creature or equipped
+    creature": the card's own arm left out), never a population's leavings ("Whenever an
+    equipped creature you control dies" on a card that is neither)."""
+    if (
+        unit.origin != "trigger"
+        or unit.trigger_event not in SELF_LEAVE_EVENTS | {"changes_zone"}
+        or not {"Aura", "Equipment"} & set(tree.card_subtypes)
+    ):
+        return False
+    watched = or_arms(getattr(unit.node, "valid_card", None))
+    arms = [arm for arm in watched if tag_of(arm) != "SelfRef"]
+    return bool(arms) and all(
+        tag_of(arm) == "AttachedTo" or names_attached_object(arm) for arm in arms
+    )
+
+
+def goes_with_its_bearer(unit: AbilityUnit, tree: ConceptTree) -> bool:
+    """Whether UNIT goes off as its Aura's one object leaves
+    (:func:`watches_its_bearer_leave`), and the Aura with it: an Aura with nothing to
+    enchant is put into its owner's graveyard (CR 303.4c, 704.5m). Not where the same
+    ability puts the Aura back onto the battlefield with this face up (Traveling
+    Plague), nor an Equipment, which stays (CR 704.5n)."""
+    return (
+        "Aura" in tree.card_subtypes
+        and watches_its_bearer_leave(unit, tree)
+        and not any(
+            tag_of(c.node) == "ChangeZone"
+            and getattr(c.node, "destination", None) == "Battlefield"
+            and getattr(c.node, "enter_transformed", None) is not True
+            and tag_of(getattr(c.node, "target", None)) == "SelfRef"
+            for c in unit.effects
+        )
+    )
+
+
 def is_made_tokens_end(trigger: object, holder: object) -> bool:
     """Whether TRIGGER, an ability handed to HOLDER, goes off as a token just made
     leaves the battlefield itself: HOLDER is the node that makes the token ("a 1/1 red
@@ -11130,7 +11167,8 @@ def unit_repeats(
 
     A triggered ability repeats unless it is the source's own enters
     (:func:`is_self_enters_trigger`) or leaves (:func:`is_self_leaves_trigger`)
-    trigger, its own "exploits a creature" trigger (CR 702.110b: it fires as the
+    trigger, an Aura's on its creature's leaving (:func:`goes_with_its_bearer`),
+    its own "exploits a creature" trigger (CR 702.110b: it fires as the
     exploit ability that triggered on its entering resolves), or a Saga's
     chapter (CR 715.2b: it triggers as the lore counters
     reach its number, so each chapter fires once). The source's own "enters or
@@ -11184,6 +11222,8 @@ def unit_repeats(
         if (is_self_enters_trigger(unit) and not attacks) or is_self_leaves_trigger(
             unit
         ):
+            return False
+        if goes_with_its_bearer(unit, tree):
             return False
         own = tag_of(getattr(unit.node, "valid_card", None)) in (None, "SelfRef")
         if own and unit.trigger_event == "becomemonstrous":

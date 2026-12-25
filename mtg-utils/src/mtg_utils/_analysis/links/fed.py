@@ -18,10 +18,10 @@ that is itself, and what feeds a line is not followed further: two that bring ea
 other's event are each read once at the other's own uses.
 Where another family's number counts what the card's own lines do (its mills, its damage
 past a creature's toughness, the creatures it gives back, the cards of an opponent's it
-lets you play), that number says how often (:data:`_KINDS`). A trigger that
-waits for you to sacrifice something ("whenever you sacrifice another creature", "a
-Clue", "a permanent") goes off as often as the average deck does it (``how_often``'s
-row) AND as often as the card's own lines do:
+lets you play, itself as undying returns it), that number says how often
+(:data:`_KINDS`). A trigger that waits for you to sacrifice something ("whenever you
+sacrifice another creature", "a Clue", "a permanent") goes off as often as the average
+deck does it (``how_often``'s row) AND as often as the card's own lines do:
 
 - a price or an instruction of its own that gives such a permanent up ("{B}{R},
   Sacrifice another creature: ..."): each use one firing for each permanent it takes,
@@ -216,9 +216,11 @@ def _other_lines(
     """The lines of ``tree`` that may bring what the trigger ``unit`` waits for while it
     is there to see it (CR 603.10), by index: no spell's own, none that works from
     another zone alone (cycling, CR 702.29a) and none the card is gone by (as it dies,
-    or given up for it); none that waits for the event itself or for an Nth counter,
+    or given up for it), but for the one that brings it back to see itself enter
+    (undying, CR 702.93a); none that waits for the event itself or for an Nth counter,
     reached in few games, no other option of the choice ``unit`` sits in."""
     from mtg_utils._analysis.links import choices
+    from mtg_utils._analysis.links.answers import _returns_itself
 
     event, mine = _awaited(unit), choices.option_of(tree, unit)
     there = {id(one) for one in activated_ability_units(tree)}
@@ -228,7 +230,11 @@ def _other_lines(
             # (its own arrival waits for another entering than a face-down card's)
             waited = _awaited(one)
             same = waited == event and waited != "enters"
-            if one is unit or same or waited == _LEVEL_GAINED or _is_its_end(one):
+            if one is unit or same or waited == _LEVEL_GAINED:
+                continue
+            if _is_its_end(one) and not (
+                _awaits_a_rising(unit) and _returns_itself(one)
+            ):
                 continue
             zones = list_field(one.node, "trigger_zones")
             if zones and _BATTLEFIELD not in zones:
@@ -669,6 +675,29 @@ def _cast_from_theirs(
     return played("cast") + played("play") * (1 - off_the_top((LAND,)))
 
 
+def _awaits_a_rising(unit: AbilityUnit) -> bool:
+    """Whether a trigger waits for a permanent to enter from a graveyard."""
+    trig = cast("Any", unit.node)
+    return (
+        trigger_def_event(trig) == "enters"
+        and getattr(trig, "origin", None) == "Graveyard"
+    )
+
+
+def _risen(
+    card: dict, _unit: AbilityUnit, board: Board, lines: frozenset[str]
+) -> float:
+    """The creatures the card's own lines put onto the battlefield from your graveyard,
+    itself among them (undying), as the arrivals number counts them."""
+    from mtg_utils._analysis.links import arrivals_impact, enters
+
+    return sum(
+        arrivals_impact.link_arrivals(link, card, board).events.yours_creature
+        for link in enters.card_enter_links(card)
+        if link.unit in lines and link.from_zone == "graveyard"
+    )
+
+
 #: The kinds of event another family's number counts, in the order they are asked.
 _KINDS = (
     _Kind(burials, frozenset({"Dig", "ManifestDread", "Mill"}), _milled),
@@ -679,6 +708,7 @@ _KINDS = (
         frozenset({"CastFromZone", "GrantCastingPermission"}),
         _cast_from_theirs,
     ),
+    _Kind(_awaits_a_rising, frozenset({"ChangeZone"}), _risen),
 )
 
 

@@ -4389,6 +4389,9 @@ def use_turns(
     # a land that taps itself to pay: what it asks is the other lands' mana,
     # one more land than the mana asked (CR 107.5)
     own = int(own_tap and asked > 0)
+    if (bearer := how_often.bearer_stays(event)) and rate is None:
+        # an Aura's trigger on its one object's leaving: once, as that object leaves
+        return leave_turns(start, board, bearer)
     if isinstance(event, how_often.Event) and event.single and rate is None:
         # one use in all, the first time its event comes while the card is out
         came = arrival_profiles(start, board, stays, after(wait, passed))

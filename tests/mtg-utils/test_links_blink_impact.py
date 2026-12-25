@@ -202,12 +202,12 @@ def test_a_held_back_blink_is_counted_once_with_its_word(board, hand):
     )
 
 
-def test_a_return_on_an_unread_event_is_counted_once_with_its_word():
-    """G225 (2) on a re-use: Angelic Destiny's return to hand when its creature
-    dies (an enchanted object's event the board has no rate for)."""
+def test_an_auras_return_to_hand_comes_as_often_as_its_creature_leaves():
+    """Angelic Destiny goes back to hand when its creature dies: once a cast at most, as
+    often as a creature that came as it did leaves (.41 of the seen copies)."""
     got = _parts("Angelic Destiny", LIMITED)
-    assert got.reuse > 0
-    assert got.words == (f"{bk.COUNTED_ONCE}: an enchanted or equipped object's event",)
+    assert 0.35 < got.reuse < 0.46
+    assert got.words == ()
 
 
 def test_a_blink_that_names_no_creature_reads_nothing_with_its_word():

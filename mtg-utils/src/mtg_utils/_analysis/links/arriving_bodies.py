@@ -37,6 +37,7 @@ from mtg_utils._analysis.links.arrivals_impact import _bound, _mix
 from mtg_utils._analysis.links.boosts import P1P1
 from mtg_utils._analysis.links.cast_turn import mode_cost
 from mtg_utils._analysis.links.creature_body import _front_tree
+from mtg_utils._analysis.links.deaths import ATTACHED_EVENT
 from mtg_utils._analysis.links.impact import (
     arrival_class,
     comings,
@@ -66,8 +67,6 @@ GRANTED = "granted"
 ARRIVAL = "arrival"
 WATCHED = "watched"
 ATTACHED = "attached"
-#: The unpriced word of an Aura's or Equipment's event (``deaths``' own).
-ATTACHED_EVENT = "an enchanted or equipped object's event"
 AVERAGE = "average"
 #: Another copy of the card itself, found by its name: its own printed body.
 COPY = "copy"

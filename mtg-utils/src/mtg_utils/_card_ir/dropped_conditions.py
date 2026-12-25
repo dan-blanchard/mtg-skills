@@ -9,7 +9,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.open_lines import reading
+from mtg_utils._card_ir.oracle.oracle_trigger import asked_of_the_spell
 from mtg_utils._card_ir.trees import phase_records_for
 
 if TYPE_CHECKING:
@@ -47,3 +49,13 @@ def dropped_condition_units(
         if words in said or any(guard in words.lower() for guard in guards):
             out.add(index)
     return frozenset(out)
+
+
+def dropped_of_the_spell(trigger: object) -> str:
+    """What a cast trigger asks of its spell that phase dropped, by our own parser's
+    reading of the event's words (``oracle_trigger.asked_of_the_spell``): ``""`` for one
+    that asks nothing, and where phase wrote the spell or a condition of the event."""
+    held = (getattr(trigger, name, None) for name in ("valid_card", "condition"))
+    if any(one not in (None, MISSING) for one in held):
+        return ""
+    return asked_of_the_spell(str(getattr(trigger, "description", None) or ""))

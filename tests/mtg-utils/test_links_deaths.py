@@ -1752,6 +1752,7 @@ def test_dromar_choice_off_the_filter_canary():
     )
 
 
+# invariant: these words are as they were; Incendiary's left the list, once a cast now
 @pytest.mark.parametrize(
     ("name", "route", "word"),
     [
@@ -1770,8 +1771,6 @@ def test_dromar_choice_off_the_filter_canary():
             "an ability on another permanent or a token",
         ),
         ("Acidic Sliver", "damage", "an ability on another permanent or a token"),
-        # an enchanted creature's event
-        ("Incendiary", "damage", "an enchanted or equipped object's event"),
         # its own card takes damage
         ("Psionic Entity", "damage", "it harms its own card"),
         # the card itself

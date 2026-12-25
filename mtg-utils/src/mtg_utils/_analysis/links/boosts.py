@@ -160,9 +160,12 @@ from mtg_utils._card_ir.crosswalk.reads import (
     trigger_gates,
     triggers_once_an_object,
     waits_for_a_nth_counter,
+    watches_its_bearer_leave,
     watches_itself,
 )
+from mtg_utils._card_ir.dropped_conditions import dropped_of_the_spell
 from mtg_utils._card_ir.mirror.runtime import MISSING
+from mtg_utils._card_ir.oracle.oracle_trigger import CHOSEN_COLOUR
 from mtg_utils._card_ir.paid_costs import ANY_NUMBER
 from mtg_utils._card_ir.trees import phase_records_for, trees_for
 
@@ -3112,7 +3115,7 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
     event, watched = trigger_def_event(trig), getattr(trig, "valid_card", None)
     types = tuple(t for t in filter_core_types(watched) if t != "Permanent")
     narrowed = bool(_watch_narrowed(unit))
-    row = _EVENT_ROWS.get((event, types), "")
+    row, known = _EVENT_ROWS.get((event, types), ""), []
     if waits := unit_cast_waits(tree, 0, unit, _CAST_EVENTS):
         wait = waits[0]
         kinds = tuple(t for t in wait.types if t != "Card")
@@ -3136,15 +3139,28 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
             kind = "noncreature"
         row = f"{_CAST_ROWS[wait.whose]}:{kind}" if kind else ""
         tokens = _watch_narrowed(unit)
+        #: what the row is read from; the rest of the spell's words narrow it
+        known = [*wait.narrowed, *(f"Subtype:{one}" for one in wait.subtypes)]
+        known += ["Non:Creature"] if noncreature else []
         if not kinds and len(tokens) == 1 and (colours := _colour_count(tokens[0])):
             row, narrowed = f"{_CAST_ROWS[wait.whose]}:all", False
+            known += tokens
         legendary = next((t for t in wait.narrowed if t in _LEGENDARY), "")
         if legendary and not kinds and wait.whose == "yours":
             row, narrowed = how_often.row_of_a_cast(legendary), False
         if wait.subtypes:
             # "a Lesson spell": that kind alone; "a noncreature or Dragon spell": beside
-            # the other arm's
-            two = tag_of(watched) == "Or" and row and (kinds or noncreature)
+            # the other arm's, where that asks nothing more ("a creature spell with
+            # doctor's companion": LOW)
+            bare = [
+                arm for arm in how_often.arms_of(watched) if not filter_subtypes(arm)
+            ]
+            two = (
+                tag_of(watched) == "Or"
+                and row
+                and (noncreature or kinds)
+                and not (bare and all(how_often.asks_more(arm, known) for arm in bare))
+            )
             beside = row if two else ""
             row = how_often.of_a_kind_cast(wait.subtypes, wait.whose, beside)
             narrowed = bool(wait.narrowed) and not beside
@@ -3169,25 +3185,28 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
             plain = (nth == _SECOND or later) and not (kinds or wait.narrowed)
             # "your first instant or sorcery spell each turn": a turn with a cast of
             # the kind, once: the event is that first cast
-            first = nth == 1 and not later and bool(kinds) and row and not narrowed
+            named = bool(kinds or wait.subtypes)
+            first = nth == 1 and not later and named and row and not narrowed
             once = once or bool(first)
             # any other place in the turn: the turns with that many of the kind
-            many = how_often.nth_spell(wait.whose, kind, nth) if not narrowed else ""
+            one_kind = narrowed or wait.subtypes
+            many = "" if one_kind else how_often.nth_spell(wait.whose, kind, nth)
             second = how_often.of_players("second_spell", wait.whose)
             row = row if first else second if plain else many or NO_ROW
             narrowed = False
-        given = any(
-            tag_of(effect.node) in _PERMISSIONS
-            for one in tree.units
-            for effect in one.effects
-        )
         paid = tag_of(getattr(getattr(trig, "execute", None), "condition", None))
         if "WasKicked" in wait.narrowed or paid == "AdditionalCostPaid":
             row = KICKED
         elif "HasXInManaCost" in wait.narrowed or (
-            (wait.origin or wait.owner) and not given
+            (wait.origin or wait.owner) and not _gives_a_cast(tree)
         ):
             row = UNCOUNTED
+        if row.endswith(":all") and (asked := dropped_of_the_spell(trig)):
+            # a quality phase dropped ("with {H} in its mana cost"): never any spell
+            if asked == CHOSEN_COLOUR:
+                colours = 1
+            else:
+                row = NO_ROW
     elif event == "drawn" and limit.startswith("Nth"):
         who = how_often.whose_event(trig)
         row = how_often.of_players("second_draw", who) if nth == _SECOND else NO_ROW
@@ -3205,6 +3224,8 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
         row = how_often.of_players(row, how_often.whose_event(trig))
         if event == "drawn" and theirs and whose == holds.YOUR_TURN:
             row = NO_ROW  # what an opponent draws on your turn no file counts
+    elif watches_its_bearer_leave(unit, tree):
+        row = ""  # one object's leaving, no population's
     elif event == "leaves" and not types and _side_of(watched, group=True) == "each":
         row = "leaves_any"
     elif row and _side_of(watched, group=True) != "yours":
@@ -3212,7 +3233,8 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
     if event == "enters" and (other := _beside_itself(watched)) is not None:
         # "Whenever this creature or another Human you control enters": the others'
         # entering, counted by kind, beside its own arrival (``event_itself``)
-        watched, types = other, ()
+        watched = other
+        types = tuple(t for t in filter_core_types(other) if t != "Permanent")
         kinds_named = tuple(t for t in _narrowing(other) if t not in _WATCH_PLAIN)
         # "another non-Human creature": a share of them, where no row counts the kind
         narrowed = narrowed or bool(kinds_named)
@@ -3246,16 +3268,32 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
         row, narrowed = kind, False
     if row and event == "enters" and _LEGENDARY & set(kinds_named):
         row = ""  # the legendary ones have a count of their own
-    if not row and event not in _CAST_EVENTS:
+    zone = getattr(trig, "origin", None) if event == "enters" else None
+    if isinstance(zone, str) and not watches_itself(trig):
+        # "enters from your graveyard" is a step of its own, on your side alone: never
+        # every such permanent's entering, nor the card's own from the stack
+        given = zone == "Graveyard" or _gives_a_cast(tree)
+        row, narrowed = how_often.entered_from(zone) if given else UNCOUNTED, False
+    if not (row or event in _CAST_EVENTS or watches_its_bearer_leave(unit, tree)):
         # an event this family's table does not name, as every family reads it
         others = _beside_itself(watched) or watched
         row = how_often.widened(tree, unit, others)
         narrowed = narrowed and not how_often.names(row, kinds_named)
+    if row and not (narrowed or how_often.is_placed(row)):
+        # what the row was not read from is a narrowing still, never let go in silence
+        seen = known if waits else [*kinds_named, *_watch_narrowed(unit)]
+        seen += how_often.held_by(row, watched)
+        narrowed = how_often.let_go(_watched_by(unit), trig, seen) or (
+            row.startswith(how_often.COMBAT) and how_often.asked_of_the_other(trig)
+        )
     return {
         "event_row": row,
         "event_itself": row == how_often.ENTERS_OR_ATTACKS
         or (
-            event == "enters" and bool(row) and watches_itself(trig, among_others=True)
+            event == "enters"
+            and bool(row)
+            and not isinstance(zone, str)
+            and watches_itself(trig, among_others=True)
         ),
         "event_colours": colours,
         "event_own": limit == "OnlyDuringYourTurn" or whose == holds.YOUR_TURN,
@@ -3264,6 +3302,15 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
         "event_after": limit == "OnlyDuringOpponentsTurn"
         or whose == holds.NOT + holds.YOUR_TURN,
     }
+
+
+def _gives_a_cast(tree: ConceptTree) -> bool:
+    """Whether a line of the card lets you play a card from another zone."""
+    return any(
+        tag_of(effect.node) in _PERMISSIONS
+        for unit in tree.units
+        for effect in unit.effects
+    )
 
 
 #: "Whenever you fully unlock a Room" (CR 709.5i): the event's row of its own.
@@ -3288,12 +3335,18 @@ def _watch_narrowed(unit: AbilityUnit) -> tuple[str, ...]:
     """The trigger's watched object's narrowing (:attr:`BoostLink.watch_narrowed`): a
     damage trigger watches the damage's source ("a Vampire you control deals combat
     damage to a player")."""
-    watched = getattr(unit.node, "valid_card", None)
-    if watched in (None, MISSING):
-        watched = getattr(unit.node, "valid_source", None)
+    watched = _watched_by(unit)
     if watched is None:
         return ()
     return tuple(t for t in _narrowing(watched) if t not in _WATCH_PLAIN)
+
+
+def _watched_by(unit: AbilityUnit) -> object:
+    """The object a trigger watches: its card, else the source of the damage."""
+    watched = getattr(unit.node, "valid_card", None)
+    if watched in (None, MISSING):
+        watched = getattr(unit.node, "valid_source", None)
+    return watched
 
 
 def _by_what_it_taps(unit: AbilityUnit, link: BoostLink) -> BoostLink:
@@ -3648,7 +3701,13 @@ def _tree_read(tree: ConceptTree) -> tuple[tuple[BoostLink, ...], tuple[LeftOut,
         if got and unit.origin == "trigger":
             event = _event_facts(tree, unit)
             if (
-                str(event["event_row"]).endswith(":all")
+                (
+                    str(event["event_row"]).endswith(":all")
+                    or (
+                        unit.trigger_event in _CAST_EVENTS
+                        and dropped_of_the_spell(unit.node)
+                    )
+                )
                 and getattr(unit.node, "valid_card", None) is None
                 and any(link.base_set for link in got)
             ):

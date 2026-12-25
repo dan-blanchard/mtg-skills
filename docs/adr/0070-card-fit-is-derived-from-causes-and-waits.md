@@ -478,6 +478,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-24: [the line of 2026-12-23 and 24: what was joined, and what the joining settled](0070/2026-12-24-the-line-of-the-23rd-and-24th.md)
 - 2026-12-24: [what an amount counts, what is done for each of several, and what deals the damage](0070/2026-12-24-what-an-amount-counts.md)
 - 2026-12-24: [which object or player a word stands for, in our own parser](0070/2026-12-24-which-object-a-word-stands-for.md)
+- 2026-12-25: [what an event's object is asked](0070/2026-12-25-what-an-events-object-is-asked.md)
 
 ## Consequences
 

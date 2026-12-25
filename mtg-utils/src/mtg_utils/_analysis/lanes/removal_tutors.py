@@ -115,7 +115,10 @@ from mtg_utils._card_ir.crosswalk import (
     untap_rider_targets,
     watches_own_action,
 )
-from mtg_utils._card_ir.crosswalk.reads import sacrifices_a_target
+from mtg_utils._card_ir.crosswalk.reads import (
+    effect_wrapper_field,
+    sacrifices_a_target,
+)
 from mtg_utils._card_ir.mirror.runtime import (
     MirrorVariant,
     TypedMirrorNode,
@@ -938,10 +941,14 @@ def _damage_answer_types(c: ConceptNode, unit: AbilityUnit) -> frozenset[str]:
     115.4; :func:`~mtg_utils._card_ir.crosswalk.effect_reaches_permanent`, or a
     recovered residue :func:`_recovered_removal` reads as a burn), else none —
     damage that only reaches players (CR 120.3a) answers no permanent. "That
-    creature" by its place among the ability's targets is what was targeted there
-    (Moonlight Hunt)."""
+    creature" is what the ability targeted, by its place among the targets (Moonlight
+    Hunt) or the one it chose before it rolled (Spiked Pit Trap); damage divided among
+    targets has its own (Fight with Fire, kicked)."""
     recipient = damaged(c.node)
-    if tag_of(recipient) == "ParentTargetSlot":
+    if (
+        tag_of(recipient) in ("ParentTarget", "ParentTargetSlot")
+        and effect_wrapper_field(unit.node, c.node, "distribute") is None
+    ):
         recipient = named_object(unit, c.node) or recipient
     types = _perm_answer_types(effect_filter(c.node)) or _perm_answer_types(recipient)
     if types:

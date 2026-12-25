@@ -571,6 +571,8 @@ def test_nothing_reads_the_number():
         # how many of the casts made the token that holds a counter (R2K.S4.b6)
         "_analysis/links/counter_impact.py",
         "_analysis/links/families.py",
+        # its own return, as an event a trigger of the card's waits for
+        "_analysis/links/fed.py",
         # the creature cards in your graveyard, a boost's count (batch B8c)
         "_analysis/links/having.py",
         # the amount a life link counts: its levels, the graveyard's mean card

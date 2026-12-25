@@ -8865,3 +8865,19 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   power and/or toughness" has no form in phase. "Its controller creates" could be read behind an event's object too: ten sentences more, all as
   phase types them. phase's newest source has `AdmittedPopulationProducer` for that count.
 - Six changes to the code of `rules-3a` leave every test green; none has a real card that would read wrong by it.
+
+### Left by `mend-scoring` (2026-12-25)
+
+- An Aura on a LAND whose land leaves (the Zendikons, the Genjus) has no rate: once a cast, with its word. An Equipment's "whenever equipped
+  creature dies" waits for the count of its carriers (G73).
+- "Whenever you sacrifice a token" (Mirkwood Bats, 5 cards) reads every permanent you give up, "another nontoken Dragon" its tokens too: HIGH.
+  A step "with one or more targets", "during your turn other than your first" stands on the ladder's least step: LOW.
+- An opponent's land becoming tapped (Roots of Life) reads their attacks: LOW. An attacking or blocking creature that dies reads .7 of all that
+  die (Kardur, Death Tyrant): HIGH. The effect events count a win or a loss without its state ("if you can't", Lich; an empty library, Fblthp).
+- A counted kind and an artifact creature (Canoptek Spyder: artifacts, creatures and Vehicles added) reads HIGH; Brimaz's artifact creature
+  spells are not counted: LOW.
+- For our own parser: what 24 cast triggers ask of their spell and phase drops (Rage Extractor's {H}, the five Mimics' two colours, "with the
+  chosen name", "that isn't from your starting deck", "with hybrid mana", "for its warp cost", "using teamwork"); Lucky Clover's "Adventure
+  instant or sorcery" (phase puts Adventure on the instant alone); Curator's Ward's draw and Traveling Plague's return, which no line reads;
+  Goblin Barrage's kicked "target player or planeswalker", which phase reads as the creature chosen first: the search preset
+  `planeswalker-removal` misses it now, and had it before only because every "that creature" was read as any target.

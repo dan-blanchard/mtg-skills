@@ -110,6 +110,7 @@ from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import asked_puts, gates, having
 from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.deaths import ATTACHED_EVENT
 from mtg_utils._analysis.links.enters import (
     ONE_EACH,
     PERMANENT,
@@ -892,7 +893,9 @@ def link_word(link: EnterLink) -> str:
         return HAND
     if each and zones == {"library"}:
         return LIBRARY
-    if link.repeatable:
+    # "when enchanted creature dies, return it" is once a cast (Kaya's Ghostform)
+    bearers = ATTACHED_EVENT in link.unpriced
+    if link.repeatable or bearers:
         if link.named_by in _WATCHED_BY:
             return WATCHED
     elif not _at_arrival(link):

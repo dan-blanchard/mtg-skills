@@ -68,6 +68,7 @@ from mtg_utils._card_ir.crosswalk.cost_text import mana_value_of_cost
 from mtg_utils._card_ir.crosswalk.reads import (
     cast_trigger_origin,
     filter_core_types,
+    filter_inzone_zones,
     filter_owned_controller,
     filter_subtypes,
     list_field,
@@ -199,6 +200,9 @@ def unit_cast_waits(
     if tag_of(valid) == "SelfRef":
         return []
     origin = cast_trigger_origin(trig)
+    # "a spell from your graveyard", said on the spell itself (Sevinne)
+    zones = filter_inzone_zones(valid)
+    origin = origin or (("Equals", zones[0]) if zones else None)
     return [
         WaitLink(
             card=tree.name,

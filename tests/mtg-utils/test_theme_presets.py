@@ -622,14 +622,23 @@ def _preset_hits(name: str, *presets: str) -> set[str]:
         "The Akroan War",
         "Moonlight Hunt",
         "Beastie Beatdown",
+        "Spiked Pit Trap",
     ],
 )
 def test_damage_said_of_an_earlier_word_still_answers_a_creature(name):
     """Each creature's damage "to itself" (Solar Blaze) reaches the creatures that deal
-    it, and "that creature" (Moonlight Hunt) the target the spell declared: a creature,
-    no planeswalker."""
+    it, and "that creature" (Moonlight Hunt, Spiked Pit Trap's d20 rows) the target the
+    spell or ability declared: a creature, no planeswalker."""
     kinds = ("creature-removal", "planeswalker-removal")
     assert _preset_hits(name, *kinds) == {"creature-removal"}
+
+
+# invariant: held before because every "that creature" was read as any target
+def test_damage_divided_among_targets_has_targets_of_its_own():
+    """Fight with Fire, kicked: "10 damage divided as you choose among any number of
+    targets", which its rulings let be planeswalkers, not the creature chosen first."""
+    kinds = ("creature-removal", "planeswalker-removal")
+    assert _preset_hits("Fight with Fire", *kinds) == set(kinds)
 
 
 # invariant: held before by the last ability's damage, read as damage to any target

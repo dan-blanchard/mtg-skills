@@ -115,18 +115,11 @@ def test_another_players_parked_discard_is_no_card_of_yours():
             "commander",
             1.0235,
         ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
-        # main 2.2961 / 2.3803 / 2.4769 (before the hold's level; repinned after slice H)
-        ("Casting of Bones", "limited", 2.2961 * 2.25 / 3),
-        (
-            "Casting of Bones",
-            "brawl",
-            1.437352,  # repinned: hold's level (slice H)
-        ),  # repinned: Brawl length 8.225 (slice L)
-        (
-            "Casting of Bones",
-            "commander",
-            1.534,
-        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
+        # 2.25 cards the once its creature leaves: .4419 / .2995 / .4617 of the seen
+        # copies of a three-drop Aura (``leave_turns``), .95 of them on a creature
+        ("Casting of Bones", "limited", 2.25 * 0.4419 * 0.95),
+        ("Casting of Bones", "brawl", 2.25 * 0.2995 * 0.95),
+        ("Casting of Bones", "commander", 2.25 * 0.4617 * 0.95),
         # its two {T} abilities are alternatives, the better taken: main's
         # second, 2 - 1 + 0.25 = 1.25 a use (0.5180 / 0.7429 / 0.6392 (before the hold's level; repinned after slice H)), now
         # 2 - 2 + 0.5 = 0.5, the better still (before the hold's level; repinned after slice H)

@@ -281,9 +281,15 @@ def sweeps_for_a_row(card: dict, board: Board) -> bool:
     rows, its edict row among them; the owner's ruling of 2026-12-04, "the
     wipe row is judged per use of the ability"). "Destroy target nonland
     permanent and all other permanents with the same name" (Maelstrom Pulse)
-    is a rider, counted by neither.
+    is a rider, counted by neither. A card of two halves or two faces is asked for each
+    by itself, as the number reads it (``faces.reads``): Exude Toxin's X is the mana
+    past its own {B}{B}, never past Scavenger Regent's four.
     The links are built for the opposing side's share (``impact.side_share``:
     the row counts the opponents' creatures)."""
+    from mtg_utils._analysis.links import faces
+
+    if apart := faces.reads(card, board):
+        return any(sweeps_for_a_row(one.card, one.board) for one in apart)
     share = side_share("theirs")
     leaves = card_leave_links(card, share)
     labelled = [

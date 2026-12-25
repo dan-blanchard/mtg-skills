@@ -25,6 +25,7 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     map_opt,
     one_of,
     say,
+    whole,
 )
 from mtg_utils._card_ir.oracle.oracle_target import (
     NOUN,
@@ -245,6 +246,29 @@ def type_whose_turn(rec: dict) -> bool:
     ``constraint``, or as a condition where another limit stands there."""
     done = [_put_turn(trig) for trig in _triggers(rec.get("triggers"))]
     return any(done)
+
+
+# ── The spell a player casts, where phase's fields name none ─────────────────
+
+#: What the words ask of the spell: a colour chosen as the card entered, or more than
+#: this grammar reads ("with {H} in its mana cost", "that's both red and white").
+CHOSEN_COLOUR, UNREAD = "IsChosenColor", "unread"
+_CASTER = comb.alt(lit("enchanted player"), lit("the chosen player"))
+_CAST = say(_WHEN, comb.alt(_does("cast", _A_SPELL), say(_CASTER, "casts", _A_SPELL)))
+_ANY_SPELL = comb.alt(_WHOLE, comb.seq(_CAST, comb.tag(",")))
+_OF_A_COLOUR = comb.seq(say(_CAST, "of the chosen color"), comb.tag(","))
+#: How phase opens its own words for a keyword ("CR 702.101a: Extort"): no printed line.
+_A_KEYWORD = lit("CR")
+
+
+def asked_of_the_spell(words: str) -> str:
+    """What the event ``words`` of a cast trigger ask of the spell beside being one, for
+    a trigger on which phase wrote no spell (its ``valid_card`` is empty both for any
+    spell and where it dropped the rest): ``""`` where every word up to the comma says
+    any spell, else :data:`CHOSEN_COLOUR` or :data:`UNREAD`."""
+    if _ANY_SPELL.run(words) or _A_KEYWORD.run(words) or whole(_CAST, words):
+        return ""
+    return CHOSEN_COLOUR if _OF_A_COLOUR.run(words) else UNREAD
 
 
 RULES = (type_whose_turn,)
