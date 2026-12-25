@@ -8995,3 +8995,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   decisions 122, 125). HIGH. Order `both-happen-2`.
 - **Equips whose Equipment's worth ANOTHER family reads stand nowhere** (Sunfire Torch, Mystery Key), nor those of a trigger that places
   counters (Holy Frazzle-Cannon). HIGH. Order `prices-1`.
+- **Two raises where the second names "another" creature** (Mabel's Mettle's +2/+2 and +1/+1, Rally Maneuver's +2/+0 and +0/+2) read the first
+  alone, though both happen (G788 (3)): `_wide_pump` leaves the second pick out, and adding it would hand each creature the other's keyword.
+  LOW. Order `both-happen-2`.
+
