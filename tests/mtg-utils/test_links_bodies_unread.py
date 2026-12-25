@@ -143,6 +143,7 @@ def test_a_vehicle_with_haste_attacks_only_when_crewed():
         assert got.status == qp.QUICK
 
 
+# invariant: the base's dearer crew price leaves it nothing too
 def test_a_vehicle_no_better_than_its_crew_answers_0():
     """A 0/8 flier once charged, station 12+: the creatures tapped for it are worth as
     much on every own turn (CR 702.184a)."""
