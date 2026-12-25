@@ -344,9 +344,12 @@ UNHARMED = (
 )
 _KILLS, _KEPT, _DAMAGE = "kills", "kept", "damage"
 _PARTS = (_KILLS, _KEPT, _DAMAGE)
-#: The stand-ins of a cell with too few casts (:func:`_events`): the creatures kept by a
-#: pump of ALL of that toughness, and pumps of more, or of less, than the card gives.
-KEPT_OF_ALL, KEPT_OF_ALL_ROW = "a pump of one that keeps as a pump of all does", "PG.1"
+#: The stand-ins of a cell with too few casts (:func:`_events`): the creatures kept by
+#: another row's counted pump of that toughness, and pumps of more, or of less, than the card gives.
+KEPT_OF_PLAIN, KEPT_OF_PLAIN_ROW = (
+    "a pump of one that keeps as a plain pump does",
+    "PG.1",
+)
 GAVE_MORE, GAVE_MORE_ROW = "a pump read as the nearest counted, which gave more", "PG.2"
 GAVE_LESS, GAVE_LESS_ROW = "a pump read as the nearest counted, which gave less", "PG.3"
 #: A pump of one power, never cast alone (``between_powers``), and a first strike pump
@@ -1355,8 +1358,8 @@ def _kept(row: str, given: Given) -> tuple[float, str]:
     """(your creatures kept by what the pump gives, a copy seen of ``row``; the quick
     row of a stand-in). A row cut by strike keyword too reads the cell of the keyword,
     double strike before first strike, at the nearest toughness counted with it. Else
-    the row's own toughness cell, its row pooled's, or the pump of all's where neither
-    was counted (``kept_from``)."""
+    the row's own toughness cell, its row pooled's, a plain pump's where neither was
+    counted, or a pump of all's (``kept_from``)."""
     rows, edges = trick_inputs()["rows"], trick_inputs()["read"]["steps"]
     toughness = given.toughness
     at = str(max(e for e in edges if toughness is None or e <= toughness))
@@ -1371,10 +1374,13 @@ def _kept(row: str, given: Given) -> tuple[float, str]:
         if near < int(at):
             stand = GAVE_LESS_ROW
         return cells[str(near)]["saved"], stand
-    holder = rows[rows[row]["split"]["kept_from"][at]]
+    name = rows[row]["split"]["kept_from"][at]
+    holder = rows[name]
     of_all = "split" not in holder
     cells = (holder if of_all else holder["split"])["saved_by_toughness"]
-    return cells[at]["saved"], KEPT_OF_ALL_ROW if of_all else ""
+    # a row of another kind stands in; a band's row pooled is its own kind
+    borrowed = of_all or not row.startswith(name)
+    return cells[at]["saved"], KEPT_OF_PLAIN_ROW if borrowed else ""
 
 
 def _dealt(row: str, given: Given) -> tuple[Mapping[str, Any], str]:

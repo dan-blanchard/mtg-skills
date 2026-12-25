@@ -86,7 +86,7 @@
    {
     "name": "script",
     "path": "~/mtg/tuner-work/cause-graph/impact/boost-number-b4/trick_inputs.py",
-    "sha256": "274ec08122b7b749c555941b557c9bc9ff5872904a73a844a3a5af071ad95786"
+    "sha256": "b723d168454923942e497aac1e0bf3648c3dbd3646eff08178a2cb6aa8ad80b8"
    },
    {
     "name": "export",
@@ -628,7 +628,7 @@
      }
     },
     "kept_from": {
-     "0": "ALL|instant",
+     "0": "R1",
      "1": "R2",
      "2": "R2"
     },
@@ -849,7 +849,7 @@
      }
     },
     "kept_from": {
-     "0": "ALL|instant",
+     "0": "R1",
      "1": "R2|evasion",
      "2": "R2|evasion"
     },
@@ -963,7 +963,7 @@
      }
     },
     "kept_from": {
-     "0": "ALL|instant",
+     "0": "R1",
      "1": "R2|other",
      "2": "R2|other"
     },

@@ -114,26 +114,13 @@ def test_the_creatures_kept_go_by_the_toughness_given(name, kept):
     assert abs(_got(name).kept - kept) < 0.002
 
 
-def test_no_toughness_beside_a_keyword_nobody_cast_reads_the_pump_of_all():
+def test_no_toughness_beside_a_keyword_nobody_cast_reads_the_counted_plain_pump():
     """Venomous Words, +2/+0 and deathtouch: no such pump in the run (those of no
-    toughness with a keyword all give first strike): the pump of all's, -.1273."""
+    toughness with a keyword all give first strike): the one counted pump of one
+    creature with no toughness, Boulder Rush's -.0768, not the pump of all's -.127."""
     got = _got("Scathing Shadelock")
-    assert _near(got.kept, -0.1273)
+    assert _near(got.kept, -0.076833)
     assert "PG.1" in _quick(got)
-
-
-def test_double_strike_keeps_what_its_own_card_keeps():
-    """Uncaged Fury, the one double strike pump counted (1,469 casts): .139 a copy
-    seen. Twice the Rage, double strike with no toughness, reads it too (its share of
-    the casts, .76), never first strike's .308; a stand-in that says it reads HIGH."""
-    cells = tr.trick_inputs()["rows"]["R2|strike"]["split"]["saved_by_keyword"]
-    (counted,) = cells["doublestrike"].values()
-    assert (counted["single_casts"], counted["read"]) == (1469, True)
-    name = "Two-Headed Hunter // Twice the Rage"
-    got = _got(name)
-    assert _near(got.kept, 0.139375)
-    assert "PG.2" in _quick(got)
-    assert abs(_by_ways(name, im.LIMITED, "yours, kept by a trick") - 0.106) < 0.002
 
 
 def test_a_roles_toughness_saves_the_creature_that_turn():

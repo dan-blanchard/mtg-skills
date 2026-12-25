@@ -5935,18 +5935,18 @@
   },
   {
    "id": "PG.1",
-   "word": "trick_impact.KEPT_OF_ALL",
+   "word": "trick_impact.KEPT_OF_PLAIN",
    "family": "boost",
-   "formula": "the creatures kept by a pump of ALL your creatures, for the toughness given",
+   "formula": "the creatures kept by the one counted pump of one creature with no toughness",
    "lift": null,
    "factor": {
     "value": 1,
     "what": "none: the cell of data/trick_inputs.json as it stands"
    },
    "status": "quick pass",
-   "direction": "low",
-   "why": "a pump of one creature with a keyword (evasion, reach, lifelink, deathtouch) and NO toughness: none was cast in the trick run, so your creatures kept are those of the count of pumps of all your creatures for that toughness (`ALL|instant`, G751: -.13 a copy seen). LOW: a whole team sent into the fight loses more than one creature does (Boulder Rush, one creature, +2/+0 and no keyword: -.08)",
-   "decision": "74, 75, 88; G751; order judged-boosts",
+   "direction": "either",
+   "why": "a pump of one creature with a keyword (evasion, reach, lifelink, deathtouch) and NO toughness: none was cast in the trick run, so your creatures kept are those of the one counted card of that shape, a plain pump of one creature (Boulder Rush, +2/+0, 1,231 casts: -.077 a copy seen), not the pumps of all your creatures (-.127), which G751 keeps for those spells",
+   "decision": "74, 75, 88; G751; order mend-judged-boosts",
    "example": "Scathing Shadelock // Venomous Words"
   },
   {
