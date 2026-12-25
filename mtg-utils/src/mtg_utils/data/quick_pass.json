@@ -5982,6 +5982,22 @@
    "example": "Angelic Blessing"
   },
   {
+   "id": "PG.4",
+   "word": "trick_impact.KEYWORD_BESIDE",
+   "family": "boost",
+   "formula": "the trick run's cell of the keyword at the first effect's size, less a plain pump's of that size, never below 0, only the events the keyword brings",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the cell of data/trick_inputs.json as it stands"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "one creature gets a keyword beside an effect whose figure leaves it out: a pump of ALL your creatures (its rows know no keyword of one of them), or a keyword of another group on the same creature (first or double strike and trample: the row of the first is read). Where the first raises nothing the keyword is read on the least pump counted with it. LOW for trample beside double strike, whose damage it lets through twice (CR 702.4b); HIGH where the best creature is not the one it is cast for. A price the caster may pay for it is the paid way's own share of the casts",
+   "decision": "74, 75, 88; G434; order judged-boosts",
+   "example": "Valley Rally"
+  },
+  {
    "id": "R3.3",
    "word": "impact.SMALLEST",
    "family": "leave",

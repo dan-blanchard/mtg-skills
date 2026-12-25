@@ -347,6 +347,10 @@ _PARTS = (_KILLS, _KEPT, _DAMAGE)
 KEPT_OF_ALL, KEPT_OF_ALL_ROW = "a pump of one that keeps as a pump of all does", "PG.1"
 GAVE_MORE, GAVE_MORE_ROW = "a pump read as the nearest counted, which gave more", "PG.2"
 GAVE_LESS, GAVE_LESS_ROW = "a pump read as the nearest counted, which gave less", "PG.3"
+#: A keyword one creature gets beside an effect whose figure leaves it out
+#: (:func:`_keyword_beside`).
+KEYWORD_BESIDE = "a keyword on one creature beside a pump that is read without it"
+KEYWORD_BESIDE_ROW = "PG.4"
 LOWERED = (
     "the power a spell takes beside a card drawn: its casts, times what the creature"
     " has of it (Board.power_at_most): learned"
@@ -812,7 +816,8 @@ def link_trick(link: BoostLink, card: dict, board: Board) -> Trick:
         got = _rider_part(link, card, board)
         got = got or Trick("", link.unit, link.ability, word=_rider_word(link, card))
     else:
-        got = _unit_trick(link, card, board)
+        beside = _keyword_beside(link, card, board)
+        got = beside or _unit_trick(link, card, board)
     got = got if got.row else _life_alone(link, card, board, got)
     if not got.row:
         return got
@@ -1003,6 +1008,10 @@ def _rider_part(link: BoostLink, card: dict, board: Board) -> Trick | None:
         ),
         None,
     )
+    if (alone := _keyword_beside(link, card, board)) is not None:
+        row = qp.row(RIDER_ID)
+        share = _rider_share(link, card, board, qp.factor(row))
+        return qp.marked(_shared(alone, share), row)
     if first is None or link.who != first.who or link.narrowed:
         return None
     held = _unit_trick(first, card, board, met=True)
@@ -1023,13 +1032,77 @@ def _rider_part(link: BoostLink, card: dict, board: Board) -> Trick | None:
         held,
         unit=link.unit,
         ability=link.ability,
-        kills=max(held.kills - plain.kills, 0) * share,
-        kept=max(held.kept - plain.kept, 0) * share,
-        damage=max(held.damage - plain.damage, 0) * share,
-        times=held.times * share,
+        kills=max(held.kills - plain.kills, 0),
+        kept=max(held.kept - plain.kept, 0),
+        damage=max(held.damage - plain.damage, 0),
         marks=(*held.marks, RIDER_MARK),
     )
-    return qp.marked(part, row)
+    return qp.marked(_shared(part, share), row)
+
+
+def _shared(part: Trick, share: float) -> Trick:
+    """``part`` on ``share`` of its casts."""
+    return replace(
+        part,
+        kills=part.kills * share,
+        kept=part.kept * share,
+        damage=part.damage * share,
+        times=part.times * share,
+    )
+
+
+def _left_out(link: BoostLink, card: dict) -> tuple[BoostLink, ...]:
+    """The effects whose figure leaves out the keyword ``link`` gives ONE creature: a
+    pump of all your creatures of the same unit, whose row knows no keyword of one of
+    them; or a keyword of another of the run's groups on that creature, whose row the
+    two read ("gains double strike ... also gains trample"). Often none."""
+    group = _group(folded_keywords(link))
+    alone = link.who == _ONE and not link.narrowed and _keyword_only(link)
+    if not alone or group not in qp.row(KEYWORD_ROW)["parts"]:
+        return ()
+    beside = [lk for lk in _pump(link, card, alone=True) if lk != link]
+    of_all = (_for_all(lk, card) for lk in beside if lk.who == _GROUP)
+    if pump := next(filter(None, of_all), ()):
+        return pump
+    ones = tuple(lk for lk in beside if lk.who == _ONE and not lk.parked)
+    both = _group(_given_by((link, *ones)).keywords)
+    return () if both == group else ones
+
+
+def _keyword_beside(link: BoostLink, card: dict, board: Board) -> Trick | None:
+    """What a keyword alone adds beside effects whose figure leaves it out
+    (:func:`_left_out`): what the run counted of that keyword on a pump of their size,
+    less a plain pump's of that size, never below 0, only the events the keyword brings;
+    where they raise nothing, on the least pump counted with it."""
+    if not (first := _left_out(link, card)):
+        return None
+    read, rows = trick_inputs()["read"], trick_inputs()["rows"]
+    kws = folded_keywords(link)
+    row = read["R2"][_group(kws)]
+    given = replace(_given_by(first), keywords=kws)
+    if not sum(map(_raise, first)):
+        cells = rows[row]["split"].get("by_keyword", {})
+        counted = [
+            int(power)
+            for k in kws
+            for power, cell in cells.get(k, {}).items()
+            if cell.get("read")
+        ]
+        least = min(counted, default=1)
+        given = replace(given, power=least, toughness=least)
+    band = _band((given.power or 0) + (given.toughness or 0))
+    parts = _brought(kws)
+    held = _read(link, card, board, row, given, parts=parts)
+    plain = replace(given, keywords=frozenset())
+    bare = _read(link, card, board, read["R1"][band], plain, parts=parts)
+    got = replace(
+        held,
+        kills=max(held.kills - bare.kills, 0.0),
+        kept=max(held.kept - bare.kept, 0.0),
+        damage=max(held.damage - bare.damage, 0.0),
+        marks=(*held.marks, KEYWORD_BESIDE),
+    )
+    return qp.marked(got, qp.row(KEYWORD_BESIDE_ROW))
 
 
 def bites(link: BoostLink, card: dict) -> bool:
@@ -1648,8 +1721,10 @@ def _once_key(part: Trick) -> str:
     """What a part is counted once under: its ability (its links read the same
     cast), or for a mode read at its mode share its unit (each mode its share)."""
     key = part.unit if (MODE_SHARE, STATED) in part.inputs else part.ability
-    # what a second effect under a condition adds is its own part, beside the first's
-    return f"{key}|{RIDER_MARK}" if RIDER_MARK in part.marks else key
+    # what a second effect under a condition, or a keyword beside, adds is its own part,
+    # beside the first's
+    own = [mark for mark in (RIDER_MARK, KEYWORD_BESIDE) if mark in part.marks]
+    return "|".join((key, *own))
 
 
 #: The words a reader may meet, the family's kind words a one-turn link keeps

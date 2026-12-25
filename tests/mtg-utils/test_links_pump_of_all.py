@@ -66,10 +66,11 @@ def test_a_pump_of_all_reads_the_count_of_such_spells(name, by_hand, status):
 
 def test_the_creatures_of_a_player_you_choose_are_read_as_yours_and_marked():
     """How to Start a Riot, "creatures target player controls get +2/+0": the row of the
-    instants that name your creatures, which its own count left out: a quick pass."""
+    instants that name your creatures, which its own count left out: a quick pass. Its
+    menace for one of them adds .183 (evasion's .846 less a plain +2/+0's .662)."""
     card = testkit.test_card("How to Start a Riot")
     got = _events(card)
-    by_hand = (0.207, -0.127, 1.672)
+    by_hand = (0.207, -0.127, 1.855)
     assert all(_near(v, h) for v, h in zip(got, by_hand, strict=True)), got
     assert {one.status for one in _figures(card).values() if one.value} == {qp.QUICK}
     parts = tr.tricks(card, im.LIMITED).parts

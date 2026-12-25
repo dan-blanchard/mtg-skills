@@ -11,7 +11,8 @@ import math
 import pytest
 
 from mtg_utils import testkit
-from mtg_utils._analysis.links import ability_classes
+from mtg_utils._analysis.links import ability_classes, ways
+from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import trick_impact as tr
@@ -183,3 +184,65 @@ def test_a_stand_in_says_which_way_it_errs(name, row):
 def test_a_cell_the_run_counted_has_no_stand_in():
     for name in ("Jump Scare", "Giant Growth", "Bestow Greatness", "Quick Draw"):
         assert not _quick(_got(name)) & {"PG.1", "PG.2", "PG.3"}
+
+
+# ── a keyword beside the pump that is read without it ──────────────────────────────
+def _by_ways(name: str, board: im.Board, part: str) -> float:
+    figures = fm.figures_of(fm.by_name("boost"), testkit.test_card(name), board, None)
+    return next(f.value for f in figures if f.part == part)
+
+
+def _paid(name: str, board: im.Board) -> tuple[tr.Tricks, float]:
+    """The trick number of the way that pays, and its share of the casts by the damage
+    of the row counted on a pump of all (or of the pump itself)."""
+    card = testkit.test_card(name)
+    given = ways.given_ways(card, board)
+    paying = given.paying() if given else ways.card_ways(card, board)[-1]
+    got = tr.tricks(*paying)
+    whole = tr.tricks(card, board).parts
+    first, mine = (
+        next(p for p in parts if tr.KEYWORD_BESIDE not in p.marks)
+        for parts in (whole, got.parts)
+    )
+    return got, mine.damage / first.damage
+
+
+def test_first_strike_for_one_creature_of_a_pump_of_all_is_read_where_it_is_paid():
+    """Valley Rally: all get +2/+0, and "if the gift was promised, target creature you
+    control gains first strike": one creature kept as a +2/+0 with first strike keeps
+    (.3079) and no longer as one without (-.0768), on the promised casts alone."""
+    got, share = _paid("Valley Rally", im.LIMITED)
+    assert 0.3 < share < 0.7
+    (beside,) = [p for p in got.parts if tr.KEYWORD_BESIDE in p.marks]
+    assert _near(beside.kept, (0.307892 + 0.076833) * share)
+    assert (beside.kills, beside.damage) == (0, 0)
+    assert "PG.4" in {name for name, _said in beside.inputs}
+    kept = _by_ways("Valley Rally", im.LIMITED, "yours, kept by a trick")
+    assert _near(kept, -0.1273 + (0.307892 + 0.076833) * share)
+
+
+def test_trample_beside_double_strike_deals_what_trample_adds():
+    """Team Tactics: double strike, "and if this spell was cast using teamwork, that
+    creature also gains trample": a +2/+2 with trample dealt .8621, one without .3523."""
+    got, share = _paid("Team Tactics", im.LIMITED)
+    assert 0.6 < share < 1
+    (beside,) = [p for p in got.parts if tr.KEYWORD_BESIDE in p.marks]
+    assert _near(beside.damage, (0.862068 - 0.352259) * share)
+    assert (beside.kills, beside.kept) == (0, 0)
+    whole = _by_ways("Team Tactics", im.LIMITED, "theirs, a trick's damage")
+    assert _near(whole, 1.49246 + (0.862068 - 0.352259) * share)
+
+
+def test_a_keyword_for_one_beside_a_pump_of_all_needs_no_price():
+    """How to Start a Riot, menace for one and +2/+0 for all: menace's pumps were too
+    few, so evasion's row (.8459) less a plain +2/+0's (.6624)."""
+    got = _got("How to Start a Riot")
+    assert _near(got.damage, 1.6718 + 0.845866 - 0.662425)
+
+
+# invariant: a keyword of the group its unit's row is read by stays in that row
+@pytest.mark.parametrize(
+    "name", ["Jump Scare", "Uncaged Fury", "Full Bore", "Yip Yip!"]
+)
+def test_a_keyword_its_row_holds_is_added_by_nothing(name):
+    assert not any(tr.KEYWORD_BESIDE in p.marks for p in _got(name).parts)
