@@ -120,7 +120,8 @@ _DOES = {
 _LEVEL_GAINED = "classlevelgained"
 #: The instructions that bring a face-down permanent (CR 701.40a, 701.58a, 701.62a).
 _FACE_DOWN, _TURNED_DOWN = "FaceDown", frozenset({"Cloak", "Manifest", "ManifestDread"})
-_SPENT = frozenset(
+#: The predefined tokens with a use of their own that ends them (CR 111.10).
+PREDEFINED = frozenset(
     {"Blood", "Clue", "Food", "Gold", "Junk", "Lander", "Map", "Treasure"}
 )
 
@@ -317,12 +318,12 @@ def makes_it(tree: ConceptTree, unit: AbilityUnit) -> tuple[tuple[int, object], 
         (index, effect.node)
         for index, one in (_other_lines(tree, unit) if arms else ())
         for effect in one.effects
-        if (named := _token_made(tree, effect.node))
+        if (named := token_made(tree, effect.node))
         and any(_names(arm, _Given(named, token=True)) for arm in arms)
     )
 
 
-def _token_made(tree: ConceptTree, node: object) -> set[str]:
+def token_made(tree: ConceptTree, node: object) -> set[str]:
     """What the token an instruction makes for you is, its colours too; none for any
     other instruction, a populate among them (LOW): it copies a creature token you have,
     and nobody has counted how often you do."""
@@ -372,7 +373,7 @@ def brings_its_kind(tree: ConceptTree, kinds: Iterable[str]) -> bool:
 
     halves = trees_for({"oracle_id": tree.oracle_id}) or (tree,)
     made = [
-        {_ARMY} if tag_of(effect.node) == "Amass" else _token_made(half, effect.node)
+        {_ARMY} if tag_of(effect.node) == "Amass" else token_made(half, effect.node)
         for half in halves
         for unit in half.units
         for effect in unit.effects
@@ -904,7 +905,7 @@ _ANYTHING = object()
 
 def _names(arm: object, given: _Given) -> bool:
     """Whether ``arm`` of what a trigger watches names what is ``given`` up, or made (a
-    colour, or none, by what its line says: :func:`_token_made`)."""
+    colour, or none, by what its line says: :func:`token_made`)."""
     from mtg_utils._analysis.links.deaths import _COLOUR_KINDS, _narrowing
 
     asked = set(filter_predicates(arm))
@@ -939,13 +940,13 @@ def _brings(tree: ConceptTree, unit: AbilityUnit, arms: tuple[object, ...]) -> i
         node = effect.node
         if tag_of(node) not in ("Investigate", "Token"):
             continue
-        named = _token_made(tree, node)
+        named = token_made(tree, node)
         grants = (
             getattr(mod, "definition", None)
             for static in list_field(node, "static_abilities")
             for mod in list_field(static, "modifications")
         )
-        own = bool(named) and (named & _SPENT or any(map(spends_itself, grants)))
+        own = bool(named) and (named & PREDEFINED or any(map(spends_itself, grants)))
         if own and any(_names(arm, _Given(named, token=True)) for arm in arms):
             made += fixed_count(getattr(node, "count", None)) or 1
     return made

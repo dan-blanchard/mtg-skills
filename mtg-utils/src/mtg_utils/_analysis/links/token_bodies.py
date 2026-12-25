@@ -91,6 +91,8 @@ class TokenBodyLink(bl.BodyLink):
     body: CreatureBody = _NO_BODY
     #: Its types and subtypes, as printed on it.
     kinds: tuple[str, ...] = ()
+    #: Its colours, phase's words ("White"); none for a colourless one.
+    colours: tuple[str, ...] = ()
     #: The name of a legendary token: its controller keeps one of that name (CR 704.5j).
     one_of_a_name: str = ""
     #: The boosts of the token's own abilities.
@@ -130,6 +132,9 @@ class TokenBodyLink(bl.BodyLink):
     #: The spell makes it attacking if its SNEAK cost was paid (CR 702.190a, 508.4):
     #: the blockers are declared by then, so it deals its damage unblocked.
     sneaked: bool = False
+    #: Read by another count of the card's as one of its tokens (``token_counts.
+    #: own_tokens``): its own number then leaves the card's own tokens out (G756).
+    followed: bool = False
 
 
 #: The kinds of :attr:`TokenBodyLink.needs`.
@@ -518,6 +523,7 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
                 source=source,
                 body=body,
                 kinds=tuple(str(name) for name in list_field(node, "types")),
+                colours=tuple(str(name) for name in list_field(node, "colors")),
                 one_of_a_name=str(getattr(node, "name", ""))
                 if "Legendary" in list_field(node, "supertypes")
                 else "",

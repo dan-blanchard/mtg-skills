@@ -421,7 +421,7 @@ def _counted_amount(
             return 0.0  # (a cast counted among "that much" is the one itself)
         _note(note, THAT_MUCH_ROW)
         return quick_pass.factor(quick_pass.row(THAT_MUCH_ROW))
-    if not link.amount_key or how_many.makes_its_own(link.amount_key, card):
+    if not link.amount_key or _its_own_unread(link, card):
         return _as_one(link, note)
     got = how_many.one_use((link.amount_key, 1), link, card, board, turn)
     if got is None and not link.amount_made:
@@ -435,6 +435,16 @@ def _counted_amount(
 
 #: phase's tag of a share of a number ("half their life"): ONE does not stand for it.
 _A_SHARE_OF = frozenset({"DivideRounded"})
+
+
+def _its_own_unread(link: LifeLink, card: dict) -> bool:
+    """Whether an amount counts what the card itself makes and no count holds it: one no
+    file reads (``how_many.counts_its_own``), or one that costs you life, for a player
+    uses first the Treasures that would."""
+    if not how_many.makes_its_own(link.amount_key, card):
+        return False
+    loss = link.route != "gain" and _side(link) in ("yours", "everyone")
+    return loss or not how_many.counts_its_own(link.amount_key, card)
 
 
 def _as_one(link: LifeLink, note: Note) -> float:
@@ -460,7 +470,7 @@ def amount_word(link: LifeLink, card: dict, board: Board) -> str:
     turns = range(1, len(board.reaches))
     if any(_amount(link, turn, board, card, None) for turn in turns):
         return ""
-    if how_many.makes_its_own(link.amount_key, card):
+    if _its_own_unread(link, card):
         return ITS_OWN
     return YOUR_LOSS if link.amount_key == how_many.SOME else UNREAD_AMOUNT
 

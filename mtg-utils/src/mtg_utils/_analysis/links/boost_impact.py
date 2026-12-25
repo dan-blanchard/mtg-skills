@@ -2116,6 +2116,48 @@ def _on_your_turn(link: BoostLink, board: Board) -> Callable[[int], float] | Non
     return share
 
 
+def _first_attacks(
+    card: dict, made: TokenBodyLink, board: Board, yours: Callable[[int], float]
+) -> float:
+    """What the tokens a line makes on your own turn (its share ``yours``) bring by
+    attacking that very turn, in the opponent's life points: each as often as a creature
+    of its size does on its first able turn, less those blocked. (One that must attack,
+    CR 508.1d, reads the same: the attacks its player would not choose are blocked.)"""
+    from mtg_utils._analysis.links import token_counts
+
+    first = bp.haste_arrival_input()["first"]["by_kind"]
+
+    def attack(body: CreatureBody) -> float:
+        rate = first.get(bp.kind_of(body))
+        if rate is None or bp.HASTE in body.keywords:
+            return 0.0
+        return rate["attack"] * (1 - rate["blocked"]) * (body.power or 0)
+
+    def each(turn: int) -> float:
+        bodies = token_counts.bodies_on(card, made, board, turn)
+        return yours(turn) * sum(share * attack(body) for body, share in bodies)
+
+    return body_worth(card, made, board, each)
+
+
+def _hasty_tokens(link: BoostLink, card: dict, board: Board) -> float:
+    """What a static that gives your creatures, or a kind of them, haste brings by the
+    tokens the card's own lines make before your attack: the one attack of the turn each
+    is made on (CR 302.6, 702.10b), in the opponent's life points."""
+    from mtg_utils._analysis.links import token_counts
+    from mtg_utils._analysis.links.token_bodies import PRINTED, card_token_body_links
+
+    return sum(
+        _first_attacks(card, made, board, lambda _turn: 1.0)
+        for made in card_token_body_links(card)
+        if made.source == PRINTED
+        and made.card == link.card
+        and not (made.own_death or made.one_turn or made.cast_elsewhere or made.option)
+        and token_counts.on_your_turn(made)
+        and token_counts.is_named(card, made, link.narrowed)
+    )
+
+
 def made_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part | None:
     """The attack of the tokens a line of your own turn just made and gave haste for the
     turn (CR 302.6, 702.10b), in the opponent's life points: each token the count
@@ -2123,7 +2165,6 @@ def made_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part | N
     its first able turn, less those blocked (row :data:`MADE_HASTE_ROW`; another keyword
     of the same turn, and the creatures beside the tokens where the line names every one
     of a kind, are not read: LOW). ``None`` where it gives none."""
-    from mtg_utils._analysis.links import token_counts
     from mtg_utils._analysis.links.token_bodies import PRINTED, card_token_body_links
 
     made = [lk for lk in card_token_body_links(card) if lk.unit == link.unit]
@@ -2144,19 +2185,7 @@ def made_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part | N
         return Part(kind, link.unit, link.ability, word=word)
     if yours is None or made[0].source != PRINTED:
         return None
-    first = bp.haste_arrival_input()["first"]["by_kind"]
-
-    def attack(body: CreatureBody) -> float:
-        rate = first.get(bp.kind_of(body))
-        if rate is None or bp.HASTE in body.keywords:
-            return 0.0
-        return rate["attack"] * (1 - rate["blocked"]) * (body.power or 0)
-
-    def each(turn: int) -> float:
-        bodies = token_counts.bodies_on(card, made[0], board, turn)
-        return yours(turn) * sum(share * attack(body) for body, share in bodies)
-
-    life = body_worth(card, made[0], board, each)
+    life = _first_attacks(card, made[0], board, yours)
     if not life:
         return None
     here = "measured" if _measured(board) else "carried"
@@ -2239,6 +2268,8 @@ def haste_part(
             own, status = own_haste(link, card, board)
             life += own
             inputs += ((OWN_HASTE, status),) if own else ()
+        if lasts and link.who == "group":
+            life += _hasty_tokens(link, card, board)
     if not life:
         return None
     mana = link.mana_in + int(land)
@@ -2304,7 +2335,82 @@ def _vehicles_crewed(board: Board, turn: int) -> float:
     return board.attack_rate * sum(n * share for n, share in held)
 
 
+def _with_its_own(
+    link: BoostLink,
+    card: dict,
+    board: Board,
+    turn: int,
+    others: tuple[float, Mapping[str, Any]],
+) -> tuple[float, Mapping[str, Any]]:
+    """``others`` (the creatures a group reaches, their mix) with the creature tokens
+    beside them that the card's own lines have made and its narrowing names, each at its
+    own size (``token_counts.own_tokens``): no count of the average deck's creatures
+    holds them. An attacking one at the board's attack share, whole where it goes as the
+    turn ends."""
+    from mtg_utils._analysis.links import token_counts
+
+    n, cell = others
+    if link.side == "theirs" or link.back_face or (link.cast and link.graveyard):
+        return others
+    own = token_counts.own_tokens(
+        card,
+        link.narrowed,
+        board,
+        turn,
+        at=token_counts.moment(link),
+        unit=link.unit if _made_before(link) else "",
+        face=link.card,
+    )
+    held: list[tuple[CreatureBody, float]] = []
+    for made, count in own:
+        if made.unit == link.unit and not _made_before(link):
+            continue
+        attacks = _ATTACKING in link.narrowed and not made.one_turn
+        many = count * (board.attack_rate if attacks else 1)
+        bodies = token_counts.bodies_on(card, made, board, turn)
+        held += [(body, many * share) for body, share in bodies]
+    more = sum(many for _body, many in held)
+    if not more:
+        return others
+    whole = n + more
+    mix: dict[str, Any] = {
+        fly: {key: share * n / whole for key, share in cell[fly].items()}
+        for fly in (_FLYING, _NEITHER)
+    }
+    mix |= {k: v * n / whole for k, v in cell.items() if k not in mix}
+    for body, many in held:
+        share = many / whole
+        if None in (body.power, body.toughness):
+            mix["unread"] += share
+        elif body.reach and not body.flying:
+            mix[_REACH] += share
+        else:
+            sizes = mix[_FLYING if body.flying else _NEITHER]
+            size = max(0, (body.power or 0) + (body.toughness or 0))
+            key = next(k for k in reversed(sizes) if _size_of(k) <= size)
+            sizes[key] += share
+    return whole, mix
+
+
+def _made_before(link: BoostLink) -> bool:
+    """Whether the ability of a boost makes a token before it boosts."""
+    did = link.unit_effects
+    made = [did.index(one) for one in ("Token", "CopyTokenOf") if one in did]
+    return bool(made) and link.verb in did and min(made) < did.index(link.verb)
+
+
 def group_reach(
+    link: BoostLink, card: dict, board: Board, turn: int, *, own: bool = True
+) -> tuple[float, Mapping[str, Any]]:
+    """The creatures of yours a group link names at the end of own turn ``turn``, and
+    their mix: the card and the average deck's (:func:`_beside_it`), and the tokens the
+    card's own lines make (:func:`_with_its_own`; not with ``own`` false, for a static:
+    :func:`_own_tokens` reads them on their own stay)."""
+    others = _beside_it(link, card, board, turn)
+    return _with_its_own(link, card, board, turn, others) if own else others
+
+
+def _beside_it(
     link: BoostLink, card: dict, board: Board, turn: int
 ) -> tuple[float, Mapping[str, Any]]:
     """(creatures reached, their mix cell) at the end of own turn ``turn`` for
@@ -2322,7 +2428,7 @@ def group_reach(
     count = _count(board, turn)
     if link.vehicles:
         # its other arm: your Vehicles, creatures on the turns they are crewed
-        n, cell = group_reach(replace(link, vehicles=False), card, board, turn)
+        n, cell = _beside_it(replace(link, vehicles=False), card, board, turn)
         return n + _vehicles_crewed(board, turn), cell
     # as its own card dies it is none of them (CR 109.2)
     others_only = link.others or link.own_death
@@ -3258,7 +3364,7 @@ def _anthem(
     to_kind = _to_kind(link)
     total = 0.0
     for turn, w in profile:
-        n, cell = group_reach(link, card, board, turn)
+        n, cell = group_reach(link, card, board, turn, own=False)
         total += (
             w
             * n
@@ -3480,14 +3586,17 @@ def _own_turns_attack(
     on turn 1 none. ``new``: the share of that turn's uses on which the card came
     that turn (:func:`_new_that_turn`); on the others it may attack too."""
     half = ability_boost_rates()["read"]["half_round"][TURN]["own"]
-    reach = group_reach if link.who in ("", GROUP) else pick_reach
+    group = link.who in ("", GROUP)
+    reach = group_reach if group else pick_reach
+    # (its own tokens were not there before it came)
+    before_it = _beside_it if group else pick_reach
     there = replace(link, cast=True)
     total = 0.0
     for turn, share in rows:
         before = turn - 1
         if not before:
             continue
-        n, cell = reach(there, card, board, before)
+        n, cell = before_it(there, card, board, before)
         if new and (later := 1 - new(turn)):
             n = n * new(turn) + later * reach(link, card, board, before)[0]
         total += (
@@ -4227,7 +4336,9 @@ def held_levels(
     elif there and key.startswith(how_many.PERMANENT):
         # "the number of Shrines you control" on a Shrine: never none of them
         itself = is_named((key.removeprefix(how_many.PERMANENT),), link, card)
-    held = how_many.levels_of(key, card, board, turn, out=out, itself=itself)
+    held = how_many.levels_of(
+        key, card, board, turn, out=out, itself=itself, asker=link if there else None
+    )
     return how_many.at_least_one(held, key, card)
 
 

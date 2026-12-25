@@ -1083,7 +1083,9 @@ def _held(
         _counts_itself(key, tree) for tree in trees_for(card) if tree.name == link.card
     )
     out = stays == ck.CREATURE.lower()
-    spread = how_many.levels_of(key, card, board, turn, out=out, itself=itself)
+    spread = how_many.levels_of(
+        key, card, board, turn, out=out, itself=itself, asker=link
+    )
     if not spread or max(n for n, _share in spread) < least:
         return None
     return sum(share for n, share in spread if n >= least)
@@ -1114,7 +1116,9 @@ def _seen(link: DrawLink, card: dict, board: Board, turn: int) -> float | None:
         _counts_itself(key, tree) for tree in trees_for(card) if tree.name == link.card
     )
     out = stays == ck.CREATURE.lower()
-    spread = how_many.levels_of(key, card, board, turn, out=out, itself=itself)
+    spread = how_many.levels_of(
+        key, card, board, turn, out=out, itself=itself, asker=link
+    )
     mean = sum(n * share for n, share in spread)
     return mean * times * qp.factor(qp.row(SEEN_ROW))
 

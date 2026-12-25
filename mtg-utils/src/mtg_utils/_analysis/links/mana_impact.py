@@ -108,6 +108,9 @@ from mtg_utils._analysis.links.mana import (
     counts_as_yours,
     mana_arms_read,
 )
+from mtg_utils._card_ir.crosswalk import tag_of
+from mtg_utils._card_ir.crosswalk.core import _iter_typed_nodes
+from mtg_utils._card_ir.crosswalk.reads import filter_subtypes
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import (
     ALWAYS,
@@ -545,7 +548,37 @@ def _amount(
     deck's colours, else the card's); any other count :data:`UNCOUNTED`."""
     if link.amount is not None:
         return float(link.amount)
+    if link.counts == "tribe" and card and (kind := _tribe(link, card)):
+        # the card brings the type itself: its own tokens, itself, and of the others
+        # the type's counted share ("half your creatures" is a deck built round it)
+        # (a chapter's Treasures are read on the turns they are spent, not its own)
+        asker = replace(link, chapter=0) if link.chapter else link
+        key = f"{having.YOURS}Subtype:{kind}"
+        tree = next((t for t in trees_for(dict(card)) if t.name == link.card), None)
+        out = "Creature" in (tree.card_types if tree else ()) and not link.own_death
+        itself = bool(out and tree and kind in tree.card_subtypes)
+        spread = levels_of(key, card, board, turn, out=out, itself=itself, asker=asker)
+        if spread:
+            return sum(n * share for n, share in spread)
     return count_on(link.counts, board, turn, card, deck)
+
+
+def _tribe(link: ManaLink, card: dict) -> str:
+    """The creature type a ``tribe`` count names, where the card's own lines make tokens
+    of it (``token_counts.makes_of``); ``""`` for any other."""
+    from mtg_utils._analysis.links.token_counts import makes_of
+
+    for tree in trees_for(dict(card)):
+        for index, unit in enumerate(tree.units):
+            if ability_key(tree, index, unit) != link.ability:
+                continue
+            for node in _iter_typed_nodes(unit.node):
+                if tag_of(node) != "ObjectCount":
+                    continue
+                for kind in filter_subtypes(getattr(node, "filter", None)):
+                    if makes_of(card, (f"Subtype:{kind}",)):
+                        return kind
+    return ""
 
 
 #: The quick pass's row that states the two colours a deck plays (a body's own count's).

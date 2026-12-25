@@ -233,7 +233,7 @@ def test_an_arm_of_a_choice_keeps_its_own_reading():
 
 @pytest.mark.parametrize(
     "name",
-    ["Ocelot Pride", "Of Herbs and Stewed Rabbit", "Ob Nixilis, the Ascended"],
+    ["Ocelot Pride", "Ob Nixilis, the Ascended"],
 )
 def test_a_supply_of_the_cards_own_is_not_the_average_decks(name):
     card = test_card(name)

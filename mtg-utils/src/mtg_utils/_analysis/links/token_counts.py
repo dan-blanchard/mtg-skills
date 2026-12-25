@@ -24,14 +24,20 @@ holds no number but 0 and 1."""
 from __future__ import annotations
 
 from dataclasses import replace
+from enum import IntEnum, auto
 from typing import TYPE_CHECKING, NamedTuple, cast
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import fed, gates, having, how_many, how_often
 from mtg_utils._analysis.links.holds import of_a_turn
 from mtg_utils._card_ir.crosswalk import tag_of
-from mtg_utils._card_ir.crosswalk.core import _iter_typed_nodes
-from mtg_utils._card_ir.crosswalk.reads import list_field
+from mtg_utils._card_ir.crosswalk.core import ConceptTree, _iter_typed_nodes
+from mtg_utils._card_ir.crosswalk.reads import (
+    fixed_count,
+    list_field,
+    normalised_keyword_name,
+    unit_repeats,
+)
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -99,6 +105,8 @@ COUNTED_AT_THE_END = (
     having.BURIED,
 )
 _CREATURES = ("creatures", "creatures:others")
+#: The core types a token's own line may give it beside "creature" (CR 111.10).
+_CORE_TYPES = frozenset({"Artifact", "Creature", "Enchantment", "Land"})
 #: The narrowing that names a creature type, as the removal links write it.
 _OF_KIND = "Subtype:"
 
@@ -220,9 +228,8 @@ def _own_supply(card: dict, link: BodyLink) -> bool:
         return True
     if gates.brings_its_own(asked, card, link):
         return True
-    return any(
-        key.startswith(how_many.PERMANENT) and makes_token(card, key.split(":")[-1])
-        for key in (asked, link.counts)
+    return asked.startswith(how_many.PERMANENT) and makes_token(
+        card, asked.split(":")[-1]
     )
 
 
@@ -276,7 +283,9 @@ def levels(card: dict, link: BodyLink, board: Board, turn: int) -> Spread:
         found = board.spread("yours", turn, out=False)
     else:
         _out, itself = standing(card, link, key)
-        found = how_many.levels_of(key, card, board, turn, out=out, itself=itself)
+        found = how_many.levels_of(
+            key, card, board, turn, out=out, itself=itself, asker=link
+        )
         found = how_many.at_least_one(found, key, card)
     return tuple((n * link.count_times, share) for n, share in found)
 
@@ -732,6 +741,339 @@ def alive(link: TokenBodyLink) -> CreatureBody:
     return link.body
 
 
+class OwnToken(NamedTuple):
+    """The creature tokens one line of a card makes that stand beside it on an own turn:
+    how many, and the body each has."""
+
+    made: TokenBodyLink
+    count: float
+
+
+class Moment(IntEnum):
+    """When in your own turn a line comes (CR 500.1, 506.1)."""
+
+    MAIN = auto()
+    #: A step before the attack.
+    BEFORE = auto()
+    ATTACK = auto()
+    DAMAGE = auto()
+    END = auto()
+
+
+_AT_STEP = {"BeginCombat": Moment.BEFORE, "End": Moment.END}
+_AT_EVENT = {
+    "triggered:attacks": Moment.ATTACK,
+    "triggered:enters or attacks": Moment.ATTACK,
+    "triggered:deals_damage": Moment.DAMAGE,
+}
+
+
+def moment(link: object) -> Moment:
+    """When in your own turn a line of the card comes (a main phase for any act of
+    yours and any event that names no step)."""
+    if step := getattr(link, "step", ""):
+        return _AT_STEP.get(step, Moment.MAIN)
+    return _AT_EVENT.get(getattr(link, "delivery", ""), Moment.MAIN)
+
+
+def on_your_turn(made: BodyLink) -> bool:
+    """Whether the line makes its tokens on your own turn before you attack: as the card
+    comes, by an act of yours in a main phase, at a step before the attack, or by a land
+    played; of any other event no file says when (LOW)."""
+    if made.step:
+        return moment(made) <= Moment.BEFORE and made.turns in ("", "yours")
+    return made.landfall or made.delivery in (
+        "spell",
+        "on_resolution",
+        "activated",
+        "triggered:enters",
+    )
+
+
+def makes_of(card: dict, narrowed: Sequence[str]) -> bool:
+    """Whether a line of the card's own makes a token ``narrowed`` names that a count of
+    it reads (:func:`own_number`)."""
+    from mtg_utils._analysis.links.token_bodies import AVERAGE, card_token_body_links
+
+    return any(
+        made.source != AVERAGE and is_named(card, made, narrowed)
+        for made in card_token_body_links(card)
+    ) or bool(_things(card, narrowed))
+
+
+def _things(
+    card: dict, narrowed: Sequence[str]
+) -> tuple[tuple[ConceptTree, int, object, int], ...]:
+    """The instructions of the card's lines that make a predefined token that is no
+    creature (a Food, a Clue: CR 111.10) of the one kind ``narrowed`` names: its face,
+    its line, the instruction, how many a use."""
+    if len(narrowed) != 1:
+        return ()
+    kinds = {
+        arm.rpartition(":")[-1]
+        for arm in narrowed[0].removeprefix("Either:").split("|")
+    }
+    return tuple(
+        (
+            tree,
+            index,
+            effect.node,
+            fixed_count(getattr(effect.node, "count", None)) or 1,
+        )
+        for tree in trees_for(dict(card))
+        for index, unit in enumerate(tree.units)
+        for effect in unit.effects
+        if (made := fed.token_made(tree, effect.node))
+        and made & fed.PREDEFINED
+        and "Creature" not in made
+        and made & kinds
+    )
+
+
+def _things_alive(
+    card: dict,
+    narrowed: Sequence[str],
+    board: Board,
+    turn: int,
+    *,
+    but: str,
+    came: int | None,
+) -> float:
+    """How many predefined tokens of a kind the card's own lines have made are still
+    there on own turn ``turn``, for each copy out then (:func:`_Copies`): made at their
+    line's uses on an earlier turn, each used as often as a made one is counted used
+    (``general_inputs.json``'s ``token_cracked``), spread evenly over the turns the game
+    has left (stated)."""
+    from mtg_utils._analysis.links.deaths import event_facts
+    from mtg_utils._analysis.links.effect_events_impact import unit_use_turns
+    from mtg_utils._analysis.links.impact import _figure
+
+    copies, total = _copies(card, board, came), 0.0
+    used = float(_figure("token_cracked", "value"))
+    for tree, index, node, many in _things(card, narrowed):
+        if f"{tree.name}|{index}" == but:
+            continue
+        unit = tree.units[index]
+        lag = max(0, int(cast("int", event_facts(tree, unit).get("chapter") or 0)) - 1)
+        again = unit_repeats(unit, tree, attacks_again=True)
+        for on, times in unit_use_turns(
+            card, tree.name, index, board, node, unfed=True
+        ):
+            if on >= turn:
+                continue
+            left = sum(board.reaches[on:]) / board.reaches[on]
+            there = 1 - used * min(1.0, (turn - on) / left)
+            total += times * many * there * copies.share(on, turn, lag, again=again)
+    return total
+
+
+class _Copies(NamedTuple):
+    """The copies of a card by the turn each came, each with its weight on every later
+    own turn (``impact.arrival_profiles``), and the arrival a question is asked of
+    (``None``: every one)."""
+
+    rows: Mapping[int, Mapping[int, float]]
+    came: int | None
+
+    def out(self, turn: int) -> float:
+        held = self.rows.values() if self.came is None else (self._of(self.came),)
+        return sum(row.get(turn, 0.0) for row in held)
+
+    def _of(self, came: int) -> Mapping[int, float]:
+        return self.rows.get(came) or {}
+
+    def share(self, on: int, turn: int, lag: int, *, again: bool) -> float:
+        """For what a line does on own turn ``on``, how much of it stands beside each
+        copy asked of that is out on ``turn``: a line that comes ``again`` is every
+        copy's that was out, one that comes once, ``lag`` turns after its card, those
+        copies' alone."""
+        first = on - lag
+        went = tuple(self.rows.values()) if again else (self._of(first),)
+        asked = went
+        if self.came is not None:
+            asked = (self._of(self.came),) if again or first == self.came else ()
+        then, out = sum(row.get(on, 0.0) for row in went), self.out(turn)
+        still = sum(row.get(turn, 0.0) for row in asked if row.get(on))
+        return still / then / out if then and out else 0.0
+
+
+def _copies(card: dict, board: Board, came: int | None = None) -> _Copies:
+    from mtg_utils._analysis.links.impact import (
+        arrival_profiles,
+        printed_value,
+        stays_as,
+    )
+
+    held = arrival_profiles(printed_value(card), board, stays_as(card))
+    return _Copies({a: dict(rows) for a, rows in held}, came)
+
+
+def own_number(
+    card: dict, narrowed: Sequence[str], asker: object, board: Board, turn: int
+) -> float:
+    """How many tokens ``narrowed`` names the card's own lines have made that stand
+    beside it as its line ``asker`` counts them (:func:`own_tokens`,
+    :func:`_things_alive`). A line that counts what it makes itself is followed once
+    (G756): what it made before at the number it reads without its own, and what
+    another counting line makes at that number too."""
+    link = cast("Any", asker)
+    unit, ability = getattr(link, "unit", ""), getattr(link, "ability", "")
+    # a chapter is asked of the copies that came so many turns before
+    chapter = getattr(link, "chapter", 0) if not getattr(link, "read_ahead", 0) else 0
+    came = turn - (chapter - 1) if chapter else None
+    own = own_tokens(
+        card,
+        narrowed,
+        board,
+        turn,
+        at=moment(link),
+        unit="",
+        face=str(getattr(link, "card", "")),
+        ability=ability,
+        followed=bool(getattr(link, "followed", False)),
+        came=came,
+    )
+    return sum(one.count for one in own) + _things_alive(
+        card, narrowed, board, turn, but=unit, came=came
+    )
+
+
+def _face_of(card: dict, made: TokenBodyLink) -> tuple[ConceptTree, tuple[str, ...]]:
+    """What a token is as a face of its own, and its colours: a copy of the card is the
+    card (CR 707.2)."""
+    from mtg_utils._analysis.links.impact import _face_colours
+    from mtg_utils._analysis.links.token_bodies import ITSELF
+
+    if made.source == ITSELF:
+        for tree in trees_for(dict(card)):
+            if tree.name == made.card:
+                return tree, _face_colours(card, tree.name) or ()
+    cores = tuple(k for k in made.kinds if k in _CORE_TYPES)
+    face = ConceptTree(
+        name=made.card,
+        oracle_id="",
+        card_types=tuple(dict.fromkeys(("Creature", *cores))),
+        card_subtypes=tuple(k for k in made.kinds if k not in _CORE_TYPES),
+        card_supertypes=("Legendary",) if made.one_of_a_name else (),
+        power=made.body.power,
+        toughness=made.body.toughness,
+    )
+    return face, made.colours
+
+
+def is_named(card: dict, made: TokenBodyLink, narrowed: Sequence[str]) -> bool:
+    """Whether a token of the card's own is what a group's narrowing asks, token by
+    token, "Goblin or Orc" by either; ``False`` where the read can't tell (a state no
+    maker says)."""
+    from mtg_utils._analysis.links.deaths import card_meets_narrowing
+
+    left: list[str] = []
+    for token in narrowed:
+        kind, _, rest = token.partition(":")
+        if kind in ("Another", "Token", "Attacking"):
+            continue  # an attack's share is its reader's
+        if kind == "NonToken":
+            return False
+        if kind in ("WithKeyword", "WithoutKeyword"):
+            has = normalised_keyword_name(rest) in made.body.keywords
+            if has != (kind == "WithKeyword"):
+                return False
+            continue
+        left.append(token)
+    face, colours = _face_of(card, made)
+    return card_meets_narrowing(face, tuple(left), colours, types=True) is True
+
+
+def own_tokens(
+    card: dict,
+    narrowed: Sequence[str],
+    board: Board,
+    turn: int,
+    *,
+    at: Moment = Moment.END,
+    unit: str = "",
+    face: str = "",
+    ability: str = "",
+    followed: bool = False,
+    came: int | None = None,
+) -> tuple[OwnToken, ...]:
+    """The creature tokens of the kind ``narrowed`` names that the card's own lines have
+    made and that stand beside it on own turn ``turn``, FOR EACH COPY OUT THEN (a spell:
+    for each cast that turn): the one reader of what a card's group, amount or event
+    finds of its own (G770 (2)). Each is made at the turn and as often as the token
+    count reads it (``impact.body_worth``), stays as a made token does, and is counted
+    on the copies still out: for a line that comes once as the card comes, those that
+    came that turn, for one that repeats, all that were out. One made on ``turn``
+    itself is there where its line comes no later in the turn than ``at``
+    (:func:`moment`); a line of the unit ``unit`` makes its own before, or not at all.
+    ``face``: the face that asks; ``ability``: the ability that counts them, whose own
+    of that very turn come after its count; ``came``: the arrival turn of the copies
+    asked of, where the asker says it. A maker whose number is itself such a count
+    makes what it reads without the card's own (``TokenBodyLink.followed``), and none
+    for one so read; what feeds a maker's own event is left out: a loop is followed once
+    (G756; LOW). None of a token gone at its
+    turn's end but on that turn, none its card's own end makes, none of a copy of an
+    unknown creature (LOW)."""
+    from mtg_utils._analysis.links.choices import is_given_up
+    from mtg_utils._analysis.links.token_bodies import AVERAGE, card_token_body_links
+
+    out: list[OwnToken] = []
+    for made in card_token_body_links(card):
+        if (
+            made.source == AVERAGE
+            or made.own_death
+            or made.cast_elsewhere
+            or (face and made.card != face)
+            or (followed and made.counts)
+            or not (made.option is None or is_given_up(made.option))
+            or not is_named(card, made, narrowed)
+        ):
+            continue
+        counts_first = bool(ability) and made.ability == ability
+        same = made.unit == unit or (moment(made) <= at and not counts_first)
+        once = fed.unfed(replace(made, followed=True) if made.counts else made)
+        if count := alive_on(card, once, board, turn, same=same, came=came):
+            out.append(OwnToken(made, count))
+    return tuple(out)
+
+
+def alive_on(
+    card: dict,
+    made: TokenBodyLink,
+    board: Board,
+    turn: int,
+    *,
+    same: bool = True,
+    came: int | None = None,
+) -> float:
+    """How many of the tokens ``made`` makes are alive on own turn ``turn``, for each
+    copy of the card out then (those that ``came`` on that turn, where given);
+    ``same``: one made that very turn is."""
+    from mtg_utils._analysis.links.body_presence import read_on
+    from mtg_utils._analysis.links.boost_impact import _stays
+    from mtg_utils._analysis.links.impact import body_worth, stays_as
+
+    copies = _copies(card, board, came)
+    if stays_as(card) == "spell":
+        # its tokens are those of this very cast
+        casts = copies.rows.get(turn, {}).get(turn, 0.0)
+        made_now = body_worth(card, made, board, lambda on: float(on == turn))
+        return made_now / casts if casts and same else 0.0
+    if not copies.out(turn):
+        return 0.0
+    lag = max(0, made.chapter - 1)
+
+    def stands(on: int) -> float:
+        if on > turn or (on == turn and not same) or (made.one_turn and on < turn):
+            return 0.0
+        alive = _stays(on, read_on(board), "creature", None).get(turn, 0.0)
+        return alive * copies.share(on, turn, lag, again=made.repeatable)
+
+    alive = body_worth(card, made, board, stands)
+    # a line that comes once makes no more than its number
+    return min(alive, made.count) if made.count and not made.repeatable else alive
+
+
 def size_levels(card: dict, link: TokenBodyLink, board: Board, turn: int) -> Spread:
     """The sizes a token counted as it is made (``TokenBodyLink.sized_by``) has on own
     turn ``turn``, as (power and toughness, share); ONE where no file of the board
@@ -752,7 +1094,9 @@ def size_levels(card: dict, link: TokenBodyLink, board: Board, turn: int) -> Spr
         found = tuple((n + 1, share) for n, share in having.buried(turn))
     else:
         out, itself = standing(card, link, key)
-        found = how_many.levels_of(key, card, board, turn, out=out, itself=itself)
+        found = how_many.levels_of(
+            key, card, board, turn, out=out, itself=itself, asker=link
+        )
     return tuple((n * link.size_times, s) for n, s in found) or ((1, 1.0),)
 
 
