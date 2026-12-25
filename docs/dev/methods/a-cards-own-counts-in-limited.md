@@ -5,7 +5,7 @@ files:
 kind: measured
 script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/)
 sha256:
-  - 91e6e3878bab4299fc6a46f29c272095cd123305902aa425f721b9395b176915
+  - 86ab83b841746f24ab0c325a6de6574852fdb5c03a1356b960ec3042d4eb0116
 ---
 
 ## WHAT IT DOES
@@ -23,6 +23,8 @@ Each entry carries its mark, set by `links/own_counts.lines` from the typed unit
 count takes the place of our reading), `ceiling` (it asks what else its player has: our reading comes down to the count and
 never up; `ceiling_times` where the decks that hold the card have less of the asked kind than the average deck), `printed
 only` (other cards set it off), and from the count itself `silent` (hardly ever logged) and `at least` (below).
+Beside a mark of the count itself the file
+keeps who sets the line off (`set_off`), so that no number ever comes to the lists of what a card asks of its deck.
 `links/own_counts.py` reads the file, for the limited board alone. No game's result was read for it, and no sealed test set.
 
 A use is every place the log's turn list gives the ability. Now and then it gives one use two places: of abilities that

@@ -18,6 +18,8 @@ The file, with one made-up card (own turn 1 first in every list)::
         "lines": {"0|0123456789abcdef": {       face number | the paragraph's key
             "uses": [0, 0.3, 0.4],              one average copy's uses by own turn
             "copies": 1200, "mark": "own",
+            "set_off": "own",                   who sets the line off, kept only beside
+                                                a mark the count itself gives
             "listed": 0.7,                      the share of these the log has as uses
             "accepted": 0.6,                    of a "you may", the share taken
             "ceiling_times": 1.1}}}}}           what a ceiling is multiplied by
@@ -116,8 +118,8 @@ class Use(NamedTuple):
     #: Of the uses counted, the share the log lists as uses; ``None`` where the events
     #: alone are known.
     listed: float | None = 1
-    #: Who sets the line off, one of :data:`MARKS` (:func:`mark`): a mark the file
-    #: replaces by :data:`SILENT` or :data:`AT_LEAST` says nothing of it.
+    #: Who sets the line off, one of :data:`MARKS`: the file keeps it beside a mark of
+    #: the count itself (:data:`SILENT`, :data:`AT_LEAST`), which says nothing of it.
     set_off: str = OWN
 
     @property
@@ -211,20 +213,7 @@ def _use_at(card: dict, tree: ConceptTree, index: int) -> Use | None:
         line.get("accepted"),
         line.get("ceiling_times", 1),
         line.get("listed", 1),
-        _set_off(card, tree, index),
-    )
-
-
-def _set_off(card: dict, tree: ConceptTree, index: int) -> str:
-    """Who sets the unit's paragraph off: the strictest mark of its logged units."""
-    keys = _keys(tree)
-    return max(
-        (
-            _mark_at(card, tree, n)
-            for n, key in enumerate(keys)
-            if key == keys[index] and _is_logged(tree.units[n])
-        ),
-        key=MARKS.index,
+        line.get("set_off", line["mark"]),
     )
 
 

@@ -52,7 +52,8 @@ def _entry(name, mark=None, *, copies=900, **more):
         "casts": list(CASTS),
         "stay": [[], [1.0, 0.8, 0.5]],
         "lines": {
-            one.line: line | {"mark": mark or one.mark} for one in oc.lines(card)
+            one.line: line | {"mark": mark or one.mark, "set_off": one.mark}
+            for one in oc.lines(card)
         },
     }
 
@@ -560,7 +561,18 @@ def test_every_familys_link_can_carry_its_count():
 # ── The file ─────────────────────────────────────────────────────────────────
 
 #: sha256 of data/own_counts.json, written by ``impact/count-own/attach.py``
-FILE_SHA256 = "91e6e3878bab4299fc6a46f29c272095cd123305902aa425f721b9395b176915"
+FILE_SHA256 = "86ab83b841746f24ab0c325a6de6574852fdb5c03a1356b960ec3042d4eb0116"
+
+
+def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():
+    """The file says it, since a number may not ask the lists of what a card asks of its
+    deck: 236 lower bounds, 26 of them the card's own, and 50 lines never logged."""
+    rows = [n for card in oc.table()["cards"].values() for n in card["lines"].values()]
+    itself = [n for n in rows if n["mark"] in (oc.AT_LEAST, oc.SILENT)]
+    assert all(n["set_off"] in oc.MARKS for n in itself)
+    assert not [n for n in rows if "set_off" in n and n["mark"] in oc.MARKS]
+    bounds = [n["set_off"] for n in itself if n["mark"] == oc.AT_LEAST]
+    assert (len(itself), len(bounds), bounds.count(oc.OWN)) == (286, 236, 26)
 
 
 def test_the_file_is_pinned():
