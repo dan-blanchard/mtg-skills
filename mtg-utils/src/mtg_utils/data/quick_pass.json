@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py + impact/counts-tail/write_rows.py + impact/energy-uses/write_quick_pass.py + impact/misreads-2/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/cards-later/write_rows.py + impact/owed-last/write_rows.py + impact/becomes/rows.py + impact/exile-until/quick_row.py + impact/token-counts/rows.py + ~/mtg/tuner-work/cause-graph/impact/small-families/review/fixes.py + impact/small-families-2/rows_s2.py + impact/small-families-3/rows_s3.py + impact/misreads-4/fix/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/packet-boosts-1/rows_table.py + impact/reads-cond-3/rows_table.py + ~/mtg/tuner-work/cause-graph/impact/readers-code-2/quick_pass_table.py + impact/words-1/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/words-2/quick_pass_table.py + impact/words-k/quick_rows.py + impact/removal-small/quick_row.py + impact/counts3-a/quick_pass_table.py + impact/mend-words/quick_row.py + impact/mend-counts-cd/rows.py + impact/counts3-e/rows.py + impact/words-4/quick_pass_table.py + impact/words-6/rows.py + impact/mend-words-6/rows.py + ~/mtg/tuner-work/cause-graph/impact/left-numbers-2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/mend-left-numbers-2/quick_pass_table.py + impact/mend-judged-boosts/rows.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py + impact/counts-tail/write_rows.py + impact/energy-uses/write_quick_pass.py + impact/misreads-2/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/cards-later/write_rows.py + impact/owed-last/write_rows.py + impact/becomes/rows.py + impact/exile-until/quick_row.py + impact/token-counts/rows.py + ~/mtg/tuner-work/cause-graph/impact/small-families/review/fixes.py + impact/small-families-2/rows_s2.py + impact/small-families-3/rows_s3.py + impact/misreads-4/fix/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/packet-boosts-1/rows_table.py + impact/reads-cond-3/rows_table.py + ~/mtg/tuner-work/cause-graph/impact/readers-code-2/quick_pass_table.py + impact/words-1/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/words-2/quick_pass_table.py + impact/words-k/quick_rows.py + impact/removal-small/quick_row.py + impact/counts3-a/quick_pass_table.py + impact/mend-words/quick_row.py + impact/mend-counts-cd/rows.py + impact/counts3-e/rows.py + impact/words-4/quick_pass_table.py + impact/words-6/rows.py + impact/mend-words-6/rows.py + ~/mtg/tuner-work/cause-graph/impact/left-numbers-2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/mend-left-numbers-2/quick_pass_table.py + impact/mend-judged-boosts/rows.py + impact/left-numbers-3/rows.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -4584,13 +4584,14 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "G3 and the ladder of G717. AN ADVENTURE CARD OF YOURS IN EXILE (Howling Galefang): sometimes, like an artifact of yours that is no token (.26 to .30): a few such cards a deck, in exile from the adventure to the creature's cast; LOW in a deck built on them. 30 LIFE AND A PLAYER AT 10 (Blood Baron of Vizkopa): their life counted as yours is (.01 on turn 4, about .5 on turn 9), 30 of yours seldom, like three or more attackers: HIGH. AN INSTANT AND A SORCERY IN YOUR GRAVEYARD (Bloodfire Enforcers): two or more of them counted (.20 on turn 5, .47 on turn 7) x .7 that both kinds are there: HIGH with exactly two (about .5), LOW with more. AN OPPONENT AT 10 LIFE OR LESS (Bloodghast): counted. Words: 'a conditional static on itself: its condition unread' An offer its own ability puts first ('you may put a card from among them into your hand. If you don't, ...'): what comes only where that is not taken up, at the step its `things` names (either).",
+   "why": "G3 and the ladder of G717. AN ADVENTURE CARD OF YOURS IN EXILE (Howling Galefang): sometimes, like an artifact of yours that is no token (.26 to .30): a few such cards a deck, in exile from the adventure to the creature's cast; LOW in a deck built on them. 30 LIFE AND A PLAYER AT 10 (Blood Baron of Vizkopa): their life counted as yours is (.01 on turn 4, about .5 on turn 9), 30 of yours seldom, like three or more attackers: HIGH. AN INSTANT AND A SORCERY IN YOUR GRAVEYARD (Bloodfire Enforcers): two or more of them counted (.20 on turn 5, .47 on turn 7) x .7 that both kinds are there: HIGH with exactly two (about .5), LOW with more. AN OPPONENT AT 10 LIFE OR LESS (Bloodghast): counted. Words: 'a conditional static on itself: its condition unread' An offer its own ability puts first ('you may put a card from among them into your hand. If you don't, ...'): what comes only where that is not taken up, at the step its `things` names (either). A CARD LOOKED AT WITH THREE OR MORE COLOURED MANA SYMBOLS IN ITS COST (Omnath, Locus of All): seldom, the ladder's least step: few cards limited's decks play show three, HIGH.",
    "decision": "74, 75, 80, 227; G690",
    "example": "Howling Galefang",
    "things": {
     "a card with an Adventure in exile": "sometimes",
     "your life high, an opponent's at most": "seldom",
-    "an offer of the same ability not taken up": "sometimes"
+    "an offer of the same ability not taken up": "sometimes",
+    "a card looked at with several coloured symbols in its cost": "seldom"
    },
    "mark": "quick pass R2B.G3.o3: its condition at its counted part, times a step of the ladder for the part nobody counts"
   },
@@ -5393,6 +5394,29 @@
    "why": "STATED: 'if you attacked with creatures with total power 6 or greater' asks how many attackers beside the card bring the rest, each at that turn's mean attacker; the file counts power and attackers a turn, not the two together",
    "decision": "74, 75, 80; G723",
    "example": "Gnoll Hunter"
+  },
+  {
+   "id": "R2E.looked_at.j2",
+   "word": "errs.ERRS",
+   "family": "every",
+   "formula": "a card looked at shows so many coloured symbols at the ladder's least step",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the reading is the reader's own; the row says which way it errs"
+   },
+   "asks": {
+    "conditions": [
+     "a card looked at with several coloured symbols in its cost"
+    ],
+    "events": [],
+    "looked": ""
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "STATED: the ladder's least step, .1 (row R2B.G3.o3). Few cards that limited's decks play show three coloured symbols in their cost; a deck of five colours plays more of them",
+   "decision": "74, 75, 80; G717",
+   "example": "Omnath, Locus of All"
   },
   {
    "id": "R2E.buried.j2",

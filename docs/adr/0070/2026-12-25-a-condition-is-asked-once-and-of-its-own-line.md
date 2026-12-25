@@ -1,7 +1,7 @@
 # A condition is asked once, and of its own line
 
 Shapes a line-by-line read of limited's cards found out by half or more, each mended at its one place. Tests:
-`test_links_conditions_once.py`.
+`test_links_conditions_once.py`, `test_links_left_numbers_3.py`.
 
 **What stands on the way.** A link waits for the conditions between its line's event and its OWN instruction
 (`gates._on_its_way`): the line's, its sentence's, and those of the offer an "if you do" asks about. A later sentence's are none of
@@ -22,3 +22,18 @@ turns its own attack gains some (CR 702.15b): HIGH for a small body that seldom 
 
 **What rightly keeps both** a counted share and the general value: a payment of mana nobody counts, another player's choice, a
 whole hand given up.
+
+**One effect on both arms** of an "if you do" or an "otherwise" asks nothing (`draws._on_both_arms`): Omnath, Locus of All puts the
+top card into your hand whether its player shows it or not, on every one of their first main phases. Its three mana ask that card's
+coloured symbols, which no file counts: the ladder's `seldom` (HIGH). Of limited's cards only Omnath prints it so.
+
+**When a card set aside can be played.** A PAID "you may play that card" whose moment phase left out of the tree is no play as the
+ability resolves (a land is played only in a main phase, CR 305.1): the longer window's stated share (`draws._window_left_out`:
+Summon: Brynhildr; LOW where it lasts longer).
+
+**The card's own other half.** A condition an Adventure asks LATER ("for as long as they remain exiled, you may play them if you
+control a Wizard") is met by the card's own creature, cast from exile after it (CR 716.3d): the counted share of copies with both
+halves cast, still there a turn later, beside the average deck's (`gates._its_other_half`: Gandalf, Goblins' Bane).
+
+**What another player's pick leaves.** "Search for up to three cards and exile them. An opponent chooses one ... You may cast the
+other cards": two cards (`draws._left_of_a_search`: Emergent Ultimatum).

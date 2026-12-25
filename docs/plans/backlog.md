@@ -8983,7 +8983,6 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   regard to the ten, HIGH.
 - "Frogs you control have {T}: Add ..." on a Frog: the mana family reads the average share of Frogs alone, without
   Clement, the Worrywort itself, LOW.
-- The second arm inside ONE family reads the one condition value, .3, not the rest of the first (Omnath, Locus of All), LOW.
 - The Zombie Havengul Runebinder makes gets the +1/+1 counter for certain (its ruling); the number does not say so, LOW.
 - Wickerfolk Thresher's land arm makes .533 mana whether delirium holds or not: HIGH, about .25 by hand.
 

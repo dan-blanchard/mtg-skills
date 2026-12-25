@@ -108,12 +108,17 @@ _IF_MISSED = frozenset(
 OTHER_COLOUR_ROW = "R2K.G9.e7"
 
 
+#: The key a spell half's own card (``faces``) holds its permanent half under.
+OTHER_HALF = "other_half"
+
+
 @dataclass(frozen=True)
 class Gate:
     """One thing a line waits for: its ``kind`` (a key of ``holds``), how many (or which
     level), the ``mana`` that level asks, and ``when`` it is looked at; the ``colours``
     a price beside the cast asks that the card's own cost does not; whether the card
-    that asks is a creature of yours that is ``out``, and ``itself`` one of the kind;
+    that asks is a creature of yours that is ``out``, and ``itself`` one of the kind (of
+    a card NOT out, its other half: :func:`_its_other_half`, ``mana`` that half's own);
     the ``first`` link of the line, whose offer a :data:`MISSED` one waits to miss."""
 
     kind: str
@@ -533,6 +538,16 @@ def when(gate: Gate, mana_value: float, board: Board, stays: Stays) -> When | No
         from mtg_utils._analysis.links.cost_impact import spent_share
 
         return spent_share(least)
+    if gate.itself and not gate.out:
+        from mtg_utils._analysis.links.impact import both_halves
+
+        others = _you_have(replace(gate, itself=False), board)
+        later = both_halves(gate.mana, mana_value)
+        if others is None or later is None:
+            return others
+        # cast after its Adventure, and still there for the turn after
+        its_own = later * board.survives_creature[1]
+        return lambda turn: 1 - (1 - others(turn)) * (1 - its_own)
     return _you_have(gate, board)
 
 
@@ -916,10 +931,29 @@ def brings_its_own(kind: str, card: dict, link: object) -> bool:
 
 
 def _drinks(card: dict, link: object) -> bool:
-    """Whether ``link`` asks on its player's own turn, of a card that is a creature whose
+    """Whether ``link`` asks on its player's own turn, of a creature whose
     lifelink gains some life at each attack (CR 702.15b)."""
     at = unit_of(card, link)
     return at is not None and moment(link) == OWN_TURN and fed.gains_as_it_hits(at[0])
+
+
+def _its_other_half(tokens: tuple[str, ...], card: dict, link: object) -> int | None:
+    """The mana value of the creature on the other half of an Adventure (``faces``), if
+    what the Adventure lets its player do LATER ("for as long as they remain exiled, you
+    may play them if you control a Wizard") asks for what that creature is, cast from
+    exile after it (CR 716.3d); ``None`` for any other line."""
+    from mtg_utils._analysis.links.deaths import card_meets_narrowing
+    from mtg_utils._analysis.links.impact import printed_value, stays_as
+
+    creature = card.get(OTHER_HALF)
+    later = getattr(link, "window", "") in ("none", "next_turn", "untyped")
+    if not (tokens and later and creature) or stays_as(creature) != "creature":
+        return None
+    is_one = any(
+        card_meets_narrowing(tree, tokens, None, types=True)
+        for tree in trees_for(creature)
+    )
+    return round(printed_value(creature)) if is_one else None
 
 
 def _gate(cond: object, card: dict, link: object) -> Gate | None:
@@ -965,7 +999,15 @@ def _gate(cond: object, card: dict, link: object) -> Gate | None:
         asked_at = AS_YOURS_LEAVES
     if asked_at == AS_IT_DIES and others:
         least += 1
-    gate = Gate(kind, least, when=asked_at, out=out, itself=itself)
+    half = None if itself else _its_other_half(tokens, card, link)
+    gate = Gate(
+        kind,
+        least,
+        mana=half or 0,
+        when=asked_at,
+        out=out,
+        itself=itself or half is not None,
+    )
     if named == holds.THEIR_OWN_TURN and gate.when != ITS_EVENT:
         return None  # whose it is only the event's own rate says
     read = when(gate, printed_value(card), LIMITED, stays)
@@ -1125,12 +1167,17 @@ def _offer_free_but_for_its_condition(
     told = terms.terms(tree)
     if not terms.option_deciders(told.get(after.on)) <= {"you"}:
         return None
-    if not all(map(terms.priced_on_resolution, told.given_with.get(after.on, ()))):
-        return None
-    return next(
-        (one for one in iter_typed_nodes(unit.node) if told.key_of(one) == after.on),
-        None,
-    )
+    every = [n for n in iter_typed_nodes(unit.node) if told.key_of(n) == after.on]
+    given = told.given_with.get(after.on, ())
+    if any(tag_of(one) == "Reveal" for one in every):
+        # showing a card looked at gives nothing up, nor does the mana it brings
+        given = [
+            p
+            for p in given
+            if p.what != "reveal_behold"
+            and (p.what != "mana" or p.surface != "mandatory")
+        ]
+    return every[0] if every and all(map(terms.priced_on_resolution, given)) else None
 
 
 def _waits_on_another(tree: ConceptTree, index: int) -> bool:

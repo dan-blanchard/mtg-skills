@@ -44,3 +44,16 @@ def test_what_nobody_counts_is_asked_beside_what_a_file_counts():
     level alone it read .15, for the wrong line of the card was asked for its price."""
     talent = test_card("Scavenger's Talent")
     assert 0.09 < _figure(talent, "arrivals", "yours creature") < 0.12
+
+
+# ── one effect on both arms, and what gates the other ────────────────────────────
+def test_an_effect_on_both_arms_asks_nothing():
+    """ "If you do, add three mana ... and put it into your hand. If you don't reveal it,
+    put it into your hand": the top card is yours either way, one on each first main phase
+    he is out (1.56 a seen copy; .90 as late cards count for less), not two halves at .7
+    and .3 of ONE use (.53). The three mana wait for a card with three coloured symbols,
+    the ladder's least step .1: .47 made, .15 that had a use, not .40."""
+    omnath = test_card("Omnath, Locus of All")
+    assert 0.82 < _figure(omnath, "card draw", "yours") < 0.97
+    assert 0.40 < _figure(omnath, "mana", "made") < 0.54
+    assert 0.12 < _figure(omnath, "mana", "had a use") < 0.18
