@@ -11,7 +11,7 @@ Built on the owner's rule that a word is no answer: an effect beside a counted o
   reading that sizes counters and bodies. HIGH for a turn whose mana other spells want;
 - an X a planeswalker pays in loyalty: at most what it is printed with. HIGH;
 - a count: at its levels of that turn and no longer at its mean alone, for the share of planeswalkers is no straight line in the
-  damage (`how_many.use_levels`). Thirteen cards that had a figure move by .002 at most;
+  damage (`how_many.use_levels`). Thirteen cards of limited's pool that had a figure, fifty of all cards, move by .0007 at most;
 - the mana value of a card the same line has just returned (`DeathLink.amount_at`, `deaths._walker_size`);
 - a printed part beside either ("X plus 2", "2 plus the number of Mounts and Vehicles you control").
 
