@@ -283,7 +283,8 @@ CARDS_GIVEN_UP = "cards of yours given up"
 YOURS = "yours"
 THEIRS = "theirs"
 DRAW_THEIRS_LOST = "theirs: cards lost"
-#: The opponents' half of a draw for everyone, never netted against yours.
+#: The opponents' half of a draw for everyone, never netted against yours; below zero
+#: where a card of theirs put into their library is drawn again in place of a new one.
 DRAW_THEIRS_GAINED = "theirs: cards gained"
 DRAW_YOURS_GIVEN_UP = "yours: cards given up"
 #: The token count's unit (``impact.bodies``).
@@ -1017,8 +1018,9 @@ def _leave_value(
             note(str(qp.row(ANY_SIZE_ROW)["status"]))
         if im.size_wait_read(link, board)[1] and im.held_for_its_size(card, link):
             note(str(qp.row(SMALLEST_ROW)["status"]))
-        kept = im.kept_away(card, link, board)
-        if link.bar:
+        # a card that puts itself away is on no opponent's side to come back to
+        kept = 1.0 if link.whose == "self" else im.kept_away(card, link, board)
+        if link.bar or _nobody_counted(card, link):
             note("stated")
         if kept < 1:
             if link.handed_back:
@@ -1027,13 +1029,19 @@ def _leave_value(
                 note("stated")
             elif board.name != im.LIMITED.name:
                 note("carried")
-            elif (
-                link.back != "until_leaves"
-                and link.delivery not in ("spell", "triggered:enters")
-            ) or (not link.targeted and link.reach == "one"):
+            elif not (
+                link.delivery == "activated"
+                and im.library_row(card, link) == BY_AN_ABILITY
+            ) and (
+                (
+                    link.back != "until_leaves"
+                    and link.delivery not in ("spell", "triggered:enters")
+                )
+                or (not link.targeted and link.reach == "one")
+            ):
                 note("stated")
         return whole * kept
-    got = nc.link_removed(card, link, board, _sided(side))
+    got = nc.link_taken(card, link, board, _sided(side))
     if got.status:
         note(got.status)
     return got.kinds.total + got.creatures.total
@@ -1052,9 +1060,33 @@ BAR_WORDS: Mapping[str, str] = {
 }
 
 
-def _leave_inputs(_card: dict, link: DeathLink, _board: Board) -> str:
-    """The word of a return its owner cannot take back at once, else ``""``."""
-    return BAR_WORDS.get(link.bar, "")
+#: The row of a library shuffled by an ability, counted on activated ones.
+BY_AN_ABILITY = "shuffled_by_an_ability"
+#: What a move to a place in a library reads that nobody counted.
+UNCOUNTED_PLACE = nc.LIBRARY_UNCOUNTED
+#: What a place in a library reads that one card was counted for.
+ONE_CARDS_PLACE = (
+    "its time away counted on the one card that puts a creature there so ({row})"
+)
+
+
+def _nobody_counted(card: dict, link: DeathLink) -> bool:
+    """Whether ``link`` puts a creature at a place in its owner's library that the count
+    of its time away does not hold (``impact.library_row``)."""
+    return link.to == "library" and not im.library_row(card, link)
+
+
+def _leave_inputs(card: dict, link: DeathLink, board: Board) -> str:
+    """The word of a return its owner cannot take back at once, or of a place in a
+    library counted on one card or on none; else ``""``."""
+    if link.to != "library" or link.whose in ("self", "yours"):
+        return BAR_WORDS.get(link.bar, "")
+    if not (row := im.library_row(card, link)):
+        return UNCOUNTED_PLACE
+    if row not in im.bounce_away_input()["meta"]["library"]["thin: one card"]:
+        return ""
+    status = "measured" if board.name == im.LIMITED.name else "carried"
+    return f"{status}: {ONE_CARDS_PLACE.format(row=row)}"
 
 
 def _arrivals_inputs(card: dict, link: EnterLink, board: Board) -> str:
@@ -1284,6 +1316,16 @@ def gives_up(card: dict, board: Board) -> bool:
     return bool(price_paid(card, board) or lim.permanents_given(card, board))
 
 
+def without_a_line(fam: Family, card: dict, board: Board) -> bool:
+    """Whether ``fam`` has a figure for a card with none of its lines: what a player
+    gives up of their choice, in the removal family (:func:`gives_up`); the draw a
+    permanent put into its owner's library costs them, in the card family
+    (``draw_impact.theirs_not_drawn``)."""
+    if fam.units[0] == CREATURES_REMOVED:
+        return gives_up(card, board)
+    return fam.read is _draw_read and bool(di.theirs_not_drawn(card, board))
+
+
 def _given_instead(card: dict, board: Board) -> tuple[Figure, ...]:
     """The permanents opponents give to be spared the life the card takes ("unless they
     sacrifice a nonland permanent of their choice or discard a card"): a creature as
@@ -1336,7 +1378,9 @@ def _leave_used(card: dict, link: DeathLink, side: str | None, board: Board) -> 
     )
     if link.creature or link.reach != "one":
         return used * pa.home_share(link)
-    return min(used, _leave_value(card, link, side, board, lambda _status: None))
+    took = _leave_value(card, link, side, board, lambda _status: None)
+    # what comes back from a library was there to be taken all the same
+    return min(used, took / (nc.in_a_library(card, link, board, _sided(side)) or 1))
 
 
 def _boost_used(
@@ -2098,14 +2142,21 @@ def _draw_read(
 ) -> tuple[Figure, ...]:
     lost = di.cards_lost(card, board, paid=pa.of_a_discard(card, board))
     gained = di.theirs_gained(card, board)
+    # below zero: the card they draw again in place of a new one
+    creature, other = di.draws_not_drawn(card, board)
+    missed = creature + other
     return (
         Figure(YOURS, di.cards_gained(card, board), CARDS, _gained_status(card, board)),
         Figure(
             DRAW_THEIRS_GAINED,
-            gained,
+            gained + missed,
             CARDS,
-            QUICK if gained else None,
-            _they_gain_words(card) if gained else (),
+            QUICK if gained else "stated" if other else "carried" if creature else None,
+            (
+                *(_they_gain_words(card) if gained else ()),
+                *((di.OLD_CARD_DRAWN,) if creature else ()),
+                *(di.permanent_words(card) if other else ()),
+            ),
         ),
         Figure(
             DRAW_THEIRS_LOST,

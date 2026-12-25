@@ -54,7 +54,7 @@ and an optional trigger count once. Nothing reads this number yet: the
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cache
 from math import prod
@@ -79,7 +79,11 @@ from mtg_utils._analysis.links.creature_body import (
     _counts_itself,
     back_is_creature,
 )
-from mtg_utils._analysis.links.deaths import EXERTED, wait_skipped_by
+from mtg_utils._analysis.links.deaths import (
+    EXERTED,
+    card_leave_links,
+    wait_skipped_by,
+)
 from mtg_utils._analysis.links.draws import (
     A_ROUND,
     COLOURLESS,
@@ -107,8 +111,11 @@ from mtg_utils._analysis.links.impact import (
     arrival_profiles,
     as_it_ends,
     at_chapter,
+    bounce_away_input,
     count_once_ceiling,
     counter_input,
+    drawn_again,
+    impact,
     inputs,
     is_split,
     leave_turns,
@@ -125,6 +132,7 @@ from mtg_utils._analysis.links.impact import (
     transformed_once,
     use_turns,
     wait_routes,
+    whole_way,
 )
 from mtg_utils._analysis.links.labels import gains_cards, selects_cards
 from mtg_utils._analysis.links.life_impact import reading
@@ -142,6 +150,7 @@ from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import is_land
 
 if TYPE_CHECKING:
+    from mtg_utils._analysis.links.deaths import DeathLink
     from mtg_utils._analysis.links.life import LifeLink
 
 
@@ -1874,6 +1883,79 @@ def theirs_drawn(link: DrawLink, card: dict, board: Board) -> float:
         return 0.0
     got = link_draws(replace(link, whose="yours"), card, board).gained
     return got * qp.factor(qp.row(THEY_DRAW_ROW))
+
+
+#: What the draw a move into its owner's library costs them is read from.
+OLD_CARD_DRAWN = (
+    "carried: a card put into its owner's library is drawn again in place of a new one,"
+    " counted on every creature 17Lands' users had put there"
+)
+
+
+def theirs_not_drawn(card: dict, board: Board) -> float:
+    """:func:`draws_not_drawn`, both parts."""
+    return sum(draws_not_drawn(card, board))
+
+
+def permanent_words(card: dict) -> tuple[str, ...]:
+    """The words of the draw a permanent of theirs that is no creature costs."""
+    from mtg_utils._analysis.links import noncreature_impact as nc
+
+    costs = bounce_away_input()["draw_it_costs"]
+    links = [x for x in nc.counted_links(card, "theirs") if x.place in costs]
+    return tuple(sorted(frozenset().union(*map(nc.library_words, links))))
+
+
+def draws_not_drawn(card: dict, board: Board) -> tuple[float, float]:
+    """The new cards your opponents do not draw because ``card`` put a permanent of
+    theirs where they draw it again (CR 121.1: a draw is the top card of the library),
+    below zero, a creature's and another permanent's apart: once a creature really put
+    there (the removal number's own events, ``impact.impact`` with ``tucks_whole``), as
+    often as its owner was counted to draw it again within three draws, less how often
+    they draw another copy of a creature that was killed (``impact.drawn_again``; the
+    digest's G780, G784). None for the bottom and for a library shuffled (what is drawn
+    is as good as another card), none for a token (it never comes back, CR 111.8), none
+    for a return to hand. A permanent that is no creature reads the same share, and only
+    nontoken ones are counted (``noncreature_impact``). The turns are those of each way
+    and face the removal number reads (``impact.impact``), each its own."""
+    from mtg_utils._analysis.links import faces
+    from mtg_utils._analysis.links import noncreature_impact as nc
+    from mtg_utils._analysis.links.ways import best_ways
+
+    costs = bounce_away_input()["draw_it_costs"]
+    if not any(link.place in costs for link in card_leave_links(card)):
+        return 0.0, 0.0
+    turned = faces.reads(card, board)
+    if turned:
+        return _added(draws_not_drawn(one.card, one.board) for one in turned)
+
+    def put_there(way: dict, on: Board) -> float:
+        return impact(way, on, "theirs", tucks_whole=True)[0]
+
+    whole = whole_way(card, board)
+    ways = (whole,) if whole else best_ways(card, board, put_there)
+    if len(ways) > 1:  # they share out one cast, as the removal number's
+        return _added(draws_not_drawn(way, on) for way, on in ways)
+    priced, on_turns = ways[0]
+
+    def old_ones(link: DeathLink, put: float) -> float:
+        cost = costs.get(link.place)
+        if not cost:
+            return 0.0
+        return put * drawn_again(priced, link, on_turns) * cost["cards"]
+
+    creatures = impact(card, board, "theirs", counted=old_ones, tucks_whole=True)[0]
+    others = [
+        (nc.link_events(card, on, board, "theirs") * share, on)
+        for on in nc.counted_links(card, "theirs")
+        if (share := drawn_again(priced, on, on_turns))
+    ]
+    return 0.0 - creatures, 0.0 - sum_by_ability(others, event_rate=board.event_rate)
+
+
+def _added(parts: Iterable[tuple[float, float]]) -> tuple[float, float]:
+    got = tuple(parts)
+    return sum(a for a, _ in got), sum(b for _, b in got)
 
 
 def theirs_gained(

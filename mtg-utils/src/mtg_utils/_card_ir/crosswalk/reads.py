@@ -14775,6 +14775,47 @@ def moves_it_either_way(root: object, node: object) -> bool:
     return False
 
 
+#: The name of a place counted from the top of a library.
+_FROM_THE_TOP: Mapping[int, str] = {1: "top", 2: "second", 3: "third", 4: "fourth"}
+#: A place in a library no name above says: deeper than the fourth card, beneath a
+#: counted number of cards, somewhere among the top ones.
+DEEPER = "deeper"
+#: The top or the bottom as another player than the card's owner likes.
+ANOTHERS_CHOICE = "another's choice"
+
+
+def _in_a_library(position: object) -> str:
+    """The name of phase's ``LibraryPosition``, ``""`` where the node holds none."""
+    tag = tag_of(position)
+    if tag in ("Top", "Bottom"):
+        return tag.lower()
+    if tag == "NthFromTop":
+        return _FROM_THE_TOP.get(getattr(position, "n", 0), DEEPER)
+    return DEEPER if tag else ""
+
+
+def library_place(node: object) -> str:
+    """Where in its owner's library an instruction puts a card: ``top``, ``second``,
+    ``third`` or ``fourth`` from the top, ``bottom`` or :data:`DEEPER`
+    (``PutAtLibraryPosition``); ``top_or_bottom`` or ``second_or_bottom``, as its owner
+    likes ("The owner of target nonland permanent puts it into their library second from
+    the top or on the bottom": Temporal Cleansing), or :data:`ANOTHERS_CHOICE`
+    (``PutOnTopOrBottom``: phase leaves its ``chooser`` out where the owner chooses);
+    ``shuffled`` for a move that names no position (what phase means by one: the
+    library is shuffled as the card enters it). ``""`` for any other instruction."""
+    tag = tag_of(node)
+    if tag == "PutAtLibraryPosition":
+        return _in_a_library(getattr(node, "position", None))
+    if tag == "PutOnTopOrBottom":
+        if tag_of(getattr(node, "chooser", None)) not in (None, "ParentTargetOwner"):
+            return ANOTHERS_CHOICE
+        upper = _in_a_library(getattr(node, "top_position", None)) or "top"
+        return f"{upper}_or_bottom"
+    if getattr(node, "destination", None) == "Library":
+        return _in_a_library(getattr(node, "library_position", None)) or "shuffled"
+    return ""
+
+
 def declining_removes_its_card(unit: AbilityUnit, node: TypedMirrorNode) -> bool:
     """Whether declining a punisher sacrifice (:func:`punisher_choice`) removes
     the ability's own card: the decline's instruction happens only as the

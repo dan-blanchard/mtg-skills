@@ -37,9 +37,10 @@ def _figures(name: str, family: str, board: im.Board, side: str | None = None) -
         ("Akul the Unrepentant", "enters", im.LIMITED, 0.8, 1.85),
         ("Akul the Unrepentant", "enters", im.BRAWL, 0.7, 1.42),
         # waterbend {5}: once, by the turn lands and helpers reach five (by hand
-        # .67 to .70 uses, Brawl .67 to .68)
-        ("Watery Grasp", "leave", im.LIMITED, 0.61, 0.67),
-        ("Watery Grasp", "leave", im.BRAWL, 0.59, 0.65),
+        # .67 to .70 uses, Brawl .67 to .68: .61 to .67 and .59 to .65 creatures, each
+        # away for .937 of its turns, shuffled into its owner's library)
+        ("Watery Grasp", "leave", im.LIMITED, 0.57, 0.63),
+        ("Watery Grasp", "leave", im.BRAWL, 0.55, 0.61),
         # waterbend {6}, Katara herself one of the helpers (by hand .59 to .62
         # uses, Brawl .52 to .53; .95 delivered)
         ("Katara, Bending Prodigy", "draw", im.LIMITED, 0.51, 0.57),

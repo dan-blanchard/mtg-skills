@@ -240,11 +240,12 @@ def test_the_first_target_named_is_the_one_dealt_damage() -> None:
 
 def test_either_place_takes_the_permanent_away() -> None:
     # "Its owner may put it on top of their library. ... If they didn't ..., they put
-    # it on the bottom": whole, as any removal of a nonland permanent at three mana
+    # it on the bottom": it takes as many as any removal of a nonland permanent at three
+    # mana (.52 to .57), each away for .65 to .70 of its turns, its owner choosing
     clash = card_leave_links(test_card("Clash of Elements"))
     assert any(link.certain for link in clash)
     found = _figures("Clash of Elements", "leave", BRAWL)
-    assert 0.52 < found["theirs"] < 0.57
+    assert 0.34 < found["theirs"] < 0.40
 
 
 # --- how many a search found, and a count no file holds (G743 (12)) ------------------

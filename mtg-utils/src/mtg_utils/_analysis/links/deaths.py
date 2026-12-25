@@ -156,6 +156,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     just_chosen,
     kept_by_each_player,
     kept_by_its_controller,
+    library_place,
     linked_return,
     list_field,
     looped_population,
@@ -887,6 +888,11 @@ class DeathLink:
     #: what it returns), :data:`BAR_NEXT_TURN` (a clause phase parks, lasting until
     #: your next turn, follows the return), else ``""``.
     bar: str = ""
+    #: Where in its owner's library a permanent put there goes (``reads.library_place``:
+    #: ``top``, ``second``, ``bottom``, ``top_or_bottom`` as its owner likes,
+    #: ``shuffled``, ...), ``""`` for any other move. Read by ``impact.kept_away`` and
+    #: ``draw_impact.theirs_not_drawn``.
+    place: str = ""
     #: Under whose control it comes back (``reads.return_control``): ``owner``
     #: (the return names its owner — CR 610.3c for an "until" return — or
     #: names no controller, which CR 110.2a puts under the ability's
@@ -1507,6 +1513,7 @@ def _death_link(
     recast: bool = False,
     recast_paid: bool = False,
     bar: str = "",
+    place: str = "",
     under: str = "",
     handed_back: bool = False,
     transformed: bool = False,
@@ -1587,6 +1594,7 @@ def _death_link(
         recast=recast,
         recast_paid=recast_paid,
         bar=bar,
+        place=place,
         under=under,
         handed_back=handed_back,
         transformed=transformed,
@@ -2815,6 +2823,7 @@ def _link(
         recast=bool(permission := _owner_may_cast(unit, root) if to == "exile" else ""),
         recast_paid=permission == "ExileWithAltCost",
         bar=_cast_bar(tree, unit, node, root) if to == "hand" else "",
+        place=_library_place(node, root) if to == "library" else "",
         creature=bool(hit),
         # a move by each player: one each, or as many as the sentence names
         # ("defending player exiles two permanents they control")
@@ -4138,6 +4147,7 @@ def _made_link(
         tokens_only=made.tokens,
         types=("Creature",) if route in _CREATURE_ROUTES else made.types,
         to=to,
+        place=library_place(node) if to == "library" else "",
         creature=made.creature,
         amount=_amount(node),
         mana=mana,
@@ -4632,6 +4642,16 @@ def _moves_to(
 _EVENTS_ON_THE_BATTLEFIELD: frozenset[str] = frozenset(
     {"becomes_target", "blocks", "becomes_blocked", "tapsformana"}
 )
+
+
+def _library_place(node: TypedMirrorNode, root: object) -> str:
+    """``reads.library_place``, and the owner's choice phase writes as an option and
+    what follows where it is not taken ("Its owner may put it on top of their library.
+    ... If they didn't ..., they put it on the bottom": Clash of Elements)."""
+    place = library_place(node)
+    if place == "top" and moves_it_either_way(root, node):
+        return "top_or_bottom"
+    return place
 
 
 def _after_another_instruction(unit: AbilityUnit, node: TypedMirrorNode) -> bool:

@@ -335,7 +335,10 @@ def not_removed(card: dict, board: Board) -> float:
     creature a cast, so what is removed is the removal number's alone and what holds it
     down counts on the other casts, never the two added. LOW: the turns it was held
     before the removal was paid for are not counted."""
-    removed, _link = impact(card, board, _THEIRS, accepts=lambda one: one.on_host)
+    # what its own line puts into a library is no more held than what it kills
+    removed, _link = impact(
+        card, board, _THEIRS, accepts=lambda one: one.on_host, tucks_whole=True
+    )
     if not removed:
         return 1.0
     held = board.timed_takes(((_THEIRS, board.opponents),), 1, 1) * board.kill_level

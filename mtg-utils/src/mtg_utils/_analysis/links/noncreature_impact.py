@@ -165,6 +165,8 @@ from mtg_utils._analysis.links.impact import (
     bodies,
     cast_as,
     cast_value,
+    kept_away,
+    library_row,
     outcomes_weighed,
     own_stay,
     per_use,
@@ -342,6 +344,25 @@ BY_DAMAGE = (
     "stated: the share of the played planeswalkers whose printed loyalty is the damage"
     " or less"
 )
+#: What a permanent that is no creature reads when it is put into its owner's library:
+#: the turns it is away and the draw that brings it back (the digest's G782).
+LIBRARY_STATED = (
+    "stated: a permanent that is no creature put into its owner's library reads what"
+    " was counted for a creature put there: the place decides the wait for the draw"
+    " that brings it back, whatever its kind (a draw takes the top card, CR 121.1);"
+    " HIGH for a land"
+)
+#: Beside it, where the owner chooses the place.
+LIBRARY_CHOICE = (
+    "stated: where its owner chooses the top or the bottom, that count holds a choice"
+    " made for creatures"
+)
+#: What a move to a place in a library reads that nobody counted.
+LIBRARY_UNCOUNTED = (
+    "stated: put into its owner's library at a place nobody counted, read as gone for"
+    " good, HIGH"
+)
+_CHOSEN_PLACES = frozenset({"top_or_bottom", "second_or_bottom"})
 LAND_WORTH = "land: its worth in mana is a later decision (the design's A.2)"
 
 #: The quick pass's status (the owner's decisions 74 and 75): ranked worst of all.
@@ -1396,6 +1417,45 @@ def link_removed(card: dict, link: DeathLink, board: Board, side: Side) -> _Take
     return _narrowed(take, got, link, board) if isinstance(got, Admitted) else take
 
 
+def in_a_library(card: dict, link: DeathLink, board: Board, side: Side) -> float:
+    """The share of its turns a permanent that is no creature is away when ``link``
+    puts it into its owner's library (``impact.kept_away``: the rounds counted for a
+    creature, carried, over this permanent's own stay); 1 for any other link: one
+    returned to hand is still counted whole (HIGH, ``docs/plans/backlog.md``)."""
+    if side != "theirs" or link.to != "library":
+        return 1.0
+    return kept_away(card, link, board, creature=False)
+
+
+def library_words(link: DeathLink) -> frozenset[str]:
+    """The words of a reading carried from creatures to a permanent that is none, put
+    into its owner's library by ``link``."""
+    chosen = {LIBRARY_CHOICE} if link.place in _CHOSEN_PLACES else set()
+    return frozenset({LIBRARY_STATED} | chosen)
+
+
+def link_taken(card: dict, link: DeathLink, board: Board, side: Side) -> _Take:
+    """:func:`link_removed`, for the share of its turns what it takes is away
+    (:func:`in_a_library`), stated (:func:`library_words`) where that is less than
+    all; at a place nobody counted it is whole, and says so."""
+    take = link_removed(card, link, board, side)
+    share = in_a_library(card, link, board, side)
+    if share < 1:
+        words = library_words(link)
+    elif side == "theirs" and link.to == "library" and not library_row(card, link):
+        words = frozenset({LIBRARY_UNCOUNTED})
+    else:
+        return take
+    return take._replace(
+        kinds=take.kinds.times(share),
+        creatures=take.creatures.times(share),
+        status=_worse(take.status, "stated"),
+        kstatus=_worse(_kst(take), "stated"),
+        cstatus=_worse(_cst(take), "stated"),
+        words=take.words | words,
+    )
+
+
 def link_events(card: dict, link: DeathLink, board: Board, side: Side) -> float:
     """``link``'s permanents removed over a game on ``side``, every kind and
     the creatures it takes added: the proof kit's coverage row reads it."""
@@ -1536,12 +1596,12 @@ def _side(
         link = gates.settled(one, card, board)
         if accepts is None or accepts(link):
             into = alternative if _beside_a_kill(card, link, built) else mine
-            into.append((link_removed(card, link, board, side), link))
+            into.append((link_taken(card, link, board, side), link))
     for one in counted_links_of_the_removal_number(card, side):
         link = gates.settled(one, card, board)
         if accepts is not None and not accepts(link):
             continue
-        got = link_removed(card, link, board, side)
+        got = link_taken(card, link, board, side)
         # one instruction that takes them all takes these BESIDE the creatures;
         # one aimed at a single permanent takes a creature or one of these
         into = mine if link.reach == "all" else alternative
@@ -1602,8 +1662,10 @@ __all__ = [
     "Removed",
     "admitted",
     "counted_links",
+    "in_a_library",
     "link_events",
     "link_removed",
+    "link_taken",
     "link_word",
     "one_board",
     "permanents_removed",
