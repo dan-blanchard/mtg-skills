@@ -101,9 +101,9 @@ for writing and to start nothing (a list of what reads, `pycode.only_reads`; SQL
 
 ## A reviewer's verdict file
 At the path its launch named: `{"slice": "...", "head": "<the 40 letters of the commit>", "verdict": "MERGE", "cards_read":
-[...], "rules_read": [...], "report": "<path>"}`. Where no card was read, `cards_read` is `[]` and `"no_cards"` says
-why. The other verdicts: `MEND FIRST`, `SEND BACK`, `STANDS`,
-`STANDS WITH MENDS`, `DOES NOT STAND`.
+[...], "rules_read": [...], "report": "<path>"}`. Where no card was read, `cards_read` is `[]` and `"no_cards"` says why. The other verdicts: `MEND FIRST`,
+`SEND BACK`, `STANDS`, `STANDS WITH MENDS`, `DOES NOT STAND`. A reviewer launched with `TREE: none` (a blind recount) may
+say `"head": "none"`; such a verdict counts for no merge, neither as a yes nor as a no.
 
 ## Adding one
 A module with `GUARD` (its name), `guard(event, state, settings) -> Refuse | Ask | None` and `EXAMPLES` (a step it

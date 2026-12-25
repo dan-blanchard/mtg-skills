@@ -7,7 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from mtg_utils._guards import verdicts
+from mtg_utils._guards import config, handback, verdicts
+from mtg_utils._guards.selftest import HELD, World
+from mtg_utils._guards.state import State
 
 HEAD = "0123456789abcdef0123456789abcdef01234567"
 GOOD = {
@@ -76,3 +78,36 @@ def test_no_file_and_an_empty_report_are_wrong(tmp_path):
     (tmp_path / "review.md").write_text("")
     with pytest.raises(ValueError, match="there is no report"):
         verdicts.read(path)
+
+
+# invariant: the merge reads a verdict like this, and takes no verdict on no commit
+def test_a_verdict_on_no_commit_is_read_by_nobody_who_merges(tmp_path):
+    with pytest.raises(ValueError, match="no whole commit"):
+        verdicts.read(write(tmp_path, {**GOOD, "head": "none"}))
+
+
+@pytest.mark.parametrize(("tree", "goes"), [("", True), ("a-tree", False)])
+def test_only_a_reviewer_with_no_tree_may_name_no_commit(tmp_path, tree, goes):
+    world = World(tmp_path)
+    path = write(world.temp, {**GOOD, "head": "none"})
+    with State(world.home) as state:
+        state.started("r1", HELD, "slice-reviewer", "")
+        where = str(world.tree) if tree else ""
+        state.adopt("r1", "recount", where, str(path), 0.0)
+    event = {
+        "tool_name": "SubagentHandback",
+        "tool_input": {"message": "It stands."},
+        "session_id": HELD,
+        "agent_id": "r1",
+        "agent_type": "slice-reviewer",
+    }
+    with State(world.home) as state:
+        settings = config.load(world.home)
+        said = handback.guard(event, state, settings)
+        if said is None:
+            handback.note(event, state, settings)
+        kept = [v.verdict for v in state.verdicts("none")]
+    assert (said is None) is goes, said and said.why
+    assert kept == (["MERGE"] if goes else [])
+    if not goes:
+        assert "no whole commit" in said.why
