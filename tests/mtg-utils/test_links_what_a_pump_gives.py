@@ -129,6 +129,15 @@ def test_a_roles_toughness_saves_the_creature_that_turn():
     assert _near(_got("Monstrous Rage").kept, 0.12592)
 
 
+def test_a_cyclings_draw_leaves_a_plain_pump():
+    """Lightshield Parry, "+2/+2" and cycling {2}: the draw is cycling's (CR 702.29a),
+    not the spell's, so it reads as a plain +2/+2, not the cantrips' row."""
+    got = _got("Lightshield Parry")
+    assert _near(got.kills, 0.087841)
+    assert _near(got.kept, 0.21404)
+    assert _near(got.damage, 0.352259)
+
+
 # ── power deals ────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("name", ["Shield Wall", "Rookie Mistake"])
 def test_a_pump_of_toughness_alone_deals_and_kills_nothing(name):

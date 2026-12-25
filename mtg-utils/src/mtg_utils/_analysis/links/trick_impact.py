@@ -682,6 +682,11 @@ def trick_row(
         others -= {_LEAVE}
     if _LEAVE in others and not _only_given_up(card):
         return "", WITH_REMOVAL
+    # a draw no spell of the face delivers (cycling's, CR 702.29a) is not the pump's
+    if pop["cantrip_family"] in others and not any(
+        lk.card in faces and lk.delivery == _SPELL for lk in card_draw_links(card)
+    ):
+        others -= {pop["cantrip_family"]}
     if any((lk.power or 0) < 0 or (lk.toughness or 0) < 0 for lk in held):
         return "", SHRINK
     who = {lk.who for lk in held}
