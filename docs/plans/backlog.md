@@ -196,6 +196,12 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 - **Clauses our parser has no rule for yet**: the plan `drafts/plan-own-parser.md` beside the measurements (43 rules by phase's
   source files; `impact/own-parser/rules.tsv` sorts every line), and `data/open_lines.json` here, which may only shrink.
+- **An "if" behind the event that stays on the instruction** (2026-12-25, `oracle_trigger.type_the_if_behind_the_event`): 14 triggers of 11
+  cards. Phase's trigger has no form with the same fields for what two objects share (Plane-Merge Elf; Cemetery Protector and Cemetery
+  Gatekeeper, two triggers each) or for what is asked of a target (Momentum Rumbler, two; Endless Evil; Magnanimous Magistrate; Samut,
+  Vizier of Naktamun: its near forms ask the card itself or the event's object, for a rule of their own); "its mana value" is of the object
+  the instruction is done to (Obscura Ascendancy: the event's, on a trigger); of three conditions in a list one is typed (Happily Ever
+  After); two are phase's misreads, on cards legal nowhere.
 - **What a typed clause shows the families** (2026-12-22): a restriction of three kinds reads less mana with a use than two of them (Volshe Tideturner 0.10, Vodalian Arcanist 0.19, LOW);
   mana added at the next main phase is "not in the table" (Conduit of Storms).
 - **Glimpse the Impossible reads one Spawn a cast** (2026-12-22, LOW): the count of cards put into the graveyard is unread (0.76; about 1.14 by hand).

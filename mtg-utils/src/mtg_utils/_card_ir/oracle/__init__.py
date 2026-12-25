@@ -77,11 +77,13 @@ RULES: tuple[Callable[[dict], bool], ...] = (
 
 
 def _worth_reading(rec: dict) -> bool:
-    """Whether a rule can have work in ``rec``: something parked, a turn said, a
-    condition left as text, or the words of a rule that writes over phase."""
+    """Whether a rule can have work in ``rec``: something parked, a turn said, an "if"
+    behind an event, a condition left as text, or the words of a rule that writes over
+    phase."""
     if _over(rec) or oracle_condition.leaves_a_condition(rec):
         return True
-    if any(oracle_trigger.says_a_turn(trig) for trig in rec.get("triggers") or ()):
+    said = (oracle_trigger.says_a_turn, oracle_trigger.asks_first)
+    if any(says(trig) for trig in rec.get("triggers") or () for says in said):
         return True
     return any(parked(body) for place in places(rec) for body in links(place.head))
 

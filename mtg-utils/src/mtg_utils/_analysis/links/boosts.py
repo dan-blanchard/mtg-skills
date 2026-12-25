@@ -3215,8 +3215,9 @@ def event_read(tree: ConceptTree, unit: AbilityUnit) -> tuple[dict[str, Any], bo
             second = how_often.of_players("second_spell", wait.whose)
             row = row if first else second if plain else many or NO_ROW
             narrowed = False
-        paid = tag_of(getattr(getattr(trig, "execute", None), "condition", None))
-        if "WasKicked" in wait.narrowed or paid == "AdditionalCostPaid":
+        both = (trig, getattr(trig, "execute", None))
+        paid = {tag_of(getattr(one, "condition", None)) for one in both}
+        if "WasKicked" in wait.narrowed or "AdditionalCostPaid" in paid:
             row = KICKED
         elif "HasXInManaCost" in wait.narrowed or (
             (wait.origin or wait.owner) and not _gives_a_cast(tree)

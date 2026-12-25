@@ -694,7 +694,15 @@ def test_a_spell_or_a_land_that_was_not_played():
         ("a land entered under your control this turn", "BattlefieldEntriesThisTurn"),
         ("an opponent cast a blue and/or black spell this turn", "SpellsCast"),
         ("you played two or more lands this turn", "LandsPlayedThisTurn"),
+        ("you attacked with a Hero this turn", "AttackedThisTurn"),
+        ("you attacked with two or more creatures this turn", "AttackedThisTurn"),
         # one word away
+        ("you attacked with a Hero last turn", None),
+        ("you attacked with a Hero", None),
+        ("you attacked with a Hero this combat", None),
+        ("you attacked with a Hero you control this turn", None),
+        ("an opponent attacked with a Hero this turn", None),
+        ("you attacked with creatures with total power 6 or greater this turn", None),
         ("a creature died last turn", None),
         ("a creature died this turn and last turn", None),
         ("a creature or planeswalker died this turn", None),
@@ -717,6 +725,37 @@ def test_a_spell_or_a_land_that_was_not_played():
 def test_what_happened_this_turn(words, read):
     asked = _condition_of("When ~ enters", f"if {words}, {DRAWS}")
     assert (asked and asked["lhs"]["qty"]["type"]) == read
+
+
+def _phases(node: object, kind: str) -> list[dict]:
+    """Every node of ``kind`` under ``node``."""
+    if isinstance(node, list):
+        return [found for held in node for found in _phases(held, kind)]
+    if not isinstance(node, dict):
+        return []
+    own = [node] if node.get("type") == kind else []
+    return own + [found for held in node.values() for found in _phases(held, kind)]
+
+
+@pytest.mark.parametrize(
+    ("name", "words"),
+    [
+        ("Thaumaton Torpedo", "you attacked with a Spacecraft this turn"),
+        ("Minas Tirith", "you attacked with two or more creatures this turn"),
+        ("Windbrisk Heights", "you attacked with three or more creatures this turn"),
+    ],
+)
+def test_what_you_attacked_with_as_phase_reads_it(name, words):
+    (rec,) = test_phase_records(name)
+    (theirs,) = _phases(rec, "AttackedThisTurn")
+    asked = _condition_of("When ~ enters", f"if {words}, {DRAWS}")
+    assert asked["lhs"]["qty"] == theirs
+
+
+def test_what_you_attacked_with_while_a_static_ability_holds():
+    asked = _new("Deepway Navigator")
+    assert asked["lhs"]["qty"]["filter"] == _of({"Subtype": "Merfolk"})
+    assert (asked["comparator"], asked["rhs"]["value"]) == ("GE", 3)
 
 
 # ── A static ability's condition that phase left as text ─────────────────────
@@ -862,6 +901,7 @@ def test_sarevok_asks_of_every_permanent_and_loses_as_much_as_its_power():
         "Impatience",
         "Mercadian Atlas",
         "Dog Umbra",
+        "Deepway Navigator",
     ],
 )
 def test_a_condition_phase_leaves_canary(name):
