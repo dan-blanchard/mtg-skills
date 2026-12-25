@@ -28,28 +28,88 @@ from mtg_utils.testkit import test_card
     ("name", "board", "hand", "row"),
     [
         # a 0/0 that enters with three +1/+1 counters: a 3/3 with vigilance for two
-        ("Faithful Watchdog", "limited", 14.215204, "B1.1"),  # from the code
-        ("Faithful Watchdog", "brawl", 12.493859, "B1.1"),
+        (
+            "Faithful Watchdog",
+            "limited",
+            15.724451,
+            "B1.1",
+        ),  # from the code  ; the curve by size, 2026-12-24
+        (
+            "Faithful Watchdog",
+            "brawl",
+            13.820493,
+            "B1.1",
+        ),  # the curve by size, 2026-12-24
         # */* the lands you control: large from the turn it is cast (a 5/5 on turn 5)
-        ("Harmonious Grovestrider", "limited", 10.874326, "B1.2"),  # from the code
-        ("Harmonious Grovestrider", "brawl", 7.939330, "B1.2"),
+        (
+            "Harmonious Grovestrider",
+            "limited",
+            13.664755,
+            "B1.2",
+        ),  # from the code  ; the curve by size, 2026-12-24
+        (
+            "Harmonious Grovestrider",
+            "brawl",
+            10.525599,
+            "B1.2",
+        ),  # the curve by size, 2026-12-24
         # a 4/2 with crew 2, less a small creature (gross it would read above 10)
-        ("Veloheart Bike", "limited", 4.215868, "B1.3"),
-        ("Veloheart Bike", "brawl", 2.752713, "B1.3"),
+        (
+            "Veloheart Bike",
+            "limited",
+            2.571119,
+            "B1.3",
+        ),  # the curve by size, 2026-12-24
+        ("Veloheart Bike", "brawl", 1.717982, "B1.3"),  # the curve by size, 2026-12-24
         # 3+: a 6/5 flier once charged, less the creature tapped
-        ("Galvanizing Sawship", "limited", 8.0964, "B1.4"),
-        ("Galvanizing Sawship", "brawl", 5.8914, "B1.4"),
+        (
+            "Galvanizing Sawship",
+            "limited",
+            9.4436,
+            "B1.4",
+        ),  # the curve by size, 2026-12-24
+        (
+            "Galvanizing Sawship",
+            "brawl",
+            6.5368,
+            "B1.4",
+        ),  # the curve by size, 2026-12-24
         # a 2/3 that can't attack without another artifact (the counted chance
         # by turn since the packet p3-worth, .7 before)
-        ("Mouser Mark III", "limited", 11.6215, "R2T.S1.w3"),  # from the code
-        ("Mouser Mark III", "brawl", 10.3466, "R2T.S1.w3"),
+        (
+            "Mouser Mark III",
+            "limited",
+            11.7390,
+            "R2T.S1.w3",
+        ),  # from the code  ; the curve by size, 2026-12-24
+        (
+            "Mouser Mark III",
+            "brawl",
+            10.5314,
+            "R2T.S1.w3",
+        ),  # the curve by size, 2026-12-24
         # "can't attack or block unless": the whole 3/6 double striker on the turns
         # three other creatures are there (counted by turn; .7 before)
-        ("Oketra the True", "limited", 5.5824, "R2T.S1.w3"),  # from the code
-        ("Oketra the True", "brawl", 3.4083, "R2T.S1.w3"),
+        (
+            "Oketra the True",
+            "limited",
+            5.6136,
+            "R2T.S1.w3",
+        ),  # from the code  ; the curve by size, 2026-12-24
+        (
+            "Oketra the True",
+            "brawl",
+            3.5766,
+            "R2T.S1.w3",
+        ),  # the curve by size, 2026-12-24
         # a counter a colour of mana spent: a 2/2, not the five of its identity
-        ("Chamber Sentry", "limited", 6.5555, "B1.1"),  # from the code
-        ("Chamber Sentry", "brawl", 5.5266, "B1.1"),
+        (
+            "Chamber Sentry",
+            "limited",
+            9.2120,
+            "B1.1",
+        ),  # from the code  ; the curve by size, 2026-12-24
+        ("Chamber Sentry", "brawl", 7.6310, "B1.1"),  # the curve by size, 2026-12-24
     ],
 )
 def test_a_body_that_is_not_the_creature_printed_by_hand(name, board, hand, row):
@@ -64,8 +124,12 @@ def test_a_body_that_is_not_the_creature_printed_by_hand(name, board, hand, row)
 # invariant: a printed creature reads what it read before
 def test_a_printed_creature_does_not_move():
     card = test_card("Grizzly Bears")
-    assert 8.890825 < bp.presence(card, LIMITED).value < 8.890840  # from the code
-    assert 7.839498 < bp.presence(card, BRAWL).value < 7.839500
+    assert (
+        11.744723 < bp.presence(card, LIMITED).value < 11.744743
+    )  # from the code  ; the curve by size, 2026-12-24
+    assert (
+        10.328496 < bp.presence(card, BRAWL).value < 10.328498
+    )  # the curve by size, 2026-12-24
     assert bp.presence(card, LIMITED).status == "measured"
 
 
@@ -80,8 +144,9 @@ def test_a_vehicle_with_haste_attacks_only_when_crewed():
 
 
 def test_a_vehicle_no_better_than_its_crew_answers_0():
-    """A 3/1 with crew 1: the 1/1 that crews it is worth as much (CR 702.122a)."""
-    card = test_card("Burner Rocket")
+    """A 3/5 flier once charged, station 12+: the creatures tapped for it are worth as
+    much on every own turn (CR 702.184a)."""
+    card = test_card("Lumen-Class Frigate")
     got = bp.presence(card, LIMITED)
     assert (got.value, got.status) == (0, qp.QUICK)
     row = fm.card_row(card, LIMITED)

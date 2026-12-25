@@ -102,7 +102,13 @@ def test_a_back_nobody_turns_takes_no_count(name, family, part, low, high):
         ("Barbarian Ring", "removal", "yours: paid land", 0.23, 0.27),
         # the .92 of its casts with a creature to copy at your average creature's 7.1,
         # and its own 2/2's 5.4 on the .08 with none (without that share: 6.6)
-        ("Visage Bandit", "creature body", "yours", 6.8, 7.15),
+        (
+            "Visage Bandit",
+            "creature body",
+            "yours",
+            7.57,
+            7.96,
+        ),  # the curve by size, 2026-12-24
     ],
 )
 def test_what_two_mutations_left_unheld(name, family, part, low, high):

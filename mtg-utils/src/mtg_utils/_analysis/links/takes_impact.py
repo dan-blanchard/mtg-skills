@@ -215,7 +215,8 @@ def link_taken(card: dict, link: TakeLink, board: Board) -> Taken:
         if link.left_size is None:
             gained += kept * _on_cell(mix, {k: stock(k, turn) for k in _kinds()})
         else:
-            gained += kept * stock(f"{_NEITHER} {bp.band(link.left_size)}", turn)
+            left = bp.size_worth("yours", _NEITHER, link.left_size, turn, stock=True)
+            gained += kept * left
     body = TAKEN_NAMED if link.narrowed else TAKEN_BODY
     said = TAKEN_TURN if link.lasts == ONE_TURN else body
     return qp.marked(Taken(events, gone, gained, life, words=(said,)), row)

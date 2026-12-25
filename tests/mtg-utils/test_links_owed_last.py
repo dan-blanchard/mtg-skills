@@ -61,7 +61,7 @@ def test_nothing_is_owed(name):
     ("name", "low", "high"),
     [
         # a six-mana 5/5 flyer (10.84) cast when a creature is there: by hand 10.0
-        ("Fear of Abduction", 9.5, 10.5),
+        ("Fear of Abduction", 10.8, 11.9),  # the curve by size, 2026-12-24
         # a 5/5 flyer for three (16.58) once six cards lie in the graveyard
         ("Abhorrent Oculus", 4.0, 6.5),
     ],
@@ -72,14 +72,17 @@ def test_a_cost_every_cast_pays_makes_it_later(name, low, high):
 
 # invariant: a permanent to return is always there, so the body keeps its figure
 def test_a_land_to_return_is_always_there():
-    assert _figure("Fear of Isolation", "body", "yours") == pytest.approx(13.8, abs=0.1)
+    assert _figure("Fear of Isolation", "body", "yours") == pytest.approx(
+        14.56, abs=0.1
+    )  # the curve by size, 2026-12-24
 
 
 # invariant: nothing here reads a card with none of these
 def test_a_plain_creature_is_unmoved():
     assert ways.must_pay(test_card("Serra Angel")) is None
     assert _figure("Serra Angel", "body", "yours") == pytest.approx(
-        15.1988, abs=1e-3
+        13.8999,
+        abs=1e-3,  # the curve by size, 2026-12-24
     )  # from the code
 
 

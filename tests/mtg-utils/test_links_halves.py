@@ -147,15 +147,23 @@ def test_an_adventure_land_by_hand():
     [
         # by hand off the counted turns, the stay by copy and the rent of each turn:
         # 6.729, where a plain creature of its cost read 8.85
-        ("Shrouded Shepherd // Cleave Shadows", 6.6, 6.86),
+        (
+            "Shrouded Shepherd // Cleave Shadows",
+            8.92,
+            9.27,
+        ),  # the curve by size, 2026-12-24
         (
             "Smaug, the Great Calamity // Spew Flame",
-            5.3,
-            5.55,
+            5.71,  # the curve by size, 2026-12-24
+            5.97,  # the curve by size, 2026-12-24
         ),  # 5.421, was 11.14: its own cell
-        ("Dirgur Island Dragon // Skimming Strike", 5.4, 5.62),  # 5.508, was 10.84
+        (
+            "Dirgur Island Dragon // Skimming Strike",
+            5.06,
+            5.27,
+        ),  # 5.508, was 10.84  ; the curve by size, 2026-12-24
         # a PLAIN creature, on a row without adventurers and Omens: 8.120 x 1.0209
-        ("Meria's Outrider", 8.24, 8.34),
+        ("Meria's Outrider", 10.15, 10.27),  # the curve by size, 2026-12-24
     ],
 )
 def test_a_body_by_hand(name: str, low: float, high: float) -> None:

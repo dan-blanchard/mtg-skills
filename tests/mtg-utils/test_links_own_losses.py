@@ -85,7 +85,7 @@ def test_a_loss_is_the_price_of_what_another_number_counts(name, hand):
         ("Summon: Fenrir", "limited", 6.01),
         ("Summon: Fenrir", "brawl", 4.82),
         ("Summon: Anima", "limited", 7.62),
-        ("Summon: Bahamut", "limited", 9.30),
+        ("Summon: Bahamut", "limited", 14.55),
     ],
 )
 def test_a_saga_creature_is_out_until_its_last_chapter(name, board, hand):
@@ -122,21 +122,21 @@ def test_its_own_end_is_read_as_often_as_what_it_buys_is_counted():
     [
         # a front face that is no Saga stays as any creature does, though its
         # back face, a Saga creature, sorts before it by name
-        ("Dion, Bahamut's Dominant // Bahamut, Warden of Light", "limited", 10.03),
-        ("Dion, Bahamut's Dominant // Bahamut, Warden of Light", "brawl", 7.87),
-        ("Jecht, Reluctant Guardian // Braska's Final Aeon", "limited", 10.40),
-        ("Jecht, Reluctant Guardian // Braska's Final Aeon", "brawl", 8.09),
-        ("Terra, Magical Adept // Esper Terra", "limited", 11.99),
-        ("Terra, Magical Adept // Esper Terra", "brawl", 9.91),
+        ("Dion, Bahamut's Dominant // Bahamut, Warden of Light", "limited", 11.66),
+        ("Dion, Bahamut's Dominant // Bahamut, Warden of Light", "brawl", 9.06),
+        ("Jecht, Reluctant Guardian // Braska's Final Aeon", "limited", 13.21),
+        ("Jecht, Reluctant Guardian // Braska's Final Aeon", "brawl", 10.26),
+        ("Terra, Magical Adept // Esper Terra", "limited", 14.26),
+        ("Terra, Magical Adept // Esper Terra", "brawl", 11.78),
     ],
 )
-# invariant: the front face's body is the base's; only the back face is a Saga
+# the front face's whole body (the curve by size, 2026-12-24); only the back face is a Saga
 def test_a_saga_back_face_does_not_end_the_front_body(name, board, hand):
     assert _near(_body(name, board), hand)
 
 
-# invariant: a front face that is a Saga creature still ends, as it did
-@pytest.mark.parametrize(("board", "hand"), [("limited", 5.22), ("brawl", 2.87)])
+# a front face that is a Saga creature still ends (the curve by size, 2026-12-24)
+@pytest.mark.parametrize(("board", "hand"), [("limited", 6.07), ("brawl", 3.31)])
 def test_a_saga_creature_of_five_chapters_reads_its_stay(board, hand):
     assert _near(_body("Summon: Knights of Round", board), hand)
 

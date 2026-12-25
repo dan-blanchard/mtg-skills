@@ -140,7 +140,8 @@ def test_the_readout_names_the_back_apart_and_quick():
 
 
 @pytest.mark.parametrize(
-    ("board", "yours"), [(im.LIMITED, 1.154), (im.BRAWL, 0.895)]
+    ("board", "yours"),
+    [(im.LIMITED, 1.0618), (im.BRAWL, 0.8226)],  # the curve by size, 2026-12-24
 )  # from the code
 def test_no_protection_stops_a_turn_over(board, yours):
     """Hexproof stops the answers aimed at the front (CR 702.11b), never its own

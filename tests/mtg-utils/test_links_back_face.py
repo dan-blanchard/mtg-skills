@@ -49,19 +49,24 @@ def test_each_card_reads_its_own_kind_of_turning(name, kind):
 @pytest.mark.parametrize(
     ("name", "board", "low", "high"),
     [
-        ("Blightreaper Thallid", LIMITED, 10.3, 10.9),
-        ("Blightreaper Thallid", BRAWL, 9.1, 9.7),
-        ("Invasion of Mercadia", LIMITED, 5.45, 5.8),
-        ("Invasion of Mercadia", BRAWL, 5.8, 6.15),
-        ("The Legend of Roku", LIMITED, 4.7, 5.3),
-        ("Aetherblade Agent", LIMITED, 11.95, 12.2),
-        ("Aetherblade Agent", BRAWL, 10.6, 10.85),
+        ("Blightreaper Thallid", LIMITED, 12.7, 13.5),  # the curve by size, 2026-12-24
+        ("Blightreaper Thallid", BRAWL, 11.2, 11.9),  # the curve by size, 2026-12-24
+        ("Invasion of Mercadia", LIMITED, 6.30, 6.70),  # the curve by size, 2026-12-24
+        ("Invasion of Mercadia", BRAWL, 6.71, 7.12),  # the curve by size, 2026-12-24
+        ("The Legend of Roku", LIMITED, 4.28, 4.83),  # the curve by size, 2026-12-24
+        ("Aetherblade Agent", LIMITED, 12.58, 12.8),  # the curve by size, 2026-12-24
+        ("Aetherblade Agent", BRAWL, 11.2, 11.44),  # the curve by size, 2026-12-24
         # a night card and a card with its own trigger, close enough that a curve
         # moved one turn on leaves the range
-        ("Hinterland Logger", LIMITED, 10.18, 10.32),
-        ("Hinterland Logger", BRAWL, 9.04, 9.16),
-        ("Voldaren Pariah", LIMITED, 10.23, 10.35),  # from the code
-        ("Voldaren Pariah", BRAWL, 7.27, 7.37),
+        ("Hinterland Logger", LIMITED, 11.30, 11.45),  # the curve by size, 2026-12-24
+        ("Hinterland Logger", BRAWL, 9.98, 10.11),  # the curve by size, 2026-12-24
+        (
+            "Voldaren Pariah",
+            LIMITED,
+            11.89,
+            12.03,
+        ),  # from the code  ; the curve by size, 2026-12-24
+        ("Voldaren Pariah", BRAWL, 8.54, 8.66),  # the curve by size, 2026-12-24
     ],
 )
 def test_the_figure_stands_beside_the_one_worked_by_hand(name, board, low, high):

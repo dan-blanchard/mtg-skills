@@ -40,9 +40,11 @@ def test_counters_given_by_a_count_are_answered_for():
 
 def test_an_affinity_for_a_noncreature_kind_counts_your_permanents():
     # Affinity for Food: any Food artifact of yours, tokens in (the board's
-    # permanents' count), not the creatures that are Foods (body 11.68)
+    # permanents' count), not the creatures that are Foods (body 16.5)
     row = _row("Banquet Guests")
-    assert row["body"]["value"] == pytest.approx(12.127, abs=0.02)  # from the code
+    assert row["body"]["value"] == pytest.approx(
+        16.534, abs=0.02
+    )  # from the code  ; the curve by size, 2026-12-24
     assert _values(row, "protection") == [
-        pytest.approx(0.7622, abs=0.003)
-    ]  # from the code
+        pytest.approx(0.9616, abs=0.003)
+    ]  # the curve by size, 2026-12-24

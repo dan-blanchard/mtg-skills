@@ -40,7 +40,7 @@ body as before. This module holds no number but 0 and 1.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cache, lru_cache
 from importlib.resources import files
@@ -51,7 +51,6 @@ from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import face_down as fd
 from mtg_utils._analysis.links import having, nth_event, walker_turns
 from mtg_utils._analysis.links import quick_pass as qp
-from mtg_utils._analysis.links.arrivals_impact import stock
 from mtg_utils._analysis.links.creature_body import (
     CreatureBody,
     _back_tree,
@@ -870,21 +869,38 @@ def _stock(card: dict, board: Board) -> list[tuple[int, list[tuple[int, float]]]
     ]
 
 
+def said_over(
+    body: CreatureBody,
+    bare: CreatureBody,
+    profile: Sequence[tuple[int, float]],
+    board: Board,
+) -> dict[int, float]:
+    """By own turn of ``profile`` (the turns a copy is out, with their weights): what
+    ``body`` is worth from that turn to the end over what the same body without its
+    words (``bare``) is. Over all the turns left, never one: a single turn's rent may
+    stand near 0 (own turn 1), and a share of it says nothing."""
+    out, whole, plain = {}, 0.0, 0.0
+    for turn, weight in reversed(profile):
+        whole += weight * _points(body, board, turn)
+        plain += weight * _points(bare, board, turn)
+        out[turn] = whole / plain if plain else 1
+    return out
+
+
 def from_then_on(card: dict, how: Turning, body: CreatureBody, board: Board) -> float:
     """A land's body from the turn its price is paid: each new share of the copies that
     have paid is one more creature from that turn on, with a creature's stay and not a
     land's (it may die from then on), its keywords' rents in the same share."""
     plain = replace(body, keywords=frozenset(), flying=False, reach=False)
-    kind, total = str(bp.kind_of(body)), 0.0
+    usual, total = bp.usual(body), 0.0
+    flies = body.flying or body.reach  # its class's stock is its own already
     for cast_on, profile in bp.profiles(card, board):
-        before = 0.0
+        words, before = said_over(body, plain, profile, board), 0.0
         for turn, weight in profile:
             now = turned(how, board, cast_on, turn, printed_value(card))
             new, before = max(0.0, now - before), now
-            bare = _points(plain, board, turn)
-            words = _points(body, board, turn) / bare if bare else 1
-            flies = body.flying or body.reach  # its kind's stock is its own already
-            total += weight * new * stock(kind, turn) * (1 if flies else words)
+            whole_stay = bp.stock_of("yours", usual, turn)
+            total += weight * new * whole_stay * (1 if flies else words[turn])
     return total
 
 

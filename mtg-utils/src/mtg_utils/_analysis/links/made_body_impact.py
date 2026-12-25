@@ -320,11 +320,17 @@ def zero_word(card: dict, link: MadeBodyLink, board: Board) -> str:
     return ""
 
 
-def kind_at(link: MadeBodyLink, body_size: int) -> str:
-    """The body file's kind of a body of ``body_size`` = power plus toughness: a
-    token's own flying class, else the row's, by its band (reach is one kind)."""
+def fly_of(link: MadeBodyLink) -> str:
+    """The class of the made body: a token's or a woken permanent's own, else the
+    row's."""
     own = link.kind in (PLAYER_TOKEN, ANIMATED)
-    fly = link.fly if own else row_of(link)["body"]["kind"]
+    return link.fly if own else row_of(link)["body"]["kind"]
+
+
+def kind_at(link: MadeBodyLink, body_size: int) -> str:
+    """The body file's kind of a body of ``body_size`` = power plus toughness, by its
+    class and its band (reach is one kind): what the counters it gets later step by."""
+    fly = fly_of(link)
     return fly if fly == "reach" else f"{fly} {bp.band(body_size)}"
 
 
@@ -524,13 +530,20 @@ def _past_the_gate(
     )
 
 
-def _stock(link: MadeBodyLink, kind: str, turn: int) -> float:
-    """One more creature of ``kind`` at the end of own turn ``turn``: yours, or below 0
-    what one more of theirs costs you (``body_presence.json``' ``kinds.theirs``)."""
-    if not link.theirs:
-        return stock(kind, turn)
-    cells = bp.body_presence_input()["kinds"][bl.THEIRS][kind]
-    return -float(cells[str(min(turn, bp.rated_turns()))]["r"])
+#: The made bodies that are creature tokens (CR 111.10i, 701.47a, 111.2); a land woken
+#: for good or for a turn and a card put face down (CR 708.2a) are cards.
+_TOKENS = (AMASS, INCUBATE, PLAYER_TOKEN)
+
+
+def _body_stock(link: MadeBodyLink, whole: int, turn: int) -> float:
+    """One more body of ``whole`` = power plus toughness at the end of own turn
+    ``turn``, a token's or a card's (``body_presence.size_worth``): yours, or below 0
+    what one more of theirs costs you."""
+    side = bp.SIDES[1] if link.theirs else bp.SIDES[0]
+    worth = bp.size_worth(
+        side, fly_of(link), whole, turn, stock=True, token=link.kind in _TOKENS
+    )
+    return -worth if link.theirs else worth
 
 
 def _lag(link: MadeBodyLink) -> int:
@@ -577,20 +590,20 @@ def _bodies_worth(card: dict, link: MadeBodyLink, board: Board) -> float:
         # until end of turn half a round (it attacks, or it blocks), else a whole one
         turn_row = ITSELF_ROW if link.itself else TURN_ROW
         held = qp.factor(_row(turn_row)) if link.lasts == bl.FOR_A_TURN else 1
-        kind = kind_at(link, whole or 0)
-        # a token its attack makes stands from that turn on
-        token = kind_at(link, link.brings) if link.brings else ""
         if link.grows:
             return held * _chance(card, link, board) * _grown(card, link, board)
+        fly = fly_of(link)
+
+        def worth_on(turn: int) -> float:
+            one = bp.size_worth("yours", fly, whole or 0, turn)
+            # a token its attack makes stands from that turn on
+            made = link.brings or 0
+            return one + bp.size_worth("yours", fly, made, turn, stock=True, token=True)
 
         return (
             held
             * _chance(card, link, board)
-            * sum(
-                q
-                * (bp.rent("yours", kind, turn) + (stock(token, turn) if token else 0))
-                for turn, q in profile
-            )
+            * sum(q * worth_on(turn) for turn, q in profile)
         )
     worth = 0.0
     for turn, q in profile:
@@ -599,7 +612,7 @@ def _bodies_worth(card: dict, link: MadeBodyLink, board: Board) -> float:
             q
             * _reached(turn, lag, board)
             * sum(
-                n * share * _stock(link, kind_at(link, s), turn + lag)
+                n * share * _body_stock(link, s, turn + lag)
                 for n, s, share in made_on(card, link, board, turn)
                 if s
             )
@@ -611,28 +624,32 @@ def _bodies_worth(card: dict, link: MadeBodyLink, board: Board) -> float:
 def _grown(card: dict, link: MadeBodyLink, board: Board) -> float:
     """The rents of a body that puts counters on itself as it attacks, each use at its
     size with its own counters, put before blocks (CR 508.3a), and those of the uses
-    before (``MadeBodyLink.grows``)."""
+    before (``MadeBodyLink.grows``): the body at its own size, each counter by its
+    kind's step."""
     profile, _once = use_profile(card, link, board)
     seen = sum(share for _turn, share in arrival_rows(card, board))
     whole, done, total = size(card, link) or 0, 0.0, 0.0
     for turn, q in profile:
-        total += q * sum(
+        bare = bp.rent("yours", kind_at(link, whole), turn)
+        grown = sum(
             share
             * bp.rent(
                 "yours", kind_at(link, whole + (link.grows + link.grows) * n), turn
             )
             for n, share in bp.split_levels(1 + done)
         )
+        total += q * (bp.size_worth("yours", fly_of(link), whole, turn) + grown - bare)
         done += q / seen if seen else 0
     return total
 
 
 def _army(card: dict, links: Sequence[MadeBodyLink], board: Board) -> tuple[float, ...]:
     """The points of each of the card's amasses, in the card's order (CR 701.47a): the
-    first a body, each later one N counters on it, ``r(t; s + N) - r(t; s)``, ``s`` the
-    Army's size so far, no Army 0. A link counted once happens at one of its turns or
-    never; a repeating one once a turn at its rate, each turn apart from the others
-    (stated); the Army is read as staying (low: a new body after its death)."""
+    first a body at its own size, each later one N counters on it by its kind's step,
+    ``r(t; s + N) - r(t; s)``, ``s`` the Army's size so far, no Army 0. A link counted
+    once happens at one of its turns or never; a repeating one once a turn at its rate,
+    each turn apart from the others (stated); the Army is read as staying (low: a new
+    body after its death)."""
     seen = sum(share for _turn, share in arrival_rows(card, board))
     held, out = {0: 1.0}, []
     for link in links:
@@ -642,8 +659,10 @@ def _army(card: dict, links: Sequence[MadeBodyLink], board: Board) -> tuple[floa
         share = chance(cast("LifeLink", link))
         profile, once = use_profile(card, link, board)
 
-        def worth(at: int, turn: int, *, of: MadeBodyLink = link) -> float:
-            return stock(kind_at(of, at), turn) if at else 0.0
+        def added(at: int, s: int, turn: int, *, of: MadeBodyLink = link) -> float:
+            if not at:
+                return _body_stock(of, s, turn)
+            return stock(kind_at(of, at + s), turn) - stock(kind_at(of, at), turn)
 
         gained = 0.0
         for uses_of in [profile] if once else [(use,) for use in profile]:
@@ -660,10 +679,7 @@ def _army(card: dict, links: Sequence[MadeBodyLink], board: Board) -> tuple[floa
                 gained += (
                     weight
                     * share
-                    * sum(
-                        q * part * (worth(at + s, turn) - worth(at, turn))
-                        for turn, q, s, part in steps
-                    )
+                    * sum(q * part * added(at, s, turn) for turn, q, s, part in steps)
                 )
                 after[at] = after.get(at, 0.0) + weight * (1 - happens)
                 for _turn, q, s, part in steps if many else ():

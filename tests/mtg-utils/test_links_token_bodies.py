@@ -24,10 +24,11 @@ def _family():
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
     [
-        ("Argivian Cavalier", 6.814, 5.852),  # one 1/1, with the card
-        ("Hellspur Posse Boss", 11.427, 9.068),  # two 1/1s, a turn later
+        # tokens at their size: the curve by size, 2026-12-24
+        ("Argivian Cavalier", 5.210, 4.498),  # one 1/1, with the card
+        ("Hellspur Posse Boss", 8.301, 6.648),  # two 1/1s, a turn later
         # two 1/1s that can't block: less what a defender loses (G710)
-        ("Redcap Gutter-Dweller", 9.84, 7.63),
+        ("Redcap Gutter-Dweller", 4.111, 3.286),
     ],
 )
 def test_a_token_is_worth_its_body(name, limited, brawl):
@@ -85,7 +86,7 @@ def test_a_token_gone_as_the_turn_ends_is_worth_one_attack(name):
     (link,) = card_token_body_links(card)
     assert link.one_turn
     for board in (LIMITED, BRAWL):
-        assert 1.0 < tb.token_bodies(card, board).body / bodies(card, board) < 2.0
+        assert 0.9 < tb.token_bodies(card, board).body / bodies(card, board) < 1.2
 
 
 def test_a_token_that_enters_tapped_loses_its_first_block():
@@ -93,7 +94,7 @@ def test_a_token_that_enters_tapped_loses_its_first_block():
     card = test_card("Shadow Summoning")
     (link,) = card_token_body_links(card)
     assert (link.tapped, link.one_turn) == (True, False)
-    for board, hand in ((LIMITED, 12.09), (BRAWL, 9.98)):
+    for board, hand in ((LIMITED, 9.356), (BRAWL, 7.765)):
         assert tb.token_bodies(card, board).body == pytest.approx(hand, rel=CLOSE)
 
 

@@ -25,8 +25,18 @@ def _made(name: str, board) -> mb.Made:
         ("Glistening Dawn", LIMITED, 16.9, 18.7),
         ("Glistening Dawn", BRAWL, 12.0, 13.6),
         # by hand 3.15 and 3.45: a land of one counter (itself) or two, each attack
-        ("The Boulder, Ready to Rumble", LIMITED, 3.2, 3.6),
-        ("The Boulder, Ready to Rumble", BRAWL, 3.4, 3.8),
+        (
+            "The Boulder, Ready to Rumble",
+            LIMITED,
+            3.72,
+            4.19,
+        ),  # the curve by size, 2026-12-24
+        (
+            "The Boulder, Ready to Rumble",
+            BRAWL,
+            3.93,
+            4.39,
+        ),  # the curve by size, 2026-12-24
     ],
 )
 def test_a_counted_body_is_read_at_its_levels(name, board, low, high):

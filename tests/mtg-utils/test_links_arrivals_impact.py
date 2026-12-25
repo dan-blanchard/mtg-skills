@@ -566,9 +566,6 @@ def test_nothing_reads_the_number():
         "_analysis/links/arriving_bodies.py",
         # an ask the supply holds no cell for, said in asks it holds
         "_analysis/links/asked_puts.py",
-        # a land that turns over or becomes a creature for good, on its kind's stock
-        # (rows R2T.G3.e3, R8.2)
-        "_analysis/links/back_face.py",
         "_analysis/links/boost_impact.py",
         "_analysis/links/cost_impact.py",
         # how many of the casts made the token that holds a counter (R2K.S4.b6)
@@ -582,8 +579,6 @@ def test_nothing_reads_the_number():
         # the locked body, on their kinds' stocks (batch B3)
         "_analysis/links/lock_impact.py",
         "_analysis/links/made_body_impact.py",
-        # p3-boosts-1: a body's other shape for good and its stock (new_shape)
-        "_analysis/links/new_shape.py",
         "_analysis/links/protection_impact.py",
         # a save's first turn: the arrival rows alone (batch B9)
         "_analysis/links/save_impact.py",

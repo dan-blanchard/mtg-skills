@@ -48,19 +48,17 @@ def _link(name: str, verb: str) -> pr.ProtectionLink:
 def test_an_indestructible_creature_keeps_its_destroyed_and_combat_departures():
     """Toski, Bearer of Secrets ({3}{G} 1/1, "Indestructible"): CR 702.12b, destroy
     and lethal damage, combat's included, stopped; exile, bounce, edicts and -X/-X
-    not. Neither small, mana value 4. Turn 5 on limited: rent 2.9584 x (kept 0.3323
-    - built 0.2848) = 0.1407. Excluded: the token row kept in the cell 1.8339,
-    combat not stopped 0.6435, the split read as the part 2.4286; the redirected
-    part on a pooled spread -0.4109. Its "This spell can't be countered" adds
-    p_c(creature, 3-4) 0.0123812 x its body's 5.3865 = 0.0667 to the points (slice
-    P4; ``p4-ward/plan/hand.txt``): 2.3107 + 0.0667 = 2.3774. Brawl and Commander
+    not. Neither small, mana value 4. Its extra turns (turn 5 on limited: kept
+    0.3323 - built 0.2848) read a 1/1's rent, own turn by own turn: 2.4987. Its "This
+    spell can't be countered" adds p_c(creature, 3-4) 0.0123812 x its body's 5.5856 =
+    0.0692 to the points (slice P4): 2.5679. Brawl and Commander
     read their own cast timing and limited's worth per cast (the owner's decision 94,
     ``body_presence.profiles``): the kept stay and its stops move with the arrival."""
     card = test_card("Toski, Bearer of Secrets")
     hand = {
-        LIMITED: (2.4078, 0.1194, -0.5094, 0.3602, pi.MEASURED),  # from the code
-        BRAWL: (1.9815, 0.1003, -0.3199, 0.2881, pi.CARRIED),
-        COMMANDER: (1.9560, 0.0984, -0.3761, 0.2898, pi.CARRIED),
+        LIMITED: (2.5679, 0.1287, -0.5396, 0.3602, pi.MEASURED),
+        BRAWL: (2.0958, 0.1073, -0.3353, 0.2881, pi.CARRIED),
+        COMMANDER: (2.0788, 0.1057, -0.3982, 0.2898, pi.CARRIED),
     }
     for board, (yours, split, redirected, stops, status) in hand.items():
         got = pi.protected(card, board)
@@ -79,13 +77,12 @@ def test_a_hexproof_creature_keeps_its_aimed_departures():
     answer an opponent aims at it stopped, no sweep, edict or combat. Neither large,
     mana value 6; trample's rent rides on the kept stay. Excluded: the token row
     kept 1.8250, the shares one step late 2.0354, one step early 1.4774. Its "This
-    spell can't be countered" adds p_c(creature, 5+) 0.0150683 x its body's 9.1413
-    = 0.1377 (slice P4): 1.8504 + 0.1377 = 1.9881."""
+    spell can't be countered" adds its body's kept points (slice P4): 2.3186 + 0.1805."""
     card = test_card("Carnage Tyrant")
     hand = (
-        (LIMITED, 2.0375, 0.1808, -1.7736, 0.1215),  # from the code
+        (LIMITED, 2.4990, 0.2198, -2.1635, 0.1215),  # the curve by size, 2026-12-24
         # Commander's own cast timing, limited's worth per cast (decision 94)
-        (COMMANDER, 1.7870, 0.1584, -1.4792, 0.1063),
+        (COMMANDER, 2.1842, 0.1920, -1.7979, 0.1063),
     )
     for board, yours, split, redirected, stops in hand:
         got = pi.protected(card, board)
@@ -105,17 +102,17 @@ def test_a_bodys_keyword_rents_ride_on_the_protected_stay():
     2.3247 on limited, added to hers."""
     avacyn = test_card("Avacyn, Angel of Hope")
     got = pi.protected(avacyn, LIMITED)
-    assert _between(got.yours, 3.2822 + 2.3247)
-    assert _between(got.split, 0.2592 + 0.1003)
-    assert _between(got.redirected, -1.6060)
+    assert _between(got.yours, 4.4051 + 2.3409)
+    assert _between(got.split, 0.3464 + 0.1009)
+    assert _between(got.redirected, -2.1635)
     assert _between(got.stops, 0.1636 + 0.2535)
     assert got.words == ()
     by_unit = {p.unit.rpartition("|")[2]: p.value for p in got.parts}
-    assert _between(by_unit["kw:Indestructible"], 3.2822)
-    assert _between(by_unit["0"], 2.3247)
+    assert _between(by_unit["kw:Indestructible"], 4.4051)
+    assert _between(by_unit["0"], 2.3409)
     caryatid = pi.protected(test_card("Sylvan Caryatid"), LIMITED)
-    assert _between(caryatid.yours, 1.0052)
-    assert _between(caryatid.redirected, -0.9067)
+    assert _between(caryatid.yours, 1.2414)
+    assert _between(caryatid.redirected, -1.1135)
 
 
 def test_shroud_reads_as_hexproof_with_its_cost_marked():
@@ -124,9 +121,9 @@ def test_shroud_reads_as_hexproof_with_its_cost_marked():
     hexproof's; that it blocks your own targets is a cost, unsized, marked."""
     wall = test_card("Wall of Denial")
     got = pi.protected(wall, LIMITED)
-    assert _between(got.yours, 5.8178)
-    assert _between(got.split, 0.6007)
-    assert _between(got.redirected, -5.3797)
+    assert _between(got.yours, 2.9309)  # the curve by size, 2026-12-24
+    assert _between(got.split, 0.3057)  # the curve by size, 2026-12-24
+    assert _between(got.redirected, -2.7237)  # the curve by size, 2026-12-24
     assert pi.SHROUD_COST in got.marks
     shroud = pi.shares((_link("Wall of Denial", "shroud"),), "flying large", "split")
     hexproof = pi.shares(
@@ -210,16 +207,24 @@ def test_the_registry_reads_the_card_and_each_link_alone():
     sized = [r for _l, r in rows if r["state"] == "sized"]
     # its indestructible alone, then its "can't be countered" (slice P4) alone
     assert len(sized) == 2
-    assert _between(sized[0]["value"], 2.3404)  # from the code
+    assert _between(
+        sized[0]["value"], 2.4987
+    )  # from the code  ; the curve by size, 2026-12-24
     assert sized[0]["input"] == pi.MEASURED
-    assert _between(sized[1]["value"], 0.06739)  # from the code
+    assert _between(
+        sized[1]["value"], 0.06916
+    )  # from the code  ; the curve by size, 2026-12-24
     assert fam.read is not None
     figures = {
         f.part: f
         for f in fam.read(test_card("Toski, Bearer of Secrets"), LIMITED, None)
     }
-    assert _between(figures["yours"].value, 2.4078)  # from the code
-    assert _between(figures["redirected"].value, -0.5094)  # from the code
+    assert _between(
+        figures["yours"].value, 2.5679
+    )  # from the code  ; the curve by size, 2026-12-24
+    assert _between(
+        figures["redirected"].value, -0.5396
+    )  # from the code  ; the curve by size, 2026-12-24
     assert figures["answers stopped"].unit == fm.ANSWERS_STOPPED
 
 
@@ -315,10 +320,10 @@ def test_a_ward_two_creature_stops_that_share_of_its_aimed_departures():
     2.29 mana. Excluded: ward 1's share 0.2185, ward 3's 0.1874, hexproof 2.8526."""
     card = test_card("Roaming Throne")
     hand = (
-        (LIMITED, 0.062040, 0.003822, 0.364654),  # from the code
+        (LIMITED, 0.057598, 0.003822, 0.364654),  # from the code
         # each board's own cast timing, limited's worth per cast (decision 94)
-        (BRAWL, 0.049603, 0.002949, 0.281390),
-        (COMMANDER, 0.049159, 0.003007, 0.286919),
+        (BRAWL, 0.046283, 0.002949, 0.281390),
+        (COMMANDER, 0.045837, 0.003007, 0.286919),
     )
     for board, yours, stops, tax in hand:
         got = pi.protected(card, board)
@@ -337,7 +342,7 @@ def test_a_ward_one_creature_reads_ward_ones_thin_figure():
     1's 0.085 (both sides pooled, 20 forced casts: thin). Excluded: ward 3's
     0.0836, ward 2's 0.0274, hexproof 1.2354."""
     got = pi.protected(test_card("Armored Armadillo"), LIMITED)
-    assert _between(got.yours, 0.097407)
+    assert _between(got.yours, 0.155756)  # the curve by size, 2026-12-24
     assert _between(got.stops, 0.011344)
     assert _between(got.tax, 0.109434)
     thin = pi.ward_thin("1", pi.ward_inputs()["ward"]["1"])

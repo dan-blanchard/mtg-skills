@@ -23,7 +23,7 @@ from mtg_utils.testkit import test_card
     ("name", "low", "high", "row"),
     [
         # 7/5 for three, two ends of its turns: (.79 + .55) x about 6.3
-        ("Dreamtide Whale", 7.2, 9.3, ol.ENDS_ROW),
+        ("Dreamtide Whale", 10.3, 13.3, ol.ENDS_ROW),  # the curve by size, 2026-12-24
         # 4/4 for three, one round: .79 x about 5.7
         ("Mardu Blazebringer", 4.0, 5.2, ol.ENDS_ROW),
         # cast from the hand it is sacrificed as it enters
@@ -39,11 +39,16 @@ from mtg_utils.testkit import test_card
         # attacks only in extra turns: a tenth less of a 4/4 flier's fights
         ("Medomai the Ageless", 9.0, 12.5, ol.STEP_ROW),
         # "your choice of a 3/3 creature with flying ...": a 3/3 flier for four
-        ("Corrupted Shapeshifter", 9.6, 11.8, os_.CHOICE_ROW),
+        (
+            "Corrupted Shapeshifter",
+            11.3,
+            13.9,
+            os_.CHOICE_ROW,
+        ),  # the curve by size, 2026-12-24
         # the greatest mana value there: about 2 on turn 3, 3.2 on turn 5, 4 on turn 7
         ("Monstrous War-Leech", 8.9, 12.0, os_.ROW),
         # two cards a round, crewed by two: a 3/3 on turn 5, a 7/7 on turn 7
-        ("Unlicensed Hearse", 6.8, 9.2, os_.ROW),
+        ("Unlicensed Hearse", 10.1, 13.7, os_.ROW),  # the curve by size, 2026-12-24
         # 7/7 flier less 3.4 to 2.4 cards in hand: 1.93 x about 8.5
         ("Stingerback Terror", 14.5, 18.5, "B1.2"),
     ],
@@ -83,12 +88,14 @@ def test_the_wolves_it_makes_let_it_attack():
 def test_cant_block_loses_what_a_defender_loses():
     ghost = presence(test_card("Bloodghast"), LIMITED)
     # a small body's defender rent: -2.1 on turn 3, -.3 from turn 5 on
-    assert -2.7 <= ghost.sources["it can't block"] <= -1.7
+    assert (
+        -3.85 <= ghost.sources["it can't block"] <= -2.43
+    )  # the curve by size, 2026-12-24
     # one that blocks only fliers keeps the counted fifth of its blocks: it never
     # reads below a body that can't block at all
     faerie = presence(test_card("Brazen Borrower // Petty Theft"), LIMITED)
     lost = faerie.sources["it can block only creatures with flying"]
-    assert -1.4 <= lost <= -0.7
+    assert -2.48 <= lost <= -1.24  # the curve by size, 2026-12-24
 
 
 @pytest.mark.parametrize(

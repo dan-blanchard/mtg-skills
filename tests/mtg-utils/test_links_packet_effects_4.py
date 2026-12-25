@@ -71,7 +71,13 @@ def _figure(name, family, part):
         ("Oblivious Bookworm", "draw", "yours", 1.13, 1.38),
         # as the best single X, near {3}{R} for a 3/2 (1.29): {2}{G} for a 2/2 on turn 5
         # up to {5}{G} for a 5/5; half a round each use
-        ("Lair of the Hydra", "made body", "yours", 1.3, 2.2),
+        (
+            "Lair of the Hydra",
+            "made body",
+            "yours",
+            2.13,
+            3.61,
+        ),  # the curve by size, 2026-12-24
         # one use a cast (.871) x .7 for the forage x .7 for a creature card there
         ("Osteomancer Adept", "effect_events", "CastFromZone: yours", 0.384, 0.47),
     ],
@@ -124,11 +130,11 @@ def test_haste_on_a_back_is_worth_nothing_where_the_card_turns(name, face, cls):
 
 
 def test_a_land_that_wakes_for_good_with_a_pump_inside_its_band():
-    # a 5-mana card's medium body is 4.8 a round for .92 to 1.61 rounds (4.4 to 7.7); a
+    # a 5-mana card's 2/4 is 4.8 a round for .92 to 1.61 rounds (4.4 to 7.7); a
     # land woken for {5} waits for mana nothing else wants: less, and more than half
     read = vr.card_readout(test_card("Great Hall of the Biblioplex"), LIMITED)
     (body,) = [f for f in read.families if f.family == "creature body"]
-    assert 3.0 <= body.figures[0].value <= 4.8
+    assert 4.4 <= body.figures[0].value <= 5.4  # the curve by size, 2026-12-24
     assert body.figures[0].status == "quick pass"
 
 

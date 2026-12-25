@@ -62,11 +62,16 @@ def test_a_kind_of_token_is_answered_on_limited_alone():
     ("name", "board", "low", "high"),
     [
         # by hand 12.9: 1.5 nonland permanents on turn 2, 2.5 on turn 4, 3.5 on turn 6
-        ("Regal Bunnicorn", LIMITED, 11.6, 14.2),
+        ("Regal Bunnicorn", LIMITED, 13.9, 17.0),  # the curve by size, 2026-12-24
         # by hand 10.1, limited's by a two-drop's Brawl share; the late turns count more
-        ("Regal Bunnicorn", BRAWL, 9.0, 12.1),
+        ("Regal Bunnicorn", BRAWL, 11.5, 15.4),  # the curve by size, 2026-12-24
         # itself and 0.6 of another artifact: between a 2/2 for two (8.6) and Bunnicorn
-        ("Mendicant Core, Guidelight", LIMITED, 8.7, 12.9),
+        (
+            "Mendicant Core, Guidelight",
+            LIMITED,
+            10.6,
+            15.7,
+        ),  # the curve by size, 2026-12-24
     ],
 )
 def test_a_star_creature_at_what_you_have(name, board, low, high):
@@ -132,7 +137,8 @@ def test_a_count_read_before_is_unmoved():
     link = dataclasses.replace(_counted("Welcome to Sweettooth"), counts="creatures")
     assert not link.counts.startswith(how_many.NEW)
     assert _body("Knight of the Reliquary", LIMITED) == pytest.approx(
-        6.5555, abs=5e-4
+        9.2120,
+        abs=5e-4,  # the curve by size, 2026-12-24
     )  # from the code
 
 
@@ -227,20 +233,24 @@ def test_a_shrine_that_counts_shrines_counts_itself(board, low, high):
     [
         # by hand: one and the artifacts beside (the counted chances of N or more),
         # each level at its body's rents
-        ("Karn, Scion of Urza", LIMITED, 7.174),
-        ("Karn, Scion of Urza", BRAWL, 6.253),
+        ("Karn, Scion of Urza", LIMITED, 6.122),  # the curve by size, 2026-12-24
+        ("Karn, Scion of Urza", BRAWL, 5.635),  # the curve by size, 2026-12-24
         (
             "Simulacrum Synthesizer",
             LIMITED,
-            4.765,
+            3.990,  # the curve by size, 2026-12-24
         ),  # own set's artifacts (worked: Ingenious Smith, Simulacrum)
         (
             "Simulacrum Synthesizer",
             BRAWL,
-            3.957,
+            3.479,  # the curve by size, 2026-12-24
         ),  # own set's artifacts (worked: Ingenious Smith, Simulacrum)
-        ("Urza, Lord High Artificer", LIMITED, 6.975),  # from the code
-        ("Urza, Lord High Artificer", BRAWL, 5.274),
+        (
+            "Urza, Lord High Artificer",
+            LIMITED,
+            6.008,
+        ),  # from the code  ; the curve by size, 2026-12-24
+        ("Urza, Lord High Artificer", BRAWL, 4.802),  # the curve by size, 2026-12-24
     ],
 )
 def test_a_construct_that_counts_artifacts_counts_itself(name, board, hand):

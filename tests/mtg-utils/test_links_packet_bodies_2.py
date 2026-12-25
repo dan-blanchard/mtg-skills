@@ -23,11 +23,11 @@ def _around(value: float) -> tuple[float, float]:
 @pytest.mark.parametrize(
     ("name", "hand"),
     [
-        # a 3/1 flier's 7.67 less the .79 of what a defender loses (ruling G710: no
-        # longer half of its rents): 1.25 x .79 off
-        ("Brazen Borrower", 6.68),
-        # a 3/3 with reach, the same of 10.19: 1.29 x .79 off
-        ("Gloomwidow", 9.17),
+        # a 3/1 flier's 10.78 less the .79 of what a defender loses (ruling G710: no
+        # longer half of its rents): 1.86 off
+        ("Brazen Borrower", 8.92),
+        # a 3/3 with reach, the same of 11.78: 1.93 off
+        ("Gloomwidow", 9.85),
     ],
 )
 def test_a_body_that_blocks_only_fliers(name: str, hand: float) -> None:
@@ -38,9 +38,10 @@ def test_a_body_that_blocks_only_fliers(name: str, hand: float) -> None:
 
 
 def test_a_token_that_blocks_only_fliers() -> None:
-    # the Faerie's 5.49 less .57 x .79 (ruling G710)
+    # the 1/1 flier token's rents (2.78 on own turn 6) less what its blocks
+    # were worth (.83) (ruling G710)
     got = tb.token_bodies(testkit.test_card("Into the Fae Court"), LIMITED)
-    low, high = _around(5.04)
+    low, high = _around(3.03)
     assert low < got.body < high
     assert bp.FLIERS_ROW in got.rows
 
@@ -54,8 +55,8 @@ def test_no_other_restriction_is_read_as_that_one() -> None:
 @pytest.mark.parametrize(
     ("name", "hand"),
     [
-        # .837 cast x two 1/1s x 9.0, one more small creature of theirs on turn 5 or 6
-        ("Hunted Bonebrute", -15.1),
+        # .837 cast x two 1/1 tokens x 7.6, one more of theirs on turn 5 or 6
+        ("Hunted Bonebrute", -12.8),
         # .789 cast x 28.2, one more large flier of theirs
         ("The Sentry, Golden Guardian", -22.3),
         # .763 cast x 13.5 x .95, a 3/3 of theirs: its controller creates it

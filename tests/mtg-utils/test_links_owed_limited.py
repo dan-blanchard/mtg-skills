@@ -80,8 +80,12 @@ def test_a_total_of_your_creatures_takes_mana_off():
         _figure("Ghalta, Primal Hunger", "body", "yours", points, b)
         for b in (LIMITED, BRAWL)
     ]
-    assert 9.6 < ghalta[0] < 10.1  # by hand 9.84; 9.27 with no cut
-    assert 5.7 < ghalta[1] < 6.1  # by hand 5.92; 5.11 with no cut
+    assert (
+        15.6 < ghalta[0] < 16.5
+    )  # by hand 9.84; 9.27 with no cut  ; the curve by size, 2026-12-24
+    assert (
+        9.25 < ghalta[1] < 9.90
+    )  # by hand 5.92; 5.11 with no cut  ; the curve by size, 2026-12-24
 
 
 def test_a_casualty_copy_happens_as_often_as_it_is_paid():
@@ -108,7 +112,7 @@ def test_a_return_face_down_is_a_two_two_until_it_turns():
 def test_the_plain_sisters_do_not_move():
     points = "points of win chance"
     assert _figure("Serra Angel", "body", "yours", points) == pytest.approx(
-        15.198766,
+        13.899857,  # the curve by size, 2026-12-24
         1e-3,  # from the code
     )
     assert _figure("Divination", "draw", "yours", "cards") == pytest.approx(1.449, 1e-3)

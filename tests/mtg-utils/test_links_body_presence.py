@@ -116,12 +116,12 @@ def test_a_card_with_no_presence_says_why(name, unread):
 @pytest.mark.parametrize(
     ("name", "limited"),
     [
-        ("Serra Angel", 13.981954),  # from the code
-        ("Grizzly Bears", 8.890840),  # from the code
-        ("Craw Wurm", 8.484811),  # from the code
-        ("Giant Spider", 9.324858),  # from the code
+        ("Serra Angel", 13.197284),  # from the code  ; the curve by size, 2026-12-24
+        ("Grizzly Bears", 11.744733),  # from the code  ; the curve by size, 2026-12-24
+        ("Craw Wurm", 9.156689),  # from the code  ; the curve by size, 2026-12-24
+        ("Giant Spider", 10.400785),  # from the code  ; the curve by size, 2026-12-24
         # "Flying / {R}: This creature gets +1/+0 until end of turn." 5/5, mv 6
-        ("Shivan Dragon", 11.065449),  # from the code
+        ("Shivan Dragon", 12.334498),  # from the code  ; the curve by size, 2026-12-24
     ],
 )
 def test_presence_by_hand(name, limited):
@@ -140,17 +140,17 @@ def test_presence_by_hand(name, limited):
 #: x`` limited's stay per copy ``t - c`` turns after a cast on ``c``.
 BY_HAND = [
     # mana value 2, 2/2, neither small: cast 0.871 limited, 0.753 Brawl, 0.773 Commander
-    ("Grizzly Bears", "limited", 8.890840),  # from the code
-    ("Grizzly Bears", "brawl", 7.839499),
-    ("Grizzly Bears", "commander", 7.232676),
+    ("Grizzly Bears", "limited", 11.744733),  # from the code  ; the curve by size, 2026-12-24
+    ("Grizzly Bears", "brawl", 10.328497),  # the curve by size, 2026-12-24
+    ("Grizzly Bears", "commander", 9.635747),  # the curve by size, 2026-12-24
     # mana value 4, 3/3, neither medium: cast 0.789, 0.579, 0.627
-    ("Hill Giant", "limited", 8.699098),  # from the code
-    ("Hill Giant", "brawl", 6.751806),
-    ("Hill Giant", "commander", 6.982661),
+    ("Hill Giant", "limited", 10.134943),  # from the code  ; the curve by size, 2026-12-24
+    ("Hill Giant", "brawl", 7.860499),  # the curve by size, 2026-12-24
+    ("Hill Giant", "commander", 8.109135),  # the curve by size, 2026-12-24
     # mana value 5, 4/4 flying and vigilance, flying large: cast 0.730, 0.512, 0.582
-    ("Serra Angel", "limited", 15.198845),  # from the code
-    ("Serra Angel", "brawl", 10.985080),
-    ("Serra Angel", "commander", 12.060513),
+    ("Serra Angel", "limited", 13.899857),  # from the code  ; the curve by size, 2026-12-24
+    ("Serra Angel", "brawl", 10.018231),  # the curve by size, 2026-12-24
+    ("Serra Angel", "commander", 10.979387),  # the curve by size, 2026-12-24
 ]  # fmt: skip
 _BOARDS = {"limited": LIMITED, "brawl": BRAWL, "commander": COMMANDER}
 
@@ -210,8 +210,8 @@ def test_the_parts_add_to_the_value_and_the_tail_is_stated():
     reading = presence(test_card("Serra Angel"), LIMITED)
     assert sum(reading.parts.values()) == pytest.approx(reading.value, abs=1e-12)
     assert reading.parts["stated tail"] > 0
-    # Serra Angel's kind, flying large, is thin in own turns 1-3
-    assert "thin" in reading.parts
+    # a flier's line of yours is stated on every own turn, vigilance held (the file)
+    assert reading.parts["stated"] > 10 > reading.parts["held"] > 0
     assert "association, deck and pilot held" in reading.marks
     assert "gross" in reading.marks
     assert rent("yours", "flying large", 15) == rent("yours", "flying large", 12)

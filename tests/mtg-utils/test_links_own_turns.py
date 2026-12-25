@@ -200,9 +200,9 @@ def test_an_equipment_that_brings_its_first_creature_has_no_attack_that_turn():
         # "Sacrifice another creature: ... indestructible": no mana, no {T}
         (
             "Yahenni, Undying Partisan",
-            0.8733,
-            0.6129,
-        ),  # 0.493 / 0.353 before  # from the code
+            1.2618,
+            0.8814,
+        ),  # the curve by size, 2026-12-24
         # "{1}, Sacrifice a Food: Target creature gains indestructible": asks mana
         ("Gyome, Master Chef", 0.4527, 0.3646),  # 0.786 before  # from the code
     ],

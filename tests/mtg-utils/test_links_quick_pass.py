@@ -55,10 +55,10 @@ HAND = {
     ("Q1.3", "limited"): 0.669,
     ("Q1.3", "brawl"): 0.618,
     ("Q1.3", "commander"): 0.568,
-    ("Q1.4", "limited"): 0.828879,
+    ("Q1.4", "limited"): 1.001326,  # the curve by size, 2026-12-24
     # each board's own cast timing, limited's worth per cast (decision 94)
-    ("Q1.4", "brawl"): 0.746685,
-    ("Q1.4", "commander"): 0.677037,
+    ("Q1.4", "brawl"): 0.895982,
+    ("Q1.4", "commander"): 0.816137,
     # Bedrock Tortoise, "during your turn": 2.894 / 2.509 / 2.979 were it always, x .33 /
     # .32 / .33, the part of your creatures' leavings your own turn has (at .7: 2.03)
     ("Q1.5", "limited"): 0.948,

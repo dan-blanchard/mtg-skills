@@ -20,7 +20,9 @@ def test_an_incubator_bought_by_their_payment_is_what_their_choice_leaves():
     # "If they do, you incubate 2": .3 of the casts they are asked in, not .7 x .7
     # = .49 of them (2.54 points read so: 2.54 x .3 / .49 = 1.56)
     card = test_card("Assimilate Essence")
-    assert 1.45 < mbi.made_bodies(card, LIMITED).value < 1.65
+    assert (
+        1.57 < mbi.made_bodies(card, LIMITED).value < 1.78
+    )  # the curve by size, 2026-12-24
     (link,) = card_made_body_links(card)
     assert link.in_place
     assert not link.conditional

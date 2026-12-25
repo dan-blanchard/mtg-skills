@@ -390,7 +390,10 @@ def body_presence_input() -> Mapping[str, Any]:
     label and status), the stay ``s(u | t)``, the rent ``rho`` solved from
     them (design-body-slices.md section 1), the keyword rates and rents and
     the blocked shares (held for later slices), the bands' edges and the
-    boards' flags (measured on limited, carried to Brawl and Commander)."""
+    boards' flags (measured on limited, carried to Brawl and Commander). Its
+    blocks ``curve`` and ``step`` (``impact/mend-body-sizes-2``) hold the same
+    worth point by point of size: ``body_presence.rent_of`` and ``stock_of`` are
+    the one reader of the first."""
     import json
     from importlib.resources import files
 

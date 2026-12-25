@@ -60,7 +60,7 @@ def _grants(name: str) -> list[pr.ProtectionLink]:
         (
             "Avacyn, Angel of Hope",
             LIMITED,
-            (5.6069, 0.3595, -1.6060, 0.4171, 3.6584, 0.0),
+            (6.7460, 0.4473, -2.1635, 0.4201, 3.6838, 0.0),
         ),
     ],
     ids=["asceticism-L", "asceticism-B", "asceticism-C", "avacyn-L"],
@@ -70,7 +70,7 @@ def test_a_group_grant_keeps_your_creatures_departures_once_a_turn(name, board, 
     each own turn it is out, every creature of yours (P(N>=1) E[N|N>=1], the
     entry-weighted mix) keeps its stopped departures at its kind's stock from the
     next own turn (g(u)); the group's redirect unsized (0, its mark). Avacyn (her
-    own indestructible, P1's 3.2822 / 0.2592 / -1.6060 / 0.1636, plus "Other
+    own indestructible, 4.4051 / 0.3464 / -2.1635 / 0.1636, plus "Other
     permanents you control have indestructible": the others, E[N-1|N>=1]).
     Excluded on limited: the token row left out (offer 2(b)) Asceticism 2.7001,
     Avacyn's grant 2.5006; Avacyn's grant on every creature of yours 3.3921; a
@@ -94,7 +94,9 @@ def test_a_creatures_grant_to_the_others_is_a_part_of_its_own(board, hand):
     (grant,) = _grants("Avacyn, Angel of Hope")
     assert _between(pi.link_protected(grant, card, board).value, hand)
     (own,) = [x for x in pr.card_protection_links(card) if x.protects == "self"]
-    assert _between(pi.link_protected(own, card, LIMITED).value, 3.2822)
+    assert _between(
+        pi.link_protected(own, card, LIMITED).value, 4.4051
+    )  # the curve by size, 2026-12-24
 
 
 # ── an Equipment's creature ─────────────────────────────────────────────────────
@@ -286,7 +288,10 @@ def test_the_boost_family_reads_the_boots_as_before():
 @pytest.mark.parametrize(
     ("name", "hand"),
     # with "can't be countered" (slice P4) added: 2.3107 + 0.0667, 1.8504 + 0.1377
-    [("Toski, Bearer of Secrets", 2.4078), ("Carnage Tyrant", 2.0375)],  # from the code
+    [
+        ("Toski, Bearer of Secrets", 2.5679),
+        ("Carnage Tyrant", 2.4990),
+    ],  # from the code  ; the curve by size, 2026-12-24
 )
 def test_a_bodys_own_keyword_reads_as_before(name, hand):
     got = pi.protected(test_card(name), LIMITED)

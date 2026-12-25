@@ -128,13 +128,13 @@ def test_a_creature_its_aura_turns_into_a_treasure_is_the_removals():
 @pytest.mark.parametrize(
     ("name", "board", "returns", "points"),
     [
-        ("Hundred-Battle Veteran", LIMITED, 0.268, 2.37),
-        ("Hundred-Battle Veteran", BRAWL, 0.158, 1.39),
-        ("Wickerfolk Indomitable", LIMITED, 0.268, 2.37),
+        ("Hundred-Battle Veteran", LIMITED, 0.268, 2.67),
+        ("Hundred-Battle Veteran", BRAWL, 0.158, 1.55),  # the curve by size, 2026-12-24
+        ("Wickerfolk Indomitable", LIMITED, 0.268, 2.98),
         ("Tenacious Underdog", LIMITED, 0.327, 1.486),
         # its condition ("a non-Zombie creature died this turn") holds 0.7
-        ("Undead Sprinter", LIMITED, 0.229, 1.80),
-        ("Undead Sprinter", BRAWL, 0.183, 1.475),
+        ("Undead Sprinter", LIMITED, 0.229, 2.30),  # the curve by size, 2026-12-24
+        ("Undead Sprinter", BRAWL, 0.183, 1.883),  # the curve by size, 2026-12-24
     ],
 )
 def test_a_card_cast_from_its_graveyard_arrives_again(name, board, returns, points):
@@ -199,7 +199,7 @@ def test_a_free_cast_under_a_bound_nobody_reads_saves_no_mana():
 # if it entered untapped)
 def test_a_return_that_enters_tapped_loses_part_of_its_first_turn():
     got = arriving_bodies.arrivals(test_card("Ebondeath, Dracolich"), LIMITED)
-    assert 1.71 < got.presence.value < 1.81
+    assert 2.13 < got.presence.value < 2.26  # the curve by size, 2026-12-24
 
 
 # by hand: the mana of each return at the cast's cost, times the returns: Gravecrawler's

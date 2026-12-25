@@ -32,20 +32,20 @@ def _near(value: float, hand: float) -> bool:
 @pytest.mark.parametrize(
     ("name", "board", "hand"),
     [
-        ("Dunland Crebain", "limited", 7.238776),
-        ("Dunland Crebain", "brawl", 6.099069),
-        ("Dunland Crebain", "commander", 6.150183),
-        ("Atlantis Attacks", "limited", 7.293015),
+        ("Dunland Crebain", "limited", 7.957487),  # the curve by size, 2026-12-24
+        ("Dunland Crebain", "brawl", 6.674077),  # the curve by size, 2026-12-24
+        ("Dunland Crebain", "commander", 6.650061),  # the curve by size, 2026-12-24
+        ("Atlantis Attacks", "limited", 7.002741),  # the curve by size, 2026-12-24
         ("Atlantis Attacks", "brawl", 6.507508),
         ("Converter Beast", "limited", 10.498367),
         ("Converter Beast", "brawl", 7.920465),
-        ("Easterling Vanguard", "limited", 3.551080),
-        ("Easterling Vanguard", "brawl", 2.954140),
-        ("Ichor Drinker", "limited", 2.976783),
-        ("Ichor Drinker", "brawl", 3.047954),
+        ("Easterling Vanguard", "limited", 2.548795),  # the curve by size, 2026-12-24
+        ("Easterling Vanguard", "brawl", 2.116847),  # the curve by size, 2026-12-24
+        ("Ichor Drinker", "limited", 3.183490),  # the curve by size, 2026-12-24
+        ("Ichor Drinker", "brawl", 3.296019),  # the curve by size, 2026-12-24
         # repeating: one amass each upkeep, the same Army growing
-        ("Dreadhorde Invasion", "limited", 9.673570),
-        ("Dreadhorde Invasion", "brawl", 9.576151),
+        ("Dreadhorde Invasion", "limited", 7.697562),  # the curve by size, 2026-12-24
+        ("Dreadhorde Invasion", "brawl", 7.669177),  # the curve by size, 2026-12-24
     ],
 )
 def test_a_made_body_by_hand(name, board, hand):
@@ -68,14 +68,22 @@ def test_a_made_body_by_hand(name, board, hand):
         ("Ray of Frost", "limited", 4.064108),
         ("Ray of Frost", "brawl", 3.150665),
         ("Unable to Scream", "limited", 2.949703),
-        ("Unable to Scream", "brawl", 2.436279),
-        ("Retro-Mutation", "limited", 2.956020),
+        ("Unable to Scream", "brawl", 2.351311),  # the curve by size, 2026-12-24
+        ("Retro-Mutation", "limited", 3.755550),  # the curve by size, 2026-12-24
         # it exiles too: only the casts the removal number does not take
         ("Cooped Up", "limited", 0.187077),
         ("Cooped Up", "brawl", 0.706044),
         # a 3/3 is above the average body: a kind of body it improves counts 0
-        ("Kenrith's Transformation", "limited", 0.593314),
-        ("Kenrith's Transformation", "brawl", 0.437128),
+        (
+            "Kenrith's Transformation",
+            "limited",
+            0.450001,
+        ),  # the curve by size, 2026-12-24
+        (
+            "Kenrith's Transformation",
+            "brawl",
+            0.321890,
+        ),  # the curve by size, 2026-12-24
         # no lock of its own, a keep-down and a tap of its own
         ("Charmed Sleep", "limited", 6.313844),
         ("Charmed Sleep", "brawl", 4.885205),
@@ -300,7 +308,9 @@ def test_incubating_twice_is_two_bodies():
     card, board = testkit.test_card("Glissa, Herald of Predation"), BOARDS["limited"]
     (link,) = bl.card_made_body_links(card)
     assert link.count == 2
-    assert _near(mb.made_bodies(card, board).value, 16.473)
+    assert _near(
+        mb.made_bodies(card, board).value, 17.444
+    )  # the curve by size, 2026-12-24
 
 
 def test_incubating_x_times_is_a_counted_number():

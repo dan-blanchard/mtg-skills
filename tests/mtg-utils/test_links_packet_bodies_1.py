@@ -38,37 +38,38 @@ def _tenth(value: float) -> tuple[float, float]:
         # x the counted ratio of a creature with a trigger on its own death: 1.145 at one
         # mana, 1.197 at two, 1.120 at three, 1.135 at four
         ("Pretending Poxbearers", "count", 0.554),
-        ("Pretending Poxbearers", "body", 3.89),
+        ("Pretending Poxbearers", "body", 2.86),
         ("Harried Spearguard", "count", 0.552),
         # a Rat that can't block loses what a defender does (G710)
-        ("Harried Spearguard", "body", 3.38),
-        # .4927 attacks x .608 of them saddled; 2.937 points x .608
+        ("Harried Spearguard", "body", 1.57),
+        # .4927 attacks x .608 of them saddled; 2.12 points x .608
         ("Bridled Bighorn", "count", 0.2996),
-        ("Bridled Bighorn", "body", 1.79),
+        ("Bridled Bighorn", "body", 1.29),
         # X lands on the turn it is cast for {4}{G}; the greatest power among yours
         ("Dance of the Tumbleweeds", "body", 10.02),
-        ("Tumbleweed Rising", "body", 8.46),
-        ("Kin-Tree Invocation", "body", 8.46),
+        ("Tumbleweed Rising", "body", 7.48),
+        ("Kin-Tree Invocation", "body", 7.48),
         # .400 deaths x a body of the creature cards already there and itself
-        ("Seed Guardian", "body", 4.02),
-        # .440 deaths x a small flier's 8.3
-        ("Unwilling Vessel", "body", 4.09),
-        # 1.93 end steps x .28 that a creature died x 6.2 a token, later ones worth less
-        # (wave1-mends; one end step at .7 x 7.2 before)
-        ("Death-Priest of Myrkul", "body", 3.35),
+        ("Seed Guardian", "body", 3.48),
+        # .440 deaths x a flier token of the counted size, 7.1
+        ("Unwilling Vessel", "body", 3.12),
+        # 1.93 end steps x .28 that a creature died x 4.5 a token, later ones worth less
+        # (the curve by size, 2026-12-24)
+        ("Death-Priest of Myrkul", "body", 2.42),
         # .744 attacks x half a round of a 2/2
         ("Kavaron Harrier", "body", 1.21),
         # a 0/0 with six counters is a 6/6: .738 x 15.9
         ("Applied Geometry", "body", 11.72),
         # Zabu's land a turn, summed turn by turn
         ("Ka-Zar of the Savage Land", "own", 2.06),
-        # one amass a noncreature spell: .99 x .95 uses, the first a 1/1
-        ("Bothersome Noisemaker", "made", 5.44),
+        # one amass a noncreature spell: .99 x .95 uses, the first a 1/1 token
+        ("Bothersome Noisemaker", "made", 4.02),
         # counted: .777 others gone, .78 of them dead, x .7 with power four x .95, and its
         # own death, a 2/2 Army each (worked)
         ("Warbeast of Gorgoroth", "made", 5.0),
-        # the attack's counter comes first: a 4/4, .514 x 7.05 / 4.8
-        ("Raging Ravine", "made", 0.765),
+        # the attack's counter comes first: a 4/4 at its size beside its
+        # counters by band: the curve by size, 2026-12-24
+        ("Raging Ravine", "made", 0.843),
     ],
 )
 def test_the_hand_figures(name: str, part: str, by_hand: float) -> None:

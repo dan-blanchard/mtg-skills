@@ -29,18 +29,18 @@ def _lasting(name: str, verb: str) -> float:
         ("Foot Elite", 0.4418, 0.3342),
         ("Rampaging Spiketail", 0.3528, 0.1935),
         ("Patriot, Shield Wielder", 0.4245, 0.3275),
-        ("Kin-Tree Warden", 0.9685, 0.9762),
+        ("Kin-Tree Warden", 1.0210, 1.0237),
         # counted: .852 turns of four mana spent on spells (worked)
         ("Bark-Knuckle Boxer", 0.7422, 0.6572),
-        ("Dapper Shieldmate", 1.795, 1.4742),
-        ("Spectral Snatcher", 0.1144, 0.0885),  # from the code
+        ("Dapper Shieldmate", 2.6255, 2.1220),
+        ("Spectral Snatcher", 0.1307, 0.1012),  # from the code
         # as it enters or by a chapter: the round before your turn (own turns, C)
         # one use, turned face up or entering: the larger, never both
         ("Rakish Scoundrel", 0.47, 0.237),
         # its own death is no event at a rate
-        ("Bronzehide Lion", 1.3118, 1.2082),
+        ("Bronzehide Lion", 1.5252, 1.3980),
         # a condition at the board's one value
-        ("Luke Cage, Power Man", 0.3541, 0.2913),
+        ("Luke Cage, Power Man", 0.4747, 0.3865),
         # turned face up, at its factor
         ("Mistfire Weaver", 0.1725, 0.1261),
         # a group, by the creatures it reaches
@@ -140,11 +140,11 @@ def test_creatures_kept_by_a_save_show_their_status(name, status):
     assert figure.status == status
 
 
-# invariant: the readings beside this batch's stay as they were
+# the readings beside this batch's (the curve by size, 2026-12-24)
 def test_sisters_do_not_move():
     for name, value in (
         ("Snakeskin Veil", 0.384386),
-        ("Slippery Bogle", 1.238146),
+        ("Slippery Bogle", 1.284547),
     ):  # from the code
         assert pi.protected(test_card(name), LIMITED).yours == pytest.approx(
             value, abs=1e-5

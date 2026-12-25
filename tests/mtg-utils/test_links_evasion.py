@@ -25,31 +25,31 @@ from mtg_utils._card_ir.mirror.runtime import MirrorVariant
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
-#: (card, limited, Brawl)
+#: (card, limited, Brawl), at each body's own size (the curve by size, 2026-12-24)
 HAND = (
-    (test_card("Bilbo, Luckwearer"), 11.3460, 10.002),  # from the code
-    (test_card("Phantom Warrior"), 8.3710, 7.053),  # from the code
-    (test_card("Silent Hallcreeper"), 11.3460, 10.002),  # from the code
-    (test_card("Mystic of the Hidden Way"), 9.3975, 6.857),  # from the code
-    (test_card("The Mindskinner"), 17.9081, 14.160),  # from the code
-    (test_card("Haunting Figment"), 10.4699, 9.230),  # from the code
-    (test_card("Nimble Brigand"), 7.7232, 6.508),  # from the code
-    (test_card("April O'Neil, Kunoichi Trainee"), 9.5898, 8.455),  # from the code
-    (test_card("Daxos of Meletis"), 7.0724, 5.961),  # from the code
-    (test_card("Fogwalker"), 9.5898, 8.455),  # from the code
-    (test_card("Rust-Shield Rampager"), 13.9734, 10.553),  # from the code
-    (test_card("Prehistoric Pet"), 12.22, 12.03),  # from the code
-    (test_card("Duskwatch Hunter"), 6.5555, 5.527),  # from the code
-    (test_card("Troll of Khazad-dûm"), 9.9356, 7.337),  # from the code
-    (test_card("Lifebane Zombie"), 7.4809, 6.304),  # from the code
-    (test_card("Pathrazer of Ulamog"), 9.9591, 5.422),  # from the code
-    (test_card("Sheoldred, Whispering One"), 9.4563, 5.150),  # from the code
-    (test_card("Slumbering Cerberus"), 9.2491, 8.137),  # from the code
-    (test_card("Lurking Roper"), 10.0996, 7.991),  # from the code
-    (test_card("Soldevi Golem"), 9.1820, 6.935),  # from the code
-    (test_card("Thousand Moons Infantry"), 11.7596, 9.628),  # from the code
-    (test_card("Endbringer"), 9.4035, 6.952),  # from the code
-    (test_card("Bayou Dragonfly"), 9.9158, 8.654),  # from the code
+    (test_card("Bilbo, Luckwearer"), 9.9235, 8.625),  # from the code
+    (test_card("Phantom Warrior"), 11.2296, 8.954),  # from the code
+    (test_card("Silent Hallcreeper"), 9.9235, 8.625),  # from the code
+    (test_card("Mystic of the Hidden Way"), 10.4625, 7.389),  # from the code
+    (test_card("The Mindskinner"), 24.4505, 19.127),  # from the code
+    (test_card("Haunting Figment"), 11.0924, 9.665),  # from the code
+    (test_card("Nimble Brigand"), 10.5252, 8.489),  # from the code
+    (test_card("April O'Neil, Kunoichi Trainee"), 12.1717, 10.651),  # from the code
+    (test_card("Daxos of Meletis"), 9.7864, 8.008),  # from the code
+    (test_card("Fogwalker"), 12.3981, 10.845),  # from the code
+    (test_card("Rust-Shield Rampager"), 13.7133, 10.472),  # from the code
+    (test_card("Prehistoric Pet"), 13.204, 12.871),  # from the code
+    (test_card("Duskwatch Hunter"), 8.8663, 7.358),  # from the code
+    (test_card("Troll of Khazad-dûm"), 12.8902, 9.512),  # from the code
+    (test_card("Lifebane Zombie"), 10.1565, 8.244),  # from the code
+    (test_card("Pathrazer of Ulamog"), 16.6402, 9.067),  # from the code
+    (test_card("Sheoldred, Whispering One"), 12.8175, 6.964),  # from the code
+    (test_card("Slumbering Cerberus"), 10.4539, 9.203),  # from the code
+    (test_card("Lurking Roper"), 11.4397, 9.436),  # from the code
+    (test_card("Soldevi Golem"), 8.5740, 6.668),  # from the code
+    (test_card("Thousand Moons Infantry"), 13.0402, 10.731),  # from the code
+    (test_card("Endbringer"), 9.8951, 7.323),  # from the code
+    (test_card("Bayou Dragonfly"), 9.7875, 8.520),  # from the code
 )
 
 #: cards whose own body reads an evasion, with the size a plain body of theirs has
@@ -101,7 +101,7 @@ def test_evasion_never_takes_from_a_plain_body(name):
 # invariant: it does not move; the meter's unit is what is new
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
-    [("Juggernaut", 12.7478, 9.629)],  # from the code
+    [("Juggernaut", 11.9037, 9.257)],  # from the code
 )
 def test_a_zero_answer_covers_the_unit_and_moves_nothing(name, limited, brawl):
     for board, hand in ((LIMITED, limited), (BRAWL, brawl)):
@@ -117,7 +117,10 @@ def test_a_zero_answer_covers_the_unit_and_moves_nothing(name, limited, brawl):
 
 # invariant: a plain body prints no evasion, on either tree
 def test_a_plain_bear_does_not_move():
-    for board, hand in ((LIMITED, 8.8908), (BRAWL, 7.839)):  # from the code
+    for board, hand in (
+        (LIMITED, 11.7447),
+        (BRAWL, 10.3285),
+    ):  # the curve by size, 2026-12-24
         got = bp.presence(test_card("Grizzly Bears"), board)
         assert got.value == pytest.approx(hand, abs=0.01)
 
@@ -154,17 +157,16 @@ def test_a_condition_on_a_partial_kind_is_read():
     card = test_card("Arctic Foxes")
     body = card_body(card)
     assert [(e.kind, e.conditional) for e in body.evasions] == [("strong", True)]
-    gamma = im.evasion_input()["gamma"]
+    # what flying adds to a 1/1, at the share of its blocks the evasion avoids over the
+    # share flying avoids
     x = float(im.evasion_input()["kinds"]["strong"]["x"])
-    plain = f"neither {bp.band(body.size)}"
+    blocked = im.body_presence_input()["blocked"]["rows"]
+    avoided = 1 - blocked["flying small"]["share"] / blocked["plain small"]["share"]
+    flier = dataclasses.replace(body, flying=True)
     whole = sum(
-        max(
-            (int(b["turns"].split("-")[0]), float(b["gamma"]))
-            for b in gamma.values()
-            if int(b["turns"].split("-")[0]) <= turn
-        )[1]
+        (bp.rent_of("yours", flier, turn) - bp.rent_of("yours", body, turn))
         * x
-        * bp.rent("yours", plain, turn)
+        / avoided
         * weight
         for turn, weight in bp.weights(card, LIMITED)
     )
@@ -249,9 +251,7 @@ def test_a_body_that_does_not_untap_reads_the_counted_share(name):
     assert not bp.waits_untapped(body)
     share = float(im.evasion_input()["untaps_at_a_price"]["share"])
     got = bp.presence(card, LIMITED)
-    whole = sum(
-        bp.rent("yours", bp.kind_of(body), t) * w for t, w in bp.weights(card, LIMITED)
-    )
+    whole = sum(bp.rent_of("yours", body, t) * w for t, w in bp.weights(card, LIMITED))
     assert got.sources[bp.KIND_SOURCE] == pytest.approx(share * whole)
     assert got.status == qp.QUICK
 

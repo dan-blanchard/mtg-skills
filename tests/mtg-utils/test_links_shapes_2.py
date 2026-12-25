@@ -42,7 +42,13 @@ def test_the_two_way_symbols_file_is_the_counted_one() -> None:
     [
         # a 4/4 at three mana on .63 of its casts, four on .32, five on .05:
         # .63 x 10.28 + .32 x 8.61 + .05 x 7.3 = 9.6 (at six mana 5.63)
-        ("Temur Tawnyback", "creature body", "yours", 8.6, 10.5),
+        (
+            "Temur Tawnyback",
+            "creature body",
+            "yours",
+            10.8,
+            13.2,
+        ),  # the curve by size, 2026-12-24
         # .7 of the .91 Clues its first line makes are cracked, and another card's Clue
         # .1 of its 2.12 later turns: .64 + .21 = .85 Soldiers
         ("Ulvenwald Mysteries", "tokens", "yours", 0.78, 0.96),

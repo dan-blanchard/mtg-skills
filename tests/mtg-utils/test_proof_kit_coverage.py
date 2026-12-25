@@ -669,14 +669,14 @@ def test_a_measured_keyword_is_covered_by_the_body_number():
 def test_printed_lifelink_is_the_body_number_s_and_a_granted_one_is_not():
     """The owner's "measured figure alone": Vampire Nighthawk's printed Lifelink row
     is the body number's (every lifelink band held, so its input is the body's own:
-    carried off limited); Alabaster Mage, which grants lifelink with an activated
+    stated, as a flier's line of yours is); Alabaster Mage, which grants lifelink with an activated
     ability and prints none, has no keyword row for it and its ability's row is no
     presence row (the life family keeps a granted lifelink)."""
     lifelink = _kw("Vampire Nighthawk")["Lifelink"]
     assert (lifelink.cls, lifelink.families, lifelink.input) == (
         cv.A,
         ac.PRESENCE,
-        "carried",
+        "stated",
     )
     mage = _abilities("Alabaster Mage")
     assert "Lifelink" not in {a.keyword for a in mage}

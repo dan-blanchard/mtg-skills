@@ -36,7 +36,11 @@ def _figure(name, family, part):
         # 11.31 untapped, less .87 x half of 3.2, less .68 x 3.5 for its one stun round
         ("Tonberry", 6.75, 8.25),
         # 8.30, less .594 x .825 x half of 7.1
-        ("Horned Loch-Whale // Lagoon Breach", 5.9, 7.2),
+        (
+            "Horned Loch-Whale // Lagoon Breach",
+            7.99,
+            9.75,
+        ),  # the curve by size, 2026-12-24
     ],
 )
 def test_a_body_that_enters_tapped_and_stays_so(name, low, high):

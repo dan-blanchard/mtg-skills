@@ -66,18 +66,18 @@ def test_a_spell_that_cant_be_countered_keeps_p_c_of_each_of_its_numbers():
 
 def test_a_creature_that_cant_be_countered_adds_its_kept_points():
     """Toski, Bearer of Secrets ({3}{G} 1/1): p_c(creature, 3-4) 0.01238124 times
-    its body's 5.386527 points = 0.06669186, added to the protection family's
-    points (P1's 2.310723 -> 2.377415); its card draw's 0.765331 cards (limited:
+    its body's 5.585623 points = 0.06915691, added to the protection family's
+    points (2.498712 -> 2.567869); its card draw's 0.765331 cards (limited:
     0.8056 hits of your creatures on its later turns out x 0.95; 0.8075 on
     Brawl, 0.8168 on Commander) kept apart, 0.00947575 cards. Excluded: P1 alone 2.3107, p_c / (1 - p_c)
     0.06753. Brawl and Commander read the body on their own cast timing with
     limited's worth per cast (the owner's decision 94): p_c times its body's
-    4.247331 (Brawl) = 0.05258721, 4.393633 (Commander) = 0.05439861."""
+    4.333134 (Brawl) = 0.05364955, 4.530368 (Commander) = 0.05609155."""
     hand = {
         # the same steps at the counted casts of both halves of a card: 1 to 1.1% up
-        LIMITED: (0.00958370, 0.06738862, 2.407800),
-        BRAWL: (0.00949833, 0.05258721, 1.981537),
-        COMMANDER: (0.00960685, 0.05439861, 1.956007),
+        LIMITED: (0.00958370, 0.06915691, 2.567869),
+        BRAWL: (0.00949833, 0.05364955, 2.095769),
+        COMMANDER: (0.00960685, 0.05609155, 2.078787),
     }
     for board, (cards, body, yours) in hand.items():
         parts = _parts("Toski, Bearer of Secrets", board)

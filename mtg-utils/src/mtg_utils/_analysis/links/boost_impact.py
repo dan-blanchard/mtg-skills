@@ -4522,7 +4522,7 @@ def _castings(
     creature's stay each."""
     on, body = bp.read_on(board), card_body(card)
     turns = [t for t, reach in enumerate(on.reaches) if t and reach]
-    rents = {t: sum(r for *_x, r in bp.rents_on(body, on, t)) for t in turns}
+    rents = {t: bp.rents_by_kind(body, on, t) for t in turns}
 
     def stays(since: int, value: float | None) -> dict[int, float]:
         rows = from_turn(since, on, "creature", 0, value, 1 / on.reaches[since])

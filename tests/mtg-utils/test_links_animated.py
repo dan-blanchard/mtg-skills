@@ -19,16 +19,17 @@ TOLERANCE = 0.05
 BOARDS = (im.LIMITED, im.BRAWL)
 
 
-# (card, limited, Brawl, the same creature held from the cast, limited)
+# (card, limited, Brawl: the curve by size, 2026-12-24; the same creature held from the cast,
+# limited, by its band)
 @pytest.mark.parametrize(
     ("name", "limited", "brawl", "held"),
     [
-        ("Rangers' Refueler", 10.71, 10.63, 18.39),
-        ("Rocketeer Boostbuggy", 8.69, 8.46, 14.12),
-        ("Invasion Submersible", 5.45, 5.24, 12.80),
-        ("Ride the Shoopuf", 2.80, 4.72, 18.39),
-        ("Beorn's Hospitality", 2.80, 4.72, 19.93),
-        ("Haunted Screen", 3.15, 4.38, 18.17),
+        ("Rangers' Refueler", 9.60, 9.80, 18.39),
+        ("Rocketeer Boostbuggy", 10.31, 10.21, 14.12),
+        ("Invasion Submersible", 6.30, 6.08, 12.80),
+        ("Ride the Shoopuf", 3.72, 6.39, 18.39),
+        ("Beorn's Hospitality", 3.75, 6.72, 19.93),
+        ("Haunted Screen", 4.17, 5.92, 18.17),
     ],
 )
 def test_it_becomes_a_creature_on_the_paid_curve(name, limited, brawl, held):
@@ -68,9 +69,12 @@ def test_counters_that_wake_it_ask_the_mana_to_lay_them():
     assert (how.kind, how.mana) == (an.FOR_GOOD, 3)
     got = an.presence(test_card("War Balloon"), im.LIMITED)
     # by hand: crewed 2.95 / 1.60, then a 4/3 flier on the paid curve at 3 mana
-    assert got.value == pytest.approx(8.67, abs=TOLERANCE)
+    assert got.value == pytest.approx(
+        11.48, abs=TOLERANCE
+    )  # the curve by size, 2026-12-24
     assert an.presence(test_card("War Balloon"), im.BRAWL).value == pytest.approx(
-        7.53, abs=TOLERANCE
+        9.86,
+        abs=TOLERANCE,  # the curve by size, 2026-12-24
     )
 
 
@@ -81,11 +85,14 @@ def test_a_cost_of_five_colours_has_its_own_curve():
     assert (how.unread, how.five) == ("", "five_colours:any:5:mana")
     got = an.presence(card, im.LIMITED)
     # an 8/7 of about 7 points a round on .05 to .15 of the turns it is out, less a crew
-    assert 0.6 <= got.value <= 2.2
+    # paid at its own size (the curve by size, 2026-12-24)
+    assert 2.0 <= got.value <= 3.2
     assert 0 < an.asked(card, im.LIMITED) <= 0.3
 
 
-@pytest.mark.parametrize(("board", "figure"), [(0, 12.24), (1, 12.68)])
+@pytest.mark.parametrize(
+    ("board", "figure"), [(0, 12.92), (1, 13.54)]
+)  # the curve by size, 2026-12-24
 def test_a_creature_on_others_turns_blocks_and_crews(board, figure):
     got = an.presence(test_card("Midnight Mangler"), BOARDS[board])
     assert got.value == pytest.approx(figure, abs=TOLERANCE)

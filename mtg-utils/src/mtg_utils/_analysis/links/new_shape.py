@@ -32,7 +32,6 @@ from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import quick_pass as qp
-from mtg_utils._analysis.links.arrivals_impact import stock
 from mtg_utils._analysis.links.boosts import solves
 from mtg_utils._analysis.links.cost_impact import casts_on
 from mtg_utils._analysis.links.creature_body import CreatureBody, card_body
@@ -293,19 +292,16 @@ def share_at(step: Step, card: dict, board: Board) -> Callable[[int, int], float
 def _one_more(step: Step, body: CreatureBody, card: dict, board: Board) -> float:
     """One more creature from the end of the turn on which ``step`` happens."""
     share = share_at(step, card, board)
-    plain = replace(body, keywords=frozenset(), flying=False, reach=False)
-    flies, kind = body.flying or body.reach, str(bp.kind_of(body))
-    total = 0.0
+    # what flies keeps it in its bare body: its class's stock is its own already
+    bare = replace(body, keywords=frozenset())
+    usual, total = bp.usual(body), 0.0
     for cast, profile in bp.profiles(card, board):
-        before = 0.0
+        words, before = bf.said_over(body, bare, profile, board), 0.0
         for turn, weight in profile:
             now = share(cast, turn)
             new, before = max(0.0, now - before), max(before, now)
-            bare = bf._points(  # noqa: SLF001
-                replace(body, keywords=frozenset()) if flies else plain, board, turn
-            )
-            words = bf._points(body, board, turn) / bare if bare else 1  # noqa: SLF001
-            total += weight * new * stock(kind, turn) * words
+            whole_stay = bp.stock_of("yours", usual, turn)
+            total += weight * new * whole_stay * words[turn]
     return total
 
 

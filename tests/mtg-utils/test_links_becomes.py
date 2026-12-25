@@ -52,7 +52,9 @@ def test_a_permanent_of_yours_made_a_creature_is_a_body(name, size, fly, lasts, 
 
 
 def test_an_auras_creature_stands_from_its_cast_by_hand():
-    for board, figure in zip(BOARDS, (6.27, 5.28), strict=True):
+    for board, figure in zip(
+        BOARDS, (6.65, 5.70), strict=True
+    ):  # the curve by size, 2026-12-24
         got = mb.made_bodies(test_card("Zoetic Glyph"), board)
         assert got.value == pytest.approx(figure, abs=TOLERANCE)
 
@@ -61,7 +63,7 @@ def test_a_body_for_a_turn_is_half_a_round_a_use():
     card = test_card("The Mechanist, Aerial Artisan")
     link = _animated("The Mechanist, Aerial Artisan")
     profile, _once = mb.use_profile(card, link, im.LIMITED)
-    whole = sum(q * bp.rent("yours", "flying small", turn) for turn, q in profile)
+    whole = sum(q * bp.size_worth("yours", "flying", 4, turn) for turn, q in profile)
     got = mb.made_bodies(card, im.LIMITED).value
     # half a round, the delivered share off it
     assert 0.40 * whole < got < 0.5 * whole
@@ -73,14 +75,16 @@ def test_until_your_next_turn_is_a_whole_round():
     card = test_card("Wrenn and Realmbreaker")
     link = _animated("Wrenn and Realmbreaker")
     profile, _once = mb.use_profile(card, link, im.LIMITED)
-    whole = sum(q * bp.rent("yours", "neither medium", turn) for turn, q in profile)
+    whole = sum(q * bp.size_worth("yours", "neither", 6, turn) for turn, q in profile)
     got = mb.made_bodies(card, im.LIMITED).value
     assert 0.8 * whole < got < whole
 
 
 def test_an_earthbends_land_is_as_it_was():  # invariant: a known answer said first
     card = test_card("Badgermole Cub")
-    assert mb.made_bodies(card, im.LIMITED).value == pytest.approx(9.04, abs=0.05)
+    assert mb.made_bodies(card, im.LIMITED).value == pytest.approx(
+        9.36, abs=0.05
+    )  # the curve by size, 2026-12-24
     assert not [x for x in bl.card_made_body_links(card) if getattr(x, "lasts", "")]
 
 
@@ -90,7 +94,7 @@ def test_a_crafted_back_reads_the_paid_curve_by_hand():
     assert how is not None
     assert (how.kind, how.mana) == (bf.CRAFT, 3)
     # the paid curve times an artifact on the battlefield, by turn (7.31, 7.54 without)
-    for board, figure in zip(BOARDS, (3.82, 4.14), strict=True):
+    for board, figure in zip(BOARDS, (3.86, 4.20), strict=True):
         got = an.presence(card, board)
         assert got.value == pytest.approx(figure, abs=TOLERANCE)
         assert got.status == "quick pass"
@@ -100,7 +104,7 @@ def test_a_crafted_back_reads_the_paid_curve_by_hand():
 def test_a_vehicle_on_the_back_is_worth_what_it_is_crewed():
     card = test_card("Waterlogged Hulk // Watertight Gondola")
     # on limited times an Island beside a blue card; Brawl's Islands are not counted
-    for board, figure in zip(BOARDS, (4.80, 0), strict=True):
+    for board, figure in zip(BOARDS, (4.03, 0), strict=True):
         got = an.presence(card, board)
         assert got.value == pytest.approx(figure, abs=TOLERANCE)
     assert bf.NO_MATERIAL in an.presence(card, im.BRAWL).marks
@@ -111,7 +115,7 @@ def test_a_vehicle_on_the_back_is_worth_what_it_is_crewed():
 def test_another_size_on_your_turn_in_the_same_band_is_the_printed_body():
     card = test_card("Circle of the Moon Druid")
     assert card_body(card).own_turn == (4, 2)
-    for board, figure in zip(BOARDS, (10.28, 8.52), strict=True):
+    for board, figure in zip(BOARDS, (12.28, 10.13), strict=True):
         got = an.presence(card, board)
         assert got.value == pytest.approx(figure, abs=TOLERANCE)
         assert got.sources is not None
@@ -128,7 +132,7 @@ def test_a_bigger_size_on_your_turn_brings_its_attacks_alone():
             for b in (body, grown)
         )
         blocks = [
-            bp.keyword_rent("yours", "defender", f"neither {band}", turn)
+            bp.keyword_rent_of("yours", "defender", f"neither {band}", turn)
             for band in ("medium", "large")
         ]
         assert more - plain == pytest.approx(blocks[0] - blocks[1])
@@ -170,7 +174,7 @@ def test_a_crafted_back_with_no_counted_material_is_open():
 
 def test_a_landfall_animation_counts_the_lands_past_the_sixth():
     card = test_card("Tatyova, Steward of Tides")
-    for board, figure in zip(BOARDS, (4.69, 3.32), strict=True):
+    for board, figure in zip(BOARDS, (5.22, 3.69), strict=True):
         assert mb.made_bodies(card, board).value == pytest.approx(figure, abs=TOLERANCE)
 
 

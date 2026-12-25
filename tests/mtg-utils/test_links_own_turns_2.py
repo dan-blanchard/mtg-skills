@@ -175,8 +175,8 @@ def _save_of(name: str):
         ("Song of Freyalise", [1.050], [0.706]),  # a chapter, until end of turn
         (
             "Immard, the Stormcleaver",
-            [0.7007],
-            [0.570],
+            [0.6490],
+            [0.5303],
         ),  # on itself: its attacks alone  # from the code
     ],
 )
@@ -215,7 +215,7 @@ def test_an_events_save_on_another_creature_reads_the_round_before(name, limited
 @pytest.mark.parametrize(
     # counted: .681 noncreature casts (worked), .60 turns with one or more
     ("name", "limited"),
-    [("The Vision", 0.9464), ("Bark-Knuckle Boxer", 0.7443)],  # from the code
+    [("The Vision", 1.1130), ("Bark-Knuckle Boxer", 0.7485)],  # from the code
 )
 def test_an_events_save_on_its_own_body_covers_its_first_round(name, limited):
     assert _saves(name, LIMITED) == pytest.approx([limited], abs=0.001)

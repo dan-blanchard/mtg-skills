@@ -217,6 +217,8 @@ Shared machinery (each the ONE place):
   (cast outright or opened later, one arrival `DoorOpens`, one stay `DoorStays`); tests `tests/mtg-utils/test_links_room_doors.py`.
 - Another copy of the card in the library (rows R2N.G4, R2D.G4): `reads.asks_own_name`, `EnterLink.own_name`, `DrawLink.own_name`,
   `card_kinds.own_copies`, `no_second_copy` (`data/kinds_in_decks.json` `named`); tests `tests/mtg-utils/test_links_own_copies.py`.
+- A body by its size (2026-12-24): `body_presence.rent_of`, `stock_of`, `size_worth`, `figures_of` (`_by_size`, `_listed`; the inputs
+  file's `curve`), `keyword_rent_of`; by kind still, beside a boost, `rents_by_kind`; tests `tests/mtg-utils/test_links_body_curve.py`.
 - Hard to block, slow to untap (batch B5b): facts `reads.own_evasions`, `own_untap_units`, `untaps_each_step`; readings
   `body_presence.evasion_share`, `_premium`, `_held_back` (rows B5b.1 to B5b.3); inputs `impact.evasion_input`
   (`data/evasion.json`); tests `tests/mtg-utils/test_links_evasion.py`.

@@ -189,8 +189,9 @@ def _counters(node: object, kind: str) -> int | None:
 
 
 def _more_is_no_more(node: object, body: CreatureBody) -> bool:
-    """Whether a counted number of +1/+1 counters laid on the card raises nothing: the
-    body is in the top band before them."""
+    """Whether a counted number of +1/+1 counters laid on the card is left out of its
+    body, which is then read without them: a body in the top band before them (LOW since
+    a body is worth its size: the counters are a boost's, and no number reads them)."""
     size = bp.band((body.power or 0) + (body.toughness or 0))
     top = bp.body_presence_input()["meta"]["bands"][size]["hi"] is None
     return (
@@ -275,7 +276,8 @@ def _is_no_creature_yet(unit: AbilityUnit) -> bool:
 
 def _pumps_in_its_band(body: CreatureBody, mods: Sequence[object]) -> bool:
     """Whether every trigger the waking hands the card only makes it bigger until end of
-    turn, inside the band its rent is read at (a band's rent is one: G12)."""
+    turn, inside its band of size: the body is read without it (G12; LOW since a body is
+    worth its size: the raise is a boost's, and no number reads it)."""
     for mod in mods:
         if tag_of(mod) != "GrantTrigger":
             continue

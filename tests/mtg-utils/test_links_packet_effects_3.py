@@ -43,7 +43,13 @@ def _line(name: str, unit: int, keyword: str = "") -> ac.Ability:
         # its creature dies on .206 of such casts, counted (mends-a), not .7
         ("Turn Inside Out", "mill", "yours", 0.145, 0.18),
         # that, times a small body's 3.2 rounds at about 2.9 points
-        ("Turn Inside Out", "made body", "yours", 1.25, 1.5),
+        (
+            "Turn Inside Out",
+            "made body",
+            "yours",
+            1.69,
+            2.03,
+        ),  # the curve by size, 2026-12-24
         ("Felonious Rage", "body", "yours", 0.145, 0.18),
         # 3 x .782 x .7, delivered .95
         ("Searing Blood", "life", "theirs", 1.40, 1.72),
@@ -145,7 +151,7 @@ def test_the_lands_back_arrives_when_you_have_five_creatures():
     # turned .056 of the lands of turn 3 by turn 7, .09 by turn 8: at most a tenth of a
     # flier that size, and a few rounds of it
     got = an.presence(test_card("Westvale Abbey"), LIMITED)
-    assert 0.8 <= got.value <= 1.3
+    assert 1.05 <= got.value <= 1.70  # the curve by size, 2026-12-24
     assert got.status == "quick pass"
 
 

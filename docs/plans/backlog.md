@@ -6,6 +6,25 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **Bodies by size: what the slice `body-curve` left** (2026-12-24; ADR-0070's amendment "a body is worth its size, point by
+  point"; notes and every reader in `~/mtg/tuner-work/cause-graph/impact/body-curve/notes.md`). FIRST, the boosts: a counter, a pump
+  and an anthem still count by a band's step beside a body on the curve (the file's block `step` is theirs), and with them the two
+  readers held by kind for their sake: bestow's castings and a 0/0 token that lives by its counters
+  (`body_presence.rents_by_kind`), an Army's later amasses, a made body's own counters.
+  (a) What mixes kinds has no size to read: `boost_inputs.json`'s board mix counts every size of 8 and more as one and gives reach no
+  size, and the graveyard's and the haste tables count by kind. With their sizes counted, the average creature saved, tapped,
+  returned or locked could read the curve; until then a lock on a creature it leaves at a printed size takes a kind's stock less a
+  curve's (a 3/3 left: .45 points, HIGH or LOW by the kind's own spread). (b) "Another size on your own turn" (Circle of the Moon
+  Druid, Snowmelt Stag) still compares two kinds: 0 inside a band. (c) A body that is left out of its counted or granted growth because
+  the band would not change is LOW now: Spire Mechcycle's counters, Great Hall of the Biblioplex's pump. (d) A flier
+  of yours past size 6 and "can't be blocked" on a big body lean on flying's line, which errs LOW there if the other route is right.
+  (e) The crew's price is the whole rent of a plain creature of that power, tapped every own turn: now that it stands at its own size,
+  Esika's Chariot (a 4/4, crew 4), Squadron Carrier, Uthros Research Craft, Candela and Lumen-Class Frigate read 0 for their bodies. What a
+  creature gives up that would have stayed home, or came that turn, is less; nobody has counted it.
+  (f) `slice-kit repin` pins an xfail row's failing assertion as if it had moved (27 rows here, most to 0): leave those out. The rows of
+  `waits_for_a_rule.tsv` whose hand figure is a body's still stand on the bands (Monstrous War-Leech's alone was moved): whoever builds
+  their rule reads the curve for them.
+
 - **Searches, looks and returns: what `read-tenth-A` left** (2026-12-22; ADR-0070's amendment "searches, looks and returns that need their card").
   Saheeli Rai's three and Samut's two are rightly read (the cards print them); row Q4.1's sure find reads them HIGH: a limited
   library holds about 1.4 of Saheeli's three. Typecycling for a kind that is no land (Hobbit Hole's Halflingcycling; Homing
@@ -931,11 +950,9 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   stun counters as it enters (counters), additional costs to cast (costs), defender's
   and every "can't block" body's blocking loss, gifts to opponents, doesn't untap,
   must attack, can't attack or block alone; the arrival's mana value 7 cap and late
-  mana value 0 (shared `Board` inputs); one band for a 0/1, a 1/1 and a 2/2; the
-  negative early rents before the enters family, tokens' bodies or opposing bodies
-  read them; Dryad Arbor read as a cast creature. Odd offers in the amendment's fix
-  round 1 (a payoff's own sacrifice, an option's "if you don't", a Saga creature's
-  last chapter, which own triggers count).
+  mana value 0 (shared `Board` inputs); Dryad Arbor read as a cast creature. Odd
+  offers in the amendment's fix round 1 (a payoff's own sacrifice, an option's "if you
+  don't", a Saga creature's last chapter, which own triggers count).
 
 - **Tapped states: what slice TS1 left (ADR-0073's amendment "its own tapped entry";
   `~/mtg/tuner-work/cause-graph/drafts/plan-tap-states.md`).** The mana number's wait is

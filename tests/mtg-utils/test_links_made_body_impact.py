@@ -21,20 +21,21 @@ from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.impact import BOARDS, bodies
 from mtg_utils._proof_kit import coverage as cv
 
-#: (card, board) -> hand.py's value (points of win chance per seen copy)
+#: (card, board) -> the value by hand (points of win chance per seen copy), each body
+#: at its own size: the curve by size, 2026-12-24
 HAND = {
-    ("Badgermole Cub", "limited"): 9.043507,
-    ("Badgermole Cub", "brawl"): 8.188321,
-    ("Badgermole Cub", "commander"): 7.869898,
-    ("Toph, the Blind Bandit", "limited"): 7.238776,
-    ("Toph, the Blind Bandit", "brawl"): 6.099069,
-    ("Toph, the Blind Bandit", "commander"): 6.150183,
-    ("Bumi, Unleashed", "limited"): 11.162440,
-    ("Bumi, Unleashed", "brawl"): 8.159633,
-    ("Bumi, Unleashed", "commander"): 8.996236,
-    ("Manifest Dread", "limited"): 6.600199,
-    ("Manifest Dread", "brawl"): 5.431256,
-    ("Manifest Dread", "commander"): 5.703814,
+    ("Badgermole Cub", "limited"): 9.356016,
+    ("Badgermole Cub", "brawl"): 8.406851,
+    ("Badgermole Cub", "commander"): 8.139610,
+    ("Toph, the Blind Bandit", "limited"): 9.997977,
+    ("Toph, the Blind Bandit", "brawl"): 8.244816,
+    ("Toph, the Blind Bandit", "commander"): 8.327326,
+    ("Bumi, Unleashed", "limited"): 11.154719,
+    ("Bumi, Unleashed", "brawl"): 8.050591,
+    ("Bumi, Unleashed", "commander"): 8.828424,
+    ("Manifest Dread", "limited"): 9.022475,
+    ("Manifest Dread", "brawl"): 7.347692,
+    ("Manifest Dread", "commander"): 7.788874,
 }
 
 

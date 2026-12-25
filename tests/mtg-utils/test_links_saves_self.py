@@ -16,8 +16,8 @@ from mtg_utils.testkit import test_card
     ("name", "limited", "brawl"),
     [
         # all combat damage to itself: the combat cause alone
-        ("Fog Bank", 1.6697, 1.498),  # from the code
-        ("Diamond Weapon", 1.2915, 0.704),  # from the code
+        ("Fog Bank", 1.4820, 1.3275),  # the curve by size, 2026-12-24
+        ("Diamond Weapon", 2.1751, 1.1756),  # the curve by size, 2026-12-24
         # all noncombat damage to your other creatures
         ("Crystal Barricade", 1.0149, 0.949),  # from the code
         # the first destruction of the enchanted creature, once

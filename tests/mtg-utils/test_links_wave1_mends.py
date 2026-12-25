@@ -109,9 +109,9 @@ def test_the_class_curve_is_the_scripts_byte_for_byte():
         ("Shire Shirriff", "removal", "theirs", 0.165, 0.202),
         # hexproof for .27 of the round it came, 1.12 for half of it
         ("Zurgo and Ojutai", "protection", "yours", 0.53, 0.66),
-        ("Crew Captain", "protection", "yours", 0.4, 0.5),
+        ("Crew Captain", "protection", "yours", 0.45, 0.56),
         # with flash it comes on their turn: half a round
-        ("Drownyard Behemoth", "protection", "yours", 0.41, 0.51),
+        ("Drownyard Behemoth", "protection", "yours", 0.52, 0.64),
         # .84 cast x .54 that a spell is there, 2.0 attacks x .7 x .28 later
         ("Slickshot Lockpicker", "effect events", "GenericEffect", 0.41, 0.5),
         # one life past what it kills x .77 cast x .08 with trample

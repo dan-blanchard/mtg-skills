@@ -37,7 +37,9 @@ def test_a_counted_number_is_its_mean_on_the_turn(name, limited, brawl):
     card = test_card(name)
     assert limited[0] < bodies(card, LIMITED) < limited[1]
     assert brawl[0] < bodies(card, BRAWL) < brawl[1]
-    assert token_bodies(card, LIMITED).body > 4 * bodies(card, LIMITED)
+    # a 1/1, or a 0/1, a token of its own size: 4.5 and 3.5 points a body (6.3 and 5.8
+    # by the band)
+    assert 3.3 < token_bodies(card, LIMITED).body / bodies(card, LIMITED) < 4.7
 
 
 def test_two_for_each_x_and_a_token_for_each_opponent():
@@ -70,7 +72,7 @@ def test_an_uncounted_condition_reads_one_firing_in_the_count_too():
     assert not got.left
     assert bodies(card, LIMITED) == pytest.approx(0.564, abs=0.002)
     angel = token_bodies(test_card("Resplendent Angel"), LIMITED)
-    assert 12.8 < angel.body < 13.8
+    assert 10.2 < angel.body < 11.0  # the curve by size, 2026-12-24
 
 
 def test_one_use_is_never_more_than_the_repeating_reading():
@@ -105,9 +107,15 @@ def test_a_condition_no_file_counts_is_one_firing(name, limited, brawl):
         # the counted share of your turns with a second draw on each turn it is out,
         # the one it comes on left out: .296 by hand; a second spell .411, and .015 on
         # the opponent's turn after that one
-        ("Emrakul's Messenger", "second_draw", 0.2958, 1.969),
-        ("Jolrael, Mwonvuli Recluse", "second_draw", 0.2958, 1.969),
-        ("Clarion Spirit", "second_spell", 0.4262, 3.528),
+        # a 0/1, a 2/2 and a 1/1 flier, each at its size
+        ("Emrakul's Messenger", "second_draw", 0.2958, 1.261),
+        ("Jolrael, Mwonvuli Recluse", "second_draw", 0.2958, 2.170),
+        (
+            "Clarion Spirit",
+            "second_spell",
+            0.4262,
+            2.698,
+        ),  # the curve by size, 2026-12-24
     ],
 )
 def test_the_second_of_an_event_in_a_turn_is_read_at_its_counted_rate(
@@ -152,7 +160,9 @@ def test_an_instead_reads_the_same_in_the_count_and_in_the_points():
     card = test_card("Skeletal Swarming")
     # repinned (wave1-mends): the second Skeleton at .30 of end steps, not .7: 1.774
     # end steps x 1.3 x 4.47 points a Skeleton (the one plain Skeleton 7.93)
-    assert token_bodies(card, LIMITED).body == pytest.approx(10.29, rel=0.01)
+    assert token_bodies(card, LIMITED).body == pytest.approx(
+        7.30, rel=0.01
+    )  # the curve by size, 2026-12-24
 
 
 def test_a_number_nothing_counts_reads_one():
@@ -160,7 +170,7 @@ def test_a_number_nothing_counts_reads_one():
     card = test_card("Chasm Skulker")
     got = token_bodies(card, LIMITED)
     # made as it dies, .440 x 1.12 of copies (a three-drop with a death trigger) x 6.6
-    assert 2.9 < got.body < 3.6
+    assert 2.07 < got.body < 2.57  # the curve by size, 2026-12-24
     assert "TK.5" in got.rows
     assert not got.left
     assert 0.46 < bodies(card, LIMITED) < 0.52
@@ -171,9 +181,9 @@ def test_a_number_nothing_counts_reads_one():
     [
         # X read as three and two green mana: a five-drop's .350 leaving x 1.221, three
         # Snakes, the later ones worth less: 1.28 x 5.8
-        ("Hooded Hydra", 1.31, 7.4),  # from the code
+        ("Hooded Hydra", 1.31, 5.4),  # from the code  ; the curve by size, 2026-12-24
         # three mana over two X: one and a half, .440 x 1.12 leaving, x 8.3 a flier
-        ("Hangarback Walker", 0.739, 6.1),
+        ("Hangarback Walker", 0.739, 4.7),  # the curve by size, 2026-12-24
     ],
 )
 def test_the_counters_a_card_enters_with_are_the_x_it_is_cast_for(name, count, body):
@@ -216,7 +226,9 @@ def test_an_arm_of_a_choice_keeps_its_own_reading():
     card = test_card("Scouring Swarm")
     assert bodies(card, LIMITED) == pytest.approx(1.14, abs=0.01)
     assert bodies(card, COMMANDER) == pytest.approx(1.0345, abs=0.005)
-    assert 7.6 < token_bodies(card, LIMITED).body < 8.4
+    assert (
+        5.84 < token_bodies(card, LIMITED).body < 6.46
+    )  # the curve by size, 2026-12-24
 
 
 @pytest.mark.parametrize(

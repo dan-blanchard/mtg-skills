@@ -66,7 +66,13 @@ def figure(name: str, family: str, part: str) -> float:
         ("Gisa, the Hellraiser", "boosts", "yours", 1.8, 2.7),
         # back tapped AND ATTACKING: the attack for the block, two halves of a round; a
         # 2/2's average turns from its return on, .3 of them (tapped alone: 1.2)
-        ("Phoenix Chick", "arrivals", "yours, the arrivals' presence", 1.38, 1.7),
+        (
+            "Phoenix Chick",
+            "arrivals",
+            "yours, the arrivals' presence",
+            1.82,
+            2.24,
+        ),  # the curve by size, 2026-12-24
         # A LOSS THE EFFECT FORCES: .64 casts of the {R} half x .8 one there to be bitten;
         # the creature half gives none up, and the two halves add
         (

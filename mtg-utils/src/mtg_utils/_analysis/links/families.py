@@ -3017,7 +3017,7 @@ def _body_keywords(
     tell them apart: the body slice 2 amendment's stop)."""
     # the measured columns the number leaves unread (haste: the owner's decision 1),
     # each named in the inputs file as the printed keyword it measures
-    columns = set(bp.body_presence_input()["keywords"]["yours"])
+    columns = set(bp.body_presence_input()["curve"]["keywords"]["yours"])
     unread = columns - set(bp.KEYWORD_COLUMNS.values())
     printed = [
         k for k in sorted(body.keywords) if k in bp.KEYWORD_COLUMNS or k in unread
@@ -3064,7 +3064,7 @@ def _body_keywords(
         column = bp.KEYWORD_COLUMNS.get(keyword)
         if column not in read:
             continue
-        stated = any(bp.keyword_status("yours", column, t) == _STATED for t in turns)
+        stated = any(bp.keyword_status_of("yours", column, t) == _STATED for t in turns)
         inputs[keyword] = _STATED if stated and got.status != QUICK else got.status
     for keyword in body.keywords:
         # its own evasion (menace has a rent of its own); a landwalk reads

@@ -637,11 +637,17 @@ def asks_price(link: BodyLink) -> bool:
     return bool(link.price) and link.repeatable and not link.branch
 
 
+def lives_by_more(link: TokenBodyLink) -> bool:
+    """A 0/0 its maker puts counters on, or raises by a static of its own, lives (CR
+    704.5f)."""
+    return bool(link.countered or link.raised) and link.body.toughness == 0
+
+
 def alive(link: TokenBodyLink) -> CreatureBody:
-    """The token's body; a 0/0 its maker puts counters on, or raises by a static of
-    its own, lives (CR 704.5f): the counters and the raise are the boost number's, the
-    body the lowest band's."""
-    if (link.countered or link.raised) and link.body.toughness == 0:
+    """The token's body, a 0/0 that lives by its counters or a raise the lowest band's:
+    the counters and the raise are the boost number's, by a band's step, so the body
+    under them is read by its kind too (``token_body_impact._body_price``)."""
+    if lives_by_more(link):
         return replace(link.body, unread="", toughness=1)
     return link.body
 

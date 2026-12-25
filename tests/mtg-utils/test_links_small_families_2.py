@@ -23,10 +23,10 @@ def _near(got: float, hand: float) -> bool:
     ("name", "limited", "brawl"),
     [
         # hexproof from each colour: every answer, as plain hexproof
-        ("Breaker of Creation", 1.564, 0.863),
+        ("Breaker of Creation", 1.857, 1.012),
         # one colour, one answer in five; two colours, two in five
-        ("Master of Waves", 0.434, 0.357),
-        ("Ureni, the Song Unending", 1.556, 0.855),
+        ("Master of Waves", 0.535, 0.432),
+        ("Ureni, the Song Unending", 2.385, 1.295),
     ],
 )
 def test_a_colour_is_its_share_of_the_answers(name, limited, brawl):
@@ -52,7 +52,7 @@ def test_the_other_qualities_and_plain_hexproof_stand():
     ruler = pi.protected(testkit.test_card("Éowyn, Fearless Knight"), BOARDS["limited"])
     assert (ruler.yours, ruler.words) == (0.0, (pi.QUALITY,))
     tyrant = pi.protected(testkit.test_card("Carnage Tyrant"), BOARDS["limited"])
-    assert _near(tyrant.yours, 2.038)  # from the code
+    assert _near(tyrant.yours, 2.499)  # from the code  ; the curve by size, 2026-12-24
     assert tyrant.status == "measured"
 
 

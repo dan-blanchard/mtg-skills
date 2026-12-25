@@ -92,7 +92,7 @@ def test_the_back_reads_on_its_own_turns_and_the_front_body_goes():
     assert back.status == families.QUICK
     # a 1/2 for two: 8.85 points were it never turned, about 2.5 fewer
     body = back_face.presence(testkit.test_card(ajani), LIMITED)
-    assert 5.7 <= body.value <= 7.0
+    assert 6.58 <= body.value <= 8.08  # the curve by size, 2026-12-24
 
 
 @pytest.mark.parametrize(

@@ -205,12 +205,14 @@ def test_a_glutton_bargained_is_one_cast_for_less() -> None:
         for f in fm.figures_of(body, test_card("Hamlet Glutton"), LIMITED, None)
         if f.value
     ]
-    assert 11.57 < got < 11.70  # from the code
+    assert 14.03 < got < 14.19  # from the code  ; the curve by size, 2026-12-24
     assert (
         0.586 < _figures("Hamlet Glutton", "leave")["yours: paid"] < 0.617
     )  # from the code
     never = _way("Hamlet Glutton", NEVER)
-    assert 9.29 < _part(never, "points of win chance") < 9.39  # from the code
+    assert (
+        11.06 < _part(never, "points of win chance") < 11.17
+    )  # from the code  ; the curve by size, 2026-12-24
 
 
 def test_a_choice_of_costs_reads_the_arm_of_mana() -> None:

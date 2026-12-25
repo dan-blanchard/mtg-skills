@@ -34,7 +34,7 @@ _RATED = range(1, 13)
 def test_the_data_file_is_the_scripts_byte_for_byte():
     raw = files("mtg_utils").joinpath("data/body_presence.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "b4afb0f5d1325a6c14545cfe0766347793692d509b6f79c1228eb2e5a005b8ea"
+        "5c4804acf3718e8a593eaa95fc3cb02627705d3fb9e78c4c4ddd5ca452984a4c"
     )
 
 

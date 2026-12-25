@@ -41,18 +41,39 @@ def _figure(card: dict, board: im.Board, family: str, part: str) -> float:
         ("Treasure Cruise", im.LIMITED, "card draw", "yours", 1.74, 1.85),
         ("Treasure Cruise", im.BRAWL, "card draw", "yours", 1.32, 1.42),
         # affinity for artifacts, an average deck's few (5.387, 4.247)
-        ("Frogmite", im.LIMITED, "creature body", "yours", 5.55, 5.68),
-        ("Frogmite", im.BRAWL, "creature body", "yours", 4.36, 4.50),
+        (
+            "Frogmite",
+            im.LIMITED,
+            "creature body",
+            "yours",
+            7.96,
+            8.15,
+        ),  # the curve by size, 2026-12-24
+        (
+            "Frogmite",
+            im.BRAWL,
+            "creature body",
+            "yours",
+            6.16,
+            6.36,
+        ),  # the curve by size, 2026-12-24
         # a cut by the instants and sorceries in your graveyard (8.437, 4.631)
         (
             "Tolarian Terror",
             im.LIMITED,
             "creature body",
             "yours",
-            9.35,
-            9.69,
+            10.24,  # the curve by size, 2026-12-24
+            10.61,  # the curve by size, 2026-12-24
         ),  # from the code
-        ("Tolarian Terror", im.BRAWL, "creature body", "yours", 5.75, 6.03),
+        (
+            "Tolarian Terror",
+            im.BRAWL,
+            "creature body",
+            "yours",
+            6.42,
+            6.73,
+        ),  # the curve by size, 2026-12-24
     ],
 )
 def test_a_card_cast_for_less_is_read_on_its_earlier_casts(

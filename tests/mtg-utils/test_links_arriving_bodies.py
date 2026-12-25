@@ -68,16 +68,17 @@ EXAMPLES = {
 }
 #: (card, board) -> (returns or puts, points, the returns' mana, cards from hand)
 HAND = {
-    ("tunnel", "limited"): (0.321, 1.49, -0.62, 0),
-    ("tunnel", "brawl"): (0.253, 1.24, -0.50, 0),
-    ("haunt", "limited"): (0.342, 1.79, -0.43, 0),
-    ("haunt", "brawl"): (0.325, 1.91, -0.45, 0),
-    ("skeleton", "limited"): (0.328, 1.67, -0.27, 0),
-    ("skeleton", "brawl"): (0.261, 1.38, -0.22, 0),
-    ("hellcat", "limited"): (0.454, 5.15, 0, 0),
-    ("hellcat", "brawl"): (0.368, 4.30, 0, 0),
-    ("vessel", "limited"): (0.432, 4.43, 0, 0),
-    ("vessel", "brawl"): (0.294, 3.05, 0, 0),
+    # the points of the printed bodies: the curve by size, 2026-12-24
+    ("tunnel", "limited"): (0.321, 2.17, -0.62, 0),
+    ("tunnel", "brawl"): (0.253, 1.79, -0.50, 0),
+    ("haunt", "limited"): (0.342, 1.89, -0.43, 0),
+    ("haunt", "brawl"): (0.325, 1.98, -0.45, 0),
+    ("skeleton", "limited"): (0.328, 1.77, -0.27, 0),
+    ("skeleton", "brawl"): (0.261, 1.45, -0.22, 0),
+    ("hellcat", "limited"): (0.454, 5.99, 0, 0),
+    ("hellcat", "brawl"): (0.368, 4.98, 0, 0),
+    ("vessel", "limited"): (0.432, 5.59, 0, 0),
+    ("vessel", "brawl"): (0.294, 3.83, 0, 0),
     ("fake", "limited"): (0.558, 4.83, 0, 0),
     ("fake", "brawl"): (0.437, 3.82, 0, 0),
     ("stamina", "limited"): (0.557, 4.88, 0, 0),
@@ -111,12 +112,14 @@ def test_a_returned_or_put_creature_reads_its_body(card, board):
     assert got[HAND_CARDS] == pytest.approx(cards, abs=0.003)
 
 
-def test_a_cheaper_return_of_the_same_body_is_worth_more():
-    """Reassembling Skeleton and Tunnel Rats: the same stay and rent kind, 2 mana
-    against 5."""
+def test_a_cheaper_return_happens_more_and_a_bigger_body_is_worth_more():
+    """Reassembling Skeleton (a 1/1, 2 mana) and Tunnel Rats (a 2/2, 5 mana), the same
+    stay: a return of the first is likelier, one of the second worth the more by its
+    size (5.41 points against 6.77 a return, own turn by own turn)."""
     cheap, dear = _read("skeleton"), _read("tunnel")
-    assert cheap[POINTS] > dear[POINTS] > 0
+    assert cheap[YOURS] > dear[YOURS] > 0
     assert -cheap[MANA] < -dear[MANA]
+    assert dear[POINTS] / dear[YOURS] > 1.2 * cheap[POINTS] / cheap[YOURS] > 0
 
 
 @pytest.mark.parametrize(
@@ -367,7 +370,10 @@ def test_persistent_marshstalkers_priced_return_in_events():
 # return as a 4/3
 @pytest.mark.parametrize(
     ("name", "points"),
-    [("Evil Reawakened", 8.13), ("Infernal Vessel", 4.45)],  # from the code
+    [
+        ("Evil Reawakened", 8.13),
+        ("Infernal Vessel", 5.586),
+    ],  # from the code  ; the curve by size, 2026-12-24
 )
 def test_the_grown_body_is_pinned(name, points):
     card = testkit.test_card(name)

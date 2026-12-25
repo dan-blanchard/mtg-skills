@@ -30,9 +30,10 @@ def _figures(name: str, family: str, board=LIMITED) -> dict[str, float]:
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
     [
-        # a 2/1 back as a 4/3, a 2/2 as a 3/3: the size's own step
-        ("Infernal Vessel", 4.43, 3.05),
-        ("Hellcat, Undying Vigilante", 5.15, 4.30),
+        # a 2/1 back as a 4/3, a 2/2 as a 3/3, each at its size (the curve by size,
+        # 2026-12-24)
+        ("Infernal Vessel", 5.59, 3.83),
+        ("Hellcat, Undying Vigilante", 5.99, 4.98),
         # your average creature with one counter more
         ("Feign Death", 6.06, 5.07),
         (
@@ -58,11 +59,11 @@ def test_how_many_counters_is_a_fact_of_the_link():
     assert arb.arrives_with(slasher) == (0, 2)
 
 
-# invariant: no counter comes with it, so nothing moves
+# the average creature, and a 1/1 back as a 2/2: a band's figure until the curve read it
 @pytest.mark.parametrize(
-    ("name", "points"), [("Reanimate", 7.38), ("Young Wolf", 3.57)]
+    ("name", "points"), [("Reanimate", 7.38), ("Young Wolf", 5.04)]
 )
-def test_a_return_that_gains_no_size_stays(name, points):
+def test_a_return_at_the_average_and_at_its_own_size(name, points):
     assert _figures(name, "enters")[BODIES] == pytest.approx(points, abs=0.02)
 
 

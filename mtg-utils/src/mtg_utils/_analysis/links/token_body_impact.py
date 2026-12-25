@@ -2,8 +2,9 @@
 (ADR-0070's amendment "a made token has a size, and what it can do"; the coordinator's
 G576): the tokens the count counts (``impact.bodies``, unmoved), each at its body.
 
-THE BODY (row ``TK.1``): a token made on own turn ``t`` is worth the rents of a creature
-card's body of its size, keywords and evasion (``body_presence.rents_on``) over the
+THE BODY (row ``TK.1``): a token made on own turn ``t`` is worth the rents of a token's
+body of its size, keywords and evasion (``body_presence.rents_on`` with ``token``: the
+curve solved on its class's mean stay, and the token's own step) over the
 turns it is out (``impact.from_turn``, a made token's own stay), each use at the turn
 and the chance the count gives it (``impact.body_worth`` with a price). A copy of a
 permanent chosen on the battlefield (row ``TK.2``) is an average creature of yours that
@@ -106,7 +107,8 @@ class TokenBodies:
 
 @functools.cache
 def _average_rent(turn: int) -> float:
-    """The rent on own turn ``turn`` of an average creature of yours out."""
+    """The rent on own turn ``turn`` of an average creature of yours out, by kind (the
+    mix holds no size for a creature with reach, and one share for 8 and more)."""
     inputs = bi.boost_inputs()
     kinds = bp.body_presence_input()["rent"][bp.SIDES[0]]
     mix = inputs["mix"]["board"]
@@ -169,14 +171,17 @@ def _there(link: TokenBodyLink, board: Board, turn: int) -> float:
 
 def _body_price(card: dict, link: TokenBodyLink, board: Board, turn: int) -> float:
     held = token_counts.bodies_on(card, link, board, turn)
+    by_kind = token_counts.lives_by_more(link) and not link.sized_by
 
     def rent(at: int) -> float:
         if link.source == AVERAGE:
             return _average_rent(at)
+        if by_kind:
+            return sum(s * bp.rents_by_kind(b, board, at) for b, s in held)
         return sum(
             share * points
             for body, share in held
-            for _s, _p, points in bp.rents_on(body, board, at)
+            for _s, _p, points in bp.rents_on(body, board, at, token=True)
         )
 
     stay = token_stay(turn, board, one_turn=link.one_turn)

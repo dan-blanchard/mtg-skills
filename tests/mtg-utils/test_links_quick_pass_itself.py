@@ -323,7 +323,9 @@ def test_an_either_or_condition_is_read_by_its_easiest_arm_for_the_other_subtype
     links = [x for x in pr.card_protection_links(doom) if x.conditional]
     assert links
     assert not any("other_subtype" in dict(x.condition_reads) for x in links)
-    assert 1.53 < protected(doom, LIMITED).yours < 1.55  # from the code
+    assert (
+        1.76 < protected(doom, LIMITED).yours < 1.78
+    )  # from the code  ; the curve by size, 2026-12-24
 
     bombadil = testkit.test_card("Tom Bombadil")
     mark = [x for x in pr.card_protection_links(bombadil) if x.conditional]

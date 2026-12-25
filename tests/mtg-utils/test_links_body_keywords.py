@@ -24,30 +24,31 @@ from mtg_utils._analysis.links.creature_body import CreatureBody, card_body
 from mtg_utils._analysis.links.impact import COMMANDER, LIMITED
 from mtg_utils.testkit import test_card
 
+# the bodies at their own size and the rents beside them: the curve by size, 2026-12-24
 _HAND = {
     # "Flying, deathtouch, lifelink" 2/3: flying medium
     "Vampire Nighthawk": {
-        KIND_SOURCE: 12.001966,  # from the code
-        "deathtouch": 1.791782,  # from the code
-        "lifelink": 0.877652,  # from the code
+        KIND_SOURCE: 12.388351,  # from the code
+        "deathtouch": 1.583600,  # from the code
+        "lifelink": 0.714597,  # from the code
     },
     # "Trample" 6/6
-    "Colossal Dreadmaw": {KIND_SOURCE: 8.484811, "trample": 0.855988},  # from the code
+    "Colossal Dreadmaw": {KIND_SOURCE: 10.892378, "trample": 0.391691},  # from the code
     # "Menace" 3/2: menace yours is "no rate offered" in turns 1-6
-    "Boggart Brute": {KIND_SOURCE: 10.325829, "menace": 1.039405},  # from the code
+    "Boggart Brute": {KIND_SOURCE: 10.364927, "menace": 0.936801},  # from the code
     # "Flying, vigilance" 4/4
-    "Serra Angel": {KIND_SOURCE: 13.981954, "vigilance": 1.216890},  # from the code
+    "Serra Angel": {KIND_SOURCE: 13.197284, "vigilance": 0.702573},  # from the code
     # "Double strike" 1/1
-    "Fencing Ace": {KIND_SOURCE: 8.890840, "double_strike": 3.891013},  # from the code
+    "Fencing Ace": {KIND_SOURCE: 8.907879, "double_strike": 3.995436},  # from the code
     # "First strike, protection from black" 2/2: first strike yours is "no
     # rate offered" in every band, so its rent stands on each band's cautious
     # end (fix round 1, G186)
     "White Knight": {
-        KIND_SOURCE: 8.890840,
-        "first_strike_only": 1.275749,
+        KIND_SOURCE: 11.744733,
+        "first_strike_only": 0.917312,
     },  # from the code
     # "Defender" 0/4
-    "Wall of Omens": {KIND_SOURCE: 8.890840, "defender": -2.029647},  # from the code
+    "Wall of Omens": {KIND_SOURCE: 13.229039, "defender": -3.140697},  # from the code
 }
 
 
@@ -129,16 +130,18 @@ def test_a_defender_that_attacks_only_under_a_condition_keeps_part_of_its_rent()
     """The coordinator's G186 (fix round 1): a defender whose own text lets it
     attack only "As long as ~ is enchanted or equipped" keeps defender's rent
     at one less the board's one condition value (``Board.conditional``), the
-    share of the time the condition fails: by hand -2.018108 x 0.3 summed per
-    turn on its own kind (neither medium) = -0.396481."""
+    share of the time the condition fails: x 0.3, summed per turn on its own kind
+    (neither medium) = -0.585283 beside a 2/3's 15.908854."""
     card = test_card("Novice Knight")
     assert card_body(card).attacks_with_defender == "conditionally"
     reading = presence(card, LIMITED)
     assert (
-        -0.397461 - 1e-5 < reading.sources["defender"] < -0.397461 + 1e-5
+        -0.585283 - 1e-5
+        < reading.sources["defender"]
+        < -0.585283 + 1e-5  # the curve by size, 2026-12-24
     )  # from the code
     assert DEFENDER_SOMETIMES_MARK in reading.marks
-    total = 14.515497 - 0.397461  # from the code
+    total = 15.908854 - 0.585283
     assert total - 1e-5 < reading.value < total + 1e-5
 
 
@@ -158,23 +161,22 @@ def test_a_defender_grant_to_others_is_not_the_cards_own():
 
 def test_the_opposing_side_reads_its_own_keyword_rents():
     """Boggart Brute as an opponent's (theirs: one FEWER), by hand from the
-    file's ``keyword_rent['theirs']['menace']['neither medium']``: 1.424577."""
+    file's ``curve['keyword_rent']['theirs']['menace']['neither medium']``, own turn by
+    own turn: 1.388547, beside a 3/2's 10.710164."""
     reading = presence(test_card("Boggart Brute"), LIMITED, "theirs")
-    assert (
-        1.427407 - 1e-5 < reading.sources["menace"] < 1.427407 + 1e-5
-    )  # from the code
-    assert (
-        10.956631 - 1e-5 < reading.sources[KIND_SOURCE] < 10.956631 + 1e-5
-    )  # from the code
+    assert 1.388547 - 1e-5 < reading.sources["menace"] < 1.388547 + 1e-5
+    assert 10.710164 - 1e-5 < reading.sources[KIND_SOURCE] < 10.710164 + 1e-5
 
 
 def test_past_turn_twelve_a_keyword_part_is_the_stated_tail():
     """Each turn past 12 reads turn 12's rents, kind's and keyword's, filed as
-    the stated tail: Boggart Brute's tail by hand 0.412146."""
+    the stated tail: Boggart Brute's tail by hand 0.414115."""
     assert keyword_status("yours", "menace", 13) == "stated tail"
     reading = presence(test_card("Boggart Brute"), LIMITED)
     assert (
-        0.412247 - 1e-5 < reading.parts["stated tail"] < 0.412247 + 1e-5
+        0.414115 - 1e-5
+        < reading.parts["stated tail"]
+        < 0.414115 + 1e-5  # the curve by size, 2026-12-24
     )  # from the code
 
 

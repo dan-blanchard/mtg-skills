@@ -25,7 +25,7 @@ E3	Conduit of Storms // Conduit of Emrakul	test_links_round2_base_mends.py::test
 E3	Conduit of Storms // Conduit of Emrakul	test_links_words_worth.py::test_the_mana_words[Conduit of Storms-0.177-0.217]
 E3	Koya, Death from Above	test_links_p3_effects.py::test_a_price_beside_the_cast_is_on_the_link
 E3	Koya, Death from Above	test_links_p3_effects.py::test_creatures_removed[Koya, Death from Above-0.068-0.095]
-E4	Monstrous War-Leech	test_links_p3_effects.py::test_a_size_the_graveyard_gives[Monstrous War-Leech-10.4-12.8]
+E4	Monstrous War-Leech	test_links_p3_effects.py::test_a_size_the_graveyard_gives[Monstrous War-Leech-11.55-14.2]
 E4	Urborg Lhurgoyf	test_links_packet_cards_1.py::test_a_kicked_mill_is_no_that_many
 E5	Ares, God of War	test_links_packet_effects_4.py::test_what_a_line_nobody_answered_for_reads[Ares, God of War-draw-yours-0.5-0.615]
 E5	Flourishing Bloom-Kin	test_links_road_parser.py::test_the_figures_of_mended_clauses[Flourishing Bloom-Kin-card draw-yours-0.6-1.0]

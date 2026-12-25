@@ -62,19 +62,19 @@ def test_a_back_counted_on_its_card_reads_the_hand_figure(
     ("name", "low", "high"),
     [
         # a 3/3 and a 6/6 lost to a noncreature back (6.53 and 12.03 had it stayed)
-        ("Serah Farron", 3.6, 4.2),
+        ("Serah Farron", 5.05, 5.90),  # the curve by size, 2026-12-24
         # an artifact until six creatures and it are exiled: its 7/7 body alone
-        ("Throne of the Grim Captain", 4.2, 4.9),
+        ("Throne of the Grim Captain", 5.48, 6.39),  # the curve by size, 2026-12-24
         # off its front from each coming, back as its last chapter is reached: by hand
         # 9.860 (hand.py, `four`)
-        ("Sheoldred", 9.4, 10.3),
+        ("Sheoldred", 9.88, 10.8),  # the curve by size, 2026-12-24
         # a god comes back: more than one stay
-        ("Ojer Kaslem, Deepest Growth", 14.5, 16.1),
+        ("Ojer Kaslem, Deepest Growth", 15.7, 17.4),  # the curve by size, 2026-12-24
         # a Saga creature, for the turns before its last chapter's: by hand 6.270
         ("Esper Origins", 5.95, 6.6),
         # a 1/1 home again as it hits, .3857 of them a turn: .807 own turns a seen copy
         # (.980 with a creature's stay), by hand 2.364
-        ("Startled Awake", 2.24, 2.49),
+        ("Startled Awake", 2.39, 2.65),  # the curve by size, 2026-12-24
         # the front's own stay, whole, 12.792, and .504 own turns of a 5/5 flier that
         # comes out of the graveyard, 4.160: by hand 16.952
         ("Garland, Knight of Cornelia", 16.1, 17.8),
@@ -143,9 +143,9 @@ def test_one_copy_stands_on_one_face(name, board):
         # .616 a turn later, where .384 have come as the land (.0097 and .3796, less
         # the .5855 of the first gone back); over all turns by hand 9.071, 14.553 and
         # 11.289 (hand.py, `two`)
-        (BRAWL, 8.7, 9.45),
-        (LIMITED, 14.0, 15.1),
-        (COMMANDER, 10.9, 11.7),
+        (BRAWL, 9.90, 10.76),  # the curve by size, 2026-12-24
+        (LIMITED, 15.9, 17.2),  # the curve by size, 2026-12-24
+        (COMMANDER, 12.2, 13.1),  # the curve by size, 2026-12-24
     ],
 )
 def test_a_god_that_comes_as_a_land_is_off_its_front(board, low, high):

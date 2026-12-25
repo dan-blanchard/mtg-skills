@@ -493,12 +493,12 @@ def test_an_indestructible_creature_reads_its_kept_stay_by_part():
     (stated), the answers stopped in their own unit."""
     # Commander: its own cast timing, limited's worth per cast (decision 94)
     for board, status, yours in (
-        (LIMITED, "measured", 2.4078),  # from the code
-        (COMMANDER, "carried", 1.9560),
+        (LIMITED, "measured", 2.5679),  # the curve by size, 2026-12-24
+        (COMMANDER, "carried", 2.0788),
     ):
         parts = _parts(_family(_read("Toski, Bearer of Secrets", board), "protection"))
-        # its "can't be countered" (slice P4): its kept points in "yours" (2.3107 +
-        # 0.0667), its card draw's kept part beside in cards
+        # its "can't be countered" (slice P4): its kept points in "yours" (2.4987 +
+        # 0.0692), its card draw's kept part beside in cards
         assert set(parts) == {
             "yours",
             "split",

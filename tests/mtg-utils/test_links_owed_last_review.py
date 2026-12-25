@@ -48,7 +48,12 @@ def test_the_readout_and_the_rows_read_the_cost_every_cast_pays(name, board):
     [
         # by hand: a five-drop's figure and (just under) a six-drop's; seven mana less
         # the creatures and artifacts. Real copies (TLA, 30,153 seen) give 14.3
-        ("Benevolent River Spirit", "limited", 12.6, 14.3),
+        (
+            "Benevolent River Spirit",
+            "limited",
+            13.6,
+            15.5,
+        ),  # the curve by size, 2026-12-24
         ("Benevolent River Spirit", "brawl", 8.1, 10.1),
         # by hand: five mana, two at most from creatures: a five-drop's 10.61 / 7.92,
         # a four-drop's 12.62 / 9.63
@@ -78,7 +83,9 @@ def test_a_return_as_the_other_face_brings_that_face():
     # it hits (by hand 2.364 points), and on no second one
     name = "Startled Awake // Persistent Nightmare"
     assert _figure(name, "enters", "yours, the arrivals' presence", POINTS) == 0
-    assert 2.24 < _figure(name, "body", "yours", POINTS) < 2.49
+    assert (
+        2.39 < _figure(name, "body", "yours", POINTS) < 2.65
+    )  # the curve by size, 2026-12-24
 
 
 def test_any_number_of_cards_from_your_graveyard_never_lacks():

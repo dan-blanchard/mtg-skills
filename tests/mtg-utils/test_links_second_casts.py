@@ -127,9 +127,9 @@ HAND = [
     ("Sever the Bloodline", "commander", "flashback", "removal: theirs", fm.CREATURES_REMOVED,
      0.763188, 0.005),
     ("Chemister's Insight", "limited", "jumpstart", "card draw: yours", fm.CARDS, 1.170649, 0.005),
-    ("Woe Strider", "limited", "escape", "creature body: yours", fm.WIN_POINTS, 8.056380, 0.005),
+    ("Woe Strider", "limited", "escape", "creature body: yours", fm.WIN_POINTS, 8.115494, 0.001),
     # Brawl's own second-cast timing, limited's worth per cast (decision 94)
-    ("Woe Strider", "brawl", "escape", "creature body: yours", fm.WIN_POINTS, 6.406276, 0.005),
+    ("Woe Strider", "brawl", "escape", "creature body: yours", fm.WIN_POINTS, 6.419950, 0.001),
     ("Ephemerate", "limited", "rebound", "removal: yours: re-entered", fm.BLINKS, 0.675654,
      0.005),
     ("Whispers of the Muse", "limited", "buyback", "card draw: yours", fm.CARDS, 0.627912, 0.005),

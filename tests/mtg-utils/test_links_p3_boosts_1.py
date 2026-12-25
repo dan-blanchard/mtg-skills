@@ -26,13 +26,13 @@ from mtg_utils._analysis.links.impact import LIMITED
 @pytest.mark.parametrize(
     ("name", "low", "high"),
     [
-        ("Emergent Haunting", 4.10, 5.10),
-        ("Corrupted Shapeshifter", 9.60, 11.70),
+        ("Emergent Haunting", 4.79, 5.96),  # the curve by size, 2026-12-24
+        ("Corrupted Shapeshifter", 11.37, 13.86),  # the curve by size, 2026-12-24
         ("Tenth District Hero", 13.50, 16.50),
         ("Kellan, Planar Trailblazer", 13.00, 16.00),
         ("Frodo, Sauron's Bane", 12.90, 15.80),
         ("Case of the Gorgon's Kiss", 4.70, 5.90),
-        ("Dancing Sword", 1.40, 2.40),
+        ("Dancing Sword", 1.85, 3.17),  # the curve by size, 2026-12-24
     ],
 )
 def test_another_body_for_good_is_near_its_hand_figure(name, low, high):

@@ -44,7 +44,13 @@ def _figure(card: dict, family: str, part: str) -> float:
     [
         # .05 uses of seven mana by a body two turns out, each a 7/7 of 7.1 a round over
         # 1.7 more
-        ("Tendril of the Mycotyrant", "made body", "yours", 0.52, 0.66),
+        (
+            "Tendril of the Mycotyrant",
+            "made body",
+            "yours",
+            0.673,
+            0.854,
+        ),  # the curve by size, 2026-12-24
         # .78 cast, two more artifacts beside its Clue on .30 of the turns (.13 .24 .33
         # .39 on turns 3 to 6 in the sets that ask), a 4/4 flier worth about 20
         ("Case of the Filched Falcon", "made body", "yours", 4.2, 5.2),
@@ -52,9 +58,21 @@ def _figure(card: dict, family: str, part: str) -> float:
         # copies after one own turn with the mana, two fifths after three), an artifact
         # there on .4 of them: three quarters of the 5.1 the flat .7 twice gave
         # (a Class stays as counted for a Class: mends-a, x 1.3 to 1.7)
-        ("Does Machines", "made body", "yours", 4.9, 5.9),
+        (
+            "Does Machines",
+            "made body",
+            "yours",
+            5.56,
+            6.70,
+        ),  # the curve by size, 2026-12-24
         # two 3/3 tramplers, .594 x .95 of 5.25 a round over 2.3
-        ("Gruff Triplets", "token body", "yours", 12.2, 15.0),
+        (
+            "Gruff Triplets",
+            "token body",
+            "yours",
+            10.7,
+            13.2,
+        ),  # the curve by size, 2026-12-24
         # its copy as it dies: .59 x .95 x .5 of a 6/6 trample that comes late
         ("Vaultborn Tyrant", "token body", "yours", 3.1, 4.0),
         # .781 x .95 x a Saga on .045 to .10 of the turns, once a mode
@@ -173,10 +191,12 @@ def test_the_wolf_s_trample_adds_to_its_own_power() -> None:
 @pytest.mark.parametrize(
     ("name", "low", "high"),
     [
-        # 1.93 rounds of a 4/4: the greatest of about two spells in the graveyard
-        ("Monstrous War-Leech", 10.4, 12.8),
+        # 1.93 rounds of a 4/4: the greatest of about two spells in the graveyard (the
+        # curve by size, 2026-12-24: 10.58 for 9.53 before its line is read, the hand's
+        # 11.6 times the same)
+        ("Monstrous War-Leech", 11.55, 14.2),
         # 3.40 rounds of a 2/3: about two types there from turn 5 on
-        ("Nethergoyf", 11.5, 15.5),
+        ("Nethergoyf", 14.8, 16.3),  # the curve by size, 2026-12-24
     ],
 )
 def test_a_size_the_graveyard_gives(name: str, low: float, high: float) -> None:

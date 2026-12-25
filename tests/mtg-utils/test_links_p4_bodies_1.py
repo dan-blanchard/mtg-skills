@@ -56,9 +56,9 @@ def test_a_creature_with_no_cast_condition_waits_for_nothing() -> None:
 def test_a_creature_that_goes_home_each_turn_attacks_and_never_blocks(
     name: str,
 ) -> None:
-    # a 2/2's 11.3 on turns out .38 .41 .41 .38 .33 .26 .19 .13 (turns 3 to 10) less a
-    # defender's 2.1 on turn 3, 1.2 on 4 and .3 after, about 1.1 on 1 and 2: 8.7
-    low, high = _around(8.7)
+    # a 2/2's rents on turns out .38 .41 .41 .38 .33 .26 .19 .13 (turns 3 to 10) less what
+    # a defender's blocks bring there (the curve by size, 2026-12-24): 10.6
+    low, high = _around(10.6)
     assert low < _figure(name, "creature body", "yours") < high
     # cast again for {R} on .42 of its 3.4 later turns, .5 of a mana that had a use
     low, high = _around(-0.71)
@@ -70,9 +70,9 @@ def test_a_creature_that_goes_home_each_turn_attacks_and_never_blocks(
 
 
 def test_a_creature_that_may_be_a_copy_is_the_better_of_the_two() -> None:
-    # {3}{U}, a 2/2: your average creature's 7.1 of a Clone's, on the .92 of its casts
-    # with one of yours to copy; its own 5.4 on the others
-    low, high = _around(7.0)
+    # {3}{U}, a 2/2: the better of itself on the curve and your average creature's
+    # 7.1 of a Clone's on the .92 of its casts with one of yours to copy, turn by turn
+    low, high = 7.4, 8.1
     assert low < _figure("Visage Bandit", "creature body", "yours") < high
     # one cast for X copies only what the X allows, which no tree says: its own body
     assert animated.becomes(testkit.test_card("Mockingbird")) is None
@@ -87,7 +87,7 @@ def test_a_modified_creatures_death_is_a_share_of_the_deaths() -> None:
     # (Board.your_deaths over your_leaves), .2 with a counter, a 2/2 for what is left of
     # the game each (7.0), x .95: .986
     got = _figure("Guardian of the Forgotten", "bodies made (no token)", "yours")
-    assert 0.89 < got < 1.08
+    assert 1.28 < got < 1.55  # the curve by size, 2026-12-24
 
 
 def test_two_halves_of_one_card_are_options() -> None:

@@ -44,7 +44,9 @@ def test_a_creature_that_cannot_fight_for_you_is_no_body_of_yours(name, gone):
 def test_an_aura_that_sets_the_size_gives_that_size():
     small = creatures_taken(test_card("Coerced to Kill"), LIMITED)
     # a 1/1 on your side (4.1), the average creature gone from theirs (5.78)
-    assert small.gained == pytest.approx(4.1, abs=0.05)
+    assert small.gained == pytest.approx(
+        4.38, abs=0.05
+    )  # the curve by size, 2026-12-24
     assert small.gone == pytest.approx(5.78, abs=0.05)
 
 

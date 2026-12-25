@@ -4,22 +4,25 @@ card"; the design ``drafts/design-body-slices.md`` sections 1 and 4.1; the
 owner's model of 2026-12-15, "Rent per turn on the battlefield", "Measure
 presence by kind of body").
 
-THE FACTS are ``links.creature_body``'s (:func:`card_body`). THE BAND is the
-printed P+T's, by the inputs file's edges. THE KIND: flying (with or without
-reach) by band, else reach (one kind across sizes), else neither by band. A
-size above the size line (``meta.size_line``: the largest printed P+T whose
-creatures had at least the measurement's thin floor of creature-turns) reads
-large, marked ``carried size``.
+THE FACTS are ``links.creature_body``'s (:func:`card_body`). THE SIZE (ADR-0070's
+amendment "a body is worth its size, point by point"): a body reads the inputs file's
+``curve`` at its own power and toughness (:func:`rent_of`, :func:`stock_of`,
+:func:`figures_of`, the one reader), by its class: flying (with or without reach),
+else reach, else neither. A size above the size line (``meta.size_line``: the largest
+printed P+T whose creatures had at least the measurement's thin floor of
+creature-turns) goes on along the curve, marked ``carried size``. THE KIND, class by
+BAND of size (small, medium, large by the file's edges; reach one kind), is left to
+what was counted by kind and holds no size (:func:`rent`): a keyword's stay, a mix of
+creatures, a share of blocks, haste's arrival.
 
 THE MEASURED KEYWORDS (body slice 2, ADR-0070's amendment "the measured
 keywords of a creature's body"; the design's 4.2): each keyword the card prints
 that the measurement has a column for (:data:`KEYWORD_COLUMNS`: menace,
 deathtouch, trample, vigilance, lifelink, first strike, double strike, defender)
 adds its rent, ``sum_t rho_{j|kind}(t) * w(t)``: what one more creature printing
-it adds to a creature of its kind (the follow-up's model L, "the rate of the
-cards that print it"), solved on the carrier kind's stay (stated); its cell's
-status is its turn band's label (a "no rate offered" band reads the cautious end,
-the owner's decision 2). A printed lifelinker's value is its measured rent alone
+it adds to a creature of its size (``curve.keyword_rent``, fitted beside the curve;
+:func:`keyword_rent_of`), solved on the carrier kind's stay (stated), with its cell's
+own status. A printed lifelinker's value is its measured rent alone
 (the owner's decision 3: the life number's combat lifelink feeds plan value
 only). A defender whose own text lets it attack with no condition reads 0 there;
 one that attacks only under a condition, a cost or an event keeps defender's rent
@@ -29,8 +32,8 @@ the evasions) is a later slice's. :attr:`Presence.sources` keeps the kind's rent
 and each keyword's apart.
 
 THE NUMBER (:func:`presence`): points of a percent of the chance of winning per
-seen copy: the sum over own turns ``t`` of the kind's rent ``rho(t)`` (the
-inputs file's ``rent``, past turn 12 the turn-12 rent, STATED) times ``w(t)``,
+seen copy: the sum over own turns ``t`` of the body's rent ``rho(t)`` (the
+curve's, past turn 12 the turn-12 rent, STATED) times ``w(t)``,
 the copy's chance of being out at the end of own turn ``t``
 (:func:`impact.turn_weights` with the creature stay: the board's arrival
 ``Board.arrival`` and stay ``Board.stay_by_copy`` / the creature curve, each
@@ -143,6 +146,8 @@ _REACH = "reach"
 SIDES = ("yours", "theirs")
 #: The inputs file's status of a board whose bodies it measured.
 _MEASURED = "measured"
+#: The status of a size past the size line, as the curve goes on.
+CARRIED = "carried"
 #: The row of a body that can't block, and its breakdown's key: it loses what a
 #: defender loses (the owner's words of 2026-12-15, ruling G710).
 NO_BLOCK_ROW = "R2T.S2.w3"
@@ -198,7 +203,7 @@ DEFENDER_SOMETIMES_MARK = (
 )
 #: The keyword rents' stay is their carrier kind's (stated: M-S is by kind).
 KEYWORD_STAY_MARK = "keyword rents on the carrier kind's stay (stated)"
-#: The breakdown's key for the kind's own rent.
+#: The breakdown's key for the rent of the body's own size.
 KIND_SOURCE = "kind"
 #: The breakdown's key for the creatures a Vehicle's crew or a Spacecraft's station
 #: taps (below 0).
@@ -274,14 +279,18 @@ def kind_of(body: CreatureBody) -> str | None:
     return _kind(usual(body))
 
 
+def class_of(body: CreatureBody) -> str:
+    """The body's class, the curve's: a flier (with or without reach), else a creature
+    with reach, else neither."""
+    if body.flying:
+        return _FLIER
+    return _REACH if body.reach else _NEITHER
+
+
 def _kind(body: CreatureBody) -> str:
     """The kind of a body of fixed size, a creature's or a Vehicle's."""
-    size = body.size or 0
-    if body.flying:
-        return f"{_FLIER} {band(size)}"
-    if body.reach:
-        return _REACH
-    return f"{_NEITHER} {band(size)}"
+    name = class_of(body)
+    return name if name == _REACH else f"{name} {band(body.size or 0)}"
 
 
 def unread(body: CreatureBody) -> str:
@@ -386,16 +395,23 @@ def _still_blocked(body: CreatureBody, size: str) -> float:
     return least / float(rows[f"{_PLAIN} {size}"]["share"])
 
 
-def _premium(side: str, body: CreatureBody, turn: int, share: float) -> float:
-    """The points the evasion premium adds at the end of own turn ``turn``:
-    ``gamma`` of the turn's band times the kind's ``x`` times the plain body's
-    rent of its size."""
+def _premium(
+    side: str, body: CreatureBody, turn: int, share: float, *, token: bool
+) -> float:
+    """The points the evasion premium adds at the end of own turn ``turn``: what flying
+    adds to a body of the same power and toughness (the curve's line for fliers less
+    neither's, the file's "evasion premium"), at the share of a plain body's blocks the
+    evasion avoids (the kind's ``x``) over the share flying avoids at its band of size.
+    On a single early turn it may take: a turn's rents are solved to give a whole stay's
+    worth back."""
     size = band(body.size or 0)
-    bands = evasion_input()["gamma"].values()
-    firsts = [(int(b["turns"].split("-")[0]), float(b["gamma"])) for b in bands]
-    gamma = max(f for f in firsts if f[0] <= turn)[1]
-    plain = rent(side, f"{_NEITHER} {size}", turn)
-    return gamma * share * _still_blocked(body, size) * plain
+    plain = replace(body, flying=False, reach=False, keywords=frozenset())
+    flier = replace(plain, flying=True)
+    adds = rent_of(side, flier, turn, token=token) - rent_of(
+        side, plain, turn, token=token
+    )
+    avoided = 1 - _still_blocked(flier, size)
+    return adds * share / avoided * _still_blocked(body, size)
 
 
 # ── a counted size ────────────────────────────────────────────────────────────
@@ -605,8 +621,8 @@ def crewable(needed: int, board: Board, turn: int) -> float:
 
 def _plain_rent(side: str, power: int, turn: int) -> float:
     """The rent of a plain creature of that power and as much toughness: the one
-    tapped (stated; no evasion, no keyword)."""
-    return rent(side, f"{_NEITHER} {band(power + power)}", turn)
+    tapped (stated; no evasion, no keyword), a card's, as the body it is tapped for."""
+    return size_worth(side, _NEITHER, power + power, turn)
 
 
 def crew_rent(side: str, needed: int, turn: int) -> float:
@@ -627,8 +643,8 @@ def crew_rent(side: str, needed: int, turn: int) -> float:
 def out_of_population(body: CreatureBody) -> bool:
     """A size above the size line (``meta.size_line``: the largest printed
     P+T whose creatures had at least the measurement's thin floor of
-    creature-turns): read at its band's rates, marked carried ("a group's
-    figure belongs to the cards it was measured on")."""
+    creature-turns): the curve goes on past it the same way, marked carried ("a
+    group's figure belongs to the cards it was measured on")."""
     line = body_presence_input()["meta"]["size_line"]["pt"]
     return body.size is not None and body.size > line
 
@@ -640,12 +656,120 @@ def rated_turns() -> int:
 
 
 def rent(side: str, kind: str, turn: int) -> float:
-    """The kind's rent per own turn on the battlefield at the end of own turn
-    ``turn`` (the inputs file's ``rent``): past the last rated turn, that
-    turn's (the stated flat tail)."""
+    """The KIND's rent per own turn on the battlefield at the end of own turn
+    ``turn`` (the inputs file's ``rent``, one figure a band of sizes), for a mix that
+    holds kinds and no sizes; a body whose size is known reads :func:`rent_of`. Past
+    the last rated turn, that turn's (the stated flat tail)."""
     return float(
         body_presence_input()["rent"][side][kind][str(min(turn, rated_turns()))]
     )
+
+
+def _cell[V](cells: Mapping[str, V], turn: int) -> V:
+    """What a table by own turn holds for ``turn``: past the last rated turn, that
+    turn's."""
+    return cells[str(min(turn, rated_turns()))]
+
+
+def _listed(row: Mapping[str, Sequence[float]], size: int, what: str) -> float:
+    """A list of the curve at ``size`` points in all. Past the list's end each further
+    point adds once more what its last size has over the one before it, in a stock and
+    in a rent alike."""
+    listed = row[what]
+    if size <= len(listed):
+        return float(listed[size - 1])
+    *_smaller, before, last = listed
+    return float(last + (size - len(listed)) * (last - before))
+
+
+def _by_size(
+    side: str, name: str, size: int, turn: int, *, stock: bool, token: bool
+) -> list[tuple[str, float]]:
+    """(the file's status, points) of the curve's line for the class ``name`` at
+    ``size`` points in all, as much power as toughness; for a ``token`` the line solved
+    on its class's mean stay (its reader knows no mana value) and the token's own step;
+    nothing for a size of 0: no body."""
+    if size <= 0:
+        return []
+    of = body_presence_input()["curve"][side][name]
+    row, step = _cell(of, turn), of["token"]
+    what = "stock" if stock else "rent"
+    line = "token rent" if token and not stock else what
+    rows = [(str(row["status"]), _listed(row, size, line))]
+    if token:
+        each = _cell(step[f"b {what}"], turn)
+        rows.append(
+            (_cell(step["status"], turn), _cell(step[f"a {what}"], turn) + each * size)
+        )
+    return rows
+
+
+def size_worth(
+    side: str,
+    name: str,
+    size: int,
+    turn: int,
+    *,
+    stock: bool = False,
+    token: bool = False,
+) -> float:
+    """What one more body of the class ``name`` is worth where only its power and
+    toughness TOGETHER are known (``size``, read as much power as toughness): one own
+    turn's rent, or its ``stock`` at the end of the turn; :func:`rent_of` and
+    :func:`stock_of` for a body whose power and toughness are known."""
+    rows = _by_size(side, name, size, turn, stock=stock, token=token)
+    return sum(points for _status, points in rows)
+
+
+def figures_of(
+    side: str,
+    body: CreatureBody,
+    turn: int,
+    *,
+    stock: bool = False,
+    token: bool = False,
+) -> tuple[tuple[str, float], ...]:
+    """(status, points) of each figure the curve (the inputs file's ``curve``) gives one
+    more body of this size, a card's or a ``token``'s, at the end of own turn ``turn``,
+    its rent or its ``stock``: the line of its class at power and toughness together
+    (:func:`_by_size`); power less toughness, times the class's skew; for a body of
+    power 0 its own step, its toughness read no further than the file says (it assigns
+    no combat damage, CR 510.1a). Each with the file's own status, ``stated tail`` past
+    the last rated turn, ``carried`` past the size line."""
+    # each -1/-1 counter it enters with takes one from each (CR 122.1a)
+    power = max(0, (body.power or 0) - body.counters)
+    toughness = max(0, (body.toughness or 0) - body.counters)
+    name, what = class_of(body), "stock" if stock else "rent"
+    of = body_presence_input()["curve"][side][name]
+    none, skew = of["power 0"], of["skew"]
+    if not power:
+        toughness = min(toughness, none["toughness read as at most"])
+    rows = _by_size(side, name, power + toughness, turn, stock=stock, token=token)
+    if not rows:
+        return ()
+    if power != toughness:
+        points = (power - toughness) * _cell(skew[what], turn)
+        rows.append((_cell(skew["status"], turn), points))
+    if not power:
+        rows.append((_cell(none["status"], turn), _cell(none[what], turn)))
+    late, past = turn > rated_turns(), out_of_population(body)
+    return tuple(
+        ("stated tail" if late else CARRIED if past else str(status), float(points))
+        for status, points in rows
+    )
+
+
+def rent_of(side: str, body: CreatureBody, turn: int, *, token: bool = False) -> float:
+    """What one more body of this size, ``token`` or card, is worth for the one own turn
+    ``turn`` it is out (:func:`figures_of`; the body alone, no keyword)."""
+    return sum(points for _said, points in figures_of(side, body, turn, token=token))
+
+
+def stock_of(side: str, body: CreatureBody, turn: int, *, token: bool = False) -> float:
+    """What one more body of this size is worth at the end of own turn ``turn``, the
+    turns it still stays included (:func:`figures_of`)."""
+    figures = figures_of(side, body, turn, stock=True, token=token)
+    return sum(points for _said, points in figures)
 
 
 def keyword_columns(body: CreatureBody) -> tuple[str, ...]:
@@ -668,8 +792,36 @@ def columns_of(keywords: Iterable[str]) -> tuple[str, ...]:
     )
 
 
+def keyword_rent_of(side: str, column: str, kind: str, turn: int) -> float:
+    """A measured keyword's rent per own turn on the battlefield for a body whose size
+    the curve reads (its ``keyword_rent``: fitted beside the size itself, so it holds
+    none of it), on its carrier kind's stay; turn 12's past it, stated."""
+    cells = body_presence_input()["curve"]["keyword_rent"][side][column][kind]
+    return float(_cell(cells, turn))
+
+
+def _keyword_cell(side: str, column: str, turn: int) -> Mapping[str, Any]:
+    """A keyword's own cell beside the curve: its stock ``r`` and its ``status``."""
+    return _cell(body_presence_input()["curve"]["keywords"][side][column], turn)
+
+
+def keyword_stock_of(side: str, column: str, turn: int) -> float:
+    """:func:`keyword_rent_of`'s stock at the end of own turn ``turn``, on the
+    keyword's own kind mix (turn 12's past it, stated)."""
+    return float(_keyword_cell(side, column, turn)["r"])
+
+
+def keyword_status_of(side: str, column: str, turn: int) -> str:
+    """The file's own status of the figure :func:`keyword_rent_of` stands on, ``stated
+    tail`` past the last rated turn."""
+    if turn > rated_turns():
+        return "stated tail"
+    return str(_keyword_cell(side, column, turn)["status"])
+
+
 def keyword_rent(side: str, column: str, kind: str, turn: int) -> float:
-    """A measured keyword's rent per own turn on the battlefield, on its
+    """A measured keyword's rent per own turn on the battlefield, beside the KIND's
+    rent and not beside the curve (:func:`keyword_rent_of`), on its
     carrier kind's stay (the inputs file's ``keyword_rent``: what one more
     creature printing it adds to a creature of its kind, solved as the kind's
     rent is; turn 12's past it, stated)."""
@@ -696,15 +848,6 @@ def keyword_status(side: str, column: str, turn: int) -> str:
         return "stated tail"
     cells = body_presence_input()["keywords"][side][column]["turns"]
     return str(cells[str(turn)]["status"])
-
-
-def rate_status(side: str, kind: str, turn: int) -> str:
-    """The status of the rate cell a turn's rent stands on: ``held``,
-    ``thin``, ``stated`` (the cautious end), or ``stated tail`` past the last
-    rated turn."""
-    if turn > rated_turns():
-        return "stated tail"
-    return str(body_presence_input()["kinds"][side][kind][str(turn)]["status"])
 
 
 def status_on(body: CreatureBody, board: Board) -> str:
@@ -777,7 +920,7 @@ class Presence:
     parts: Mapping[str, float] | None = None
     marks: tuple[str, ...] = ()
     unread: str = ""
-    #: The value by source: the kind's rent (:data:`KIND_SOURCE`) and each
+    #: The value by source: its size's rent (:data:`KIND_SOURCE`) and each
     #: measured keyword's column (body slice 2).
     sources: Mapping[str, float] | None = None
     #: Haste's arrival-turn attack (body slice 4), in ONE OPPONENT'S LIFE
@@ -1269,14 +1412,24 @@ def _blocks_lost(body: CreatureBody, condition: float) -> tuple[str, float]:
 
 
 def _rents(
-    side: str, body: CreatureBody, turn: int, held_back: float, condition: float
+    side: str,
+    body: CreatureBody,
+    turn: int,
+    held_back: float,
+    condition: float,
+    *,
+    token: bool = False,
 ) -> list[tuple[str, str, float]]:
-    """(source, its cell's status, points) of ``body`` (a fixed size) at the end of
-    own turn ``turn``: its kind's rent and each measured keyword's, defender's at
+    """(source, its cell's status, points) of ``body`` (a fixed size), a card's or a
+    ``token``'s, at the end of own turn ``turn``: what its size is worth
+    (:func:`figures_of`) and each measured keyword's rent, defender's at
     ``held_back``, the share of the time it can't attack, and its evasion's
     premium (:func:`evasion_share` at ``condition``)."""
     kind = _kind(body)
-    rows = [(KIND_SOURCE, rate_status(side, kind, turn), rent(side, kind, turn))]
+    rows = [
+        (KIND_SOURCE, status, points)
+        for status, points in figures_of(side, body, turn, token=token)
+    ]
     defender = KEYWORD_COLUMNS[_DEFENDER]
     columns = keyword_columns(body)
     if held_back and defender not in columns:
@@ -1284,19 +1437,21 @@ def _rents(
     if _extra_vigilance(body):
         columns = (*columns, _VIGILANCE)
     for column in columns:
-        points = keyword_rent(side, column, kind, turn)
+        points = keyword_rent_of(side, column, kind, turn)
         if column == defender:
             points *= held_back
-        rows.append((column, keyword_status(side, column, turn), points))
+        rows.append((column, keyword_status_of(side, column, turn), points))
     share = evasion_share(body, condition, turn)
     if share:
-        rows.append((EVASION_SOURCE, STATED, _premium(side, body, turn, share)))
+        points = _premium(side, body, turn, share, token=token)
+        rows.append((EVASION_SOURCE, STATED, points))
     if body.own_turn is not None and held_back < 1:
         # what a kind's attacks bring is its rent less a defender's of that kind: on
-        # your turn the other size's attacks, on theirs the printed size's blocks
+        # your turn the other size's attacks, on theirs the printed size's blocks (by
+        # kind: nothing says how much of one point of size is the attack's)
         power, toughness = body.own_turn
         other = _kind(replace(body, power=power, toughness=toughness))
-        attacks = keyword_rent(side, defender, kind, turn) - keyword_rent(
+        attacks = keyword_rent_of(side, defender, kind, turn) - keyword_rent_of(
             side, defender, other, turn
         )
         rows.append((OWN_TURN_SOURCE, STATED, attacks * (1 - held_back)))
@@ -1304,7 +1459,7 @@ def _rents(
     if lost:
         # not blocking costs what not attacking does, and never more than there is
         whole = sum(points for _source, _part, points in rows)
-        gone = min(-keyword_rent(side, defender, kind, turn), whole)
+        gone = min(-keyword_rent_of(side, defender, kind, turn), whole)
         rows.append((why, STATED, -lost * max(0.0, gone)))
     return rows
 
@@ -1391,7 +1546,7 @@ def _entered_tapped(
                 continue
             rows += [
                 (UNTAPS_NEXT, part, -lost * points * share * weight)
-                for at, share in _bodies(body, board, turn)
+                for at, share in bodies_on(body, board, turn)
                 for _source, part, points in _rents(
                     side, at, turn, held_back, board.conditional
                 )
@@ -1400,16 +1555,45 @@ def _entered_tapped(
 
 
 def rents_on(
-    body: CreatureBody, board: Board, turn: int, side: str = "yours"
+    body: CreatureBody,
+    board: Board,
+    turn: int,
+    side: str = "yours",
+    *,
+    token: bool = False,
 ) -> list[tuple[str, str, float]]:
-    """(source, its cell's status, points) of a creature's body on own turn ``turn``,
-    whatever turn it arrived on: its rents at each size it can have there."""
+    """(source, its cell's status, points) of a creature's body, a card's or a
+    ``token``'s, on own turn ``turn``, whatever turn it arrived on: its rents at each
+    size it can have there."""
     held_back, able = _held_back(body, read_on(board))
     return [
         (source, part, points * share * able)
-        for at, share in _bodies(body, board, turn)
-        for source, part, points in _rents(side, at, turn, held_back, board.conditional)
+        for at, share in bodies_on(body, board, turn)
+        for source, part, points in _rents(
+            side, at, turn, held_back, board.conditional, token=token
+        )
     ]
+
+
+def rents_by_kind(body: CreatureBody, board: Board, turn: int) -> float:
+    """The rents on own turn ``turn`` of a body of yours by its KIND, at each size it
+    can have there, with its keywords' and its evasion's (``gamma`` times the plain
+    band's rent): the scale a boost is read on (a band's step), for the readers that
+    weigh a body against one or add one to it (a card bestowed; a token that lives by
+    its counters). :func:`rents_on` for every other."""
+    gammas = evasion_input()["gamma"].values()
+    firsts = [(int(b["turns"].split("-")[0]), float(b["gamma"])) for b in gammas]
+    gamma = max(first for first in firsts if first[0] <= turn)[1]
+    total = 0.0
+    for at, held in bodies_on(body, board, turn):
+        kind, size = _kind(at), band(at.size or 0)
+        words = (keyword_rent("yours", c, kind, turn) for c in keyword_columns(at))
+        avoids = evasion_share(at, board.conditional, turn) * _still_blocked(at, size)
+        plain = rent("yours", f"{_NEITHER} {size}", turn)
+        total += held * (
+            rent("yours", kind, turn) + sum(words) + gamma * avoids * plain
+        )
+    return total
 
 
 def tally(
@@ -1424,7 +1608,7 @@ def tally(
     return parts, sources
 
 
-def _bodies(
+def bodies_on(
     body: CreatureBody, board: Board, turn: int
 ) -> tuple[tuple[CreatureBody, float], ...]:
     """The fixed bodies ``body`` is on own turn ``turn`` and their shares: a counted
@@ -1503,7 +1687,7 @@ def presence(
     turns_out: Sequence[tuple[int, float]] | None = None,
 ) -> Presence:
     """The body presence of a printed creature card on ``board``: the sum over
-    own turns of its kind's rent times the copy's chance of being out
+    own turns of its size's rent times the copy's chance of being out
     (:func:`weights`: ``board``'s own timing, :func:`read_on`'s worth per cast;
     ``side`` ``yours``: your own copy;
     ``theirs``: an opponent's, the rate of one FEWER, read by nothing); the
@@ -1529,7 +1713,7 @@ def presence(
                 weights(card, board) if turns_out is None else turns_out
             )
             for held_back, able in (held(turn),)
-            for at, share in _bodies(body, board, turn)
+            for at, share in bodies_on(body, board, turn)
             for source, part, points in (
                 _rents(side, at, turn, held_back, board.conditional)
                 if at.crew is None

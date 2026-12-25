@@ -85,8 +85,8 @@ def _near(value: float, hand: float) -> bool:
         ("Flamecache Gecko", "mana", "had a use", 0.571),
         # 10: a static land play .30 x .085, the counted chance of another Elf
         ("Thranduil's Company", "mana", "had a use", 0.0255),
-        # 11: .7 of the keyword read 2.89, 2.93 and 2.13; .12, 0 and .5 of it
-        ("Niv-Mizzet, Guildpact", "protection", "yours", 2.89 / 0.7 * 0.12),
+        # 11: .7 of the keyword read 3.39, 2.93 and 2.13; .12, 0 and .5 of it
+        ("Niv-Mizzet, Guildpact", "protection", "yours", 3.39 / 0.7 * 0.12),
         ("Yawgmoth, Thran Physician", "protection", "yours", 0),
         ("Elenda, Saint of Dusk", "protection", "yours", 1.5),
         # 2: .187 for the next spell, and the raid copy at .7 of it

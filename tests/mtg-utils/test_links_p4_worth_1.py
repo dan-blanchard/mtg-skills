@@ -52,8 +52,8 @@ def _figure(name: str, family: str, part: str) -> float:
             0.18,
         ),
         # a free save on the turns another creature is there: .13 creatures a copy, each
-        # about 7.5 points, .95 of the answers
-        ("Cartel Aristocrat", "protection", "yours", 0.80, 1.08),
+        # about 11 points (a 2/2), .95 of the answers
+        ("Cartel Aristocrat", "protection", "yours", 1.20, 1.52),
         # {3}{W} held on their turn: half a round of every answer's share
         ("Blink Dog", "protection", "yours", 0.80, 1.15),
         # half a 5/5's rent (7.0) a turn out after its arrival (1.57), less a

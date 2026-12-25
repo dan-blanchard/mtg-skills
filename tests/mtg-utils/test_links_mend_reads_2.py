@@ -184,7 +184,12 @@ def test_a_stun_counter_on_your_own_turn_asks_whose_turn_it_is():
         # void, .55 as a four drop is cast
         ("Roving Actuator", "graveyard", 0.36, 0.44),
         # an attacker is still tapped in the second main phase, .42 of turns
-        ("Defiant Survivor", "bodies made (no token)", 1.6, 1.85),
+        (
+            "Defiant Survivor",
+            "bodies made (no token)",
+            2.25,
+            2.60,
+        ),  # the curve by size, 2026-12-24
     ],
 )
 def test_every_family_asks_the_one_reader(name, family, low, high):

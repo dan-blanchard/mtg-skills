@@ -34,7 +34,7 @@ def _figures(name: str, family: str) -> list[float]:
 
 def test_a_land_that_fights_asks_its_own_mana_beside_its_ability():
     """Restless Cottage ({2}{B}{G}: a 4/4 until end of turn): one body for a turn, used
-    from a turn with FIVE mana, half a round's rent of the largest band a use."""
+    from a turn with FIVE mana, half a round's rent of a 4/4 a use."""
     land = card("Restless Cottage")
     (link,) = card_made_body_links(land)
     assert (link.itself, link.base, link.lasts) == (True, 8, "for a turn")
@@ -43,7 +43,7 @@ def test_a_land_that_fights_asks_its_own_mana_beside_its_ability():
     # by hand: the shared machinery's .322 uses less the turn the land arrives on
     assert used == pytest.approx(0.26, abs=0.005)
     whole = sum(
-        q * mb.bp.rent("yours", mb.kind_at(link, 8), turn) for turn, q in profile
+        q * mb.bp.size_worth("yours", "neither", 8, turn) for turn, q in profile
     )
     assert mb.link_value(land, link, LIMITED) == pytest.approx(
         mb.chance(link) * whole / 2
@@ -138,7 +138,9 @@ def test_a_land_does_not_fight_on_the_turn_it_arrives():
     review's figures: .765 points on limited where an arrival-turn use read .954."""
     land = card("Restless Cottage")
     (link,) = card_made_body_links(land)
-    assert 0.745 <= mb.link_value(land, link, LIMITED) <= 0.785
+    assert (
+        0.684 <= mb.link_value(land, link, LIMITED) <= 0.721
+    )  # the curve by size, 2026-12-24
 
 
 def test_a_fights_trigger_the_animation_hands_it_goes_off_only_when_it_fights():
@@ -156,7 +158,9 @@ def test_an_activation_condition_lowers_the_body():
     where the same body with no condition read 1.06."""
     land = card("Cavernous Maw")
     (link,) = card_made_body_links(land)
-    assert 0.73 <= mb.link_value(land, link, LIMITED) <= 0.76
+    assert (
+        0.840 <= mb.link_value(land, link, LIMITED) <= 0.874
+    )  # the curve by size, 2026-12-24
 
 
 def test_a_land_card_exiled_at_each_use_is_asked_of_your_graveyard():
@@ -166,4 +170,6 @@ def test_a_land_card_exiled_at_each_use_is_asked_of_your_graveyard():
     land = card("Hostile Desert")
     (link,) = card_made_body_links(land)
     assert link.buried
-    assert 0.22 <= mb.link_value(land, link, LIMITED) <= 0.30
+    assert (
+        0.274 <= mb.link_value(land, link, LIMITED) <= 0.374
+    )  # the curve by size, 2026-12-24

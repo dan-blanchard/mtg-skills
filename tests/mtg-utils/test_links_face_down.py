@@ -14,7 +14,7 @@ from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import choices as ch
 from mtg_utils._analysis.links import face_down as fd
 from mtg_utils._analysis.links import families as fm
-from mtg_utils._analysis.links.creature_body import CreatureBody
+from mtg_utils._analysis.links.creature_body import CreatureBody, card_body
 from mtg_utils._analysis.links.impact import BOARDS
 
 GUDUL = testkit.test_card("Abomination of Gudul")
@@ -28,7 +28,7 @@ KNIGHT = testkit.test_card("Novice Knight")
 BEARS = testkit.test_card("Grizzly Bears")
 FAMILIAR = testkit.test_card("Forum Familiar")
 AKROMA = testkit.test_card("Akroma, Angel of Fury")
-REAPER = testkit.test_card("Ebonblade Reaper")
+TRACER = testkit.test_card("Echo Tracer")
 SMUGGLER = testkit.test_card("Bubble Smuggler")
 KIRIN = testkit.test_card("Misthoof Kirin")
 MOROII = testkit.test_card("Nightdrinker Moroii")
@@ -44,12 +44,12 @@ def _body(card: dict, board: str = "limited") -> bp.Presence:
 @pytest.mark.parametrize(
     ("card", "board", "up", "down"),
     [
-        (GUDUL, "limited", 7.6569, 10.6791),  # from the code
-        (GUDUL, "brawl", 5.535, 9.067),
-        (GUIDE, "limited", 9.3112, 12.5044),  # from the code
-        (GUIDE, "commander", 8.068, 11.096),
-        (ANGEL, "limited", 11.0656, 15.9085),  # from the code
-        (ANGEL, "brawl", 8.142, 13.249),
+        (GUDUL, "limited", 9.6043, 13.7806),  # from the code
+        (GUDUL, "brawl", 6.9869, 11.6327),
+        (GUIDE, "limited", 8.5953, 12.7889),  # from the code
+        (GUIDE, "commander", 7.3983, 11.0177),
+        (ANGEL, "limited", 11.3779, 16.8676),  # from the code
+        (ANGEL, "brawl", 8.3385, 14.0340),
     ],
 )
 def test_a_dear_morph_reads_its_face_down_casting(card, board, up, down):
@@ -60,12 +60,17 @@ def test_a_dear_morph_reads_its_face_down_casting(card, board, up, down):
 
 
 def test_a_cheap_disguise_reads_its_printed_body_and_its_ward_adds_a_little():
-    """Dog Walker, a 3/1 for {R}{W}: 10.154 face up; face down 7.6698 and the ward."""
+    """Dog Walker, a 3/1 for {R}{W}: 12.130 face up; face down a
+    2/2 at three mana (9.2115) and the ward."""
     got = _body(WALKER)
-    assert got.value == pytest.approx(10.195, abs=2e-3)  # from the code
+    assert got.value == pytest.approx(
+        12.1302, abs=2e-3
+    )  # from the code  ; the curve by size, 2026-12-24
     assert (got.casting, got.status) == ("face up", "measured")
     assert got.castings is not None
-    assert 7.6705 < got.castings["face down"] < 7.6698 + 0.2
+    assert (
+        9.22 < got.castings["face down"] < 9.2115 + 0.45
+    )  # the curve by size, 2026-12-24
 
 
 # invariant: a creature with no morph, and a morph whose cost is no mana, keep theirs
@@ -89,15 +94,15 @@ def test_a_morph_is_never_worth_less_than_its_printed_body(card, board):
 def test_entering_tapped_takes_half_the_first_turns_rent(board):
     on = BOARDS[board]
     got = bp.presence(RETURNER, on)
-    kind = str(got.kind)
+    body = card_body(RETURNER)
     first = sum(
-        weight * bp.rent("yours", kind, turn)
+        weight * bp.rent_of("yours", body, turn)
         for cast, profile in bp.profiles(RETURNER, on)
         for turn, weight in profile
         if turn == cast
     )
     whole = sum(
-        w * bp.rent("yours", kind, turn) for turn, w in bp.weights(RETURNER, on)
+        w * bp.rent_of("yours", body, turn) for turn, w in bp.weights(RETURNER, on)
     )
     assert first > 1
     assert got.value == pytest.approx(whole - first / 2)
@@ -140,9 +145,10 @@ def test_the_turned_up_ability_and_each_body_go_with_their_casting():
     assert ["creature body" in n for n in names] == [False, True, True]
     assert ["tokens" in n for n in names] == [False, False, True]
     assert names[1]["creature body"][0].value == pytest.approx(
-        10.195, abs=2e-3
+        12.1302,
+        abs=2e-3,  # the curve by size, 2026-12-24
     )  # from the code
-    assert names[2]["creature body"][0].value < 8
+    assert names[2]["creature body"][0].value < 10
 
 
 def _by_option(card: dict, board: str = "limited") -> dict:
@@ -159,7 +165,10 @@ def _by_option(card: dict, board: str = "limited") -> dict:
 
 @pytest.mark.parametrize(
     ("board", "kept", "colours"),
-    [("limited", 0.1824, 1.6882), ("brawl", 0.100, 0.920)],  # from the code
+    [
+        ("limited", 0.2221, 1.9730),
+        ("brawl", 0.1212, 1.0704),
+    ],  # from the code  ; the curve by size, 2026-12-24  ; the curve by size, 2026-12-24
 )
 def test_cant_be_countered_is_the_face_up_casting_and_reads_its_body(
     board, kept, colours
@@ -172,9 +181,11 @@ def test_cant_be_countered_is_the_face_up_casting_and_reads_its_body(
     assert "protection" not in got[1]
 
 
+# invariant: a tie of two like bodies was one by the bands as well
 @pytest.mark.parametrize("board", list(BOARDS))
 def test_a_tie_between_the_castings_is_face_up(board):
-    got = _body(REAPER, board)
+    """Echo Tracer, a 2/2 for three with morph: face down it is a 2/2 for three too."""
+    got = _body(TRACER, board)
     assert got.castings is not None
     assert got.castings["face down"] == pytest.approx(got.castings["face up"])
     assert got.casting == "face up"
@@ -198,7 +209,9 @@ def test_when_it_enters_is_the_face_up_casting_alone():
 
 
 def test_megamorph_is_turned_face_up_with_its_counter():
-    assert _body(KIRIN).value == pytest.approx(13.171, abs=2e-3)  # from the code
+    assert _body(KIRIN).value == pytest.approx(
+        13.1963, abs=2e-3
+    )  # from the code  ; the curve by size, 2026-12-24
 
 
 def test_a_face_down_casting_has_no_haste_as_it_arrives():
@@ -217,11 +230,13 @@ def test_counters_it_would_enter_with_leave_the_keyword_unread():
 
 
 def test_tapped_only_on_their_turn_costs_the_share_cast_there():
-    # row R2T.tapped (packet effects-2): 8.437 untapped, less .615 cast x .80 on the
-    # opponent's turn x half of a large body's 7.1, less the games over by then
+    # row R2T.tapped (packet effects-2): 9.289 untapped, less .615 cast x .80 on the
+    # opponent's turn x half of a 5/5's 8.0, less the games over by then
     got = bp.presence(CRAB, BOARDS["limited"])
     assert (got.sources or {})[bp.UNTAPS_NEXT] == pytest.approx(-1.65, rel=0.1)
-    assert got.value == pytest.approx(8.4979 - 1.528, abs=2e-3)  # from the code
+    assert got.value == pytest.approx(
+        9.2893 - 1.7001, abs=2e-3
+    )  # the curve by size, 2026-12-24
 
 
 def test_a_tapped_body_that_cant_block_loses_no_block():

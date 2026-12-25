@@ -72,7 +72,12 @@ def test_no_loss_of_yours_that_the_card_cannot_make(name: str, gone: str):
     ("name", "least", "most", "row"),
     [
         # .837 x .95 of a level-up x .33 with a token x a 1/1's 7.1 points
-        ("Caretaker's Talent", 1.65, 2.05, "R2T.G6.k1"),
+        (
+            "Caretaker's Talent",
+            1.21,
+            1.50,
+            "R2T.G6.k1",
+        ),  # the curve by size, 2026-12-24
         # .594 with its attacks x .7 with a card in the graveyard, an average body
         (
             "Sin, Spira's Punishment",

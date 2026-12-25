@@ -73,8 +73,8 @@ from mtg_utils._analysis.links import how_many
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import tap_impact as ta
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows
-from mtg_utils._analysis.links.bodies import NEITHER
 from mtg_utils._analysis.links.boost_impact import _turn_key, boost_inputs
+from mtg_utils._analysis.links.creature_body import CreatureBody
 from mtg_utils._analysis.links.deaths import ability_mana
 from mtg_utils._analysis.links.impact import (
     LIMITED,
@@ -307,14 +307,16 @@ def _removal_rows(card: dict, board: Board) -> tuple[tuple[int, float], ...]:
 
 def _left_worth(kind: str, turn: int, left: LockLink | None, *, fights: bool) -> float:
     """What a locked creature of ``kind`` is still worth to its player at the end of
-    your own turn ``turn``: the kind of the size the card sets, else its own; less
-    defender's measured stock where it can't attack."""
-    if left is not None and left.left_size is not None:
-        kind = f"{NEITHER} {bp.band(left.left_size)}"
-    worth = _stock(kind, turn)
-    if not fights:
-        worth += bp.keyword_stock(_THEIRS, bp.KEYWORD_COLUMNS[_DEFENDER], turn)
-    return worth
+    your own turn ``turn``: a body of the size the card sets, else its own kind; less
+    defender's measured stock where it can't attack (each beside its own)."""
+    defender = bp.KEYWORD_COLUMNS[_DEFENDER]
+    if left is None or left.left_size is None:
+        lost = 0.0 if fights else bp.keyword_stock(_THEIRS, defender, turn)
+        return _stock(kind, turn) + lost
+    lost = 0.0 if fights else bp.keyword_stock_of(_THEIRS, defender, turn)
+    power = left.left_power or 0
+    body = CreatureBody(creature=True, power=power, toughness=left.left_size - power)
+    return bp.stock_of(_THEIRS, body, turn) + lost
 
 
 def body_locked(card: dict, board: Board) -> BodyLocked:

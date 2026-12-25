@@ -20,9 +20,9 @@ from mtg_utils.testkit import test_card
     ("name", "limited", "brawl", "near"),
     [
         # another creature, by the spread and no mana: it covers the round Yahenni arrives
-        ("Yahenni, Undying Partisan", 0.869, 0.613, 0.01),
+        ("Yahenni, Undying Partisan", 1.262, 0.881, 0.01),
         # a card and no mana: the round it arrives too, at the one condition value
-        ("Guardian of New Benalia", 0.9495, 0.858, 0.01),
+        ("Guardian of New Benalia", 1.3645, 1.226, 0.01),
         # itself, once, for every other creature
         ("Selfless Spirit", 1.6257, 1.5787, 0.01),
         # one mode, at the figure of the instant that has it alone
@@ -34,7 +34,7 @@ from mtg_utils.testkit import test_card
         # a mana ward to your Dragons, 0.95 of them delivered (the grants' formula)
         ("Dragon's Disciple", 0.0383, 0.0250, 0.01),
         # a paid save asks its mana
-        ("Vanguard of the Rose", 0.607, 0.464, 0.01),
+        ("Vanguard of the Rose", 0.844, 0.641, 0.01),
         # a land given up is always there to give (the code's figure, not by hand)
         ("Sylvan Safekeeper", 1.068, 0.944, 0.01),
     ],
