@@ -343,11 +343,22 @@ def _token_made(tree: ConceptTree, node: object) -> set[str]:
 
 
 def _turned_into(tree: ConceptTree, unit: AbilityUnit) -> Iterator[set[str]]:
-    """What each permanent the line turns into a creature then is: the types it was
-    named by, and the types and colours the line gives it."""
-    from mtg_utils._analysis.links.bodies import made_into
+    """What each permanent the line turns into a creature then is: the types and
+    subtypes it was named by, and the types and colours the line gives it. A group the
+    line lays it on without a target ("Vehicles you control become artifact
+    creatures") is read here alone, so that no body is counted for it."""
+    from mtg_utils._analysis.links.bodies import _yours_and_no_creature, made_into
+    from mtg_utils._analysis.links.deaths import instructions
 
-    for _node, static, _lasts, target in made_into(tree, unit)[0]:
+    turned = [(static, on) for _n, static, _l, on in made_into(tree, unit)[0]]
+    turned += [
+        (static, static.affected)
+        for _cnode, node in instructions(unit.effects)
+        if tag_of(node) == "GenericEffect" and getattr(node, "target", None) is None
+        for static in list_field(node, "static_abilities")
+        if _yours_and_no_creature(static.affected)
+    ]
+    for static, target in turned:
         mods = list_field(static, "modifications")
         cores = {str(mod.core_type) for mod in mods if tag_of(mod) == "AddType"}
         if "Creature" not in cores:
@@ -359,7 +370,8 @@ def _turned_into(tree: ConceptTree, unit: AbilityUnit) -> Iterator[set[str]]:
             if tag_of(mod) in ("SetColor", "AddColor")
             for one in list_field(mod, "colors")
         }
-        yield {*filter_core_types(target), *cores, *subtypes, *colours}
+        named = {*filter_core_types(target), *filter_subtypes(target)}
+        yield {*named, *cores, *subtypes, *colours}
 
 
 def brings_its_kind(tree: ConceptTree, kinds: Iterable[str]) -> bool:

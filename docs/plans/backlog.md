@@ -8971,6 +8971,8 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 
 ### Left by the check of "where two token makers do not simply add" (2026-12-25)
 
+- **"Nonblack" asked by a black card** (Grave Peril) keeps every deck's share, which holds the other decks' black
+  creatures too few: a deck that casts a black card holds more of them than the average. HIGH.
 - **Psychomancer's own death** (.44 life a copy) is in no row: "or another nontoken artifact" has no counted share, so
   `fed.dies_itself` does not ask. LOW.
 - **Canoptek Spyder's "artifact creature or Vehicle"** is two rows, so the artifact share is not taken: .61 cards, by

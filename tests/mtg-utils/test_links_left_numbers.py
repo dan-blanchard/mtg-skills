@@ -9,7 +9,7 @@ from mtg_utils._analysis.links.families import (
     card_row,
     figures_of,
 )
-from mtg_utils._analysis.links.impact import LIMITED, impact, printed_value
+from mtg_utils._analysis.links.impact import LIMITED, bodies, impact, printed_value
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils.testkit import test_card
 
@@ -90,6 +90,21 @@ def test_a_split_cards_removal_is_the_better_halfs_own():
     assert 0.7 < taken < 0.9
 
 
+# invariant: the base reads it so; guards the tuner's own cut into halves
+def test_the_tuner_reads_one_half_of_a_split_card_for_its_bodies():
+    """Fuss // Bother, past the sheet: Bother's three Thopters at its own six mana,
+    3 x .66."""
+    assert 1.85 < bodies(test_card("Fuss // Bother"), LIMITED) < 2.1
+
+
+# invariant: the base reads it so; guards the sheet keeping the larger half
+def test_the_sheet_shows_the_larger_halfs_removal():
+    """Far // Away on the sheet: the .79 creatures of theirs that Away takes, never
+    Far's .37, the first half's."""
+    far = test_card("Far // Away")
+    assert 0.7 < _figure(far, "removal", "theirs") < 0.9
+
+
 # invariant: the trigger's own "if" is asked before either arm; guards a lost gate
 def test_a_lines_own_if_is_asked_before_either_arm():
     """ "At the beginning of your upkeep, if there are four or more card types among
@@ -158,6 +173,7 @@ def test_a_goblin_that_gives_goblins_haste_has_it():
     assert _figure(odric, "boosts", part) < 1
 
 
+# invariant: the base reads it so; guards the card counted among its own group
 def test_a_card_exiled_as_the_price_is_not_one_of_its_group():
     """ "Exile this card from your graveyard: Put a +1/+1 counter on each Soldier you
     control": the card is exiled to pay (CR 602.2b), so the Soldiers are the others, about

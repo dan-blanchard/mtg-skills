@@ -507,6 +507,21 @@ def test_a_kind_a_line_of_the_card_turns_a_permanent_into_is_its_own():
 
 
 @pytest.mark.parametrize(
+    ("board", "cards"),
+    [(LIMITED, 0.404), (BRAWL, 0.414), (COMMANDER, 0.657)],
+    ids=["limited", "brawl", "commander"],
+)
+def test_a_group_a_line_turns_into_creatures_without_a_target_is_its_own(board, cards):
+    """The Thanos-Copter turns the Vehicles you control, itself among them, into
+    artifact creatures and draws as a Vehicle hits a player: never the share of
+    Vehicles among every deck's hits (.012 cards on limited)."""
+    record = testkit.test_card("The Thanos-Copter")
+    assert cards_gained(record, board) == pytest.approx(cards, rel=0.03)
+
+
+# invariant: the base reads these right; an event that falls back to every deck's
+# share has no `narrowed`, only the kind it is read `of`
+@pytest.mark.parametrize(
     "card",
     [
         "Ayara, First of Locthwain",
@@ -518,7 +533,7 @@ def test_a_kind_a_line_of_the_card_turns_a_permanent_into_is_its_own():
 def test_a_colour_the_card_is_has_no_share_of_every_decks(card):
     """A deck that casts the card plays its colour (CR 202.2), so the share of every
     deck, the other colours' among them, is not its share: the condition value."""
-    asked = [e for e in _events(testkit.test_card(card)) if e.narrowed]
+    asked = [e for e in _events(testkit.test_card(card)) if e.narrowed or e.of]
     assert asked
     assert [e.of for e in asked] == [""] * len(asked)
     assert how_often.narrow_share(asked[0], 5, LIMITED) == LIMITED.conditional

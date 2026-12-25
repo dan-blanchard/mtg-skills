@@ -1991,7 +1991,8 @@ def build_concept_tree(
         cmc = 0
     shards = getattr(mc, "shards", None) if isinstance(mc, TypedMirrorNode) else None
     override = getattr(root, "color_override", None)
-    held = override or shards or []
+    # an empty override is phase's own "no colour" (devoid, CR 702.114a)
+    held = (shards if override is None else override) or []
     colours = tuple(c for c in _COLOURS if any(c in str(one) for one in held))
     # b16: a REAL printed cost is phase's ``Cost`` node; transform backs / meld
     # results carry ``NoCost`` (mana value belongs to the front, CR 202.3b).

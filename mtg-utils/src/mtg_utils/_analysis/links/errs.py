@@ -9,6 +9,8 @@ A key ends in ``*`` for every key that begins so; the first row that names a key
 table's order is its row. ``looked``: ``cast`` for a condition looked at as the card is
 cast or enters, ``out`` for one looked at later. Of a condition's negation (``not:``)
 the direction turns round; of "this or that" each arm says its own.
+
+One word is no row of the table: :data:`OWN_COLOUR` is built here.
 """
 
 from __future__ import annotations
