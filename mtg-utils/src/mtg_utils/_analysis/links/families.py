@@ -1374,9 +1374,13 @@ def _goes_again(card: dict) -> Callable[[DeathLink], bool]:
     put = {(k.ability, k.lasts) for k in en.card_enter_links(card) if k.lasts}
     # one its own text sends home each end step is the body's: cast again for each turn
     home = bp.card_body(card).goes_home
+    # a blitz asked of the cast from the graveyard: its sacrifice ends that stay
+    # (CR 702.152a), which the return's own figure holds, never the cast from the hand
+    recast = any(one.route == "cast" for one in en.card_enter_links(card))
     return lambda link: (
         (link.delivery == "delayed" and (link.ability, link.verb) in put)
         or (home and returns_itself(link))
+        or (recast and link.delivery == "delayed" and link.verb == "Blitz")
     )
 
 

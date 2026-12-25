@@ -116,8 +116,6 @@ def _parts(name: str) -> dict[str, fm.Figure]:
         ("Fortune, Loyal Steed", fm.CREATURES_TAPPED, -1.07, -0.97),
         # saddle 2: .594 x 3.51, the cheapest creatures of power 2
         ("Gloryheath Lynx", fm.CREATURES_TAPPED, -2.19, -1.98),
-        # the draw gives up a creature that saddled it (CR 702.171c): .52 x about 2.1
-        ("The Gitrog, Ravenous Ride", fm.CREATURES_TAPPED, -1.1, -0.99),
         # "if this creature isn't saddled": .82 attacks, .61 of them saddled, x 4.3, the
         # cheapest creatures of power 3
         ("Caustic Bronco", fm.CREATURES_TAPPED, -2.24, -2.02),
@@ -458,3 +456,15 @@ def test_a_counter_taken_off_steps_down_from_the_size_it_has(name, low, high):
 def test_a_counter_of_another_kind_is_no_step_of_size():
     # "enters with two shield counters": no +1/+1 counter is taken off
     assert not _parts("Sanctuary Warden")
+
+
+def test_a_creature_given_up_is_not_charged_for_its_tap_too():
+    # "you may sacrifice a creature that saddled it": the permanent, once
+    assert not _parts("The Gitrog, Ravenous Ride")
+    assert _figure("The Gitrog, Ravenous Ride", "removal", "yours: paid") is not None
+
+
+def test_a_blitz_sacrifice_is_not_charged_on_the_cast_from_the_hand():
+    assert (
+        _figure("Tenacious Underdog", "removal", "yours, if aimed at your own") is None
+    )

@@ -113,6 +113,7 @@ UPKEEP = "INFO: the mana that keeps it, on the turns it is kept, never added"
 LAND_GONE = "the land itself, exiled for its own ability: a land a use"
 AFTER_COMBAT = "tapped after combat for what needs no attack: their block alone"
 UNTAPPED_AGAIN = "untapped again by what it buys: their attack alone, half a round"
+GIVEN_UP = "the creature tapped is the one given up: charged once, as a permanent"
 CAPPED = "paid only where it pays: no more than the points it brings"
 NOTHING_BOUGHT = pa.NOTHING_BOUGHT
 OPEN = "open: what it buys has no number yet, so neither has the price"
@@ -415,6 +416,25 @@ def _asks_saddled(unit: AbilityUnit) -> float:
     return float(having.turn_counts()["saddled"]) if _SADDLED in named else 0.0
 
 
+def _not_given_up(
+    card: dict, unit: AbilityUnit, board: Board, needed: int, used: Turns
+) -> float:
+    """The share of a saddling's creatures that are not given up by the line itself
+    ("you may sacrifice a creature that saddled it", CR 702.171c): one sacrificed is
+    charged once, as the permanent it is, and its tap with it."""
+    if not any(tag_of(node) == _SADDLER for node in unit.iter_typed()):
+        return 1.0
+    from mtg_utils._analysis.links import families as fa
+
+    given = sum(
+        f.value
+        for f in fa.figures_of(fa.by_name("leave"), card, board, None)
+        if f.part == pa.PAID
+    )
+    tapped = needed * sum(n for _t, n in used)
+    return max(0.0, 1 - given / tapped) if tapped else 1.0
+
+
 def _keyword_taps(card: dict, tree: ConceptTree, board: Board) -> list[Price]:
     """A Mount's saddle, on the counted share of its attacks made saddled, and enlist,
     on the attacks that find another creature."""
@@ -437,6 +457,7 @@ def _keyword_taps(card: dict, tree: ConceptTree, board: Board) -> list[Price]:
             used = tuple((t, n * saddled) for t, n in used)
             paid = sum(n * bp.crew_rent("yours", int(needed), t) for t, n in used)
             got = replace(got, word=CREW)
+            paid *= _not_given_up(card, unit, board, int(needed), used)
             if _untaps_yours(tree, index):  # half a round: untapped to block
                 paid, got = _half() * paid, replace(got, word=UNTAPPED_AGAIN)
         else:
@@ -444,6 +465,8 @@ def _keyword_taps(card: dict, tree: ConceptTree, board: Board) -> list[Price]:
             paid = _half() * sum(n * bp.crew_rent("yours", 1, t) for t, n in used)
             got = replace(got, count=1, word=BLOCK)
         out.append(_charged(got, card, used, paid, board, points=points))
+        if not paid:
+            out[-1] = replace(out[-1], word=GIVEN_UP)
     # one saddling (one creature enlisted) serves every line that asks for it: the most
     return [max(out, key=lambda p: -p.value)] if out else []
 
@@ -667,6 +690,7 @@ __all__ = [
     "COUNTER",
     "CREW",
     "FOR_A_CAST",
+    "GIVEN_UP",
     "IDLE_PAYS",
     "IN_PLACE",
     "ITSELF",

@@ -835,22 +835,6 @@ def of_a_discard(card: dict, board: Board) -> Callable[[Any, float], float]:
     return lambda link, own: share(card, link, board, own)
 
 
-def spent_share(made: ManaLink, board: Board) -> Callable[[int], float] | None:
-    """The share of your casts on a turn the mana of ``made`` may be spent on, where it
-    may only be spent on some spells (``mana_use.spend``): a life paid for it is paid
-    only where it is spent. ``None`` for any other mana, and where no count reads the
-    kind."""
-    from mtg_utils._analysis.links import card_kinds, mana_use
-
-    got = mana_use.spend(made)
-    kinds = got.kinds
-    if got.word == mana_use.NO_ROW and card_kinds.stands(board):
-        kinds = mana_use.played_kinds(made)
-    if not kinds:
-        return None
-    return lambda turn: mana_use.kind_share(kinds, turn)
-
-
 def free_colour(made: ManaLink, card: dict) -> bool:
     """Whether the same {T} makes a colour without the life (Haunted Screen: {W} or
     {B} free, the other three paid): no count says how often a turn wants which."""

@@ -893,6 +893,22 @@ def mana_it_buys(link: LifeLink, card: dict) -> ManaLink | None:
     return next(paying, next(iter(found), None))
 
 
+def _spent_share(made: ManaLink, board: Board) -> Callable[[int], float] | None:
+    """The share of your casts on a turn the mana of ``made`` may be spent on, where it
+    may only be spent on some spells (``mana_use.spend``): a life paid for it is paid
+    only where it is spent. ``None`` for any other mana, and where no count reads the
+    kind."""
+    from mtg_utils._analysis.links import card_kinds, mana_use
+
+    got = mana_use.spend(made)
+    kinds = got.kinds
+    if got.word == mana_use.NO_ROW and card_kinds.stands(board):
+        kinds = mana_use.played_kinds(made)
+    if not kinds:
+        return None
+    return lambda turn: mana_use.kind_share(kinds, turn)
+
+
 def _used_on(
     link: LifeLink, card: dict, board: Board, note: Note = None
 ) -> tuple[tuple[int, float], ...]:
@@ -902,10 +918,8 @@ def _used_on(
     # a token whose making also asks a creature is paid for when it is made, at the
     # activation's own uses (CR 602.2b: one use, one rate), not when it is spent
     if made is not None and not (made.kind == "token" and made.sacrifices):
-        from mtg_utils._analysis.links.paid import spent_share
-
         turns = mana_use_turns(made, card, board)
-        share = spent_share(made, board)
+        share = _spent_share(made, board)
         if share is None:
             return turns
         return tuple((turn, count * share(turn)) for turn, count in turns)
