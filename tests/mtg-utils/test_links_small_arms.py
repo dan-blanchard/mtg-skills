@@ -197,3 +197,37 @@ def test_the_price_an_aura_hands_out_with_its_card_stays_its_own():
     # invariant: "Sacrifice this artifact", an ability handed to artifacts, is no price
     # of the card that hands it out
     assert paid.given(test_card("Senator Peacock"), LIMITED) == {}
+
+
+# --- an Army or an Incubator of a counted size ----------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "least", "most"),
+    [
+        # .73 arrivals (.19 on turn 5, .14, .11, .09, .06, .04 ...) x .665 (the payment,
+        # and damage to spare), a 1/1 worth 6.4 on turn 5, 5.9, 5.2, 4.7: 2.7
+        ("Bolg of the North", 2.2, 3.2),
+        # the same arrivals x .95; an opponent's yard holds .7 of them on turn 5, 1.1 on
+        # 6, 1.4 on 7, 1.8 on 8, and three milled cards are .16 each one more: an Army of
+        # 1.2, 1.5, 1.9, 2.3, at 6.4 to 6.9 points a use: 4.7
+        ("The Mouth of Sauron", 4.0, 5.5),
+        # .67 casts x .95, 4.7 creatures on both boards on turn 6, 5.2 on 7, 5.6 on 8: a
+        # 5/5 a turn later is worth about 12, less the games that end: 6.7
+        ("Sunfall", 5.7, 7.6),
+    ],
+)
+def test_a_counted_body_beside_what_it_counts(name, least, most):
+    got = mb.made_bodies(test_card(name), LIMITED)
+    assert least < got.value < most
+    assert got.theirs == 0
+    assert _silent(name) == set()
+
+
+def test_the_army_of_the_killed_creatures_controller_is_theirs():
+    """Azog, Moria's Ruin: .86 arrivals x .665, an Army as large as the creature that
+    died (2.2 power): 11 to 13 points a use, an opponent's."""
+    got = mb.made_bodies(test_card("Azog, Moria's Ruin"), LIMITED)
+    assert got.value == 0
+    assert -7.8 < got.theirs < -5.8
+    assert _silent("Azog, Moria's Ruin") == set()

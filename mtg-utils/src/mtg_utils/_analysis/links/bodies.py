@@ -1321,6 +1321,8 @@ def _keyword_whose(tree: ConceptTree, unit: AbilityUnit, node: object) -> str:
     if opponents_carry_out(tree, unit, node):
         return THEIRS
     player = tag_of(getattr(node, "player", None))
+    if player in _REMOVED_ONES:
+        return THEIRS  # the killed creature's controller: you aim at theirs (Azog)
     return YOURS if player in (None, "Controller") else ELSEWHERE
 
 
@@ -1422,10 +1424,11 @@ def _is_x(amount: object) -> bool:
     )
 
 
-def _counters_by(node: object) -> tuple[str, int]:
+def _counters_by(node: object, before: Sequence[object] = ()) -> tuple[str, int]:
     """(what an amass's or incubate's counted N counts, how many times each): an
     ``{X}`` paid, the mana value of the spell its trigger names, "that many" of an
-    event (one, a floor), or what :func:`number_by` names."""
+    event (one, a floor), what the instructions ``before`` it have just done
+    (``how_many.just_done``), or what :func:`number_by` names."""
     amount = getattr(node, "count", None)
     qty = getattr(amount, "qty", None)
     if _is_x(amount):
@@ -1437,6 +1440,8 @@ def _counters_by(node: object) -> tuple[str, int]:
         and tag_of(getattr(qty, "scope", None)) == "EventSource"
     ):
         return how_many.VALUE + how_many.SPELL, 1
+    if done := how_many.just_done(qty, before):
+        return done, 1
     return _counted_by(node)
 
 
@@ -1877,7 +1882,8 @@ def _counted_bodies(
     family."""
     out: list[MadeBodyLink] = []
     event: Mapping[str, Any] = {}
-    for _cnode, node in instructions(unit.effects):
+    nodes = [node for _cnode, node in instructions(unit.effects)]
+    for at, node in enumerate(nodes):
         tag = tag_of(node) or ""
         token = (
             tag == "Token"
@@ -1898,7 +1904,7 @@ def _counted_bodies(
         repeat = effect_wrapper_field(unit.node, node, "repeat_for")
         incubators = 1 if repeat is None or tag != "Incubate" else _fixed_repeat(repeat)
         counted = not token and fixed is None
-        counts, times = _counters_by(node) if counted else ("", 1)
+        counts, times = _counters_by(node, nodes[:at]) if counted else ("", 1)
         use = _use(tree, index, unit, facts, back_face=back_face)
         found = _died_first(unit, node, use)
         # "unless they pay. If they do": one choice of theirs, no condition

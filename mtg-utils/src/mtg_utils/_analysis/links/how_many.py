@@ -29,6 +29,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     entered_this_turn,
     filter_controller,
     filter_core_types,
+    filter_inzone_zones,
     filter_predicates,
     list_field,
 )
@@ -36,7 +37,7 @@ from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Mapping
+    from collections.abc import Callable, Iterable, Mapping, Sequence
 
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
@@ -186,6 +187,12 @@ HALF_OF = "n:half_of:"
 #: cards milled, a colon and the types of card it counts (the milled ones of each type,
 #: and the creature cards that were there).
 MILLED = "n:milled:"
+#: The cards of a kind in a graveyard the same line has milled cards into: this, the
+#: cards milled, a colon, the types counted, a colon and the graveyard's own key.
+MILLED_THERE = "n:milled_there:"
+#: The creatures the same line has just swept, both sides' ("where X is the number of
+#: creatures exiled this way").
+SWEPT = "n:swept"
 #: The loyalty counters on the planeswalker itself: as many as it is printed with (what
 #: its other abilities add and take unread).
 OWN_LOYALTY = "n:own_loyalty"
@@ -300,6 +307,33 @@ def amount_key(
     if found := _of_this_turn(q) or _of_players(q) or _short_of(count):
         return found, 1
     return "", 0
+
+
+def just_done(qty: object, before: Sequence[object]) -> str:
+    """What a quantity counts of the instructions ``before`` it, in order: the excess
+    damage of a hit whose size no card prints (one, a floor: Bolg of the North), every
+    creature a sweep has just taken (Sunfall), the instants and sorceries in the
+    graveyard of a player who has just milled (The Mouth of Sauron); ``""`` for any
+    other."""
+    q, tag = cast("Any", qty), tag_of(qty)
+    last = cast("Any", before[-1]) if before else None
+    done = tag_of(last)
+    if tag == "PreviousEffectAmount" and str(q.channel) == "Excess":
+        return SOME
+    if tag == "FilteredTrackedSetSize" and done in ("ChangeZoneAll", "DestroyAll"):
+        both = filter_core_types(last.target) == ("Creature",)
+        both = both and filter_controller(last.target) is None
+        alike = filter_core_types(q.filter) == ("Creature",)
+        plain = not _more_asked(last.target) and not _more_asked(q.filter)
+        return SWEPT if both and alike and plain else ""
+    if tag == "ObjectCount" and done == "Mill" and tag_of(last.count) == "Fixed":
+        kinds = filter_core_types(q.filter)
+        there = "Graveyard" in filter_inzone_zones(q.filter)
+        aimed = tag_of(last.target) == "Player"
+        if there and aimed and set(kinds) == {"Instant", "Sorcery"}:
+            grave = f"{having.GRAVEYARD}theirs:spells"
+            return f"{MILLED_THERE}{last.count.value}:{ARMS.join(kinds)}:{grave}"
+    return ""
 
 
 def of_its_own_hit(key: str, trigger: object) -> str:
@@ -962,15 +996,18 @@ def _its_own_uses(card: dict, board: Board, turn: int) -> Spread:
 
 
 def _with_the_milled(key: str, turn: int) -> Spread:
-    """:data:`MILLED` on own turn ``turn``: the creature cards already there, and each
-    card milled at the chance one off a library is of a type counted."""
-    many, _, kinds = key.removeprefix(MILLED).partition(":")
+    """:data:`MILLED` or :data:`MILLED_THERE` on own turn ``turn``: the cards of the
+    kind already there (creature cards in yours, or what the key's graveyard holds), and
+    each card milled at the chance one off a library is of a type counted."""
+    more = key.removeprefix(MILLED).removeprefix(MILLED_THERE)
+    many, kinds, *grave = more.split(":", 2)
     of_them = card_kinds.off_the_top(tuple(kinds.split(ARMS)))
     milled = tuple(
         (n, having.tail(int(many), of_them, n) - having.tail(int(many), of_them, n + 1))
         for n in range(int(many) + 1)
     )
-    return _added(having.buried(turn), milled)
+    held = having.counted(grave[0], turn) if grave else having.buried(turn)
+    return _added(held, milled)
 
 
 def _two_to_x(card: dict, board: Board, turn: int) -> Spread:
@@ -1105,8 +1142,11 @@ def _beside_its_own(
         return grown.levels(card, board, turn)
     if key == having.BURIED:
         return having.buried(turn)
-    if key.startswith(MILLED):
+    if key.startswith((MILLED, MILLED_THERE)):
         return _with_the_milled(key, turn)
+    if key == SWEPT:
+        theirs = [board.spread("theirs", turn)] * int(board.opponents)
+        return functools.reduce(_added, theirs, board.spread("yours", turn))
     if key == OWN_USES:
         return _its_own_uses(card, board, turn)
     if key == TWO_TO_X:
