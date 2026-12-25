@@ -8847,3 +8847,21 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   `damage_drains_opponent` does not ask whose step it is.
 - The one condition value is high for "if one or more cards were put into exile this turn" (Ennis, Debate Moderator: 1.85 counters, by hand about 1)
   and for "if that player controls more lands than each other player" (Rivalry).
+
+### Left by `rules-2a`, `rules-3a` and their reviews (2026-12-24)
+
+- Locked in the Cemetery: the tap's own figure asks the graveyard, the lock behind it takes the one condition value (kept down 2.08 for 1.66; the
+  body 5.69 for 4.53).
+- Brightflame and Cleansing Beam read LOW, one creature each where they hit every creature that shares a color; Heart Wolf and Kjeldoran Elite
+  Guard read HIGH.
+- Sandals of Abdallah: phase destroys the creature where the card destroys itself. Our grammar reads it right; the line for "dies" and "leaves"
+  covers `Sacrifice` alone. Rankle, Pitiless Trickster's second body behind "when you do" lacks the `WhenYouDo` phase copies on for seven others.
+- What a card counts by its X is counted as ONE by several families: Bounding Felidar (.30 life for about .66), Tangled Colony (.56 tokens for
+  about .9), Soul of Emancipation (one Angel for up to three; Terastodon, Hour of Need and The Curse of Fenric read one body by the same line).
+- A way to cast that has to be EARNED takes the share of one that may be chosen (prowl, CR 702.76a): Notorious Throng's extra turn .52 for .05 to
+  .15, Latchkey Faerie, Morsel Theft.
+- Jovial Evil: phase counts YOUR white creatures where the card counts that player's. Our grammar reads it right; no line writes it over yet.
+- Graceful Takedown stands in the wrong form (`EnchantedBy`) and "each deal damage equal to their power" is unread; Freelance Muscle's "greatest
+  power and/or toughness" has no form in phase. "Its controller creates" could be read behind an event's object too: ten sentences more, all as
+  phase types them. phase's newest source has `AdmittedPopulationProducer` for that count.
+- Six changes to the code of `rules-3a` leave every test green; none has a real card that would read wrong by it.
