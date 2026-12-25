@@ -471,6 +471,25 @@ def test_a_counter_on_its_groups_curve_stops_as_often_as_it_is_cast():
     assert stopped("Essence Scatter", COUNTED) == stopped("Essence Scatter", LIMITED)
 
 
+# ── A count, or a share of one by a rule ─────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "stated"),
+    [
+        ("Howler's Heavy", False),
+        ("Tolarian Terror", False),  # its cut moves no turn any more
+        ("Drill Too Deep", False),
+        ("Elusive Otter // Grove's Bounty", True),
+        ("Abzan Guide", True),
+    ],
+)
+def test_a_share_of_the_count_is_stated_and_the_count_is_not(name, stated):
+    arrival = ways.as_cast(testkit.test_card(name), COUNTED).arrival
+    assert ways.is_read(arrival)
+    assert ways.is_stated(arrival) is stated
+
+
 # ── What the readout says ────────────────────────────────────────────────────
 
 
