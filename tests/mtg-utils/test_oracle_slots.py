@@ -49,6 +49,9 @@ STILL_OPEN: dict[str, str] = {
     "Hellkite Hatchling": "a static with a condition, 'if it devoured a creature'",
     "Thromok the Insatiable": "the X of the keyword itself, 'devoured this way'",
     "Sea Troll": "'Activate only if' the card itself fought a blue creature",
+    "Avacyn's Judgment": "'instead', X damage divided among 'those permanents'",
+    "Welcome to the Fold": "'instead', a control of 'that creature' with a condition",
+    "From Under the Floorboards": "'instead create X of those tokens'",
 }
 
 ZOMBIES = {
@@ -358,6 +361,10 @@ def test_our_nodes_are_the_shapes_and_the_slots():
         "You Cannot Pass!",
         "Time to Reflect",
         "Sea Troll",
+        "Grave Scrabbler",
+        "Avacyn's Judgment",
+        "Welcome to the Fold",
+        "From Under the Floorboards",
     ],
 )
 def test_phase_reads_the_line_as_before_canary(card):
@@ -453,6 +460,10 @@ def _with_a_counter(kind: str) -> dict:
     return {"type": "Counters", "counters": counters, "comparator": "GE", "count": ONE}
 
 
+def _cast_for(variant: str) -> dict:
+    return {"type": "CastVariantPaid", "variant": variant}
+
+
 BOUNTY, WITHERED = _with_a_counter("bounty"), _with_a_counter("M1M1")
 
 
@@ -486,6 +497,7 @@ BOUNTY, WITHERED = _with_a_counter("bounty"), _with_a_counter("M1M1")
         # phase reads "blocked or were blocked by it this turn" (Gaze of the Gorgon)
         ("You Cannot Pass!", "Destroy", "a legendary creature", "~", "CombatRelation"),
         ("Time to Reflect", "Exile", "a Zombie", "~", "CombatRelation"),
+        ("Grave Scrabbler", "When ~ enters", "madness", "prowl", "CastVariantPaid"),
     ],
 )
 def test_the_rest_of_the_line_is_read(card, starts, phrase, nearest, form):
@@ -581,6 +593,30 @@ def test_the_rest_of_the_line_is_read(card, starts, phrase, nearest, form):
             WITHERED,
             _in_a_block_with(A_WALL),
         ),
+        (
+            "Latchkey Faerie",
+            "When ~ enters",
+            "its prowl cost",
+            "its madness cost",
+            _cast_for("Prowl"),
+            _cast_for("Madness"),
+        ),
+        (
+            "Tyrant of Valakut",
+            "When ~ enters",
+            "its surge cost",
+            "its madness cost",
+            _cast_for("Surge"),
+            _cast_for("Madness"),
+        ),
+        (
+            "Rafter Demon",
+            "When ~ enters",
+            "its spectacle cost",
+            "its madness cost",
+            _cast_for("Spectacle"),
+            _cast_for("Madness"),
+        ),
     ],
 )
 def test_the_phrase_in_a_line_phase_reads_changes_its_one_part(
@@ -634,6 +670,62 @@ def _tapped(node: dict) -> bool:
 )
 def test_other_words_beside_the_block_are_not_read(words, read):
     assert (_written(_place("You Cannot Pass!", "Destroy"), words) is not None) == read
+
+
+@pytest.mark.parametrize(
+    ("asked", "read"),
+    [
+        ("its madness cost was paid", True),
+        ("~'s madness cost was paid", True),
+        # denied, or only in that turn
+        ("its madness cost wasn't paid", False),
+        ("its madness cost was paid this turn", False),
+        # another object's, or nobody's
+        ("its owner's madness cost was paid", False),
+        ("a madness cost was paid", False),
+        # no way of casting it at all, or phase's own node of another kind
+        ("its mana cost was paid", False),
+        ("its kicker cost was paid", False),
+    ],
+)
+def test_other_words_beside_its_madness_cost_are_not_read(asked, read):
+    place = _place("Grave Scrabbler", "When ~ enters")
+    words = place.words.replace("its madness cost was paid", asked)
+    assert (_written(place, words) is not None) == read
+
+
+@pytest.mark.parametrize(
+    "card", ["Avacyn's Judgment", "Welcome to the Fold", "From Under the Floorboards"]
+)
+def test_what_madness_does_instead_is_not_read(card):
+    held = json.dumps(corrected_record(_record(card)))
+    assert '"variant": "Madness"' not in held
+
+
+@pytest.mark.parametrize(
+    ("words", "read"),
+    [
+        ("Return target creature card from a graveyard to its owner's hand.", True),
+        ("Return target creature card from your graveyard to your hand.", True),
+        # a card, and no word where it lies
+        ("Return target creature card to its owner's hand.", False),
+        # nobody's hand but its owner's takes it
+        ("Return target creature to your hand.", False),
+        ("Return target creature card from a graveyard to an opponent's hand.", False),
+        (
+            "Return two target creature cards from a graveyard to its owner's hand.",
+            False,
+        ),
+    ],
+)
+def test_a_card_goes_home_from_a_graveyard(words, read):
+    assert (_written(_place("Disturbing Plot", "Return"), words) is not None) == read
+
+
+@pytest.mark.parametrize("card", ["Disturbing Plot", "Pulse of Murasa"])
+def test_a_card_out_of_any_graveyard_is_phases_own_node(card):
+    place = _place(card, "Return")
+    assert _written(place, place.words) == _phases(place)
 
 
 @pytest.mark.parametrize(
@@ -707,6 +799,8 @@ def test_other_words_beside_last_turn_are_not_read(asked, read):
         ("Wary Farmer", "BattlefieldEntriesThisTurn"),
         # "tap all creatures that blocked this creature this turn"
         ("Joven's Ferrets", "CombatRelation"),
+        # "if its prowl cost was paid"
+        ("Latchkey Faerie", "CastVariantPaid"),
     ],
 )
 def test_the_nearest_forms_own_line_still_gives_that_form(card, nearest):
@@ -880,3 +974,22 @@ def test_a_legendary_partner_is_not_what_is_destroyed():
 def test_the_zombie_and_the_exile_are_read_without_the_ledger():
     keys = {(s.key, s.scope, s.subject) for s in test_signals("Time to Reflect")}
     assert {("exile_removal", "you", ""), ("subtype_ref", "any", "Zombie")} <= keys
+
+
+# ── the madness cost ────────────────────────────────────────────────────────────
+
+
+def test_a_card_back_for_madness_is_a_payload_without_the_ledger():
+    keys = {(s.key, s.scope, s.subject) for s in test_signals("Grave Scrabbler")}
+    assert ("self_etb_payload", "you", "") in keys
+    assert ("creature_recursion", "you", "hand") in keys
+
+
+def test_a_cast_from_the_hand_is_never_one_for_madness():
+    """The numbers count a cast from the hand, and a madness cast is one from exile (CR
+    702.35a): as mayhem's, its card back is worth nothing there. Disturbing Plot's, with
+    no condition, comes by .74."""
+    [never] = [f for f in _figures("Grave Scrabbler", "draw") if f.part == "yours"]
+    [always] = [f for f in _figures("Disturbing Plot", "draw") if f.part == "yours"]
+    assert never.value == 0
+    assert 0.65 <= always.value <= 0.8

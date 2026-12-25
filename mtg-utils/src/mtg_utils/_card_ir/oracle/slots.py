@@ -108,4 +108,12 @@ SLOTS: tuple[Slot, ...] = (
             ),
         ),
     ),
+    Slot(
+        name="CastVariantPaid::Madness",
+        looks=(
+            Look(says="Madness", at="variant", of="CastVariantPaid"),
+            Look(says="Madness", at="variant", of="CastVariantPaidPersistent"),
+            Look(says="Madness", at="variant", of="CastVariantPaidInstead"),
+        ),
+    ),
 )

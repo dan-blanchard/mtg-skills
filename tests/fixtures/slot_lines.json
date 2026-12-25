@@ -48,5 +48,25 @@
     "slot": "CombatRelationSubject::AnyMatching",
     "card": "Sea Troll",
     "reading": "8e36db9a633111384bd00293beccb0402ff19296fe993b1fddee5c9a9acbd80d"
+  },
+  {
+    "slot": "CastVariantPaid::Madness",
+    "card": "Grave Scrabbler",
+    "reading": "315118f29738273af1c046c9c468f5279664b216c3cf4b67f70c3c009e1cf7d0"
+  },
+  {
+    "slot": "CastVariantPaid::Madness",
+    "card": "Avacyn's Judgment",
+    "reading": "133a71374bc56598cd21e26dd0524a84aac5227a470349b8fa88337e5dda72cd"
+  },
+  {
+    "slot": "CastVariantPaid::Madness",
+    "card": "Welcome to the Fold",
+    "reading": "61593ed90bc8471e4a5fef94d76995a5bb3eb64b471e1d06cbb8e9bd2ef0e71b"
+  },
+  {
+    "slot": "CastVariantPaid::Madness",
+    "card": "From Under the Floorboards",
+    "reading": "5e31c04cbb2a0656e380499726032ce87da7e1da38b38221237e125cd0cbf583"
   }
 ]

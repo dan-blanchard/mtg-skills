@@ -64,3 +64,18 @@ the fact; **Looked for**, the types read and the words they were searched by.
 - **Looked for** on 2026-12-25 in `CombatRelationSubject`, `CombatRelation`, `FilterProp`, `CombatHistoryScope`, by `block`, `fought`,
   `matching`, `partner`. Phase's parser says it too, on `HistoryPartner::Filter`: "No relation represents it yet", and "a
   filter-subject relation could represent it".
+
+## CastVariantPaid::Madness
+
+- **Says**: "madness cost" (Grave Scrabbler: "if its madness cost was paid").
+- **Declared** in `types/ability.rs`, `CastVariantPaid`:
+
+```rust
+    /// CR 702.35a: the spell was cast for its madness cost.
+    Madness,
+```
+
+- **Without it**: nothing changes, it is one more value.
+- **Today**: the line is parked. The type has sixteen other ways of casting. `AlternativeManaCostPaid` is true for any alternative
+  mana cost, a cast from exile for any such cast, and `CastingVariant::Madness` is asked only while the cost is being paid.
+- **Looked for** on 2026-12-25 in `CastVariantPaid`, `CastingVariant`, `AbilityCondition`, `TriggerCondition`, by `madness`.

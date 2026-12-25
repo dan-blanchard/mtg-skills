@@ -122,6 +122,14 @@ class CastFrom:
 
 
 @dataclass(frozen=True)
+class CastFor:
+    """The card was cast for one of its other costs: phase's ``variant`` of it."""
+
+    who: Named
+    variant: str
+
+
+@dataclass(frozen=True)
 class Most:
     """More objects of ``kind`` are ``whose`` than any other player's; ``None``: a
     player's, whoever that is."""
@@ -178,6 +186,7 @@ Condition = (
     | Spent
     | Stands
     | CastFrom
+    | CastFor
     | Most
     | YourTurn
     | YouDid
@@ -281,6 +290,33 @@ def _cast_from(ctx: ParseContext) -> comb.Parser[Condition]:
         return CastFrom(ctx.event, zone, owner, elsewhere)
 
     return map_opt(say("you cast", already_named(ctx), _CAST_FROM), of_the_event)
+
+
+#: The other costs phase says a card was cast for, and madness, a slot of ours.
+_OTHER_COST = one_of(
+    {
+        "emerge": "Emerge",
+        "madness": "Madness",
+        "mayhem": "Mayhem",
+        "ninjutsu": "Ninjutsu",
+        "prowl": "Prowl",
+        "sneak": "Sneak",
+        "spectacle": "Spectacle",
+        "surge": "Surge",
+    }
+)
+
+
+def _cast_for(ctx: ParseContext) -> comb.Parser[Condition]:
+    """``its madness cost was paid``: the card's own."""
+    its = map_opt(lit("its"), lambda _its: ctx.it())
+    by_name = comb.value(Named(SELF), comb.tag("~'s"))
+
+    def itself(read: list) -> CastFor | None:
+        who, variant = read
+        return CastFor(who, variant) if who.node == SELF else None
+
+    return map_opt(say(comb.alt(its, by_name), _OTHER_COST, "cost was paid"), itself)
 
 
 def _stands(ctx: ParseContext) -> comb.Parser[Condition]:
@@ -795,6 +831,7 @@ KINDS: tuple[Callable[[ParseContext], comb.Parser[Any]], ...] = (
     _counters,
     _stands,
     _cast_from,
+    _cast_for,
     _spells_cast,
     lambda _ctx: _LANDS_PLAYED,
     _happened,
@@ -840,7 +877,7 @@ def spoken_of(read: Condition) -> Named | None:
             named = [n for c in of if (n := spoken_of(c)) is not None]
             alike = all(n == named[0] for n in named)
             return (named[0] if alike else UNTOLD) if named else None
-        case CountersOn() | Is() | Spent() | Stands() | CastFrom():
+        case CountersOn() | Is() | Spent() | Stands() | CastFrom() | CastFor():
             return read.who
         case Compare(count=1) | Holds() | Paid():
             return UNTOLD
@@ -1052,6 +1089,9 @@ def lower(read: Condition, layer: Layer, ctx: ParseContext) -> dict | None:
             return {"type": "SourceInZone", "zone": read.zone}
         case CastFrom():
             return _was_cast(read) if layer == "trigger" else None
+        case CastFor(variant=variant):
+            paid = {"type": "CastVariantPaid", "variant": variant}
+            return paid if layer != "static" else None
         case Most():
             return _the_most(read, layer)
         case CountersOn(left=True) if layer == "trigger":

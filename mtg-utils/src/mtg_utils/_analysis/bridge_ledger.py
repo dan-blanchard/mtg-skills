@@ -4867,46 +4867,6 @@ BRIDGES.update(
 )
 
 
-# Grave Scrabbler's enters trigger "if its madness cost was paid, you may return
-# target creature card from a graveyard to its owner's hand" parks as an
-# ``unparsed_condition`` residue.
-_MADNESS_PAID_RETURN_RX = re.compile(
-    r"\bif its madness cost was paid, you may return target creature card from a "
-    r"graveyard\b",
-    re.IGNORECASE,
-)
-
-
-def _madness_paid_return_parked(tree: ConceptTree) -> bool:
-    return _says(_MADNESS_PAID_RETURN_RX, tree.residues("unparsed_condition"))
-
-
-BRIDGES.update(
-    {
-        b.bridge_id: b
-        for b in (
-            Bridge(
-                bridge_id="madness_paid_etb_return_parse_failure",
-                key="self_etb_payload",
-                kind="upstream_parse_failure",
-                todo=_residue_todo(
-                    "Grave Scrabbler's enters trigger 'if its madness cost was "
-                    "paid, you may return target creature card'",
-                    "unparsed_condition",
-                ),
-                census=(
-                    "1 hit / the legal corpus (Grave Scrabbler), MTGJSON "
-                    "2026-10-17 @ phase v0.104.0, 2026-10-25"
-                ),
-                pins=("Grave Scrabbler",),
-                gap=_madness_paid_return_parked,
-                match=_madness_paid_return_parked,
-            ),
-        )
-    }
-)
-
-
 # Necromancy's "When ~ enters, if it's on the battlefield, it becomes an Aura …
 # Put target creature card from a graveyard onto the battlefield under your
 # control" parks whole as a ``granter_reference_unreached`` residue.
