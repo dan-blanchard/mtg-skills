@@ -5,7 +5,7 @@ Real cards through the public entry: the card's row, its classes, its readout.""
 import pytest
 
 from mtg_utils._analysis.links import ability_classes as ac
-from mtg_utils._analysis.links import answers, save_impact, trick_impact
+from mtg_utils._analysis.links import answers, boosts, save_impact, trick_impact
 from mtg_utils._analysis.links.families import card_row
 from mtg_utils._analysis.links.impact import BOARDS
 from mtg_utils._analysis.value_readout import card_readout
@@ -93,6 +93,34 @@ def test_a_save_read_at_the_same_row_holds_what_stands_beside_it(card):
 )
 def test_a_save_past_its_price_or_by_a_cycling_reads_the_row(card, low, high):
     assert low < _by_unit(card, "protection")[save_impact.KEPT_UNIT] < high
+
+
+@pytest.mark.parametrize(
+    "card",
+    [
+        test_card("Lotusguard Disciple"),  # lifelink beside, LOW by the save's own row
+        test_card("Hercules, Prince of Power"),
+        test_card("Ezrim, Agency Chief"),  # one of three keywords
+        test_card("Spider-Man, To the Rescue"),  # tapped for it
+    ],
+    ids=lambda v: v["name"],
+)
+def test_a_line_with_a_save_s_figure_is_the_protection_number_s(card):
+    assert _words(card) == {}
+
+
+# invariant: open before and after: the protection number itself has only a word
+@pytest.mark.parametrize(
+    "card",
+    [
+        test_card("Odric, Lunarch Marshal"),
+        test_card("Doors of Durin"),
+        test_card("Captain Marvel, Earth's Protector"),  # a counter it has no link of
+    ],
+    ids=lambda v: v["name"],
+)
+def test_a_save_with_only_a_word_carries_nothing(card):
+    assert any(boosts.PROTECTION_WORD in word for word in _words(card).values())
 
 
 # invariant: what a cast gives up is no removal, an ability it hands out is one

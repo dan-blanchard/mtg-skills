@@ -373,7 +373,7 @@
     "SetDayNight": {"by": [], "said": "the card turning to its other face"},
     "SetLifeTotal": {"by": ["life:SetLifeTotal"], "said": "a life total set"},
     "SetTapState": {"by": ["taps"], "said": "a permanent tapped"},
-    "SetTapState/Tap": {"by": ["taps", "mana", "boost", "locks"], "said": "the card itself tapped"},
+    "SetTapState/Tap": {"by": ["taps", "mana", "boost", "locks", "protection"], "said": "the card itself tapped"},
     "Shuffle": {"by": [], "said": "a step of its own line"},
     "SolveCase": {"by": [], "said": "a step of its own line"},
     "Specialize": {"by": [], "said": "the card turning to its other face"},

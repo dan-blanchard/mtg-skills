@@ -143,10 +143,9 @@ NOUGHT = "0"
 #: may only shrink (``test_links_word_carriers.py`` pins it).
 _REMOVES = ("Pump", "PumpAll", "AddToughness")
 #: What a link row shows of its link, beside its word (``families.link_rows``): it
-#: lowers a creature, it gives no keyword but a save, it says a size, a counted save
-#: holds it.
-LOWERS_A_CREATURE, SAVES_ONLY, SIZES = "lowers", "saves_only", "sizes"
-SHOWS = (LOWERS_A_CREATURE, SAVES_ONLY, SIZES, ON_THE_SAVED)
+#: lowers a creature, it says a size, a counted save holds it.
+LOWERS_A_CREATURE, SIZES = "lowers", "sizes"
+SHOWS = (LOWERS_A_CREATURE, SIZES, ON_THE_SAVED)
 _MANA = "Mana"
 _HASTE = ("boosts", "HASTE_WORD")
 _LAND_PUT = ("arrivals_impact", "LAND_PUT")
@@ -176,10 +175,10 @@ CARRIES = (
         (),
         (),
         "boost",
-        (("boosts", "PROTECTION_WORD"), ("trick_impact", "PROTECTIVE_RIDER")),
+        (("boosts", "PROTECTION_WORD"),),
         (),
-        (SAVES_ONLY,),
-        "a hexproof or the like beside a pump: the protection number reads it",
+        (),
+        "a line that saves is the protection number's: its figure on the line",
     ),
     (
         "enters",

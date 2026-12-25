@@ -2534,7 +2534,6 @@ def _shows(link: object, card: dict) -> list[str]:
     if isinstance(link, bo.BoostLink):
         out = [
             (answers.LOWERS_A_CREATURE, bi.lowers(link) or link.lowered_count),
-            (answers.SAVES_ONLY, not bi.folded_keywords(link) - bo.PROTECTIVE_KEYWORDS),
             (answers.SIZES, link.sets_base),
             (answers.ON_THE_SAVED, sv.holds_beside(link, card)),
         ]

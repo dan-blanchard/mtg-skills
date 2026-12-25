@@ -365,6 +365,9 @@ _READ_WITHOUT_A_LINK = frozenset(
         "W3.given",
         # a free cast: read by the link's own facts, by id (``cost_impact._free_cast``)
         "FC.1",
+        # a save brought by a cycling: its condition asked first, by id
+        # (``save_impact._cycled_cell``)
+        "W7.cycled",
     },
 )
 
