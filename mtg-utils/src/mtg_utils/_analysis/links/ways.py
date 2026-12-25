@@ -501,7 +501,7 @@ def is_read(arrival: Arrival) -> bool:
     half of an adventurer is cast for its own cost, which no cut of the card's is."""
     if isinstance(arrival, Again):
         return is_read(arrival.first_cast)
-    return isinstance(arrival, AsCast | AsAdventure | own_casts.OwnCasts)
+    return isinstance(arrival, AsCast | AsAdventure)
 
 
 def is_stated(arrival: Arrival) -> bool:
@@ -558,7 +558,11 @@ def as_cast(card: dict, board: Board) -> Board:
 
     The same board object each time it is asked while the card is in hand, so the
     readings kept by the board are met again."""
-    if not board.arrival.rows or is_read(board.arrival):
+    if (
+        not board.arrival.rows
+        or is_read(board.arrival)
+        or isinstance(board.arrival, own_casts.OwnCasts)
+    ):
         return board
     return kept_in_hand(
         _AS_CAST, card, (id(board),), board, lambda: _as_cast(card, board)

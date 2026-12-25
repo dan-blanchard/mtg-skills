@@ -45,6 +45,16 @@ def _casts(card, board):
     return out
 
 
+def _figure(card, figure):
+    """What the readout on the counted board says for one family's part."""
+    family, part = figure
+    read = vr.card_readout(card, COUNTED).families
+    (got,) = [
+        g for x in read if x.family == family for g in x.figures if g.part == part
+    ]
+    return got.value
+
+
 def _of_the_file(card):
     return dict(enumerate(oc.of(card).casts, start=1))
 
@@ -498,8 +508,23 @@ def test_a_counter_on_its_groups_curve_stops_as_often_as_it_is_cast():
 )
 def test_a_share_of_the_count_is_stated_and_the_count_is_not(name, stated):
     arrival = ways.as_cast(testkit.test_card(name), COUNTED).arrival
-    assert ways.is_read(arrival)
     assert ways.is_stated(arrival) is stated
+
+
+@pytest.mark.parametrize(
+    ("name", "figure", "low", "high"),
+    [
+        ("Ice Magic", ("removal", "theirs"), 0.44, 0.49),
+        ("Collective Resistance", ("removal", "theirs: artifact"), 0.19, 0.22),
+        ("Nocturnal Hunger", ("effect events", "GiftDelivery: theirs"), 0.23, 0.27),
+    ],
+)
+def test_a_counted_card_of_several_priced_ways_is_shared_out_over_them(
+    name, figure, low, high
+):
+    """The counted casts are of the card: they are shared out over its modes and its
+    gift, as any board's casts are."""
+    assert low <= _figure(testkit.test_card(name), figure) <= high
 
 
 # ── What the readout says ────────────────────────────────────────────────────
