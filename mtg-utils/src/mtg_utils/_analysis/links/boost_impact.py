@@ -1823,9 +1823,7 @@ def _rate_in(
     own, after = how_often.sides(
         link.event_row, board, turn, once=link.event_once, colours=link.event_colours
     )
-    narrow = how_often.narrow_share(
-        how_often.hit_kind(link), turn, board, narrowed=link.event_narrowed
-    )
+    narrow = how_often.narrowed_by(link, turn, board)
     # what the card's own lines bring beside the row's comes on your own turn
     own = own * narrow + how_often.brought(link)
     if link.event_once:

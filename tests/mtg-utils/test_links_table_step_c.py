@@ -100,12 +100,13 @@ def test_c1_the_clash_gates_only_the_return(board, hand):
         # 0.586, 0.613, 0.631). The trigger goes off on the turns one of your
         # creatures hits a player (turn_events' hits_player, "one or more"). Its own
         # body, a Scout's, hits on .315 of its later turns out; the others' are every
-        # such turn less its own, times the share of your creatures that are Scouts,
-        # Pirates or Rogues (a fifth to a seventh): .50, .48 and .45; a Treasure is
-        # one mana once.
-        ("Vaan, Street Thief", LIMITED, 0.4955),
-        ("Vaan, Street Thief", BRAWL, 0.4767),
-        ("Vaan, Street Thief", COMMANDER, 0.4500),
+        # such turn less its own, times the chance that one of those that hit is a Scout,
+        # a Pirate or a Rogue (.15 of your creatures in limited, .08 elsewhere, 1.5 of
+        # them on a turn with any: .21 and .12): .58, .51 and .49 Treasures, one mana
+        # once each, the late ones never spent.
+        ("Vaan, Street Thief", LIMITED, 0.5082),
+        ("Vaan, Street Thief", BRAWL, 0.4841),
+        ("Vaan, Street Thief", COMMANDER, 0.4567),
         # Kellan, the Kid: "Whenever you cast a spell from anywhere other than
         # your hand, you may cast a permanent spell with equal or lesser mana
         # value from your hand without paying its mana cost. If you don't, you

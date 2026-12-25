@@ -456,6 +456,11 @@ def _names_a_type(kind: str) -> bool:
     )
 
 
+def share_counted(kind: str) -> bool:
+    """Whether a file counts what share of your creatures are ``kind``."""
+    return kind in kinds_beside()["share"] or creature_share(kind, 1) is not None
+
+
 def hitter_share(kind: str, turn: int, board: Board) -> float | None:
     """The share of your creatures on own turn ``turn`` that are ``kind``, in the
     average deck of the sets that play it, whatever sort of kind it is (G764): on a

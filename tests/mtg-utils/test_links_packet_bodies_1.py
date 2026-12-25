@@ -64,9 +64,9 @@ def _tenth(value: float) -> tuple[float, float]:
         ("Ka-Zar of the Savage Land", "own", 2.06),
         # one amass a noncreature spell: .99 x .95 uses, the first a 1/1 token
         ("Bothersome Noisemaker", "made", 4.02),
-        # counted: .777 others gone, .78 of them dead, x .7 with power four x .95, and its
-        # own death, a 2/2 Army each (worked)
-        ("Warbeast of Gorgoroth", "made", 5.0),
+        # counted: .777 others gone, .78 of them dead, x .143 with power four x .95: .08,
+        # and its own death, .36, a 2/2 Army each at 6.6 (worked)
+        ("Warbeast of Gorgoroth", "made", 2.9),
         # the attack's counter comes first: a 4/4 at its size beside its
         # counters by band: the curve by size, 2026-12-24
         ("Raging Ravine", "made", 0.843),

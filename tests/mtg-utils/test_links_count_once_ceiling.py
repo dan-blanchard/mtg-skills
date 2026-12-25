@@ -314,13 +314,13 @@ def test_a_gated_step_trigger_whose_rate_is_above_once(board):
 def test_any_creatures_death_is_read_at_both_sides_count(board):
     """Harvester of Souls ({4}{B}{B}): "Whenever another nontoken creature dies, you may
     draw a card." Both sides' creatures leaving are counted since 2026-12-23, so it reads
-    no more once: 1.277 of them over its stay, .76 of them dead, x .7 for the nontoken
-    ones x .95 on limited (worked by hand)."""
+    no more once: 1.277 of them over its stay, .76 of them dead, x .80 of your creatures
+    nontoken x .95 on limited: .738 (worked by hand)."""
     (link,) = draw_links(test_card("Harvester of Souls"))
     assert not any("no measured rate" in word for word in link.unpriced)
     got = cards_gained(test_card("Harvester of Souls"), board)
     if board.name == "limited":
-        assert 0.60 < got < 0.70
+        assert 0.70 < got < 0.78
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)

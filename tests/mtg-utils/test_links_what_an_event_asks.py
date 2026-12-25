@@ -176,7 +176,7 @@ def test_rage_extractor_on_a_deck_without_phyrexian_mana() -> None:
         ("Shadow the Hedgehog", "dying:leaves_creature"),  # with flash or haste
         ("One with the Kami", "dying:leaves_creature"),  # another modified creature
         ("Stone Haven Outfitter", "dying:leaves_creature"),  # an equipped creature
-        ("Kithkin Mourncaller", "your_nonland_leaves"),  # an attacking Kithkin or Elf
+        ("Kithkin Mourncaller", "dying:leaves_creature"),  # an attacking Kithkin or Elf
     ],
 )
 def test_what_an_event_asks_and_no_row_holds_narrows_it(name: str, row: str) -> None:

@@ -55,8 +55,9 @@ from mtg_utils._card_ir.crosswalk.reads import (
 from mtg_utils._card_ir.mirror.runtime import MISSING
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Collection, Iterable, Mapping
 
+    from mtg_utils._analysis.links.boosts import BoostLink
     from mtg_utils._analysis.links.impact import Board, Stays
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
@@ -118,6 +119,18 @@ _THEIRS = {
     ("sacrificed", "Artifact"): "their_artifact_given",
 }
 _EACH = {("enters", "Creature"): "any:creature"}
+#: The rows that count creature spells, of an opponent's or of any player's: what enters
+#: by them is no token (CR 111.1).
+_CREATURE_CASTS = frozenset({"theirs:creature", "any:creature"})
+#: The rows that count creatures and nothing else: a kind's share of them is a file's.
+_OF_CREATURES = _CREATURE_CASTS | {
+    "enters_creature",
+    "leaves_creature",
+    "their_creature_leaves",
+    "gave_creature",
+    f"{_MIRRORED}gave_creature",
+    HITS,
+}
 #: The rows of a token's coming and going, and of what you sacrifice, tokens among it.
 _TOKENS = frozenset({"enters_token", "leaves_token", "gave_permanent"})
 #: phase's zone events that take a permanent off the battlefield.
@@ -189,8 +202,9 @@ class Event:
     #: It goes off once in all: its ability gives its own card up. Its card's own
     #: entering is certain, so an event that is that too is none.
     single: bool = False
-    #: The kind of creature a hit is asked of, where the card is itself of it: its own
-    #: hits come by ``beside``, the others' as often as that kind is counted (G764).
+    #: The kind of creature the event is asked of: it comes as often as its row says,
+    #: times that kind's counted share (G764, G777 (4)). A hit of the card's own kind
+    #: comes by ``beside`` for its own body, by the share for the others.
     of: str = ""
 
 
@@ -208,21 +222,55 @@ def hitters(kind: str, turn: int, board: Board) -> float:
     return qp.step(step["step"]) if step else qp.factor(qp.row("Q1.1"))
 
 
-def narrow_share(of: str, turn: int, board: Board, *, narrowed: bool) -> float:
-    """What a row's count is multiplied by on own turn ``turn``: the hitting kind's
-    share (``of``: :attr:`Event.of`), else the one condition value for a narrowing no
-    file counts."""
+def narrow_share(event: Event, turn: int, board: Board) -> float:
+    """What the count of ``event``'s row is multiplied by on own turn ``turn``: the
+    share of the kind it is asked of (:attr:`Event.of`), and the one condition value for
+    a narrowing no file counts, once where that is the kind itself. A line on "one or
+    more" of a kind asks one among the several that come together: those a turn with
+    any brings, each with the kind's share (stated: independent, HIGH in a deck round
+    the kind that brings two at once)."""
     from mtg_utils._analysis.links import quick_pass as qp
 
-    if of:
-        return hitters(of, turn, board)
-    return qp.factor(qp.row("Q1.1")) if narrowed else 1
+    kind = event.of
+    share = hitters(kind, turn, board) if kind else 1
+    if kind and having.hitter_share(kind, turn, board) is not None:
+        share = 1 - (1 - share) ** _together(event, board, turn)
+    elif kind or not event.narrowed:
+        return share
+    return share * (qp.factor(qp.row("Q1.1")) if event.narrowed else 1)
 
 
-def hit_kind(link: object) -> str:
-    """:attr:`Event.of` of the event of a ``link`` a number has read."""
-    event = getattr(link, "rate_event", None)
-    return event.of if isinstance(event, Event) else ""
+def _together(event: Event, board: Board, turn: int) -> float:
+    """How many creatures bring ``event`` on a turn of yours any of them does, where it
+    goes off once for them all; 1 where it goes off for each."""
+    if not event.once:
+        return 1
+    turns = sides(event.row, board, turn, once=True)[0]
+    return sides(event.row, board, turn)[0] / turns if turns else 1
+
+
+def narrowed_by(link: BoostLink, turn: int, board: Board) -> float:
+    """:func:`narrow_share` of a boost ``link``'s own event, the kind the one a number
+    has read (``fed.on``) where it has one."""
+    event = link.rate_event
+    of = event.of if isinstance(event, Event) else link.event_of
+    asked = Event(
+        link.event_row, once=link.event_once, narrowed=link.event_narrowed, of=of
+    )
+    return narrow_share(asked, turn, board)
+
+
+def asked_kind(row: str, kinds: Iterable[str]) -> str | None:
+    """The kind of creature an event's narrowing tokens ``kinds`` name, where its
+    ``row`` counts creatures alone and a file counts the kind's share of them (G777
+    (4)): never the one condition value. ``""`` where the row holds all that is asked:
+    no token is ever cast. ``None`` where nothing counts it."""
+    rows = [one.removeprefix(DYING) for one in parts(row)]
+    if not (rows and all(one in _OF_CREATURES for one in rows)):
+        return None
+    cast_ones = all(one in _CREATURE_CASTS for one in rows)
+    kind = having.AND.join(k for k in kinds if not (cast_ones and k == "NonToken"))
+    return kind if not kind or having.share_counted(kind) else None
 
 
 def event_of(tree: ConceptTree, unit: AbilityUnit) -> Event | None:
@@ -245,6 +293,7 @@ def event_of(tree: ConceptTree, unit: AbilityUnit) -> Event | None:
         facts["event_row"],
         once=facts["event_once"],
         narrowed=facts["event_narrowed"],
+        of=facts["event_of"],
         colours=facts["event_colours"],
         own=facts["event_own"],
         after=facts["event_after"],
@@ -428,7 +477,19 @@ def _kinds(watched: object) -> tuple[str, ...]:
     ):
         return ("Legendary",)
     types = [t for t in filter_core_types(watched) if t not in ("Permanent", "Card")]
+    if _is_a_creature(watched, types):
+        return ("Creature",)
     return tuple(types) or ("",)
+
+
+def _is_a_creature(watched: object, types: Collection[str]) -> bool:
+    """Whether what a filter names is a creature by all it says, of a kind besides: "an
+    artifact creature", never an artifact beside a creature, and "another Zombie"."""
+    if "Creature" in types:
+        words = list_field(watched, "type_filters")
+        return len(types) > 1 and set(types) <= {w for w in words if isinstance(w, str)}
+    named = {word.lower() for word in filter_subtypes(watched)}
+    return not types and bool(named) and named <= CREATURE_TYPES
 
 
 def _of_a_kind(narrowed: Iterable[str]) -> str:
@@ -528,7 +589,8 @@ def widened(tree: ConceptTree, unit: AbilityUnit, others: object) -> str:
         found = list(dict.fromkeys(found))
         if not (found and all(found)):
             return ""
-        dying = event == "dies" and "Creature" in filter_core_types(others)
+        named = {kind for one in arms_of(others) for kind in _kinds(one)}
+        dying = event == "dies" and "Creature" in {*filter_core_types(others), *named}
         rows = parts(_JOINED.join(found))
         return _JOINED.join(f"{DYING}{row}" if dying else row for row in rows)
     if event == "taps" and _side_of(watched, group=True) == "theirs":
@@ -1008,7 +1070,7 @@ def on_turn(event: Event, board: Board, turn: int) -> Sides:
     """How often ``event`` comes on your own turn ``turn`` and on the opponent's after
     it; a narrowing no file counts at the one condition value (row Q1.1)."""
     own, after = sides(event.row, board, turn, once=event.once, colours=event.colours)
-    share = narrow_share(event.of, turn, board, narrowed=event.narrowed)
+    share = narrow_share(event, turn, board)
     mine = 0.0 if event.after else own * share + event.beside
     return (
         min(mine, 1.0) if event.once else mine,

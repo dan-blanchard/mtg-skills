@@ -258,8 +258,8 @@ def test_a_legendary_spell_is_counted_as_a_legendary_permanent():
         # 3 mana: one or more of either side die on 1.00 halves of its rounds, as counted
         # (the two shares added: 1.33) x .95
         ("Morbid Opportunist", 0.85, 1.05),
-        # each one, nontoken: 1.19 x .7, and its own outlet's .33, x .95
-        ("High-Society Hunter", 0.99, 1.22),
+        # each one, nontoken: 1.19 x .80, and its own outlet's .33, x .95
+        ("High-Society Hunter", 1.12, 1.32),
         # a Bat, a Bird, a Mouse or a Rabbit: .47 of its halves bring one or more (the
         # four shares added: .51) x .95, a scry a quarter card
         ("Valley Questcaller", 0.105, 0.118),
@@ -356,8 +356,6 @@ def test_a_kind_every_set_has_keeps_the_count_over_every_set():
         ("Elegy Acolyte", 0.465, 0.515),
         # "one or more" again, of a creature a turn sooner: .655 turns with a hit
         ("Grazilaxx, Illithid Scholar", 0.59, 0.655),
-        # a kind nobody counted, a Warrior: 1.066 hits, seven in ten of them
-        ("Raiders' Spoils", 0.67, 0.75),
     ],
 )
 def test_a_creature_that_hits_a_player_is_counted(card, low, high):
@@ -374,8 +372,8 @@ def _events(card: dict) -> list:
     ("card", "row", "once", "narrowed"),
     [
         ("Gonti, Night Minister", "hits_player", False, False),
-        # Dragons (only creatures deal combat damage, CR 510.1), a kind nobody counted
-        ("Zurgo and Ojutai", "hits_player", True, True),
+        # Dragons (only creatures deal combat damage, CR 510.1), a kind a file counts
+        ("Zurgo and Ojutai", "hits_player", True, False),
     ],
 )
 def test_whose_creatures_hit_whom(card, row, once, narrowed):
@@ -432,3 +430,63 @@ def test_once_each_turn_is_never_let_free():
 def test_the_second_card_drawn_is_no_second_spell():
     """Mischievous Mystic: .296 of its turns bring a second card, .426 a second spell."""
     assert 0.27 < bodies(testkit.test_card("Mischievous Mystic"), LIMITED) < 0.325
+
+
+@pytest.mark.parametrize(
+    ("card", "kind", "read", "low", "high"),
+    [
+        # .88 Birds as it enters (itself, a defender); then .92 creatures come on its
+        # 1.14 later own turns, .054 of them with defender: .05, for .7 of them all
+        ("Wingmantle Chaplain", "WithKeyword:Defender", bodies, 0.90, 0.98),
+        # .8 creatures a turn on 1.45 later turns, .215 colourless: .25; and the .34
+        # Spawns its own first line makes: .59 damage
+        (
+            "Glaring Fleshraker",
+            "ColorCount:EQ:0",
+            lambda card, board: life_moved(card, board).theirs,
+            0.54,
+            0.66,
+        ),
+        # its own entering .83, and .18 of the 1.16 creatures that follow: .21
+        (
+            "Ayara, First of Locthwain",
+            "HasColor:Black",
+            lambda card, board: life_moved(card, board).theirs,
+            0.90,
+            1.08,
+        ),
+        # .65 hits on each of 1.3 later turns, .086 of them a Warrior's: .07 to .1
+        ("Raiders' Spoils", "Subtype:Warrior", cards_gained, 0.06, 0.11),
+        # .45 turns with a hit, 1.44 hits on each, .58 of your creatures Allies: one of
+        # them on .71 of those turns: .3 to .4 cards, never .58 of the turns (.28)
+        ("Invasion Tactics", "Subtype:Ally", cards_gained, 0.30, 0.38),
+        # a creature's death on either side, 1.55, .053 of them a Zombie's: .08; and its
+        # own, .46: never 1.55 permanents at .7, never the others' alone
+        (
+            "Vengeful Dead",
+            "Subtype:Zombie",
+            lambda card, board: life_moved(card, board).theirs,
+            0.46,
+            0.57,
+        ),
+        # "one or more artifact creatures": creatures alone, .18 of them artifacts
+        ("Losheel, Clockwork Scholar", "Type:Artifact", cards_gained, 0.19, 0.27),
+    ],
+)
+def test_a_creature_of_a_kind_comes_as_often_as_the_kind_is_counted(
+    card, kind, read, low, high
+):
+    """The creatures an event counts, times the kind's counted share of yours on that own
+    turn, whatever they do: never the one condition value (.7 of them)."""
+    record = testkit.test_card(card)
+    assert low < read(record, LIMITED) < high
+    assert [(e.of, e.narrowed) for e in _events(record) if e.of] == [(kind, False)]
+
+
+def test_a_kind_no_file_counts_or_the_card_makes_itself_keeps_the_condition_value():
+    """Fecund Greenshell's "toughness greater than its power" is on no file; the Vehicle
+    Mu Yanling makes, which her own line lets fly, is in no average deck's share."""
+    for card in ("Fecund Greenshell", "Mu Yanling, Wind Rider"):
+        asked = [e for e in _events(testkit.test_card(card)) if e.narrowed]
+        assert [e.of for e in asked] == [""]
+        assert how_often.narrow_share(asked[0], 5, LIMITED) == LIMITED.conditional

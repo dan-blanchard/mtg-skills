@@ -414,10 +414,12 @@ def test_item_4_a_resolving_discard_carries_its_supply():
             "Savra, Queen of the Golgari",
             "theirs",
             (
-                0.04020,  # from the code
-                0.02946,
-                0.1120,
-            ),  # repinned: hold's level (slice H)  ; event counted (worked: Yuma, Savra, Blood Speaker)
+                # the creatures you sacrifice x the share that is black, for .7:
+                # .0402 x .174 / .7, .0295 x .172 / .7, .112 x .172 / .7
+                0.01023,
+                0.00722,
+                0.02759,
+            ),
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )

@@ -62,7 +62,7 @@ from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Collection, Iterator
+    from collections.abc import Callable, Collection, Iterable, Iterator
 
     from mtg_utils._analysis.links import how_often
     from mtg_utils._analysis.links.deaths import DeathLink
@@ -87,6 +87,10 @@ _LIFELINK, _DOUBLE_STRIKE = "lifelink", "doublestrike"
 #: What a filter says of any card in a graveyard: whose it is, and no token.
 _OF_A_CARD = frozenset({_ANOTHER, _NONTOKEN, "Owned"})
 _SUBTYPE = "Subtype:"
+#: How a narrowing says "colorless" (CR 105.2c).
+_COLOURLESS = "ColorCount:EQ:0"
+#: The creature an amass makes (CR 701.47a).
+_ARMY = "Army"
 #: The predefined tokens with "Sacrifice this token" in their own rule (CR 111.10).
 #: phase's event of counters put on a permanent, and its word for a +1/+1 counter.
 _COUNTERS, _PLUS_ONE = "counter_added", "P1P1"
@@ -317,7 +321,7 @@ def makes_it(tree: ConceptTree, unit: AbilityUnit) -> tuple[tuple[int, object], 
 
 
 def _token_made(tree: ConceptTree, node: object) -> set[str]:
-    """The types and subtypes of the token an instruction makes for you; none for any
+    """What the token an instruction makes for you is, its colours too; none for any
     other instruction, a populate among them (LOW): it copies a creature token you have,
     and nobody has counted how often you do."""
     tag = tag_of(node)
@@ -326,13 +330,38 @@ def _token_made(tree: ConceptTree, node: object) -> set[str]:
     if tag_of(getattr(node, "owner", None)) not in (None, "Controller"):
         return set()
     if tag == "Token":
-        return set(map(str, list_field(node, "types")))
+        colours = [f"HasColor:{one}" for one in list_field(node, "colors")]
+        return {*map(str, list_field(node, "types")), *(colours or [_COLOURLESS])}
     if tag != "CopyTokenOf":
         return set()
     copied = getattr(node, "target", None)
     if tag_of(copied) == "SelfRef":
         return {*tree.card_types, *tree.card_subtypes}
     return {*filter_core_types(copied), *filter_subtypes(copied)}
+
+
+def brings_its_kind(tree: ConceptTree, kinds: Iterable[str]) -> bool:
+    """Whether a line of ``tree``'s card, the other half's too (a prepared spell, a
+    back), makes a creature, or a Vehicle, that may be of the creature kind ``kinds``
+    names: a type by the type its line gives it, any other kind (its size, a keyword) by
+    any it makes. No count of the average deck's creatures holds it, nor does any number
+    say how often it fights."""
+    from mtg_utils._card_ir.trees import trees_for
+
+    made = [
+        {_ARMY} if tag_of(effect.node) == "Amass" else _token_made(half, effect.node)
+        for half in trees_for({"oracle_id": tree.oracle_id}) or (tree,)
+        for unit in half.units
+        for effect in unit.effects
+    ]
+    bodies = [one for one in made if one & {"Creature", "Vehicle", _ARMY}]
+    named = {
+        arm.removeprefix(_SUBTYPE)
+        for kind in kinds
+        if _SUBTYPE in kind
+        for arm in kind.removeprefix("Either:").split("|")
+    }
+    return any(not named or named & one for one in bodies)
 
 
 def _tokens(card: dict, tree: ConceptTree, unit: AbilityUnit, board: Board) -> float:
@@ -807,6 +836,7 @@ def may_be(tree: ConceptTree, unit: AbilityUnit) -> bool:
         or activates_it(tree, unit)
         or makes_it(tree, unit)
         or hits_itself(tree, unit)
+        or dies_itself(tree, unit)
         or drinks(tree, unit)
         or _by_a_family(tree, unit)
     )
@@ -844,9 +874,16 @@ _ANYTHING = object()
 
 
 def _names(arm: object, given: _Given) -> bool:
-    """Whether ``arm`` of what a trigger watches names what is ``given`` up."""
+    """Whether ``arm`` of what a trigger watches names what is ``given`` up, or made (a
+    colour, or none, by what its line says: :func:`_token_made`)."""
+    from mtg_utils._analysis.links.deaths import _COLOUR_KINDS, _narrowing
+
     asked = set(filter_predicates(arm))
-    if (given.itself and _ANOTHER in asked) or asked - {_ANOTHER, _TOKEN, _NONTOKEN}:
+    more = asked - {_ANOTHER, _TOKEN, _NONTOKEN}
+    colours = {t for t in _narrowing(arm) if t.partition(":")[0] in _COLOUR_KINDS}
+    if more <= _COLOUR_KINDS and colours <= set(given.kinds):
+        more = set()
+    if (given.itself and _ANOTHER in asked) or more:
         return False
     if (_TOKEN in asked and not given.token) or (_NONTOKEN in asked and given.token):
         return False
@@ -958,9 +995,9 @@ def _own_payments(card: dict, arms: tuple[object, ...], board: Board) -> float:
 
 def hits_itself(tree: ConceptTree, unit: AbilityUnit) -> bool:
     """Whether the card's own body is one of the creatures a trigger names where it
-    waits for a hit by a kind of creature nobody counted ("whenever a Dragon you control
-    deals combat damage to a player" on a Dragon). Where it names every creature of
-    yours the count has the card's own hits already."""
+    waits for a hit by a kind of creature ("whenever a Dragon you control deals combat
+    damage to a player" on a Dragon). Where it names every creature of yours the count
+    has the card's own hits already."""
     from mtg_utils._analysis.links.boosts import _watch_narrowed
     from mtg_utils._analysis.links.deaths import card_meets_narrowing
     from mtg_utils._analysis.links.how_often import hits_a_player
@@ -977,6 +1014,38 @@ def hits_itself(tree: ConceptTree, unit: AbilityUnit) -> bool:
     )
 
 
+def dies_itself(tree: ConceptTree, unit: AbilityUnit) -> bool:
+    """Whether a trigger waits for the card's own death or another's of a counted kind
+    ("whenever this creature or another Zombie dies"): the kind's share is the others',
+    its own comes once a copy (G764's two parts)."""
+    from mtg_utils._analysis.links.boosts import _event_facts
+
+    arms = list_field(getattr(unit.node, "valid_card", None), "filters")
+    return (
+        _is_trigger(unit)
+        and trigger_def_event(cast("Any", unit.node)) == "dies"
+        and any(tag_of(arm) == "SelfRef" for arm in arms)
+        and bool(_event_facts(tree, unit)["event_of"])
+    )
+
+
+def _own_death(card: dict, tree: ConceptTree, board: Board) -> float:
+    """How often over a game the card itself dies, as the token count reads "when this
+    creature dies" (HIGH by the kind's share of it, which the row holds already)."""
+    from mtg_utils._analysis.links.bodies import BodyLink
+    from mtg_utils._analysis.links.impact import body_worth
+
+    dies = BodyLink(
+        card=tree.name,
+        count=1,
+        delivery="triggered:dies",
+        repeatable=False,
+        mana=None,
+        own_death=True,
+    )
+    return body_worth(card, dies, board)
+
+
 def drinks(tree: ConceptTree, unit: AbilityUnit) -> bool:
     """Whether the card is a creature with lifelink whose trigger waits for you to gain
     life: each time it deals damage it brings one (CR 702.15b, 702.15e)."""
@@ -991,8 +1060,8 @@ def drinks(tree: ConceptTree, unit: AbilityUnit) -> bool:
     )
 
 
-def _hit_kind(unit: AbilityUnit) -> str:
-    """The kind of creature a hit is asked of, its narrowings as one kind."""
+def _kind(unit: AbilityUnit) -> str:
+    """The kind of creature an event is asked of, its narrowings as one kind."""
     from mtg_utils._analysis.links.boosts import _watch_narrowed
 
     return having.AND.join(_watch_narrowed(unit))
@@ -1026,7 +1095,7 @@ def _own_combat(
     fights = "attacks" if event.own else "blocks" if event.after else "attacksorblocks"
     twice = _DOUBLE_STRIKE in {normalised_keyword_name(k) for k in tree.card_keywords}
     each = 1 + (twice and not event.once)
-    kind = _hit_kind(unit) if hits else ""
+    asked = _of_its_kind(tree, unit, event)
     waits_a_turn, gave = _can_be_sick(tree), 0.0
     for came, turns in arrival_profiles(printed_value(card), board, stays_as(card)):
         for turn, weight in turns:
@@ -1035,8 +1104,8 @@ def _own_combat(
                 attacking=turn > came or not waits_a_turn,
             )
             if hits and turn > came:
-                every = how_often.sides(how_often.HITS, board, turn, once=event.once)[0]
-                share = how_often.hitters(kind, turn, board)
+                every = how_often.sides(event.row, board, turn, once=event.once)[0]
+                share = how_often.narrow_share(asked, turn, board)
                 its = its * each - share * min(its, every)
             elif hits:
                 its *= each
@@ -1054,12 +1123,20 @@ def fed_event(
     board: Board,
 ) -> how_often.Event:
     """``event``, the one the trigger ``unit`` waits for, with what the card's own lines
-    bring of it beside; where the card is itself of the kind that must hit, the kind."""
+    bring of it beside; where the card is itself of the kind that must hit, the kind,
+    counted or not."""
     often = beside(card, tree, unit, board)
     if not often:
         return event
-    kind = _hit_kind(unit) if hits_itself(tree, unit) else ""
-    return replace(event, beside=often, of=kind)
+    return replace(_of_its_kind(tree, unit, event), beside=often)
+
+
+def _of_its_kind(
+    tree: ConceptTree, unit: AbilityUnit, event: how_often.Event
+) -> how_often.Event:
+    """``event`` asked of the kind of creature the card itself is where it
+    hits (:func:`hits_itself`), as it stands for any other card."""
+    return replace(event, of=_kind(unit)) if hits_itself(tree, unit) else event
 
 
 def _loops(one: AbilityUnit, unit: AbilityUnit) -> bool:
@@ -1092,6 +1169,8 @@ def beside(card: dict, tree: ConceptTree, unit: AbilityUnit, board: Board) -> fl
     here = _tokens(card, tree, unit, board)
     if hits_itself(tree, unit) or drinks(tree, unit):
         here += _own_combat(card, unit, tree, board)
+    if dies_itself(tree, unit):
+        here += _own_death(card, tree, board)
     if not arms and not puts and not own and not here and family is None:
         return 0.0
     made = sum(

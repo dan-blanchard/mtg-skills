@@ -20,8 +20,8 @@ from mtg_utils.testkit import test_card
         (cards_gained, "Monument to Endurance", 0.135),
         # +1/+1 counters, .3 a turn: 2.334 x .3 x .95
         (cards_gained, "Hollowmurk Siege", 0.665),
-        # any creature gone, both sides, 1.277, those that die (.76) x .7 x .95
-        (cards_gained, "Harvester of Souls", 0.646),
+        # any creature gone, both sides, 1.277, those that die (.76), nontoken .80, x .95
+        (cards_gained, "Harvester of Souls", 0.738),
         # the first spell of a turn: 1.084 x .95
         (cards_gained, "Rashmi, Eternities Crafter", 1.030),
         # back from the graveyard at a Demon entering, .007 a turn over its later
