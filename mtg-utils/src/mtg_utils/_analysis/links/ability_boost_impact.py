@@ -2071,16 +2071,21 @@ def _events_added(
     return out
 
 
-def _group_beside_itself(first: BoostLink, link: BoostLink) -> bool:
+def _beside_the_first(first: BoostLink, link: BoostLink) -> bool:
     """Whether ``link`` is the keyword a line hands your creatures beside the power or
-    toughness it gives the card itself (``first``)."""
+    toughness it gives the card itself, or another group of them (``first``: "all other
+    attacking creatures get +1/+1. Other red attacking creatures gain trample")."""
+    apart = first.who == "self" or (
+        first.who == "group" and first.narrowed != link.narrowed
+    )
     return (
-        first.who == "self"
-        and bool(first.power or first.toughness)
+        apart
+        and bool(first.power or first.toughness or first.amount == "counted")
         and not first.option
         and link.who == "group"
         and bool(link.keywords)
         and not (link.power or link.toughness)
+        and first.instruction != link.instruction
     )
 
 
@@ -2109,9 +2114,9 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
             once[at] = (qp.marked(both, qp.row(tr.RIDER_ID)), lk)
     for p, lk in zip(parts, links, strict=True):
         # "this creature gets +1/+0 and creatures you control gain trample": two
-        # effects on two recipients, both of them each time
+        # instructions on two recipients, both of them each time (CR 608.2c)
         key = (lk.unit, not p.value)
-        if key in once and _group_beside_itself(once[key][1], lk):
+        if key in once and _beside_the_first(once[key][1], lk):
             first, own = once[key]
             both = replace(first, value=first.value + p.value, life=first.life + p.life)
             once[key] = (both, own)

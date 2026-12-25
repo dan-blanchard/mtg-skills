@@ -5078,7 +5078,8 @@ _AS_BEFORE: frozenset[str] = frozenset(
     {"ParentTarget", "ParentTargetSlot", "TrackedSet"}
 )
 #: The one object every such instruction shares: the card itself, the event's own.
-_ONE_OBJECT: Mapping[str, str] = {"SelfRef": "itself", "TriggeringSource": "event"}
+EVENTS_OWN = "event"
+_ONE_OBJECT: Mapping[str, str] = {"SelfRef": "itself", "TriggeringSource": EVENTS_OWN}
 
 
 def acts_on(tree: ConceptTree, node: object) -> str:

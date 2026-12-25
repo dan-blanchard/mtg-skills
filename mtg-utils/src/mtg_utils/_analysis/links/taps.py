@@ -128,6 +128,8 @@ _DURATIONS: dict[str, str] = {
     "WhileControllingHost": WHILE_CONTROLLED,
 }
 #: An "it" a rider acts on: the tapped object of the same ability.
+#: ``TapLink.acts_on`` of "tap it", the event's own object (``terms.acts_on``).
+EVENTS_OWN = terms.EVENTS_OWN
 _IT: frozenset[str] = frozenset(
     {"ParentTarget", "ParentTargetSlot", "TrackedSet", "TrackedSetFiltered"}
 )

@@ -66,6 +66,7 @@ from mtg_utils._analysis.links.how_many import PERMANENT, answered, board_counts
 from mtg_utils._analysis.links.impact import (
     arrival_profiles,
     cast_by,
+    outcomes_weighed,
     printed_value,
     rated_by_its_stay,
     stays_as,
@@ -505,6 +506,11 @@ class Events:
     asked: float = 0.0
 
 
+#: phase's tag for an effect that confers a static: it types one sentence as several
+#: ("becomes a 3/2 creature. It can't be blocked"), so two of them in one use are one.
+_CONFERS = "GenericEffect"
+
+
 def events(
     card: dict, board: Board, links: Sequence[EffectEventLink] | None = None
 ) -> Events:
@@ -527,10 +533,12 @@ def events(
     parts = []
     for verb, side in keys:
         sized = [
-            (getattr(got, side), rated_by_its_stay(_as_a_line(link)))
+            (getattr(got, side), rated_by_its_stay(link))
             for link, got in read
             if link.verb == verb and getattr(got, side)
         ]
+        if not verb.startswith(_CONFERS):
+            sized = outcomes_weighed(sized, board, frozenset())
         parts.append(((verb, side), sum_by_ability(sized, event_rate=board.event_rate)))
     asked: dict[str, float] = {}
     for link, _got in read:
@@ -544,15 +552,6 @@ def events(
         left=tuple(dict.fromkeys(left)),
         asked=sum(asked.values()),
     )
-
-
-def _as_a_line(link: EffectEventLink) -> EffectEventLink:
-    """``link`` under its own line's key where a spell has several and no choice is
-    between them: the lines of one spell are each done as it resolves (CR 608.2c), so
-    the raid copy of Howl of the Horde is one more event, not the first again."""
-    if link.delivery != "spell" or link.option or link.branch:
-        return link
-    return replace(link, ability=link.unit)
 
 
 def outcome_chance(link: EffectEventLink, board: Board) -> float:
