@@ -73,6 +73,7 @@ from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import Uses
 from mtg_utils._analysis.links.taps import _decided, _may_pay, _stated_condition
 from mtg_utils._card_ir.crosswalk.reads import (
+    CHOSEN_PLAYER_SCOPE,
     FLIP_OUTCOME_FIELDS,
     ability_cost,
     chosen_x_sign,
@@ -83,6 +84,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_target_count,
     effect_targets_object,
     effect_wrapper_field,
+    filter_controller,
     filter_core_types,
     filter_inzone_zones,
     fixed_count,
@@ -838,6 +840,9 @@ def _typed_player(unit: AbilityUnit, node: object) -> tuple[str, bool] | None:
         return "theirs", True  # the one opponent chosen (CR 702.174a); the finder
     if _slows(node):
         return "theirs", True  # the controller of what the line bounces
+    if filter_controller(getattr(node, "target", None)) == CHOSEN_PLAYER_SCOPE:
+        # "choose an opponent. Untap ... all nonland permanents that player controls"
+        return "theirs", True
     if tag_of(node) == "RevealHand" and _only_seen(unit, node):
         return "theirs", True  # one player's hand, never yours
     if unpreventable(node):

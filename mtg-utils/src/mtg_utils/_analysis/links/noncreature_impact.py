@@ -135,7 +135,7 @@ import functools
 import math
 import operator
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.card_reads import whole
@@ -168,6 +168,7 @@ from mtg_utils._analysis.links.impact import (
     cast_value,
     kept_away,
     library_row,
+    one_each,
     own_stay,
     per_use,
     side_share,
@@ -1488,18 +1489,28 @@ class _Both(NamedTuple):
         return (*self.kinds, *self.creatures)
 
 
+def _of_a_kind(
+    parts: list[tuple[float, DeathLink]], board: Board
+) -> list[tuple[float, DeathLink]]:
+    """One use's instructions on permanents of one kind, as on one permanent."""
+    one = "one permanent"
+    return one_each([(got, replace(link, acts_on=one)) for got, link in parts], board)
+
+
 def _one_use(items: list[tuple[_Both, DeathLink]], board: Board) -> _Both:
     """What one use of one ability takes: the use that takes the most and the best
     reading of each of its instructions (``impact.best_use``, by what a link takes in
     all), then each kind over those links (``impact.use_value``: "destroy up to one
-    target artifact, up to one target creature" does both)."""
+    target artifact, up to one target creature" does both). A second permanent of ONE
+    kind ("and up to one other target artifact or enchantment": Relic Crush) is read as
+    no more than the first, as a link on several targets is: a floor."""
     if len(items) == 1:
         return items[0][0]
     kept = {id(link) for link in best_use([(g.total, lk) for g, lk in items], board)}
     parts = [(got.flat(), link) for got, link in items if id(link) in kept]
     width = len(KINDS)
     each = [
-        use_value([(got[i], link) for got, link in parts], board)
+        use_value([(got[i], link) for got, link in parts], board, beside=_of_a_kind)
         for i in range(width + width)
     ]
     return _Both(Kinds(*each[:width]), Kinds(*each[width:]))

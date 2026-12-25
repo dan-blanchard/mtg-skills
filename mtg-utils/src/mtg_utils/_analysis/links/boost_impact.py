@@ -5003,7 +5003,8 @@ def link_boosted(
         once = replace(link, amount="fixed", count=1, power=1, toughness=1)
         read = link_boosted(once, card, board, when)
         if read.value:
-            on_each = link.who == "one" and not link.targeted
+            # (of a narrower group, "each Gamma creature", nobody counted a second)
+            on_each = link.who == "one" and not (link.targeted or link.narrowed)
             if on_each and link.acts_on == link.instruction:
                 # "on each creature you control" (Bristly Bill): a second one, where it
                 # holds a counter too

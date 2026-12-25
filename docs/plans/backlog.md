@@ -15,7 +15,9 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   for removal (Syr Vondam). (e) An "instead" in a boost or a mill is the better arm, its condition unweighed there (Wakandan Royal
   Guard, Exhibition Tidecaller). (f) A doubling over each creature you control takes a stated share for the counters the second one
   holds (`Board.with_counter`), LOW on a card that hands them out itself (Bristly Bill). (g) A trick's second target counts where a
-  second creature attacks; a second one that blocks is left out, LOW.
+  second creature attacks; a second one that blocks is left out, LOW. (h) Phase drops "of an opponent's choice" from Cuombajj
+  Witches' second target, so it reads as your own aim and is added, HIGH: a rule of our parser would write its `target_chooser`.
+  (i) A second artifact or enchantment beside the first (Relic Crush, Return to Dust) needs a count of how often there is one.
 - **Bodies by size: what the slice `body-curve` left** (2026-12-24; ADR-0070's amendment "a body is worth its size, point by
   point"; notes and every reader in `~/mtg/tuner-work/cause-graph/impact/body-curve/notes.md`). FIRST, the boosts: a counter, a pump
   and an anthem still count by a band's step beside a body on the curve (the file's block `step` is theirs), and with them the two

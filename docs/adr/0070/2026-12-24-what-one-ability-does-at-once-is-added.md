@@ -49,6 +49,17 @@ name are no second pump: a pump that then fights reads one creature, as before (
   and an event no file counts is the card's alternative (Syr Vondam, Sunstar Exemplar).
 - One permission phase types as several statics ("becomes a 3/2 creature. It can't be blocked").
 - An "instead" whose condition no number weighs: the better arm.
+- An instruction another player decides on ("each opponent may", "for each opponent who does", a
+  voter's own: Tempt with Glory, Master of Ceremonies), and every instruction of an ability with a
+  sentence phase left unread (Light Up the Night, Rite of Ruin): nobody says they are done together.
+- Several instructions each on a condition of its OWN: how many hold nobody counted, so the best of
+  them counts (Kathril, Aspect Warper). One condition over the whole ability is one: both are done
+  (Dust Animus).
+- A second permanent of one kind that is no creature: read as one, as a link on several targets is
+  (Relic Crush). Several KINDS are added (Urgent Necropsy).
+- What is given up as a cost beside what it buys (Scapegoat, Necrotic Sliver), and two abilities one
+  static hands out, which share the bearer's tap (Wolfhunter's Quiver).
+- An "instead" whose arms the weighing holds unread (Golden Demise).
 - Several MODES of one card bought together: not touched here. A modal card reads as it did.
 
 A price stays one price: what is added are the figures of the instructions, each already at the

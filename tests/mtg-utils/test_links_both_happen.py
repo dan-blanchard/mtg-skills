@@ -35,6 +35,11 @@ def _figure(name: str, family: str, part: str) -> float:
         ("Kheru Goldkeeper", "boosts", "yours", 2.70, 2.90),
         # +1/+1 1.70, reach .66, deathtouch 1.66: no more than a creature with all three
         ("Gift of the Viper", "boosts", "yours", 3.30, 4.05),
+        # one condition for both: two +1/+1 counters 1.87 and a lifelink counter .79
+        ("Dust Animus", "boosts", "yours", 2.50, 2.80),
+        # eleven counters, each on a condition of its own: the best one (double strike
+        # 2.75) and the +1/+1 counter on Kathril 2.95
+        ("Kathril, Aspect Warper", "boosts", "yours", 5.40, 6.00),
         # three targets, the second and third where as many creatures are out
         ("Incremental Growth", "boosts", "yours", 6.30, 8.00),
         # six damage .62, two at another creature .34 where a second one is there
@@ -155,6 +160,46 @@ def test_an_abilitys_second_target_is_added_once() -> None:
 def test_a_price_is_not_added_to_what_it_pays_for() -> None:
     took = im.impact(test_card("Grist, the Hunger Tide"), LIMITED, "yours")[0]
     assert 0.87 <= took <= 0.95
+
+
+@pytest.mark.parametrize(
+    ("name", "family", "part", "low", "high"),
+    [
+        # "-2/-2 to all ... instead only to your opponents'": one sweep either way
+        ("Golden Demise", "removal", "theirs", 0.90, 1.00),
+        # "X damage ... X plus 1 instead", a sentence phase left unread
+        ("Light Up the Night", "removal", "theirs", 0.64, 0.73),
+        # what each Sliver sacrifices is the price of the destroyed permanent
+        ("Necrotic Sliver", "removal", "theirs", 0.73, 0.81),
+        # its second line hits an opponent's creatures alone
+        ("Seismic Wave", "removal", "yours, if aimed at your own", 0.56, 0.62),
+        # it doubles the counters on each GAMMA creature: on itself, for sure
+        ("Hulk, Strongest There Is", "boosts", "yours", 5.90, 6.40),
+        # twelve keywords, each only if the creature that entered has it
+        ("Mutable Pupa", "effect events", "ApplyPerpetual: yours", 1.35, 1.49),
+        # what each opponent MAY do, and "for each opponent who does"
+        ("Tempt with Glory", "boosts", "yours", 4.20, 4.60),
+        # two abilities it hands out share the bearer's tap
+        ("Wolfhunter's Quiver", "removal", "theirs", 0.32, 0.36),
+        # a second artifact nobody counted
+        ("Relic Crush", "removal", "theirs: artifact", 0.19, 0.22),
+        # one prohibition printed as two
+        ("Abeyance", "effect events", "AddRestriction: theirs", 0.74, 0.82),
+    ],
+)
+# invariant: a second line that is no second thing done adds nothing
+def test_what_only_looks_like_a_second_thing_is_not_added(
+    name: str, family: str, part: str, low: float, high: float
+) -> None:
+    assert low <= _figure(name, family, part) <= high
+
+
+def test_the_permanents_of_a_chosen_opponent_are_theirs() -> None:
+    """Intellectual Offering untaps yours, and that player's: one event a side (both
+    were read as yours)."""
+    for side in ("yours", "theirs"):
+        untaps = _figure("Intellectual Offering", "effect events", f"Untap: {side}")
+        assert 0.64 <= untaps <= 0.71
 
 
 # invariant: a pump and a fight name two creatures, one of them pumped

@@ -7269,6 +7269,225 @@
     "type_line": "Sorcery"
    }
   },
+  "Abeyance": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Until end of turn, target player can't cast instant or sorcery spells, and that player can't activate abilities that aren't mana abilities.\nDraw a card.",
+       "duration": "UntilEndOfTurn",
+       "effect": {
+        "restriction": {
+         "activity": {
+          "spell_filter": {
+           "filters": [
+            {
+             "controller": null,
+             "properties": [],
+             "type": "Typed",
+             "type_filters": [
+              "Instant"
+             ]
+            },
+            {
+             "controller": null,
+             "properties": [],
+             "type": "Typed",
+             "type_filters": [
+              "Sorcery"
+             ]
+            }
+           ],
+           "type": "Or"
+          },
+          "type": "CastSpells"
+         },
+         "affected_players": {
+          "type": "TargetedPlayer"
+         },
+         "expiry": {
+          "type": "EndOfTurn"
+         },
+         "source": 0,
+         "type": "ProhibitActivity"
+        },
+        "type": "AddRestriction"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": "UntilEndOfTurn",
+        "effect": {
+         "restriction": {
+          "activity": {
+           "exemption": "ManaAbilities",
+           "type": "ActivateAbilities"
+          },
+          "affected_players": {
+           "type": "ParentTargetedPlayer"
+          },
+          "expiry": {
+           "type": "EndOfTurn"
+          },
+          "source": 0,
+          "type": "ProhibitActivity"
+         },
+         "type": "AddRestriction"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": {
+         "condition": null,
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "count": {
+           "type": "Fixed",
+           "value": 1
+          },
+          "target": {
+           "type": "Controller"
+          },
+          "type": "Draw"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": null,
+         "sub_link": "SequentialSibling",
+         "target_prompt": null
+        },
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Instant"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "White"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "oathbreaker": "legal",
+      "premodern": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [
+       "White"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "1025ced4-9cec-45ab-98de-801c77a3ad1e",
+       "9987d80f-d2cb-4cc1-b728-1506d2d41cde"
+      ]
+     },
+     "name": "Abeyance",
+     "non_ability_text": null,
+     "oracle_text": "Until end of turn, target player can't cast instant or sorcery spells, and that player can't activate abilities that aren't mana abilities.\nDraw a card.",
+     "power": null,
+     "printings": [
+      "OLEP",
+      "WC97",
+      "WC98",
+      "WTH"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2004-10-04",
+       "text": "Abeyance does not affect abilities which are not activated, such as static abilities and triggered abilities. It also doesn't stop the declaration of attackers or blockers."
+      },
+      {
+       "date": "2004-10-04",
+       "text": "Abeyance never prevents mana abilities from being activated."
+      },
+      {
+       "date": "2004-10-04",
+       "text": "Abeyance prohibits activated abilities of cards which are not on the battlefield."
+      },
+      {
+       "date": "2008-08-01",
+       "text": "This can't be used as a counterspell. It will have no effect on spells which were on the stack when it was cast, nor on those cast in response to it."
+      }
+     ],
+     "scryfall_oracle_id": "6300de53-6e71-4f0e-87e1-b0acd25c59a8",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 2.0,
+    "color_identity": [
+     "W"
+    ],
+    "colors": [
+     "W"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "not_legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{1}{W}",
+    "name": "Abeyance",
+    "oracle_id": "6300de53-6e71-4f0e-87e1-b0acd25c59a8",
+    "oracle_text": "Until end of turn, target player can't cast instant or sorcery spells, and that player can't activate abilities that aren't mana abilities.\nDraw a card.",
+    "type_line": "Instant"
+   }
+  },
   "Abhorrent Oculus": {
    "phase_records": [
     {
@@ -631212,6 +631431,295 @@
     "type_line": "Creature — Wolf"
    }
   },
+  "Dust Animus": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "activation_restrictions": [
+        {
+         "type": "AsSorcery"
+        }
+       ],
+       "activation_zone": "Hand",
+       "condition": null,
+       "cost": {
+        "costs": [
+         {
+          "cost": {
+           "generic": 1,
+           "shards": [
+            "White"
+           ],
+           "type": "Cost"
+          },
+          "type": "Mana"
+         },
+         {
+          "count": 1,
+          "filter": {
+           "type": "SelfRef"
+          },
+          "type": "Exile",
+          "zone": "Hand"
+         }
+        ],
+        "type": "Composite"
+       },
+       "description": null,
+       "duration": null,
+       "effect": {
+        "permission": {
+         "turn_plotted": 0,
+         "type": "Plotted"
+        },
+        "target": {
+         "type": "SelfRef"
+        },
+        "type": "GrantCastingPermission"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Spirit"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "White"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [
+      "Flying",
+      {
+       "Plot": {
+        "generic": 1,
+        "shards": [
+         "White"
+        ],
+        "type": "Cost"
+       }
+      }
+     ],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "standard": "legal",
+      "standardbrawl": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [
+       "White"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "70719e7b-6f02-4c1a-9f11-79b2b0d9846a",
+       "d0d9d4f0-48ec-43e6-bb93-a9589790417b"
+      ]
+     },
+     "name": "Dust Animus",
+     "non_ability_text": null,
+     "oracle_text": "Flying\nIf you control five or more untapped lands, this creature enters with two +1/+1 counters and a lifelink counter on it.\nPlot {1}{W} (You may pay {1}{W} and exile this card from your hand. Cast it as a sorcery on a later turn without paying its mana cost. Plot only as a sorcery.)",
+     "power": {
+      "type": "Fixed",
+      "value": 2
+     },
+     "printings": [
+      "OTJ",
+      "POTJ"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [
+      {
+       "condition": {
+        "comparator": "GE",
+        "lhs": {
+         "qty": {
+          "filter": {
+           "controller": "You",
+           "properties": [
+            {
+             "type": "Untapped"
+            },
+            {
+             "type": "InZone",
+             "zone": "Battlefield"
+            }
+           ],
+           "type": "Typed",
+           "type_filters": [
+            "Land"
+           ]
+          },
+          "type": "ObjectCount"
+         },
+         "type": "Ref"
+        },
+        "rhs": {
+         "type": "Fixed",
+         "value": 5
+        },
+        "type": "OnlyIfQuantity"
+       },
+       "description": "If you control five or more untapped lands, ~ enters with two +1/+1 counters and a lifelink counter on it.",
+       "destination_zone": "Battlefield",
+       "event": "Moved",
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "count": {
+          "type": "Fixed",
+          "value": 2
+         },
+         "counter_type": "P1P1",
+         "target": {
+          "type": "SelfRef"
+         },
+         "type": "PutCounter"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": {
+         "condition": null,
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "count": {
+           "type": "Fixed",
+           "value": 1
+          },
+          "counter_type": "lifelink",
+          "target": {
+           "type": "SelfRef"
+          },
+          "type": "PutCounter"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": null,
+         "target_prompt": null
+        },
+        "target_prompt": null
+       },
+       "mode": {
+        "type": "Mandatory"
+       },
+       "valid_card": {
+        "type": "SelfRef"
+       }
+      }
+     ],
+     "rulings": [
+      {
+       "date": "2024-04-12",
+       "text": "Exiling a card using its plot ability is a special action. Once you announce you’re taking that action, no other player can respond by trying to remove that card from your hand."
+      },
+      {
+       "date": "2024-04-12",
+       "text": "If a plotted card has {X} in its mana cost, you must choose 0 as the value of X when casting it without paying its mana cost."
+      },
+      {
+       "date": "2024-04-12",
+       "text": "If you’re casting a plotted card from exile without paying its mana cost, you can’t choose to cast it for any other alternative costs. You can, however, pay additional costs, such as kicker costs. If the plotted card has any mandatory additional costs, those must still be paid to cast the spell."
+      },
+      {
+       "date": "2024-04-12",
+       "text": "Plot abilities are written “Plot [cost],” which means “Any time you have priority during your main phase while the stack is empty, you may pay [cost] and exile this card from your hand. It becomes plotted.”"
+      },
+      {
+       "date": "2024-04-12",
+       "text": "You can’t cast a plotted card on the same turn it became plotted. On any future turn, you may cast that card from exile without paying its mana cost during your main phase while the stack is empty."
+      }
+     ],
+     "scryfall_oracle_id": "494f8c29-7626-43ed-b0b8-fb9afd4cd5d3",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 3
+     },
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 2.0,
+    "color_identity": [
+     "W"
+    ],
+    "colors": [
+     "W"
+    ],
+    "keywords": [
+     "Flying",
+     "Plot"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "legal",
+     "standardbrawl": "legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{1}{W}",
+    "name": "Dust Animus",
+    "oracle_id": "494f8c29-7626-43ed-b0b8-fb9afd4cd5d3",
+    "oracle_text": "Flying\nIf you control five or more untapped lands, this creature enters with two +1/+1 counters and a lifelink counter on it.\nPlot {1}{W} (You may pay {1}{W} and exile this card from your hand. Cast it as a sorcery on a later turn without paying its mana cost. Plot only as a sorcery.)",
+    "power": "2",
+    "toughness": "3",
+    "type_line": "Creature — Spirit"
+   }
+  },
   "Dust Stalker": {
    "phase_records": [
     {
@@ -904007,6 +904515,201 @@
     "type_line": "Legendary Artifact — Vehicle"
    }
   },
+  "Golden Demise": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "All creatures get -2/-2 until end of turn. If you have the city's blessing, instead only creatures your opponents control get -2/-2 until end of turn.",
+       "duration": "UntilEndOfTurn",
+       "effect": {
+        "power": {
+         "type": "Fixed",
+         "value": -2
+        },
+        "target": {
+         "controller": null,
+         "properties": [],
+         "type": "Typed",
+         "type_filters": [
+          "Creature"
+         ]
+        },
+        "toughness": {
+         "type": "Fixed",
+         "value": -2
+        },
+        "type": "PumpAll"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": {
+         "inner": {
+          "type": "HasCityBlessing"
+         },
+         "type": "ConditionInstead"
+        },
+        "cost": null,
+        "description": null,
+        "duration": "UntilEndOfTurn",
+        "effect": {
+         "power": {
+          "type": "Fixed",
+          "value": -2
+         },
+         "target": {
+          "type": "Any"
+         },
+         "toughness": {
+          "type": "Fixed",
+          "value": -2
+         },
+         "type": "Pump"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Sorcery"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Black"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [
+      "Ascend"
+     ],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [
+       "Black",
+       "Black"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "confirmed_misparse": "target_wrong",
+      "source_printing_ids": [
+       "88bb420a-8bf1-4504-b1b5-2d929be978be"
+      ]
+     },
+     "name": "Golden Demise",
+     "non_ability_text": null,
+     "oracle_text": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nAll creatures get -2/-2 until end of turn. If you have the city's blessing, instead only creatures your opponents control get -2/-2 until end of turn.",
+     "power": null,
+     "printings": [
+      "RIX"
+     ],
+     "rarities": [
+      "uncommon"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2018-01-19",
+       "text": "A permanent is any object on the battlefield, including tokens and lands. Spells and emblems aren’t permanents."
+      },
+      {
+       "date": "2018-01-19",
+       "text": "Golden Demise affects only creatures that are on the battlefield at the time it resolves. Creatures that enter the battlefield later in the turn won’t get -2/-2. Similarly, if you have the city’s blessing, creatures that come under your opponents’ control later in the turn won’t get -2/-2."
+      },
+      {
+       "date": "2018-01-19",
+       "text": "If you cast a spell with ascend, you don’t get the city’s blessing until it resolves. Players may respond to that spell by trying to change whether you get the city’s blessing."
+      },
+      {
+       "date": "2018-01-19",
+       "text": "If you control ten permanents but don’t control a permanent or resolving spell with ascend, you don’t get the city’s blessing. For example, if you control ten permanents, lose control of one, then cast Golden Demise, you won’t have the city’s blessing and the spell will affect creatures you control."
+      },
+      {
+       "date": "2018-01-19",
+       "text": "If your tenth permanent enters the battlefield and then a permanent leaves the battlefield immediately afterwards (most likely due to the “Legend Rule” or due to being a creature with 0 toughness), you get the city’s blessing before it leaves the battlefield."
+      },
+      {
+       "date": "2018-01-19",
+       "text": "Once you have the city’s blessing, you have it for the rest of the game, even if you lose control of some or all of your permanents. The city’s blessing isn’t a permanent itself and can’t be removed by any effect."
+      }
+     ],
+     "scryfall_oracle_id": "e4648fa3-0343-414b-b04d-07fe0d132145",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 3.0,
+    "color_identity": [
+     "B"
+    ],
+    "colors": [
+     "B"
+    ],
+    "keywords": [
+     "Ascend"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{1}{B}{B}",
+    "name": "Golden Demise",
+    "oracle_id": "e4648fa3-0343-414b-b04d-07fe0d132145",
+    "oracle_text": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nAll creatures get -2/-2 until end of turn. If you have the city's blessing, instead only creatures your opponents control get -2/-2 until end of turn.",
+    "type_line": "Sorcery"
+   }
+  },
   "Golden Guardian": {
    "phase_records": [
     {
@@ -1028116,6 +1028819,214 @@
     "oracle_text": "Reach, trample\nPower-up abilities of other creatures you control cost {3} less to activate.\nPower-up — {6}{R}{G}: Put five +1/+1 counters on Hulk. (Activate each power-up ability only once. Reduce the cost by his mana cost if he entered this turn.)",
     "power": "6",
     "toughness": "5",
+    "type_line": "Legendary Creature — Gamma Berserker Hero"
+   }
+  },
+  "Hulk, Strongest There Is": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "brawl_commander": true,
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Gamma",
+       "Berserker",
+       "Hero"
+      ],
+      "supertypes": [
+       "Legendary"
+      ]
+     },
+     "color_identity": [
+      "Green"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "is_commander": true,
+     "keywords": [
+      "Trample"
+     ],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "oathbreaker": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [
+       "Green",
+       "Green"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "336a976b-c9db-4fcd-ac57-14eeb97962e8"
+      ]
+     },
+     "name": "Hulk, Strongest There Is",
+     "non_ability_text": null,
+     "oracle_text": "Trample\nHulk enters with a +1/+1 counter on him.\nAt the beginning of your upkeep, double the number of +1/+1 counters on each Gamma creature you control.",
+     "power": {
+      "type": "Fixed",
+      "value": 3
+     },
+     "printings": [
+      "MSC"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [
+      {
+       "condition": null,
+       "description": "~ enters with a +1/+1 counter on him.",
+       "destination_zone": "Battlefield",
+       "event": "Moved",
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "counter_type": "P1P1",
+         "target": {
+          "type": "SelfRef"
+         },
+         "type": "PutCounter"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": {
+        "type": "Mandatory"
+       },
+       "valid_card": {
+        "type": "SelfRef"
+       }
+      }
+     ],
+     "scryfall_oracle_id": "35daea08-655d-4588-8430-b078769d22b6",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 3
+     },
+     "triggers": [
+      {
+       "batched": false,
+       "condition": null,
+       "constraint": {
+        "type": "OnlyDuringYourTurn"
+       },
+       "damage_kind": "Any",
+       "description": "At the beginning of your upkeep, double the number of +1/+1 counters on each Gamma creature you control.",
+       "destination": null,
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "counter_type": "P1P1",
+         "multiplier": 2,
+         "target": {
+          "controller": "You",
+          "properties": [],
+          "type": "Typed",
+          "type_filters": [
+           "Creature",
+           {
+            "Subtype": "Gamma"
+           }
+          ]
+         },
+         "type": "MultiplyCounter"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_choice_timing": "Resolution",
+        "target_prompt": null
+       },
+       "mode": "Phase",
+       "optional": false,
+       "origin": null,
+       "phase": "Upkeep",
+       "secondary": false,
+       "trigger_zones": [
+        "Battlefield"
+       ],
+       "valid_card": null,
+       "valid_source": null,
+       "valid_target": null
+      }
+     ]
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 4.0,
+    "color_identity": [
+     "G"
+    ],
+    "colors": [
+     "G"
+    ],
+    "keywords": [
+     "Double",
+     "Trample"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "not_legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2}{G}{G}",
+    "name": "Hulk, Strongest There Is",
+    "oracle_id": "35daea08-655d-4588-8430-b078769d22b6",
+    "oracle_text": "Trample\nHulk enters with a +1/+1 counter on him.\nAt the beginning of your upkeep, double the number of +1/+1 counters on each Gamma creature you control.",
+    "power": "3",
+    "toughness": "3",
     "type_line": "Legendary Creature — Gamma Berserker Hero"
    }
   },
@@ -1235393,6 +1236304,237 @@
     "type_line": "Sorcery"
    }
   },
+  "Light Up the Night": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "~ deals X damage to any target. It deals X plus 1 damage instead if that target is a creature or planeswalker.",
+       "duration": null,
+       "effect": {
+        "amount": {
+         "qty": {
+          "name": "X",
+          "type": "Variable"
+         },
+         "type": "Ref"
+        },
+        "target": {
+         "type": "Any"
+        },
+        "type": "DealDamage"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "description": "It deals X plus 1 damage instead if that target is a creature or planeswalker",
+         "name": "instead_condition",
+         "type": "Unimplemented"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "sub_link": "SequentialSibling",
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Sorcery"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Red"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [
+      {
+       "Flashback": {
+        "data": {
+         "costs": [
+          {
+           "cost": {
+            "generic": 3,
+            "shards": [
+             "Red"
+            ],
+            "type": "Cost"
+           },
+           "type": "Mana"
+          },
+          {
+           "count": 4294967295,
+           "counter_type": {
+            "data": "loyalty",
+            "type": "OfType"
+           },
+           "selection": "SingleObject",
+           "target": null,
+           "type": "RemoveCounter"
+          }
+         ],
+         "type": "Composite"
+        },
+        "type": "NonMana"
+       }
+      }
+     ],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 0,
+      "shards": [
+       "X",
+       "Red"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "0f655087-4af9-46d3-a11e-830ac15ce08c",
+       "7de68154-3b82-4a94-98a6-cfc49d359e4e"
+      ]
+     },
+     "name": "Light Up the Night",
+     "non_ability_text": null,
+     "oracle_text": "Light Up the Night deals X damage to any target. It deals X plus 1 damage instead if that target is a creature or planeswalker.\nFlashback—{3}{R}, Remove X loyalty counters from among planeswalkers you control. If you cast this spell this way, X can't be 0. (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+     "parse_warnings": [
+      {
+       "description": "Flashback—{3}{R}, Remove X loyalty counters from among planeswalkers you control. If you cast this spell this way, X can't be 0. (You may ",
+       "detector": "Condition_If",
+       "gap": {
+        "guard": "you cast this spell this way",
+        "kind": "unparsed_condition"
+       },
+       "items": [
+        1
+       ],
+       "line_index": 1,
+       "type": "SwallowedClause",
+       "unit_span": {
+        "end_byte": 342,
+        "first_line": 1,
+        "last_line": 1,
+        "ordinal_within_span": 0,
+        "precision": "Exact",
+        "start_byte": 128
+       }
+      }
+     ],
+     "power": null,
+     "printings": [
+      "DBL",
+      "MID",
+      "PMID",
+      "PRM"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2025-06-06",
+       "text": "\"Flashback [cost]\" means \"You may cast this card from your graveyard if the resulting spell is an instant or sorcery spell by paying [cost] rather than paying its mana cost\" and \"If the flashback cost was paid, exile this card instead of putting it anywhere else any time it would leave the stack.\""
+      },
+      {
+       "date": "2025-06-06",
+       "text": "A spell cast using flashback will always be exiled afterward, whether it resolves, is countered, or leaves the stack in some other way."
+      },
+      {
+       "date": "2025-06-06",
+       "text": "If a card with flashback is put into your graveyard during your turn, you can cast it if it's legal to do so before any other player can take any actions."
+      },
+      {
+       "date": "2025-06-06",
+       "text": "To determine the total cost of a spell, start with the mana cost or alternative cost (such as a flashback cost) you're paying, add any cost increases, then apply any cost reductions. The mana value of the spell is determined only by its mana cost, no matter what the total cost to cast the spell was."
+      },
+      {
+       "date": "2025-06-06",
+       "text": "You can cast a spell using flashback even if it was somehow put into your graveyard without having been cast."
+      },
+      {
+       "date": "2025-06-06",
+       "text": "You must still follow any timing restrictions and permissions, including those based on the card's type. For instance, you can cast a sorcery using flashback only when you could normally cast a sorcery."
+      }
+     ],
+     "scryfall_oracle_id": "4669926b-93f9-4d80-aee3-492fbf8e0a0a",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 1.0,
+    "color_identity": [
+     "R"
+    ],
+    "colors": [
+     "R"
+    ],
+    "keywords": [
+     "Flashback"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{X}{R}",
+    "name": "Light Up the Night",
+    "oracle_id": "4669926b-93f9-4d80-aee3-492fbf8e0a0a",
+    "oracle_text": "Light Up the Night deals X damage to any target. It deals X plus 1 damage instead if that target is a creature or planeswalker.\nFlashback—{3}{R}, Remove X loyalty counters from among planeswalkers you control. If you cast this spell this way, X can't be 0. (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+    "type_line": "Sorcery"
+   }
+  },
   "Light Up the Stage": {
    "phase_records": [
     {
@@ -1395871,6 +1397013,702 @@
     "type_line": "Creature — Centaur Soldier"
    }
   },
+  "Mutable Pupa": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Insect"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Green"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [
+      "Evolve"
+     ],
+     "legalities": {
+      "brawl": "legal",
+      "historic": "legal",
+      "timeless": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 0,
+      "shards": [
+       "Green"
+      ],
+      "type": "Cost"
+     },
+     "name": "Mutable Pupa",
+     "non_ability_text": null,
+     "oracle_text": "Evolve\nWhenever another creature you control enters, this creature perpetually gains flying if that creature has flying. The same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, reach, trample, and vigilance.",
+     "power": {
+      "type": "Fixed",
+      "value": 1
+     },
+     "printings": [
+      "YEOE"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "508be2d9-c896-4cbf-b574-2896769d7987",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 1
+     },
+     "triggers": [
+      {
+       "batched": false,
+       "condition": null,
+       "constraint": null,
+       "damage_kind": "Any",
+       "description": "Whenever another creature you control enters, ~ perpetually gains flying if that creature has flying. The same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, reach, trample, and vigilance.",
+       "destination": "Battlefield",
+       "execute": {
+        "condition": {
+         "destination": "Battlefield",
+         "filter": {
+          "controller": null,
+          "properties": [
+           {
+            "type": "WithKeyword",
+            "value": "Flying"
+           }
+          ],
+          "type": "Typed",
+          "type_filters": []
+         },
+         "type": "ZoneChangeObjectMatchesFilter"
+        },
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "modification": {
+          "keywords": [
+           "Flying"
+          ],
+          "kind": "GrantKeywords"
+         },
+         "target": {
+          "type": "Any"
+         },
+         "type": "ApplyPerpetual"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": {
+         "condition": {
+          "destination": "Battlefield",
+          "filter": {
+           "controller": null,
+           "properties": [
+            {
+             "type": "WithKeyword",
+             "value": "FirstStrike"
+            }
+           ],
+           "type": "Typed",
+           "type_filters": []
+          },
+          "type": "ZoneChangeObjectMatchesFilter"
+         },
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "modification": {
+           "keywords": [
+            "FirstStrike"
+           ],
+           "kind": "GrantKeywords"
+          },
+          "target": {
+           "type": "Any"
+          },
+          "type": "ApplyPerpetual"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sibling_condition": "ReplicatedOrBranch",
+         "sub_ability": {
+          "condition": {
+           "destination": "Battlefield",
+           "filter": {
+            "controller": null,
+            "properties": [
+             {
+              "type": "WithKeyword",
+              "value": "DoubleStrike"
+             }
+            ],
+            "type": "Typed",
+            "type_filters": []
+           },
+           "type": "ZoneChangeObjectMatchesFilter"
+          },
+          "cost": null,
+          "description": null,
+          "duration": null,
+          "effect": {
+           "modification": {
+            "keywords": [
+             "DoubleStrike"
+            ],
+            "kind": "GrantKeywords"
+           },
+           "target": {
+            "type": "Any"
+           },
+           "type": "ApplyPerpetual"
+          },
+          "forward_result": false,
+          "kind": "Spell",
+          "optional": false,
+          "optional_targeting": false,
+          "sibling_condition": "ReplicatedOrBranch",
+          "sub_ability": {
+           "condition": {
+            "destination": "Battlefield",
+            "filter": {
+             "controller": null,
+             "properties": [
+              {
+               "type": "WithKeyword",
+               "value": "Deathtouch"
+              }
+             ],
+             "type": "Typed",
+             "type_filters": []
+            },
+            "type": "ZoneChangeObjectMatchesFilter"
+           },
+           "cost": null,
+           "description": null,
+           "duration": null,
+           "effect": {
+            "modification": {
+             "keywords": [
+              "Deathtouch"
+             ],
+             "kind": "GrantKeywords"
+            },
+            "target": {
+             "type": "Any"
+            },
+            "type": "ApplyPerpetual"
+           },
+           "forward_result": false,
+           "kind": "Spell",
+           "optional": false,
+           "optional_targeting": false,
+           "sibling_condition": "ReplicatedOrBranch",
+           "sub_ability": {
+            "condition": {
+             "destination": "Battlefield",
+             "filter": {
+              "controller": null,
+              "properties": [
+               {
+                "type": "WithKeyword",
+                "value": "Haste"
+               }
+              ],
+              "type": "Typed",
+              "type_filters": []
+             },
+             "type": "ZoneChangeObjectMatchesFilter"
+            },
+            "cost": null,
+            "description": null,
+            "duration": null,
+            "effect": {
+             "modification": {
+              "keywords": [
+               "Haste"
+              ],
+              "kind": "GrantKeywords"
+             },
+             "target": {
+              "type": "Any"
+             },
+             "type": "ApplyPerpetual"
+            },
+            "forward_result": false,
+            "kind": "Spell",
+            "optional": false,
+            "optional_targeting": false,
+            "sibling_condition": "ReplicatedOrBranch",
+            "sub_ability": {
+             "condition": {
+              "destination": "Battlefield",
+              "filter": {
+               "controller": null,
+               "properties": [
+                {
+                 "type": "WithKeyword",
+                 "value": "Hexproof"
+                }
+               ],
+               "type": "Typed",
+               "type_filters": []
+              },
+              "type": "ZoneChangeObjectMatchesFilter"
+             },
+             "cost": null,
+             "description": null,
+             "duration": null,
+             "effect": {
+              "modification": {
+               "keywords": [
+                "Hexproof"
+               ],
+               "kind": "GrantKeywords"
+              },
+              "target": {
+               "type": "Any"
+              },
+              "type": "ApplyPerpetual"
+             },
+             "forward_result": false,
+             "kind": "Spell",
+             "optional": false,
+             "optional_targeting": false,
+             "sibling_condition": "ReplicatedOrBranch",
+             "sub_ability": {
+              "condition": {
+               "destination": "Battlefield",
+               "filter": {
+                "controller": null,
+                "properties": [
+                 {
+                  "type": "WithKeyword",
+                  "value": "Indestructible"
+                 }
+                ],
+                "type": "Typed",
+                "type_filters": []
+               },
+               "type": "ZoneChangeObjectMatchesFilter"
+              },
+              "cost": null,
+              "description": null,
+              "duration": null,
+              "effect": {
+               "modification": {
+                "keywords": [
+                 "Indestructible"
+                ],
+                "kind": "GrantKeywords"
+               },
+               "target": {
+                "type": "Any"
+               },
+               "type": "ApplyPerpetual"
+              },
+              "forward_result": false,
+              "kind": "Spell",
+              "optional": false,
+              "optional_targeting": false,
+              "sibling_condition": "ReplicatedOrBranch",
+              "sub_ability": {
+               "condition": {
+                "destination": "Battlefield",
+                "filter": {
+                 "controller": null,
+                 "properties": [
+                  {
+                   "type": "WithKeyword",
+                   "value": "Lifelink"
+                  }
+                 ],
+                 "type": "Typed",
+                 "type_filters": []
+                },
+                "type": "ZoneChangeObjectMatchesFilter"
+               },
+               "cost": null,
+               "description": null,
+               "duration": null,
+               "effect": {
+                "modification": {
+                 "keywords": [
+                  "Lifelink"
+                 ],
+                 "kind": "GrantKeywords"
+                },
+                "target": {
+                 "type": "Any"
+                },
+                "type": "ApplyPerpetual"
+               },
+               "forward_result": false,
+               "kind": "Spell",
+               "optional": false,
+               "optional_targeting": false,
+               "sibling_condition": "ReplicatedOrBranch",
+               "sub_ability": {
+                "condition": {
+                 "destination": "Battlefield",
+                 "filter": {
+                  "controller": null,
+                  "properties": [
+                   {
+                    "type": "WithKeyword",
+                    "value": "Menace"
+                   }
+                  ],
+                  "type": "Typed",
+                  "type_filters": []
+                 },
+                 "type": "ZoneChangeObjectMatchesFilter"
+                },
+                "cost": null,
+                "description": null,
+                "duration": null,
+                "effect": {
+                 "modification": {
+                  "keywords": [
+                   "Menace"
+                  ],
+                  "kind": "GrantKeywords"
+                 },
+                 "target": {
+                  "type": "Any"
+                 },
+                 "type": "ApplyPerpetual"
+                },
+                "forward_result": false,
+                "kind": "Spell",
+                "optional": false,
+                "optional_targeting": false,
+                "sibling_condition": "ReplicatedOrBranch",
+                "sub_ability": {
+                 "condition": {
+                  "destination": "Battlefield",
+                  "filter": {
+                   "controller": null,
+                   "properties": [
+                    {
+                     "type": "WithKeyword",
+                     "value": "Reach"
+                    }
+                   ],
+                   "type": "Typed",
+                   "type_filters": []
+                  },
+                  "type": "ZoneChangeObjectMatchesFilter"
+                 },
+                 "cost": null,
+                 "description": null,
+                 "duration": null,
+                 "effect": {
+                  "modification": {
+                   "keywords": [
+                    "Reach"
+                   ],
+                   "kind": "GrantKeywords"
+                  },
+                  "target": {
+                   "type": "Any"
+                  },
+                  "type": "ApplyPerpetual"
+                 },
+                 "forward_result": false,
+                 "kind": "Spell",
+                 "optional": false,
+                 "optional_targeting": false,
+                 "sibling_condition": "ReplicatedOrBranch",
+                 "sub_ability": {
+                  "condition": {
+                   "destination": "Battlefield",
+                   "filter": {
+                    "controller": null,
+                    "properties": [
+                     {
+                      "type": "WithKeyword",
+                      "value": "Trample"
+                     }
+                    ],
+                    "type": "Typed",
+                    "type_filters": []
+                   },
+                   "type": "ZoneChangeObjectMatchesFilter"
+                  },
+                  "cost": null,
+                  "description": null,
+                  "duration": null,
+                  "effect": {
+                   "modification": {
+                    "keywords": [
+                     "Trample"
+                    ],
+                    "kind": "GrantKeywords"
+                   },
+                   "target": {
+                    "type": "Any"
+                   },
+                   "type": "ApplyPerpetual"
+                  },
+                  "forward_result": false,
+                  "kind": "Spell",
+                  "optional": false,
+                  "optional_targeting": false,
+                  "sibling_condition": "ReplicatedOrBranch",
+                  "sub_ability": {
+                   "condition": {
+                    "destination": "Battlefield",
+                    "filter": {
+                     "controller": null,
+                     "properties": [
+                      {
+                       "type": "WithKeyword",
+                       "value": "Vigilance"
+                      }
+                     ],
+                     "type": "Typed",
+                     "type_filters": []
+                    },
+                    "type": "ZoneChangeObjectMatchesFilter"
+                   },
+                   "cost": null,
+                   "description": null,
+                   "duration": null,
+                   "effect": {
+                    "modification": {
+                     "keywords": [
+                      "Vigilance"
+                     ],
+                     "kind": "GrantKeywords"
+                    },
+                    "target": {
+                     "type": "Any"
+                    },
+                    "type": "ApplyPerpetual"
+                   },
+                   "forward_result": false,
+                   "kind": "Spell",
+                   "optional": false,
+                   "optional_targeting": false,
+                   "sibling_condition": "ReplicatedOrBranch",
+                   "sub_ability": null,
+                   "sub_link": "SequentialSibling",
+                   "target_prompt": null
+                  },
+                  "sub_link": "SequentialSibling",
+                  "target_prompt": null
+                 },
+                 "sub_link": "SequentialSibling",
+                 "target_prompt": null
+                },
+                "sub_link": "SequentialSibling",
+                "target_prompt": null
+               },
+               "sub_link": "SequentialSibling",
+               "target_prompt": null
+              },
+              "sub_link": "SequentialSibling",
+              "target_prompt": null
+             },
+             "sub_link": "SequentialSibling",
+             "target_prompt": null
+            },
+            "sub_link": "SequentialSibling",
+            "target_prompt": null
+           },
+           "sub_link": "SequentialSibling",
+           "target_prompt": null
+          },
+          "sub_link": "SequentialSibling",
+          "target_prompt": null
+         },
+         "sub_link": "SequentialSibling",
+         "target_prompt": null
+        },
+        "target_prompt": null
+       },
+       "mode": "ChangesZone",
+       "optional": false,
+       "origin": null,
+       "phase": null,
+       "secondary": false,
+       "trigger_zones": [
+        "Battlefield"
+       ],
+       "valid_card": {
+        "controller": "You",
+        "properties": [
+         {
+          "type": "Another"
+         }
+        ],
+        "type": "Typed",
+        "type_filters": [
+         "Creature"
+        ]
+       },
+       "valid_source": null,
+       "valid_target": null
+      },
+      {
+       "batched": false,
+       "condition": {
+        "conditions": [
+         {
+          "comparator": "GT",
+          "lhs": {
+           "qty": {
+            "scope": {
+             "type": "EventSource"
+            },
+            "type": "Power"
+           },
+           "type": "Ref"
+          },
+          "rhs": {
+           "qty": {
+            "scope": {
+             "type": "Source"
+            },
+            "type": "Power"
+           },
+           "type": "Ref"
+          },
+          "type": "QuantityComparison"
+         },
+         {
+          "comparator": "GT",
+          "lhs": {
+           "qty": {
+            "scope": {
+             "type": "EventSource"
+            },
+            "type": "Toughness"
+           },
+           "type": "Ref"
+          },
+          "rhs": {
+           "qty": {
+            "scope": {
+             "type": "Source"
+            },
+            "type": "Toughness"
+           },
+           "type": "Ref"
+          },
+          "type": "QuantityComparison"
+         }
+        ],
+        "type": "Or"
+       },
+       "constraint": null,
+       "damage_kind": "Any",
+       "description": "CR 702.100a: Evolve — whenever a creature you control enters with greater power or toughness than ~, put a +1/+1 counter on ~.",
+       "destination": "Battlefield",
+       "execute": {
+        "ability_tag": {
+         "type": "Evolve"
+        },
+        "condition": null,
+        "cost": null,
+        "description": "Put a +1/+1 counter on this creature",
+        "duration": null,
+        "effect": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "counter_type": "P1P1",
+         "target": {
+          "type": "SelfRef"
+         },
+         "type": "PutCounter"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": "Evolve",
+       "optional": false,
+       "origin": null,
+       "phase": null,
+       "secondary": false,
+       "trigger_zones": [],
+       "valid_card": {
+        "controller": "You",
+        "properties": [],
+        "type": "Typed",
+        "type_filters": [
+         "Creature"
+        ]
+       },
+       "valid_source": null,
+       "valid_target": null
+      }
+     ]
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 1.0,
+    "color_identity": [
+     "G"
+    ],
+    "colors": [
+     "G"
+    ],
+    "keywords": [
+     "Evolve"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "legal",
+     "brawl": "legal",
+     "commander": "not_legal",
+     "competitivebrawl": "legal",
+     "duel": "not_legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "not_legal",
+     "modern": "not_legal",
+     "oathbreaker": "not_legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "not_legal"
+    },
+    "mana_cost": "{G}",
+    "name": "Mutable Pupa",
+    "oracle_id": "508be2d9-c896-4cbf-b574-2896769d7987",
+    "oracle_text": "Evolve\nWhenever another creature you control enters, this creature perpetually gains flying if that creature has flying. The same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, reach, trample, and vigilance.",
+    "power": "1",
+    "toughness": "1",
+    "type_line": "Creature — Insect"
+   }
+  },
   "Mutagen Connoisseur": {
    "phase_records": [
     {
@@ -1420849,6 +1422687,210 @@
     "oracle_id": "9d637892-26d7-46f1-bd7d-89bda523f649",
     "oracle_text": "Enchant creature\nEnchanted creature has \"At the beginning of your upkeep, sacrifice this creature.\"\nWhen enchanted creature dies, its controller chooses target creature one of their opponents controls. Return this card from its owner's graveyard to the battlefield attached to that creature.",
     "type_line": "Enchantment — Aura"
+   }
+  },
+  "Necrotic Sliver": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Sliver"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Black",
+      "White"
+     ],
+     "color_override": [
+      "Black",
+      "White"
+     ],
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [
+       "White",
+       "Black"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "699dc42d-3ceb-46dc-bc91-6a93c0d7ddc3",
+       "8ab51f12-dc78-4d3c-ac50-6438481b11a8",
+       "a9e57239-bbd8-49c3-acee-b7455f296c9d",
+       "c0bf9c79-3a66-4c81-b7c7-9b31b4a67e32",
+       "d0f4e782-5503-4698-a1ba-0f30e443f14c"
+      ]
+     },
+     "name": "Necrotic Sliver",
+     "non_ability_text": null,
+     "oracle_text": "All Slivers have \"{3}, Sacrifice this permanent: Destroy target permanent.\"",
+     "power": {
+      "type": "Fixed",
+      "value": 2
+     },
+     "printings": [
+      "AFC",
+      "CMM",
+      "H09",
+      "PLC",
+      "PLST",
+      "SLD",
+      "TSR"
+     ],
+     "rarities": [
+      "uncommon",
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2013-07-01",
+       "text": "Abilities that Slivers grant, as well as power/toughness boosts, are cumulative. However, for some abilities, like flying, having more than one instance of the ability doesn't provide any additional benefit."
+      },
+      {
+       "date": "2013-07-01",
+       "text": "If the creature type of a Sliver changes so it's no longer a Sliver, it will no longer be affected by its own ability. Its ability will continue to affect other Sliver creatures."
+      }
+     ],
+     "scryfall_oracle_id": "9655569d-bfa5-4665-9371-9f275b8d223e",
+     "static_abilities": [
+      {
+       "active_zones": [],
+       "affected": {
+        "controller": null,
+        "properties": [],
+        "type": "Typed",
+        "type_filters": [
+         "Creature",
+         {
+          "Subtype": "Sliver"
+         }
+        ]
+       },
+       "affected_zone": null,
+       "characteristic_defining": false,
+       "condition": null,
+       "description": "All Slivers have \"{3}, Sacrifice ~: Destroy target permanent.\"",
+       "effect_zone": null,
+       "mode": "Continuous",
+       "modifications": [
+        {
+         "definition": {
+          "condition": null,
+          "cost": {
+           "costs": [
+            {
+             "cost": {
+              "generic": 3,
+              "shards": [],
+              "type": "Cost"
+             },
+             "type": "Mana"
+            },
+            {
+             "count": 1,
+             "target": {
+              "type": "SelfRef"
+             },
+             "type": "Sacrifice"
+            }
+           ],
+           "type": "Composite"
+          },
+          "description": "{3}, Sacrifice ~: Destroy target permanent.",
+          "duration": null,
+          "effect": {
+           "cant_regenerate": false,
+           "target": {
+            "controller": null,
+            "properties": [],
+            "type": "Typed",
+            "type_filters": [
+             "Permanent"
+            ]
+           },
+           "type": "Destroy"
+          },
+          "forward_result": false,
+          "kind": "Activated",
+          "optional": false,
+          "optional_targeting": false,
+          "sub_ability": null,
+          "target_prompt": null
+         },
+         "type": "GrantAbility"
+        }
+       ]
+      }
+     ],
+     "toughness": {
+      "type": "Fixed",
+      "value": 2
+     },
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 3.0,
+    "color_identity": [
+     "B",
+     "W"
+    ],
+    "colors": [
+     "B",
+     "W"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{1}{W}{B}",
+    "name": "Necrotic Sliver",
+    "oracle_id": "9655569d-bfa5-4665-9371-9f275b8d223e",
+    "oracle_text": "All Slivers have \"{3}, Sacrifice this permanent: Destroy target permanent.\"",
+    "power": "2",
+    "toughness": "2",
+    "type_line": "Creature — Sliver"
    }
   },
   "Need for Speed": {
@@ -1668108,6 +1670150,205 @@
     "type_line": "Creature — Rat"
    }
   },
+  "Relic Crush": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Destroy target artifact or enchantment and up to one other target artifact or enchantment.",
+       "duration": null,
+       "effect": {
+        "cant_regenerate": false,
+        "target": {
+         "filters": [
+          {
+           "controller": null,
+           "properties": [],
+           "type": "Typed",
+           "type_filters": [
+            "Artifact"
+           ]
+          },
+          {
+           "controller": null,
+           "properties": [],
+           "type": "Typed",
+           "type_filters": [
+            "Enchantment"
+           ]
+          }
+         ],
+         "type": "Or"
+        },
+        "type": "Destroy"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "cant_regenerate": false,
+         "target": {
+          "filters": [
+           {
+            "controller": null,
+            "properties": [
+             {
+              "type": "Another"
+             }
+            ],
+            "type": "Typed",
+            "type_filters": [
+             "Artifact"
+            ]
+           },
+           {
+            "controller": null,
+            "properties": [
+             {
+              "type": "Another"
+             }
+            ],
+            "type": "Typed",
+            "type_filters": [
+             "Enchantment"
+            ]
+           }
+          ],
+          "type": "Or"
+         },
+         "type": "Destroy"
+        },
+        "forward_result": false,
+        "instruction_join": "ListSlot",
+        "kind": "Spell",
+        "multi_target": {
+         "max": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "min": 0
+        },
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Instant"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Green"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pauper": "legal",
+      "paupercommander": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 4,
+      "shards": [
+       "Green"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "01c924b2-3b10-4bb0-b51d-122bfdd298aa",
+       "25cba2ac-e210-4c93-9d5d-6c0dbdad5941",
+       "8529255b-8df5-4812-b4ad-861b46f17d94",
+       "9ba2533c-3e1a-48e0-8dc4-0c915f853c52",
+       "c5847d69-bab0-43ff-8068-ecf87aa01d98"
+      ]
+     },
+     "name": "Relic Crush",
+     "non_ability_text": null,
+     "oracle_text": "Destroy target artifact or enchantment and up to one other target artifact or enchantment.",
+     "power": null,
+     "printings": [
+      "C17",
+      "CM2",
+      "CMD",
+      "CNS",
+      "PLST",
+      "ZEN"
+     ],
+     "rarities": [
+      "common",
+      "uncommon"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "92381398-94f6-471f-874a-b5894e6f9487",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 5.0,
+    "color_identity": [
+     "G"
+    ],
+    "colors": [
+     "G"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "legal",
+     "paupercommander": "legal",
+     "penny": "legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{4}{G}",
+    "name": "Relic Crush",
+    "oracle_id": "92381398-94f6-471f-874a-b5894e6f9487",
+    "oracle_text": "Destroy target artifact or enchantment and up to one other target artifact or enchantment.",
+    "type_line": "Instant"
+   }
+  },
   "Relic Golem": {
    "phase_records": [
     {
@@ -1787105,6 +1789346,159 @@
     "oracle_id": "9d586c74-b1dd-4fcb-a24a-c703d250fa63",
     "oracle_text": "Look at the top X cards of your library, where X is the number of lands you control. You may reveal a creature or land card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
     "type_line": "Sorcery — Lesson"
+   }
+  },
+  "Seismic Wave": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "~ deals 2 damage to any target and 1 damage to each nonartifact creature target opponent controls.",
+       "duration": null,
+       "effect": {
+        "amount": {
+         "type": "Fixed",
+         "value": 2
+        },
+        "target": {
+         "type": "Any"
+        },
+        "type": "DealDamage"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "amount": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "target": {
+          "controller": "TargetOpponent",
+          "properties": [],
+          "type": "Typed",
+          "type_filters": [
+           "Creature",
+           {
+            "Non": "Artifact"
+           }
+          ]
+         },
+         "type": "DamageAll"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Instant"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Red"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [
+       "Red"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "e55b8ffb-c2e4-4676-9051-ff6c686cad0b"
+      ]
+     },
+     "name": "Seismic Wave",
+     "non_ability_text": null,
+     "oracle_text": "Seismic Wave deals 2 damage to any target and 1 damage to each nonartifact creature target opponent controls.",
+     "power": null,
+     "printings": [
+      "NEO"
+     ],
+     "rarities": [
+      "uncommon"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "6a56e2ef-75dd-47d5-b61c-11faaba8cd9a",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 3.0,
+    "color_identity": [
+     "R"
+    ],
+    "colors": [
+     "R"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2}{R}",
+    "name": "Seismic Wave",
+    "oracle_id": "6a56e2ef-75dd-47d5-b61c-11faaba8cd9a",
+    "oracle_text": "Seismic Wave deals 2 damage to any target and 1 damage to each nonartifact creature target opponent controls.",
+    "type_line": "Instant"
    }
   },
   "Seize the Day": {

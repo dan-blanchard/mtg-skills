@@ -7366,12 +7366,18 @@ def arms_held[L: (DeathLink, ManaLink, BodyLink)](
 ) -> list[L]:
     """``links`` with the outcome of each group :func:`unread_arms` holds
     taken off them: such a group is read as before either/or outcomes' S8,
-    its arms each at its own condition, the ability's best link taken."""
+    its arms each at its own condition, the ability's best link taken (a link
+    that says no instruction is never added to another: Golden Demise's
+    "instead")."""
     held = unread_arms(links, arms)
     if not held:
         return links
     out: list[Any] = [
-        replace(link, branch=tuple(b for b in link.branch if b.group not in held))
+        replace(
+            link,
+            branch=tuple(b for b in link.branch if b.group not in held),
+            **({} if isinstance(link, BodyLink) else {"instruction": ""}),
+        )
         if any(b.group in held for b in link.branch)
         else link
         for link in links
@@ -7489,6 +7495,9 @@ def _uses(scored: Sequence[tuple[float, Any]]) -> list[list[tuple[float, Any]]]:
 
     def unit_of(link: object) -> tuple[str, str]:
         origin, _, rest = str(getattr(link, "instruction", "")).partition("|")
+        granted, is_one, _ = rest.partition("|definition|")
+        if is_one:  # one of the abilities a static hands out (Wolfhunter's Quiver)
+            return origin, granted
         return origin, "" if origin == LINE else rest.partition("|")[0]
 
     printed: dict[object, tuple[str, str]] = {}
@@ -7558,8 +7567,32 @@ def _parts(
         at = (getattr(link, "instruction", ""), _arms(link))
         if at not in best or got > best[at][0]:
             best[at] = (got, link)
-    parts = list(best.values())
+    parts = _one_condition(list(best.values()))
     return (beside or one_each)(parts, board) if len(parts) > 1 else parts
+
+
+#: A trigger's gate that is one of its effects' own (``reads.trigger_gates``), not the
+#: whole ability's.
+_EFFECTS_OWN = "effect condition"
+
+
+def _one_condition(parts: list[tuple[float, Any]]) -> list[tuple[float, Any]]:
+    """``parts`` with the best alone of those that each wait for a condition of their
+    own: how many of them hold in one use nobody counted ("put a flying counter on any
+    creature you control if a creature card in your graveyard has flying. Repeat this
+    process for first strike, ...": Kathril, Aspect Warper). What waits for one
+    condition of the whole ability is done together (Dust Animus)."""
+    waits = [
+        one
+        for one in parts
+        if getattr(one[1], "conditional", False)
+        and _EFFECTS_OWN in getattr(one[1], "gates", ())
+        and not _arms(one[1])
+    ]
+    if len(waits) <= 1:
+        return parts
+    best = max(waits, key=lambda one: one[0])
+    return [one for one in parts if one is best or one not in waits]
 
 
 def _happens(
@@ -7618,25 +7651,21 @@ def taken_beside(card: dict, side: Side) -> Beside:
     the best stands whole, and each further one is read with the creatures the ones
     before it take gone (``Board.taken``: Conduct Electricity). A sweep beside a
     sweep, or a target beside a sweep, both by damage or -N/-N: the creatures the two
-    together kill and neither did alone (Glistening Deluge, Wildfire Howl). On your side
-    a creature given up for certain and one the removal beside it COULD be aimed at are
-    two readings, the better one: a price is one price (Grist, the Hunger Tide). A
-    sweep of "each other" creature beside its target, or of another part of the combat
-    (Fight to the Death), is added whole. Every other pair that may take the same
-    creatures, and "all others with the same name", whose share nobody counted, stay
-    the better one: LOW."""
+    together kill and neither did alone (Glistening Deluge, Wildfire Howl). What is
+    given up, as a cost or for certain on your side, and what the removal beside it
+    could be aimed at are two readings, the better one: a price is one price (Grist, the
+    Hunger Tide; Necrotic Sliver). A sweep of "each other" creature beside its target,
+    or of another part of the combat (Fight to the Death), is added whole. Every other
+    pair that may take the same creatures, and "all others with the same name", whose
+    share nobody counted, stay the better one: LOW."""
 
     def read(link: DeathLink, on: Board) -> float:
         return card_per_use(card, link, on, side)
 
     def taken(parts: list[tuple[float, Any]], board: Board) -> list[tuple[float, Any]]:
-        each = one_each(parts)
+        each = _apart_from(one_each(parts), lambda link: link.role == "cost")
         if side == "yours":
-            sure = [one for one in each if one[1].whose == "yours"]
-            if_aimed = [one for one in each if one[1].whose != "yours"]
-            if sure and if_aimed:
-                worth = _add([got for got, _link in sure])
-                each = sure if worth > _add([got for got, _ in if_aimed]) else if_aimed
+            each = _apart_from(each, lambda link: link.whose == "yours")
         aimed = sorted(
             (one for one in each if one[1].reach != "all"), key=lambda one: -one[0]
         )
@@ -7654,11 +7683,23 @@ def taken_beside(card: dict, side: Side) -> Beside:
             if link.creature and not _arms(link):
                 took[link.delivery] = gone + max(1, link.targets)
         for got, link in each:
-            if link.reach == "all":
+            if link.reach == "all" and got:  # (one of their creatures takes none here)
                 out = _with_a_sweep(out, (got, link), board)
         return out
 
     return taken
+
+
+def _apart_from(
+    parts: list[tuple[float, Any]], price: Callable[[Any], bool]
+) -> list[tuple[float, Any]]:
+    """``parts`` that are a ``price``, or the others: the group that takes more."""
+    given = [one for one in parts if price(one[1])]
+    others = [one for one in parts if not price(one[1])]
+    if not (given and others):
+        return parts
+    more = _add([got for got, _ in given]) > _add([got for got, _ in others])
+    return given if more else others
 
 
 def _with_a_sweep(

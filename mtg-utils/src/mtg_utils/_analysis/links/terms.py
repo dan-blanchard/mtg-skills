@@ -5095,12 +5095,41 @@ def is_line(tree: ConceptTree, unit: AbilityUnit | None) -> bool:
     )
 
 
+#: phase's tag for a sentence it did not read.
+_UNREAD = "Unimplemented"
+#: phase's scope of the players who voted for, or chose, an option.
+_VOTED_FOR = "VotedFor"
+#: phase's filter of the players who took an offer ("for each opponent who does").
+_WHO_DID = "PerformedActionThisWay"
+
+
+def _in_doubt(unit: AbilityUnit | None, node: object) -> bool:
+    """Whether nobody says that ``node``'s instruction is done with its ability's
+    others: a sentence of it phase did not read ("It deals X plus 1 damage instead",
+    Light Up the Night; "Choose an order for artifacts, creatures, and lands", Rite of
+    Ruin), or another player decides on it: a voter's own ("that player creates a
+    Treasure token", Master of Ceremonies), "each opponent may" and "for each opponent
+    who does" (Tempt with Glory)."""
+    if unit is None:
+        return False
+    if any(tag_of(c.node) == _UNREAD for c in unit.effects):
+        return True
+    scope = tag_of(r.effect_wrapper_field(unit.node, node, "player_scope"))
+    if scope == _VOTED_FOR:
+        return True
+    if r.effect_wrapper_field(unit.node, node, "optional") is True and scope:
+        return True
+    each = getattr(r.effect_wrapper_field(unit.node, node, "repeat_for"), "qty", None)
+    return tag_of(getattr(each, "filter", None)) == _WHO_DID
+
+
 def place_of(tree: ConceptTree, node: object) -> str:
     """Which instruction of ``tree`` ``node`` is, as one word: its record's key
     (:meth:`TreeTerms.key_of`) with the face left out, :data:`LINE` for its origin in a
-    spell with no modes; ``""`` for a node of no record."""
+    spell with no modes; ``""`` for a node of no record, and for one nobody says is done
+    beside the others (:func:`_in_doubt`)."""
     key = terms(tree).key_of(node)
-    if key is None:
+    if key is None or _in_doubt(_own_unit(tree, key), node):
         return ""
     origin = LINE if is_line(tree, _own_unit(tree, key)) else key.origin
     return "|".join((origin, str(key.unit), *map(str, key.path)))
@@ -5144,7 +5173,9 @@ def acts_on(tree: ConceptTree, node: object, on: object = None) -> str:
     for c in (c for u in units for c in u.effects):
         if c.node is node:
             break
-        if tag_of(getattr(c.node, "target", None)) in OBJECT_FILTER_TAGS | {"Any"}:
+        aims = tag_of(getattr(c.node, "target", None)) in OBJECT_FILTER_TAGS | {"Any"}
+        # ("each Wolf tapped this way deals damage to target creature")
+        if aims or r.present(getattr(c.node, "recipient", None)):
             named = place_of(tree, c.node)
     return named
 

@@ -506,9 +506,11 @@ class Events:
     asked: float = 0.0
 
 
-#: phase's tag for an effect that confers a static: it types one sentence as several
-#: ("becomes a 3/2 creature. It can't be blocked"), so two of them in one use are one.
-_CONFERS = "GenericEffect"
+#: phase's tags for an effect that confers a static, for a while or for good: it types
+#: one sentence as several ("becomes a 3/2 creature. It can't be blocked"; "the same is
+#: true for first strike, double strike, ...": Mutable Pupa; "can't cast instant or
+#: sorcery spells, and can't activate abilities": Abeyance), so two in one use are one.
+_CONFERS = ("GenericEffect", "ApplyPerpetual", "AddRestriction")
 
 
 def events(
