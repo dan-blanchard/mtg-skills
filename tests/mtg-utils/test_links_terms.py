@@ -881,6 +881,9 @@ def test_the_link_families_read_the_record():
             # links and their number, whose record reads are the tap number's
             "locks",
             "lock_impact",
+            # how a counted card's casts are shared out between its two castings,
+            # asked by the board every number is handed (``ways``)
+            "face_down",
         )
     }
 

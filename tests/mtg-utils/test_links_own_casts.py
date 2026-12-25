@@ -14,6 +14,7 @@ from mtg_utils._analysis.links import animated as an
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import face_down as fd
 from mtg_utils._analysis.links import faces as fc
+from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import life_impact as li
 from mtg_utils._analysis.links import mana_impact as mi
@@ -458,3 +459,57 @@ def test_the_readout_holds_it_only_where_the_counts_are_read():
     held = vr.readout_json(vr.card_readout(card, COUNTED))
     assert held["casts"].startswith("counted: 0.19 a copy")
     assert "casts" not in vr.readout_json(vr.card_readout(card, LIMITED))
+
+
+# ── No other board, and no answer kept from one ──────────────────────────────
+
+#: One card of each shape that reads its casts in a way of its own.
+SHAPES = (
+    "Howler's Heavy",
+    "Tolarian Terror",
+    "Ghitu Amplifier",
+    "Elusive Otter // Grove's Bounty",
+    "Sagu Wildling // Roost Seek",
+    "Glassworks // Shattered Yard",
+    "Abzan Guide",
+    "Dog Walker",
+    "Starbreach Whale",
+    "Scoured Barrens",
+    "Command Bridge",
+    "Arid Archway",
+    "Watery Grave",
+    "Defiant Strike",
+    "Snakeskin Veil",
+    "Brineborn Cutthroat",
+)
+
+
+def _figures(name, board):
+    card = testkit.test_card(name)
+    return {
+        (family.name, figure.part, n): figure.value
+        for family in (*fm.FAMILIES, *fm.CARD_FAMILIES)
+        if family.read is not None
+        for n, figure in enumerate(fm.figures_of(family, card, board, None))
+    }
+
+
+# invariant: the counts are read on the one board that has them
+def test_the_own_casts_reach_no_other_board(monkeypatch):
+    """With the file and with none, Brawl, Commander and limited with the counts off
+    read the same to the last place."""
+    boards = (LIMITED, BRAWL, im.COMMANDER)
+    held = {(n, b.name): _figures(n, b) for n in SHAPES for b in boards}
+    empty = {"meta": oc.table()["meta"], "cards": {}}
+    monkeypatch.setattr(oc, "table", lambda: empty)
+    assert {(n, b.name): _figures(n, b) for n in SHAPES for b in boards} == held
+
+
+@pytest.mark.parametrize("name", SHAPES)
+def test_each_board_keeps_its_own_answers(name):
+    """Asked in turn, in either order, each board answers as it does alone; and the
+    counted one answers otherwise."""
+    apart = _figures(name, LIMITED), _figures(name, COUNTED)
+    again = [_figures(name, board) for board in (COUNTED, LIMITED, COUNTED)]
+    assert again == [apart[1], apart[0], apart[1]]
+    assert apart[0] != apart[1]

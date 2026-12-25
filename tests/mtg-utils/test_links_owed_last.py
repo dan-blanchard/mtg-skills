@@ -102,7 +102,7 @@ def test_a_colourless_kicker_exiles_a_land_on_some_casts_alone():
 def test_a_colourless_kicker_reads_its_own_count(name):
     # counted: of the casts of the {C} kickers on own turns 2, 4 and 6, the share
     # kicked was 0, .37 and .61
-    shares = ways.paid_shares(test_card(name), im.BOARDS["limited"])
+    shares = ways.paid_shares(test_card(name), im.LIMITED)
     assert (shares[2], shares[4], shares[6]) == pytest.approx(
         (0.0, 0.37, 0.61), abs=0.005
     )
@@ -110,7 +110,7 @@ def test_a_colourless_kicker_reads_its_own_count(name):
 
 def test_a_colourless_kicker_off_limited_reads_that_boards_lands():
     # invariant: the count is limited's own timing, never Brawl's
-    shares = ways.paid_shares(test_card("Sowing Mycospawn"), im.BOARDS["brawl"])
+    shares = ways.paid_shares(test_card("Sowing Mycospawn"), im.BRAWL)
     assert shares[10] > 0.9
 
 

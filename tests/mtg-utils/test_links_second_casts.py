@@ -30,7 +30,8 @@ from mtg_utils._analysis.links import cast_turn as ct
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import impact as im
 
-LIMITED, BRAWL, COMMANDER = (im.BOARDS[b] for b in ("limited", "brawl", "commander"))
+#: The boards without a card's own counts: worked by hand from its kind's.
+LIMITED, BRAWL, COMMANDER = im.LIMITED, im.BRAWL, im.COMMANDER
 BOARDS = {"limited": LIMITED, "brawl": BRAWL, "commander": COMMANDER}
 
 
@@ -259,6 +260,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/cast_turn.py",
         "_analysis/links/cost_impact.py",
         "_analysis/links/families.py",
+        # a warped copy's stay begins with its later cast
+        "_analysis/links/own_casts.py",
     ]
     assert [k for k, t in texts.items() if "_second_cast_read" in t] == [
         "_analysis/links/families.py"

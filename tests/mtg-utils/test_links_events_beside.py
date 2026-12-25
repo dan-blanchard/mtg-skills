@@ -10,11 +10,17 @@ import pytest
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import effect_events_impact as ei
 from mtg_utils._analysis.links import families as fm
-from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.impact import (
+    BRAWL,
+    COMMANDER,
+    LIMITED,
+)
 from mtg_utils._analysis.links.learned import learned_lines
 from mtg_utils.testkit import test_card
 
-LIMITED = BOARDS["limited"]
+#: The boards without a card's own counts: these are worked by hand from its kind's.
+KINDS = {"limited": LIMITED, "brawl": BRAWL, "commander": COMMANDER}
+
 
 HAND = [
     # one untap a cast, one mana: .7812 / .6484
@@ -37,7 +43,7 @@ def test_an_event_beside_a_counted_effect_is_counted_at_the_units_uses(
     name, part, lim, bra
 ):
     for board, want in (("limited", lim), ("brawl", bra)):
-        got = dict(ei.events(test_card(name), BOARDS[board]).parts)[part]
+        got = dict(ei.events(test_card(name), KINDS[board]).parts)[part]
         assert want * 0.99 < got < want * 1.01, (name, board, got)
 
 

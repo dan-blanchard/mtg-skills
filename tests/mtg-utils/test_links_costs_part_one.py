@@ -21,10 +21,19 @@ import pytest
 from test_links_count_once_ceiling import to_give
 
 from mtg_utils._analysis.links.draw_impact import cards_gained
-from mtg_utils._analysis.links.impact import BOARDS, cast_turns, impact
+from mtg_utils._analysis.links.impact import (
+    BRAWL,
+    COMMANDER,
+    LIMITED,
+    cast_turns,
+    impact,
+)
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils._analysis.value_readout import card_readout
 from mtg_utils.testkit import test_card
+
+#: The boards without a card's own counts: these are worked by hand from its kind's.
+KINDS = {"limited": LIMITED, "brawl": BRAWL, "commander": COMMANDER}
 
 BOARD_NAMES = ("limited", "brawl", "commander")
 #: Narrower than every move here (each is 1/0.70, +43%).
@@ -57,7 +66,7 @@ def _there(name: str, board: str) -> float:
     if name not in ASKS:
         return 1.0
     mana_value, creature = ASKS[name]
-    b = BOARDS[board]
+    b = KINDS[board]
     if name == "The Huntsman's Redemption":
         # in the games that reach that turn
         uses = tuple(
@@ -72,7 +81,7 @@ def _there(name: str, board: str) -> float:
 
 def _value(name: str, value: str, board: str) -> float:
     card = test_card(name)
-    b = BOARDS[board]
+    b = KINDS[board]
     if value == "theirs":
         return impact(card, b, "theirs")[0]
     if value == "yours":
@@ -463,7 +472,7 @@ def test_what_if_you_do_buys_and_its_creature_are_counted_alike(name, uses, a_us
     chance, on what it buys as on what it costs."""
     rows = {
         (row.family, figure.unit): figure.value
-        for row in card_readout(test_card(name), BOARDS["limited"]).families
+        for row in card_readout(test_card(name), LIMITED).families
         for figure in row.figures
     }
     assert rows["removal", "creatures removed"] == pytest.approx(uses, rel=WITHIN)
@@ -478,5 +487,5 @@ def test_a_line_at_the_one_condition_value_keeps_it_alone():
     2 power left (0.55 by the power of whole attacks, 0.68 by the number of attackers,
     which is the reading: HIGH where the other has 1), its damage a creature's power
     (0.5506 of them die to it), and no chance of another creature on top of it."""
-    theirs = impact(test_card("Tiger-Tribe Hunter"), BOARDS["limited"], "theirs")[0]
+    theirs = impact(test_card("Tiger-Tribe Hunter"), LIMITED, "theirs")[0]
     assert 0.55 * 0.388 * 0.5506 < theirs < 0.7 * 0.388 * 0.5506

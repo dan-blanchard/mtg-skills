@@ -15,15 +15,18 @@ from mtg_utils._analysis.links import learned
 from mtg_utils._proof_kit import coverage as cv
 from mtg_utils.testkit import test_card
 
+#: The boards without a card's own counts: these are worked by hand from its kind's.
+KINDS = {"limited": im.LIMITED, "brawl": im.BRAWL, "commander": im.COMMANDER}
+
 
 def _classed(name: str) -> list[ac.Ability]:
-    return ac.classify(fm.card_row(test_card(name), im.BOARDS["limited"]))
+    return ac.classify(fm.card_row(test_card(name), im.LIMITED))
 
 
 def _unread(name: str, flag: str) -> dict:
     """``name``'s row as a card whose payment no way reads would have it: every
     card of the snapshot with one is read now, so the row is built by hand."""
-    row = fm.card_row(test_card(name), im.BOARDS["limited"])
+    row = fm.card_row(test_card(name), im.LIMITED)
     row[flag] = False
     return row
 
@@ -35,7 +38,7 @@ def _kinds(name: str) -> list[str]:
 def _lines(name: str) -> list[tuple[str, str, str, float]]:
     return [
         (x.kind, x.group, x.side, round(x.amount, 2))
-        for x in learned.learned_lines(test_card(name), im.BOARDS["limited"])
+        for x in learned.learned_lines(test_card(name), im.LIMITED)
     ]
 
 
@@ -127,16 +130,14 @@ def test_a_plot_or_madness_that_saves_nothing_is_a_zero_answer(name):
     ],
 )
 def test_turns_in_force(name, board, turns):
-    lines = learned.learned_lines(test_card(name), im.BOARDS[board])
+    lines = learned.learned_lines(test_card(name), KINDS[board])
     got = [x.amount for x in lines if x.measure == "turns"]
     assert got == [pytest.approx(turns, abs=0.02)]
 
 
 def test_hexproof_for_you_is_learned():
     """Leyline of Sanctity: "You have hexproof" is a line the refit learns."""
-    lines = learned.learned_lines(
-        test_card("Leyline of Sanctity"), im.BOARDS["limited"]
-    )
+    lines = learned.learned_lines(test_card("Leyline of Sanctity"), im.LIMITED)
     got = {(x.kind, x.group, x.side, x.measure) for x in lines}
     assert ("your-hexproof", "limits", "benefit", "turns") in got
     assert ac.card_class(_classed("Leyline of Sanctity")) == "covered"
@@ -149,7 +150,7 @@ def test_an_auras_armor_beside_its_lock_is_read():
 
 
 def test_firebending_is_a_learned_benefit_of_events():
-    (line,) = learned.learned_lines(test_card("Fire Sages"), im.BOARDS["limited"])
+    (line,) = learned.learned_lines(test_card("Fire Sages"), im.LIMITED)
     assert (line.kind, line.side, line.measure) == ("N9", "benefit", "events")
     assert line.amount > 0
     # a learned line is read
@@ -197,7 +198,7 @@ def test_the_meter_prints_owed_apart():
         rows[name] = (
             _unread(name, "extra_read")
             if name == "Sowing Mycospawn"
-            else fm.card_row(test_card(name), im.BOARDS["limited"])
+            else fm.card_row(test_card(name), im.LIMITED)
         )
         pool[name] = cv.PoolCard(0.5, land=False)
     for u in rows["Celestial Regulator"]["units"]:
@@ -248,7 +249,7 @@ def test_a_target_players_mill_is_filed_where_the_number_aims_it():
 
 
 def test_a_spell_is_in_force_no_turns():
-    row = fm.card_row(test_card("Treasure Cruise"), im.BOARDS["limited"])
+    row = fm.card_row(test_card("Treasure Cruise"), im.LIMITED)
     assert row["in_force"] == 0.0
 
 
