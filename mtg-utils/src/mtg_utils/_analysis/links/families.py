@@ -674,7 +674,7 @@ def _mana_why(link: ManaLink, board: Board, card: dict) -> str:
     A4's)."""
     word = mu.card_link_word(link, card)
     if word:
-        return mu.board_word(word, link, board)
+        return mu.board_word(word, link, card, board)
     if _land_drop(link):
         return LAND_DROP
     if mu.no_net(link):

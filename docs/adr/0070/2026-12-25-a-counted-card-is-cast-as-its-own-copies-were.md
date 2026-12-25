@@ -57,6 +57,10 @@ one takes is in its casts: Disdainful Stroke stops .46 a seen copy for .18, Nega
 (`Arrival.read_turn`); the turn a planeswalker or a face that waits first acts, in games that reach it, is its kind's, though
 no oftener than the card is cast.
 
+**A Lander made too late.** Cast by their own copies, two cards make their Lander on no turn on which a land still gives
+back the {2} its use asks. The number is 0, and that is a reading: such a token takes the word of a price that buys less mana
+than it costs, a zero answer already; `LANDER` ("unsized") stays for one no count says is made.
+
 ## BEFORE ANYTHING READS THESE
 
 Only the board with the counts on has them (`BOARDS["limited"]`); a figure limited lends to

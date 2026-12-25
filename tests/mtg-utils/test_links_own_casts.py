@@ -19,6 +19,7 @@ from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import life_impact as li
 from mtg_utils._analysis.links import mana_impact as mi
+from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import own_counts as oc
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import save_impact as si
@@ -573,3 +574,14 @@ def test_each_board_keeps_its_own_answers(name):
     again = [_figures(name, board) for board in (COUNTED, LIMITED, COUNTED)]
     assert again == [apart[1], apart[0], apart[1]]
     assert apart[0] != apart[1]
+
+
+def test_a_lander_made_too_late_for_its_price_is_read_at_nothing():
+    """Seedship Agrarian's first Lander comes on own turn 4 at the earliest by its own
+    casts, too late for a land to give back the {2}: 0 by its number, not unread."""
+    card = testkit.test_card("Seedship Agrarian")
+    got = vr.card_readout(card, COUNTED)
+    assert got.not_read == ()
+    (mana,) = (family for family in got.families if family.family == "mana")
+    assert [figure.part for figure in mana.figures] == ["made"]
+    assert mana.left == (mu.ABOVE_ITS_PRICE,)
