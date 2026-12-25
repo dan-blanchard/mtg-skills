@@ -416,3 +416,20 @@ def test_a_count_of_creatures_nobody_holds_is_not_the_cards_own_alone():
         asker=asker,
     )
 
+
+
+# invariant: the reading of the base, held against a mutation
+def test_a_mutant_token_dies_as_often_as_your_creatures_leavings_are_deaths():
+    # Jenova draws for a Mutant that dies on your turn: a made token's stay loses
+    # creatures to more than death, and only the deaths' share of the loss is one (every
+    # leaving a death: .57)
+    drawn = cards_gained(test_card("Jenova, Ancient Calamity"), LIMITED)
+    assert 0.4 < drawn < 0.5
+
+
+# invariant: the reading of the base, held against a mutation
+def test_one_or_more_goes_off_once_an_attack_with_any_of_the_kind_in_it():
+    # Bitter Work draws once an attack with a creature of the kind in it, however many
+    # attack (each attacker counted on its own: .275)
+    drawn = cards_gained(test_card("Bitter Work"), LIMITED)
+    assert 0.23 < drawn < 0.26
