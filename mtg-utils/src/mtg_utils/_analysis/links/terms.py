@@ -5088,9 +5088,15 @@ def _own_unit(tree: ConceptTree, key: TermsKey | None) -> AbilityUnit | None:
     )
 
 
-def _is_line(tree: ConceptTree, unit: AbilityUnit | None) -> bool:
-    """Whether ``unit`` is one line of a spell whose lines are all done."""
-    return unit is not None and unit.kind == "Spell" and lines_all_done(tree)
+def is_line(tree: ConceptTree, unit: AbilityUnit | None) -> bool:
+    """Whether ``unit`` is one line of a spell whose lines are all done (a trigger's
+    body is typed ``Spell`` too, and is none)."""
+    return (
+        unit is not None
+        and unit.origin == "ability"
+        and unit.kind == "Spell"
+        and lines_all_done(tree)
+    )
 
 
 def place_of(tree: ConceptTree, node: object) -> str:
@@ -5100,7 +5106,7 @@ def place_of(tree: ConceptTree, node: object) -> str:
     key = terms(tree).key_of(node)
     if key is None:
         return ""
-    origin = LINE if _is_line(tree, _own_unit(tree, key)) else key.origin
+    origin = LINE if is_line(tree, _own_unit(tree, key)) else key.origin
     return "|".join((origin, str(key.unit), *map(str, key.path)))
 
 
@@ -5134,7 +5140,7 @@ def acts_on(tree: ConceptTree, node: object) -> str:
         return here
     # a later line of a spell speaks of an earlier one's creature (Efflorescence)
     units = (
-        [u for u in tree.units if _is_line(tree, u)] if _is_line(tree, unit) else [unit]
+        [u for u in tree.units if is_line(tree, u)] if is_line(tree, unit) else [unit]
     )
     named = here
     for c in (c for u in units for c in u.effects):

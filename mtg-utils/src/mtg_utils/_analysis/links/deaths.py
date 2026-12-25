@@ -7918,9 +7918,9 @@ def line_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:
     line is counted, as each is done when the spell resolves (CR 608.2c; Hymn of the
     Faller: "draw a card", then the void line's second)."""
     key = ability_key(tree, index, unit)
-    if unit.kind != "Spell" or not terms.lines_all_done(tree):
+    if not terms.is_line(tree, unit):
         return key
-    first = next(i for i, u in enumerate(tree.units) if u.kind == "Spell")
+    first = next(i for i, u in enumerate(tree.units) if terms.is_line(tree, u))
     return key if index == first else f"{key}:{index}"
 
 
