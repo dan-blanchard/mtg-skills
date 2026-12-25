@@ -38,8 +38,9 @@ be there has its own use, never their mean, which is none where a turn holds les
 
 **An event its own line brings** (`fed.py`): "whenever a creature card leaves your graveyard" is set off by the card's
 own line that takes one out (Along the Crooked Way .91 to 3.7 points); "each opponent discards a card" is the opponents'
-own discard, and any player's sets off "whenever a player discards" (Hostile Investigator .12 to .65 cards); a land its own line made a creature with haste is tapped for mana on every own turn (Badgermole Cub .26 to
-1.07 mana that had a use). Thriving Skyclaw's .16 counters stay: how often its three energy pay an attack is counted.
+own discard, and any player's sets off "whenever a player discards" (Hostile Investigator .12 to .65 cards); a land its
+own line made a creature with haste is tapped for mana on every own turn (Badgermole Cub .26 to 1.07 mana that had a
+use). Thriving Skyclaw's .16 counters stay: how often its three energy pay an attack is counted.
 
 **A type of yours that dies or attacks** (the coordinator's G781; `fed.fed_event`, `boosts.event_read`): a card that asks
 for a type is not read as a deck of that type. "Whenever a Goblin you control dies" was once in a game, or each token the

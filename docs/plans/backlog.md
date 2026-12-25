@@ -8983,4 +8983,6 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   counters stand nowhere beside it. LOW.
 - **A price paid with one token of its own that two abilities ask** (Greta, Sweettooth Scourge's one Food, Nemata, Primeval Warden), or
   whose maker no file rates (Professional Face-Breaker), stays at one use: 15 limited lines.
+- **A price of its own tokens paid as a trigger resolves** ("you may sacrifice a Food. If you do", The Goose Mother, Bristlebud
+  Farmer) reads the one condition value, not the card's own Foods. LOW.
 - **The tap of a token that copies its maker** (The Notary Hobbits: each of the two makes mana too) is in no figure.
