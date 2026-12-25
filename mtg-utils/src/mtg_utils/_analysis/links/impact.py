@@ -4878,7 +4878,6 @@ def own_end(
     than the removal it buys finds something to take, where it buys one."""
     from mtg_utils._analysis.links import noncreature_impact as nc
 
-    # (a body link carries its face and no ability of its own)
     face = getattr(link, "ability", "") or link.card
     key = f"{face.partition('|')[0]}|ends"
     mine = [one for one in card_leave_links(card) if one.ability == key]
@@ -5500,9 +5499,9 @@ def bodies(card: dict, board: Board) -> float:
     220), an "instead" on a repeating ability by the owner's ruling G57
     (:func:`upgrade_worths`), a group whose arm makes tokens with no counted
     link held (:func:`arms_held`), and the arms of a weighed outcome added
-    (:func:`use_value`). The token count's own rule stays: the best of the
-    card's links, never a sum over its abilities, but for one trigger's two ends and
-    a Saga's chapters (:func:`ends_added`). ``legacy.BODY`` turns back
+    (:func:`use_value`). The best of one ability's links, one trigger's two ends and
+    a Saga's chapters together (:func:`ends_added`), and the sum over its separate
+    abilities (:func:`makers_added`), as every number. ``legacy.BODY`` turns back
     to none each fact the token count does not read yet."""
     from mtg_utils._analysis.links import back_face, faces
 
@@ -5541,7 +5540,39 @@ def bodies(card: dict, board: Board) -> float:
         lambda body: body_worth(card, body, board),
         lambda body: body_readings(card, body, board),
     )
-    return use_value(ends_added(read), board)
+    return makers_added(card, read, board)
+
+
+def makers_added(
+    card: dict, scored: Sequence[tuple[float, BodyLink]], board: Board
+) -> float:
+    """What a card's token makers come to together, one rule for the count and for the
+    tokens' worth (``token_body_impact``): the best link of one ability
+    (:func:`use_value`: the arms of a weighed outcome added), and the abilities added by
+    the rule every number has (:func:`sum_by_ability`; the owner's decision of
+    2026-11-30): Horn of Gondor's soldier as it enters and those its use makes. A copy
+    is cast one way, face up or face down (``choices.CASTINGS``; turned face up, it has
+    already entered, CR 708.8), so what one casting alone has is never added to what the
+    other has (Ponyback Brigade). The tokens one line gives up for its own are taken off
+    those the other makes, once (``token_counts.given_to_another``: Palani's Hatcher's
+    Eggs)."""
+    from mtg_utils._analysis.links.choices import casting_of
+    from mtg_utils._analysis.links.token_counts import given_to_another
+
+    gone = given_to_another(card, board)
+    read = ends_added(
+        [(got * (1 - gone.get(link.ability, 0.0)), link) for got, link in scored]
+    )
+    ways = {casting_of(link.option) for _got, link in read} - {None} or {None}
+    return max(
+        sum_by_ability(
+            outcomes_weighed(
+                [one for one in read if casting_of(one[1].option) in (None, way)],
+                board,
+            )
+        )
+        for way in ways
+    )
 
 
 def ends_added[L: BodyLink](
@@ -7657,6 +7688,11 @@ _UNRATED_EVENT_WORDS: tuple[str, ...] = (
 )
 
 
+#: The death of the one creature a card haunts (CR 702.55b): no family has its rate,
+#: and the token count, which keeps no such word, reads it as sure.
+_HAUNTED = "triggered:hauntedcreaturedies"
+
+
 def _unrated_trigger(link: object) -> bool:
     """Whether a link is a trigger on an event the board has no rate for."""
     delivery = str(getattr(link, "delivery", ""))
@@ -7669,6 +7705,8 @@ def _unrated_trigger(link: object) -> bool:
         # family); the fact that tells them apart is the backlog's heroic entry's
         # (``deaths._targets_the_card``)
         return False
+    if delivery == _HAUNTED:
+        return True
     return delivery.startswith("triggered") and any(
         word.startswith(_UNRATED_EVENT_WORDS) for word in getattr(link, "unpriced", ())
     )

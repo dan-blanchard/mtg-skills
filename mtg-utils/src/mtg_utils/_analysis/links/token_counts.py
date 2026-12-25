@@ -89,6 +89,8 @@ COUNTED_AT_THE_END = (
     having.BURIED,
 )
 _CREATURES = ("creatures", "creatures:others")
+#: The narrowing that names a creature type, as the removal links write it.
+_OF_KIND = "Subtype:"
 
 
 def _own_x(card: dict, link: BodyLink) -> tuple[int, float]:
@@ -635,6 +637,42 @@ def asks_price(link: BodyLink) -> bool:
     """Whether a repeating maker's trigger asks a price before it makes the token: its
     uses at the condition value (row ``R2T.G9``)."""
     return bool(link.price) and link.repeatable and not link.branch
+
+
+def given_to_another(card: dict, board: Board) -> Mapping[str, float]:
+    """PER TOKEN MADE, by the ability that makes it: how often another of the card's
+    makers gives it up for its own ("sacrifice an Egg, then create a 3/3 green Dinosaur
+    creature token"): the creatures of that kind the line gives up, as the removal
+    number counts them (``impact.card_link_impact``), over the tokens of the kind the
+    card makes. Only a kind the line names: what gives up any creature takes one of the
+    average deck's, which that number charges. LOW: the turns the token stood first."""
+    from mtg_utils._analysis.links import impact
+    from mtg_utils._analysis.links.deaths import card_leave_links
+    from mtg_utils._analysis.links.token_bodies import card_token_body_links
+
+    makers = card_token_body_links(card)
+    buys = {link.ability for link in makers}
+    if len(buys) <= 1:
+        return {}
+    given: dict[str, float] = {}
+    for paid in card_leave_links(card, "you"):
+        kinds = {
+            k.removeprefix(_OF_KIND) for k in paid.narrowed if k.startswith(_OF_KIND)
+        }
+        named = paid.route == "sacrifice" and paid.whose == "yours" and kinds
+        if not named or paid.ability not in buys:
+            continue
+        fed_by = [
+            link
+            for link in makers
+            if link.ability != paid.ability and kinds <= set(link.kinds)
+        ]
+        made = sum(impact.body_worth(card, link, board) for link in fed_by)
+        if made > 0:
+            gone = impact.card_link_impact(card, paid, board, "yours")
+            for ability in {link.ability for link in fed_by}:
+                given[ability] = min(1.0, given.get(ability, 0.0) + gone / made)
+    return given
 
 
 def lives_by_more(link: TokenBodyLink) -> bool:

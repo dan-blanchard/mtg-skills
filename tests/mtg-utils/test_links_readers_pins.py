@@ -29,8 +29,9 @@ from mtg_utils.testkit import test_card
         (cards_gained, "Blood Speaker", 0.053),
         # a Wizard of yours, x .7 for the {1}: .058 x .7
         (bodies, "Inalla, Archmage Ritualist", 0.0406),
-        # an enchantment .740 and a Room .039 in the sets that ask, x .95
-        (bodies, "Gremlin Tamer", 0.740),
+        # an enchantment .740, and beside it a Room unlocked whole .095 (its line's
+        # second event), in the sets that ask
+        (bodies, "Gremlin Tamer", 0.740 + 0.095),
     ],
 )
 def test_an_event_is_read_at_its_count(number, card, by_hand):

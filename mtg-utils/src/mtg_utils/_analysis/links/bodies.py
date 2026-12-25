@@ -235,6 +235,10 @@ class BodyLink:
     #: The ability unit it is built from (``<face>|<index>``), for the gates that read a
     #: line's own condition (``gates.unit_named``); no part of what makes two the same.
     line: str = field(default="", compare=False)
+    #: Which ability of the card it counts under (``deaths.ability_key``, the key a
+    #: ``DeathLink`` carries): the makers of separate abilities that both happen are
+    #: added (``impact.makers_added``).
+    ability: str = field(default="", compare=False)
     #: Its own death fires it too, whatever the others have to be ("this creature or
     #: another creature you control with mana value 4 or greater dies").
     itself_too: bool = False
@@ -725,6 +729,7 @@ def links_of(
                 puts_counters=puts_counters,
                 last_act=last_act,
                 line=f"{tree.name}|{index}",
+                ability=ability_key(tree, index, unit),
                 itself_too=bool(event.get("rate_event") and event.get("watched"))
                 and _watches_itself(unit),
                 saddled="IsSaddled"

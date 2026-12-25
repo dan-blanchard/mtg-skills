@@ -37,7 +37,7 @@ def _faces_opened(name: str) -> set[tuple[str, str]]:
 @pytest.mark.parametrize(
     ("name", "low", "high"),
     [
-        ("Invasion of Innistrad // Deluge of the Dead", 0.45, 0.7),
+        ("Invasion of Innistrad // Deluge of the Dead", 0.72, 0.97),
         ("Invasion of Kylem // Valor's Reach Tag Team", 0.5, 0.75),
         ("Invasion of Tolvada // The Broken Sky", 0.7, 1.05),
     ],
@@ -45,8 +45,9 @@ def _faces_opened(name: str) -> set[tuple[str, str]]:
 def test_the_tokens_of_a_sieges_back_are_not_made_at_every_cast(name, low, high, board):
     """Two Warriors or two Zombies at each of the Siege's casts were 1.38 of them, as if
     every Siege were defeated (CR 310.12b): by the counted share of casts whose back has
-    come (.29 a turn after, .43 two after), in the games that last, .4 x .74 x 2 = .6; a
-    Spirit at each end step the back stands, .67 x 1.3."""
+    come (.29 a turn after, .43 two after), in the games that last, .4 x .74 x 2 = .6,
+    and beside the Zombies the one its {2}{B} makes, .28; a Spirit at each end step the
+    back stands, .67 x 1.3."""
     assert low <= bodies(test_card(name), board) <= high
 
 

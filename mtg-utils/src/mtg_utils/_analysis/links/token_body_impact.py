@@ -16,8 +16,8 @@ cell), from the turn after it is made (CR 302.6); a triggered one at its event's
 rate; half a round each, as a card's (``ability_boost_impact``). The two are parts,
 added.
 
-The count's own rule stays: the best of the card's links, never a sum. This module holds
-no number but 0 and 1.
+The makers of separate abilities that both come are added as the count adds them, by the
+one rule both ask (``impact.makers_added``). This module holds no number but 0 and 1.
 """
 
 from __future__ import annotations
@@ -339,8 +339,8 @@ def _rows_of(link: TokenBodyLink) -> tuple[str, ...]:
 
 
 def token_bodies(card: dict, board: Board) -> TokenBodies:
-    """The card's creature tokens over a game, per seen copy: the count's best link
-    (``impact.use_value``), its boost part the share of that link's points."""
+    """The card's creature tokens over a game, per seen copy: its makers added as the
+    count adds them (``impact.makers_added``), the bodies and their boosts each."""
     from mtg_utils._analysis.links.ways import best_ways
 
     ways = best_ways(card, board, im.bodies)
@@ -369,7 +369,7 @@ def token_bodies(card: dict, board: Board) -> TokenBodies:
         read_on = im.upgrade_worths(
             scored, read, lambda link: (read(link, held=False), None)
         )
-        return im.use_value(im.ends_added(read_on), board)
+        return im.makers_added(card, read_on, board)
 
     if not links:
         return TokenBodies()

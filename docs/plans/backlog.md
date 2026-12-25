@@ -8607,7 +8607,6 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
 - **A price paid for an effect at 0 makes a card worse than none** (Ravenous Bloodseeker, Noose Constrictor; .062%).
 - **A crafted back's chance looks low** (Inverted Iceberg .29 by turn 8, .51 of copies counted).
 - **`token_counts.second_in_a_turn` hands the fed rate limited's board** on every board.
-- **The token count keeps a card's best maker** though two of its makers may both happen (Autarch Mammoth, Three Blind Mice).
 - **Split cards at both halves' joint mana value**; Photon Blast Barrage pooled with real copies; the five basic land types
   read by land names in `_threshold`.
 - **Two faces as options of one card** (Legion Leadership, Whirlwing Stormbrood); a craft's back that is no creature
@@ -8881,3 +8880,16 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   instant or sorcery" (phase puts Adventure on the instant alone); Curator's Ward's draw and Traveling Plague's return, which no line reads;
   Goblin Barrage's kicked "target player or planeswalker", which phase reads as the creature chosen first: the search preset
   `planeswalker-removal` misses it now, and had it before only because every "that creature" was read as any target.
+
+### Left by "token makers that both happen are added" (2026-12-24)
+
+- **The draw number keeps the better of two events of one line** by a rule of its own (`draws._arm_keys`: "the event ... is
+  one arm"): Projektor Inspector (1.24% of limited's play), Corruption of Towashi (.49%), Case File Auditor (.19%), The
+  Endstone (.11%). Which of them both come is to be read event by event (cast or cycled, or Market Gnome's own leaving, is one
+  way only).
+- **The tuner's token count reads a back turned over for mana as always there**: `impact.bodies` shares out only some backs
+  by `faces.reads`, the card's sheet all of them (Blightreaper Thallid 1.43 against .56).
+- **`deaths.ability_key` joins two lines by the event's name alone**: "whenever a Bat you control attacks" has the key of
+  "whenever Zoraline enters or attacks" (Zoraline, Cosmos Caller; Vengeful Ancestor). No figure moves by it today.
+- **An event nobody counted** adds its half a turn beside the card's other maker (`2026-12-24-token-makers-that-both-happen-are-added.md`,
+  its last part): "transforms into", an Aura spell's target, a card type shared with the exiled card.

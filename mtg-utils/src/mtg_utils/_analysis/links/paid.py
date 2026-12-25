@@ -134,8 +134,8 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
         _is_handed(got) and got.unit == unit for got in card_boost_links(card)
     )
     for fam in fa.FAMILIES:
-        if fam.counted is None or fam.value is None:
-            continue
+        if fam.counted is None or fam.value is None or fam.name == "body":
+            continue  # (the tokens counted are those whose bodies it buys)
         for side in ("theirs",) if fam.name == "leave" else fam.sides:
             for got in fam.counted(card, side):
                 at = fam.unit(got)

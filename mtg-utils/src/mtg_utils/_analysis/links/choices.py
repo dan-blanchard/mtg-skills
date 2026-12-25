@@ -200,6 +200,12 @@ def is_casting(option: object) -> bool:
     return isinstance(option, Option) and option.choice.endswith(f"|{_CAST}")
 
 
+def casting_of(option: object) -> int | None:
+    """Which of a card's two castings (:data:`CASTINGS`) alone has what ``option``
+    marks, ``None`` for what both have."""
+    return cast("Option", option).option if is_casting(option) else None
+
+
 def _cast_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
     """A card cast face up or face down. The face-up casting alone has "when this
     creature enters" (CR 708.8: turned face up, it has already entered) and "this spell

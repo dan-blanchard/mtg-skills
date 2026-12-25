@@ -7940,7 +7940,10 @@ def ability_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:
         if event in _LEAVE_EVENTS:
             # "When ~ dies or is put into exile" (Syr Vondam, Sunstar
             # Exemplar): phase types one trigger per destination, each with
-            # the same instruction; the object leaves once, by one of them
+            # the same instruction; the one object leaves once, by one of them.
+            # Of the many that "whenever another creature you control dies or is
+            # put into exile" watches some go each way: two events, two keys,
+            # where a count of its own answers each
             for other_index, other in enumerate(tree.units[:index]):
                 if (
                     other.origin == "trigger"
@@ -7948,6 +7951,10 @@ def ability_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:
                     and repr(_watched(other)) == repr(_watched(unit))
                     and repr(getattr(other.node, "execute", None))
                     == repr(getattr(unit.node, "execute", None))
+                    and (
+                        tag_of(_watched(unit)) in _ONE_OBJECT
+                        or how_often.one_count(tree, unit, other)
+                    )
                 ):
                     return ability_key(tree, other_index, other)
     return f"{name}|{index}"
@@ -7955,6 +7962,8 @@ def ability_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:
 
 #: The trigger events of an object leaving the battlefield, by destination.
 _LEAVE_EVENTS: frozenset[str] = frozenset({"dies", "changes_zone", "leaves"})
+#: What a trigger watches where that is one object: the card, or what it is attached to.
+_ONE_OBJECT: frozenset[str] = frozenset({"SelfRef", "AttachedTo"})
 
 
 def _is_loyalty(unit: AbilityUnit) -> bool:

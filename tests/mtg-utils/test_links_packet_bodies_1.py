@@ -87,7 +87,9 @@ def test_a_token_made_at_the_cast_is_not_read_at_a_death() -> None:
 def test_the_enters_arm_beside_a_saddled_attack_keeps_its_uses() -> None:
     enters, attacks = card_body_links(test_card("Autarch Mammoth"))
     assert (enters.saddled, attacks.saddled) == (False, True)
-    assert 0.55 < _figure(test_card("Autarch Mammoth"), "count") < 0.65
+    # .605 as it enters and .188 as it attacks while saddled: both come, both count
+    low, high = _tenth(0.605 + 0.188)
+    assert low < _figure(test_card("Autarch Mammoth"), "count") < high
 
 
 def test_an_opponents_token_is_no_token_of_yours() -> None:
