@@ -106,9 +106,12 @@ class Own(NamedTuple):
     #: plotted or suspended card's from exile too, CR 702.170d and 702.62a; of a Siege
     #: the copies that left the hand, since the log hardly lists its cast).
     cast_from: str = FROM_HAND
-    #: Whether so many copies were seen that the turns are the card's own, not only how
-    #: often it is cast.
-    by_turn: bool = True
+
+    @property
+    def by_turn(self) -> bool:
+        """Whether so many copies were seen that the turns are the card's own, not only
+        how often it is cast."""
+        return self.copies >= table()["meta"]["own_curve_copies"]
 
 
 class Use(NamedTuple):
@@ -184,8 +187,7 @@ def of(card: dict) -> Own | None:
     if entry is None or not _enough(entry) or "casts" not in entry:
         return None
     casts, zone = tuple(entry["casts"]), entry.get("cast_from", FROM_HAND)
-    enough = entry["copies"] >= table()["meta"]["own_curve_copies"]
-    return Own(casts, entry["copies"], entry["sets"], zone, enough)
+    return Own(casts, entry["copies"], entry["sets"], zone)
 
 
 def stay(card: dict) -> tuple[Curve, ...] | None:
