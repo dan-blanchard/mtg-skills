@@ -229,9 +229,15 @@ def test_a_size_of_its_own_and_one_beside_another(words, held):
         # phase has another choice for a card that lies in a zone, and for several
         ("Choose a creature card in your graveyard.", "Choose a creature you control."),
         ("Choose two creatures you control.", "Choose a creature you control."),
-        # a card that lies in a graveyard goes to its owner's hand by other words
+        # a card says where it lies: from a graveyard alone it goes home, by a move of
+        # its own, and never with the suspended ones
         (
+            "Return target creature card to its owner's hand.",
             "Return target creature card from your graveyard to its owner's hand.",
+        ),
+        (
+            "Return target creature or suspended card from your graveyard to its owner's"
+            " hand.",
             "Return target creature or suspended card to its owner's hand.",
         ),
     ],
