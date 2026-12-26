@@ -2277,7 +2277,8 @@ def permanent_words(card: dict) -> tuple[str, ...]:
 
     costs = bounce_away_input()["draw_it_costs"]
     links = [x for x in nc.counted_links(card, "theirs") if x.place in costs]
-    return tuple(sorted(frozenset().union(*map(nc.library_words, links))))
+    words = (nc.library_words(link, drawn=True) for link in links)
+    return tuple(sorted(frozenset().union(*words)))
 
 
 def draws_not_drawn(card: dict, board: Board) -> tuple[float, float]:

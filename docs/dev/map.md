@@ -266,7 +266,7 @@ Shared machinery (each the ONE place):
   `tests/mtg-utils/test_links_ways_paid.py`.
   A card paid for by giving something up: `ways.other_payment`, `mana_arm`, `given_ways` (the two policies, `Given`), `families.price_paid`
   (`yours: paid`), `value_readout.way_readouts`, `ways.is_price` / `price_share` (the price's sacrifice, once), data `data/ways_given.json`; tests `tests/mtg-utils/test_links_ways_given.py`.
-  More ways than two: `ways.card_casts`, `best_ways`, `option_ways`; the floor over a card's ways, removal family only, `ways.alone_above` by `impact.whole_way`; summed by `families.rows_of`, `figures_of`; tests `tests/mtg-utils/test_links_ways_modes.py`.
+  More ways than two: `ways.card_casts`, `best_ways`, `option_ways`; the floor over a card's ways, removal family only, `ways.alone_above` by `impact.whole_way`; one way read alone, never cast oftener than a cheaper one, `ways.alone`; summed by `families.rows_of`, `figures_of`; tests `tests/mtg-utils/test_links_ways_modes.py`.
 - The quick pass's counters (Q5a): `links/counter_impact.py` `plain_parts`, `arm_shares` (rows Q5.1, Q5.2 of
   `data/quick_pass.json`); `link_inferred` and `families._counter_value` (a quick reading's sized inferred
   part counts a card whose measured part is 0); a hand or suspended return keeps `RETURNS_LATER`.
@@ -308,7 +308,8 @@ Shared machinery (each the ONE place):
   `data/kinds_held.json`, the counts on limited; `boost_inputs.json`'s `narrow`, `noncreature_supply.json` off it); asked by `BoostLink.asks`, read by
   `boost_impact.holding` / `pick_reach` and `ability_boost_impact`; rows B8.1 to B8.4; off limited `data/kinds_played.json`;
   lands, attackers, kinds entering and saddled attacks `data/turn_counts.json`; what stands beside a creature that asks, a lord's
-  share of a type (`group_share`), a one-coloured card's own lands (`own_basics`) `data/kinds_beside.json`; `test_links_having.py`,
+  share of a type (`group_share`), a one-coloured card's own lands (`own_basics`; a land of a named type entering: `of_a_land_type`, `how_often`'s row
+  `land_enters:<Type>:<colours>`) `data/kinds_beside.json`; `test_links_having.py`,
   `test_links_own_kinds.py`.
 - An explore's, a connive's and a Map's counter (`boosts.BY_A_CARD`, `_by_a_card_link`; `boost_impact._by_a_card`, `nonland_share`; row KC.1;
   `data/connive.json`); `answers.COUNTER_HALF`: an effect's second half, a row of its own in the `answers` table; tests

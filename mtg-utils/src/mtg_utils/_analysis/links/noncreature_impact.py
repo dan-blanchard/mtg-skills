@@ -358,14 +358,15 @@ BY_A_MEAN = (
     "stated: damage of a card's mana value reads the whole numbers round its mean, for"
     " no file holds its levels (LOW)"
 )
-#: What a permanent that is no creature reads when it is put into its owner's library:
-#: the turns it is away and the draw that brings it back (the digest's G782).
-LIBRARY_STATED = (
+#: What a permanent that is no creature reads when it is put into its owner's library
+#: (the digest's G782): the draw that brings it back.
+LIBRARY_DRAWN = (
     "stated: a permanent that is no creature put into its owner's library reads what"
     " was counted for a creature put there: the place decides the wait for the draw"
-    " that brings it back, whatever its kind (a draw takes the top card, CR 121.1);"
-    " HIGH for a land"
+    " that brings it back, whatever its kind (a draw takes the top card, CR 121.1)"
 )
+#: And the turns it is away: a land drawn again is played without mana.
+LIBRARY_STATED = f"{LIBRARY_DRAWN}; HIGH for a land"
 #: Beside it, where the owner chooses the place.
 LIBRARY_CHOICE = (
     "stated: where its owner chooses the top or the bottom, that count holds a choice"
@@ -1492,11 +1493,15 @@ def in_a_library(card: dict, link: DeathLink, board: Board, side: Side) -> float
     return kept_away(card, link, board, creature=False)
 
 
-def library_words(link: DeathLink) -> frozenset[str]:
+def library_words(link: DeathLink, *, drawn: bool = False) -> frozenset[str]:
     """The words of a reading carried from creatures to a permanent that is none, put
-    into its owner's library by ``link``."""
+    into its owner's library by ``link``: of its turns away, or (``drawn``) of the draw
+    it costs its owner, where a land is as any card and two targets are read as one."""
     chosen = {LIBRARY_CHOICE} if link.place in _CHOSEN_PLACES else set()
-    return frozenset({LIBRARY_STATED} | chosen)
+    if not drawn:
+        return frozenset({LIBRARY_STATED} | chosen)
+    several = {AS_ONE} if link.targets * link.mode_times > 1 else set()
+    return frozenset({LIBRARY_DRAWN} | chosen | several)
 
 
 def link_taken(card: dict, link: DeathLink, board: Board, side: Side) -> _Take:

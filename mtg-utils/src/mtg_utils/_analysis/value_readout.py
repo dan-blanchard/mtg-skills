@@ -194,7 +194,8 @@ def _said(
     read = as_read(card, fam.name)
     links = (link for side in fam.sides for link in fam.built(read, side))
     if not any(
-        errs.of_link(link, read) or own_counts.said(read, link, board) for link in links
+        errs.of_link(link, read, board) or own_counts.said(read, link, board)
+        for link in links
     ):
         return {}
     every = [(f.part, f.unit) for f in figures]
@@ -203,7 +204,7 @@ def _said(
     for link, row in fm.rows_by_way(fam, card_ways(card, board), parts=True)[0]:
         if row["state"] != "sized":
             continue
-        words = errs.said(errs.of_link(link, read))
+        words = errs.said(errs.of_link(link, read, board))
         count = own_counts.said(read, link, board)
         own = [(part, unit) for part, unit, _value in row["parts"]]
         for key in [k for k in own if k in every] or every:

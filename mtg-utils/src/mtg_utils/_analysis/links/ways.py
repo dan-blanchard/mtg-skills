@@ -64,6 +64,7 @@ from mtg_utils._analysis.links.impact import (
     Board,
     arrival_class,
     as_permanent,
+    cast_by,
     cast_turns,
     past_the_table,
     printed_value,
@@ -1171,6 +1172,27 @@ def cast_on(
     return way, replace(board, arrival=arrival)
 
 
+def alone(
+    card: dict, board: Board, casts: Sequence[Cast], cast: Cast
+) -> tuple[dict, Board]:
+    """``card`` with every cast of its on the one way ``cast``: as often as a card of
+    that way's mana is cast, and never more often than one of a cheaper way of
+    ``casts``: who can pay the dearer can pay the cheaper. (The rows hold other cards:
+    those of seven mana and more are cast oftener on Commander than those of four.)"""
+
+    def often(one: Cast) -> float:
+        value = float(card.get("cmc") or 0) + one.extra.mana
+        return cast_by(value, board, stays_as(card))
+
+    here = often(cast)
+    most = min(
+        often(one) for one in (cast, *casts) if one.extra.mana <= cast.extra.mana
+    )
+    if not here or most >= here:
+        return cast_on(card, board, cast, cast)
+    return cast_on(card, board, cast, cast, (most / here,) * len(board.reaches))
+
+
 def _pays_too(card: dict, board: Board, first: Cast, cast: Cast) -> tuple[float, ...]:
     """By own turn, the share of ``first``'s casts on which ``cast``'s mana is paid."""
     more = cast.extra.mana - first.extra.mana
@@ -1254,12 +1276,12 @@ def alone_above(
         return None
     if is_read(board.arrival):
         return None
-    alone = [
-        cast_on(card, board, cast, cast)
+    each = [
+        alone(card, board, casts, cast)
         for cast in casts
         if not (cast.extra.colours and measured(board))
     ]
-    got = [(read(*way), way) for way in alone]
+    got = [(read(*way), way) for way in each]
     if not got:
         return None
     most, best = max(got, key=lambda pair: pair[0])
@@ -1280,7 +1302,7 @@ def option_ways(
         way, on = cast_on(card, board, casts[0], casts[0])
         return (({**card, "cmc": way["cmc"]}, on),)
     taken = next(c for c in casts if picks_of(c.way)[1] == (option,))
-    return (cast_on(card, board, taken, taken),)
+    return (alone(card, board, casts, taken),)
 
 
 # ── a card paid for in something that is no mana ───────────────────────────────────

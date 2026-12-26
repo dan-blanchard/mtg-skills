@@ -9,6 +9,7 @@ from test_links_left_numbers import _figure
 
 from mtg_utils._analysis.links import errs
 from mtg_utils._analysis.links.draws import card_draw_links
+from mtg_utils._analysis.links.impact import BOARDS
 from mtg_utils.testkit import test_card
 
 
@@ -62,12 +63,12 @@ def test_what_no_file_counts_is_said_to_read_high():
     such word, but LOW: how often such a land is used at all is not counted."""
     village, building = test_card("Lilypad Village"), test_card("Baxter Building")
     (surveils,), (draws,) = card_draw_links(village), card_draw_links(building)
-    assert errs.TO_USE in errs.of_link(surveils, village)
+    assert errs.TO_USE in errs.of_link(surveils, village, BOARDS["limited"])
     assert errs.TO_USE.way == errs.HIGH
-    assert errs.TO_USE not in errs.of_link(draws, building)
+    assert errs.TO_USE not in errs.of_link(draws, building, BOARDS["limited"])
     for land in (building, test_card("Bonders' Enclave")):
         (link,) = card_draw_links(land)
-        found = {e.row: e.way for e in errs.of_link(link, land)}
+        found = {e.row: e.way for e in errs.of_link(link, land, BOARDS["limited"])}
         assert found["R2E.large_creature.j2"] == errs.LOW
 
 
