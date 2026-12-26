@@ -142,6 +142,8 @@ def test_cleave_is_a_second_way_to_cast():
     row = fm.card_row(card, LIMITED)
     theirs = next(lk for lk in row["units"][0]["links"] if lk["side"] == "theirs")
     assert 0.56 < theirs["value"] < 0.75
+    # the keyword's own line is that second cast's, and no line of the card is open
+    assert {line.cls for line in ac.classify(row)} == {"A", "N"}
 
 
 # ── a creature held while a Saga stays ───────────────────────────────────────────

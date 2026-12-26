@@ -1171,7 +1171,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 - **Ways to cast: what the second part left** (ADR-0070's amendment "a card with more ways than two"; modes at a
   cost, escalate and entwine in mana, two kickers, multikicker, squad and overload are built). Left: a cost that gives
-  something up (slice W-D); {C} and {X}; replicate's copies; cleave (a rule of our parser); overload on a boost, a copy
+  something up (slice W-D); {C} and {X}; replicate's copies; an {X} in a cleave cost (Lantern Flare); overload on a boost, a copy
   or an animation (no "each" form of phase's: Mizzium Skin, Scale Up, March of Progress); two modes of one cast that
   move the same removal figure (Caught in the Crossfire reads the better); Everflowing Chalice's mana by its counters;
   the limit on modes under a kick (Inscription's kin, Depth Defiler), Monstrous War-Leech. The floor over a card's ways holds in the removal family alone; the refit reads figures
@@ -8606,7 +8606,7 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
   see: War-Trained Slasher is opened. Give the gate a word before its count.
 - The share of creatures that are face down, and mana from a Treasure spent on the cast are
   counted by no file: Secret Plans, Jaded Sell-Sword, Kalain. (A completed dungeon is counted since the amendment "the counts of
-  batch 3"; left of it: the initiative's Undercity, and Eccentric Apprentice's one-turn 1/1 flier.)
+  batch 3"; left of it: the initiative's Undercity, and the flying Eccentric Apprentice gives with its one-turn 1/1.)
 - Basic land types are counted by turn since the same amendment. Not on that row: Gaea's Might (the trick's own row), Zar Ojanen
   (toughness LESS than the types), Bortuk Bonerattle (mana value at most the types), Sphinx of Clear Skies (a pile).
 - **A Room's second door reads under its own curve** (found, not built): Elegant Rotunda's opens for .50 of the Rooms cast, .69 in
@@ -8798,8 +8798,7 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
   Seeker of Paradise, Wakanda Forever!; their lines are open by that shape until a link reads it); a base size set for good
   by a paid step (Evolved Sleeper); a creature until end of turn sized by a count
   (Iron Man Armor); tokens a target player makes (Dark Salvation); a solved Case on another family's line (Case of the Filched
-  Falcon); the pile put into your graveyard (Atris,
-  Oracle of Half-Truths, Sauron's Ransom; open by that shape); a replaced mill (The Water Crystal, Bruvac); a card from outside the game (North
+  Falcon); a replaced mill (The Water Crystal, Bruvac); a card from outside the game (North
   Wind Avatar); equipping at instant speed (Forge Anew); two spend limits in one list (Volshe Tideturner); a card "with {X} in
   its mana cost" (Rosheen, Roaring Prophet); energy paid or lost this turn (Izzet Generatorium).
 - **Doubts of those readings**: the X of a base size is all the mana the lands leave (HIGH) and, with waterbend, the lands'
@@ -9285,3 +9284,17 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   noncreature of yours (Don & Leo, Problem Solvers). Both keep their word, and so does the Saga side of Clive, Ifrit's Dominant, which
   exiles itself and comes back front face up.
 - **Another creature's fight as yours arrives, and later fights by an ability**: two counts of the loss differ, or there is no count.
+
+## From slice `popular-gaps` (2026-12-25)
+
+- **A card that is no creature, cast face down, has no figure** (Concealed Weapon, Gift of Doom, Zoetic Cavern; learned as "another
+  cast"): `links/face_down.py` reads creature cards alone, and the 2/2 for three mana is a body the card has nowhere else. LOW.
+- **How often an opponent makes you discard is counted by nobody**: Loxodon Smiter and Wilt-Leaf Liege stand at a step (`seldom`).
+- **A creature a Saga takes is one, where the chapter takes "up to two"** (The Super Hero Civil War): the second needs the counted
+  second target under a mana value. LOW.
+- **What a lock's "loses all abilities" is worth beside a new base size** is on no figure: Trickster's Elk reads 0 beside its creature.
+- **An Aura's loss of power by a count reads graveyards alone** (`BoostLink.lowered_by`); any other count keeps its word.
+- **Counters put on every creature of a token's kind** are the token's size only where the token is printed with toughness 0. With a
+  body of its own (Insidious Roots, Havengul Runebinder) the counters stay the boost number's, on the tokens and the rest alike.
+- **PARSER: "An opponent separates those cards into two piles. Put one pile into your hand and the other into your graveyard"** (Sphinx of
+  Clear Skies): the line stays open; its reveal counts basic land types.
