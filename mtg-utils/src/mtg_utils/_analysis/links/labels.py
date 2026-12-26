@@ -149,8 +149,9 @@ def removes(link: DeathLink) -> bool:
     blink returns it within the same ability). An exile that lasts until the
     card leaves (Oblivion Ring) is removal while it lasts. An exile the same
     ability returns under YOUR control (``deaths.kept_by_you``: Housemeld,
-    Vindictive Triumph) does not bring an opponent's permanent back to its
-    controller: removal (the coordinator's G122 (3)). A link that takes only
+    Vindictive Triumph), or only where you controlled it (Unyielding Gatekeeper),
+    does not bring an opponent's permanent back to its controller: removal (the
+    coordinator's G122 (3)). A link that takes only
     tokens the card itself made (``tokens_only``) is no removal, whoever
     controls them: "destroy all tokens created with this enchantment"
     (Tombstone Stairwell; CR 607.2c) removes nothing the card did not put
@@ -1627,7 +1628,8 @@ def land_removal_kinds(links: Sequence[DeathLink]) -> frozenset[str]:
 # back (CR 400.7: a new object; CR 603.6a, 603.6c: it enters and leaves). No
 # blink view is removal (:func:`removes` takes no ``back`` ``blink`` but an
 # opponent's permanent returned under your control, ``deaths.kept_by_you``,
-# which :func:`blinks` refuses), and none
+# which :func:`blinks` refuses, and one it never gets back, where only yours returns:
+# that exile is a blink of yours AND removal of theirs), and none
 # is in :data:`KEY_VIEWS`, whose per-card form reads the removal links alone
 # (:func:`card_key_view_links`): :data:`BLINK_KEY_VIEWS` indexes them. The two
 # blink keys' lanes emit on them (ADR-0070, "the blink lanes become labels").

@@ -16,7 +16,10 @@ of the games going on, times the share of such creatures still out, times its re
   body is the back face's; the materials given up are not charged;
 * a spell that gives the return to another (``granted``, ``arrival``): your average
   creature kept (``protection_impact.kept_worth``);
-* a put from hand, library or graveyard: your average graveyard creature.
+* a put from hand, library or graveyard: your average graveyard creature;
+* a creature that is gone with the turn (unearth, a put sacrificed at the next end
+  step): half its round of that turn where it attacks or may block in it, nothing where
+  it does neither (:func:`one_turn_share`).
 
 Every figure is quick pass. A body that leaves the same turn, a return as no creature
 and a return as another face stay unread; so does a put whose condition nobody
@@ -136,6 +139,8 @@ _SIZED = {"P1P1": 1, "M1M1": -1}
 #: What one +1/+1 counter adds, (power, toughness).
 _PLUS_ONE = counter_pt(P1P1)
 _STUN = "stun"
+#: An instruction phase types nothing of.
+_UNREAD_STEP = "Unimplemented"
 _PUT_FROM_HAND = "hand"
 NOBODY_COUNTS = "no points: its condition is counted by nobody"
 MODE_WAITS = "no points: a creature mode of a spree card waits for its own cost"
@@ -156,6 +161,17 @@ def waits(link: EnterLink, card: dict) -> str:
     ):
         return MODE_WAITS
     return ""
+
+
+def one_turn_share(link: EnterLink, card: dict) -> float:
+    """Of the rent of a turn, what the creature ``link`` puts there collects in it: the
+    whole of it but for one that is gone with the turn, half a round of attack or block
+    by its row, or nothing (``arrivals_impact.fights_that_turn``)."""
+    if not ar.stays_a_turn(link):
+        return 1
+    kind = UNEARTH if returns_itself(link) else ONE_TURN_PUT
+    row = ar.one_turn_return(link, card) or qp.row(_ROWS[kind])
+    return qp.factor(row) if ar.fights_that_turn(link, card) else 0
 
 
 def way(link: EnterLink, card: dict) -> str:
@@ -450,7 +466,7 @@ def _own_returns(
     ]
     if link.comes_again:
         turns = _again(turns, card, board)
-    points = sum(
+    points = one_turn_share(link, card) * sum(
         x
         * body_worth(
             body,
@@ -491,13 +507,14 @@ def _by_profile(
         return 0.0
     bound = _bound(link)[0]
     grown = max(arrives_with(link)[0], 0)
+    held = one_turn_share(link, card)
 
     def worth(turn: int) -> float:
         if kind == ONE_TURN_PUT:
             # one turn's rent; the counters it arrives with are unread on a body that
             # leaves at the end of the turn (low)
             mix = _mix(ar.supply_cell("yours", turn), bound)
-            return sum(
+            return held * sum(
                 share * bp.rent("yours", body, turn)
                 for body, share in mix.items()
                 if body in bp.body_presence_input()["kinds"]["yours"]
@@ -584,18 +601,30 @@ def link_arrived(
         marks += [ITS_COUNTERS if read else ar.ENTERS_WITH]
         marks += [HELD_DOWN] if read and arrives_with(link)[1] else []
     inputs = (*got.inputs, (str(row["id"]), qp.QUICK))
-    # the first mark is the events-only row's: the body's row takes its place
+    # the first mark is the events-only row's: the body's row takes its place, but
+    # beside the row that says how the turn is read
+    kept = got.marks if ar.one_turn_return(link, card) else got.marks[1:]
+    # its one turn, and the attack its haste makes, are what the row reads
+    said = (ar.EVENTS_ONLY, *((ar.LASTS, ar.HASTE) if ar.stays_a_turn(link) else ()))
     return got._replace(
         events=got.events._replace(yours_creature=events, presence=points),
         presence_status=qp.QUICK,
         marks=(
             str(row["mark"]),
-            *(m for m in got.marks[1:] if m != ar.EVENTS_ONLY),
+            *(m for m in kept if m not in said),
             *marks,
         ),
         inputs=inputs,
         presence_inputs=inputs,
     )
+
+
+def nothing_to_read(link: EnterLink, card: dict) -> bool:
+    """Whether the put creature's body is read, and is nothing: it stays one turn and
+    neither attacks nor blocks in it (:func:`one_turn_share`). An instruction of the
+    line that the parse leaves unread may give it haste: then nobody has read it."""
+    unread = _UNREAD_STEP in link.with_effects
+    return one_turn_share(link, card) == 0 and not unread
 
 
 def reads_the_back(card: dict, board: Board) -> bool:

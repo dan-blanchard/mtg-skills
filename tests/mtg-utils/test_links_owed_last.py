@@ -125,10 +125,11 @@ def test_a_cut_by_one_kind_reads_that_kind():
 
 @pytest.mark.parametrize(
     ("name", "low", "high"),
-    # a turn of an average graveyard creature is worth about four points
-    [("Sneak Attack", 2.0, 3.2), ("Terminal Velocity", 1.9, 3.0)],
+    # a turn of an average graveyard creature is worth about four points, and one attack
+    # by haste is half of it
+    [("Sneak Attack", 1.0, 1.6), ("Terminal Velocity", 0.95, 1.5)],
 )
-def test_a_creature_for_one_turn_is_worth_one_turn(name, low, high):
+def test_a_creature_for_one_turn_is_worth_one_attack(name, low, high):
     got = _figure(name, "enters", "yours, the arriv")
     assert low < got < high
 

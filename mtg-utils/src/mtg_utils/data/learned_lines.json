@@ -1,7 +1,7 @@
 {
  "meta": {
   "what": "the lines whose worth the refit learns (decisions 159 to 170, G465): each kind's name, group, side and measure; the statics and event kinds that fall in each; a kind/variant is the same class name binding another side (G476)",
-  "written_by": "impact/read-and-priced/build/gen.py from the planner's groups.py and page.py; then build/edit5.py (G480); impact/saves-2/build_fix/learned_row.py (G503); impact/energy-uses/write_learned.py; impact/silent-clauses (G568): the kinds' reads / hands_out, by hand (energy-left's too); impact/misreads-2/write_learned.py; impact/small-families/edit1.py; wave1-mends: on_its_host, by hand; mend-bump-lines: the four kinds only the ledger of parked clauses reached, taken out + impact/read-and-priced/build/gen.py from the planner's groups.py and page.py; then build/edit5.py (G480); impact/saves-2/build_fix/learned_row.py (G503); impact/energy-uses/write_learned.py; impact/silent-clauses (G568): the kinds' reads / hands_out, by hand (energy-left's too); impact/misreads-2/write_learned.py; impact/small-families/edit1.py; wave1-mends: on_its_host, by hand; words-meter (G745): the reads of the kinds a word alone answered, by hand; words-3 (G748 (4)): power-lowered, and the name of SetTapState/Tap, by hand"
+  "written_by": "impact/read-and-priced/build/gen.py from the planner's groups.py and page.py; then build/edit5.py (G480); impact/saves-2/build_fix/learned_row.py (G503); impact/energy-uses/write_learned.py; impact/silent-clauses (G568): the kinds' reads / hands_out, by hand (energy-left's too); impact/misreads-2/write_learned.py; impact/small-families/edit1.py; wave1-mends: on_its_host, by hand; mend-bump-lines: the four kinds only the ledger of parked clauses reached, taken out + impact/read-and-priced/build/gen.py from the planner's groups.py and page.py; then build/edit5.py (G480); impact/saves-2/build_fix/learned_row.py (G503); impact/energy-uses/write_learned.py; impact/silent-clauses (G568): the kinds' reads / hands_out, by hand (energy-left's too); impact/misreads-2/write_learned.py; impact/small-families/edit1.py; wave1-mends: on_its_host, by hand; words-meter (G745): the reads of the kinds a word alone answered, by hand; words-3 (G748 (4)): power-lowered, and the name of SetTapState/Tap, by hand; words-8: the reads of re-entered, by hand"
  },
  "groups": {
   "taps": {
@@ -635,7 +635,11 @@
    "name": "a permanent of yours leaves and comes back",
    "group": "extra",
    "side": "benefit",
-   "measure": "events"
+   "measure": "events",
+   "reads": [
+    "ChangeZone/Exile",
+    "ChangeZone/Battlefield"
+   ]
   },
   "back in hand": {
    "name": "a card comes back to your hand to use again",

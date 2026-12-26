@@ -71,10 +71,42 @@ def test_seven_cards_as_often_as_lands_and_creatures_pay_six_more():
     assert 1.9 < _figure("Spirit Water Revival", "draw", "yours", "cards") < 2.7
 
 
-def test_an_unearthed_body_stays_one_turn():
-    # by hand: .092 returns x a 5/4 flyer's rent of one turn, 7 to 8.5
+def test_an_unearthed_body_attacks_once():
+    # by hand: .092 returns x half of a 5/4 flyer's rent of one turn, 7 to 8.5: it has
+    # haste and is gone before it could block (CR 702.84a)
     got = _figure("Tomb Blade", "enters", "yours, the arrivals' presence", POINTS)
-    assert 0.6 < got < 0.85
+    assert 0.3 < got < 0.425
+
+
+# by hand: the casts of each own turn on the arrival curve, X the counted mana of that
+# turn less the cost's other mana, once
+@pytest.mark.parametrize(
+    ("card", "family", "part", "unit", "hand"),
+    [
+        # two stun counters an X: 7.28 of them, of which 2.18 replace an untap step
+        # that is still played (CR 122.1d); 2.87 with an X three too low
+        (
+            test_card("Procrastinate"),
+            "taps",
+            "theirs: kept down",
+            "untap steps an opposing permanent skipped",
+            2.18,
+        ),
+        # two to the X, X half of what {U}{U} leaves: 1.4 on turn 5, 2.3 on turn 8
+        (test_card("Mathemagics"), "draw", "yours", "cards", 3.35),
+        # .495 deaths, and the X of the turn it CAME, 2.4 on average: at the X of the
+        # turn it died on, 1.50
+        (test_card("Marketback Walker"), "draw", "yours", "cards", 1.185),
+        # its own arrival: the mana of that turn less {B}{B}{B}
+        (test_card("Maga, Traitor to Mortals"), "life", "theirs", "life points", 1.96),
+    ],
+    ids=lambda c: c["name"] if isinstance(c, dict) else "",
+)
+def test_the_x_paid_is_the_mana_of_the_cast_less_the_rest_once(
+    card, family, part, unit, hand
+):
+    got = _figure(card["name"], family, part, unit)
+    assert got == pytest.approx(hand, rel=0.08)
 
 
 def test_a_return_as_the_other_face_brings_that_face():

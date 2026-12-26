@@ -140,7 +140,11 @@ from mtg_utils._analysis.links import (
 )
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.answers import THEIR_CHOICE
-from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
+from mtg_utils._analysis.links.arrivals_impact import (
+    arrival_rows,
+    stays_a_turn,
+    stock,
+)
 from mtg_utils._analysis.links.boosts import (
     ATTACHED,
     ATTACKED_YOU,
@@ -175,6 +179,7 @@ from mtg_utils._analysis.links.creature_body import (
     card_body,
 )
 from mtg_utils._analysis.links.deaths import card_leave_links, card_meets_narrowing
+from mtg_utils._analysis.links.enters import card_enter_links
 from mtg_utils._analysis.links.impact import (
     LIMITED,
     PASSED_STEPS,
@@ -2067,6 +2072,15 @@ def _bought_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part 
     return qp.marked(part, qp.row(GIVEN_ONCE_ROW))
 
 
+def _attack_is_the_puts(link: BoostLink, card: dict) -> bool:
+    """Whether the arrivals number reads the one attack of the creature ``link``'s line
+    puts there for the turn: its haste is that attack, never counted beside it. Haste
+    for all your creatures is the others' too, and stays."""
+    return link.who != GROUP and any(
+        put.unit == link.unit and stays_a_turn(put) for put in card_enter_links(card)
+    )
+
+
 def _haste_once(
     link: BoostLink, card: dict, board: Board, when: When | None
 ) -> list[tuple[int, float]] | None:
@@ -2077,6 +2091,8 @@ def _haste_once(
         return None
     did = set(link.unit_effects) - (_WITH_A_CARD if link.cast else frozenset())
     puts = did & _PUTS_IN
+    if puts and _attack_is_the_puts(link, card):
+        return None
     if did - (_WAITS | _PUTS_IN | _GOES_AGAIN) or (puts and not did & _GOES_AGAIN):
         return None
     if set(link.gates) - _CHAPTER_GATES or (did & _GOES_AGAIN and not puts):

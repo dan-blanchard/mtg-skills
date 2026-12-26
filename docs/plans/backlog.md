@@ -9223,3 +9223,23 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   own parser; until then the line is to be opened.
 - **A creature that begins the game in play** (Quicksilver, Brash Blur) has the event and no points: a copy in the opening hand would
   be cast on an early turn anyway, so its gain is about its one mana; no reading holds that difference.
+
+## From slice `words-8` (2026-12-25)
+
+- **A card cast from the graveyard for one turn reads a whole round** (blitz: Tenacious Underdog): it attacks once and is gone, half a
+  round as every other creature put for one turn since `join-words-8`. HIGH.
+- **PARSER: "perpetually ... gains haste"** (Kavaron Consumed): phase leaves the step unread, so the creature put reads no attack: 0
+  points, LOW, the line open.
+- **`deaths._counted_size` drops the multiple of a count** ("twice the number"): LOW.
+- **A printed number of stun counters is not cut at the game's end** (`tap_impact._rider_on`: two or more on a creature tapped late);
+  an X of them is since `join-words-8`. HIGH, by little.
+- **Boommobile's X ignores the four mana it adds itself** as it enters, which its exhaust may spend: LOW.
+- **"When you do" after a Plan's last counter has no link**: Death to Our Enemies' 7 damage, Claim the Kingdom's indestructible counter,
+  Construct a Cosmic Cube's turn of the opponent's. The line stays open.
+- **Damage nobody counts at a planeswalker**: "that much" of an event (Sawblade Skinripper, Yotia Declares War, All Will Be One), an X paid
+  in evidence (Incinerator of the Guilty), Caves (Calamitous Cave-In), the spells of a turn (Volcanic Torrent); "that much" again on
+  Aether Revolt (energy got) and New Way Forward (damage prevented), and the first spell's mana value (Vial Smasher the Fierce).
+- **What an exile and return does to a permanent the count does not hold**: an opponent's (its counters and Auras lost, a token gone), a
+  noncreature of yours (Don & Leo, Problem Solvers). Both keep their word, and so does the Saga side of Clive, Ifrit's Dominant, which
+  exiles itself and comes back front face up.
+- **Another creature's fight as yours arrives, and later fights by an ability**: two counts of the loss differ, or there is no count.

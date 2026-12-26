@@ -245,18 +245,9 @@ def test_haste_beside_a_card_drawn_waits_for_a_creature_of_that_turn():
     assert not _not_read("Expedite")
 
 
-# invariant: the tokens of an ability were read, and so was a card put there for the
-# turn
-@pytest.mark.parametrize(
-    ("name", "part", "before"),
-    [
-        ("Mardu Monument", ATTACKS, 0.733),
-        # Pull at its own six mana (CR 709.3a): .418 x .658 / .526 of the copies cast
-        ("Push // Pull", OWN_ATTACK, 0.52),
-    ],
-)
-def test_the_haste_read_before_stays(name, part, before):
-    assert _near(_figure(name, "boosts", part), before)
+# invariant: the tokens of an ability were read
+def test_the_haste_read_before_stays():
+    assert _near(_figure("Mardu Monument", "boosts", ATTACKS), 0.733)
 
 
 # invariant: the figure the base's code reads, by hand from the curve

@@ -133,8 +133,10 @@ def test_a_haste_an_ability_gives_is_the_ability_numbers_alone(name):
     assert _figure(name, "boosts", HASTE) == pytest.approx(alone)
 
 
+# invariant: read before too; the haste of a creature that is gone with the turn is not
+# its own (``test_links_returns_and_arrival_fights``)
 def test_a_haste_a_trigger_gives_stays_the_boost_numbers():
-    assert bi.boosted(testkit.test_card("Swift Warkite"), LIMITED).life > 0
+    assert bi.boosted(testkit.test_card("Rapid Augmenter"), LIMITED).life > 0
 
 
 def test_when_a_death_is_looked_at_decides_its_chance():

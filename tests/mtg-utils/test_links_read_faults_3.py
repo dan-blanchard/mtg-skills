@@ -48,11 +48,11 @@ def test_those_creatures_fight_each_other_names_the_one_you_dont_control():
         assert (fight.fights_theirs, fight.whose) == (True, "either")
 
 
-# invariant: holds on the base too; the card is another since Savage Punch, a spell's
-# fight, has a figure. It fails when an arriving creature's own fight reads a cell
+# invariant: holds on the base too; the card is another since Affectionate Indrik's own
+# fight has a figure. It fails when an arriving creature reads another body's cell
 def test_a_fights_line_says_its_word_and_no_bare_zero():
-    """An arriving creature's own fight: a spell's has a figure since the count of it."""
-    row = f.card_row(load_card("Affectionate Indrik"), im.LIMITED)
+    """An arriving creature of a body nobody counted: a cell serves its own shape."""
+    row = f.card_row(load_card("Foe-Razer Regent"), im.LIMITED)
     links = [k for u in row["units"] for k in u["links"] if k["verb"] == "Fight"]
     why = {k["side"]: (bool(k["value"]), k.get("why")) for k in links}
     assert why["theirs"][0]

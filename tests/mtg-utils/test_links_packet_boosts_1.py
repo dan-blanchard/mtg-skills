@@ -14,13 +14,12 @@ from mtg_utils._analysis.links.takes_impact import creatures_taken
 from mtg_utils.testkit import test_card
 
 
+# invariant: held before too; Swift Warkite's haste is read as its put's one attack
 @pytest.mark.parametrize(
     ("name", "entry", "part", "hand", "within"),
     [
         # out x a creature entering x an opponent lost life, turn by turn
         ("Gev, Scaled Scorch", boosted, "events", 0.723, 0.25),
-        # .594 cast x half the power of the average creature let through
-        ("Swift Warkite", boosted, "life", 0.581, 0.25),
         # .7 of the arrivals pay {1}, at the price of a mana held that turn
         ("Merry Bards", boosted, "asked", 0.308, 0.10),
         # cast x they have a creature x a kill's level

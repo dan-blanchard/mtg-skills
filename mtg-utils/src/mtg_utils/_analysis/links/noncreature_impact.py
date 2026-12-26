@@ -119,7 +119,7 @@ sweep that hits both counts it beside the creatures. DAMAGE TO A BATTLE reads 0 
 either side (:data:`NO_LOSS`).
 
 NOT READ (a link counted 0, with its word, :attr:`NoncreatureRemoved.left`):
-damage of an X its player pays or of a count nobody counts; a link of no type; a
+damage of an X paid in cards or of a count nobody counts; a link of no type; a
 narrowing the supply cannot read (a mana value, a land type, a same-name rider); a
 rider on one object; the kinds of an ``Or`` arm whose own narrowing the leave links
 drop (``DeathLink.arms_dropped``: Boseiju, Who Endures's "nonbasic land"). A land
@@ -182,6 +182,7 @@ from mtg_utils._analysis.links.impact import (
 from mtg_utils._analysis.links.impact import (
     counted_links as removal_counted_links,
 )
+from mtg_utils._analysis.links.token_counts import face_x
 from mtg_utils._card_ir.crosswalk.reads import (
     filter_core_types,
     list_field,
@@ -346,6 +347,15 @@ HELD_CREATURES = (
 BY_DAMAGE = (
     "stated: the share of the played planeswalkers whose printed loyalty is the damage"
     " or less"
+)
+#: Beside it, how a size that is no printed number was read.
+BY_AN_X = (
+    "stated: an X at a planeswalker is all that turn's lands leave for it, or all the"
+    " loyalty it was printed with (HIGH)"
+)
+BY_A_MEAN = (
+    "stated: damage of a card's mana value reads the whole numbers round its mean, for"
+    " no file holds its levels (LOW)"
 )
 #: What a permanent that is no creature reads when it is put into its owner's library:
 #: the turns it is away and the draw that brings it back (the digest's G782).
@@ -663,9 +673,10 @@ def counted_links(card: dict, side: Side) -> list[DeathLink]:
 
 
 def _of_a_size(link: DeathLink) -> bool:
-    """Whether damage has a size the number can read: a fixed one, a bite's power, a
-    count; not an X its player pays, nor "that much" of what nobody counts (read as ONE
-    elsewhere, which would remove no planeswalker: a 0 nobody measured)."""
+    """Whether damage has a size the number can read (:func:`_dealt_on`): a fixed one, a
+    bite's power, a count, an X paid in mana or loyalty. Not an X paid otherwise, nor
+    "that much" of what nobody counts: read as ONE elsewhere, it would remove no
+    planeswalker, a 0 nobody measured."""
     unknown = (how_many.SOME, how_many.DEVOURED_KIND)
     counted = link.amount_at is not None and link.amount_at[0] not in unknown
     return link.amount is not None or link.bite or counted
@@ -676,15 +687,41 @@ def _dealt_on(
 ) -> tuple[tuple[int, float], ...]:
     """How much damage one use deals on your own turn ``turn``, as (damage, share): the
     fixed amount; for a bite your greatest power, for its player picks the creature (a
-    turn with none unread, HIGH; a pump before it unread, LOW); a count at that turn
-    (``how_many.one_use``), ONE where no file answers it."""
+    turn with none unread, HIGH; a pump before it unread, LOW); a count at its levels of
+    that turn (``how_many.use_levels``), ONE where no file answers it; an X at what that
+    turn's lands leave for it past the cost's other mana (``how_many.x_paid``: HIGH
+    where other spells want it); the number printed beside a count or an X added."""
     if link.amount is not None:
         return ((link.amount * link.mode_times, 1.0),)
     on = max(1, round(turn))
     if link.bite:
         return split_levels(board.on_turn(board.your_greatest_power, on))
-    size = how_many.one_use(link.amount_at or ("", 1), link, card, board, on)
-    return split_levels(1.0 if size is None else size)
+    more, key = _size_key(link)
+    times = link.amount_at[1] if link.amount_at else 1
+    if key == how_many.PAID_X:
+        used = link.delivery == "activated"
+        symbols, other = (link.x, link.mana or 0) if used else face_x(card, link.card)
+        levels = how_many.x_paid(other, symbols, board, on)
+    else:
+        levels = how_many.use_levels(key, link, card, board, on)
+    return tuple(((more + n) * times, share) for n, share in levels)
+
+
+def _size_key(link: DeathLink) -> tuple[int, str]:
+    """The number printed beside a counted size, and the key of what is counted."""
+    key = link.amount_at[0] if link.amount_at else ""
+    if not key.startswith(how_many.PLUS):
+        return 0, key
+    beside, _, rest = key.removeprefix(how_many.PLUS).partition(":")
+    return int(beside), rest
+
+
+def _size_words(link: DeathLink) -> frozenset[str]:
+    """Which way the size of the damage at a planeswalker errs."""
+    _more, key = _size_key(link)
+    if key in (how_many.PAID_X, how_many.OWN_LOYALTY):
+        return frozenset({BY_AN_X})
+    return frozenset({BY_A_MEAN} if key.startswith(how_many.VALUE) else ())
 
 
 def _small_enough(
@@ -1321,7 +1358,7 @@ def _reading(
             take = take._replace(
                 kinds=take.kinds.times(small),
                 status=_worse(take.status, "stated"),
-                words=take.words | {BY_DAMAGE},
+                words=take.words | {BY_DAMAGE} | _size_words(read),
                 kstatus="",
                 cstatus="",
             )

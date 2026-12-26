@@ -749,8 +749,13 @@ def _whose_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
     """ "Return target permanent to its owner's hand. If you controlled that permanent,
     draw a card": one use takes an opponent's permanent, or one of yours and what the
     rider gives. The two exclude each other: the instructions that aim at a permanent
-    whoever's it is are the first option, what the rider gives the second."""
+    whoever's it is are the first option, what the rider gives the second. What happens
+    as the card is turned face up is its face-down casting's alone
+    (:func:`_cast_options`): a link names one choice, and that one stands."""
+    castings = dict(_cast_options(tree))
     for index, unit in enumerate(tree.units):
+        if id(unit) in castings:
+            continue
         nodes = list(iter_typed_nodes(unit.node))
         riders = {
             id(getattr(node, "effect", None))

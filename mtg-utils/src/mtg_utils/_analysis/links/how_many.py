@@ -524,7 +524,7 @@ def amount_on(
         return board.mean_power(board.toughness_at_most)
     if key == having.OWN_POWER and (another or not stated_amount(key, card)):
         return board.mean_power()
-    if key == having.OWN_COUNTERS and (paid := _came_with_x(card, board, turn)):
+    if key == having.OWN_COUNTERS and (paid := _came_with_x(link, card, board, turn)):
         return paid
     held = held_levels(key, link, card, board, turn)
     if held:
@@ -532,22 +532,37 @@ def amount_on(
     return 1.0 if _is_counted(key, link, card) else None
 
 
-def _came_with_x(card: dict, board: Board, turn: int) -> float:
-    """The mean number of +1/+1 counters on a card that "enters with X +1/+1 counters on
-    it": the X its cost pays on own turn ``turn`` (what it is given later unread: LOW);
-    0 for any other card."""
-    from mtg_utils._analysis.links.boosts import card_boost_links
-    from mtg_utils._analysis.links.impact import printed_value
+def x_of_the_cost(card: dict, board: Board, turn: int, face: str = "") -> Spread:
+    """The X that ``card``, or its face ``face``, is cast with on own turn ``turn``
+    (:func:`x_paid`): that turn's mana less the cost's other mana, once. The cost's
+    other mana never holds a stated X (``impact.printed_value`` does: the mana a card
+    is CAST for). ``()`` for a cost with no ``{X}``."""
+    from mtg_utils._analysis.links.token_counts import face_x
 
-    symbols = str(card.get("mana_cost") or "").count("{X}")
-    comes = symbols and any(
+    symbols, other = face_x(card, face)
+    return x_paid(other, symbols, board, turn) if symbols else ()
+
+
+def _came_with_x(link: LifeLink, card: dict, board: Board, turn: int) -> float:
+    """The mean number of +1/+1 counters on a card that "enters with X +1/+1 counters on
+    it" as ``link`` asks on own turn ``turn``: the X of the turn it CAME, that turn for
+    its own arrival, else the turns the copies out by then came on (what it is given
+    later unread: LOW); 0 for any other card."""
+    from mtg_utils._analysis.links.boosts import card_boost_links
+
+    comes = any(
         lk.enters_with and lk.who == "self" and lk.amount == "x"
         for lk in card_boost_links(card)
     )
     if not comes:
         return 0.0
-    paid = x_paid(printed_value(card), symbols, board, turn)
-    return math.fsum(n * share for n, share in paid)
+    arrives = link.own_moment and link.delivery == "triggered:enters"
+    out_for = ((1, 1.0),) if arrives else _its_own_uses(card, board, turn)
+    return math.fsum(
+        there * n * share
+        for turns, there in out_for
+        for n, share in x_of_the_cost(card, board, turn - turns + 1)
+    )
 
 
 class _Asks(NamedTuple):
@@ -566,17 +581,8 @@ class _Asks(NamedTuple):
     step: str = ""
 
 
-def one_use(
-    counted: tuple[str, int], link: object, card: dict, board: Board, turn: int
-) -> float | None:
-    """THE AMOUNT OF ONE USE on own turn ``turn``, where it is a count: what ``counted``
-    (:func:`amount_key`: the key, how many times it) comes to that turn, for any
-    family's link; ``None`` where no file answers (the family reads ONE, at every use
-    all the same). That the amount is a count says nothing of how often it comes."""
-    key, times = counted
-    if not key or (makes_its_own(key, card) and not counts_its_own(key, card)):
-        return None
-    asks = _Asks(
+def _asks(link: object) -> _Asks:
+    return _Asks(
         card=str(getattr(link, "card", "")),
         delivery=str(getattr(link, "delivery", "")),
         whose=str(getattr(link, "whose", "")),
@@ -587,11 +593,41 @@ def one_use(
         own_moment=bool(getattr(link, "own_moment", False)),
         **{k: str(getattr(link, k, "") or "") for k in ("unit", "ability", "step")},
     )
+
+
+def one_use(
+    counted: tuple[str, int], link: object, card: dict, board: Board, turn: int
+) -> float | None:
+    """THE AMOUNT OF ONE USE on own turn ``turn``, where it is a count: what ``counted``
+    (:func:`amount_key`: the key, how many times it) comes to that turn, for any
+    family's link; ``None`` where no file answers (the family reads ONE, at every use
+    all the same). That the amount is a count says nothing of how often it comes."""
+    key, times = counted
+    if not key or (makes_its_own(key, card) and not counts_its_own(key, card)):
+        return None
+    asks = _asks(link)
     got = amount_on(key, cast("LifeLink", asks), card, board, turn)
     if key == OWN_USES and got is not None:
         # after the first, as many as its event comes a turn
         got = 1 + (got - 1) * _a_turn(link, board)
     return None if got is None else got * times
+
+
+def use_levels(key: str, link: object, card: dict, board: Board, turn: int) -> Spread:
+    """:func:`one_use` as (number, share), for a reading that is no straight line in the
+    amount: what ``key`` counts at its levels of that turn where a file holds them, else
+    its mean between the two whole numbers around it; ONE where no file answers."""
+    from mtg_utils._analysis.links.body_presence import split_levels
+    from mtg_utils._analysis.links.boost_impact import held_levels
+
+    mean = one_use((key, 1), link, card, board, turn)
+    if mean is None:
+        return ((1, 1.0),)
+    # the card's own power, or its own uses so far, are its mean's to read
+    alone = key == OWN_USES or key.startswith(having.OWN)
+    asks = cast("LifeLink", _asks(link))
+    held = () if alone else held_levels(key, asks, card, board, turn)
+    return held or split_levels(mean)
 
 
 def _a_turn(link: object, board: Board) -> float:
@@ -975,11 +1011,7 @@ def _with_the_milled(key: str, turn: int) -> Spread:
 
 def _two_to_x(card: dict, board: Board, turn: int) -> Spread:
     """:data:`TWO_TO_X`: two to each X the card's own cost pays on own turn ``turn``."""
-    from mtg_utils._analysis.links.impact import printed_value
-
-    symbols = str(card.get("mana_cost") or "").count("{X}")
-    paid = x_paid(printed_value(card), symbols, board, turn) if symbols else ()
-    return _merged((TWO**n, share) for n, share in paid)
+    return _merged((TWO**n, share) for n, share in x_of_the_cost(card, board, turn))
 
 
 def noncreature_token(board: Board, turn: int) -> float:

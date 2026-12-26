@@ -84,7 +84,9 @@ one-shot reanimation at another moment (:data:`TIMED_BY_USES`: slice A2's
 path); "all" from every graveyard (:data:`EVERY_GRAVEYARD`); a leyline
 (:data:`OPENING_HAND`); a noncreature put (:data:`NONCREATURE_SUPPLY`). A link
 a row's formula does not read keeps its word; a card's own exile and a put in
-no view keep theirs.
+no view keep theirs, but for a creature card that comes back for ONE TURN: one
+the card's own line exiled out of a graveyard, or one the same line has just
+killed (:func:`one_turn_return`).
 
 WHAT THIS NUMBER DOES NOT COUNT (the design's B5): a card's own body (the body
 presence's: only stays that begin with a put are here); a token (CR 111.7: no
@@ -107,9 +109,17 @@ from statistics import fmean
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.costs import X_COST_VALUE
-from mtg_utils._analysis.links import asked_puts, gates, having, taken_together
+from mtg_utils._analysis.links import (
+    asked_puts,
+    deaths,
+    gates,
+    having,
+    taken_together,
+)
+from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.boosts import STATIC, card_boost_links
 from mtg_utils._analysis.links.deaths import ATTACHED_EVENT
 from mtg_utils._analysis.links.enters import (
     ONE_EACH,
@@ -119,14 +129,17 @@ from mtg_utils._analysis.links.enters import (
 )
 from mtg_utils._analysis.links.enters import OWNER_UNREAD as UNREAD_OWNER
 from mtg_utils._analysis.links.graveyard_impact import _held
+from mtg_utils._analysis.links.graveyard_moves import card_graveyard_links
 from mtg_utils._analysis.links.impact import (
     Board,
     _figure,
     arrival_class,
     best_by_ability,
     body_presence_input,
+    card_link_impact,
     graveyard_supply_input,
     printed_value,
+    side_share,
     stays_as,
 )
 from mtg_utils._analysis.links.labels import (
@@ -147,6 +160,7 @@ from mtg_utils._analysis.links.life_impact import (
     reading,
     uses,
 )
+from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
@@ -1472,12 +1486,111 @@ def _noncreature_reads(link: EnterLink) -> bool:
     )
 
 
+# ── a creature card back for one turn (rows W8.1, W8.2) ───────────────────────
+
+#: The words the two rows read.
+EXILE_FILLED = "a creature card its own line exiled out of a graveyard, for one turn"
+KILLED_BACK = "the creature card the same line has just killed, for one turn"
+_KILLED_THIS_WAY = "ZoneChangedThisWay"
+
+
+def _exiled_out_of(link: EnterLink, card: dict) -> str:
+    """Whose graveyards the card's own other line exiles the cards from that ``link``
+    puts back, ``""`` where it exiles them from elsewhere."""
+    whose = {
+        move.zone_whose
+        for move in card_graveyard_links(card)
+        if (move.card, move.event, move.to) == (link.card, "leaves", "exile")
+    }
+    return next(iter(whose)) if len(whose) == 1 and whose <= set(_ZONE_SIDES) else ""
+
+
+def _kill_of(link: EnterLink, card: dict) -> deaths.DeathLink | None:
+    """The kill of the same line whose creature ``link`` puts back."""
+    return next(
+        (
+            kill
+            for kill in deaths.card_leave_links(card, side_share("theirs"))
+            if kill.ability == link.ability
+            and kill.creature
+            and kill.verb in link.with_effects
+            and kill.delivery == link.delivery
+            and kill.whose in ("either", "theirs")
+        ),
+        None,
+    )
+
+
+def one_turn_return(link: EnterLink, card: dict) -> Mapping[str, Any] | None:
+    """The row that reads a creature card ``link`` puts back for one turn from a place
+    no view holds; ``None`` for every other link."""
+    if not (link.lasts and link.creature) or link.returns_as or returns_itself(link):
+        return None
+    word = ""
+    if returns_its_exile(link) and _exiled_out_of(link, card):
+        word = EXILE_FILLED
+    elif link.asks_for == _KILLED_THIS_WAY and _kill_of(link, card) is not None:
+        word = KILLED_BACK
+    return qp.row_for(ENTERS, word) if word else None
+
+
+def stays_a_turn(link: EnterLink) -> bool:
+    """Whether ``link`` puts a creature onto the battlefield that is gone with the turn
+    (:attr:`EnterLink.lasts`)."""
+    return bool(link.lasts and link.creature) and not link.returns_as
+
+
+def fights_that_turn(link: EnterLink, card: dict) -> bool:
+    """Whether a creature that stays one turn attacks or blocks in it. It attacks where
+    it comes attacking (CR 508.4) or has haste (CR 302.6): the put's own grant, one
+    another sentence of the same ability gives ("Creatures you control gain haste until
+    end of turn"), or a static of the card on your creatures. It may block where an
+    instant can put it there on an opponent's turn (CR 509.1a)."""
+    if link.attacking or _HASTE in link.grants:
+        return True
+    face = next((t for t in trees_for(card) if t.name == link.card), None)
+    if link.cast and face is not None and face.is_type("Instant"):
+        return True
+    return any(
+        bp.HASTE in given.keywords
+        and given.side == "yours"
+        and (
+            given.unit == link.unit
+            or (
+                (given.held == STATIC and given.who == "group")
+                and not (given.narrowed or given.conditional)
+            )
+        )
+        for given in card_boost_links(card)
+    )
+
+
+def _back_for_a_turn(
+    link: EnterLink, card: dict, board: Board, row: Mapping[str, Any]
+) -> LinkArrived:
+    """The cards ``link`` puts back (:func:`one_turn_return`): on the turns the
+    graveyards its own exile takes from hold a creature card; or as often as its line
+    kills a creature that is a card (a token is none, CR 111.6)."""
+    kill = _kill_of(link, card) if row["word"].endswith("KILLED_BACK") else None
+    if kill is None:
+        whose = _exiled_out_of(link, card)
+        held = replace(link, from_zone="graveyard", zone_whose=whose, named_by="target")
+        got = _sized(held, card, board)
+        got = got._replace(marks=tuple(m for m in got.marks if m not in (LASTS, HASTE)))
+        return _as_quick(got, row)
+    cards = replace(kill, narrowed=(*kill.narrowed, "NonToken"))
+    back = card_link_impact(card, cards, board, "theirs")
+    return _as_quick(LinkArrived(Events(yours_creature=back), STATED), row)
+
+
 def quick_reading(link: EnterLink, card: dict, board: Board) -> LinkArrived | None:
     """The quick pass's reading of a link the number words (``data/
     quick_pass.json``' row for its word, family :data:`ENTERS`), marked QUICK
     PASS (:func:`_as_quick`); ``None`` where no row reads the word or the
     row's formula does not read this link (the word kept)."""
     word = link_word(link)
+    if (turn := one_turn_return(link, card)) is not None:
+        return _back_for_a_turn(link, card, board, turn)
     if word and link.own_name:
         copy = _another_copy(link, card, board)
         return _as_quick(copy, qp.row(NAMED_ROW)) if copy else None

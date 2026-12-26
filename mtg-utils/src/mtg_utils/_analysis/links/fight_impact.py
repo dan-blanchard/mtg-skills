@@ -16,21 +16,31 @@ the kill in the same fight; the kill's own figure has no part in it. The cell go
   than any fighter's power;
 * whether the spell itself put that creature back onto the battlefield.
 
+A CREATURE THAT FIGHTS AS IT ARRIVES has cells of its own (the file's ``arrivals``;
+G780 (4)), each counted on one card and read for that card's own shape alone: its
+printed body, the condition, the modes beside it, whom it may fight (:func:`_arrival`).
+Such a cell is a cast's whether the creature fought or not, so nothing else is taken of
+it again. A battle that makes another creature of yours fight has one too, counted once:
+stated, LOW.
+
 What no cell was counted on reads NOTHING and keeps its word (:data:`UNCOUNTED`): an
-arriving creature's own fight, a fight an ability starts, one that waits on a condition,
-one whose creature gets something the tree does not say."""
+arriving creature of another body, a fight an ability starts later, a spell's that waits
+on a condition, one whose creature gets something the tree does not say."""
 
 from __future__ import annotations
 
 import functools
 import json
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any, NamedTuple
 
-from mtg_utils._analysis.links import boosts, enters
+from mtg_utils._analysis.links import boosts, deaths, enters
 from mtg_utils._analysis.links import noncreature_impact as nc
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.impact import LIMITED
-from mtg_utils._analysis.links.ways import price_share
+from mtg_utils._analysis.links.ways import AsCast, price_share
+from mtg_utils._card_ir.crosswalk.reads import tag_of
+from mtg_utils._card_ir.paid_costs import PAID, split_id
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -39,6 +49,7 @@ if TYPE_CHECKING:
     from mtg_utils._analysis.links.boosts import BoostLink
     from mtg_utils._analysis.links.deaths import DeathLink
     from mtg_utils._analysis.links.impact import Board
+    from mtg_utils._card_ir.crosswalk.core import ConceptTree
 
 #: The word of a fight no cell was counted on.
 UNCOUNTED = "how often your creature dies in its fight is uncounted"
@@ -60,6 +71,9 @@ _CAST_IN_MAIN = "CastDuringPhase"
 _ATTACHMENTS = frozenset({"Aura", "Equipment"})
 #: Under this keyword no damage destroys the fighter (CR 702.12b): no cell holds it.
 _UNKILLED = "indestructible"
+_ARRIVES = "triggered:enters"
+#: The fighter of an ``arrivals`` cell that is no arriving creature itself.
+ANOTHER = "another"
 
 
 @functools.cache
@@ -88,21 +102,13 @@ def _gives(boost: BoostLink) -> float:
     return float(boost.x_signs[1] > 0 or boost.count_per[1] > 0)
 
 
-def _cell(card: dict, link: DeathLink) -> tuple[str, str] | None:
-    """The cell a cast of ``link``'s fight reads and its status on the board it was
-    counted on; ``None`` where none was counted on such a fight."""
-    face = next((t for t in trees_for(card) if t.name == link.card), None)
-    if face is None or link.conditional or link.reach != "one" or not link.targeted:
-        return None
-    if link.delivery != "spell":
-        arrives = link.delivery == "triggered:enters" and link.own_moment
-        attached = arrives and _ATTACHMENTS & set(face.card_subtypes)
-        return (SORCERY, "stated") if attached else None
-    if any(
-        put.ability == link.ability and put.from_zone == "graveyard"
-        for put in enters.card_enter_links(card)
-    ):
-        return RETURNED, "measured"
+def _face(card: dict, link: DeathLink) -> ConceptTree | None:
+    return next((t for t in trees_for(card) if t.name == link.card), None)
+
+
+def _given(card: dict, link: DeathLink) -> list[BoostLink] | None:
+    """What ``link``'s ability gives a creature of yours beside its fight; ``None``
+    where the tree does not say it, or where no damage destroys the creature."""
     given = [
         boost
         for boost in boosts.card_boost_links(card)
@@ -110,6 +116,84 @@ def _cell(card: dict, link: DeathLink) -> tuple[str, str] | None:
         and boost.side != "theirs"
     ]
     if any(b.who == "unknown" or b.parked or _UNKILLED in b.keywords for b in given):
+        return None
+    return given
+
+
+def _as_printed(
+    card: dict, link: DeathLink, board: Board
+) -> tuple[dict, DeathLink, Board]:
+    """``card``, ``link`` and ``board`` before the way that pays for the fight was split
+    off: that way has met the condition the printed line asks, and makes a share of the
+    casts a cell is counted over."""
+    own, way = split_id(str(card.get("oracle_id") or ""))
+    if way != PAID:
+        return card, link, board
+    printed = {**card, "oracle_id": own}
+    links = deaths.card_leave_links(printed, "you")
+    same = (k for k in links if (k.ability, k.route) == (link.ability, link.route))
+    if isinstance(board.arrival, AsCast):
+        board = replace(board, arrival=board.arrival.first_cast)
+    return printed, next(same, link), board
+
+
+def _arrival(card: dict, link: DeathLink) -> Mapping[str, Any] | None:
+    """The cell of ``arrivals`` counted on a card of ``link``'s own shape: the body of
+    the creature that fights as it arrives (or what makes another of yours fight), what
+    the ability gives it, the condition, the modes, whom it may fight."""
+    card, link, _board = _as_printed(card, link, LIMITED)
+    if (
+        (link.route, link.delivery, link.whose) != ("fight", _ARRIVES, "either")
+        or not link.own_moment
+        or link.reach != "one"
+        or not link.targeted
+    ):
+        return None
+    face, given = _face(card, link), _given(card, link)
+    if face is None or given is None:
+        return None
+    subjects = {
+        tag_of(getattr(effect.node, "subject", None))
+        for effect in face.units[link.unit_index].effects
+        if tag_of(effect.node) == "Fight"
+    }
+    who: dict[str, Any] = (
+        {"fighter": [face.power, face.toughness]}
+        if subjects == {"SelfRef"} and face.is_type("Creature")
+        else {"fighter": ANOTHER, "starts": list(face.card_types)}
+    )
+    shape = who | {
+        "gives": sum(map(_gives, given)),
+        "condition": link.condition or "",
+        "modes": link.option.printed if link.option else 1,
+        "narrowed": list(link.narrowed),
+    }
+    return next((c for c in table()["arrivals"] if c["shape"] == shape), None)
+
+
+def costs_its_fighter(card: dict, link: DeathLink) -> bool:
+    """Whether a loss of your own fighter belongs to ``link``: it fights an opponent's
+    creature, or it may fight anyone's and its like was counted as it arrives."""
+    return link.fights_theirs or _arrival(card, link) is not None
+
+
+def _cell(card: dict, link: DeathLink) -> tuple[str, str] | None:
+    """The cell a cast of ``link``'s fight reads and its status on the board it was
+    counted on; ``None`` where none was counted on such a fight."""
+    face = _face(card, link)
+    if face is None or link.conditional or link.reach != "one" or not link.targeted:
+        return None
+    if link.delivery != "spell":
+        arrives = link.delivery == _ARRIVES and link.own_moment
+        attached = arrives and _ATTACHMENTS & set(face.card_subtypes)
+        return (SORCERY, "stated") if attached else None
+    if any(
+        put.ability == link.ability and put.from_zone == "graveyard"
+        for put in enters.card_enter_links(card)
+    ):
+        return RETURNED, "measured"
+    given = _given(card, link)
+    if given is None:
         return None
     some = [boost for boost in given if _gives(boost) > 0]
     always = [boost for boost in some if not boost.conditional]
@@ -130,7 +214,17 @@ def _cell(card: dict, link: DeathLink) -> tuple[str, str] | None:
 
 def fighter_lost(card: dict, link: DeathLink, board: Board) -> Loss:
     """The creatures of yours a seen copy of ``card`` loses in the fight ``link`` starts
-    with an opponent's creature (:attr:`DeathLink.fights_theirs`)."""
+    with an opponent's creature (:func:`costs_its_fighter`)."""
+    arrives = _arrival(card, link)
+    if arrives is not None:
+        # a cell of every cast: those that never paid for the fight are in it
+        card, link, board = _as_printed(card, link, board)
+    casts = sum(
+        use for _turn, use, _take in nc.card_use_turns(card, link, board, "theirs")
+    )
+    if arrives is not None:
+        here = "measured" if board.name == LIMITED.name else "carried"
+        return Loss(casts * arrives["lost"], here if arrives["run"] else "stated")
     found = _cell(card, link)
     if found is None:
         return Loss(word=UNCOUNTED)
@@ -144,7 +238,4 @@ def fighter_lost(card: dict, link: DeathLink, board: Board) -> Loss:
     lost = table()["cells"][cell]["lost"]
     if not lost:
         return Loss(status=status, word=UNHURT)
-    casts = sum(
-        use for _turn, use, _take in nc.card_use_turns(card, link, board, "theirs")
-    )
     return Loss(casts * price_share(card, link) * lost, status)

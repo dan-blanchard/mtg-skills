@@ -448,12 +448,13 @@ def test_one_target_is_aimed_at_a_land_last(board, artifact, land):
     _within(got.land, land)
 
 
-# invariant: an X its player pays had its word before
-def test_damage_of_an_x_to_a_planeswalker_is_left_with_its_word():
-    """ "Banefire deals X damage to any target.": the size its player pays for."""
+def test_damage_of_an_x_to_a_planeswalker_is_read_at_the_mana_it_leaves():
+    """ "Banefire deals X damage to any target.": the size its player pays for, by hand
+    .00684 (``test_links_damage_on_walkers.py``)."""
     got = permanents_removed(test_card("Banefire"), LIMITED)
-    assert got.theirs.kinds.total == got.theirs.alternative.total == 0
-    assert (LOYALTY, "DealDamage") in got.left
+    walker = got.theirs.alternative.planeswalker
+    assert walker == pytest.approx(0.00684, rel=0.02)
+    assert (LOYALTY, "DealDamage") not in got.left
 
 
 def test_a_narrowing_the_supply_cannot_read_is_left():

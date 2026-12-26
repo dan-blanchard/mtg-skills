@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py + impact/counts-tail/write_rows.py + impact/energy-uses/write_quick_pass.py + impact/misreads-2/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/cards-later/write_rows.py + impact/owed-last/write_rows.py + impact/becomes/rows.py + impact/exile-until/quick_row.py + impact/token-counts/rows.py + ~/mtg/tuner-work/cause-graph/impact/small-families/review/fixes.py + impact/small-families-2/rows_s2.py + impact/small-families-3/rows_s3.py + impact/misreads-4/fix/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/packet-boosts-1/rows_table.py + impact/reads-cond-3/rows_table.py + ~/mtg/tuner-work/cause-graph/impact/readers-code-2/quick_pass_table.py + impact/words-1/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/words-2/quick_pass_table.py + impact/words-k/quick_rows.py + impact/removal-small/quick_row.py + impact/counts3-a/quick_pass_table.py + impact/mend-words/quick_row.py + impact/mend-counts-cd/rows.py + impact/counts3-e/rows.py + impact/words-4/quick_pass_table.py + impact/words-6/rows.py + impact/mend-words-6/rows.py + ~/mtg/tuner-work/cause-graph/impact/left-numbers-2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/mend-left-numbers-2/quick_pass_table.py + impact/mend-judged-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/both-happen/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/both-happen-2/quick_pass_table.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py + impact/counts-tail/write_rows.py + impact/energy-uses/write_quick_pass.py + impact/misreads-2/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/cards-later/write_rows.py + impact/owed-last/write_rows.py + impact/becomes/rows.py + impact/exile-until/quick_row.py + impact/token-counts/rows.py + ~/mtg/tuner-work/cause-graph/impact/small-families/review/fixes.py + impact/small-families-2/rows_s2.py + impact/small-families-3/rows_s3.py + impact/misreads-4/fix/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/packet-boosts-1/rows_table.py + impact/reads-cond-3/rows_table.py + ~/mtg/tuner-work/cause-graph/impact/readers-code-2/quick_pass_table.py + impact/words-1/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/words-2/quick_pass_table.py + impact/words-k/quick_rows.py + impact/removal-small/quick_row.py + impact/counts3-a/quick_pass_table.py + impact/mend-words/quick_row.py + impact/mend-counts-cd/rows.py + impact/counts3-e/rows.py + impact/words-4/quick_pass_table.py + impact/words-6/rows.py + impact/mend-words-6/rows.py + ~/mtg/tuner-work/cause-graph/impact/left-numbers-2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/mend-left-numbers-2/quick_pass_table.py + impact/mend-judged-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/both-happen/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/both-happen-2/quick_pass_table.py + impact/words-8/rows.py + impact/join-words-8/rows.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -2453,13 +2453,16 @@
    "family": "enters",
    "formula": "body",
    "lift": null,
-   "factor": null,
+   "factor": {
+    "value": 0.5,
+    "what": "half a round, as row BC.2 reads a creature of one turn: with haste, or put there attacking, it attacks (CR 302.6, 508.4) and is gone before it could block; put there by an instant it may block instead (CR 509.1a); where it can do neither, nothing"
+   },
    "status": "quick pass",
-   "direction": "low",
-   "why": "unearth (CR 702.84a) and any other return of the card itself that ends with the turn: one return a copy at the share counted for returns for mana (carried), its own printed body for ONE turn's rent, the turn it is there with haste; what its other lines do that turn is unread",
+   "direction": "either",
+   "why": "unearth (CR 702.84a) and any other return of the card itself that ends with the turn: one return a copy at the share counted for returns for mana (carried), half its own printed body's rent of the one turn it is there: its attack with haste, for it is gone before it could block. LOW: what its other lines do that turn is unread; HIGH: the attack may be blocked",
    "decision": "decisions 74, 75, 158 and 161",
    "example": "Cityscape Leveler",
-   "mark": "quick pass AB.8: its return for one turn: its own body's rent of that turn, once a copy (stated)"
+   "mark": "quick pass AB.8: its return for one turn: half its own body's rent of that turn, the one attack, once a copy (stated)"
   },
   {
    "id": "AB.9",
@@ -2467,13 +2470,16 @@
    "family": "enters",
    "formula": "body",
    "lift": null,
-   "factor": null,
+   "factor": {
+    "value": 0.5,
+    "what": "half a round, as row BC.2 reads a creature of one turn: with haste, or put there attacking, it attacks (CR 302.6, 508.4) and is gone before it could block; put there by an instant it may block instead (CR 509.1a); where it can do neither, nothing"
+   },
    "status": "quick pass",
-   "direction": "low",
-   "why": "another creature put into play for one turn (sacrificed, exiled or returned at the next end step): your average graveyard creature's rent of that turn; you would put your best (low), and one that never attacks into a block gives less",
+   "direction": "either",
+   "why": "another creature put into play for one turn (sacrificed, exiled or returned at the next end step): half your average graveyard creature's rent of that turn where it attacks or may block in it, nothing where it does neither (a sorcery that gives no haste). LOW: you would put your best; HIGH: the attack may be blocked. The haste that makes the attack is no second figure (boost_impact)",
    "decision": "decisions 74, 75, 158 and 161",
    "example": "Sneak Attack",
-   "mark": "quick pass AB.9: the put creature stays one turn: your average graveyard creature's rent of that turn (stated, reads low)"
+   "mark": "quick pass AB.9: the put creature stays one turn: half your average graveyard creature's rent of that turn, one attack or one block (stated)"
   },
   {
    "id": "AB.10",
@@ -2721,7 +2727,7 @@
    "direction": "low",
    "why": "a group of a kind too few decks play, on a card that is one of them itself: its own body alone, the others unread",
    "decision": "80, 77, 146",
-   "example": "Nazg\u00fbl"
+   "example": "Nazgûl"
   },
   {
    "id": "NB.6",
@@ -3608,7 +3614,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "'look at the top card of your library. If it's a land card, put it onto the battlefield' (Mobile Homestead, Fecund Greenshell, Nadu, Galadriel of Lothl\u00f3rien; Coiling Oracle): the family's own reading of a land put, as often as the ability is used, times the share of a deck's cards that are lands, .425, in place of a condition's value. LOW after a scry that keeps a land on top (Galadriel); HIGH late, when the lands are drawn or a land has no use left. The card put into the hand otherwise is the draws family's, at the rest of the share",
+   "why": "'look at the top card of your library. If it's a land card, put it onto the battlefield' (Mobile Homestead, Fecund Greenshell, Nadu, Galadriel of Lothlórien; Coiling Oracle): the family's own reading of a land put, as often as the ability is used, times the share of a deck's cards that are lands, .425, in place of a condition's value. LOW after a scry that keeps a land on top (Galadriel); HIGH late, when the lands are drawn or a land has no use left. The card put into the hand otherwise is the draws family's, at the rest of the share",
    "decision": "74, 75, 80, 227; G690",
    "example": "Mobile Homestead"
   },
@@ -6309,6 +6315,40 @@
    "why": "flying or double strike given to all your creatures, with no raise beside it: each attacker deals its own power once more (a blocked one through flying, CR 702.9b; a second strike, CR 702.4b), so the row of a pump of all by your average creature's power, only the parts the keyword brings (B6.4), your creatures kept as such pumps keep them; LOW for a card that gives both",
    "decision": "decisions 74, 75, 88; G751; the order judged-single, point 1",
    "example": "Flying Crane Technique"
+  },
+  {
+   "id": "W8.1",
+   "word": "arrivals_impact.EXILE_FILLED",
+   "family": "enters",
+   "formula": "one turn's return",
+   "lift": null,
+   "factor": {
+    "value": 0.5,
+    "what": "half a round, as row BC.2 reads a creature of one turn: with haste it attacks (CR 302.6), and it is gone before it could block; without haste it does neither, so nothing"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a creature card that another line of the card exiled out of a graveyard, put onto the battlefield for one turn (Emperor of Bones): the uses of the line that returns it, each where the graveyards that line exiles from held a creature card on that turn (graveyard_supply.json); your average graveyard creature's rent of the turn, half a round. LOW: you exile your best and may have exiled it earlier; HIGH: it may be blocked, and the exile needs a combat first",
+   "decision": "decisions 74, 75; G745, the coordinator's order words-8 (6)",
+   "example": "Emperor of Bones",
+   "mark": "quick pass W8.1: a creature card its own line exiled comes back for one turn: one attack with haste (stated)"
+  },
+  {
+   "id": "W8.2",
+   "word": "arrivals_impact.KILLED_BACK",
+   "family": "enters",
+   "formula": "one turn's return",
+   "lift": null,
+   "factor": {
+    "value": 0.5,
+    "what": "half a round, as row BC.2 reads a creature of one turn: with haste it attacks (CR 302.6), and it is gone before it could block; without haste it does neither, so nothing"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "the creature card the same line has just killed, returned under your control for one turn (Come Back Wrong): as often as the line kills a creature that is a card (CR 111.6: a token is none); without haste its body gives nothing (CR 302.6). LOW: its own haste and what it does as it enters or dies are not read",
+   "decision": "decisions 74, 75; G745, the coordinator's order words-8 (6)",
+   "example": "Come Back Wrong",
+   "mark": "quick pass W8.2: the creature card it killed comes back for one turn: an attack only with haste (stated)"
   }
  ],
  "beyond": {

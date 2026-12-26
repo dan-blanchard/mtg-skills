@@ -201,11 +201,14 @@ def test_a_craft_says_its_materials_are_not_charged():
     assert FAMILY.worth(EXAMPLES["landmark"], link, None, LIMITED)
 
 
-# Nahiri's body comes by her ultimate: 0.273 at the counted share of the walkers that
-# use one, at its own turn (the amendment "a walker's ultimate, at its own turn"); 1.31
-# where every copy used it as early as it could
-@pytest.mark.parametrize(("card", "points"), [("nahiri", 0.273), ("velocity", 2.41)])
-def test_a_body_that_leaves_the_same_turn_reads_one_turns_rent(card, points):
+# half of that turn's rent: the attack its haste makes, for it is gone before it could
+# block. Nahiri's body comes by her ultimate: half of 0.273 at the counted share of the
+# walkers that use one, at its own turn (the amendment "a walker's ultimate, at its own
+# turn"); of 1.31 where every copy used it as early as it could
+@pytest.mark.parametrize(
+    ("card", "points"), [("nahiri", 0.273 / 2), ("velocity", 2.41 / 2)]
+)
+def test_a_body_that_leaves_the_same_turn_reads_half_that_turns_rent(card, points):
     assert _read(card)[POINTS] == pytest.approx(points, rel=0.03)
     assert all(link.lasts for link in ar.counted_links(EXAMPLES[card]))
 
@@ -215,7 +218,7 @@ def test_an_enduring_card_is_not_owed_and_a_body_for_one_turn_is_priced():
     assert FAMILY.learned is not None
     assert FAMILY.learned(curiosity, None) == "put into play"
     assert _read("curiosity")[POINTS] == 0
-    assert _read("whip")[POINTS] == pytest.approx(1.03, rel=0.03)
+    assert _read("whip")[POINTS] == pytest.approx(1.03 / 2, rel=0.03)
     (whip,) = [link for link in ar.counted_links(EXAMPLES["whip"]) if link.from_zone]
     assert FAMILY.learned(whip, None) == ac.MISSING_BODY
     assert FAMILY.worth is not None

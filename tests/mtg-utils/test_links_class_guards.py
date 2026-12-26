@@ -369,6 +369,9 @@ _READ_WITHOUT_A_LINK = frozenset(
         "W3.given",
         # a free cast: read by the link's own facts, by id (``cost_impact._free_cast``)
         "FC.1",
+        # a creature card back for one turn: read by the enter link's own facts, and what
+        # it waits for is the reading (``arrivals_impact.one_turn_return``)
+        *("W8.1", "W8.2"),
     },
 )
 

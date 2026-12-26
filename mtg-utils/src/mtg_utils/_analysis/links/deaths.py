@@ -30,6 +30,7 @@ those (the roster gates in ``test_links_deaths``).
 from __future__ import annotations
 
 import functools
+import itertools
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, get_args
@@ -911,6 +912,10 @@ class DeathLink:
     #: hand, not to the battlefield (read off the linked return: Fear of Abduction),
     #: so it has to be cast again. Read by the leave row's status.
     handed_back: bool = False
+    #: Whether the return is asked of a permanent YOU controlled alone ("If you
+    #: controlled it, return it to the battlefield"): an opponent's stays in exile. Read
+    #: by :func:`kept_by_you`.
+    back_if_yours: bool = False
     #: Whether what comes back is not the face that left (CR 712.11: a
     #: double-faced card put onto the battlefield enters front face up; CR
     #: 712.11a: "transformed", back face up): a return ``transformed``
@@ -1547,6 +1552,7 @@ def _death_link(
     place: str = "",
     under: str = "",
     handed_back: bool = False,
+    back_if_yours: bool = False,
     transformed: bool = False,
     creature: bool = True,
     amount: int | None = None,
@@ -1630,6 +1636,7 @@ def _death_link(
         place=place,
         under=under,
         handed_back=handed_back,
+        back_if_yours=back_if_yours,
         transformed=transformed,
         creature=creature,
         amount=amount,
@@ -3704,6 +3711,60 @@ def _size_at(size: object, delivery: str, trigger: object) -> tuple[str, int] | 
     return (key, times or 1) if key else None
 
 
+def _walker_size(
+    tree: ConceptTree,
+    node: object,
+    unit: AbilityUnit | None,
+    delivery: str,
+    ability: object,
+) -> tuple[str, int] | None:
+    """:attr:`DeathLink.amount_at` of damage to a planeswalker or a battle, whose size
+    the count by printed loyalty asks at each use: a count's key (:func:`_size_at`), one
+    asked of what the instructions before it did among them ("equal to that card's mana
+    value"); an X, by what pays it, mana (``how_many.PAID_X``) or the planeswalker's own
+    loyalty; a printed number beside either ("X plus 2") as ``how_many.PLUS``. ``None``
+    for a printed size and one nobody knows."""
+    from mtg_utils._analysis.links import how_many
+
+    size: Any = getattr(node, "amount", None)
+    if _amount(node) is not None or _bites(tag_of(node) or "", node):
+        return None
+    if found := _size_at(_counted_size(node), delivery, ability):
+        return found
+    more = getattr(size, "offset", 0) if tag_of(size) == "Offset" else 0
+    if more < 0:
+        return None
+    root = getattr(unit, "node", None)
+    chain = walk_effect_chain(root) if isinstance(root, TypedMirrorNode) else ()
+    before = tuple(
+        itertools.takewhile(lambda n: n is not node, (step.node for step in chain))
+    )
+    said = size.inner if more else size
+    key, times = how_many.amount_key(said, before, delivery)
+    if key == how_many.X:
+        key = _pays_the_x(tree, unit, delivery)
+    if not key or (more and times != 1):
+        return None
+    return (f"{how_many.PLUS}{more}:{key}" if more else key), times
+
+
+def _pays_the_x(tree: ConceptTree, unit: AbilityUnit | None, delivery: str) -> str:
+    """The key of an X by what pays it: the ability's or the spell's mana (whether the
+    spell's cost holds an ``{X}`` is the card's to say: :func:`_leave_links_at`), the
+    loyalty a planeswalker gives up for it (at most what it came with); ``""`` for any
+    other price ("collect evidence X")."""
+    from mtg_utils._analysis.links import how_many
+
+    if unit is None or delivery != "activated":
+        return how_many.PAID_X if delivery == "spell" else ""
+    asked = ability_cost(tree, unit)
+    if asked.x:
+        return how_many.PAID_X
+    leaves = [leaf for cost in unit.costs for leaf in iter_cost_leaves(cost.node)]
+    by_loyalty = any(_loyalty_cost(leaf) is not None for leaf in leaves)
+    return how_many.OWN_LOYALTY if by_loyalty else ""
+
+
 def _x_targets(root: object) -> bool:
     """Whether the ability's targets number X (phase's ``multi_target`` with
     a ``Variable`` X)."""
@@ -4680,11 +4741,7 @@ def _counter_damage_links(
             types=(kind,),
             creature=False,
             amount=_amount(node),
-            amount_at=_size_at(
-                (_amount(node) is None and _counted_size(node)) or None,
-                delivery,
-                ability,
-            ),
+            amount_at=_walker_size(tree, node, unit, delivery, ability),
             bite=_bites(tag, node),
             mana=mana,
             targeted=targeted,
@@ -5991,13 +6048,15 @@ def _sets_toughness_to_nothing(sdef: object) -> bool:
 
 class _Return(NamedTuple):
     """How a permanent an exile takes comes back: the link's ``back``,
-    ``returns``, ``under`` and ``transformed`` (:func:`_comes_back`)."""
+    ``returns``, ``under``, ``transformed``, ``handed_back`` and ``back_if_yours``
+    (:func:`_comes_back`)."""
 
     back: str = ""
     returns: str = ""
     under: str = ""
     transformed: bool = False
     handed_back: bool = False
+    back_if_yours: bool = False
 
 
 #: Whose permanent a link can take that can be an opponent's.
@@ -6016,18 +6075,21 @@ def its_holders_choice(link: DeathLink) -> bool:
 
 def kept_by_you(link: DeathLink) -> bool:
     """Whether a leave link exiles a permanent that can be an opponent's
-    (``whose`` ``theirs`` or ``either``) and the same ability returns it under
-    its own controller's control (``back`` ``blink``, ``under`` ``you``):
-    "Exile target creature ... put it onto the battlefield under your control"
-    (Housemeld). An opponent's permanent does not come back to its controller
-    (CR 400.7: a new object; CR 110.2, 110.2a: it enters under the control of
-    the player the effect names), so for it the link is no blink but removal
-    (the coordinator's G122 (3), G66's test); a permanent of your own it takes
-    comes back under your control, a blink as before. Read by the removal
-    label (``labels.removes``) and the removal number (``impact``)."""
+    (``whose`` ``theirs`` or ``either``) and the same ability returns it (``back``
+    ``blink``) but never to that opponent: under its own controller's control
+    (``under`` ``you``: "Exile target creature ... put it onto the battlefield
+    under your control", Housemeld), or only where you controlled it
+    (:attr:`DeathLink.back_if_yours`: Unyielding Gatekeeper, whose exile of an
+    opponent's permanent is for good). An opponent's permanent does not come back
+    to its controller (CR 400.7: a new object; CR 110.2, 110.2a: it enters under
+    the control of the player the effect names), so for it the link is no blink
+    but removal (the coordinator's G122 (3), G66's test); a permanent of your own
+    it takes comes back under your control, a blink as before. Read by the removal
+    label (``labels.removes``), the two removal numbers (``impact`` and the one of
+    permanents that are no creatures) and the count of blinks."""
     return (
         link.back == "blink"
-        and link.under == UNDER_YOU
+        and (link.under == UNDER_YOU or link.back_if_yours)
         and link.whose in _CAN_BE_THEIRS
     )
 
@@ -6169,8 +6231,9 @@ def _comes_back(
     when (``reads.return_timing``; ``leaves`` for an exile until the card
     leaves), under whose control (``reads.return_control``: an exile until
     the card leaves without a return of its own, its owner's, CR 610.3c) and
-    whether ``transformed`` (CR 712.11a); a return under an opponent's control
-    keeps them with ``back`` ``""``."""
+    whether ``transformed`` (CR 712.11a), and whether it is asked of a permanent of
+    yours alone (``back_if_yours``); a return under an opponent's control keeps them
+    with ``back`` ``""``."""
     if unit is not None:
         effects: Iterable[ConceptNode] = unit.effects
     elif isinstance(root, TypedMirrorNode):
@@ -6180,11 +6243,14 @@ def _comes_back(
     returned = blink_return(effects, tag_of(getattr(node, "target", None)))
     under = return_control(returned) if returned is not None else ""
     if returned is not None and under != UNDER_OPPONENT:
+        whole = unit.node if unit is not None else root
+        asked = target_check(effect_wrapper_field(whole, returned, "condition"))
         return _Return(
             "blink",
-            return_timing(unit.node if unit is not None else root, node, returned),
+            return_timing(whole, node, returned),
             under,
             getattr(returned, "enter_transformed", None) is True,
+            back_if_yours=filter_controller_side(asked) == "you",
         )
     if unit is not None and exiles_until_host_leaves(tree, unit, node):
         linked = linked_return(tree, unit)
@@ -9713,6 +9779,8 @@ def _leave_links_at(card: dict, share: terms.Share | None) -> tuple[DeathLink, .
                 )
             if modal or faces:
                 link = replace(link, modal=modal, faces=faces, every_mode_sweeps=every)
+            if _an_unpaid_x(card, link):
+                link = replace(link, amount_at=None)
             if x_cost and any(t.endswith(":paid") for t in link.narrowed):
                 # a bound paid as it resolves from what the X cast bought
                 # ("You get X {E}, then you may pay any amount of {E}" — Wrath
@@ -9726,6 +9794,15 @@ def _leave_links_at(card: dict, share: terms.Share | None) -> tuple[DeathLink, .
                 )
             out.append(link)
     return _bought_with_a_token(out)
+
+
+def _an_unpaid_x(card: dict, link: DeathLink) -> bool:
+    """Whether a spell's damage is an X its own face asks no mana for."""
+    from mtg_utils._analysis.links import how_many
+    from mtg_utils._analysis.links.token_counts import face_x
+
+    by_x = link.amount_at is not None and link.amount_at[0].endswith(how_many.PAID_X)
+    return by_x and link.delivery == "spell" and not face_x(card, link.card)[0]
 
 
 def asks_a_token(link: DeathLink) -> bool:

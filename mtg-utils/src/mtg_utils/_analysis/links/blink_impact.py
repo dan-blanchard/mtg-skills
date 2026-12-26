@@ -65,7 +65,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from mtg_utils._analysis.links.deaths import card_leave_links, leave_arms_read
+from mtg_utils._analysis.links.deaths import (
+    card_leave_links,
+    kept_by_you,
+    leave_arms_read,
+)
 from mtg_utils._analysis.links.impact import (
     LIMITED,
     arms_held,
@@ -143,10 +147,11 @@ def is_reuse(link: DeathLink) -> bool:
 
 def reads_link(link: DeathLink, side: Side) -> bool:
     """Whether ``link`` is one this number counts on ``side``: on yours a blink or a
-    re-use; on theirs an either-side blink (counted 0, :data:`TEMPO`)."""
+    re-use; on theirs an either-side blink (counted 0, :data:`TEMPO`), but for one that
+    never gives an opponent's back (``deaths.kept_by_you``: the removal number's)."""
     if side == "yours":
         return is_blink(link) or is_reuse(link)
-    return is_blink(link) and link.whose == _EITHER
+    return is_blink(link) and link.whose == _EITHER and not kept_by_you(link)
 
 
 def counted_links(card: dict, side: Side) -> list[DeathLink]:
@@ -164,7 +169,7 @@ def zero_word(link: DeathLink, _board: Board) -> str:
     """Why this number counts ``link`` 0 by its own facts, or ``""``: either side's
     blink on the opponents' side (:data:`TEMPO`), a link that names no creature of
     yours (:data:`NONCREATURE_UNREAD`)."""
-    if link.whose == _EITHER:
+    if link.whose == _EITHER and not kept_by_you(link):
         return TEMPO
     if _names_no_creature(link):
         return NONCREATURE_UNREAD
