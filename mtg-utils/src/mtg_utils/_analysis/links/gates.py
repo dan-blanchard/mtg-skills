@@ -59,6 +59,8 @@ if TYPE_CHECKING:
 
     type When = Callable[[int], float]
     type Profile = tuple[tuple[int, float], ...]
+    #: Each thing a line waits for, with its chance by own turn.
+    type Asked = Sequence[tuple[Gate, When]]
 
 #: The kind of a gate on a Class's level, and the condition's own leaf.
 LEVEL, LEVEL_LEAF = holds.LEVEL, holds.LEVEL_LEAF
@@ -1700,8 +1702,8 @@ def weighs_its_arm(card: dict) -> Callable[[object], bool]:
     return carried
 
 
-def _whens(link: object, card: dict, board: Board) -> tuple[list[When], bool] | None:
-    """(the chance by own turn of each thing ``link`` waits for that a file counts,
+def _whens(link: object, card: dict, board: Board) -> tuple[Asked, bool] | None:
+    """(each thing ``link`` waits for that a file counts, with its chance by own turn,
     whether that is all it waits for); ``None`` where nobody counts any of it, and for
     an arm of an outcome that is not read whole."""
     from mtg_utils._analysis.links.impact import printed_value, stays_as
@@ -1721,7 +1723,9 @@ def _whens(link: object, card: dict, board: Board) -> tuple[list[When], bool] | 
     if not found or not (whole or (left is None and _arm(one) is None)):
         return None
     read = [when(g, printed_value(card), board, stays_as(card)) for g in found]
-    return None if None in read else (cast("list[When]", read), whole)
+    if None in read:
+        return None
+    return list(zip(found, cast("list[When]", read), strict=True)), whole
 
 
 def share(link: object, card: dict, board: Board) -> float | None:
@@ -1741,8 +1745,9 @@ def _counted(link: object, card: dict, board: Board) -> tuple[float, bool] | Non
     told = _whens(link, card, board)
     if told is None:
         return None
-    held = _over_its_turns(told[0], link, card, board)
-    return None if held is None else (held, told[1])
+    asked, whole = told
+    held = _over_its_turns(asked, link, card, board, whole=whole)
+    return None if held is None else (held, whole)
 
 
 def share_asked(cond: object, link: object, card: dict, board: Board) -> float | None:
@@ -1755,20 +1760,152 @@ def share_asked(cond: object, link: object, card: dict, board: Board) -> float |
     parts = list_field(asked, "conditions") if tag_of(asked) == "And" else [asked]
     found = [_gate(part, card, link) for part in parts]
     chances = [
-        when(gate, printed_value(card), board, stays_as(card))
+        (gate, when(gate, printed_value(card), board, stays_as(card)))
         for gate in found
         if gate is not None
     ]
-    if None in found or None in chances:
+    if None in found or any(there is None for _gate, there in chances):
         return None
-    return _over_its_turns(cast("list[When]", chances), link, card, board)
+    return _over_its_turns(cast("Asked", chances), link, card, board, whole=True)
+
+
+def _all_there(asked: Asked) -> When:
+    """The chance, by own turn, of everything ``asked`` at once."""
+    return lambda turn: math.prod(there(turn) for _gate, there in asked)
+
+
+#: What a line may wait for that happens anew each turn, or is looked at anew each time.
+#: Anything else stands from one turn to the next.
+_ANEW = frozenset(
+    {
+        *DIED,
+        having.GAINED,
+        holds.ITS_TAPPED,
+        holds.CAST_THIS_TURN,
+        holds.NONLAND_DISCARDED,
+        holds.LAND_REVEALED,
+        rare_conditions.COLOURED,
+        MISSED,
+        _BESIDE_ITS_ATTACK,
+    }
+)
+_ANEW_KINDS = (
+    holds.EVENT,
+    holds.ROW,
+    holds.ITS_ATTACK,
+    holds.YOUR_ATTACK,
+    holds.LAST_TURN,
+    having.ENTERS,
+    having.TARGET,
+)
+
+
+def comes_anew(kind: str) -> bool:
+    """Whether a gate's ``kind`` happens or not each turn whatever the last one brought
+    (a death, a gain of life), not what stands (a permanent, a graveyard, a level)."""
+    named = kind.removeprefix(holds.NOT)
+    if named.startswith(holds.ANY_OF):
+        return all(comes_anew(arm) for arm, _least in holds.arms_of(named))
+    if named == _BEHIND or named.removeprefix(holds.EVENT) in _STANDS:
+        return False
+    return named in _ANEW or named.startswith(_ANEW_KINDS)
+
+
+def _use_facts(link: object) -> Any:  # noqa: ANN401 - any family's link
+    """What says when and how often ``link`` is used: itself, or a made body's
+    ``use``."""
+    return getattr(link, "use", None) or link
+
+
+def waits_each_turn(link: object) -> bool:
+    """Whether ``link``'s line waits at a step of each turn its card is out ("at the
+    beginning of your end step, if ..."): not used on one turn, it may be on a later."""
+    away = ("graveyard", "from_hand", "own_death", "delayed", "back_face")
+    return getattr(link, "delivery", "") == "triggered:phase" and not any(
+        getattr(link, one, False) for one in away
+    )
+
+
+def _used_once(link: object, *, whole: bool) -> bool:
+    """Whether a family counts ``link`` once a copy: it does not repeat, or a word
+    holds it to one use; ``whole``: files count all it waits for, so its condition is
+    no such word."""
+    use = _use_facts(link)
+    words = set(getattr(use, "unpriced", ())) - ({_A_CONDITION} if whole else set())
+    return not getattr(use, "repeatable", False) or bool(words)
+
+
+def met_first(
+    asked: Asked,
+    came: int,
+    link: object,
+    mana_value: float,
+    board: Board,
+    stays: Stays,
+) -> Profile:
+    """When a line that waits each turn and is used once is first used, by own turn, of
+    the copies that are out for its first step, on own turn ``came``: the chance that
+    all of ``asked`` is there while the card is still out and was not all there before.
+    What happens in a turn is asked anew each turn (at a step of every player's, on each
+    of a round's), what stands is there as often as it ever was (LOW: it comes and
+    goes). A creature that came this turn has not attacked (CR 302.6)."""
+    from mtg_utils._analysis.links.impact import from_turn
+
+    turns = from_turn(came, board, stays, 0, mana_value)
+    if not turns or not turns[0][1]:
+        return ()
+    stand = _all_there([one for one in asked if not comes_anew(one[0].kind)])
+    anew = _all_there([one for one in asked if comes_anew(one[0].kind)])
+    looks = 1 + any(gate.when == EACH_TURN for gate, _there in asked) * board.opponents
+    attacked = any(gate.kind == holds.ITS_TAPPED for gate, _there in asked)
+    first = came + int(attacked and not getattr(_use_facts(link), "sick", False))
+    before = most = 0.0
+    out = []
+    for turn, weight in turns:
+        if turn < first:
+            continue
+        most = max(most, stand(turn))
+        now = before + (most - before) * (1 - (1 - anew(turn)) ** looks)
+        out.append((turn, weight / turns[0][1] * (now - before)))
+        before = now
+    return tuple(out)
+
+
+def at_first(
+    asked: Asked,
+    profile: Profile,
+    link: object,
+    mana_value: float,
+    board: Board,
+    stays: Stays,
+) -> Profile:
+    """``profile``, the one use of a line that waits each turn on the turn its first
+    step comes, on the turns ``asked`` is first there (:func:`met_first`)."""
+    out: dict[int, float] = {}
+    for came, uses in profile:
+        for turn, met in met_first(asked, came, link, mana_value, board, stays):
+            out[turn] = out.get(turn, 0.0) + uses * met
+    return tuple(sorted(out.items()))
+
+
+def _ever(asked: Asked, link: object, card: dict, board: Board) -> When:
+    """The chance that a line that waits each turn and is used once is ever used, by the
+    own turn of its card's first step (:func:`met_first`)."""
+
+    from mtg_utils._analysis.links.impact import printed_value, stays_as
+
+    copy = printed_value(card), board, stays_as(card)
+    return lambda came: sum(met for _, met in met_first(asked, came, link, *copy))
 
 
 def _over_its_turns(
-    chances: list[When], link: object, card: dict, board: Board
+    asked: Asked, link: object, card: dict, board: Board, *, whole: bool
 ) -> float | None:
-    """The chance that all of ``chances`` hold, over the turns ``link`` is used."""
+    """The chance that everything ``asked`` is there, over the turns ``link`` is used;
+    of a line that waits each turn and is used once, that it ever is. ``whole``: files
+    count all the line waits for."""
     from mtg_utils._analysis.links.impact import (
+        PASSED_STEPS,
         cast_turns,
         printed_value,
         stays_as,
@@ -1776,14 +1913,22 @@ def _over_its_turns(
     )
 
     one = cast("Any", link)
-    used_again = getattr(one, "repeatable", False) or one.delivery == "static"
-    weights = (turn_weights if used_again else cast_turns)(
+    met, later, use = _all_there(asked), 0, _use_facts(one)
+    once = _used_once(one, whole=whole)
+    if waits := waits_each_turn(one) and once:
+        met = _ever(asked, one, card, board)
+        passed = getattr(use, "step", "") in PASSED_STEPS
+        later = int(getattr(use, "sick", False) or passed)
+    again = getattr(one, "repeatable", False) or not once
+    used_again = again or one.delivery == "static"
+    weights = (turn_weights if used_again and not waits else cast_turns)(
         printed_value(card), board, stays_as(card)
     )
     every = sum(w for _turn, w in weights)
     if not every:
         return None
-    held = sum(w * math.prod(c(round(turn)) for c in chances) for turn, w in weights)
+    last = len(board.reaches) - 1
+    held = sum(w * met(min(round(turn) + later, last)) for turn, w in weights)
     return held / every
 
 
@@ -1842,16 +1987,16 @@ def by_turn[L](link: L, card: dict, board: Board) -> tuple[L, When]:
     if told is None:
         if (dies := pumped_dies(link, card)) is None:
             return link, lambda _turn: board.conditional
-        told = [lambda _turn: pumped_share(dies)], True
-    chances, whole = told
+        told = [(dies, lambda _turn: pumped_share(dies))], True
+    asked, whole = told
+    met = _all_there(asked)
+    if waits_each_turn(link) and _used_once(link, whole=whole):
+        met = _ever(asked, link, card, board)
     if not whole:
-        return (
-            link,
-            lambda turn: board.conditional * math.prod(c(turn) for c in chances),
-        )
+        return link, lambda turn: board.conditional * met(turn)
     if left is not None:
         link = _past_its_arm(link)
-    return _past(link), lambda turn: math.prod(c(turn) for c in chances)
+    return _past(link), met
 
 
 def settled[L](link: L, card: dict, board: Board) -> L:
@@ -2006,7 +2151,9 @@ def cut(
     once: bool,
 ) -> Profile:
     """``profile`` at the chance of the link's gates on each of its turns; what a level
-    brings ``once`` comes on the turn the Class becomes it."""
+    brings ``once`` comes on the turn the Class becomes it, and what waits at a step of
+    each turn the first time all of it is there (:func:`met_first`)."""
+    waits: list[tuple[Gate, When]] = []
     for gate in _asked_of(link):
         if gate.kind == LEVEL and once:
             profile = gained(gate, mana_value, board, stays)
@@ -2015,8 +2162,14 @@ def cut(
             growth = growing.Growth(gate.least, gate.mana)
             profile = growing.grown(profile, growth, mana_value, board, stays)
             continue
+        there = when(gate, mana_value, board, stays) if once else None
+        if there is not None and waits_each_turn(link):
+            waits.append((gate, there))
+            continue
         profile = held(profile, gate, mana_value, board, stays)
-    return profile
+    if not waits:
+        return profile
+    return at_first(waits, profile, link, mana_value, board, stays)
 
 
 def gated(

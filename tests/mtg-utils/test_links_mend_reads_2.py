@@ -190,13 +190,10 @@ def test_a_stun_counter_on_your_own_turn_asks_whose_turn_it_is():
         ("Druid Class", "mana", 0.38, 0.44),
         # void, .55 as a four drop is cast
         ("Roving Actuator", "graveyard", 0.36, 0.44),
-        # an attacker is still tapped in the second main phase, .42 of turns
-        (
-            "Defiant Survivor",
-            "bodies made (no token)",
-            2.25,
-            2.60,
-        ),  # the curve by size, 2026-12-24
+        # an attacker is still tapped in the second main phase, .42 of turns, and each
+        # such turn brings one: 1.48 turns after the one it came x .42 x .95 = .59 (the
+        # logs: .59 a copy), each a 2/2 at 10.7
+        ("Defiant Survivor", "bodies made (no token)", 5.7, 7.0),
     ],
 )
 def test_every_family_asks_the_one_reader(name, family, low, high):

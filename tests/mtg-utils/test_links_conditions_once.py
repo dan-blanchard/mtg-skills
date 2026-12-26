@@ -4,6 +4,8 @@ cards, each worked by hand from the card's text and the counted share of what it
 
 from test_links_left_numbers import _figure
 
+from mtg_utils._analysis.links.families import FAMILIES, figures_of
+from mtg_utils._analysis.links.impact import BRAWL
 from mtg_utils.testkit import test_card
 
 
@@ -40,11 +42,46 @@ def test_a_mode_picked_as_it_entered_is_no_condition():
 
 # ── a counted condition beside one nobody counts ─────────────────────────────────
 def test_what_nobody_counts_is_asked_beside_what_a_file_counts():
-    """Level 3 (.38 of its end steps) AND three other permanents given up, which nobody
-    counts (.7): .39 end steps, .105 creatures back. The two are two questions: at the
-    level alone it read .15, for the wrong line of the card was asked for its price."""
+    """Level 3, reached by .51 of its copies before they are gone, AND three other
+    permanents given up, which nobody counts (.7): .30 uses, once, and a creature card
+    in the graveyard for half of them: .14 creatures back. The two are two questions."""
     talent = test_card("Scavenger's Talent")
-    assert 0.09 < _figure(talent, "arrivals", "yours creature") < 0.12
+    assert 0.12 < _figure(talent, "arrivals", "yours creature") < 0.16
+
+
+# ── a line that waits at a step of each turn, and is used once ───────────────────
+def test_what_waits_each_turn_is_there_as_often_as_it_ever_was():
+    """ "At the beginning of each end step, if a creature died this turn, untap this
+    creature": a round's two end steps find a death .06 .20 .33 .43 .49 .52 of the time
+    on turns 2 to 7, a 4/2 for two mana is still out for 1, .85, .7, .5, .4, .3 of them:
+    .6 to .74 of its copies ever, by the turn they came, of .873 cast .59 (.15 on the
+    turn of the cast alone; the logs' own count is .94 at most)."""
+    cerberus = test_card("Slumbering Cerberus")
+    untapped = "SetTapState/Untap: yours"
+    assert 0.53 < _figure(cerberus, "effect events", untapped) < 0.65
+
+
+def test_a_creature_that_just_came_has_not_attacked():
+    """ "At the beginning of your second main phase, if this creature is tapped, draw a
+    card if you control a Glimmer": .52 copies are there a turn after they came (CR
+    302.6), .42 of them attacked then, .63 on that turn or a later one while they are
+    out, once, and the Glimmer nobody counts .7: .23 (.15 on the one turn alone)."""
+    seeker = test_card("Glimmer Seeker")
+    assert 0.20 < _figure(seeker, "card draw", "yours") < 0.26
+
+
+def test_a_line_that_sends_its_card_away_at_its_condition_does_it_once():
+    """ "Then if there are seven or more cards in your graveyard, sacrifice this
+    artifact, it deals 2 damage to each opponent, and you gain 2 life": seven cards lie
+    there on .01 .06 .17 .34 .51 of turns 6 to 10, when a copy that came on turn 2 is
+    out for .52 .39 .29 .21 .14: .16 of the copies in all, 2 x .95 life each: .29, not
+    2 life on every upkeep that finds them (.90)."""
+    eye = test_card("Eye of Jace")
+    family = next(f for f in FAMILIES if f.name == "life")
+    (gained,) = [
+        f.value for f in figures_of(family, eye, BRAWL, None) if f.part == "yours"
+    ]
+    assert 0.25 < gained < 0.34
 
 
 # ── one effect on both arms, and what gates the other ────────────────────────────

@@ -11139,9 +11139,10 @@ def once_with_its_removal(unit: AbilityUnit) -> frozenset[int]:
 
 def _gone_the_first_time(unit: AbilityUnit) -> frozenset[int]:
     """The ``id`` of each instruction of an ability that removes its card each time
-    it goes off: a removal nobody may decline or pay to prevent asks nothing but the
-    ability's own condition. One with a condition of its own (Eye of Jace's
-    sacrifice at seven cards in the graveyard) is waited for turn after turn."""
+    it is done: a removal nobody may decline or pay to prevent asks nothing but the
+    ability's own condition, or, at a step, nothing the instruction does not ask as
+    well (Eye of Jace's 2 damage beside its sacrifice at seven cards in the graveyard:
+    waited for turn after turn, done once)."""
     root, arms = unit.node, effect_arms(unit.node)
     own = [getattr(head, "condition", None) for head in _ability_heads(root)]
 
@@ -11157,7 +11158,8 @@ def _gone_the_first_time(unit: AbilityUnit) -> frozenset[int]:
         and getattr(root, "optional", None) is not True
         and effect_wrapper_field(root, c.node, "optional") is not True
     ]
-    always = [gone for gone in certain if all(cond in own for cond in gone)]
+    waits = unit.trigger_event == "phase"
+    always = [gone for gone in certain if waits or all(cond in own for cond in gone)]
     return frozenset(
         id(c.node)
         for c in unit.effects

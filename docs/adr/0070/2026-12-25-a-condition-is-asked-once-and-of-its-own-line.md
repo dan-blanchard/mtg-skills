@@ -22,6 +22,18 @@ turns its own attack gains some (CR 702.15b): HIGH for a small body that seldom 
 A line whose own condition alone stands before the card's leaving goes off once (`reads.once_with_its_removal`): Fblthp, Impossibly
 Lost draws two cards and is shuffled away; Tellah, Great Sage's draw at four mana comes again, the sacrifice asks eight.
 
+**What waits each turn and is used once** ("at the beginning of your end step, if ...") is charged with the chance that its
+condition was EVER met while its card was out, not with its share on the turn of the cast (`gates.met_first`, asked by
+`gates._over_its_turns`, `by_turn`, `cut` and the effect events). What happens in a turn (a death, a gain, an attack) is asked anew
+each turn, at a step of every player's twice a round; what stands (a graveyard, a level, a permanent) is there as often as it ever
+was, LOW: it comes and goes. A creature that came this turn has not attacked (CR 302.6). Moved on limited: Pizza Face, Gastromancer
+2.52 -> 4.55 points (.19 -> .33 bodies made; the logs list his trigger 1.10 times a copy), Slumbering Cerberus .15 -> .59 untaps
+(.94 at most), Glimmer Seeker .15 -> .23 cards, Scavenger's Talent .105 -> .14 creatures back, Golbez, Crystal Collector .07 -> .13
+life, Oversold Cemetery .05 -> .12 cards; Corpses of the Lost reads its own return at .69 for the general .7. A body made face down
+at each such step whose condition files count whole repeats as every other line does: Defiant Survivor .21 -> .59 (the logs: .59).
+What a step's line does beside its card's own removal under the same condition is done once (`reads._gone_the_first_time`): Eye of
+Jace's 2 life at seven cards in the graveyard, .90 -> .29 on Brawl.
+
 **What rightly keeps both** a counted share and the general value: a payment of mana nobody counts, another player's choice, a
 whole hand given up.
 

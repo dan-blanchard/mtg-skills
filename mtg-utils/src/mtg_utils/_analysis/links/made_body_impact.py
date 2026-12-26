@@ -364,7 +364,11 @@ def use_profile(
     if _event_counted(link):
         profile = _at_its_event(card, link.use, board)
         return _with_its_own(card, link, board, profile), False
-    read = reading(cast("LifeLink", _use_of(link)), card, board)
+    used = _use_of(link)
+    if gates.reads_all(link, card, board):
+        # files count all it waits for: no word for want of a count holds it to one use
+        used = qp.lifted(used)
+    read = reading(cast("LifeLink", used), card, board)
     profile = uses(read, printed_value(card), board, stays_as(card))
     if link.class_level:
         # the one reading of a level: the turns the Class stands at it (``gates``)

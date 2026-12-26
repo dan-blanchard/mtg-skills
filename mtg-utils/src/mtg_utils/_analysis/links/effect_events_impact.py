@@ -305,6 +305,25 @@ def _held_chance(
     return holding(asker, card, board)
 
 
+def _as_it_holds(
+    link: EffectEventLink,
+    uses_of: tuple[tuple[int, float], ...],
+    held: Callable[[int], float],
+    card: dict,
+    board: Board,
+    *,
+    once: bool,
+) -> tuple[tuple[int, float], ...]:
+    """``uses_of`` at the counted chance ``held`` of the link's condition on each turn;
+    of a line that waits each turn and is used ``once``, on the turns it is first there
+    (``gates.at_first``)."""
+    if not once or link.asks is None or not gates.waits_each_turn(link):
+        return tuple((turn, n * held(turn)) for turn, n in uses_of)
+    gate = gates.Gate(link.asks[0], when=gates.moment(link))
+    copy = printed_value(card), board, stays_as(card)
+    return gates.at_first([(gate, held)], uses_of, link, *copy)
+
+
 def _later_event(
     card: dict, link: EffectEventLink, board: Board
 ) -> Callable[[int], float] | None:
@@ -353,8 +372,9 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
         # once a turn out at most, as an end step's trigger is, on the counted share of
         # them (``token_counts.since_it_came``: the turn it arrives is held to it there)
         read = replace(read, delivery=_A_STEP, step=_END, unpriced=())
+    read = reading(cast("LifeLink", read), card, board)
     got = uses(
-        reading(cast("LifeLink", read), card, board),
+        read,
         printed_value(card),
         as_it_ends(card, cast("LifeLink", link), board),
         stays_as(card),
@@ -365,7 +385,8 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
     held = _held_chance(link, card, board) if link.conditional else None
     if held is not None:
         # what the condition asks is counted by turn: that share, not the one value
-        got, f = tuple((t, n * held(t)) for t, n in got), 1.0
+        once = not read.repeatable
+        got, f = _as_it_holds(link, got, held, card, board, once=once), 1.0
     if link.verb == MELD:
         # its condition is the other card itself, seen as seldom as a second copy of a
         # card; and the two become one once, not on every turn
