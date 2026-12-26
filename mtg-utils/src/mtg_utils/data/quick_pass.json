@@ -6190,10 +6190,42 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "'Equipped creature has {3}, {T}: Tap target creature' (Wrench): an activated ability's measured use rate at its cost, as a printed one's, from the turn the Equipment is out; HIGH where no creature wears it or the creature would rather attack. 'Whenever this creature attacks, tap target creature an opponent controls', handed for one turn to the creature its counter goes on (Bola Slinger, CR 702.165a): one attack, on the counted share of your turns on which a creature of yours attacks (turn_counts.json); LOW, you may wait a turn for the attack, HIGH where the counter stays on the card itself.",
+   "why": "'Equipped creature has {3}, {T}: Tap target creature' (Wrench): counted ONCE, on the turn the Equipment comes, whatever the ability costs (.59 of a copy seen at {3}, at {2} and at {1} alike): what an ability on another permanent does later is read by no rate; LOW, it may be used again each round (.63 at the measured use rate, were it freed), HIGH where no creature wears it or the creature would rather attack. 'Whenever this creature attacks, tap target creature an opponent controls', handed for one turn to the creature its counter goes on (Bola Slinger, CR 702.165a): one attack, on the counted share of your turns on which a creature of yours attacks (turn_counts.json); LOW, you may wait a turn for the attack, HIGH where the counter stays on the card itself.",
    "decision": "67, 74, 75",
    "example": "Bola Slinger",
    "mark": "quick pass W5.handed_tap: a tap the card hands to a creature of yours"
+  },
+  {
+   "id": "W5.spare_damage",
+   "word": "made_body_impact.SPARE_ROW",
+   "family": "made body",
+   "formula": "made body by uses, its size the damage to spare of the line's own hit",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "one damage to spare a kill (`how_many.SPARE`)"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "'If excess damage was dealt this way, amass Orcs X, where X is that excess damage' (Bolg of the North), where the hit's own size is no printed number: ONE to spare at every kill. HIGH: a kill with nothing to spare makes no Army, and nobody counted how many of them have some; a large creature given up spares more than one, which is seldom the choice.",
+   "decision": "74, 75, 80, 227; G690, G717",
+   "example": "Bolg of the North"
+  },
+  {
+   "id": "W5.swept",
+   "word": "made_body_impact.SWEPT_ROW",
+   "family": "made body",
+   "formula": "made body by uses, its size the creatures the line has just swept",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none here: the creatures on both boards that turn, read by the code (`how_many.SWEPT`)"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "'Exile all creatures. Incubate X, where X is the number of creatures exiled this way' (Sunfall): the body is worth what one of its size is worth on the AVERAGE board of its turn. LOW: it stands on the board its own spell has just emptied, where nothing blocks it.",
+   "decision": "74, 75, 80, 227; G690, G717",
+   "example": "Sunfall"
   },
   {
    "id": "C3E.stays",

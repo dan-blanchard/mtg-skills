@@ -193,6 +193,9 @@ MILLED_THERE = "n:milled_there:"
 #: The creatures the same line has just swept, both sides' ("where X is the number of
 #: creatures exiled this way").
 SWEPT = "n:swept"
+#: The damage to spare of the line's own hit, whose size no card prints: one at every
+#: kill (HIGH: most leave none; row W5.spare_damage).
+SPARE = "n:spare"
 #: The loyalty counters on the planeswalker itself: as many as it is printed with (what
 #: its other abilities add and take unread).
 OWN_LOYALTY = "n:own_loyalty"
@@ -311,15 +314,14 @@ def amount_key(
 
 def just_done(qty: object, before: Sequence[object]) -> str:
     """What a quantity counts of the instructions ``before`` it, in order: the excess
-    damage of a hit whose size no card prints (one, a floor: Bolg of the North), every
-    creature a sweep has just taken (Sunfall), the instants and sorceries in the
-    graveyard of a player who has just milled (The Mouth of Sauron); ``""`` for any
-    other."""
+    damage of a hit whose size no card prints (one: Bolg of the North), every creature a
+    sweep has just taken (Sunfall), the instants and sorceries in the graveyard of a
+    player who has just milled (The Mouth of Sauron); ``""`` for any other."""
     q, tag = cast("Any", qty), tag_of(qty)
     last = cast("Any", before[-1] if before else None)
     done = tag_of(last)
     if tag == "PreviousEffectAmount" and str(q.channel) == "Excess":
-        return SOME
+        return SPARE
     if tag == "FilteredTrackedSetSize" and done in ("ChangeZoneAll", "DestroyAll"):
         both = filter_core_types(last.target) == ("Creature",)
         both = both and filter_controller(last.target) is None
@@ -917,7 +919,7 @@ def levels(key: str, board: Board, turn: int, *, out: bool, itself: bool) -> Spr
         return ((0, 1.0),)
     if not answered(key, board):
         return ()
-    if key == SOME:
+    if key in (SOME, SPARE):
         return ((1, 1.0),)
     if key == DEVOURED:
         there = one_to_devour(board, turn)

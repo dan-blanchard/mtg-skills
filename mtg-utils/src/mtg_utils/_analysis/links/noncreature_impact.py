@@ -368,6 +368,8 @@ LIBRARY_UNCOUNTED = (
 )
 _CHOSEN_PLACES = frozenset({"top_or_bottom", "second_or_bottom"})
 LAND_WORTH = "land: its worth in mana is a later decision (the design's A.2)"
+#: A permanent of yours taken back (:func:`_brought_back`).
+BACK_TO_HAND = "HIGH as a loss: it comes back to your hand and can be played again"
 
 #: The quick pass's status (the owner's decisions 74 and 75): ranked worst of all.
 QUICK = "quick pass"
@@ -1428,6 +1430,8 @@ def link_removed(card: dict, link: DeathLink, board: Board, side: Side) -> _Take
         words |= {ATTACHED_ONLY}
     if kinds.land:
         words |= {LAND_WORTH}
+    if _brought_back(link):
+        words |= {BACK_TO_HAND}
     if link.delivery == "triggered:cycled":
         # "When you cycle this card" (Webstrike Elite): a copy that is cast is not
         # cycled, so the counted cycled share of the copies seen

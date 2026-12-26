@@ -155,6 +155,10 @@ LATER_ROW = "B3.4"
 
 #: The row of a body an opponent gets, whatever its kind.
 THEIRS_ROW = "R2T.S4.b2"
+#: The rows of a body as large as the damage its line's hit has to spare, and as the
+#: creatures its line has just swept away.
+SPARE_ROW, SWEPT_ROW = "W5.spare_damage", "W5.swept"
+_COUNTS_ROWS = {how_many.SPARE: SPARE_ROW, how_many.SWEPT: SWEPT_ROW}
 #: The row of an Incubator transformed by the ability that makes it.
 TURNED_ROW = "R2T.S5.b2"
 
@@ -751,6 +755,7 @@ def _row_read(link: MadeBodyLink) -> tuple[str, ...]:
         *((BURIED_ROW,) if link.buried else ()),
         *(() if at_arrival(link) else (LATER_ROW,)),
         *((MODIFIED_ROW,) if _waits_for_modified(link) else ()),
+        *((_COUNTS_ROWS[link.counts],) if link.counts in _COUNTS_ROWS else ()),
     )
 
 

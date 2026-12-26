@@ -50,10 +50,11 @@ on the opponents' side; yours reads 0 with :data:`OWN_TAP` (offer 3 (a)), but fo
 untapped creature of yours tapped for what follows ("Tap one or two target untapped
 creatures you control. They each deal damage ...", "you may tap him. When you do"), an
 event of its own (:func:`_own_price`, never added to the others). A tap the card HANDS
-to a creature of yours (:data:`HANDED_ROW`) is an Equipment's activated ability at its
-measured use rate, or one attack of the creature handed it for a turn, on the counted
-share of your turns with an attack. A target
-player's is read as an opponent's, one board (offer 1 (a), :data:`TARGET_PLAYER`).
+to a creature of yours (:data:`HANDED_ROW`) is an Equipment's activated ability counted
+ONCE, as the Equipment comes, at any cost (an ability on another permanent), or one
+attack of the creature handed it for a turn, on the counted share of your turns with an
+attack. A target player's is read as an opponent's, one board (offer 1 (a),
+:data:`TARGET_PLAYER`).
 A card's links are summed as the other numbers sum them (``impact.sum_by_ability``:
 separate abilities added, the best within one, an ability's exclusive modes each read
 as if always chosen). Each part's status is the worst of its sized links': MEASURED on

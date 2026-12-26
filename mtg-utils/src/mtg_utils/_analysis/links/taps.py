@@ -676,8 +676,9 @@ def _pays_with_itself(tree: ConceptTree, unit: AbilityUnit, node: object) -> boo
 
 def _handed(tree: ConceptTree, unit: AbilityUnit, node: object) -> dict[str, Any]:
     """How the tap ``node`` in an ability the card hands out is used: the activated
-    ability of the creature an Equipment or an Aura is attached to, at its cost
-    (:data:`AT_WILL`: Wrench), or the attack trigger a creature of yours has for one
+    ability of the creature an Equipment or an Aura is attached to (:data:`AT_WILL`:
+    Wrench; its uses keep the word of an ability on another permanent, so the number
+    counts it once), or the attack trigger a creature of yours has for one
     turn (:data:`ITS_ATTACK`: backup, CR 702.165a: Bola Slinger); ``{}`` for any
     other."""
     for sdef in iter_static_defs(unit.node):

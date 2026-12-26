@@ -23,6 +23,7 @@ from mtg_utils._analysis.links import (
     taps,
     trick_impact,
 )
+from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.enters import card_enter_links
@@ -103,6 +104,10 @@ def test_a_land_returned_each_end_step_is_counted():
     """Zell Dincht: a land each of its .7 delivered copies' three or so end steps."""
     removed = nc.permanents_removed(test_card("Zell Dincht"), LIMITED)
     assert 1.8 < removed.yours.kinds.land < 2.8
+    # the land is in hand, to be played again: no land lost for good
+    assert nc.BACK_TO_HAND in removed.yours.words
+    assert nc.BACK_TO_HAND.startswith("HIGH")
+    assert nc.BACK_TO_HAND not in removed.theirs.words
 
 
 # invariant: "you may return another ... If you do": the price's own part holds it
@@ -273,6 +278,20 @@ def test_a_counted_body_beside_what_it_counts(name, least, most):
     assert _silent(name) == set()
 
 
+@pytest.mark.parametrize(
+    ("name", "row", "way"),
+    [
+        # one damage to spare at EVERY kill: many a kill leaves none
+        ("Bolg of the North", mb.SPARE_ROW, "high"),
+        # its body stands on the board its spell has just emptied, not on an average one
+        ("Sunfall", mb.SWEPT_ROW, "low"),
+    ],
+)
+def test_a_counted_bodys_figure_says_which_way_it_errs(name, row, way):
+    assert row in mb.made_bodies(test_card(name), LIMITED).rows
+    assert qp.row(row)["direction"] == way
+
+
 def test_the_army_goes_with_the_creature_that_dies():
     """Azog, Moria's Ruin: .86 arrivals x .665, an Army as large as the creature that
     died (2.2 power): 11 to 13 points a use, an opponent's where theirs dies, 10 to 11
@@ -348,6 +367,22 @@ def test_what_is_counted_at_the_start_and_an_opponents_upkeep_stay():
     assert 4.6 < _figures("Manic Scribe", "mill")["theirs"] < 5.5
 
 
+# invariant: "you may sacrifice another creature. If you do" (Rhovanion Rampager) is a
+# price its player may keep, no creature that must be there: the one condition value
+def test_an_offer_taken_up_is_not_what_the_line_has_just_done():
+    (link,) = card_boost_links(test_card("Rhovanion Rampager"))
+    assert link.condition == "EffectOutcome[OptionalEffectPerformed]"
+    assert link.line_asks is None
+
+
+# invariant: "the second time this ability has resolved this turn" (Captain Michael
+# Burnham) comes far more often than the third, for which the step is stated
+def test_the_step_of_the_third_time_is_not_read_for_the_second():
+    (link,) = card_boost_links(test_card("Captain Michael Burnham"))
+    assert link.condition == "AbilityUseCountThisTurn"
+    assert link.line_asks is None
+
+
 def test_a_nonland_card_discarded_is_not_every_card_discarded():
     # invariant: Teo, Spirited Glider asks what was discarded: the one condition value
     # (.7) of its half an attack, as before
@@ -410,6 +445,25 @@ def test_the_tap_an_equipped_creature_has_is_used_as_an_ability_is(name):
     (link,) = taps.card_tap_links(test_card(name))
     assert (link.handed, link.use_kind) == (taps.AT_WILL, "mana_tap")
     assert 0.45 < _figures(name, "taps")["theirs: tapped"] < 0.75
+
+
+def test_an_equipments_ability_is_counted_once_whatever_it_costs():
+    """Trusty Boomerang's {1} and Wrench's {3} read alike: what an ability on another
+    permanent does later has no rate (LOW; row W5.handed_tap says so)."""
+    one = _figures("Trusty Boomerang", "taps")["theirs: tapped"]
+    assert one == pytest.approx(_figures("Wrench", "taps")["theirs: tapped"], abs=0.02)
+    (link,) = taps.card_tap_links(test_card("Trusty Boomerang"))
+    assert tap_impact.HANDED_ROW == "W5.handed_tap"
+    assert "counted ONCE" in qp.row(tap_impact.HANDED_ROW)["why"]
+    assert link.unpriced
+
+
+# invariant: Web-Shooters' creature attacks each turn, not once: nobody reads it yet
+def test_an_attack_trigger_an_equipment_hands_on_for_good_is_not_one_attack():
+    card = test_card("Web-Shooters")
+    (link,) = taps.card_tap_links(card)
+    assert (link.granted, link.handed) == (True, "")
+    assert tap_impact.permanents_tapped(card, LIMITED).tapped == 0
 
 
 def test_a_tap_a_token_equipment_hands_on_stays_unread():
