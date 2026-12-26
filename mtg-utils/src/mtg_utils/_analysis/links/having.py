@@ -417,6 +417,11 @@ def attackers(turn: int) -> float:
     return sum(row) / row[0]
 
 
+def any_attacks(turn: int) -> float:
+    """The share of own turns ``turn`` on which a creature of yours attacks."""
+    return cast("list[float]", _on(turn_counts()["attackers"], turn))[0]
+
+
 def attacks_alone(turn: int) -> float:
     """The share of own turns ``turn`` on which exactly ONE creature of yours attacks
     (it attacks alone: CR 506.5)."""

@@ -363,6 +363,8 @@ _READ_WITHOUT_A_LINK = frozenset(
         # (``ability_boost_impact._with_the_rest``)
         "W3.beside",
         "W3.own_tap",  # one untapped creature of yours: ``tap_impact.is_own_price``
+        "W5.handed_tap",  # a tap handed to a creature of yours: ``TapLink.handed``
+        "W5.own_line",  # what the line has just done: ``BoostLink.line_asks``
         "W3.given",
         # a free cast: read by the link's own facts, by id (``cost_impact._free_cast``)
         "FC.1",

@@ -10,8 +10,9 @@ SIBLING of the removal number (``impact.impact``), over the same leave links
 
 THE LINKS it reads (:func:`reads_link`): a leave link that is an effect, can take
 a permanent another player controls (``whose`` ``theirs`` or ``either``; on your
-own side ``either`` alone: a sacrifice of your own artifact is a payment, the
-design's slice A4), is no blink (an exile the same ability returns under your
+own side ``either``, and your own alone returned to your hand, "return up to one
+other target artifact you control": a sacrifice of your own artifact is a payment,
+the design's slice A4), is no blink (an exile the same ability returns under your
 control is: ``deaths.kept_by_you``), no cleanup of the card's own tokens and not
 the card itself, and names a noncreature kind (its ``types``: ``Artifact``,
 ``Enchantment``, ``Planeswalker``, ``Battle``, ``Land``, or ``Permanent`` for
@@ -612,13 +613,28 @@ def admitted(link: DeathLink) -> Admitted | str:
     )
 
 
+def _brought_back(link: DeathLink) -> bool:
+    """Whether ``link`` returns a permanent of yours alone to your hand, as no price
+    (``paid.is_payment``): counted as one aimed at your own is."""
+    return link.whose == "yours" and link.to == "hand" and not link.paid_on_resolution
+
+
+def _land_for_its_own(card: dict, link: DeathLink) -> bool:
+    """Whether ``link`` is the land a LAND returns to hand as it enters (a bounce land):
+    it makes the mana of both and the draw number counts the card back, so nothing is
+    gone (``mana.LandCost.returned``)."""
+    from mtg_utils._analysis.links.mana import card_land_costs
+
+    return _brought_back(link) and any(c.returned for c in card_land_costs(card))
+
+
 def reads_link(link: DeathLink, side: Side) -> bool:
     """Whether ``link`` is one this number reads on ``side`` (the module's
     "THE LINKS"), whatever its narrowing."""
     whose = ("theirs", "either") if side == "theirs" else ("either",)
     return (
         link.role == "effect"
-        and link.whose in whose
+        and (link.whose in whose or (side == "yours" and _brought_back(link)))
         and (link.back != "blink" or kept_by_you(link))
         and not link.tokens_only
         and any(t in _TYPE_KINDS for t in link.types)
@@ -656,7 +672,9 @@ def counted_links(card: dict, side: Side) -> list[DeathLink]:
     built = [
         link
         for link in card_leave_links(card, side_share(side))
-        if not link.creature and reads_link(link, side)
+        if not link.creature
+        and reads_link(link, side)
+        and not _land_for_its_own(card, link)
     ]
     held = arms_held(built, leave_arms_read(card))
     return [link for link in held if not link_word(link)]
@@ -1270,8 +1288,8 @@ def _reading(
             take = _Take(Kinds(), Kinds(), "", frozenset())
         elif known and by_turn:
             moment = "instant" if _at_instant_speed(card, read) else "start"
-            held = hold and _levelled(read, board)
-
+            # nobody waits with a card for a permanent of yours to take back
+            held = hold and _levelled(read, board) and not _brought_back(read)
             parts = [
                 (
                     used,

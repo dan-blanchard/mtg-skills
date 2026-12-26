@@ -366,6 +366,7 @@ Anthem of Rakdos	s
 Anthropede	u
 Anti-Venom, Horrifying Healer	rr
 Anticausal Vestige	r
+Antiquities on the Loose	sr
 Antler Skulkin	r
 Ao, the Dawn Sky	ur
 Apes of Rath	r
@@ -987,6 +988,7 @@ Bohn, Beguiling Balladeer	r
 Boil	s
 Boilerbilges Ripper	rs
 Bojuka Bog	rrr
+Bola Slinger	sus
 Bolas's Citadel	s
 Bold Defense	sr
 Bold Plagiarist	r
@@ -2167,7 +2169,10 @@ Dingus Staff	r
 Dinosaur Headdress	r
 Dion, Bahamut's Dominant	rs
 Dionus, Elvish Archdruid	s
+Diplomatic Relations	ss
+Dire Blunderbuss	rs
 Dire Downdraft	r
+Dire Flail	u
 Dire Fleet Daredevil	u
 Dire Fleet Ravager	r
 Dirge of Dread	rur
@@ -2653,6 +2658,7 @@ Essence Flux	rr
 Essence Harvest	r
 Essence Leak	r
 Essence Pulse	sr
+Essence Reliquary	r
 Essence Scatter	r
 Essence Symbiote	r
 Essence of Orthodoxy	r
@@ -4290,6 +4296,7 @@ Kang, Temporal Tyrant	rs
 Kappa Cannoneer	sr
 Kappa Tech-Wrecker	ussr
 Karai's Technique	ss
+Karai, Future of the Foot	sr
 Karametra's Acolyte	r
 Karazikar, the Eye Tyrant	rr
 Kardur's Vicious Return	urur
@@ -5565,6 +5572,7 @@ Orderly Plaza	rr
 Ore-Rich Stalactite	uu
 Organic Extinction	s
 Origin of Iron Man	urrr
+Origin of the Avengers	rurr
 Orim's Chant	rr
 Oriss, Samite Guardian	rr
 Ornate Kanzashi	rr
@@ -6022,6 +6030,7 @@ Quickbeam, Upstart Ent	r
 Quicken	rs
 Quicksilver, Brash Blur	rr
 Quilled Greatwurm	r
+Quintessential Katana	rs
 Quintorius, History Chaser	sdss
 Quintorius, Loremaster	rrrss
 Quirion Beastcaller	sr
@@ -6722,6 +6731,7 @@ Self-Reflection	r
 Selfcraft Mechan	ss
 Selfless Spirit	s
 Selvala, Heart of the Wilds	rr
+Senator Peacock	rs
 Send in the Pest	srs
 Sengir Autocrat	ss
 Sengir Vampire	s
@@ -6818,6 +6828,7 @@ Sheoldred	rs
 Sheoldred's Edict	sss
 Sheoldred, Whispering One	sr
 Sheoldred, the Apocalypse	sr
+Shepherd of the Clouds	u
 Shield Broker	rr
 Shield Wall	s
 Shield-Wall Sentinel	r
@@ -7159,6 +7170,7 @@ Spider-Byte, Web Warden	s
 Spider-Ham, Peter Porker	s
 Spider-Man 2099	r
 Spider-Man, Peter Parker	ss
+Spider-Man, To the Rescue	sr
 Spider-Punk	rrrr
 Spider-UK	s
 Spider-Woman, Secret Agent	sr
@@ -7284,6 +7296,7 @@ Stirring Honormancer	u
 Stitch in Time	u
 Stitcher's Graft	rr
 Stitcher's Supplier	ss
+Stockpiling Celebrant	ss
 Stoic Farmer	u
 Stoke Genius	r
 Stoke the Flames	s
@@ -7506,6 +7519,7 @@ Takenuma, Abandoned Mire	ru
 Takklemaggot	rr
 Tale of Tinúviel	rrrr
 Tale's End	r
+Talion's Messenger	sr
 Talion, the Kindly Lord	rr
 Talisman of Conviction	rrs
 Talisman of Creativity	rrs
@@ -7568,6 +7582,7 @@ Tectonic Break	r
 Tectonic Hellion	r
 Tectonic Split	r
 Teeming Dragonstorm	ss
+Teething Wurmlet	sr
 Teferi Akosa of Zhalfir	srrrr
 Teferi's Moat	r
 Teferi's Protection	rrs
@@ -7620,6 +7635,7 @@ Tendershoot Dryad	s
 Tendril of the Mycotyrant	srr
 Tenth District Hero	rr
 Tenuous Truce	rss
+Teo, Spirited Glider	sr
 Tephraderm	rr
 Tergrid's Lantern	rs
 Tergrid, God of Fright	rr
@@ -7772,6 +7788,7 @@ The Misty Mountains Cold	uuuur
 The Moment	srrrs
 The Most Dangerous Gamer	rss
 The Motherlode, Excavator	rr
+The Mouth of Sauron	sr
 The Myriad Pools	rr
 The Necrobloom	u
 The Neutrinos	sr
@@ -8219,6 +8236,7 @@ Uncaged Fury	s
 Unclaimed Territory	rur
 Uncontrolled Infestation	r
 Undead Alchemist	rr
+Under the Skin	rr
 Underbridge Warlock	rsr
 Undercellar Sweep	r
 Undercity Necrolisk	ss
@@ -8266,6 +8284,7 @@ Unnatural Restoration	sr
 Unnatural Selection	rr
 Unnatural Summons	r
 Unnerving Assault	u
+Unnerving Grasp	sr
 Unravel the Aether	sr
 Unruly Krasis	r
 Unscrupulous Agent	r
@@ -8784,6 +8803,7 @@ Wrath of God	u
 Wrath of the Skies	rr
 Wrathful Red Dragon	r
 Wren's Run Packmaster	srrrr
+Wrench	ss
 Wrenn and Realmbreaker	rrurr
 Wretched Confluence	sss
 Writhing Chrysalis	rrs
@@ -8853,6 +8873,7 @@ Zaxara, the Exemplary	rr
 Zealous Persecution	r
 Zegana, Utopian Speaker	rs
 Zektar Shrine Expedition	srus
+Zell Dincht	r
 Zendikar Resurgent	rs
 Zeriam, Golden Wind	s
 Zero, Incorporeal Sensate	u

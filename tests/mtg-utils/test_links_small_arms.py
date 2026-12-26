@@ -1,0 +1,413 @@
+"""The small arms: an effect beside a counted one that had only a word (ADR-0070's
+amendment "the small arms beside another effect"). Each range is worked by hand from the
+card's text and the number's own inputs; the sums stand in the comments."""
+
+from __future__ import annotations
+
+import pytest
+
+from mtg_utils._analysis import value_readout as vr
+from mtg_utils._analysis.links import ability_classes as ac
+from mtg_utils._analysis.links import arrivals_impact as ar
+from mtg_utils._analysis.links import bodies as bl
+from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import draw_impact as di
+from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links import made_body_impact as mb
+from mtg_utils._analysis.links import noncreature_impact as nc
+from mtg_utils._analysis.links import (
+    paid,
+    takes,
+    takes_impact,
+    tap_impact,
+    taps,
+    trick_impact,
+)
+from mtg_utils._analysis.links.boosts import card_boost_links
+from mtg_utils._analysis.links.draws import card_draw_links
+from mtg_utils._analysis.links.enters import card_enter_links
+from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils.testkit import test_card
+
+LIMITED = BOARDS["limited"]
+LEAVE = fm.by_name("leave")
+
+
+def _figures(name, family):
+    """The figures of one number of the card, by part."""
+    read = vr.card_readout(test_card(name), LIMITED)
+    assert not read.errors
+    (figs,) = [one.figures for one in read.families if one.family == family]
+    return {fig.part: fig.value for fig in figs}
+
+
+def _silent(name):
+    """The effects of the card nobody answers for."""
+    row = fm.card_row(test_card(name), LIMITED)
+    assert not row["errors"]
+    return {one for a in ac.classify(row) for one in a.silent}
+
+
+# --- a face-down 2/2 beside a removal or a return -------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "least", "most"),
+    [
+        # Manifest Dread's 9.02 one mana later: x .90 (the casts of a three-mana spell
+        # at the stock of a small body of that turn, 6.26 over 6.95) = 8.1
+        ("Unnerving Grasp", 7.7, 8.7),
+        ("Under the Skin", 7.7, 8.7),
+        # .17 uses of a six-mana ability, a 2/2 of turn 8 to 10 (6.4 x 9.02 / 6.95)
+        ("Stay Hidden, Stay Silent", 1.2, 1.7),
+    ],
+)
+def test_a_face_down_body_beside_a_removal_is_yours(name, least, most):
+    """CR 701.62a: "manifest dread" is of YOUR library where no other player is named."""
+    (link,) = bl.card_made_body_links(test_card(name))
+    assert (link.theirs, link.other_player) == (False, False)
+    got = mb.made_bodies(test_card(name), LIMITED)
+    assert least < got.value < most
+    assert got.theirs == 0
+    assert "ManifestDread" not in _silent(name)
+
+
+# invariant: the tree names the other player
+@pytest.mark.parametrize("name", ["Unwanted Remake", "Reality Shift"])
+def test_a_body_its_controller_gets_stays_theirs(name):  # invariant: as above
+    got = mb.made_bodies(test_card(name), LIMITED)
+    assert got.value == 0
+    assert got.theirs < 0
+
+
+# --- a permanent of yours taken back to your hand -------------------------------------
+
+
+def test_an_artifact_of_yours_taken_back_is_counted_as_one_aimed_at_your_own():
+    """Nobody: the casts of a three-mana creature by turn (.26 on turn 3, .12, .11, .09,
+    .08, ...) times the boards with an artifact by then (.13, .19, .24, .27, .29, ...):
+    .188. Nobody holds the creature back till an artifact is there."""
+    got = nc.permanents_removed(test_card("Nobody"), LIMITED)
+    assert 0.17 < got.yours.kinds.artifact + got.yours.creatures.artifact < 0.205
+    assert got.theirs.kinds.total == got.theirs.creatures.total == 0
+    assert _silent("Nobody") == set()
+
+
+# invariant: its mana makes both, and the draw number counts the card back
+def test_the_land_a_bounce_land_returns_is_no_loss():
+    removed = nc.permanents_removed(test_card("Arid Archway"), LIMITED)
+    assert removed.yours.kinds.total == 0
+
+
+def test_a_land_returned_each_end_step_is_counted():
+    """Zell Dincht: a land each of its .7 delivered copies' three or so end steps."""
+    removed = nc.permanents_removed(test_card("Zell Dincht"), LIMITED)
+    assert 1.8 < removed.yours.kinds.land < 2.8
+
+
+# invariant: "you may return another ... If you do": the price's own part holds it
+def test_a_permanent_given_up_as_a_price_is_not_counted_twice():
+    got = nc.permanents_removed(test_card("Stockpiling Celebrant"), LIMITED)
+    assert got.yours.kinds.total == got.yours.creatures.total == 0
+
+
+# --- the arm that replaces the other --------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "least", "most"),
+    [
+        # .75 uses find a permanent card of 3 or less on .645 of the copies seen (its
+        # hand arm's .563 over .873), a Mount is there on .127: at most .082, and the
+        # creature cards among them alone are read
+        ("Shepherd of the Clouds", 0.04, 0.083),
+        # the hand arm's .183 over .532 times the .468 of its casts that sneak: at most
+        # .161; the yard's own cards, taken once each, hold it lower
+        ("Karai, Future of the Foot", 0.09, 0.162),
+    ],
+)
+def test_the_battlefield_arm_is_its_share_of_the_return(name, least, most):
+    """CR 614.6: the replaced move never happens, so the card comes from the yard."""
+    (link,) = card_enter_links(test_card(name))
+    assert link.from_zone == "graveyard"
+    got = ar.arrivals(test_card(name), LIMITED)
+    assert least < got.yours_creature.value < most
+    assert got.presence.value > 5 * got.yours_creature.value
+    assert _silent(name) == set()
+
+
+def test_a_hero_put_from_the_hand_is_counted_by_its_sets_hands():
+    """Origin of the Avengers, chapter II: .70 uses (from turn 3 on), a hand of about
+    five cards, .575 of them no land, .302 x .655 of those a Hero under four mana: .57 a
+    use, less where the hand is spent: .35."""
+    got = ar.arrivals(test_card("Origin of the Avengers"), LIMITED)
+    assert 0.29 < got.yours_creature.value < 0.40
+    assert _silent("Origin of the Avengers") == set()
+
+
+def test_one_card_of_each_graveyard():
+    """Breach the Multiverse: .526 casts, most on turns 7 to 9, a creature card in .88
+    or more of each of the two yards then: .93 (its own ten cards milled left out)."""
+    got = ar.arrivals(test_card("Breach the Multiverse"), LIMITED)
+    assert 0.88 < got.yours_creature.value < 1.05
+    assert _silent("Breach the Multiverse") == set()
+
+
+def test_a_die_that_returns_the_card_to_hand():
+    """Loathsome Troll: half of the rolls (10 to 19 of 20) of the .34 uses its four mana
+    has from the graveyard, a twentieth of them the battlefield."""
+    got = di.cards_gained(test_card("Loathsome Troll"), LIMITED)
+    assert 0.12 < got < 0.20
+    assert "Bounce" not in _silent("Loathsome Troll")
+
+
+# --- a sacrifice beside another effect ------------------------------------------------
+
+
+# invariant: Mistbreath Elder's "you may return this creature to its owner's hand"
+def test_a_creature_taken_home_from_the_battlefield_is_no_card_drawn():
+    assert card_draw_links(test_card("Mistbreath Elder")) == ()
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "least", "most"),
+    [
+        # .78 casts by turn (.12 on 5 and on 6, .10 on 7, .07, .05, .03, .02 ...), no
+        # card in hand on .01, .03, .07, .11, .14, .17, .18 of them, an artifact out on
+        # half of those boards and more: .023
+        ("Vision of Love", "artifact", 0.018, 0.028),
+        # the same casts and hands, a land out on nearly every board: .043
+        ("Highway Robbery", "land", 0.035, 0.050),
+    ],
+)
+def test_a_permanent_or_a_card_paid_as_the_spell_resolves(name, kind, least, most):
+    """ "You may sacrifice an artifact or discard a card. If you do, draw two cards" is
+    one price paid one of two ways (CR 118.12), as Demand Answers' additional cost."""
+    given = paid.given(test_card(name), LIMITED)
+    assert set(given) == {kind}
+    assert least < given[kind][0] < most
+    assert _silent(name) == set()
+    assert di.cards_gained(test_card(name), LIMITED) == pytest.approx(
+        di.cards_gained(test_card("Demand Answers"), LIMITED)
+    )
+
+
+@pytest.mark.parametrize("name", ["Cycle of Renewal", "Larval Scoutlander"])
+def test_a_land_the_lands_found_are_counted_without_is_no_second_loss(name):
+    """ "Sacrifice a land. Search your library for up to two basic land cards": the mana
+    number reads one land more, so the land given up is answered and not charged again."""
+    assert _silent(name) == set()
+    assert not paid.given(test_card(name), LIMITED)
+
+
+def test_what_an_equipped_creature_gives_up_is_paid_as_often_as_it_kills():
+    """Dire Blunderbuss: "you may sacrifice an artifact other than Dire Blunderbuss. When
+    you do": .097 kills, .097 artifacts."""
+    card = test_card("Dire Flail // Dire Blunderbuss")
+    got = {(f.part, f.unit): f.value for f in fm.figures_of(LEAVE, card, LIMITED, None)}
+    kills = got["turned over: theirs", fm.CREATURES_REMOVED]
+    artifacts = got["turned over: yours: paid artifact", fm.NONCREATURE_REMOVED]
+    assert 0.07 < artifacts < 0.12
+    assert artifacts == pytest.approx(kills, rel=0.05)
+    assert _silent(card["name"]) == set()
+
+
+def test_a_permanent_an_opponent_gives_to_be_spared_the_life_is_answered():
+    """Osseous Sticktwister: the life number reads the three arms of their choice."""
+    assert _silent("Osseous Sticktwister") == set()
+
+
+# invariant: "Sacrifice this artifact", an ability handed to artifacts, is no price of
+# the card that hands it out
+def test_the_price_an_aura_hands_out_with_its_card_stays_its_own():
+    assert paid.given(test_card("Senator Peacock"), LIMITED) == {}
+
+
+# --- an Army or an Incubator of a counted size ----------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "least", "most"),
+    [
+        # .73 arrivals (.19 on turn 5, .14, .11, .09, .06, .04 ...) x .665 (the payment,
+        # and damage to spare), a 1/1 worth 6.4 on turn 5, 5.9, 5.2, 4.7: 2.7
+        ("Bolg of the North", 2.2, 3.2),
+        # the same arrivals x .95; an opponent's yard holds .7 of them on turn 5, 1.1 on
+        # 6, 1.4 on 7, 1.8 on 8, and three milled cards are .16 each one more: an Army of
+        # 1.2, 1.5, 1.9, 2.3, at 6.4 to 6.9 points a use: 4.7
+        ("The Mouth of Sauron", 4.0, 5.5),
+        # .67 casts x .95, 4.7 creatures on both boards on turn 6, 5.2 on 7, 5.6 on 8: a
+        # 5/5 a turn later is worth about 12, less the games that end: 6.7
+        ("Sunfall", 5.7, 7.6),
+    ],
+)
+def test_a_counted_body_beside_what_it_counts(name, least, most):
+    got = mb.made_bodies(test_card(name), LIMITED)
+    assert least < got.value < most
+    assert got.theirs == 0
+    assert _silent(name) == set()
+
+
+def test_the_army_of_the_killed_creatures_controller_is_theirs():
+    """Azog, Moria's Ruin: .86 arrivals x .665, an Army as large as the creature that
+    died (2.2 power): 11 to 13 points a use, an opponent's."""
+    got = mb.made_bodies(test_card("Azog, Moria's Ruin"), LIMITED)
+    assert got.value == 0
+    assert -7.8 < got.theirs < -5.8
+    assert _silent("Azog, Moria's Ruin") == set()
+
+
+# --- a counter placed under a condition -----------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "counters", "points"),
+    [
+        # .8 casts of a one-mana creature, about 2.8 upkeeps out, another creature of
+        # yours there on .7 of them: 1.6 returns, a counter each; 3 points a counter on
+        # a 2/2 in the first turns
+        ("Mistbreath Elder", (1.3, 2.0), (4.0, 6.5)),
+        # a counter each time it attacks and draws (.61), on one of your creatures: 2.5
+        ("Talion's Messenger", (0.5, 0.75), (1.2, 1.9)),
+        # the third token in one turn, seldom (.1) of half a token's arrival, on each of
+        # 2.5 creatures: .13 counters at 2 points
+        ("Belladonna Took", (0.08, 0.2), (0.15, 0.4)),
+    ],
+)
+def test_a_counter_placed_where_the_line_has_just_done_something(
+    name, counters, points
+):
+    got = _figures(name, "boosts")
+    assert counters[0] < got["counters placed"] < counters[1]
+    assert points[0] < got["yours"] < points[1]
+    assert _silent(name) == set()
+
+
+def test_what_is_returned_is_paid_as_often_as_the_counter_it_buys():
+    """Mistbreath Elder: no other creature there, no return and no counter."""
+    paid_for = _figures("Mistbreath Elder", "removal")["yours: paid"]
+    placed = _figures("Mistbreath Elder", "boosts")["counters placed"]
+    assert paid_for == pytest.approx(placed, abs=0.01)
+
+
+def test_a_nonland_card_discarded_is_not_every_card_discarded():
+    # invariant: Teo, Spirited Glider asks what was discarded: the one condition value
+    # (.7) of its half an attack, as before
+    (link,) = card_boost_links(test_card("Teo, Spirited Glider"))
+    assert link.line_asks is None
+    placed = _figures("Teo, Spirited Glider", "boosts")["counters placed"]
+    assert 0.3 < placed < 0.42
+
+
+def test_mana_of_three_colours_on_one_use_is_seldom_there():
+    """Paragon of Modernity: .5 points of its +1/+1 for a turn, and on a tenth of its
+    .3 uses a counter that stays on a 2/2 flier (4 to 6 points)."""
+    got = _figures("Paragon of Modernity", "boosts")
+    assert 0.02 < got["counters placed"] < 0.05
+    assert 0.55 < got["yours"] < 0.8
+    assert _silent("Paragon of Modernity") == set()
+
+
+def test_a_counter_placed_on_a_cast_from_elsewhere_is_the_second_casts():
+    """Antiquities on the Loose: its flashback at six mana comes about .5 times a game;
+    two 2/2 tokens and .8 Spirits there each a band up, at 3.9 points a creature that
+    crosses and is not dead by then: 3.4 to 5.6."""
+    got = _figures("Antiquities on the Loose", "second cast")
+    parts = {k.partition("): ")[2]: v for k, v in got.items()}
+    assert 3.3 < parts["boosts: yours"] < 5.7
+    assert 1.0 < parts["boosts: counters placed"] < 1.8
+    assert _silent("Antiquities on the Loose") == set()
+
+
+# invariant: the price stood so before the Army was counted; the count must not cut it
+def test_a_body_of_what_the_damage_has_over_is_no_use_of_its_own():
+    """Bolg of the North: the creature given up is paid as often as it kills, whatever
+    the spare damage makes."""
+    got = _figures("Bolg of the North", "removal")
+    assert got["yours: paid"] == pytest.approx(got["theirs"], abs=0.001)
+
+
+# --- a tap the card hands on, its own tap, and an untap of yours ----------------------
+
+
+def test_the_tap_a_counters_creature_is_handed_is_one_attack_of_it():
+    """Bola Slinger: .80 arrivals, a creature of yours attacking on .51 to .59 of those
+    turns: .44 taps, beside the .44 of its own attacks."""
+    card = test_card("Bola Slinger")
+    own, handed = sorted(
+        (tap_impact.link_tapped(card, link, LIMITED).tapped, link.handed)
+        for link in taps.card_tap_links(card)
+    )
+    assert {own[1], handed[1]} == {"", taps.ITS_ATTACK}
+    assert 0.36 < min(own[0], handed[0]) <= max(own[0], handed[0]) < 0.52
+    got = _figures("Bola Slinger", "taps")["theirs: tapped"]
+    assert got == pytest.approx(own[0] + handed[0], abs=0.001)
+    assert _silent("Bola Slinger") == set()
+
+
+@pytest.mark.parametrize("name", ["Wrench", "Trusty Boomerang"])
+def test_the_tap_an_equipped_creature_has_is_used_as_an_ability_is(name):
+    """A one-mana Equipment out from turn 2 or so for about five turns, an ability with
+    a {T} and mana used on about an eighth of them: .5 to .7."""
+    (link,) = taps.card_tap_links(test_card(name))
+    assert (link.handed, link.use_kind) == (taps.AT_WILL, "mana_tap")
+    assert 0.45 < _figures(name, "taps")["theirs: tapped"] < 0.75
+
+
+def test_a_tap_a_token_equipment_hands_on_stays_unread():
+    # invariant: Icingdeath's Equipment is a token that comes as the Dragon dies: when
+    # a creature wears it nobody reads
+    card = test_card("Icingdeath, Frost Tyrant")
+    (link,) = taps.card_tap_links(card)
+    assert (link.granted, link.handed) == (True, "")
+    assert tap_impact.permanents_tapped(card, LIMITED).tapped == 0
+
+
+def test_a_creature_tapped_for_what_follows_is_one_of_yours_tapped():
+    """Spider-Man, To the Rescue: once an arrival (.84 of a three-mana creature's)."""
+    card = test_card("Spider-Man, To the Rescue")
+    got = tap_impact.permanents_tapped(card, LIMITED)
+    assert 0.75 < got.own < 0.9
+    assert (got.tapped, got.kept) == (0, 0)
+    assert _silent("Spider-Man, To the Rescue") == set()
+
+
+def test_a_creature_that_untaps_as_it_deals_its_damage_has_vigilance():
+    """Quintessential Katana: +1/+1 and an untap in every combat it lives through: what
+    Wrench's +1/+1 and vigilance is worth (both cost {W} and equip for {2})."""
+    got = _figures("Quintessential Katana", "boosts")["yours"]
+    assert got == pytest.approx(_figures("Wrench", "boosts")["yours"], abs=0.001)
+    assert 3.2 < got < 4.4
+    # its "attach it to the Ninja" keeps its word
+    assert _silent("Quintessential Katana") == set()
+
+
+# --- one card each --------------------------------------------------------------------
+
+
+def test_what_an_amassed_army_lets_the_card_take_is_as_small_as_that_army():
+    """Grishnákh, Brash Instigator: Act of Treason's .725 of a three-mana card, where
+    the opponent holds a creature of power 2 or less that is no legend (.60 of
+    creatures; about .84 of the boards that hold any): .61, and its one attack for a
+    third less."""
+    card = test_card("Grishnákh, Brash Instigator")
+    (link,) = takes.card_take_links(card)
+    assert link.army == 2
+    got = takes_impact.creatures_taken(card, LIMITED)
+    any_one = takes_impact.creatures_taken(test_card("Act of Treason"), LIMITED)
+    assert 0.55 < got.events < 0.67 < any_one.events
+    assert 0.35 < got.life < 0.48 < any_one.life
+    assert _silent("Grishnákh, Brash Instigator") == set()
+
+
+def test_vigilance_before_a_bite_adds_no_damage():
+    """Diplomatic Relations: what +1/+0 adds to the kill is in the kill's counted share;
+    beside it a creature that stays untapped deals the opponent no more (CR 702.20b)."""
+    card = test_card("Diplomatic Relations")
+    (pump,) = card_boost_links(card)
+    got = trick_impact.link_trick(pump, card, LIMITED)
+    assert (got.damage, got.kills, got.word) == (0, 0, bi.NO_CROSSING)
+    assert _figures("Diplomatic Relations", "removal") == {
+        "theirs": pytest.approx(0.696, abs=0.02)
+    }
+    assert _silent("Diplomatic Relations") == set()

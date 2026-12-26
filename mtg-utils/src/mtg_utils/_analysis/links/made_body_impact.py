@@ -121,15 +121,11 @@ OTHER_PLAYER = (
     "a body under another player's control (or a face-down one under a target"
     " player's): its side unread"
 )
-RECIPIENT_UNREAD = (
-    "a face-down body made with a spell's counter or a permanent's removal: the body"
-    " may be the other player's, who makes it is not on the tree"
-)
 NO_NEW_BODY = (
     "a face-down body made of permanents already on the battlefield: no new body is"
     " gained, unread"
 )
-WORDS = (LATER, COUNTED, OTHER_PLAYER, RECIPIENT_UNREAD, NO_NEW_BODY)
+WORDS = (LATER, COUNTED, OTHER_PLAYER, NO_NEW_BODY)
 
 #: The row of each kind (``data/quick_pass.json``).
 ROWS: dict[str, str] = {
@@ -319,8 +315,6 @@ def zero_word(card: dict, link: MadeBodyLink, board: Board) -> str:
     """Why this number reads ``link`` 0 by its own facts, or ``""``."""
     if link.other_player:
         return OTHER_PLAYER
-    if link.recipient_unread:
-        return RECIPIENT_UNREAD
     if link.from_battlefield:
         return NO_NEW_BODY
     if link.delayed:

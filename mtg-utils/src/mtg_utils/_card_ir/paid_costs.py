@@ -172,6 +172,16 @@ def _asks_the_yard(cond: Any) -> bool:  # noqa: ANN401 - a raw phase record
     )
 
 
+def _not_from_a_hand(cond: Any) -> bool:  # noqa: ANN401 - a raw phase record
+    """Whether a condition is "cast from anywhere other than your hand"."""
+    asked = cond.get("condition") if isinstance(cond, dict) else None
+    return (
+        isinstance(asked, dict)
+        and (cond.get("type"), asked.get("type")) == ("Not", "WasCast")
+        and asked.get("zone") == "Hand"
+    )
+
+
 def turns_from_the_yard(rec: Any) -> bool:  # noqa: ANN401 - a raw phase record
     """Whether the record's card turns over only where it was cast from a graveyard:
     its back face stands on the battlefield on its second cast alone."""
@@ -184,9 +194,11 @@ def turns_from_the_yard(rec: Any) -> bool:  # noqa: ANN401 - a raw phase record
 
 
 def asks_the_yard(rec: Any) -> bool:  # noqa: ANN401 - a raw phase record
-    """Whether the record asks if its card was cast from a graveyard."""
+    """Whether the record asks if its card was cast from a graveyard, or from anywhere
+    other than a hand."""
     if isinstance(rec, dict):
-        return _asks_the_yard(rec) or any(map(asks_the_yard, rec.values()))
+        asks = _asks_the_yard(rec) or _not_from_a_hand(rec)
+        return asks or any(map(asks_the_yard, rec.values()))
     return isinstance(rec, list) and any(map(asks_the_yard, rec))
 
 
@@ -194,8 +206,9 @@ def _answer(cond: Any, way: str) -> Any:  # noqa: ANN401 - a raw phase record
     """``cond`` with the payment's question answered: ``True``, ``False``, or what is
     still asked."""
     kind = cond.get("type") if isinstance(cond, dict) else None
-    if way == FROM_THE_YARD and _asks_the_yard(cond):
-        return True
+    if way == FROM_THE_YARD and kind == "WasCast":
+        # it was cast, and from there: from no hand
+        return cond.get("zone") in (None, "Graveyard")
     if kind in _ASKED:
         held = _paid(cond, way)
         return cond if held is None else held

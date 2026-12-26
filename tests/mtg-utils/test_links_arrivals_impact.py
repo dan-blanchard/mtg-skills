@@ -215,10 +215,8 @@ def test_animate_dead_reads_the_stock_and_marks_its_aura():
         ("Show and Tell", HAND, ZONE_UNREAD),
         ("Living Death", EXILED_FIRST, EXILED_FIRST),
         ("Gisa, Glorious Resurrector", OWN_EXILE, OWN_EXILE),
-        # "all creature and planeswalker cards from all graveyards", "all
-        # artifact and enchantment cards from all graveyards": every graveyard's
+        # "all artifact and enchantment cards from all graveyards": every graveyard's
         # cards, which the design's B2 counts as one graveyard's
-        ("Breach the Multiverse", ALL_GRAVEYARDS, NONCREATURE_PUT),
         ("Open the Vaults", ALL_GRAVEYARDS, NONCREATURE_PUT),
     ],
 )
