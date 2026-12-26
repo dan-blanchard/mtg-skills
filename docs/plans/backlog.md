@@ -36,11 +36,20 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   that reach it, is its kind's. (i) Not yet following the count: `land_uses`, `five_colours`, a creature's own counter
   ability (Diversion Unit), and a land that gains 1 life, which the log has gaining 1.00 each time it is played and we read
   at .95 (5% low on 25 lands).
+- **A card's own counts: what the slice `own-uses-removal` left** (2026-12-25; ADR-0070's amendment "a counted kill had its
+  target"; tables in `~/mtg/tuner-work/cause-graph/impact/own-uses-removal/`). (a) HIGH: whom an "any target" line was aimed at,
+  and whose creature a line of either side, nobody counted: Requiem Monolith's 1.14 kills are mostly its player's own
+  creatures, Everything Pizza's .44 holds the players it was pointed at in its chance of an empty board alone. (b) Prices
+  whose purchase reads no count stay at the kind's rate until that family reads counts: a creature for a pump or a Role
+  (Embereth Veteran .98 for .36), a card discarded for a token (Pack Guardian .35 for .53). (c) A token beside a counted kill of one line still reads its kind's rate: Uneasy Alliance's and Path to
+  Redemption's Ninja and Ally (.70 for .32 uses), Joo Dee's copy; and tokens that come as the card is given up follow the
+  price's count and not their own (Krovod Haunch .56 for .80). (d) A loss the controller may decline ("sacrifice it unless you
+  return a land") is held at most at its count, since the refusals are not told apart from the uses. (e) "Up to one target"
+  keeps the chance that one was there on the uses counted, and what was named is not known: LOW.
 - **A card's own counts: what the slice `own-door` left** (2026-12-25; ADR-0070's amendment "a counted line is used as often as it
-  was"; tables in `~/mtg/tuner-work/cause-graph/impact/own-door/`). Removal, bodies, tokens, mana, boosts and counters do not read
+  was"; tables in `~/mtg/tuner-work/cause-graph/impact/own-door/`). Bodies, tokens, mana and boosts do not read
   the counts yet: each adds its link to `own_counts.READ_BY` and reads `on` and `level`. Until then a price and what it buys
-  can stand on two counts where they are two families' (Haunted Fengraf's land beside its return; the pump of Furyblade
-  Vampire beside its discard).
+  can stand on two counts where they are two families' (the pump of Furyblade Vampire beside its discard).
   (a) The families that read no counts still take the better of a use that repeats and one that ends the card, though both
   were counted. (b) A misread of what ONE use does, and a condition nobody counts, weigh more now that the uses are right. The
   conditions read at .7 on counted uses, all HIGH: Tannuk, Memorial Ensign (the second landfall of a turn: 1.53 cards),

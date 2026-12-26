@@ -15,8 +15,8 @@ Monolith's 1.14 creatures of the opponent's hold the uses its player aims at the
 
 **A price is paid as often as its line was used**, whatever the use then found: Curious Farm Animals gives itself up .363
 times a copy and destroys .231 permanents. The condition of G793 stands: the count is read for the price only where a number
-of what it buys reads it, so the land of a fetch, the creature given up for a search or for a token stays at its kind's rate
-until those families read counts. Haunted Fengraf's land goes from .240 to .433, Digsite Conservator from .871 to .217.
+of what it buys reads it, so a creature given up for a Role, or a card for a token, stays at its kind's rate until those
+families read counts. Haunted Fengraf's land goes from .240 to .433, Digsite Conservator from .871 to .217.
 A payment of tapped creatures follows (Fortune, Loyal Steed 1.27 points for 1.09).
 
 **A loss its controller may decline, whose accepted share nobody counted, is a ceiling** ("unless you return another
