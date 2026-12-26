@@ -4,16 +4,17 @@ name): one test a shape, on the public figures of real cards."""
 
 import pytest
 
+from mtg_utils._analysis.links import own_counts as oc
 from mtg_utils._analysis.links.families import (
     CARD_FAMILIES,
     FAMILIES,
     figures_of,
 )
-from mtg_utils._analysis.links.impact import COMMANDER, LIMITED
+from mtg_utils._analysis.links.impact import BOARDS, COMMANDER, LIMITED
 from mtg_utils.testkit import test_card
 
-#: Limited read by the kinds' rates alone.
-KINDS = LIMITED
+#: Limited read by the kinds' rates alone, and limited with the cards' own counts on.
+KINDS, COUNTED = LIMITED, BOARDS["limited"]
 
 
 def _figure(name: str, family: str, part: str, board=KINDS) -> float:
@@ -78,3 +79,50 @@ def test_a_step_of_the_player_who_has_the_bearer():
 )
 def test_a_use_that_ends_it_is_one(name, family, part, low, high):
     assert low < _figure(name, family, part) < high
+
+
+# ── its own count, on limited ────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    ("name", "family", "part", "low", "high"),
+    [
+        # 1.88 attacks a copy, 1 life each
+        ("White Mage's Staff", "life", "yours", 1.7, 1.9),
+        # 1.98 a copy
+        ("Diamond Pick-Axe", "mana", "made", 1.85, 2.1),
+        # 1.05 offers a copy, .67 of them taken, 2 damage each
+        ("Sunfire Torch", "life", "aimed", 1.3, 1.45),
+        # a lower bound: the set's hits are too few to tell how many the log leaves out
+        ("Sticky Fingers", "mana", "made", 1.2, 1.4),
+    ],
+)
+def test_the_count_takes_its_place(name, family, part, low, high):
+    assert low < _figure(name, family, part, COUNTED) < high
+
+
+def test_what_other_cards_set_off_is_not_raised_to_its_holders():
+    """1.84 noncreature spells a copy in the decks that hold the Rod: those are built
+    round it, so the average deck's stand (decision 259)."""
+    card = test_card("Black Mage's Rod")
+    (line,) = oc.handed_lines(card)
+    assert line.mark == oc.PRINTED_ONLY
+    assert _figure("Black Mage's Rod", "life", "theirs", COUNTED) < 1.84
+
+
+def test_a_paragraph_that_hands_out_two_triggers_has_no_count():
+    """One count of the paragraph cannot tell which of its triggers went off."""
+    assert oc.handed_lines(test_card("Astrologian's Planisphere")) == ()
+
+
+def test_the_count_is_read_on_limited_alone():
+    kinds = _figure("White Mage's Staff", "life", "yours", COMMANDER)
+    assert 0.6 < kinds < 1.6
+
+
+def test_a_count_no_line_answers_is_an_orphan(monkeypatch):
+    """What the file says a paragraph hands on, and no paragraph of the card does."""
+    card = test_card("White Mage's Staff")
+    entry = oc.table()["cards"][card["oracle_id"]]
+    monkeypatch.setattr(oc, "table", lambda: {"cards": {card["oracle_id"]: entry}})
+    assert oc.orphans() == ()
+    entry = {**entry, "handed": {"0|0123456789abcdef": {}}}
+    assert oc.orphans() == (("White Mage's Staff", "0|0123456789abcdef|handed"),)

@@ -65,10 +65,15 @@ from dataclasses import replace
 from importlib.resources import files
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
-from mtg_utils._analysis.links import gates, wants
+from mtg_utils._analysis.links import gates, how_often, wants
 from mtg_utils._analysis.links.deaths import energy_given
 from mtg_utils._analysis.links.life import LIFE_TOKENS
-from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree, tag_of
+from mtg_utils._card_ir.crosswalk.core import (
+    AbilityUnit,
+    ConceptTree,
+    tag_of,
+    trigger_def_unit,
+)
 from mtg_utils._card_ir.crosswalk.reads import (
     after_its_own_end,
     change_zone_dirs,
@@ -79,6 +84,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_controller_side,
     filter_named_zones,
     fixed_count,
+    iter_nested_granted_bodies,
+    iter_static_defs,
     iter_typed_nodes,
     list_field,
     memo_on,
@@ -87,13 +94,13 @@ from mtg_utils._card_ir.crosswalk.reads import (
     trigger_watched,
     watches_itself,
 )
+from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
 from mtg_utils._card_ir.paid_costs import HIDDEN, split_id
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils._card_ir.unit_text import unit_key
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.impact import Board
-    from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
 
 OWN, CEILING, PRINTED_ONLY, SILENT = "own", "ceiling", "printed only", "silent"
 #: The ``target`` tags that name no object: the card itself, or a player, who is
@@ -255,6 +262,32 @@ def _use_at(card: dict, tree: ConceptTree, index: int) -> Use | None:
     )
 
 
+def _handed_use(card: dict, link: object) -> Use | None:
+    """The count of the trigger ``link`` reads that its line hands to the creature the
+    card is on (``how_often.of_its_bearer``): the file keeps it beside the line's own
+    uses, under the paragraph that hands it out."""
+    at, entry = gates.unit_of(card, link), _entry(card)
+    if at is None or entry is None or not _is_of_its_bearer(link):
+        return None
+    line = entry.get("handed", {}).get(_named(card, *at))
+    if line is None or not _enough(line):
+        return None
+    return Use(
+        tuple(line["uses"]),
+        line["copies"],
+        line["mark"],
+        line.get("accepted"),
+        line.get("ceiling_times", 1),
+        line.get("listed", 1),
+        line.get("set_off", line["mark"]),
+    )
+
+
+def _is_of_its_bearer(link: object) -> bool:
+    """Whether ``link`` reads a trigger handed to a permanent its line does not make."""
+    return getattr(link, "delivery", "") in ("granted:triggered", "granted:trigger")
+
+
 def arrivals(card: dict) -> float | None:
     """The times an average copy of ``card`` came onto the battlefield, ``None`` where
     the file holds no arrivals of it."""
@@ -361,6 +394,41 @@ def lines(card: dict) -> tuple[Line, ...]:
     )
 
 
+def handed_lines(card: dict) -> tuple[Line, ...]:
+    """The card's lines that hand a trigger to the creature it is on, for the program
+    that writes the file: each with the mark of that trigger."""
+    held: dict[str, dict[str, str]] = {}
+    for tree in _trees(card):
+        for index, (unit, key) in enumerate(zip(tree.units, _keys(tree), strict=True)):
+            given = _to_its_bearer(unit) if key else None
+            if given is not None:
+                alone = replace(tree, units=(given,))
+                asks = _asks_what_else(alone, given, [], 0)
+                own = CEILING if asks else OWN
+                mark = PRINTED_ONLY if _others_set_it_off(given, []) else own
+                line = _line(card["name"], tree.name, key)
+                held.setdefault(line, {})[f"{tree.name}|{index}"] = mark
+    return tuple(
+        Line(line, tuple(of_it), max(of_it.values(), key=MARKS.index))
+        for line, of_it in held.items()
+    )
+
+
+def _to_its_bearer(unit: AbilityUnit) -> AbilityUnit | None:
+    """The one trigger a static hands to the creature its card is on, as a unit;
+    ``None`` for none, or for several, which one count cannot tell apart."""
+    if unit.origin != "static":
+        return None
+    given = [
+        trigger_def_unit(body, 0)
+        for sdef in iter_static_defs(unit.node)
+        if how_often.on_its_bearer(getattr(sdef, "affected", None))
+        for kind, body in iter_nested_granted_bodies(sdef)
+        if kind == "trigger" and isinstance(body, TypedMirrorNode)
+    ]
+    return given[0] if len(given) == 1 else None
+
+
 def orphans() -> tuple[tuple[str, str], ...]:
     """(card, line) of each entry no unit of the pinned release answers: phase cuts its
     card another way now, and its kind is read in its place."""
@@ -370,6 +438,10 @@ def orphans() -> tuple[tuple[str, str], ...]:
             card = {"oracle_id": oid, "name": entry["name"]}
             answered = {one.line for one in lines(card)}
             yield from ((entry["name"], n) for n in entry["lines"] if n not in answered)
+            if given := entry.get("handed"):
+                answered = {one.line for one in handed_lines(card)}
+                left = (_handed(n) for n in given if n not in answered)
+                yield from ((entry["name"], n) for n in left)
 
     return tuple(lost())
 
@@ -604,8 +676,11 @@ READ_BY = frozenset(
 
 
 def where_read[L](card: dict, link: L, board: Board) -> L:
-    """:func:`on` for a link of a family that reads the counts (:data:`READ_BY`)."""
-    return on(card, link, board) if type(link).__name__ in READ_BY else link
+    """:func:`on` for a link of a family that reads the counts (:data:`READ_BY`), and
+    for one of a trigger its line hands to the card's bearer, whose count every family
+    that reads such a trigger takes (``impact.given_fires``)."""
+    handed = _is_of_its_bearer(link) and getattr(link, "given_event", None) is not None
+    return on(card, link, board) if handed or type(link).__name__ in READ_BY else link
 
 
 def holds_its_offer(card: dict, link: object, board: Board) -> bool:
@@ -635,7 +710,15 @@ def held_lines(card: dict) -> frozenset[str]:
         if key and _is_logged(unit)
     }
     held = {n for n, one in entry["lines"].items() if one["mark"] == OWN}
-    return frozenset(mine & held)
+    given = {
+        _handed(n) for n, one in entry.get("handed", {}).items() if one["mark"] == OWN
+    }
+    return frozenset(mine & held | given)
+
+
+def _handed(line: str) -> str:
+    """The name of the count of what ``line`` hands on, beside that of its own uses."""
+    return f"{line}|handed"
 
 
 def held_where(
@@ -644,7 +727,7 @@ def held_where(
     """Of :func:`held_lines`, those of the units of ``tree`` that no one casting has
     alone (``choices.unit_castings``: ``None``)."""
     both = {_named(card, tree, n) for n, one in enumerate(castings) if one is None}
-    return held_lines(card) & both
+    return held_lines(card) & (both | {_handed(line) for line in both})
 
 
 def said(card: dict, link: object, board: Board) -> str:
@@ -685,12 +768,15 @@ def on[L](card: dict, link: L, board: Board) -> L:
         not board.own_counts
         # (what is still asked of it was read before its condition was lifted)
         or getattr(link, "own_use", None) is not None
-        or _another_objects(link)
         or (at := gates.unit_of(card, link)) is None
     ):
         return link
     tree, index = at
-    counted = use(card, f"{tree.name}|{index}")
+    line = _named(card, tree, index)
+    if _another_objects(link):
+        counted, line = _handed_use(card, link), _handed(line)
+    else:
+        counted = use(card, f"{tree.name}|{index}")
     if counted is None or counted.mark == SILENT:
         return link
     if counted.accepted is not None and _where_refused(link):
@@ -703,7 +789,7 @@ def on[L](card: dict, link: L, board: Board) -> L:
     if not counted.holds:
         asked = gates.asks_before_its_use(held, card)
         return replace(held, own_use=counted._replace(asked=asked))
-    if board.read_before and _named(card, tree, index) in board.read_before:
+    if board.read_before and line in board.read_before:
         held = replace(held, own_use=counted._replace(uses=()))
     return gates.held_by_its_count(held, card)
 
@@ -764,8 +850,9 @@ def _where_refused(link: object) -> bool:
 def _another_objects(link: object) -> bool:
     """Whether what ``link`` reads is an ability its line hands to another object ("a
     1/1 Devil with 'when this token dies, it deals 1 damage to any target'"; a Wicked
-    Role): the count is of the handing out, the ability's own uses are another event
-    nobody counted. A Food is no such: its number holds the share that is eaten."""
+    Role): the count is of the handing out, the ability's own uses are another event,
+    counted for the creature the card is on alone (:func:`_handed_use`). A Food is no
+    such: its number holds the share that is eaten."""
     given = str(getattr(link, "delivery", ""))
     eaten = given == "granted:token:activated"
     return given.startswith("granted:") and not (

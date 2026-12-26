@@ -591,7 +591,8 @@ def test_every_familys_link_can_carry_its_count():
 # ── The file ─────────────────────────────────────────────────────────────────
 
 #: sha256 of data/own_counts.json, written by ``impact/counts-file-3/by-deck/attach.py``
-FILE_SHA256 = "06f50bae7ce1da3c19c9c5eb83477ff8f573995e33838332ff7e8c6fc6192016"
+#: and, for what a card hands to its bearer, ``impact/granted-lines/attach.py``
+FILE_SHA256 = "3178de45db693b206285379c0a9e5b7a435c3f1d2700c1b587a09930d1c0ebd5"
 
 
 def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():
