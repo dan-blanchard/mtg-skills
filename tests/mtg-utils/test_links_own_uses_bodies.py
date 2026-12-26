@@ -404,8 +404,8 @@ def test_a_return_gives_its_cards_up_as_often_as_it_came():
     assert given == pytest.approx(0.437 * 2 * 0.95, abs=0.02)
 
 
+# invariant: Brawl, Commander and the kind's board keep their figures
 def test_the_kinds_board_reads_no_count_of_a_return():
-    """# invariant: Brawl, Commander and the kind's board keep their figures."""
     assert _put("Reassembling Skeleton", LIMITED)[0] < 0.7
     assert _put("Whip of Erebos", LIMITED)[0] < 0.4
 
