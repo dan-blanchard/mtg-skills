@@ -236,20 +236,20 @@ def test_a_lock_that_ends_in_the_library_is_worth_what_it_was() -> None:
 
 @pytest.mark.parametrize(
     ("board", "theirs", "draw"),
-    [(LIMITED, 0.472, -0.301), (BRAWL, 0.321, -0.211)],
-    ids=["limited", "brawl"],
+    [(LIMITED, 0.472, -0.301), (BRAWL, 0.321, -0.211), (COMMANDER, 0.384, -0.247)],
+    ids=["limited", "brawl", "commander"],
 )
 def test_a_price_for_each_place_is_not_read_on_the_shuffle_alone(
     board: impact.Board, theirs: float, draw: float
 ) -> None:
     """Ice Magic's four-mana mode is Misleading Motes to the word and the mana (G784
-    (2)): the eight-mana shuffle removes more over the time away and costs no draw."""
-    card = test_card("Ice Magic")
+    (2)): the eight-mana shuffle removes more over the time away and costs no draw. On
+    Commander cards of seven mana and more are cast oftener than those of four, but who
+    pays the eight could pay the four."""
+    card, motes = test_card("Ice Magic"), test_card("Misleading Motes")
     got = impact.impact(card, board, "theirs")[0]
     assert theirs - 0.005 <= got <= theirs + 0.005
-    assert (
-        got >= impact.impact(test_card("Misleading Motes"), board, "theirs")[0] - 0.01
-    )
+    assert got >= impact.impact(motes, board, "theirs")[0] - 0.01
     assert draw - 0.01 <= _their_draw("Ice Magic", board).value <= draw + 0.01
 
 
