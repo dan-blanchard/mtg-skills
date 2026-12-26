@@ -993,10 +993,12 @@ def _count_key(q: object) -> tuple[str, int]:
         return new, times
     if tag_of(qty) == "ObjectCount" and (kind := kind_held(qty.filter)):
         name, others = kind
+        # an outlaw is one kind of five types, written "A|B|..." (CR 700.12)
         subtypes = {
-            t.removeprefix("Subtype:")
+            one
             for t in name.split(" & ")
             if t.startswith("Subtype:")
+            for one in t.removeprefix("Subtype:").split("|")
         }
         counted_kind = (
             name in having.PERMANENTS or name in having.kinds_of_land()["lands"]

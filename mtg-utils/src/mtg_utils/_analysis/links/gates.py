@@ -963,8 +963,11 @@ def brings_its_own(kind: str, card: dict, link: object) -> bool:
     if named in holds.GIVEN:
         return fed.gives_its_own(card)
     subtypes = [t for t in named.split(having.AND) if t.startswith("Subtype:")]
+    # an outlaw is any of five types (CR 700.12)
     return moment(link) != AS_CAST and any(
-        gives_kind(card, one.removeprefix("Subtype:")) for one in subtypes
+        gives_kind(card, arm)
+        for one in subtypes
+        for arm in one.removeprefix("Subtype:").split("|")
     )
 
 

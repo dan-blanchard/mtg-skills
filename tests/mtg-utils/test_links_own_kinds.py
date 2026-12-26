@@ -12,7 +12,10 @@ from mtg_utils import testkit
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
-from mtg_utils._analysis.links import having
+from mtg_utils._analysis.links import having, how_many
+from mtg_utils._analysis.links.card_kinds import at_home
+from mtg_utils._analysis.links.draw_impact import cards_gained
+from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED
 
 BESIDE = Path(mtg_utils.__file__).parent / "data/kinds_beside.json"
@@ -167,3 +170,19 @@ def test_a_colourless_card_reads_the_counted_lands_of_its_type():
     assert not having.own_basics("basic:Swamp", [], 5, BRAWL)
     lash = bi.boosted(testkit.test_card("Nightmare Lash"), LIMITED)
     assert lash.yours == pytest.approx(4.331, rel=0.01)
+
+
+def test_a_count_of_outlaws_is_the_five_types_as_one_kind():
+    """Laughing Jasper Flint, an outlaw himself, exiles a card for each outlaw you
+    control: he and about .9 more beside him in his set's decks, never one card alone
+    (.405 cards at one)."""
+    flint = testkit.test_card("Laughing Jasper Flint")
+    (link,) = card_draw_links(flint)
+    assert link.amount_at == (
+        f"{having.YOURS}Subtype:Assassin|Mercenary|Pirate|Rogue|Warlock",
+        1,
+    )
+    here = at_home(flint, LIMITED)
+    named = how_many.one_use(link.amount_at, link, flint, here, 6)
+    assert 1.6 <= named <= 2.1
+    assert 0.6 <= cards_gained(flint, here) <= 0.8
