@@ -152,6 +152,24 @@ def test_a_replacement_of_what_the_card_does_comes_as_often_as_that_line():
     assert not _silent("Leader, Super-Genius")
 
 
+def test_a_card_drawn_in_place_of_a_draw_is_no_draw_of_the_cards_own():
+    """ "If you would draw one or more cards, you draw that many cards plus one instead"
+    waits for each turn's draw, not for the card's one as it enters."""
+    riddler = test_card("Quantum Riddler")
+    enters, instead = di.card_draw_links(riddler)
+    assert (enters.verb, instead.replaces) == ("Draw", "Draw")
+    assert di._makes_what_it_replaces(instead, riddler) == []
+    leader = test_card("Leader, Super-Genius")
+    (instead,) = [
+        link
+        for link in di.card_draw_links(leader)
+        if link.verb == "Draw" and link.delivery == "replacement"
+    ]
+    assert [one.verb for one in di._makes_what_it_replaces(instead, leader)] == [
+        "Connive"
+    ]
+
+
 # ── the second time a trigger resolves in a turn ─────────────────────────────────
 def test_a_second_time_this_turn_is_the_counted_share_of_its_uses():
     """The creatures of yours that enter a turn past its first (``turn_counts.json``):
@@ -309,6 +327,9 @@ def test_a_creature_discarded_for_a_boost_is_the_trick_an_instant_is():
         ("Fowl Strike", "boosts", "yours", 1.2, 2.0),
         # "when you cycle this card", on .33 of the copies: two counters
         ("Agonasaur Rex", "boosts", "yours", 0.9, 1.6),
+        # the same trigger, on .31 of the copies: an artifact to destroy in one of five,
+        # and no share of the copies cycled taken off a second time
+        ("Webstrike Elite", "removal", "theirs: artifact", 0.05, 0.075),
     ],
 )
 def test_an_ability_from_the_hand_comes_as_often_as_its_own_line(

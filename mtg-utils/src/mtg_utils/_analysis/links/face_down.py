@@ -343,7 +343,7 @@ def _face_down(card: dict, board: Board, keyword: str, cost: float) -> bp.Presen
         ]
 
     def rents(turn: int) -> list[tuple[str, str, float]]:
-        return bp.rents_on(printed, board, turn) if stands else []
+        return bp.rents_on(printed, board, turn)
 
     rows = [
         (source, part, points * weight)
