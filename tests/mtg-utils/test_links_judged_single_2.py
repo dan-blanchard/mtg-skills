@@ -74,6 +74,8 @@ def test_a_body_of_nine_mana_is_there_for_fewer_turns():
         "Twisted Riddlekeeper",
         # its cut ("costs {X} less, where X is the difference") is a line nobody reads
         "Shadow of Mortality",
+        # ten mana, or five of five colours: {2/W} is one white mana (CR 107.4e)
+        "Reaper King",
     ],
 )
 def test_a_card_whose_cost_is_cut_keeps_the_tables_last_row(name):
@@ -86,6 +88,11 @@ def test_a_room_is_not_a_card_of_its_two_costs_together():
     """The hexproof of the seven-mana door, .607 where the card was one of eleven mana."""
     room = "Restricted Office // Lecture Hall"
     assert near(value(room, "protection", "the second door: yours"), 0.784)
+
+
+# invariant: nine mana is both its halves, and the first costs four (CR 709.3a)
+def test_an_aftermath_card_is_not_a_card_of_its_two_costs_together():
+    assert near(value("Dusk // Dawn", "removal", "theirs"), 0.462)
 
 
 # ── how many cards ────────────────────────────────────────────────────────────────

@@ -9192,6 +9192,9 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 
 ### Left by "small kinds and single cards" (2026-12-25)
 
+- **Costs of more than seven mana not read as they are paid**: an aftermath card stands in the arrival table at both halves' cost
+  (Dusk // Dawn at nine mana, its first half costs four; LOW, as before); a prototype's cheaper cast is no way of its card yet
+  (Skitterbeam Battalion, {3}{R}{R} for a 2/2: LOW); offering (Patron of the Orochi) is no cost feature (LOW). None is in limited's pool.
 - **A creature of seven mana that nothing makes cheaper** was cast on .523 of the copies seen (about 65 cards, 26 sets), and the arrival
   table's last row says .619, for it holds the cards whose cost is cut: HIGH by a fifth. The block `past_seven` of `arrival.json` begins at
   eight; a row for seven would move every such body. Brawl's and Commander's tables end at seven too, with no counts of their own.

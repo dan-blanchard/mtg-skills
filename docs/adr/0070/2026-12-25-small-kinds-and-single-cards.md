@@ -8,8 +8,9 @@ board is named. Rulings: G137, G756 (what no file counts is a step of the ladder
 `arrival.json`'s block `past_seven`). The arrival table ends at "seven or more", and that row holds the cards whose cost is cut: .619
 of the creatures seen, as Treasure Cruise's .666. The 33 cards of eight mana that nothing makes cheaper were cast on .445 of the
 copies seen, the ten of nine on .377 (74,181 casts in 26 sets); each mana more is a turn later, and from ten on the last step again
-(stated). A warped card's own figures are its cast at the full price: Bygone Colossus's body is 6.6 points, not 13.0. A Room's doors
-are read each at its own cost, and a card with a static line nobody reads keeps the last row, for that line may cut its cost.
+(stated). A warped card's own figures are its cast at the full price: Bygone Colossus's body is 6.6 points, not 13.0. A card of
+two halves (a Room, an aftermath card) is no card of both costs together (CR 709.3a), one whose symbols may be paid with less (Reaper
+King) is cut, and one with a static line nobody reads may be: these keep the last row.
 
 **"That many cards" of a hit are the power that hit** (`how_many.of_its_own_hit`; CR 510.1a): the card's own printed power, or your
 average creature's where any of yours may hit. Fear of Failed Tests .565 cards, not .282; Starwinder 1.03, not .46. "Discards all
