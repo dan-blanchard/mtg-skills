@@ -3,9 +3,9 @@ title: A card's own counts in limited: its casts, the uses of its abilities, its
 files:
   - mtg-utils/src/mtg_utils/data/own_counts.json
 kind: measured
-script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/)
+script: listed.py, given.py, count.py, attach.py and write_down.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/, impact/mend-popular-gaps/)
 sha256:
-  - 06f50bae7ce1da3c19c9c5eb83477ff8f573995e33838332ff7e8c6fc6192016
+  - a416a276ff0ba110636ff6eac2b61dd060f80bf287a3b273464bdcf48b88983a
 ---
 
 ## WHAT IT DOES
@@ -76,6 +76,9 @@ asked (a discard, a sacrifice, life gained, a second draw) stand as the log list
 **The casts** are a copy's first cast from the hand, but for the cards with `cast_from`: a plotted or suspended card, or one
 its own ability exiles to be cast later, counts that cast from exile too (CR 702.170d, 702.62a); a Siege, whose cast the log
 hardly lists, its copies that left the hand and were not discarded. A curve that scaling carried past 1 is cut there.
+Of a card that is no creature and can be cast face down (disguise: two cards), `casts_down` is the part of its casts made so: the log
+lists it among the creatures cast that turn, and among the lands played or the other spells where it was not (`c1b_down.py`: .474 and .673 of
+the copies seen, .497 and .70 by the reviewer's own count of every such cast). Of a creature the log's list is the same either way.
 
 What an ability id of the log says is taken from the tables of the earlier counts (`impact/e28-cards-<SET>.json`), which leave out
 the second faces of two-faced cards, the keywords and what stands behind another ability; for those from Arena's own card table

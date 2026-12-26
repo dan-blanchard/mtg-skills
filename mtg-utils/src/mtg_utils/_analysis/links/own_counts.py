@@ -12,6 +12,8 @@ The file, with one made-up card (own turn 1 first in every list)::
         "copies": 1200, "sets": {"AAA": 1200},
         "casts": [0, 0.3, 0.2],                 one average copy's casts by own turn
         "cast_from": "the hand, or exile later", where the casts are not the hand's
+        "casts_down": [0, 0, 0.1],              those of them made face down, where the
+                                                card is no creature (the log tells)
         "stay": [[], [1, 0.8], [1]],            by arrival turn: the share still out at
                                                 that turn's end and at each later one's
         "came": [0, 700, 400],                  the copies each row of it stands on
@@ -127,6 +129,9 @@ class Own(NamedTuple):
     #: plotted or suspended card's from exile too, CR 702.170d and 702.62a; of a Siege
     #: the copies that left the hand, since the log hardly lists its cast).
     cast_from: str = FROM_HAND
+    #: Those of :attr:`casts` made face down, of a card that is no creature (the log
+    #: lists it among the creatures cast that turn; a creature's it cannot tell).
+    down: Curve = ()
 
     @property
     def by_turn(self) -> bool:
@@ -212,7 +217,8 @@ def of(card: dict) -> Own | None:
     if entry is None or not _enough(entry) or "casts" not in entry:
         return None
     casts, zone = tuple(entry["casts"]), entry.get("cast_from", FROM_HAND)
-    return Own(casts, entry["copies"], entry["sets"], zone)
+    down = tuple(entry.get("casts_down", ()))
+    return Own(casts, entry["copies"], entry["sets"], zone, down)
 
 
 def stay(card: dict) -> tuple[Curve, ...] | None:

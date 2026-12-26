@@ -1,6 +1,6 @@
-"""A creature card that can be cast FACE DOWN (morph, megamorph, disguise): its body is
-the better of its two castings (the owner's decision 156; ADR-0070's amendment "face
-down, and tapped"; QUICK PASS, row B5.1 of ``data/quick_pass.json``).
+"""A card that can be cast FACE DOWN (morph, megamorph, disguise): its body is the
+better of its two castings (the owner's decision 156; ADR-0070's amendment "face down,
+and tapped"; QUICK PASS, row B5.1 of ``data/quick_pass.json``).
 
 FACE UP: the printed body at the card's mana value (:func:`body_presence.presence`, as
 for any creature). FACE DOWN: a 2/2 for {3} (CR 702.37a, 708.2a), arriving and staying
@@ -14,9 +14,13 @@ turns it up is not charged. The castings are options of one choice
 never added; an ability "when it enters" is the first's alone and one "when it is
 turned face up" the second's alone.
 
+A card that is NO CREATURE (a land, an Equipment) has the second casting's body alone:
+the 2/2, on the turns until it is turned face up, and none after them.
+
 ON A BOARD THAT READS OWN COUNTS (``own_counts``) the card's casts are counted, face up
 or face down together: they are shared out between the two castings by turn
-(:func:`castings`), each is read on its share, and the card's body is both together. A
+(:func:`castings`; the log itself tells a card that is no creature, ``Own.down``), each
+is read on its share, and the card's body is both together. A
 line of the printed card holds from the turn the card has its text (:func:`lines_on`),
 and what is counted of "when it is turned face up" says when that is
 (:func:`_turned_by`).
@@ -44,6 +48,7 @@ from mtg_utils._analysis.links.impact import (
     _own_stay,
     arrival_class,
     printed_value,
+    stays_as,
 )
 from mtg_utils._analysis.links.protection import printed_ward
 from mtg_utils._card_ir.trees import trees_for
@@ -62,19 +67,24 @@ _DISGUISE = "disguise"
 
 def turning(card: dict) -> tuple[str, float] | None:
     """(its keyword, the mana value that turns it face up, X as 0) of a card whose
-    face-down casting is read, else ``None``: a creature with a mana turning cost whose
-    printed body has a presence and no counters as it enters (CR 708.8: turned face up,
-    they are never put on it)."""
+    face-down casting is read, else ``None``: one with a mana turning cost that is no
+    creature, or whose printed body has a presence and no counters as it enters (CR
+    708.8: turned face up, they are never put on it)."""
     card = whole(card)
     tree = _front_tree(card)
     found = choices.turning_cost(tree) if tree is not None else None
     if found is None:
         return None
     body = card_body(card)
-    if bp.unread(body) or body.from_counters or body.counters:
+    if _has_a_body(body) and (bp.unread(body) or body.from_counters or body.counters):
         return None
     keyword, cost = found
     return keyword, _cost_value(cost) if cost else SHOWN
+
+
+def _has_a_body(printed: CreatureBody) -> bool:
+    """Whether the card is a creature (or a Vehicle) once it is face up."""
+    return bp.unread(printed) != bp.NOT_A_CREATURE
 
 
 def _rule() -> Mapping[str, Any]:
@@ -125,14 +135,23 @@ def by_casting(
     card: dict, board: Board
 ) -> tuple[tuple[float, ...], tuple[float, ...]] | None:
     """The card's own casts by own turn, face up and face down: the count shared out by
-    turn between a creature of its mana value and one of the 2/2's, the cheaper weighed
-    by how readily its players cast it so (:func:`_readily`)."""
+    turn between a card of its mana value and a creature of the 2/2's, the cheaper
+    weighed by how readily its players cast it so (:func:`_readily`); as the log has
+    them where it tells the two apart (``Own.down``)."""
     counted = own_counts.of(card) if board.own_counts and board.arrival.rows else None
     if counted is None or turning(card) is None:
         return None
+    if counted.down:
+        up = (n - down for n, down in zip(counted.casts, counted.down, strict=True))
+        rest = (0.0,) * (len(board.reaches) - 1 - len(counted.casts))
+        return (0.0, *up, *rest), (0.0, *counted.down, *rest)
     on = replace(board, arrival=own_casts.kinds(board.arrival))
     values = printed_value(whole(card)), _down()[0]["cmc"]
-    kinds = [own_casts.of_its_kind(on, v, arrival_class("creature")) for v in values]
+    classes = arrival_class(stays_as(whole(card))), arrival_class("creature")
+    kinds = [
+        own_casts.of_its_kind(on, value, cls)
+        for value, cls in zip(values, classes, strict=True)
+    ]
     cheap = int(values[1] < values[0])
     willing = _readily(counted, kinds[cheap], values[cheap], values[1 - cheap])
     kinds[cheap] = tuple(willing * n for n in kinds[cheap])
@@ -305,7 +324,9 @@ def _turnings(share: Turned, down: Board) -> tuple[float, ...]:
 
 def _face_down(card: dict, board: Board, keyword: str, cost: float) -> bp.Presence:
     printed = card_body(card)
-    if keyword == _MEGAMORPH:  # CR 702.37b: a +1/+1 counter as it is turned face up
+    stands = _has_a_body(printed)
+    if stands and keyword == _MEGAMORPH:
+        # CR 702.37b: a +1/+1 counter as it is turned face up
         printed = replace(
             printed,
             power=(printed.power or 0) + 1,
@@ -322,7 +343,7 @@ def _face_down(card: dict, board: Board, keyword: str, cost: float) -> bp.Presen
         ]
 
     def rents(turn: int) -> list[tuple[str, str, float]]:
-        return bp.rents_on(printed, board, turn)
+        return bp.rents_on(printed, board, turn) if stands else []
 
     rows = [
         (source, part, points * weight)
@@ -347,7 +368,7 @@ def _face_down(card: dict, board: Board, keyword: str, cost: float) -> bp.Presen
     return bp.Presence(
         value=sum(parts.values()),
         status=str(row["status"]),
-        kind=bp.kind_of(printed),
+        kind=bp.kind_of(printed if stands else body),
         parts=parts,
         marks=tuple(marks),
         sources=sources,
@@ -356,7 +377,10 @@ def _face_down(card: dict, board: Board, keyword: str, cost: float) -> bp.Presen
 
 
 def _together(up: bp.Presence, down: bp.Presence) -> bp.Presence:
-    """Two castings that share out the card's counted casts, as one body."""
+    """Two castings that share out the card's counted casts, as one body: the second's
+    alone where the card is no creature."""
+    if up.unread:
+        return replace(down, casting="")
 
     def added(*held: Mapping[str, float] | None) -> dict[str, float]:
         out: dict[str, float] = {}

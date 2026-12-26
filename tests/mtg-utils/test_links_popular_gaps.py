@@ -1,20 +1,24 @@
 """Lines of often played cards nobody answered for (ADR-0070's amendment "the most
 played lines nobody answered for"): real cards through each number's public entry, the
 coverage row and the learned lines. Hand figures: the share of seen copies cast (the
-card's own row of ``data/arrival.json``) times what the test says."""
+card's own row of ``data/arrival.json``) times what the test says. A test that asks
+:func:`_printed` reads the board a sheet prints, with the cards' own counts."""
 
 from __future__ import annotations
 
 import pytest
 
+from mtg_utils._analysis import value_readout as vr
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import draw_impact as di
+from mtg_utils._analysis.links import face_down as fd
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import noncreature_impact as nc
 from mtg_utils._analysis.links import paid, takes_impact
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._analysis.links.impact import BOARDS as COUNTED_BOARDS
 from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
 from mtg_utils._analysis.links.learned import learned_lines
 from mtg_utils._analysis.links.mill import card_mill_links
@@ -30,12 +34,20 @@ from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
 LIMITED = BOARDS["limited"]
+COUNTED = COUNTED_BOARDS["limited"]
 
 
 def _silent(name: str) -> set[str]:
     """The effects of the card's lines nobody answers for."""
     lines = ac.classify(fm.card_row(test_card(name), LIMITED))
     return {effect for line in lines for effect in line.silent}
+
+
+def _printed(name: str, family: str, part: str) -> float:
+    """The figure a card's sheet prints: limited's board with the cards' own counts."""
+    sheet = vr.card_readout(test_card(name), COUNTED)
+    (read,) = [one for one in sheet.families if one.family == family]
+    return sum(fig.value for fig in read.figures if fig.part == part)
 
 
 def _learned(name: str) -> dict[str, float]:
@@ -240,10 +252,34 @@ def test_a_creature_taken_with_its_power_lowered_is_worth_less_as_yours():
 
 
 # ── a card that is no creature, cast face down ───────────────────────────────────
-def test_a_noncreature_card_cast_face_down_is_another_cast():
-    assert "another cast" in _learned("Concealed Weapon")
-    # a creature card's is its body's second casting (CR 702.37a)
-    assert "another cast" not in _learned("Dog Walker")
+def test_a_card_that_is_no_creature_is_a_body_until_it_is_turned_up():
+    """MKM's log: Branch of Vitu-Ghazi is cast face down on .47 of its copies, Concealed
+    Weapon on .69, and turned up on .12 and .27. A 2/2 for three mana that stays one is
+    10.7 points a cast here: 5.0 and 7.4, less the turns after it is turned up."""
+    branch = _printed("Branch of Vitu-Ghazi", "creature body", "yours")
+    weapon = _printed("Concealed Weapon", "creature body", "yours")
+    assert 3.5 < branch < 5.0
+    assert 5.0 < weapon < 7.4
+    # an Equipment only where it was cast face up (.16) or turned up: half its casts,
+    # the most of them late; 4.3 points if it were one from each of its casts
+    assert 1.3 < _printed("Concealed Weapon", "boosts", "yours") < 2.4
+    # the body answers for the keyword, and no other kind of line stands for it
+    for name in ("Branch of Vitu-Ghazi", "Concealed Weapon"):
+        lines = ac.classify(fm.card_row(test_card(name), COUNTED))
+        (disguise,) = [line for line in lines if line.keyword == "Disguise"]
+        assert (disguise.cls, disguise.families) == ("A", "presence")
+        assert "another cast" not in _learned(name)
+
+
+def test_the_casts_the_log_lists_face_down_are_read_as_listed():
+    """Not shared out by a rule: .155 of the Weapon's copies are cast face up."""
+    up, down = fd.by_casting(test_card("Concealed Weapon"), COUNTED)
+    assert 0.14 < sum(up) < 0.17
+    assert 0.66 < sum(down) < 0.71
+    # turned up by nobody's count, a land is a body until its cost fits the mana
+    cavern = fd.presence(test_card("Zoetic Cavern"), COUNTED)
+    assert 0.8 < cavern.value < 2.5
+    assert cavern.casting == "face down"
 
 
 # ── a lock on a bestowed creature card ───────────────────────────────────────────

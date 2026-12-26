@@ -1574,20 +1574,10 @@ def _type_rule(u: dict) -> bool:
 #: printed cast (blitz, CR 702.152a; dash, CR 702.109a): the printed cast carries every
 #: number; that the other cast is there is learned.
 _OTHER_CASTS: frozenset[str] = frozenset({"blitz", "dash"})
-#: and those that cast it face down (CR 702.37a, 702.168a): a creature card's is its
-#: body's second casting (``face_down``); a card that is no creature is a 2/2 until it
-#: is turned up and none after, which no body number reads: learned as well.
-_FACE_DOWN_CASTS: frozenset[str] = frozenset({"morph", "megamorph", "disguise"})
 
 
-def _other_cast_keyword(
-    face: str, kw: str, rules: Rules, units: Iterable[dict]
-) -> Ability | None:
-    if not rules.owner_list:
-        return None
-    types = {t for u in units if u["face"] == face for t in u.get("types") or ()}
-    down = norm(kw) in _FACE_DOWN_CASTS and types and "Creature" not in types
-    if not down and norm(kw) not in _OTHER_CASTS:
+def _other_cast_keyword(face: str, kw: str, rules: Rules) -> Ability | None:
+    if not rules.owner_list or norm(kw) not in _OTHER_CASTS:
         return None
     return _learned_line(face, -1, "another cast", keyword=kw)
 
@@ -2512,7 +2502,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             _body_keyword(card, body, face, kw)
             or _ambush_keyword(card, face, kw, rules)
             or _second_cast_keyword(card, face, kw, rules)
-            or _other_cast_keyword(face, kw, rules, face_units)
+            or _other_cast_keyword(face, kw, rules)
         )
         if priced is not None:
             out.append(priced)
