@@ -141,6 +141,16 @@ def test_any_target_can_name_a_player():
     assert (axe.whose, axe.amount, axe.any_target) == ("chosen", 5, True)
 
 
+# invariant: the base parked the second sentence; the rule that types it must add no
+# second amount to a player (it did, before `life` asked what the target is)
+def test_what_is_done_instead_to_a_permanent_never_reaches_a_player():
+    """Light Up the Night: X to any target, "X plus 1 damage instead if that target is a
+    creature or planeswalker". A player is always dealt X, no more and no less often."""
+    link = _one("Light Up the Night", "damage")
+    assert (link.whose, link.amount_kind, link.x_plus) == ("chosen", "x", 0)
+    assert link.branch == ()
+
+
 def test_damage_to_each_player():
     """Heartless Hidetsugu's damage to each player, counted off each life
     total; Pestilence's to each creature and each player."""

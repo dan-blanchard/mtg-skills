@@ -396,7 +396,8 @@ VISITED = "Attractions you've visited this turn"
             "Draw a card unless a creature died face down this turn.",
             False,
         ),
-        ("Murder", "Destroy", "Draw a card unless you pay {2}.", False),
+        ("Murder", "Destroy", "Draw a card unless you pay {2}.", True),
+        ("Murder", "Destroy", "Draw a card unless you discard a card.", False),
     ],
 )
 def test_other_words_beside_a_deed_are_not_read(card, starts, words, read):

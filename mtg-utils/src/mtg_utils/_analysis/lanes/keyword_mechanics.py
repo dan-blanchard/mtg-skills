@@ -1702,8 +1702,7 @@ def _opponent_discard(tree: ConceptTree) -> list[Signal]:
     genuinely diverse gaps close via eight ledgered bridges
     (bridge_ledger.py, each row's own module comment for the corpus
     census): a shared "Unsupported unless clause" residue bucket
-    (``opp_discard_unless_clause``, reusing lifeloss_makers' own
-    ``_unless_clause_failure_descs`` — Tainted Specter, Remorseless
+    (``opp_discard_unless_clause`` — Tainted Specter, Remorseless
     Punishment; Wand of Ith carries the same residue class but is served
     independently via its own typed ``DiscardCard``); a Stickers {TK}
     parse failure (``opp_discard_tk_sticker_parse_failure`` — Yawgmoth

@@ -1528,9 +1528,8 @@ SERVED_SIGNAL_KEYS: frozenset[str] = frozenset(
 # non-ramp-gate exemption (Phyrexian Scuta's cost-only carrier), a
 # Ward-keyword exclusion (CR 702.21a — the TARGETING player pays,
 # not the controller), a token-attach-opponent bleed guard (Scriv,
-# the SequentialSibling raw-bleed family), and four ledgered
-# bridges (bridge_ledger.BRIDGES: withercrown_unless_lose_life,
-# keyword_dropped_paylife
+# the SequentialSibling raw-bleed family), and three ledgered
+# bridges (bridge_ledger.BRIDGES: keyword_dropped_paylife
 # [Warp/Blitz/Morph], night_shift_optional_paylife_dieroll,
 # zuko_modal_unconditional_paylife).
 # opponent_discard PROMOTED (ADR-0039 W7, 2026-07-12) — landfall

@@ -191,39 +191,6 @@ def _selfref_def_says(tree: ConceptTree, rx: re.Pattern[str]) -> bool:
     )
 
 
-# ── Withercrown → lifeloss_makers ────────────────────────────────────────────
-# "Enchanted creature has base power 0 and has 'At the beginning of your
-# upkeep, you lose 1 life unless you sacrifice this creature.'" — phase's
-# trigger parser recognizes the GRANTED trigger shape but fails the "unless"
-# clause it wraps, parking the WHOLE granted-trigger body as
-# ``Unimplemented(name='Unsupported unless clause')`` nested under the
-# GrantTrigger modification's own ``trigger.execute.effect`` — OUTSIDE
-# ``apply_unimplemented_recovery``'s ``unit.effects``-only scan (CR
-# 119.3/119.4). Corpus-verified narrow: 8 of 65 "Unsupported unless clause"
-# residues corpus-wide mention life loss at all, and of those the OTHER 3
-# distinct cards (Archfiend of Spite, Court of Ambition, Remorseless
-# Punishment) are third-person OPPONENT-directed punishers ("target opponent
-# loses N life unless ...") — a DIFFERENT scope shape this bridge's
-# self-scoped anchor ("^you lose") deliberately excludes (legacy parity; see
-# the module docstring's "beyond-legacy breadth" note — NOT fired here, left
-# for the grammar sprint).
-_WITHERCROWN_RX = re.compile(r"^you lose \d+ life unless\b", re.IGNORECASE)
-
-
-def _unless_clause_failure_descs(tree: ConceptTree) -> Iterator[str]:
-    return tree.residues("Unsupported unless clause")
-
-
-def _withercrown_gap(tree: ConceptTree) -> bool:
-    # Keyed on the residue carrying THIS clause (GLOSSARY.md "Gap predicate"), so a
-    # phase fix to it reads RETIRE-READY even if another unless-clause stays parked.
-    return _says(_WITHERCROWN_RX, _unless_clause_failure_descs(tree))
-
-
-def _withercrown_match(tree: ConceptTree) -> bool:
-    return _says(_WITHERCROWN_RX, _unless_clause_failure_descs(tree))
-
-
 # ── Night Shift of the Living Dead → lifeloss_makers ─────────────────────────
 # "After you roll a die, you may pay 1 life. If you do, increase or decrease
 # the result by 1." — phase's clause grammar recognizes the die-roll trigger
@@ -2524,31 +2491,6 @@ BRIDGES: dict[str, Bridge] = {
             pins=("Stick Together",),
             gap=_knw_gap,
             match=_knw_match,
-        ),
-        Bridge(
-            bridge_id="withercrown_unless_lose_life",
-            key="lifeloss_makers",
-            kind="upstream_parse_failure",
-            todo=(
-                "upstream phase-rs report candidate (Dan posts): the "
-                "trigger parser's 'unless' clause handling fails a "
-                "GRANTED 'you lose N life unless you sacrifice ~' body, "
-                "parking it as an Unimplemented('Unsupported unless "
-                "clause') residue — retires on a phase bump that "
-                "structures the unless-clause payoff (a PayLife-shaped "
-                "unless-cost, CR 119.4)"
-            ),
-            census=(
-                "1 hit / 31,622 commander-legal (65 'Unsupported unless "
-                "clause' residues scanned, 8 life-related across 4 "
-                "distinct cards — the other 3 are third-person opponent-"
-                "directed punishers this bridge's self-scoped anchor "
-                "deliberately excludes; see the module comment above), "
-                "phase v0.20.0, 2026-07-11"
-            ),
-            pins=("Withercrown",),
-            gap=_withercrown_gap,
-            match=_withercrown_match,
         ),
         Bridge(
             bridge_id="night_shift_optional_paylife_dieroll",
@@ -4941,7 +4883,7 @@ def _hellbent_double_hollow(tree: ConceptTree) -> bool:
 # Sylvia Brightspear's "Dragons your team controls have double strike" (a
 # static_structure residue), Aradesh's "the creature that attacked gains double
 # strike", Jin Sakai's modal "It gains double strike" (dropped behind a parked
-# intervening-if), Urdnan's "it gains double strike … instead".
+# intervening-if).
 _PARKED_DOUBLE_STRIKE_RX = re.compile(
     r"\b(?:your team controls have|the creature that attacked gains) "
     r"double strike\b",
@@ -4951,9 +4893,6 @@ _LONE_ATTACKER_DOUBLE_STRIKE_RX = re.compile(
     r"\bif no other creatures are attacking that player\b[^•]*•[^•]*\bit gains "
     r"double strike\b",
     re.IGNORECASE,
-)
-_PARKED_TARGET_DOUBLE_STRIKE_RX = re.compile(
-    r"\bit gains double strike\b[^.]*\binstead\b", re.IGNORECASE
 )
 _THAT_CREATURE_DOUBLE_STRIKE_RX = re.compile(
     r"\bthat creature gains double strike\b", re.IGNORECASE
@@ -4989,10 +4928,6 @@ def _no_double_strike_grant(tree: ConceptTree) -> bool:
         tag_of(n) == "AddKeyword" and mod_keyword_name(n) == "DoubleStrike"
         for n in tree.iter_typed()
     )
-
-
-def _target_double_strike_parked(tree: ConceptTree) -> bool:
-    return _parked_says(tree, _PARKED_TARGET_DOUBLE_STRIKE_RX)
 
 
 # Violent Urge's delirium clause "that creature gains double strike" is its own
@@ -5173,21 +5108,6 @@ BRIDGES.update(
                 pins=("Jin Sakai, Ghost of Tsushima",),
                 gap=_no_double_strike_grant,
                 match=_oracle_match(_LONE_ATTACKER_DOUBLE_STRIKE_RX),
-            ),
-            Bridge(
-                bridge_id="target_double_strike_parked",
-                key="keyword_grant_target",
-                subject="double strike",
-                kind="upstream_parse_failure",
-                todo=_upstream(
-                    "Urdnan, Dromoka Warrior's 'it gains double strike … instead' "
-                    "behind a counter condition parks. Retires on the bump that "
-                    "types the upgrade"
-                ),
-                census=_item_o_census("Urdnan, Dromoka Warrior"),
-                pins=("Urdnan, Dromoka Warrior",),
-                gap=_target_double_strike_parked,
-                match=_target_double_strike_parked,
             ),
             Bridge(
                 bridge_id="orphan_double_strike_grant",

@@ -97,12 +97,13 @@ def test_a_parked_discards_count_is_the_nodes():
     assert recovery.parked_discard(unit, node.node) == 1
 
 
+# invariant: the recovery's read as it was, shown on a card phase still parks
 def test_a_parked_discards_unless_is_the_nodes():
-    # "Then discard a card unless this spell was cast using teamwork": a
-    # condition (the coordinator's G110 as revised)
-    ((unit, node),) = _recovered("Timeline Inquiry", "discard")
+    # "Then discard a card unless you waterbend {2}": the controller's own option,
+    # declined (the coordinator's G110 as revised)
+    ((unit, node),) = _recovered("Waterbending Lesson", "discard")
     assert node.unless_discard is not None
-    assert recovery.escaped_discard(unit, node.node) == (1, "condition")
+    assert recovery.escaped_discard(unit, node.node) == (1, "declined")
 
 
 def test_the_build_never_takes_the_empty_table_return():

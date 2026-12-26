@@ -145,6 +145,17 @@ _NUMBER_WORDS = {word: n for n, word in enumerate(words_of(_NUMBERS), start=1)}
 
 #: "two", "2" (phase ``parse_number``).
 NUMBER = one_of({**_NUMBER_WORDS, **_DIGITS})
+
+
+def symbols[T](table: dict[str, T]) -> comb.Parser[T]:
+    """One mana symbol of ``table`` ("{U}", "{2}": CR 107.4), as its value."""
+    return one_of({f"{{{sign}}}": value for sign, value in table.items()})
+
+
+#: "{2}": generic mana (CR 107.4b).
+GENERIC_MANA = symbols(_DIGITS)
+#: "It has base power 0", "you may have ~ deal ...", "that player has ~ deal ...".
+HAS = comb.alt(lit("has"), lit("have"))
 ARTICLE = comb.value(1, comb.alt(lit("an"), lit("a")))
 #: "a", "an" or a number (phase ``parse_count``).
 COUNT = comb.alt(ARTICLE, NUMBER)
@@ -198,6 +209,7 @@ PLAIN_KEYWORDS = {
         "first strike",
         "double strike",
         "deathtouch",
+        "flash",
         "haste",
         "hexproof",
         "indestructible",

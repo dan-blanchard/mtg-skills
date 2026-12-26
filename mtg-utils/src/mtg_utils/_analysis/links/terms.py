@@ -58,7 +58,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant
 from mtg_utils._card_ir.paid_costs import MODES, picks_of, split_id
-from mtg_utils._card_ir.recovery import UNLESS_BY_ITS_CONTROLLER
 
 # ── the vocabulary ─────────────────────────────────────────────────────────────
 
@@ -3351,18 +3350,20 @@ class _Builder:
     def _payer(self, ctx: _Ctx, effect: object, tax: object) -> Who:
         """Who pays an "unless" on ``effect``'s clause or ability: the payer
         slot, read by the shared player read (Rhystic Study's "that player"
-        is the opponent who cast). It departs from that read in two cases.
-        First (:meth:`_departs`), where it names you but
-        ``reads.effect_decided_by_another`` says another player pays ("unless
-        that player sacrifices a creature" for each opponent — Acererak the
-        Archlich; "unless they pay {1}" of a source an opponent controls —
-        Elesh Norn; "unless its controller pays 2 life" — Giant Albatross;
-        Craig Boone, Novac Guard: four cards, the census's flag L46), the
-        payer is another player: ``instruction_player`` reads the controller
-        of an object the trigger watches as that object's side, which the
-        payer of an "unless" is not.
+        is the opponent who cast). It departs from that read in three cases.
+        The controller of the object the instruction itself targets is that
+        object's, not the event's: "Whenever Combustion Man attacks, destroy
+        target permanent unless its controller has Combustion Man deal damage
+        to them" (:meth:`_object_controller`). Next (:meth:`_departs`), where
+        it names you but ``reads.effect_decided_by_another`` says another
+        player pays ("unless that player sacrifices a creature" for each
+        opponent — Acererak the Archlich; "unless they pay {1}" of a source an
+        opponent controls — Elesh Norn; "unless its controller pays 2 life" —
+        Giant Albatross: the census's flag L46), the payer is another player:
+        ``instruction_player`` reads the controller of an object the trigger
+        watches as that object's side, which the payer of an "unless" is not.
 
-        Second, a payer phase writes ``AllPlayers`` (:data:`ANY_PAYERS`) is
+        Last, a payer phase writes ``AllPlayers`` (:data:`ANY_PAYERS`) is
         any player who chooses to pay, not each player in turn: "Unless any
         player pays {2}, search your library for a card" (Rhystic Tutor),
         "destroy that land unless any player pays 1 life" (Cleansing). One
@@ -3372,6 +3373,12 @@ class _Builder:
         payer = getattr(tax, "payer", None)
         if tag_of(payer) in ANY_PAYERS:
             return "any_player"
+        if (
+            tag_of(payer) == "ParentTargetController"
+            and tag_of(getattr(effect, "target", None)) in r.OBJECT_FILTER_TAGS
+            and (named := self._object_controller(ctx)) is not None
+        ):
+            return named
         who = self._who(ctx, effect, payer)
         return self._departs(ctx, effect, who, tax=tax)
 
@@ -3390,8 +3397,7 @@ class _Builder:
           side ("for each opponent, you create a 2/2 … unless that player
           sacrifices a creature" — Acererak the Archlich; "that source's
           controller loses 2 life unless they pay {1}" — Elesh Norn;
-          "unless its controller pays 2 life" — Giant Albatross; Craig
-          Boone, Novac Guard);
+          "unless its controller pays 2 life" — Giant Albatross);
         * a sacrifice of a permanent the filter says another player controls
           where ``reads.sacrifice_actor`` keeps a spell's or an
           activated ability's "that permanent's controller may sacrifice a
@@ -3635,19 +3641,6 @@ class _Builder:
                 # after a parked "Otherwise" that is a coin flip's other
                 # outcome (``reads.parked_flip_otherwise``) the mark is the
                 # lost flip, weighed at its half: no condition
-                continue
-            if mark == UNLESS_BY_ITS_CONTROLLER:
-                # "destroy target permanent unless its controller has ~ deal
-                # damage to them equal to his power" (Combustion Man): the
-                # payer of the "unless" is the controller of the permanent
-                # it acts on (CR 118.12a), a decider who may be the
-                # controller, as a typed "unless its controller pays" is
-                # (:meth:`_aligned`)
-                decides.append(
-                    _dec(
-                        "target_controller", "unless", "declined", "unless_instruction"
-                    )
-                )
                 continue
             # the recovery stage's "a condition" after a parked "Otherwise" is
             # that "if" turned over: the arm's own flipped condition, which
@@ -4628,11 +4621,7 @@ class _Builder:
           controller is not the payer's ("Counter target spell unless its
           controller pays {X}. Scry 2." — Condescend; "Exile this card and
           target creature unless that creature's controller pays {2}" —
-          Carrionette's own exile). A clause phase parks under such an
-          "unless" acts on that permanent by the recovery stage's own
-          reading (``recovery.UNLESS_BY_ITS_CONTROLLER``: "destroy target
-          permanent unless its controller has ~ deal damage to them equal to
-          his power" — Combustion Man).
+          Carrionette's own exile).
         * A "may" carried from an earlier clause of the sentence: the player
           the instruction acts for, by the shared read (:meth:`_acts_for`),
           is the decider ("Each player may discard their hand and draw five
@@ -4646,9 +4635,7 @@ class _Builder:
           picks). A sacrifice is always its decider's own (CR 701.21a: "A
           player can't sacrifice ... a permanent they don't control")."""
         if d.how == "unless":
-            return _acts_on_another(node) or UNLESS_BY_ITS_CONTROLLER in (
-                self.unread.get(id(node), ())
-            )
+            return _acts_on_another(node)
         if d.carried:
             return self._acts_for(ctx, node) == d.who
         return tag_of(node) == "Sacrifice" or not _picks_a_permanent(node)

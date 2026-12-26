@@ -9,6 +9,7 @@ from mtg_utils._card_ir.oracle.context import PARENT, ParseContext
 from mtg_utils._card_ir.oracle.oracle_effect.body import Arm, Body, on
 from mtg_utils._card_ir.oracle.oracle_nom import (
     DURATION,
+    HAS,
     KEYWORDS,
     X,
     fixed,
@@ -144,7 +145,6 @@ def gets_or_gains(ctx: ParseContext) -> comb.Parser[Body]:
 
 # ── A base size ──────────────────────────────────────────────────────────────
 
-_HAS = comb.alt(lit("has"), lit("have"))
 _BASE = comb.alt(
     comb.value((X, X), lit("X/X")),
     comb.seq(comb.Parser(_digits), comb.tag("/"), comb.Parser(_digits)).map(
@@ -160,7 +160,7 @@ def _set_to(kind: str, side: int | dict) -> dict:
 
 def has_base_size(ctx: ParseContext) -> comb.Parser[Body]:
     """ "<object> has base power and toughness X/X until end of turn"."""
-    what = say(_HAS, "base power and toughness", _BASE).map(
+    what = say(HAS, "base power and toughness", _BASE).map(
         lambda read: (
             lambda thing, lasts: replace(
                 _lasting(

@@ -7,14 +7,6 @@ never on a card's name). The words are read once, here, by
 ``clause_grammar.parked_*``; every read after it sees a typed node. Each row names
 the canary that fails once phase types the sentence itself.
 
-* **An "instead" phase parks.** "~ deals 1 damage to target creature or planeswalker.
-  It deals 5 damage instead if that target is white and/or blue" (Lithomantic Barrage)
-  is the first instruction, then an ``Unimplemented`` ``instead_condition``. An effect
-  that uses "instead" is a replacement effect (CR 614.1a): one of the two happens.
-  Written as phase writes every other (Burning Hands: ``ConditionInstead`` over the
-  instruction that replaces it), for the two guards on the damage's target
-  ``clause_grammar.parked_instead`` reads: its colors, a +1/+1 counter on it (Bring
-  Low). ``test_parked_instead_canary``.
 * **"That creature", chosen before.** "Choose up to one target creature an
   opponent controls. Each creature you control with a +1/+1 counter on it deals damage
   equal to its power to that creature" (Nissa's Judgment) names a trigger's object where
@@ -72,12 +64,10 @@ import re
 from collections.abc import Iterator
 
 from mtg_utils._card_ir.clause_grammar import (
-    ParkedInstead,
     counters_on_the_chosen,
     guarded_instruction,
     lock_beside_a_grant,
     mill_then,
-    parked_instead,
     parked_pair,
     printed_boost,
     reflexive_return,
@@ -85,9 +75,6 @@ from mtg_utils._card_ir.clause_grammar import (
     your_turn_size,
 )
 
-_INSTEAD_LABELS = frozenset(
-    {"instead_condition", "target_has_unknown_keyword_condition"}
-)
 _PAIR_LABEL = "unparsed_verb_arguments"
 _ENCHANTED = {"type": "EnchantedBy"}
 _TO_THE_TRIGGERING = {"type": "Shared", "data": {"type": "TriggeringSource"}}
@@ -160,43 +147,6 @@ def _typed(types: list, properties: list, controller: str | None = None) -> dict
 
 
 # ── The rows ─────────────────────────────────────────────────────────────────
-
-
-def _guard(read: ParkedInstead) -> dict:
-    """The condition phase types for what ``read`` asks of the target."""
-    if read.colors:
-        colors = [
-            _typed([], [{"type": "HasColor", "color": color}]) for color in read.colors
-        ]
-        match = colors[0] if len(colors) == 1 else {"type": "Or", "filters": colors}
-    else:
-        held = {"type": "OfType", "data": "P1P1"}
-        counted = {"type": "Counters", "counters": held, "comparator": "GE"}
-        match = _typed(["Creature"], [{**counted, "count": _fixed(1)}])
-    return {"type": "TargetMatchesFilter", "filter": match, "use_lki": False}
-
-
-def _type_insteads(head: dict) -> bool:
-    done = False
-    for body in _links(head):
-        sub = body.get("sub_ability") or {}
-        words = _parked(sub, _INSTEAD_LABELS)
-        if words is None or sub.get("sub_ability") or sub.get("condition"):
-            continue
-        read = parked_instead(words)
-        if read is None or not isinstance(body.get("effect"), dict):
-            continue
-        body["sub_ability"] = _body(
-            {
-                "type": "DealDamage",
-                "amount": _fixed(read.damage),
-                "target": {"type": "ParentTarget"},
-            },
-            kind=sub.get("kind") or "Spell",
-            condition={"type": "ConditionInstead", "inner": _guard(read)},
-        )
-        done = True
-    return done
 
 
 def _locks(like: dict, affected: dict, condition: dict | None = None) -> list[dict]:
@@ -513,8 +463,7 @@ def _type_chosen_pair(rec: dict) -> bool:
 
 #: What a record holds for a row to look at it: a parked label or a sentence's word.
 _WORTH_READING_RX = re.compile(
-    r"instead_condition|target_has_unknown_keyword_condition"
-    r"|granter_reference_unreached|connives this way|unparsed_verb_arguments"
+    r"granter_reference_unreached|connives this way|unparsed_verb_arguments"
     r"|Equipped creature gets ~/~|During your turn, ~ is an? "
     r'|Otherwise, |"EachSourceDealsDamage"'
     r"|[Mm]ill \w+ cards?, then"
@@ -535,7 +484,6 @@ def correct_parked_sentences(rec: dict) -> dict:
     ]
     for head, said, trig in list(_heads(out)):
         done += [
-            _type_insteads(head),
             _type_chosen_recipient(head),
             _type_reflexive_return(head),
             _type_pairs(head, trig),

@@ -99,6 +99,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_scope_failed,
     effect_takes_any_number,
     effect_wrapper_field,
+    escaped_by_a_paid_cost,
     exclusive_arms,
     filter_controller,
     filter_controller_side,
@@ -1431,8 +1432,16 @@ def _takes(
         if tag in ("Discard", "DiscardCard"):
             if _whose(tree, unit, root, node, getattr(node, "target", None)) != whose:
                 continue
+            asked = effect_owner_condition(root, node)
             if _discards_hand(node):
                 out.hand = "graveyard"
+            elif escaped_by_a_paid_cost(node, asked):
+                arm = _escaped_arm(step.branch, steps[at].branch)
+                n, _kind, _counts = count_amount(getattr(node, "count", None))
+                # one the record holds no arm for, or no number, is not read
+                if arm is not None and n is not None:
+                    out.escaped = (*out.escaped, (arm, n, _when(i, at)))
+                continue
             else:
                 n, _kind, _counts = count_amount(getattr(node, "count", None))
                 out.discards = _add(out.discards, n)
@@ -1445,7 +1454,7 @@ def _takes(
                 )
                 if getattr(node, "unless_filter", None) not in (None, MISSING):
                     out.unless = take_arms(getattr(node, "unless_filter", None))
-            out.discard_when = out.discard_when or ("before" if i < at else "after")
+            out.discard_when = out.discard_when or _when(i, at)
             out.discard_random = (
                 out.discard_random or getattr(node, "random", False) is True
             )
@@ -1453,24 +1462,17 @@ def _takes(
             if _whose(tree, unit, root, node, None) != whose:
                 continue
             out.discards = _add(out.discards, n)
-            out.discard_when = out.discard_when or ("before" if i < at else "after")
+            out.discard_when = out.discard_when or _when(i, at)
         elif (escaped := escaped_discard(unit, node)) is not None:
             n, how = escaped
             # an escape met on every use takes no card (Wonderscape Sage's own
             # pick of the land its cost returns)
             if how == "met" or _whose(tree, unit, root, node, None) != whose:
                 continue
-            when = "before" if i < at else "after"
-            if how == "declined":
-                # an escape the controller declines ("unless you waterbend
-                # {2}"): the discard happens, read in full (the owner's G58)
-                out.discards = _add(out.discards, n)
-                out.discard_when = out.discard_when or when
-                continue
-            arm = _escaped_arm(step.branch, steps[at].branch)
-            # one the record holds no arm for is not read
-            if arm is not None:
-                out.escaped = (*out.escaped, (arm, n, when))
+            # an escape the controller declines ("unless you waterbend {2}"): the
+            # discard happens, read in full (the owner's G58)
+            out.discards = _add(out.discards, n)
+            out.discard_when = out.discard_when or _when(i, at)
         elif (
             tag == "PutAtLibraryPosition"
             and _zone_of(getattr(node, "target", None)) == "Hand"
@@ -1494,6 +1496,11 @@ def _takes(
             life, _kind, _counts = count_amount(getattr(node, "life_payment", None))
             out.keep_for_life = life
     return out
+
+
+def _when(taken: int, gained: int) -> str:
+    """Whether the step at ``taken`` is done before the one at ``gained``, or after."""
+    return "before" if taken < gained else "after"
 
 
 def _escaped_arm(take: tuple[Branch, ...], gain: tuple[Branch, ...]) -> Branch | None:

@@ -215,8 +215,6 @@ OUT_CASES = [
     ("Woe Strider", "boost", bi.CONDITIONAL),
     # the card's own choice as it enters (a Siege's mode)
     ("Hollowmurk Siege", "ability", ab.CONDITIONAL),
-    # a clause phase parked in the trigger
-    ("Urdnan, Dromoka Warrior", "ability", ab.CONDITIONAL),
 ]
 
 
@@ -236,10 +234,11 @@ def test_a_condition_left_out_keeps_its_word(name, family, word):
     assert word in _words(name, family)
 
 
+# invariant: the gate as it was, shown on a card phase still parks
 def test_a_parked_trigger_is_left_out():
-    """Urdnan's attack trigger holds a clause phase parked (the gate ``residue``):
-    the table's rows never read it (a parse gap is closed in the tree)."""
-    card = testkit.test_card("Urdnan, Dromoka Warrior")
+    """Rampaging Geoderm's attack trigger holds a clause phase parked (the gate
+    ``residue``): the table's rows never read it (a parse gap is closed in the tree)."""
+    card = testkit.test_card("Rampaging Geoderm")
     links = [lk for lk in bo.card_boost_links(card) if "residue" in lk.gates]
     assert links
     assert not any(qp.admits(lk) for lk in links)

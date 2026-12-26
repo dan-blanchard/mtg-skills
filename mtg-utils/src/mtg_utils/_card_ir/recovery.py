@@ -70,7 +70,6 @@ from mtg_utils._card_ir.clause_grammar import (
     static_token,
     tokens_created_with_the_card,
     trigger_condition_end,
-    unless_by_its_controller,
     with_elided_library,
 )
 from mtg_utils._card_ir.crosswalk import (
@@ -100,8 +99,6 @@ from mtg_utils._card_ir.crosswalk.core import (
 )
 from mtg_utils._card_ir.crosswalk.protection import TO_SELF
 from mtg_utils._card_ir.crosswalk.reads import (
-    PARKED_UNLESS,
-    UNLESS_CONDITIONS,
     UNLESS_DECLINED,
     filter_controller,
     iter_cost_leaves,
@@ -338,8 +335,8 @@ ALLOWLIST: dict[str, TokenRule] = {
     ),
     # ADR-0038 post-giants main-session batch: the discard ACTION idiom
     # (CR 701.8a): "discard a card unless <condition>" — the giants-wave
-    # discard_outlet agent's ONLY remaining class (Timeline Inquiry,
-    # Waterbending Lesson, Tainted Indulgence, Wonderscape Sage: a
+    # discard_outlet agent's ONLY remaining class (Waterbending Lesson,
+    # Tainted Indulgence, Wonderscape Sage: a
     # period-separated "Draw N cards. Then discard a card unless ..." tail
     # phase parks whole as one Unimplemented residue). Corpus census at
     # introduction: 22 residues tokenize to "discard"; several are
@@ -1065,7 +1062,7 @@ def parked_discard(unit: AbilityUnit, node: object) -> int | None:
     player's (:func:`is_theirs`: "discards each nonland card revealed this way"
     — Fall). ``None`` where it is no such discard or its count is no number
     the clause states alone: a discard under a condition ("discard a card
-    unless …" — Timeline Inquiry: :func:`escaped_discard`), beside an
+    unless …" — Waterbending Lesson: :func:`escaped_discard`), beside an
     alternative, or of no number ("discard the rest")."""
     found = recovered_on(unit, node)
     if found is None or found.recovered_by != "discard" or is_theirs(found):
@@ -1075,10 +1072,8 @@ def parked_discard(unit: AbilityUnit, node: object) -> int | None:
 
 #: How card draw reads a parked discard under an "unless" (:func:`escaped_
 #: discard`): ``met`` its escape is met on every use (no discard),
-#: ``declined`` the controller declines its escape (the discard happens),
-#: ``condition`` its escape is a condition (the discard is the arm it does not
-#: give).
-EscapeRead = Literal["met", "declined", "condition"]
+#: ``declined`` the controller declines its escape (the discard happens).
+EscapeRead = Literal["met", "declined"]
 
 
 def escaped_discard(unit: AbilityUnit, node: object) -> tuple[int, EscapeRead] | None:
@@ -1089,10 +1084,7 @@ def escaped_discard(unit: AbilityUnit, node: object) -> tuple[int, EscapeRead] |
     the controller's own as the ability resolves (``reads.UNLESS_DECLINED``:
     "unless you waterbend {2}" — Waterbending Lesson) is declined: the
     discard happens, read in full (the owner's G58; the coordinator's G110 as
-    revised). An escape the rulings read as a condition
-    (``reads.UNLESS_CONDITIONS``: "unless this spell was cast using teamwork"
-    — Timeline Inquiry) is not met: the discard is the arm the shared walk
-    puts it in (``reads.exclusive_arms``). A check of the object one of the
+    revised). A check of the object one of the
     ability's own costs gives up, of a type that cost names and of its
     controller's own choosing ("{T}, Return a land you control to its owner's
     hand: Draw a card. Then discard a card unless that land had a nonbasic
@@ -1109,8 +1101,6 @@ def escaped_discard(unit: AbilityUnit, node: object) -> tuple[int, EscapeRead] |
         return None
     if read.escape in UNLESS_DECLINED:
         return read.count, "declined"
-    if read.escape in UNLESS_CONDITIONS:
-        return read.count, "condition"
     if read.escape == "that_object" and any(
         filter_controller(flt := getattr(leaf, "filter", None), unit) == "You"
         and read.named
@@ -2262,13 +2252,6 @@ def _carries_a_quality(unit: AbilityUnit) -> bool:
     )
 
 
-#: The mark :func:`mark_unread` writes in place of ``"a condition"`` on a
-#: clause phase parks with an "unless" whose escape the controller of the
-#: object it acts on takes (``clause_grammar.unless_by_its_controller``):
-#: that player's decision (CR 118.12a), which ``links.terms`` records as a
-#: decider who may be the controller, not a condition.
-UNLESS_BY_ITS_CONTROLLER = "an unless its object's controller decides"
-
 #: The mark of a condition the text states and no node carries
 #: (``links.terms.UNREAD_CONDITION`` reads it).
 _CONDITION_MARK = "a condition"
@@ -2370,32 +2353,11 @@ def mark_unread(
             # at it, and a limit mark would reach the whole ability's other
             # links (``deaths``' "the text states a limit")
             words = tuple(w for w in words if w == _CONDITION_MARK)
-        if "a condition" in words and _unless_by_its_controller(c):
-            # "destroy target permanent unless its controller has ~ deal
-            # damage to them equal to his power" (Combustion Man): the
-            # condition is that player's decision
-            words = tuple(
-                UNLESS_BY_ITS_CONTROLLER if w == "a condition" else w for w in words
-            )
         if words:
             c = replace(c, unread=(*c.unread, *words))  # noqa: PLW2901
             changed = True
         out.append(c)
     return tuple(out) if changed else effects
-
-
-def _unless_by_its_controller(c: ConceptNode) -> bool:
-    """Whether ``c`` is a clause phase parked with an "unless" it could not
-    attach (``reads.PARKED_UNLESS``) on an object other than the card and not
-    named yours, whose escape that object's controller takes
-    (``clause_grammar.unless_by_its_controller``)."""
-    return (
-        tag_of(c.node) == "Unimplemented"
-        and getattr(c.node, "name", None) == PARKED_UNLESS
-        and TARGET_OBJECT in c.subject
-        and not {SELF, YOURS} & set(c.subject)
-        and unless_by_its_controller(str(getattr(c.node, "description", None) or ""))
-    )
 
 
 #: The targeted instructions that take a permanent off the battlefield.

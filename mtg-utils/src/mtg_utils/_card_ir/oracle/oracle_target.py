@@ -403,6 +403,8 @@ def _attached(ctx: ParseContext) -> comb.Parser[dict]:
             return _prop("AttachedTo", to={"type": "Source"})
         if read[0].node != PARENT:
             return None
+        if ctx.hit is not None:  # a target of the instruction before, not of this one
+            return _prop("AttachedTo", to={"type": "DeclaredTarget", "slot": 0})
         return _prop("AttachedTo", to={"type": "Host", "filter": PARENT})
 
     def of_a_kind(s: str) -> tuple[dict, str] | None:
@@ -445,25 +447,38 @@ PARITY = say("with", _ODD_OR_EVEN).map(
     lambda read: _prop("ManaValueParity", parity={"type": "Fixed", "value": read[0][0]})
 )
 _MOST = say(
-    "with the",
+    "the",
     one_of({"greatest": "Max", "least": "Min"}),
     one_of(_SIZES),
     "among",
 )
 
 
+def most_among(ctx: ParseContext) -> comb.Parser[tuple[str, dict]]:
+    """ "the greatest power among creatures you control": which size, and as much of it
+    as the one of the group that has the most, or the least."""
+
+    def go(s: str) -> tuple[tuple[str, dict], str] | None:
+        read = _MOST.run(s)
+        found = read and read[1][:1] == " " and filters(ctx).run(read[1][1:])
+        if not read or not found:
+            return None
+        (function, measure), ((kinds, _joints), rest) = read[0], found
+        source = {"type": "Objects", "filter": joined(kinds)}
+        counted = "ManaValue" if measure == "Cmc" else measure
+        aggregate = {"function": function, "property": counted, "source": source}
+        qty = {"type": "PropertyAggregate", **aggregate}
+        return (measure, {"type": "Ref", "qty": qty}), rest
+
+    return comb.Parser(go)
+
+
 def _of_the_group(ctx: ParseContext, s: str) -> tuple[dict, str] | None:
-    """ "with the greatest power among creatures you control": as much of it as the one
-    of the group that has the most, or the least."""
-    read = _MOST.run(s)
-    found = read and read[1][:1] == " " and filters(ctx).run(read[1][1:])
-    if not read or not found:
+    """ "with the greatest power among creatures you control"."""
+    read = comb.seq(comb.tag("with "), most_among(ctx)).run(s)
+    if read is None:
         return None
-    (function, measure), ((kinds, _joints), rest) = read[0], found
-    source = {"type": "Objects", "filter": joined(kinds)}
-    counted = "ManaValue" if measure == "Cmc" else measure
-    aggregate = {"function": function, "property": counted, "source": source}
-    value = {"type": "Ref", "qty": {"type": "PropertyAggregate", **aggregate}}
+    (_with, (measure, value)), rest = read
     if measure == "Cmc":
         return _prop("Cmc", comparator="EQ", value=value), rest
     held = {"stat": measure, "scope": "Current", "comparator": "EQ"}
@@ -623,11 +638,16 @@ def another_than_it(
 
 
 def filters(
-    ctx: ParseContext, *, other: tuple[dict, ...] = (), several: bool = False
+    ctx: ParseContext,
+    *,
+    other: tuple[dict, ...] = (),
+    several: bool = False,
+    moved: bool = False,
 ) -> comb.Parser[tuple[list[Filter], list[str]]]:
     """``<adjectives> <kinds> <whose, where, with what>``: a filter a kind. ``other``:
     what an "other" in front adds to each. ``several``: more than one is chosen, so that
-    no two of them may be alike."""
+    no two of them may be alike. ``moved``: they are cards something moved, and where to
+    is said behind."""
 
     def go(s: str) -> tuple[tuple[list[Filter], list[str]], str] | None:
         states = say(comb.opt(_EITHER), comb.opt(_EITHER), comb.opt(_NON_TYPE))
@@ -642,7 +662,8 @@ def filters(
         if nouns is None or ((first or colors) and " and " in joints):
             return None  # "equipped creature and Equipment": said of which of the two?
         a_card = any(card for _types, _props, card in nouns)
-        if a_card != zoned or (len(nouns) > 1 and after and not zoned):
+        placed = a_card and not zoned if moved else a_card == zoned
+        if not placed or (len(nouns) > 1 and after and not zoned):
             return None  # "artifact or creature with flying": of which of the two?
         out = []
         for a, b in itertools.product(first or [None], second or [None]):
@@ -809,6 +830,7 @@ def already_named(ctx: ParseContext) -> comb.Parser[Thing]:
     return comb.alt(
         _ITSELF,
         map_opt(_PRONOUN, lambda _w: of(ctx.it())),
+        map_opt(lit("that target"), lambda _w: of(ctx.that_target())),
         map_opt(say("that", _THAT), lambda read: of(ctx.that(read[0]))),
         _BEARER.map(bearer),
     )
@@ -817,6 +839,15 @@ def already_named(ctx: ParseContext) -> comb.Parser[Thing]:
 def one_thing(ctx: ParseContext) -> comb.Parser[Thing]:
     """An object named before, or targets."""
     return comb.alt(already_named(ctx), _said(ctx, "target"))
+
+
+def target_spells(s: str) -> tuple[Thing, str] | None:
+    """ "target spell", "up to one target spell": of no kind the words name."""
+    read = say(_TARGETS, comb.alt(lit("spell"), lit("spells"))).run(s)
+    if read is None or read[0][0][1]:
+        return None
+    multi, _other = read[0][0]
+    return Thing({"type": "StackSpell"}, "target", frozenset({"spell"}), multi), read[1]
 
 
 def a_second_target(ctx: ParseContext) -> comb.Parser[Thing]:

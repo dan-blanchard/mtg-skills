@@ -3,9 +3,11 @@
 
 ``[Then] [if <condition>,] [for each opponent, | for each of those <kind>,]
 <instruction>[ for each <thing>][, then | and <instruction>]...
-[if | unless <condition>][, where X is <amount>].`` Each instruction is read with what
-the one before it acted on, and keeps where it stands, so that it can be laid beside
-phase's own bodies.
+[if <condition> | unless <condition> | unless <player> <does something>][, where X is
+<amount>].`` Or it takes the place of the one before it: ``if <condition>, instead
+<instruction>``, ``if <condition>, <instruction> instead``, ``<instruction> instead if
+<condition>``. Each instruction is read with what the one before it acted on, and keeps
+where it stands, so that it can be laid beside phase's own bodies.
 "<instruction> or <instruction>" is one, a choice, and stands alone or beside a "then":
 "draw a card and gain 2 life or discard a card" does not tell what the choice is
 between, nor "draw a card or gain 2 life if ..." what is under the condition."""
@@ -37,9 +39,11 @@ from mtg_utils._card_ir.oracle.oracle_effect.body import Body
 from mtg_utils._card_ir.oracle.oracle_effect.imperative import (
     OF_EACH,
     chooses_no_target,
+    damage_again,
     delayed,
     either_of,
     for_each,
+    unless_paid,
 )
 from mtg_utils._card_ir.oracle.oracle_nom import (
     ARTICLE,
@@ -81,13 +85,15 @@ class Clause:
 @dataclass(frozen=True)
 class Sentence:
     """The condition in front (read, not yet written: its place says how), where it
-    stands, the instructions, and what they named."""
+    stands, the instructions, and what they named. ``instead``: they are done in the
+    place of the instruction before, under the condition in front or behind."""
 
     guard: Condition | None
     start: int
     clauses: tuple[Clause, ...]
     before: ParseContext
     after: ParseContext
+    instead: bool = False
 
 
 #: "When you do, ": what was given a choice was done (phase: ``WhenYouDo``), a trigger
@@ -152,10 +158,16 @@ def _said_x(body: Body, amount: dict) -> Body:
 
 
 def _counts_x(clause: Clause) -> bool:
-    """Whether the X of ``clause`` is how much its instruction does, or on how many
-    targets."""
-    own = {name: held for name, held in clause.body.effect.items() if held != X}
+    """Whether the X of ``clause`` is how much its instruction does ("X", "X plus 1"),
+    or on how many targets."""
+    of_x = {name: held for name, held in clause.body.effect.items() if _is_x(held)}
+    own = {n: held for n, held in clause.body.effect.items() if n not in of_x}
     return _with_x(own, {}) == own
+
+
+def _is_x(held: object) -> bool:
+    more = isinstance(held, dict) and held.get("type") == "Offset"
+    return held == X or (more and held["inner"] == X)
 
 
 def _where_x_is(
@@ -320,6 +332,18 @@ def _tells_apart(joint: tuple[str, str] | None) -> bool:
     return joint is None or joint[0] == ", then "
 
 
+_INSTEAD_IN_FRONT = comb.tag("instead ")
+_INSTEAD_BEHIND = comb.tag(" instead")
+
+
+def _again(ctx: ParseContext, words: str, *, told: bool) -> tuple[Body, str] | None:
+    """The damage said again with no word of whom, where "instead" stands in front
+    (``told``) or right behind it."""
+    read = damage_again(ctx).run(words)
+    behind = read is not None and _INSTEAD_BEHIND.run(read[1]) is not None
+    return read if told or behind else None
+
+
 def sentence(ctx: ParseContext, words: str, at: int = 0) -> Sentence | None:
     """``words`` from ``at`` to its full stop, every word of them, or nothing."""
     size, ctx = len(words), replace(ctx, actor=None)
@@ -334,6 +358,8 @@ def sentence(ctx: ParseContext, words: str, at: int = 0) -> Sentence | None:
         (_if, guard, _comma), rest = guarded
         ctx = ctx.guarded(spoken_of(guard))
         ctx = replace(ctx, stands=zone_asked(guard) or ctx.stands)
+    in_front = None if guarded is None else _INSTEAD_IN_FRONT.run(rest)
+    rest = rest if in_front is None else in_front[1]
     head_at, each = size - len(rest), _PER_PLAYER.run(rest)
     if each is not None:
         ctx, rest = replace(ctx, player=OF_EACH), each[1]
@@ -348,6 +374,8 @@ def sentence(ctx: ParseContext, words: str, at: int = 0) -> Sentence | None:
     while True:
         by_color = None if clauses else colors
         read = waits or by_color or _instruction(ctx, rest)
+        if read is None and not clauses:
+            read = _again(ctx, rest, told=in_front is not None)
         if read is None:
             return None
         if each is not None:
@@ -388,13 +416,27 @@ def sentence(ctx: ParseContext, words: str, at: int = 0) -> Sentence | None:
         if joint is None:
             break
         joined, rest = joint, joint[1]
-    behind = comb.seq(comb.tag(" if "), condition(ctx)).run(rest)
+    last_word = None if in_front else _INSTEAD_BEHIND.run(rest)
+    rest = rest if last_word is None else last_word[1]
+    # what is done "instead if ..." was not done before that is asked
+    asked_of = ctx if last_word is None else before
+    behind = comb.seq(comb.tag(" if "), condition(asked_of)).run(rest)
     if behind is not None and guard is None:
         (_if, asks), rest = behind
-        node, last = lower(asks, "instruction", ctx), clauses[-1]
+        node, last = lower(asks, "instruction", asked_of), clauses[-1]
         if node is None or _is_a_choice(last.body):
             return None
         clauses[-1] = Clause(last.start, size - len(rest), last.body, node)
+    elif (escape := unless_paid(ctx, rest)) is not None:
+        last, of_one = clauses[-1], joined is None or joined[0] == ", then "
+        # "<one> and <another> unless ...": of which is not said
+        if headed or done.also or not of_one or _is_a_choice(last.body):
+            return None
+        if guard is not None and len(clauses) > 1:
+            return None
+        rest = escape[1]
+        paid = replace(last.body, unless_pay=escape[0])
+        clauses[-1] = Clause(last.start, size - len(rest), paid)
     elif (escape := _unless(ctx, rest)) is not None:
         node, last = escape[0], clauses[-1]
         # "if you do, <one> and <another> unless ...": of which is not said
@@ -408,4 +450,21 @@ def sentence(ctx: ParseContext, words: str, at: int = 0) -> Sentence | None:
     if told[1] not in ("", ".") and not doc.is_a_reminder(told[1]):
         return None
     clauses = told[0]
-    return Sentence(guard, start, tuple(clauses), before, ctx)
+    instead = in_front is not None or last_word is not None
+    if instead and not _has_one_condition(guard, clauses, headed=headed):
+        return None
+    return Sentence(guard, start, tuple(clauses), before, ctx, instead)
+
+
+def _has_one_condition(
+    guard: Condition | None, clauses: list[Clause], *, headed: bool
+) -> bool:
+    """Whether what is done "instead" is so under one condition: an "if" in front that
+    asks no choice ("if you do" is said of the instruction before, not in its place),
+    or one behind the only instruction."""
+    if headed or isinstance(guard, YouDid):
+        return False
+    behind = [clause.only_if for clause in clauses if clause.only_if is not None]
+    if guard is not None:
+        return not behind
+    return len(clauses) == 1 and len(behind) == 1

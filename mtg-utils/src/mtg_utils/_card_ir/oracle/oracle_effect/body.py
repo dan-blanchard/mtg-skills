@@ -39,7 +39,8 @@ class Body:
     instruction is followed. ``onset``: phase's word for a base size that is there from
     the moment the object is. ``listed``: it is one more of the targets a sentence
     lists, with one verb or for each color, which are all chosen together (CR 601.2c:
-    "untap target creature and target land")."""
+    "untap target creature and target land"). ``unless_pay``: it is not done where a
+    player does what is said behind its "unless" (CR 118.12a): who, and what."""
 
     effect: dict
     duration: str | None = None
@@ -55,6 +56,7 @@ class Body:
     onset: str | None = None
     resolves: bool = False
     listed: bool = False
+    unless_pay: dict | None = None
 
     def fields(self) -> dict:
         """The fields it writes on phase's body, those at rest left out."""
@@ -70,6 +72,7 @@ class Body:
             "entry_onset": self.onset,
             "target_choice_timing": "Resolution" if self.resolves else None,
             "instruction_join": "ListSlot" if self.listed else None,
+            "unless_pay": self.unless_pay,
         }
         return {name: value for name, value in said.items() if value is not None}
 

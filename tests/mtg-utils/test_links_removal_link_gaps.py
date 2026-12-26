@@ -612,33 +612,15 @@ def test_a_recovered_link_of_an_ultimate_carries_it():
         # to them equal to his power." On your own side the permanent is yours
         # and its controller you: the "unless" is your option, declined (the
         # owner's G58, as G110 REVISED applies it; CR 118.12a), so the destroy
-        # happens in full. Read once (a recovered reading), a ceiling on the
-        # attack trigger's own rate: 0.5820 (before the hold's level; repinned after slice H) / 0.5704 uses (the number's
-        # intermediate) on Commander and Brawl, where the repeating reading
-        # is larger; on limited the repeating reading, 0.3879, is smaller
-        # than the once one (0.3899). Were 0.4074 / 0.3993 / 0.2715, the
-        # condition value.
-        (COMMANDER, "yours", 0.3943),  # repinned: hold's level (slice H)
-        (
-            BRAWL,
-            "yours",
-            0.3526,
-        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
+        # happens in full, and again on every attack since our parser reads the
+        # line
+        (COMMANDER, "yours", 0.4414),  # from the code
+        (BRAWL, "yours", 0.4016),  # from the code
         (LIMITED, "yours", 0.3962),  # from the code
         # On another player's side it is that player's decision, at the one
-        # condition value (0.70), as before: 0.5820 (before the hold's level; repinned after slice H) / 0.5704 / 0.3899 uses
-        # times the board's take of one of their creatures, untimed (0.9304 (before the hold's level; repinned after slice H) /
-        # 0.5003 / 0.7010).
-        (
-            COMMANDER,
-            "theirs",
-            0.2568,
-        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
-        (
-            BRAWL,
-            "theirs",
-            0.123498,
-        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
+        # condition value (0.70)
+        (COMMANDER, "theirs", 0.2568),  # from the code
+        (BRAWL, "theirs", 0.1235),  # from the code
         (LIMITED, "theirs", 0.3899 * 0.7010 * 0.7143),  # from the code
     ],
     ids=_id,

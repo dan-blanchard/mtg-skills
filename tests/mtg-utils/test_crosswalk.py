@@ -3929,18 +3929,13 @@ def test_lifeloss_makers_granted_unless_pay_non_ramp_gate(name):
     assert ("lifeloss_makers", "you", "") in _idents(name)
 
 
-def test_lifeloss_makers_withercrown_ledgered_bridge_membership():
-    """MEMBERSHIP pin (survives graduation): Withercrown's granted trigger
-    ("you lose 1 life unless you sacrifice this creature") collapses to ONE
-    Unimplemented('Unsupported unless clause') residue nested under
-    unit.statics (GrantTrigger.trigger.execute.effect) — OUTSIDE
-    ``apply_unimplemented_recovery``'s unit.effects-only scan. ADR-0039 W7:
-    the MECHANISM today is the ``withercrown_unless_lose_life`` ledgered
-    bridge (bridge_ledger.BRIDGES); when a phase bump or grammar verb lands
-    the structure, the bridge's convergence test (test_bridge_ledger.py)
-    flags RETIRE-READY and THIS pin must keep passing via the structural
-    read instead."""
-    assert ("lifeloss_makers", "you", "") in _idents("Withercrown")
+def test_lifeloss_makers_withercrown_membership():
+    """Withercrown's granted trigger ("you lose 1 life unless you sacrifice this
+    creature"), which our parser reads (the rule ``unless-a-player-does``): a loss
+    makes no payoff of a step, which an added upkeep would only repeat."""
+    idents = _idents_as_typed("Withercrown", lambda _rec: None)
+    assert ("lifeloss_makers", "you", "") in idents
+    assert ("upkeep_triggers", "you", "") not in idents
 
 
 @pytest.mark.parametrize(

@@ -122,6 +122,15 @@ def test_a_structural_superfriends_payoff_beside_a_parked_recipient_stays():
     assert "superfriends_matters|you|" in _idents("Ajani Steadfast")
 
 
+# invariant: the base parked the question; typed, it must not take the signal away (it
+# did, before an instruction's question of its own target was left out)
+def test_what_a_spell_asks_of_its_target_says_nothing_of_your_planeswalkers():
+    # Neither for them nor against: Light Up the Night asks whether "that target is a
+    # creature or planeswalker", which is removal; the signal is its flashback's, which
+    # removes loyalty counters from planeswalkers you control.
+    assert "superfriends_matters|you|" in _idents("Light Up the Night")
+
+
 @pytest.mark.retirement_canary
 @pytest.mark.parametrize("name", _PARKED_ATTACK_RECIPIENTS)
 def test_parked_attack_recipient_canary(name):

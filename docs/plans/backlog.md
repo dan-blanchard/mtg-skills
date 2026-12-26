@@ -8981,7 +8981,8 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   are parked lines in disguise and stay; whose damage on Bitter Feud, Curse of Bloodletting and Disciples of the Inferno; "Enchanted
   creature's activated abilities can't be activated" (Detainment Spell, Stupefying Touch), which has the Aura itself in two fields, whom
   the line is about and the mode's `source_filter`, as the second node of Stasis Cocoon's line has.
-- 138 events on legal cards stay words: `oracle_trigger.event_of` reads one object's; a player's deeds, a source's damage and "you own but
+- 139 events on 137 cards stay words (cards legal in some format, a record's own triggers, after our parser, 2026-12-26; 127 of them on
+  Commander's; 194 on 189 with the triggers a card grants or a token has): `oracle_trigger.event_of` reads one object's; a player's deeds, a source's damage and "you own but
   don't control" are the widest left. Phase writes the object of an event as `ParentTarget` in "return that card to its owner's hand"
   (Ares, God of War, Demonic Vigor, Squee's Embrace) and as `TriggeringSource` elsewhere: its engine reads both alike.
 - An object chosen as a card enters and kept for "the chosen <kind>" (CR 607.2d; Dauntless Bodyguard, Tyrannical Pitlord, Scheming Fence):

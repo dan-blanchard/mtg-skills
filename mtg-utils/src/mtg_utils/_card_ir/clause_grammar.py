@@ -3703,16 +3703,6 @@ _DISCARD_UNLESS = comb.seq(
     comb.keyword({"card", "cards"}),
     comb.keyword({"unless"}),
 )
-#: "this spell was cast using teamwork" (an additional cost the keyword
-#: names); "her additional cost was paid".
-_ADDITIONAL_COST_PAID = comb.alt(
-    comb.seq(
-        comb.phrase({"this"}, {"spell"}, {"was"}, {"cast"}, {"using"}), comb.word()
-    ),
-    comb.phrase(
-        {"her", "his", "its", "their"}, {"additional"}, {"cost"}, {"was"}, {"paid"}
-    ),
-)
 #: "you waterbend {2}" (its ruling: "'Waterbend [cost]' means 'Pay [cost]
 #: ...'"), "you pay {1}".
 _YOU_PAY = comb.phrase({"you"}, {"pay", "waterbend"})
@@ -3720,11 +3710,11 @@ _YOU_PAY = comb.phrase({"you"}, {"pay", "waterbend"})
 #: named before.
 _THAT_OBJECT_HAD = comb.seq(comb.keyword({"that"}), comb.word(), comb.keyword({"had"}))
 
-#: What an "unless" escape is (:func:`unless_discard`): ``additional_cost`` an
-#: additional cost of the card's paid, ``paid`` mana paid as the ability
-#: resolves, ``that_object`` a check of an object the ability named before;
-#: ``""`` any other escape (a state of this turn is our parser's to read).
-UnlessEscape = Literal["additional_cost", "paid", "that_object", ""]
+#: What an "unless" escape is (:func:`unless_discard`): ``paid`` mana paid as
+#: the ability resolves, ``that_object`` a check of an object the ability named
+#: before; ``""`` any other escape (a state of this turn, or an additional cost
+#: paid, is our parser's to read).
+UnlessEscape = Literal["paid", "that_object", ""]
 
 
 @dataclass(frozen=True)
@@ -3742,9 +3732,6 @@ class UnlessDiscard:
 def _escape_kind(escape: str) -> tuple[UnlessEscape, str]:
     """:attr:`UnlessDiscard.escape` and :attr:`UnlessDiscard.named` of an
     "unless" escape's words."""
-    read = _ADDITIONAL_COST_PAID.run(escape)
-    if read is not None and not read[1].strip(" ."):
-        return "additional_cost", ""
     paid = _YOU_PAY.run(escape)
     if paid is not None and _MANA_ONLY_RX.match(paid[1].rstrip(" .")):
         return "paid", ""
@@ -3757,10 +3744,9 @@ def _escape_kind(escape: str) -> tuple[UnlessEscape, str]:
 def unless_discard(clause: str) -> UnlessDiscard | None:
     """A clause phase parks as a discard of a stated count under an "unless"
     (CR 118.12a: "[Do something] unless [a player does something else]"),
-    with what its escape is: "discard a card unless this spell was cast using
-    teamwork" (Timeline Inquiry) ``additional_cost``; "discard a card unless
-    you waterbend {2}" (Waterbending Lesson) ``paid``; "discard a card unless
-    that land had a nonbasic land type" (Wonderscape Sage) ``that_object``.
+    with what its escape is: "discard a card unless you waterbend {2}"
+    (Waterbending Lesson) ``paid``; "discard a card unless that land had a
+    nonbasic land type" (Wonderscape Sage) ``that_object``.
     phase's own "(unless: …)" note is set aside. ``None`` where the clause is no
     discard of the controller's own ("Target player discards a card unless …")
     or names no count."""
@@ -3769,30 +3755,6 @@ def unless_discard(clause: str) -> UnlessDiscard | None:
         return None
     escape, named = _escape_kind(read[1])
     return UnlessDiscard(_NUMBER_WORDS[read[0][1]], escape, named)
-
-
-#: The payer an "unless" names that is the controller of the object its
-#: clause acts on: "its controller", "that creature's controller".
-_ITS_CONTROLLER = comb.alt(
-    comb.phrase({"its"}, {"controller"}),
-    comb.seq(comb.keyword({"that"}), comb.word(), comb.keyword({"controller"})),
-)
-_UNLESS_BY_ITS_CONTROLLER = comb.preceded(comb.find_word({"unless"}), _ITS_CONTROLLER)
-
-
-def unless_by_its_controller(clause: str) -> bool:
-    """Whether a clause phase parks with an "unless" is an instruction whose
-    escape the controller of the object it acts on takes (CR 118.12a: "[Do
-    something] unless [a player does something else]" means "[A player may
-    do something else]. If [that player doesn't], [do something]."), and
-    states no other condition: "destroy target permanent unless its
-    controller has ~ deal damage to them equal to his power" (Combustion
-    Man). phase's own "(unless: …)" note is set aside."""
-    text = _UNLESS_NOTE_RX.sub("", clause)
-    return (
-        len(_STATED_CONDITION_RX.findall(text)) == 1
-        and _UNLESS_BY_ITS_CONTROLLER.run(text) is not None
-    )
 
 
 # ── A parked "repeat this process" ────────────────────────────────────────────
@@ -4089,51 +4051,9 @@ def targets_you_own(description: str) -> tuple[frozenset[str], ...]:
 
 # ── Sentences phase parks whole (``_card_ir.parked_sentences``) ───────────────
 
-_INSTEAD_FORM_RXS = (
-    re.compile(r"if (?P<guard>.+?), instead (?P<does>.+)"),
-    re.compile(r"if (?P<guard>.+?), (?P<does>.+) instead"),
-    re.compile(r"(?P<does>.+) instead if (?P<guard>.+)"),
-)
-_COLOR_NAMES = ("white", "blue", "black", "red", "green")
-_ONE_COLOR = "|".join(_COLOR_NAMES)
-_TARGET_COLORS_RX = re.compile(
-    rf"that target is ({_ONE_COLOR})(?: and/or ({_ONE_COLOR}))?"
-)
-_COUNTED_TARGET_RX = re.compile(r"that creature has a \+1/\+1 counter on it")
-_DAMAGE_RX = re.compile(r"(?:~|it) deals (\d+) damage(?: to it)?")
-
-
-@dataclass(frozen=True)
-class ParkedInstead:
-    """An "instead" sentence phase parks: what it asks of the target of the damage
-    before it (one of ``colors``, or a +1/+1 counter on it where there are none), and
-    the ``damage`` dealt instead."""
-
-    colors: tuple[str, ...]
-    damage: int
-
 
 def _count_word(word: str) -> int | None:
     return int(word) if word.isdigit() else _NUMBER_WORDS.get(word)
-
-
-def parked_instead(clause: str) -> ParkedInstead | None:
-    """An "instead" clause phase parks (CR 614.1a) that changes how much damage the
-    instruction before it deals: "~ deals 5 damage instead if that target is white
-    and/or blue" (Lithomantic Barrage), "If that creature has a +1/+1 counter on it,
-    ~ deals 5 damage to it instead" (Bring Low). ``None`` for a guard or an
-    instruction not read."""
-    text = clause.strip(" .").lower()
-    found = next((m for rx in _INSTEAD_FORM_RXS if (m := rx.fullmatch(text))), None)
-    does = _DAMAGE_RX.fullmatch(found["does"]) if found else None
-    if found is None or does is None:
-        return None
-    if colors := _TARGET_COLORS_RX.fullmatch(found["guard"]):
-        named = tuple(c.capitalize() for c in colors.groups() if c)
-        return ParkedInstead(named, int(does[1]))
-    if _COUNTED_TARGET_RX.fullmatch(found["guard"]):
-        return ParkedInstead((), int(does[1]))
-    return None
 
 
 @dataclass(frozen=True)

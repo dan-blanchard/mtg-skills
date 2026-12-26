@@ -830,9 +830,8 @@ def _draw_for_each(tree: ConceptTree) -> list[Signal]:
 # the tree; a typed additional-cost discard, Tormenting Voice's, is read off
 # ``unit.costs`` instead), and a cross-clause "draw N cards. Then discard a
 # card unless …" whose "unless" rider phase parks as a whole-clause
-# ``Unimplemented`` residue with NO typed Discard node at all (Timeline
-# Inquiry, Katara, Seeking Revenge, Waterbending Lesson, Tainted
-# Indulgence). None of the regex's arms mention "opponent"/"target" (a
+# ``Unimplemented`` residue with NO typed Discard node at all (Waterbending
+# Lesson, Tainted Indulgence). None of the regex's arms mention "opponent"/"target" (a
 # hand-attack discard never phrases as a self-referential "discard …:" cost
 # or a "draw … then discard" sequence), so the opp-hand-attack cards stay out
 # of this arm exactly as they did in the deleted SWEEP era.
@@ -1007,7 +1006,7 @@ def _discard_outlet(tree: ConceptTree) -> list[Signal]:
             # all cards with that name revealed this way", Tamiyo's
             # "can't cause you to discard" protection). What remains is
             # the self-loot class (CR 701.9a): the period-split "Then
-            # discard a card unless <cond>" tail (Timeline Inquiry class)
+            # discard a card unless <cond>" tail (Waterbending Lesson)
             # + bare self imperatives (Breakthrough) + the symmetric
             # each-player wheel (Noxious Vapors — the Dark Deal
             # precedent: a wheel hits you too).

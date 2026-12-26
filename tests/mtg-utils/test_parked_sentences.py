@@ -116,40 +116,6 @@ def _retire(name: str, row: str) -> str:
     )
 
 
-@pytest.mark.retirement_canary
-@pytest.mark.parametrize(
-    ("name", "effect", "inner"),
-    [
-        (
-            "Lithomantic Barrage",
-            {
-                "type": "DealDamage",
-                "amount": _fixed(5),
-                "target": {"type": "ParentTarget"},
-            },
-            _aimed("White", "Blue"),
-        ),
-    ],
-)
-def test_parked_instead_canary(name, effect, inner):
-    """An "instead" sentence (CR 614.1a) is phase's own ``ConditionInstead`` on the
-    instruction that replaces the one before it (Burning Hands)."""
-    labels = [x for r in test_phase_records(name) for x in _parked(r)]
-    assert "instead_condition" in labels, (
-        f"parked_sentences instead: RETIRE-READY — phase types {name}'s sentence. "
-        "Drop this card's pin; delete the row when no pin is left."
-    )
-    _rec, after = _both(name, "instead_condition")
-    assert "instead_condition" not in _parked(after)
-    (body,) = [
-        b
-        for b in _bodies(after)
-        if (b.get("condition") or {}).get("type") == "ConditionInstead"
-    ]
-    assert body["effect"] == effect
-    assert body["condition"]["inner"] == inner
-
-
 # invariant: a guard the reader does not know, and an "Otherwise," (the shared walk
 # reads that arm: ``reads.exclusive_arms``), are left as phase writes them
 def test_a_sentence_no_row_reads_stays_parked():
@@ -348,26 +314,6 @@ def test_a_chosen_recipient_phase_types_itself_now(name):
     (hit,) = _nodes(correct_parked_sentences(rec), "EachSourceDealsDamage")
     slot = {"type": "ParentTargetSlot", "index": 0}
     assert hit["recipient"] == {"type": "Shared", "data": slot}
-
-
-@pytest.mark.retirement_canary
-def test_a_counted_target_canary():
-    upgrade = _instead("Bring Low", "target_has_unknown_keyword_condition")
-    counters = {
-        "type": "Counters",
-        "counters": {"type": "OfType", "data": "P1P1"},
-        "comparator": "GE",
-        "count": _fixed(1),
-    }
-    assert upgrade["condition"] == {
-        "type": "ConditionInstead",
-        "inner": {
-            "type": "TargetMatchesFilter",
-            "filter": _typed(["Creature"], [counters]),
-            "use_lki": False,
-        },
-    }
-    assert upgrade["effect"]["amount"] == _fixed(5)
 
 
 def _removed(name: str, board=LIMITED) -> float:

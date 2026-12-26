@@ -34,6 +34,7 @@ from mtg_utils._card_ir.oracle.oracle_target import (
     already_named,
     filters,
     joined,
+    most_among,
 )
 
 
@@ -545,6 +546,7 @@ def _amount(ctx: ParseContext, its: dict[str, str]) -> comb.Parser[dict]:
     one = comb.alt(
         many.map(lambda read: read[1]),
         _size_of(ctx, its),
+        most_among(ctx).map(lambda read: read[1]),
         _size_this_way(ctx),
         _damage_dealt(ctx),
         _times_kicked(ctx),

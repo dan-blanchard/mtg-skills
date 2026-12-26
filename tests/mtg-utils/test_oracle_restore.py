@@ -62,9 +62,9 @@ def _norm(node: object) -> object:
 
 def _said(place) -> dict:
     trig = place.trig or {}
-    return _norm(
-        {"t": trig.get("condition"), "o": trig.get("optional"), "h": place.head}
-    )
+    held = {"t": "condition", "o": "optional", "u": "unless_pay"}
+    of_the_trigger = {name: trig.get(field) for name, field in held.items()}
+    return _norm({**of_the_trigger, "h": place.head})
 
 
 def _records(letters: str) -> list[dict]:
@@ -92,7 +92,8 @@ def _groups(chain: list[dict]) -> list[list[int]]:
     """The bodies of ``chain``, one list a sentence."""
     out: list[list[int]] = []
     for i, body in enumerate(chain):
-        if i == 0 or body.get("sub_link") == "SequentialSibling":
+        instead = (body.get("condition") or {}).get("type") == "ConditionInstead"
+        if i == 0 or instead or body.get("sub_link") == "SequentialSibling":
             out.append([i])
         else:
             out[-1].append(i)
@@ -115,7 +116,7 @@ def _parked_record(record: dict, at: int, group: list[int], words: str) -> dict:
     for key in ("duration", "condition", "multi_target", "player_scope"):
         if key in first:
             first[key] = None
-    for key in ("declares_chosen_group", "else_ability"):
+    for key in ("declares_chosen_group", "else_ability", "unless_pay"):
         if key in first:
             first[key] = None
     if "optional" in first:
@@ -127,6 +128,8 @@ def _parked_record(record: dict, at: int, group: list[int], words: str) -> dict:
             place.trig["condition"] = None
         if place.trig.get("optional"):
             place.trig["optional"] = False
+        if place.trig.get("unless_pay"):
+            place.trig["unless_pay"] = None
     return new
 
 

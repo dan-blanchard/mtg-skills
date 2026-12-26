@@ -957,6 +957,29 @@ def _gives_up_before(read: _Read, node: object) -> bool:
     )
 
 
+def _asks_for_a_permanent(read: _Read, node: object) -> bool:
+    """Whether the instruction's own condition asks of its target what only a permanent
+    is ("X plus 1 damage instead if that target is a creature or planeswalker": Light Up
+    the Night): a player is dealt the damage it takes the place of."""
+    condition = effect_wrapper_field(read.root, node, "condition")
+    if tag_of(condition) == "ConditionInstead":
+        condition = getattr(condition, "inner", None)
+    if tag_of(condition) != "TargetMatchesFilter":
+        return False
+    arms = or_arms(getattr(condition, "filter", None))
+    return bool(arms) and all(filter_core_types(arm) for arm in arms)
+
+
+def _never_replaced_at_a_player(read: _Read, link: LifeLink) -> LifeLink:
+    """``link`` without the "instead" that is done to a permanent alone
+    (:func:`_asks_for_a_permanent`): of the damage it takes the place of, a player is
+    always dealt all."""
+    if not any(_asks_for_a_permanent(read, step.node) for step in _steps(read.root)):
+        return link
+    kept = tuple(b for b in link.branch if (b.kind, b.arm) != ("instead", "rest"))
+    return replace(link, branch=kept)
+
+
 def _is_that_permanent(read: _Read, node: object) -> bool:
     """Whether damage to what an instruction before it named is damage to a permanent:
     the nearest one that deals damage or only targets names permanents alone ("2 damage
@@ -1110,6 +1133,8 @@ def _damage_player(read: _Read, node: TypedMirrorNode) -> tuple[str, bool] | Non
         _YOU_TAGS
     ):
         return _as_holder("yours", read.holder), False
+    if _asks_for_a_permanent(read, node):
+        return None
     if not effect_reaches_player(node, read.root):
         return None
     if tag_of(node) in ("DamageEachPlayer", "DamageAll") and getattr(
@@ -1389,13 +1414,14 @@ def _step_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
         found = _damage_player(read, node)
         if found is not None:
             whose, any_target = found
-            yield _link(
+            link = _link(
                 read, step, "damage", tag, whose, getattr(node, "amount", None),
                 any_target=any_target,
                 creature_target=any_target
                 and _can_be_a_creature(_recipient(read, node)),
                 per_player=not any_target and _per_player(read, node),
             )  # fmt: skip
+            yield _never_replaced_at_a_player(read, link)
         elif tag_of(getattr(node, "excess", None)) == "TargetController":
             yield _excess_link(read, step)
     elif route == "pay" and tag == "ChooseDrawnThisTurnPayOrTopdeck":

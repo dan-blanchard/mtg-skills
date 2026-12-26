@@ -79,6 +79,9 @@ class ParseContext:
     player controls"). ``color``: the one "that color" is, in an instruction done "for
     each color". ``revealed``: the instruction before showed cards of your library
     ("from among them").
+    ``this_way``: what the instruction before did, by the word an "if" behind asks it
+    with ("exiled", or "removed" of counters).
+    ``hit``: the one target the card itself dealt damage to in the instruction before.
     ``moved_as`` outlasts an instruction that moves nothing, and is not told where two
     moved something."""
 
@@ -103,6 +106,8 @@ class ParseContext:
     theirs: str | None = None
     color: str | None = None
     revealed: bool = False
+    hit: Named | None = None
+    this_way: str | None = None
 
     def it(self) -> Named | None:
         """What "it" stands for: the object of the instruction before, else the event's;
@@ -112,6 +117,8 @@ class ParseContext:
         before = self.last or self.event
         if self.guard is not None and self.guard.bearer and before == Named(SELF):
             return self.guard
+        if self.guard is not None and self.guard == self.hit:
+            return self.guard  # what deals the damage is called by its name
         return _the_one((before, self.guard, self.second))
 
     def that(self, kind: str) -> Named | None:
@@ -119,11 +126,16 @@ class ParseContext:
         its name (CR 201.5) or "this creature". Of an event's two objects: the one that
         is of the kind, where the other is not."""
         second = self.second if self.second and kind in self.second.kinds else None
-        spoken = (self.last or self.event, self.guard, second)
+        spoken = (self.hit or self.last or self.event, self.guard, second)
         first = _the_one(n for n in spoken if n is not None and not n.itself)
         if first is None or kind not in first.kinds:
             return None
         return Named(PARENT, first.kinds) if first.node == EXILED else first
+
+    def that_target(self) -> Named | None:
+        """What "that target" stands for: the one the instruction before chose."""
+        one = self.hit or self.last
+        return one if one is not None and one.node == PARENT else None
 
     def other_than(self) -> dict | None:
         """What "other" is other than: the card itself where no other object was named,
@@ -175,7 +187,8 @@ class ParseContext:
         if (body.get("effect") or {}).get("type") in _MOVES:
             went = _moved_as(body) if went is None else None
         theirs = _whose_it_speaks_of(body) or self.theirs
-        done = replace(self, moved_as=went, several=_several_of(body))
+        done = replace(self, moved_as=went, several=_several_of(body), hit=_hit(body))
+        done = replace(done, this_way=_this_way(body))
         return replace(done, theirs=theirs, revealed=_reveals(body))
 
     def of_each(self, kinds: frozenset[str]) -> ParseContext:
@@ -375,6 +388,16 @@ def whose(player: dict) -> str | dict:
     return {player["type"]: said} if said else player["type"]
 
 
+def _each_on_the_target(branches: Iterable[dict]) -> bool:
+    """Whether each of the things chosen between is for the target chosen before."""
+    held = [
+        static.get("affected")
+        for branch in branches
+        for static in branch["effect"].get("static_abilities") or ({},)
+    ]
+    return bool(held) and all(node == PARENT for node in held)
+
+
 def acted_on(body: dict) -> Named | None:
     """The object a body phase typed acts on, as its ``target`` says it."""
     effect = body.get("effect") or {}
@@ -383,6 +406,8 @@ def acted_on(body: dict) -> Named | None:
         return UNTOLD
     if kind in _OF_PLAYERS and not _picks_an_object(effect):
         return None
+    if kind == "ChooseOneOf" and _each_on_the_target(effect.get("branches") or ()):
+        return None  # "target creature gains your choice of ...": still that one
     if target in (SELF, TRIGGERING):
         return Named(target)
     many = (body.get("multi_target") or {}).get("max", 1)
@@ -394,6 +419,27 @@ def acted_on(body: dict) -> Named | None:
     if chosen and one and single and kind in ON_A_TARGET:
         return Named(PARENT, kinds_of(target))
     return UNTOLD
+
+
+#: What "that permanent or player" calls, where any target was chosen.
+PERMANENT_OR_PLAYER = "permanent or player"
+
+
+def _hit(body: dict) -> Named | None:
+    """The one target ``body`` has the card itself deal damage to. A card calls itself
+    by its name, so that "that creature" behind it is the one that was hit. Nothing
+    where another object deals it: two were named then."""
+    effect = body.get("effect") or {}
+    target = effect.get("target") or {}
+    chosen = target.get("type") in ("Any", "Typed", "Or", "Player")
+    alone = not any(map(body.get, (*_SEVERAL, "multi_target", "distribute")))
+    if effect.get("type") != "DealDamage" or effect.get("damage_source"):
+        return None
+    if not chosen or not alone:
+        return None
+    if target["type"] == "Any":
+        return Named(PARENT, frozenset({PERMANENT_OR_PLAYER}))
+    return Named(PARENT, kinds_of(target))
 
 
 #: What an instruction did to the card it moved, by the zone it went to.
@@ -424,6 +470,14 @@ OF_A_GROUP = frozenset(
 
 #: Instructions that show the top of your library, or go through it.
 _SHOWS = frozenset({"RevealTop", "RevealUntil"})
+
+
+def _this_way(body: dict) -> str | None:
+    effect = body.get("effect") or {}
+    if effect.get("type") == "RemoveCounter":
+        return "removed"
+    exiled = effect.get("type") in _MOVES and effect.get("destination") == "Exile"
+    return "exiled" if exiled else None
 
 
 def _reveals(body: dict) -> bool:

@@ -4630,16 +4630,10 @@ PARKED_FLIP_OUTCOME = "per_object_coin_flip_outcome"
 PER_OBJECT_FLIP_ARM = "per_object"
 
 #: phase's name for a clause it parks with an "unless" it could not attach
-#: (an ``Unimplemented`` node's ``name``): "discard a card unless this spell
-#: was cast using teamwork" (Timeline Inquiry).
+#: (an ``Unimplemented`` node's ``name``): "discard a card unless you waterbend
+#: {2}" (Waterbending Lesson).
 PARKED_UNLESS = "Unsupported unless clause"
 
-#: The escapes of a parked discard's "unless" read as a condition at the one
-#: condition value (the coordinator's G110 as revised, under the owner's
-#: delegation, by the owner's ONE-VALUE: "An additional-cost condition reads
-#: the same value"): an additional cost of the card's paid
-#: (``clause_grammar.UnlessEscape``).
-UNLESS_CONDITIONS: frozenset[str] = frozenset({"additional_cost"})
 #: The escapes of a parked discard's "unless" that are an action of the
 #: controller's own as the ability resolves ("unless you waterbend {2}" —
 #: Waterbending Lesson; CR 701.67a: "Waterbend [cost]" means "Pay [cost]"),
@@ -4659,6 +4653,19 @@ def parked_unless_discard(node: object) -> UnlessDiscard | None:
         return None
     description = getattr(node, "description", None)
     return unless_discard(description) if isinstance(description, str) else None
+
+
+def escaped_by_a_paid_cost(node: object, asked: object) -> bool:
+    """Whether the instruction ``node``, under the condition ``asked``, is a
+    discard its player is spared where an additional cost of the card was paid
+    ("discard a card unless this spell was cast using teamwork" — Timeline
+    Inquiry; "unless her additional cost was paid" — Katara, Seeking Revenge),
+    an optional cost of their own (:data:`_PAID_CONDITIONS`). Read
+    as a condition at the one condition value (the coordinator's G110 as
+    revised, by the owner's ONE-VALUE: "An additional-cost condition reads the
+    same value")."""
+    denied = getattr(asked, "condition", None) if tag_of(asked) == "Not" else None
+    return tag_of(node) == "Discard" and tag_of(denied) == "AdditionalCostPaid"
 
 
 def parked_flip_outcome(wrapper: object) -> object | None:
@@ -4953,14 +4960,15 @@ def exclusive_arms(
     sub-ability likewise, its own instruction and chain to a new sentence the
     ``taken`` arm ("If they don't, put those cards into your graveyard and
     draw five cards" — Covenant of Minds); an "if"
-    with an ``else_ability`` its own instruction ``taken``, the "otherwise"
-    the ``rest``. A vote's choices are arms only where the choice with the
-    most votes happens (``TopVotes``: will of the council); a vote whose every
-    vote has its effect (council's dilemma, ``PerVote``) has none. The modes
-    of an ability that chooses at random are arms (:func:`random_mode_count`).
-    A discard phase parks under an "unless" whose escape is a condition
-    (:data:`UNLESS_CONDITIONS`) is the ``rest`` of an "otherwise" whose
-    ``taken`` arm holds no instruction (:func:`parked_unless_discard`).
+    with an ``else_ability`` its own instruction and the chain of its sentence
+    ``taken``, the "otherwise" the ``rest``. A vote's choices are arms only
+    where the choice with the most votes happens (``TopVotes``: will of the
+    council); a vote whose every vote has its effect (council's dilemma,
+    ``PerVote``) has none. The modes of an ability that chooses at random are
+    arms (:func:`random_mode_count`).
+    A discard whose escape is an additional cost paid
+    (:func:`escaped_by_a_paid_cost`) is the ``rest`` of an "otherwise" whose
+    ``taken`` arm holds no instruction.
     The controller's own choices (modes, "or") are no arms here.
     ``chosen_zones``: :func:`counted_cast_zones`, for an arm's ``cast``."""
     out: list[ExclusiveArm] = []
@@ -5001,29 +5009,17 @@ def exclusive_arms(
                 1 / len(FLIP_OUTCOME_FIELDS),
             )
         )
-    escaped = (
-        parked_unless_discard(getattr(node, "effect", None))
-        if field == "effect"
-        else None
-    )
-    if escaped is not None and escaped.escape in UNLESS_CONDITIONS:
-        # a discard under an "unless" whose escape is a condition (CR
-        # 118.12a: "[Do something] unless [a player does something else]"
-        # means "[A player may do something else]. If [that player doesn't],
-        # [do something]"): the discard is the arm the escape's condition does
-        # not give, the "otherwise" of it; the arm it gives holds no
-        # instruction (G110 as revised; an escape the controller declines,
-        # :data:`UNLESS_DECLINED`, is no outcome: the discard happens)
-        out.append(
-            ExclusiveArm(
-                node,
-                "otherwise",
-                "rest",
-                2,
-                None,
-                own=escaped.escape == "additional_cost",
-            )
-        )
+    if field == "effect" and escaped_by_a_paid_cost(
+        getattr(node, "effect", None), getattr(node, "condition", None)
+    ):
+        # a discard "unless [an additional cost] was paid" (CR 118.12a: "[Do
+        # something] unless [a player does something else]" means "[A player
+        # may do something else]. If [that player doesn't], [do something]"):
+        # the discard is the arm the escape's condition does not give, the
+        # "otherwise" of it; the arm it gives holds no instruction (G110 as
+        # revised; an escape the controller declines, :data:`UNLESS_DECLINED`,
+        # is no outcome: the discard happens)
+        out.append(ExclusiveArm(node, "otherwise", "rest", 2, None, own=True))
     if field == "effect" and (parked := _parked_otherwise_of(root, node)) is not None:
         # the "if" sentence before a parked "Otherwise" (:func:`parked_
         # otherwise_weighed`): the arm its dropped condition gives
@@ -5069,9 +5065,14 @@ def exclusive_arms(
         and _present(cond)
         and cond is not None
         and isinstance(other, TypedMirrorNode)
-        and field in ("effect", "else_ability")
+        and (
+            field in ("effect", "else_ability")
+            # "put a flood counter on ~ and draw a card. Otherwise, ..."
+            or (field == "sub_ability" and not starts_sentence(sub))
+        )
     ):
-        out.append(arm(node, "otherwise", "taken" if field == "effect" else "rest"))
+        rest = field == "else_ability"
+        out.append(arm(node, "otherwise", "rest" if rest else "taken"))
     if field == "effect" and isinstance(sub, TypedMirrorNode):
         sub_kind = _instead_kind(sub)
         if (
@@ -20534,10 +20535,20 @@ def planeswalkers_only_beside_creatures(tree: ConceptTree) -> bool:
     touches loyalty keeps the planeswalker half (Spark Double's copy enters with
     an extra loyalty counter); one phase types no planeswalker filter for
     (Lae'zel, Vlaakith's Champion's counter replacement) is not this read's to
-    decide."""
+    decide. What an instruction asks of its own target ("instead if that target is a
+    creature or planeswalker": Light Up the Night) is removal and says nothing of your
+    board."""
     planeswalker_arms: set[int] = set()
     paired: set[int] = set()
+    of_a_target = {
+        id(held)
+        for n in tree.iter_typed()
+        if tag_of(n) == "TargetMatchesFilter"
+        for held in _iter_typed_nodes(n)
+    }
     for n in tree.iter_typed():
+        if id(n) in of_a_target:
+            continue
         if counter_kind_any(n) == "LOYALTY":
             return False
         if tag_of(n) == "Typed" and "Planeswalker" in filter_core_types(n):

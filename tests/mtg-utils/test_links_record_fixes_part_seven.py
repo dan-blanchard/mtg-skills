@@ -45,6 +45,7 @@ from mtg_utils._card_ir.clause_grammar import (
     parked_discard_count,
     unless_discard,
 )
+from mtg_utils._card_ir.crosswalk import tag_of
 from mtg_utils._card_ir.crosswalk.reads import effect_arms
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
@@ -347,20 +348,14 @@ def test_intets_play_waits_on_its_payment(board, hand):
 # ── fix round 1: a discard "unless ..." (G110) ─────────────────────────────────
 
 
-# invariant: the ways out it reads still; a state of this turn went to our parser
+# invariant: the ways out it reads still; a state of this turn and an additional cost
+# paid went to our parser
 @pytest.mark.parametrize(
     ("clause", "read"),
     [
         (
-            (
-                "discard a card unless this spell was cast using teamwork"
-                " (unless: this spell was cast using teamwork)"
-            ),
-            UnlessDiscard(1, "additional_cost"),
-        ),
-        (
-            "discard a card unless her additional cost was paid",
-            UnlessDiscard(1, "additional_cost"),
+            "discard a card unless you waterbend {2} (unless: you waterbend {2})",
+            UnlessDiscard(1, "paid"),
         ),
         ("discard a card unless you waterbend {2}", UnlessDiscard(1, "paid")),
         (
@@ -398,9 +393,10 @@ def test_the_grammar_reads_an_unless_discard(clause, read):
 )
 def test_the_discard_is_the_escapes_otherwise(name, own):
     (tree,) = trees_for(test_card(name))
-    (unit,) = [u for u in tree.units if any(c.recovered_by for c in u.effects)]
-    (parked,) = [c for c in unit.effects if c.recovered_by == "discard"]
-    (arm,) = effect_arms(unit.node)[id(parked.node)]
+    ((unit, discard),) = [
+        (u, c) for u in tree.units for c in u.effects if tag_of(c.node) == "Discard"
+    ]
+    (arm,) = effect_arms(unit.node)[id(discard.node)]
     assert (arm.kind, arm.arm, arm.own) == ("otherwise", "rest", own)
 
 

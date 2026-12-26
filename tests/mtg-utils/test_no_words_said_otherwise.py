@@ -1291,7 +1291,7 @@ def test_a_rule_reads_words_by_the_grammar_alone(path):
 #: The regular expressions that still read a parked clause outside the grammar
 #: (``clause_grammar``, from "Sentences phase parks whole"). They move into productions
 #: with the parser's slices; the number may only shrink.
-PARKED_EXPRESSIONS = 16
+PARKED_EXPRESSIONS = 10
 
 
 def test_the_parked_expressions_only_shrink():
@@ -1307,7 +1307,7 @@ def test_the_parked_expressions_only_shrink():
 #: none, and each number may only shrink: words are read by the grammar.
 EXPRESSIONS = {
     "_combinators.py": 4,
-    "clause_grammar.py": 99,
+    "clause_grammar.py": 93,
     "crosswalk/boosts.py": 1,
     "crosswalk/core.py": 1,
     "crosswalk/cost_text.py": 3,

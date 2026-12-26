@@ -40,6 +40,7 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     one_of,
     say,
     separated,
+    symbols,
     whole,
 )
 from mtg_utils._card_ir.oracle.oracle_quantity import (
@@ -140,12 +141,27 @@ class CastFor:
 
 
 @dataclass(frozen=True)
+class PaidMore:
+    """The card's additional cost was paid as it was cast: phase's ``origin`` of it,
+    where the words name the keyword that gave it one."""
+
+    origin: str | None
+
+
+@dataclass(frozen=True)
 class Most:
     """More objects of ``kind`` are ``whose`` than any other player's; ``None``: a
     player's, whoever that is."""
 
     kind: dict
     whose: dict | None = None
+
+
+@dataclass(frozen=True)
+class WentThisWay:
+    """The instruction before moved one of these."""
+
+    filter: dict
 
 
 @dataclass(frozen=True)
@@ -200,10 +216,12 @@ Condition = (
     | Holds
     | Is
     | Paid
+    | WentThisWay
     | Spent
     | Stands
     | CastFrom
     | CastFor
+    | PaidMore
     | Most
     | YourTurn
     | YouDid
@@ -310,31 +328,51 @@ def _cast_from(ctx: ParseContext) -> comb.Parser[Condition]:
     return map_opt(say("you cast", already_named(ctx), _CAST_FROM), of_the_event)
 
 
-#: The other costs phase says a card was cast for, and madness, a slot of ours.
+#: The other costs phase says a card was cast for, and madness, a slot of ours. The
+#: first five have a word of their own at phase where the card does another thing
+#: "instead" as one was paid.
+_COSTS_WITH_AN_INSTEAD = {
+    "ninjutsu": "Ninjutsu",
+    "prowl": "Prowl",
+    "sneak": "Sneak",
+    "spectacle": "Spectacle",
+    "surge": "Surge",
+}
 _OTHER_COST = one_of(
     {
+        **_COSTS_WITH_AN_INSTEAD,
         "emerge": "Emerge",
         "madness": "Madness",
         "mayhem": "Mayhem",
-        "ninjutsu": "Ninjutsu",
-        "prowl": "Prowl",
-        "sneak": "Sneak",
-        "spectacle": "Spectacle",
-        "surge": "Surge",
     }
 )
 
 
+def _own(ctx: ParseContext) -> comb.Parser[Named]:
+    """ "Its", "her", "~'s", "this spell's": the card's own, said of nothing else. "His"
+    and "her" are said of a card that is a person, never of one the words call by its
+    kind: that is "it"."""
+    its = map_opt(lit("its"), lambda _its: ctx.it())
+    by_name = one_of(bag(("his", "her", "~'s", "this spell's"), Named(SELF)))
+    return map_opt(
+        comb.alt(its, by_name), lambda who: who if who.node == SELF else None
+    )
+
+
 def _cast_for(ctx: ParseContext) -> comb.Parser[Condition]:
     """``its madness cost was paid``: the card's own."""
-    its = map_opt(lit("its"), lambda _its: ctx.it())
-    by_name = comb.value(Named(SELF), comb.tag("~'s"))
+    paid = say(_own(ctx), _OTHER_COST, "cost was paid")
+    return paid.map(lambda read: CastFor(*read))
 
-    def itself(read: list) -> CastFor | None:
-        who, variant = read
-        return CastFor(who, variant) if who.node == SELF else None
 
-    return map_opt(say(comb.alt(its, by_name), _OTHER_COST, "cost was paid"), itself)
+def _paid_more(ctx: ParseContext) -> comb.Parser[Condition]:
+    """``her additional cost was paid``, ``this spell was cast using teamwork``."""
+    spell = comb.alt(lit("this spell"), lit("~"))
+    using = say(spell, "was cast using", one_of({"teamwork": "Teamwork"}))
+    return comb.alt(
+        comb.value(PaidMore(None), say(_own(ctx), "additional cost was paid")),
+        using.map(lambda read: PaidMore(read[1])),
+    )
 
 
 def _stands(ctx: ParseContext) -> comb.Parser[Condition]:
@@ -808,10 +846,14 @@ def _being(ctx: ParseContext) -> comb.Parser[tuple[list[dict], bool]]:
         lambda r: ([_typed((), state) for state in r[0]], r[1] == [" or "] * len(r[1]))
     )
     kind = _of_a_kind(ctx).map(lambda node: ([node], False))
-    color = COLOR.map(
-        lambda name: ([_typed((), {"type": "HasColor", "color": name})], False)
-    )
+    color = separated(COLOR, " and/or ", " or ").map(_colored)
     return comb.alt(states, kind, color)
+
+
+def _colored(read: tuple[list[str], list[str]]) -> tuple[list[dict], bool]:
+    """``red``, ``white and/or blue``: one filter, of any one of the colors."""
+    each = [_typed((), {"type": "HasColor", "color": name}) for name in read[0]]
+    return [{"type": "Or", "filters": each} if each[1:] else each[0]], False
 
 
 def _is(ctx: ParseContext) -> comb.Parser[Condition]:
@@ -860,6 +902,48 @@ def _is_and_has(ctx: ParseContext) -> comb.Parser[Condition]:
     )
 
 
+def _protected(ctx: ParseContext) -> comb.Parser[Condition]:
+    """``an opponent protects it``, ``you protect that battle`` (CR 310.9)."""
+    who = one_of({"an opponent protects": "Opponent", "you protect": "You"})
+
+    def made(read: list) -> Condition:
+        by, battle = read
+        protector = {"type": "ProtectorMatches", "controller": by}
+        return Is(Named(battle.node, battle.kinds), _typed((), protector))
+
+    return say(who, already_named(ctx)).map(made)
+
+
+#: ``no counters``, ``three or more charge counters``: the total the removing told of,
+#: in the form phase's own change for these words has (its request #12774, open in
+#: December 2026).
+_SO_MANY_COUNTERS = say(
+    comb.alt(comb.value(("EQ", 0), lit("no")), _AT_LEAST.map(lambda n: ("GE", n[0]))),
+    ANY_COUNTER_NOUN,
+).map(lambda read: Compare({"type": "PreviousEffectAmount"}, *read[0]))
+_WAS = comb.alt(lit("was"), lit("were"), lit("is"), lit("are"))
+
+
+def _went_this_way(ctx: ParseContext) -> comb.Parser[Condition]:
+    """``an instant card or a card with flash is exiled this way``, ``no counters were
+    removed this way``: what the instruction before did, and to what."""
+
+    def of_kinds(read: tuple[list, list[str]]) -> Condition | None:
+        found = [kind for _one, (several, _joints) in read[0] for kind in several]
+        theirs = any(kind.controller for kind in found)
+        return None if theirs else WentThisWay(joined(found))
+
+    card = say(ARTICLE, filters(ctx, moved=True))
+    of = {
+        "exiled": map_opt(separated(card, " or "), of_kinds),
+        "removed": _SO_MANY_COUNTERS,
+    }
+    if ctx.this_way not in of:
+        return comb.alt()
+    said = say(of[ctx.this_way], _WAS, ctx.this_way, "this way")
+    return said.map(lambda read: read[0])
+
+
 def _of_it(ctx: ParseContext, read: list) -> list | None:
     named = ctx.it()
     return [named, *read] if named else None
@@ -889,7 +973,7 @@ _X_IS = say("X is", comb.alt(_AT_LEAST, _AT_MOST, NUMBER.map(lambda n: (n, n))))
     lambda r: Compare({"type": "CostXPaid"}, *_compared(*r[0]))
 )
 
-_PIPS = comb.many(one_of({f"{{{sign}}}": color for color, sign in MANA_SIGNS.items()}))
+_PIPS = comb.many(symbols({sign: color for color, sign in MANA_SIGNS.items()}))
 _WAS_SPENT = one_of({"was spent": False, "wasn't spent": True})
 _ON_THE_CAST = ("was spent", "to cast it")
 
@@ -927,6 +1011,7 @@ KINDS: tuple[Callable[[ParseContext], comb.Parser[Any]], ...] = (
     _stands,
     _cast_from,
     _cast_for,
+    _paid_more,
     _spells_cast,
     lambda _ctx: _LANDS_PLAYED,
     _attacked,
@@ -945,6 +1030,8 @@ KINDS: tuple[Callable[[ParseContext], comb.Parser[Any]], ...] = (
     lambda ctx: comb.alt() if ctx.tells_x else _X_IS,
     _paid,
     _spent,
+    _protected,
+    _went_this_way,
     _is_and_has,
     _is,
 )
@@ -976,7 +1063,7 @@ def spoken_of(read: Condition) -> Named | None:
             return (named[0] if alike else UNTOLD) if named else None
         case CountersOn() | Is() | Spent() | Stands() | CastFrom() | CastFor():
             return read.who
-        case Compare(count=1) | Holds() | Paid():
+        case Compare(count=1) | Holds() | Paid() | WentThisWay():
             return UNTOLD
     return None
 
@@ -989,6 +1076,28 @@ def zone_asked(read: Condition | None) -> str | None:
         case Joined("And", of):
             return next((zone for c in of if (zone := zone_asked(c))), None)
     return None
+
+
+def instead(node: dict) -> dict:
+    """The condition ``node`` of an instruction done in the place of the one before
+    it (CR 614.1a), as phase writes it."""
+    paid = node.get("variant") if node["type"] == "CastVariantPaid" else None
+    if paid in _COSTS_WITH_AN_INSTEAD.values():
+        return {"type": "CastVariantPaidInstead", "variant": paid}
+    if node == {"type": "AdditionalCostPaid"}:
+        return {"type": "AdditionalCostPaidInstead"}
+    return {"type": "ConditionInstead", "inner": node}
+
+
+#: Every word phase has for a condition of that sort.
+INSTEAD = frozenset(
+    {
+        "AdditionalCostPaidInstead",
+        "CastVariantPaidInstead",
+        "ConditionInstead",
+        "TargetHasKeywordInstead",
+    }
+)
 
 
 # ── A condition as each layer of phase's tree writes it ──────────────────────
@@ -1101,7 +1210,7 @@ def _state(read: Is, layer: Layer, ctx: ParseContext) -> dict | None:
         both = ("type_filters", "properties")
         held = {name: [*read.who.node[name], *read.filter[name]] for name in both}
         return {"type": "ControlsType", "filter": {**read.who.node, **held}}
-    if layer == "trigger" and read.who == ctx.event and ctx.moved is not None:
+    if layer != "static" and read.who == ctx.event and ctx.moved is not None:
         origin, destination = ctx.moved
         went = {"origin": origin, "destination": destination, "filter": read.filter}
         node = {"type": "ZoneChangeObjectMatchesFilter", **went}
@@ -1207,6 +1316,9 @@ def lower(read: Condition, layer: Layer, ctx: ParseContext) -> dict | None:
         case Paid():
             paid = {"type": "CostPaidObjectMatchesFilter", "filter": read.filter}
             return paid if layer == "instruction" else None
+        case WentThisWay():
+            went = {"type": "ZoneChangedThisWay", "filter": read.filter}
+            return went if layer == "instruction" else None
         case Spent():
             return _mana_spent(read, layer)
         case Stands():
@@ -1216,6 +1328,11 @@ def lower(read: Condition, layer: Layer, ctx: ParseContext) -> dict | None:
         case CastFor(variant=variant):
             paid = {"type": "CastVariantPaid", "variant": variant}
             return paid if layer != "static" else None
+        case PaidMore(origin=origin):
+            paid = {"type": "AdditionalCostPaid"} | (
+                {"origin": origin} if origin else {}
+            )
+            return paid if layer == "instruction" else None
         case Most():
             return _the_most(read, layer)
         case CountersOn(left=True) if layer == "trigger":

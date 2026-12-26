@@ -8,9 +8,13 @@ from dataclasses import dataclass, replace
 
 from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle.context import (
+    ANY_PLAYER,
     OF_A_GROUP,
+    PARENT,
+    PERMANENT_OR_PLAYER,
     SELF,
     UNTOLD,
+    Named,
     ParseContext,
     acted_on,
 )
@@ -27,6 +31,9 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     CARDS,
     COUNT,
     COUNTER_NOUN,
+    GENERIC_MANA,
+    HAS,
+    MANA_SIGNS,
     NUMBER,
     X,
     fixed,
@@ -34,9 +41,11 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     map_opt,
     one_of,
     say,
+    symbols,
 )
 from mtg_utils._card_ir.oracle.oracle_quantity import OF_THE_SOURCE, amount
 from mtg_utils._card_ir.oracle.oracle_target import (
+    CALLED,
     FACE_DOWN,
     Filter,
     Thing,
@@ -49,6 +58,7 @@ from mtg_utils._card_ir.oracle.oracle_target import (
     one_or_another,
     one_thing,
     so_many,
+    target_spells,
     with_a_group,
 )
 
@@ -97,10 +107,10 @@ _EACH_WHO = say(
 ).map(_each_who)
 
 
-_AN_OPPONENT = Filter((), "Opponent", ()).node()
+AN_OPPONENT = Filter((), "Opponent", ()).node()
 _TARGET = {
     "target player": Actor({"type": "Player"}),
-    "target opponent": Actor(_AN_OPPONENT),
+    "target opponent": Actor(AN_OPPONENT),
 }
 _YOU = Actor(CONTROLLER, third=False)
 
@@ -270,6 +280,39 @@ def remove_counters(ctx: ParseContext) -> comb.Parser[Body]:
 
     where = comb.alt(one_thing(ctx), group(ctx))
     return map_opt(say("remove", COUNT, COUNTER_NOUN, "from", where), body)
+
+
+def add_mana(_ctx: ParseContext) -> comb.Parser[Body]:
+    """ "add {G}{G}", "add {C}", "add {C}{G}{U}": all of it one color's, none's, or some
+    of each."""
+
+    def body(read: list) -> Body | None:
+        colors = [color for color in read[0] if color]
+        without = len(read[0]) - len(colors)
+        if not read[0]:
+            return None
+        made: dict = {"type": "Fixed", "colors": colors}
+        if without and colors:
+            made = {"type": "Mixed", "colorless_count": without, "colors": colors}
+        elif without:
+            made = {"type": "Colorless", "count": fixed(without)}
+        return Body({"type": "Mana", "produced": made})
+
+    return map_opt(say("add", PIPS), body)
+
+
+#: "{C}" is colorless (CR 107.4c).
+PIPS = comb.many(
+    symbols({sign: color for color, sign in MANA_SIGNS.items()} | {"C": None})
+)
+
+
+def counter(_ctx: ParseContext) -> comb.Parser[Body]:
+    """ "counter target spell", "counter up to one target spell" (CR 701.6a)."""
+    chosen = say("counter", comb.Parser(target_spells))
+    return chosen.map(
+        lambda read: on(read[0], {"type": "Counter", "target": read[0].node})
+    )
 
 
 def tap_or_untap(ctx: ParseContext) -> comb.Parser[Body]:
@@ -444,6 +487,11 @@ def damage(ctx: ParseContext) -> comb.Parser[Body]:
     if ctx.player:
         them = [lit("that player"), *([lit("them")] if ctx.last is None else [])]
         to_one.append(comb.value(Thing(ctx.player, "named"), comb.alt(*them)))
+    if (hit := ctx.that(PERMANENT_OR_PLAYER)) is not None:
+        anyone = comb.value(
+            Thing(hit.node, "named"), lit(f"that {PERMANENT_OR_PLAYER}")
+        )
+        to_one.append(anyone)
     if not ctx.chose:
         to_one.append(_A_PLAYER)
 
@@ -479,7 +527,9 @@ def damage(ctx: ParseContext) -> comb.Parser[Body]:
         def go(s: str) -> tuple[list, str] | None:
             found = comb.alt(
                 comb.seq(already_named(ctx), comb.tag(" deals ")),
-                say("have", already_named(ctx), comb.tag("deal ")),
+                say(HAS, already_named(ctx), comb.tag("deal ")).map(
+                    lambda read: read[1:]
+                ),
             ).run(s)
             if found is None:
                 return None
@@ -509,6 +559,28 @@ def damage(ctx: ParseContext) -> comb.Parser[Body]:
         map_opt(said(with_a_group(ctx)), both),
         map_opt(said(whom), one),
     )
+
+
+#: "5 damage", "X damage", "X plus 1 damage".
+_SO_MUCH = comb.alt(
+    say("X plus", NUMBER).map(lambda r: {"type": "Offset", "inner": X, "offset": r[0]}),
+    NUMBER,
+    _X,
+)
+
+
+def damage_again(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "~ deals 5 damage", "it deals X plus 1 damage", and no word of whom: said of the
+    target the card dealt damage to in the instruction this one takes the place of.
+    "It" is what dealt that."""
+    if ctx.hit is None:
+        return comb.alt()
+
+    def body(read: list) -> Body:
+        effect = {"type": "DealDamage", "amount": fixed(read[1]), "target": PARENT}
+        return Body(effect, acted_on=UNTOLD)
+
+    return say(comb.alt(lit("~"), lit("it")), "deals", _SO_MUCH, "damage").map(body)
 
 
 #: Phase's word for what deals the damage, by the object it is.
@@ -569,6 +641,84 @@ def for_each(body: Body, players: str, least: int) -> Body | None:
     return replace(body, multi_target=many, acted_on=UNTOLD)
 
 
+# ── Unless a player does something else ──────────────────────────────────────
+
+#: "{3}", "{2}{U}", "{W}{W}".
+_MANA = comb.seq(comb.opt(GENERIC_MANA), PIPS)
+
+
+def _mana(read: list) -> dict | None:
+    generic, pips = read
+    if None in pips or not (generic or pips):
+        return None
+    cost = {"type": "Cost", "shards": pips, "generic": generic or 0}
+    return {"type": "Mana", "cost": cost}
+
+
+def _who_pays(ctx: ParseContext) -> comb.Parser[tuple[dict, bool]]:
+    """Who may do something else, as phase names a player, and whether the verb is said
+    of a third person ("pays"): the one the words name."""
+    arms = [comb.value((CONTROLLER, False), lit("you"))]
+    if ctx.player is not None and ctx.actor is None:
+        arms.append(comb.value((ctx.player, False), lit("they")))
+        arms.append(comb.value((ctx.player, True), lit("that player")))
+    arms.append(comb.value((AN_OPPONENT, True), lit("target opponent")))
+    chosen = {"its": ctx.it(), **{f"that {kind}'s": ctx.that(kind) for kind in CALLED}}
+    theirs = [f"{whose} controller" for whose, one in chosen.items() if _is_target(one)]
+    arms += [comb.value((_ITS_CONTROLLER, True), lit(words)) for words in theirs]
+    return comb.alt(*arms)
+
+
+_ITS_CONTROLLER = {"type": "ParentTargetController"}
+
+
+def _is_target(named: Named | None) -> bool:
+    return named is not None and named.node == PARENT
+
+
+#: The card itself, given up.
+_SACRIFICED = {"type": "Sacrifice", "target": SELF, "count": 1}
+
+
+def _done_else(ctx: ParseContext, *, third: bool) -> comb.Parser[dict]:
+    """What a player does so that the instruction is not followed, as phase's
+    ``AbilityCost``: "pay {3}", "pay mana equal to <amount>", "sacrifice ~", "have ~
+    deal 3 damage to them"."""
+    pay, sacrifice = ("pays", "sacrifices") if third else ("pay", "sacrifice")
+    # "its power" would be of what: the target, or what the player pays for
+    counted_ = amount(replace(ctx, last=UNTOLD))
+    much = say(pay, "mana equal to", counted_).map(
+        lambda read: {"type": "ManaDynamic", "quantity": read[0]}
+    )
+    itself = map_opt(
+        say(sacrifice, already_named(ctx)),
+        lambda read: _SACRIFICED if read[0].node == SELF else None,
+    )
+    them = replace(ctx, player=ANY_PLAYER, last=None, hit=None, chose=True)
+
+    def dealt(body: Body) -> dict | None:
+        alone = body.effect.get("target") == ANY_PLAYER and not body.fields()
+        return {"type": "EffectCost", "effect": body.effect} if alone else None
+
+    return comb.alt(
+        map_opt(say(pay, _MANA), lambda read: _mana(read[0])),
+        much,
+        itself,
+        map_opt(damage(them), dealt),
+    )
+
+
+def unless_paid(ctx: ParseContext, rest: str) -> tuple[dict, str] | None:
+    """The "unless <player> <does something>" behind an instruction (CR 118.12a), as
+    phase's ``unless_pay``."""
+    who = comb.seq(comb.tag(" unless "), _who_pays(ctx), comb.tag(" ")).run(rest)
+    if who is None:
+        return None
+    (_word, (payer, third), _space), act = who
+    cost = _done_else(ctx, third=third).run(act)
+    return None if cost is None else ({"cost": cost[0], "payer": payer}, cost[1])
+
+
 # ── One instruction or another ───────────────────────────────────────────────
 
 
@@ -626,6 +776,8 @@ ARMS: tuple[Arm, ...] = (
     by_a_player,
     put_counters,
     remove_counters,
+    add_mana,
+    counter,
     given_control,
     tap_or_untap,
     destroy,

@@ -441,18 +441,19 @@ def test_a_condition_phase_drops_is_read_from_the_recovery_mark(name):
     """Jared Carthalion's "If that card was all colors, … create two Treasure
     tokens" is typed as a plain step; the recovery stage marks it
     (``ConceptNode.unread``), so the link is conditional and counts once.
-    Bounty of the Luxa's "Otherwise, add {C}{G}{U}", marked so too, is the
-    "otherwise" arm of an outcome the record holds since record fixes, part
-    four, fix 1 (``test_links_record_fixes_part_four.py``)."""
+    Bounty of the Luxa's "Otherwise, add {C}{G}{U}" was marked so too: our parser
+    reads it (``test_links_record_fixes_part_four.py``)."""
     link = _only(name)
     assert link.conditional
     assert "a condition" in link.unpriced
 
 
+# invariant: a canary on phase's records, less the card our parser reads now
 @pytest.mark.retirement_canary
 @pytest.mark.parametrize(
     ("name", "tag"),
-    [("Bounty of the Luxa", "Mana"), ("Jared Carthalion", "Token")],
+    # our parser reads Bounty of the Luxa's ("no counters were removed this way")
+    [("Jared Carthalion", "Token")],
 )
 def test_phase_still_types_these_conditions_as_plain_steps(name, tag):
     """Retires the recovery marks above once phase types the condition
