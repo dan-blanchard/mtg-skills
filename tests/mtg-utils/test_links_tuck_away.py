@@ -281,6 +281,16 @@ def test_a_modes_own_page_reads_out_the_draw_it_costs(
     assert lost - 0.01 <= got.value <= lost + 0.01
 
 
+# invariant: the label stood and had no test; it fails where a card with several ways to
+# cast it is read for its label by the share of the turns the creature is away
+def test_a_removal_that_comes_back_keeps_its_label_on_commander() -> None:
+    """Roil Spout, on top of its owner's library, awakened too: .282 creatures over the
+    time away, and a removal spell all the same."""
+    card = test_card("Roil Spout")
+    assert 0.27 <= impact.impact(card, COMMANDER, "theirs")[0] <= 0.29
+    assert removes_for_a_row(card, COMMANDER)
+
+
 def test_what_a_permanent_that_is_no_creature_reads_is_stated() -> None:
     """The digest's G782: chosen for its kind, with the rule and the direction."""
     got = nc.permanents_removed(test_card("Plow Under"), LIMITED).theirs
@@ -291,7 +301,10 @@ def test_what_a_permanent_that_is_no_creature_reads_is_stated() -> None:
     assert {nc.LIBRARY_STATED, nc.LIBRARY_CHOICE} <= set(chosen.words)
     draw = _their_draw("Plow Under", LIMITED)
     assert draw.status == "stated"
-    assert draw.words == (nc.LIBRARY_STATED,)
+    # HIGH is said of the turns away; two lands' draws read as one land's are LOW
+    assert set(draw.words) == {nc.LIBRARY_DRAWN, nc.AS_ONE}
+    assert "HIGH" not in " ".join(draw.words)
+    assert _their_draw("Primal Command", LIMITED).words == (nc.LIBRARY_DRAWN,)
     # one target: the other permanent is an alternative to the creature, its draw no
     # second one
     spring = nc.permanents_removed(test_card("Temporal Spring"), LIMITED).theirs
