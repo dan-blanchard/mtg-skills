@@ -11,6 +11,7 @@ import pytest
 
 from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import animated as an
+from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links.body_presence import SIDES, step_at, step_of
 from mtg_utils._analysis.links.creature_body import CreatureBody, card_body
@@ -225,3 +226,21 @@ def test_a_spacecraft_counts_itself_among_the_artifacts():
     assert body.counted is not None
     assert (body.counted.power, body.counted.itself) == (1, True)
     assert 0.2 < an.presence(test_card("Uthros Research Craft"), LIMITED).value < 0.7
+
+
+def test_a_larger_size_on_your_own_turn_is_half_a_round_of_its_points():
+    """Circle of the Moon Druid is a 2/4 and a 4/2 on your turn: as many points, so
+    nothing more (its own 12.281). A body like it that becomes a 4/4 has two points more,
+    read as one of each, for your half of the round."""
+    druid = card_body(test_card("Circle of the Moon Druid"))
+    assert druid.own_turn == (4, 2)
+
+    def rent(body):
+        return sum(p for _source, _status, p in bp.rents_on(body, LIMITED, 5))
+
+    alone = dataclasses.replace(druid, own_turn=None)
+    assert rent(druid) == pytest.approx(rent(alone))
+    larger = dataclasses.replace(druid, own_turn=(4, 4))
+    more = step_of("yours", alone, 1, 1, 5) / 2
+    assert more > 0.2
+    assert rent(larger) - rent(alone) == pytest.approx(more)
