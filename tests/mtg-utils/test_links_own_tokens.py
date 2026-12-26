@@ -9,6 +9,7 @@ from mtg_utils._analysis.links import (
     deaths,
     draws,
     fed,
+    gates,
     how_many,
     how_often,
     impact,
@@ -22,7 +23,7 @@ from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
-from mtg_utils._analysis.links.life_impact import life_moved
+from mtg_utils._analysis.links.life_impact import UNREAD_AMOUNT, left_word, life_moved
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
@@ -219,8 +220,11 @@ def test_you_gain_1_life_beside_each_opponents_loss_is_yours():
 # invariant: the average deck's artifacts never reach six, so the condition's one value
 # stands, as on the base: the small chance its own Constructs bring is not put in its place
 def test_its_own_tokens_never_lower_a_condition_on_several():
-    drawn = cards_gained(test_card("Metallurgic Summonings"), COMMANDER)
-    assert 0.0395 < drawn < 0.0405
+    card = test_card("Metallurgic Summonings")
+    (back,) = draws.card_draw_links(card)
+    assert gates.share(back, card, COMMANDER) is None
+    # how many instants and sorceries come back no file holds: there may be none
+    assert cards_gained(card, COMMANDER) == 0
 
 
 def _events(name: str, board: impact.Board = LIMITED) -> float:
@@ -437,6 +441,8 @@ def test_one_or_more_goes_off_once_an_attack_with_any_of_the_kind_in_it():
 # invariant: the reading of the base, held against the creature tokens' share
 def test_tokens_you_control_that_are_no_creature_tokens_take_no_creatures_share():
     # "each token you control", Treasures and Food among them: not the share of your
-    # creatures that are tokens (.365 by it)
-    gained = life_moved(test_card("For the Common Good"), LIMITED).yours
-    assert 0.6 < gained < 0.8
+    # creatures that are tokens (.365 by it). How many stand no file holds: a word
+    card = test_card("For the Common Good")
+    (gain,) = life.card_life_links(card)
+    assert left_word(gain, card, LIMITED) == UNREAD_AMOUNT
+    assert life_moved(card, LIMITED).yours == 0

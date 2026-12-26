@@ -147,8 +147,7 @@ def test_an_amount_whose_least_is_one_is_read(name, family):
         # another permanent than the card
         ("Keruga, the Macrosage", "draw", di.MAY_BE_NONE),
         ("Karn, Gilded Guardian", "draw", di.MAY_BE_NONE),
-        # all of a kind among those shown, or what is left after each was asked for
-        ("Goblin Ringleader", "draw", di.MAY_BE_NONE),
+        # what is left of those shown after each was asked for
         ("Moonlight Bargain", "draw", di.MAY_BE_NONE),
         # "exile up to one other target ...", then return the exiled cards
         ("The Spot, Living Portal", "draw", di.MAY_BE_NONE),
@@ -156,13 +155,22 @@ def test_an_amount_whose_least_is_one_is_read(name, family):
         ("Culling Dais", "draw", di.MAY_BE_NONE),
         ("Green Goblin, Revenant", "draw", di.MAY_BE_NONE),
         ("Kjeldoran Javelineer", "leave", fm.SIZE_UNREAD),
-        ("Smaug the Magnificent", "leave", fm.SIZE_UNREAD),
     ],
 )
 def test_an_amount_that_can_be_none_has_a_word(name, family, word):
     got = _links(name, family)
     assert word in [w for _s, _v, _value, w in got], got
     assert not any(value for _s, _v, value, w in got if w == word)
+
+
+# invariant: an amount a file counts, none among its levels, is no unread one
+def test_all_of_a_kind_among_those_shown_are_counted():
+    """Goblin Ringleader: "reveal the top four cards. Put all Goblin cards revealed this
+    way into your hand": .0250 of a deck's cards, .795 casts: .795 x 4 x .0250 x .95 =
+    .076. (Smaug the Magnificent's own Treasures: ``test_links_own_tokens``.)"""
+    [(_side, _verb, drawn, word)] = _links("Goblin Ringleader", "draw")
+    assert word == ""
+    assert 0.071 < drawn < 0.081
 
 
 # invariant: a kill of any size, made once, is still read as one (G691, G727)

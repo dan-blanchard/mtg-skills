@@ -57,10 +57,9 @@ def test_an_amount_of_life_nobody_holds_is_one(
     assert _near(got, hand) if amount else got == 0
 
 
-@pytest.mark.parametrize("name", ["Dai Li Agents", "Smaug the Magnificent"])
-def test_an_attacks_count_that_can_be_none_has_no_size(name: str) -> None:
-    # creatures with counters, Treasures: there may be none (G795 (4))
-    got = life_moved(test_card(name), LIMITED)
+def test_an_attacks_count_that_can_be_none_has_no_size() -> None:
+    # creatures with counters: there may be none (G795 (4))
+    got = life_moved(test_card("Dai Li Agents"), LIMITED)
     assert (got.yours, got.theirs, got.aimed) == (0, 0, 0)
 
 
