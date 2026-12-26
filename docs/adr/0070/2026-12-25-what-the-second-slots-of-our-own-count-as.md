@@ -33,10 +33,15 @@ is the deck's: UNSIZED on every board, with its word.
 it is phase's `ObjectCountDistinct` of their colors.
 
 **An amount that can be none is never read as one** (`links.least`). "One, the least the text can mean" stands for an amount no file
-holds only where its least IS one: "that much" of the event that sets the ability off, a count the card itself is one of, "one plus
-...", a speed, an intensity, a creature's toughness. Any other has no number and a word: the life (`life_impact.UNREAD_AMOUNT`,
-`ITS_OWN`), the cards (`draw_impact.MAY_BE_NONE`, and `GIVES_UP_SOME` for a counted discard beside them) and the damage of a source
-that repeats (`families.SIZE_UNREAD`). So Niv-Mizzet, Guildpact's damage, draw and life, whose color pairs may be none, and Concert
-Kaboomist's, the noncreature spells since your last turn began, read nothing; so do Golden Ratio's and Syphon Mind's draws, which
-stood at one. What the rule cannot tell reads as none: too low, never too high. A kill made ONCE by damage of a counted size is read as
-one of any size still (G691, G727).
+holds only where its least IS one: "that much" of the event that sets the ability off or of what the instruction just before did a
+printed number of, a count the card itself or a token just made is one of, "one plus ...", a speed, an intensity, a creature's
+toughness, counters it entered with, the card set aside as this one came ("return the exiled card"), what is left of a printed
+number shown ("the other"). Any other has no number and a word: the life (`life_impact.UNREAD_AMOUNT`, `ITS_OWN`), the cards
+(`draw_impact.MAY_BE_NONE`, and `GIVES_UP_SOME` for a counted discard beside them) and the damage of a source that repeats
+(`families.SIZE_UNREAD`). So Niv-Mizzet, Guildpact's damage, draw and life, whose color pairs may be none, and Concert Kaboomist's,
+the noncreature spells since your last turn began, read nothing; so do Golden Ratio's and Syphon Mind's draws, which stood at one.
+What such an amount is paid for with is given up all the same: a price as often as the ability is used, though nobody knows how much
+it buys (`paid.bought`: Necrodominance's life), a hand for the cards that come in its place (`draw_impact.link_draws`: Memory Jar).
+Whether an opponent who may do something does is a condition, not an amount (Tempt with Bunnies), and how many copies of its own a
+deck holds is counted (Gathering Throng). What the rule cannot tell reads as none: too low, never too high. A kill made ONCE by
+damage of a counted size is read as one of any size still (G691, G727).
