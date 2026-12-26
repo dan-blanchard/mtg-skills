@@ -246,13 +246,14 @@ def test_a_saga_holds_what_it_took_until_its_last_chapter():
 def test_a_hone_counter_raises_the_creature_its_equipment_is_on():
     """+1/+0 for each Equipment (CR 122.1j), as often as HOB's log has the line (2.07 a
     copy), by the Equipment HOB's average deck has out on those turns: .1 on turn 2, .36
-    on turn 5, .47 on turn 7. .75 counters, at 1.4 points of win chance each."""
+    on turn 5, .47 on turn 7. .75 counters, a point of power each and no toughness: the
+    measured step is .9 on turn 5, .7 on turn 7, more on a flier: some .8 of a point."""
     dwalin = test_card("Dwalin, Weaponmaster")
     (link,) = card_boost_links(dwalin)
     assert (link.power, link.toughness, link.asks) == (1, 0, None)
     assert link.counts == f"{hm.PERMANENT}Subtype:Equipment"
     assert 0.6 < _printed("Dwalin, Weaponmaster", "boosts", "counters placed") < 0.95
-    assert 0.8 < _printed("Dwalin, Weaponmaster", "boosts", "yours") < 1.4
+    assert 0.45 < _printed("Dwalin, Weaponmaster", "boosts", "yours") < 0.85
     assert not _silent("Dwalin, Weaponmaster")
 
 
@@ -335,10 +336,12 @@ def test_a_creature_discarded_for_a_boost_is_the_trick_an_instant_is():
         # {6}, discarded, on .19 of the copies late in the game: a counter on each of
         # some three creatures, at 2 points a counter
         ("Action News Crew", "boosts", "yours", 0.6, 1.4),
-        # reinforce, on .40 of the copies: two counters
-        ("Fowl Strike", "boosts", "yours", 1.2, 2.0),
-        # "when you cycle this card", on .33 of the copies: two counters
-        ("Agonasaur Rex", "boosts", "yours", 0.9, 1.6),
+        # reinforce, on .40 of the copies: two counters, .73 with a creature there, at
+        # the measured step of turns 6 to 8 (1.8 to 1.4 a counter)
+        ("Fowl Strike", "boosts", "yours", 0.9, 1.4),
+        # "when you cycle this card", on .33 of the copies: two counters, .60 with a
+        # creature there, at the measured step of turns 6 to 10 (1.7 to 1.2 a counter)
+        ("Agonasaur Rex", "boosts", "yours", 0.65, 1.1),
         # the same trigger, on .31 of the copies: an artifact to destroy in one of five,
         # and no share of the copies cycled taken off a second time
         ("Webstrike Elite", "removal", "theirs: artifact", 0.05, 0.075),
@@ -419,8 +422,9 @@ def test_a_card_that_is_no_creature_is_a_body_until_it_is_turned_up():
     assert 3.5 < branch < 5.0
     assert 5.0 < weapon < 7.4
     # an Equipment only where it was cast face up (.16) or turned up: half its casts,
-    # the most of them late; 4.3 points if it were one from each of its casts
-    assert 1.3 < _printed("Concealed Weapon", "boosts", "yours") < 2.4
+    # the most of them late; three points of power at .31 a turn each (.5 on a flier),
+    # less the bend past size 6, for some two turns worn: 1.9 points on half its casts
+    assert 0.7 < _printed("Concealed Weapon", "boosts", "yours") < 1.5
     # the body answers for the keyword, and no other kind of line stands for it
     for name in ("Branch of Vitu-Ghazi", "Concealed Weapon"):
         lines = ac.classify(fm.card_row(test_card(name), COUNTED))
