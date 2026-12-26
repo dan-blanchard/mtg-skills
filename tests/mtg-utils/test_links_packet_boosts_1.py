@@ -95,11 +95,14 @@ def test_a_completed_dungeon_is_counted_by_turn():
     hand .67 turn by turn (``counts3-c/table.tsv``)."""
     parts = boosted(test_card("Cloister Gargoyle"), LIMITED).parts
     assert all(row != "R2B.G3" for part in parts for row, _status in part.inputs)
-    assert 0.60 < sum(part.value for part in parts) < 0.72
+    assert (
+        0.368 < sum(part.value for part in parts) < 0.442
+    )  # the step on the same creature, 2026-12-25
 
 
 def test_an_auras_gift_and_an_equipments_trigger_are_its_creatures():
     """ "Whenever you cast a noncreature spell, this creature gets +2/+0 until end of
     turn", handed to the equipped creature: read while the Rapier is on one."""
     assert ability_boosts(test_card("Dragon Mantle"), LIMITED).yours > 0
-    assert 0.35 < ability_boosts(test_card("Red Mage's Rapier"), LIMITED).yours < 0.75
+    # 1.19 casts of yours while it is on one, each half a round of .52 for two power
+    assert 0.28 < ability_boosts(test_card("Red Mage's Rapier"), LIMITED).yours < 0.34

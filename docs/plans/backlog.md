@@ -140,16 +140,16 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Witches' second target, so it reads as your own aim and is added, HIGH: a rule of our parser would write its `target_chooser`.
   (i) A second artifact or enchantment beside the first (Relic Crush, Return to Dust) needs a count of how often there is one.
 - **Bodies by size: what the slice `body-curve` left** (2026-12-24; ADR-0070's amendment "a body is worth its size, point by
-  point"; notes and every reader in `~/mtg/tuner-work/cause-graph/impact/body-curve/notes.md`). FIRST, the boosts: a counter, a pump
-  and an anthem still count by a band's step beside a body on the curve (the file's block `step` is theirs), and with them the two
-  readers held by kind for their sake: bestow's castings and a 0/0 token that lives by its counters
-  (`body_presence.rents_by_kind`), an Army's later amasses, a made body's own counters.
+  point"; notes and every reader in `~/mtg/tuner-work/cause-graph/impact/body-curve/notes.md`). The boosts
+  read the file's `step` since `body-step` (2026-12-25); one body is still held by kind, a 0/0 token that lives by its counters
+  (`body_presence.rents_by_kind`): its counters are a boost beside it, and on the curve the two would be read together.
   (a) What mixes kinds has no size to read: `boost_inputs.json`'s board mix counts every size of 8 and more as one and gives reach no
   size, and the graveyard's and the haste tables count by kind. With their sizes counted, the average creature saved, tapped,
   returned or locked could read the curve; until then a lock on a creature it leaves at a printed size takes a kind's stock less a
   curve's (a 3/3 left: .45 points, HIGH or LOW by the kind's own spread). (b) "Another size on your own turn" (Circle of the Moon
-  Druid, Snowmelt Stag) still compares two kinds: 0 inside a band. (c) A body that is left out of its counted or granted growth because
-  the band would not change is LOW now: Spire Mechcycle's counters, Great Hall of the Biblioplex's pump. (d) A flier
+  Druid, Snowmelt Stag) that trades power for toughness reads 0: over a round a point of toughness is worth the more, as it blocks,
+  and nobody measured what either is worth in an attack. (c) The pump a waking hands its creature (Great Hall of the Biblioplex: +1/+0
+  at each instant or sorcery) is left out, LOW: the granted trigger's event has no reader. (d) A flier
   of yours past size 6 and "can't be blocked" on a big body lean on flying's line, which errs LOW there if the other route is right.
   (e) The crew's price is the rent of a plain creature of that power without a card's text (a token's rent), tapped on every own
   turn the Vehicle is crewed: LOW where no set of yours adds up to N (with crew 1 you often tap a 2/2 or a 3/3), HIGH where the
@@ -157,7 +157,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   cancel for crew 2 and 3, and the Vehicle reads HIGH by about .7 with crew 1 and by .7 to 1.2 with crew 4 and more. So an N/N with crew N (Esika's Chariot, Shorikai, Fell Flagship,
   Shadowed Caravel) reads what a CARD's rent holds over a token's at that size, on limited 1.6 to 2.3: not 0, and not a measure of
   crewing. A Spacecraft's creature is tapped only until the ship is charged (CR 702.184a), and the price there is the same rent:
-  Uthros Research Craft (0/8) reads 0, Squadron Carrier, Lumen-Class Frigate and Candela almost 0 on limited. A creature that becomes
+  Uthros Research Craft reads .48, Squadron Carrier .53, Lumen-Class Frigate and Candela almost 0 on limited. A creature that becomes
   one for a while and taps others to do it (`waking.py`) takes the same price; no limited card moved by it.
   (f) `slice-kit repin` pins an xfail row's failing assertion as if it had moved (27 rows here, most to 0): leave those out. The rows of
   `waits_for_a_rule.tsv` whose hand figure is a body's still stand on the bands (Monstrous War-Leech's alone was moved): whoever builds
@@ -553,7 +553,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 - **Small boosts: what slice words-3 left** (2026-12-24, ADR-0070's amendment "small boosts beside
   another effect"): a price of mana, life or cards of a kind on a trigger that buys a boost alone
   keeps its word (Skyline Scout, Kate Stewart, Arrogant Poet); "sometimes" is one step for every kind
-  of permanent given up; a +2/+0 inside one band of a body's worth reads nothing (Comet Crawler); a
+  of permanent given up; a
   tapped price of a kind or of artifacts has no count of what is there (Guild Summit's Gates, Yotia
   Declares War); a pump beside a prevention (Enshrouding Mist) keeps its row and its prevention is
   silent.
@@ -562,7 +562,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   tap, a little high (Orphans of the Wheat); an artifact given up with an empty hand has no figure
   and no word (Reckless Detective); a soft counter's tax that counts your graveyard is carried from
   the soft counters, the graveyard unread (Swallowed by Leviathan); a group's pump is read on an
-  average creature, so a 4/4 that crosses no band reads high (Kor, Cause of Vengeance).
+  average creature (Kor, Cause of Vengeance).
 - **"Can't be countered" and ward: what slice P4/P5 left** (2026-12-19, ADR-0070's amendment
   "can't be countered" by the countered share; ward by the direct figure): ward's deterrence
   (unread, the number reads low); opposing counter supply on Brawl and Commander from Brawl
@@ -8504,11 +8504,10 @@ from Open)**
 
 ## From slice `boost-narrowings`
 
-- **What it left, by limited's nonland play** (the exact reading of each is in the slice's work order, section 5): a granted ability on its holder (Dragon Mantle .048, Red Mage's Rapier, Astrologian's Planisphere), a Room fully unlocked (.056), a Lesson cast (Aang .022), a reach grant (.064), mana from a Treasure (Jaded Sell-Sword .026), a completed dungeon (.030), a Class's level (.024), a boost that crosses no band (.046), a doubling (.048), bestow with X (Nyxborn Hydra .038).
+- **What it left, by limited's nonland play** (the exact reading of each is in the slice's work order, section 5): a granted ability on its holder (Dragon Mantle .048, Red Mage's Rapier, Astrologian's Planisphere), a Room fully unlocked (.056), a Lesson cast (Aang .022), a reach grant (.064), mana from a Treasure (Jaded Sell-Sword .026), a completed dungeon (.030), a Class's level (.024), a doubling (.048), bestow with X (Nyxborn Hydra .038).
 - **An attachment the card's own other ability makes** (Syr Armont's Role, Blacksmith's Talent's Sword): the line asks for it, the average deck's count does not answer it; waits for `own-supply`.
 - **Oakhollow Village's counter** (each Frog, Rabbit, Raccoon or Squirrel that entered this turn): the four kinds' counted entering (`turn_counts.json`, about .55 of all creatures entering in their sets) over your creatures, times the counter on each.
 - **`deaths._narrowing` drops what each arm of a choice asks beside a token they share**: `boosts._narrowed` puts it back for boosts; the other families are not censused.
-- **A counter on each creature every turn has no ceiling** (Barrensteppe Siege 12.2 points on limited): the band steps are added turn by turn, past the top band.
 
 ## From slice `read-tenth-C`
 
@@ -8717,9 +8716,8 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
 - The haste a token is given for good ("They gain haste." with no end: Chandra, Acolyte of Flame, Desert Warfare, Sparkspitter, City of the Daleks) keeps its word: a body's rents never read haste, and
   the reading of haste for the turn takes only one that ends. None is a limited card. The same reading would do: each token's attack on its first able turn, in life points.
 - Volatile Fault's Treasure (.049 of play, a land) is yours and keeps its word: read by the mana number's own rule for one use it would be .96 mana, six times the .16 uses of the line that makes it. The mana of a token beside an answer wants the ANSWER's uses (Spiked Pit Trap reads .36 the same way).
-- Slime Against Humanity's token stays a 2/2 with its counters a word: no file holds the copies of a card in its own graveyard and exile. One copy more makes it a 3/3, the next band.
+- Slime Against Humanity's token stays a 2/2 with its counters a word: no file holds the copies of a card in its own graveyard and exile. One copy more makes it a 3/3.
 - Aatchik, Emerald Radian makes a token for each artifact and/or creature card in your graveyard and still counts ONE (.61 tokens); the creature cards alone give 1.01. The count of made tokens is read by the tuner: a scored slice's.
-- Otterball Antics' counter comes only on the second cast, 1/1 to 2/2 in one band: it adds nothing and keeps its word.
 - Haste given to each creature that enters (Wartime Protestors) or to the other creatures once (Draconautics Engineer) keeps its word: read by the event's rate, the first gives .97 hasty arrivals where the counter of the same trigger is placed .60 times; the two halves have to agree first.
 - Haste for a turn leaves out: menace, lifelink and other keywords of that one attack (Midnight Mayhem), the creatures beside the tokens where every one of a kind gets it, and tokens whose line also raises power (Heroic Reinforcements, Kavaron, Kyren Flamewright).
 - Open, with their words: vigilance (Pym Particles), indestructible (Inspiring Call, For the Common Good) and hexproof (Veil of Summer) for a turn; protection from a color for legendary creatures (Éowyn, Fearless Knight); the deathtouch and lifelink one spell gets (Judith, Carnage Connoisseur).
@@ -8746,7 +8744,9 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
 - **Two arms of one replacement are two learned lines** (Thunderous Velocipede: one counter, "otherwise" three).
 - **A price every number leaves out and no word says**: other permanents tapped (23 cards, .78% of play), counters removed
   (17, .12%), cards exiled from a graveyard (52, 1.29%, most of them the card itself).
-- **A price paid for an effect at 0 makes a card worse than none** (Ravenous Bloodseeker, Noose Constrictor; .062%).
+- **A lasting counter bought at a loss keeps its price** (a creature or a card given up for one +1/+1 counter): only a boost
+  for a turn is held to what its price is worth (`paid.at_a_loss`, 2026-12-25), and what an artifact, a Food or a land
+  given up is worth nobody has counted.
 - **A crafted back's chance looks low** (Inverted Iceberg .29 by turn 8, .51 of copies counted).
 - **`token_counts.second_in_a_turn` hands the fed rate limited's board** on every board.
 - **Split cards at both halves' joint mana value**; Photon Blast Barrage pooled with real copies; the five basic land types
@@ -8924,7 +8924,6 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - Unyielding Gatekeeper's leave links carry the option `|target` where its unit's option is `|cast`, so `test_every_link_of_an_option_carries_it` would fail with the card in the snapshot (seen on d99f271dd too).
 - Basking Broodscale's adapt mana reads .553 where .262 is right.
 - Zimone, All-Questioning makes Primo only on a prime number of lands, and `token_counts.size_levels` reads the plain spread of lands, so 4/4 and 6/6 stand in it: 8.87 on limited since the body curve, about half a point too high.
-- A zero that rests on the bands beside a body that no longer uses them: "crosses no band", "a body in the top band", "one kind across sizes" close a line at 0 on 94 limited cards that count as read (.32 of play, about 1.3 points of the coverage figure): Icecave Crasher, Griffin Protector. The boosts are to read the curve (`body-step`); until then the coverage figure is said with that beside it.
 - "For each creature you control, create a token" makes ONE where phase types the count as `repeat_for` (`bodies.py` reads it for Incubate alone): Moogles' Valor .674 tokens, Multiversal Incursion, Oko's copies, Twisted Sewer-Witch, Ocelot Pride, Grist, Rhys and five more.
 - A land of a named type that ANY player's land may be (Baru, Fist of Krosa: "a Forest enters") reads the uncounted event, and so does "whenever you play a land" or "an Island" (Horn of Greed, Jokulmorder; about 17 cards): `how_often` has no row for a land PLAYED. LOW.
 - Valakut, the Molten Pinnacle's "at least five other Mountains" is at the one condition value, though your lands of a type are counted: HIGH, most of all on Brawl (1.7 life aimed).

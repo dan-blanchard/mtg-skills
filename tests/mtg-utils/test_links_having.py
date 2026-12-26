@@ -54,29 +54,65 @@ def test_what_a_condition_asks_you_to_have(name, asks):
         (
             "Drover of the Mighty",
             LIMITED,
-            0.42052,
+            0.30275,  # the step on the same creature, 2026-12-25
         ),  # own-turns and own-kinds  ; from the code
-        ("Drover of the Mighty", BRAWL, 0.14726),  # own-turns
+        (
+            "Drover of the Mighty",
+            BRAWL,
+            0.10553,
+        ),  # own-turns  ; the step on the same creature, 2026-12-25
         # a Human asking for four Humans is one of them: three others
         (
             "Greymond, Avacyn's Stalwart",
             LIMITED,
             # and one of those the +2/+2 is for: 1 + 1.8 others x .30 Humans on turn 6
             # for 2.8 x .30, x 1.68 (0.16627)
-            0.27880,
+            0.13392,  # the step on the same creature, 2026-12-25
         ),  # own-turns and own-kinds  ; from the code
-        ("Wingrattle Scarecrow", LIMITED, 0.33913),  # own-turns and own-kinds
-        ("Jetmir, Nexus of Revels", LIMITED, 4.5628),  # own-turns  ; from the code
-        ("Jetmir, Nexus of Revels", BRAWL, 2.8883),  # own-turns
+        (
+            "Wingrattle Scarecrow",
+            LIMITED,
+            0.48212,
+        ),  # own-turns and own-kinds  ; the step on the same creature, 2026-12-25
+        (
+            "Jetmir, Nexus of Revels",
+            LIMITED,
+            2.5206,
+        ),  # own-turns  ; from the code  ; the step on the same creature, 2026-12-25
+        (
+            "Jetmir, Nexus of Revels",
+            BRAWL,
+            1.6467,
+        ),  # own-turns  ; the step on the same creature, 2026-12-25
         # artifacts held in the sets that ask, by own turn (turn_events.json): the band
         # step's rents, 4.089 always, at two of them; 5.60 and 4.95 always, at one
-        ("Gaelicat", LIMITED, 1.5817),  # from the code
-        ("Gravblade Heavy", LIMITED, 3.7775),  # from the code
-        ("Gravblade Heavy", BRAWL, 3.2988),
+        (
+            "Gaelicat",
+            LIMITED,
+            0.6309,
+        ),  # from the code  ; the step on the same creature, 2026-12-25
+        (
+            "Gravblade Heavy",
+            LIMITED,
+            1.2597,
+        ),  # from the code  ; the step on the same creature, 2026-12-25
+        ("Gravblade Heavy", BRAWL, 1.1189),  # the step on the same creature, 2026-12-25
         # "another": any other Faerie the average deck holds
-        ("Barrow Naughty", LIMITED, 0.09431),  # own-turns and own-kinds
-        ("Barrow Naughty", BRAWL, 0.020581),  # own-turns
-        ("Dáin's Company", LIMITED, 0.07695),  # own-turns and own-kinds
+        (
+            "Barrow Naughty",
+            LIMITED,
+            0.07686,
+        ),  # own-turns and own-kinds  ; the step on the same creature, 2026-12-25
+        (
+            "Barrow Naughty",
+            BRAWL,
+            0.017727,
+        ),  # own-turns  ; the step on the same creature, 2026-12-25
+        (
+            "Dáin's Company",
+            LIMITED,
+            0.06426,
+        ),  # own-turns and own-kinds  ; the step on the same creature, 2026-12-25
     ],
 )
 def test_a_boost_while_you_have_a_kind(name, board, want):
@@ -176,14 +212,16 @@ def test_a_saddled_attack_is_the_counted_share_of_attacks():
     got = ab.link_ability_boost(link, card, LIMITED)
     plain = ab.link_ability_boost(replace(link, watch_narrowed=()), card, LIMITED)
     assert got.value == pytest.approx(0.608 * plain.value, rel=1e-6)
-    assert got.value == pytest.approx(0.606, abs=0.005)  # own-turns
+    assert got.value == pytest.approx(
+        0.242, abs=0.005
+    )  # own-turns  ; the step on the same creature, 2026-12-25
 
 
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
     [
-        ("Marketwatch Phantom", 0.1693, 0.1506),
-        ("Neighborhood Guardian", 0.4162, 0.3860),
+        ("Marketwatch Phantom", 0.2326, 0.2090),
+        ("Neighborhood Guardian", 0.2596, 0.23790),
     ],
 )
 def test_a_kind_that_enters_is_counted(name, limited, brawl):
@@ -199,11 +237,23 @@ def test_a_kind_that_enters_is_counted(name, limited, brawl):
 @pytest.mark.parametrize(
     ("name", "board", "want"),
     [
-        ("Abzan Falconer", LIMITED, 0.9616),
-        ("Abzan Falconer", BRAWL, 0.8958),
-        ("Zegana, Utopian Speaker", LIMITED, 0.9020),  # from the code
+        (
+            "Abzan Falconer",
+            LIMITED,
+            0.8352,
+        ),  # the step on the same creature, 2026-12-25
+        ("Abzan Falconer", BRAWL, 0.7818),  # the step on the same creature, 2026-12-25
+        (
+            "Zegana, Utopian Speaker",
+            LIMITED,
+            0.4020,
+        ),  # from the code  ; the step on the same creature, 2026-12-25
         # row CN.3 (G540): no counter of its own, the board's stated share (LOW)
-        ("Badgermole", LIMITED, 0.627),  # from the code
+        (
+            "Badgermole",
+            LIMITED,
+            0.3136,
+        ),  # from the code  ; the step on the same creature, 2026-12-25
     ],
 )
 def test_a_keyword_your_countered_creatures_have(name, board, want):
@@ -239,7 +289,10 @@ def _pick(name):
 
 @pytest.mark.parametrize(
     ("name", "want"),
-    [("Heart Wolf", 0.00757), ("Enslaved Dwarf", 0.14529)],  # trigger-rates-2
+    [
+        ("Heart Wolf", 0.00444),
+        ("Enslaved Dwarf", 0.08580),
+    ],  # trigger-rates-2  ; the step on the same creature, 2026-12-25
 )
 def test_a_pick_of_a_kind(name, want):
     """ "Target Dwarf creature", "target black creature": the chance there is one,
@@ -262,7 +315,9 @@ def test_a_dead_card_is_never_its_own_target():
     .184 .186, read .2543)."""
     card, link = _pick("Venerable Knight")
     part = bi.link_boosted(link, card, LIMITED)
-    assert part.value == pytest.approx(0.1747, rel=0.01)
+    assert part.value == pytest.approx(
+        0.0899, rel=0.01
+    )  # the step on the same creature, 2026-12-25
 
 
 @pytest.mark.parametrize(
@@ -306,7 +361,7 @@ def test_the_opponents_counters_bring_no_keyword():
 def test_an_event_boost_starts_after_the_card_arrives():
     """Ogre Battledriver: its boost waits on another creature entering."""
     card, link = _turn_link("Ogre Battledriver")
-    for board, want in ((LIMITED, 0.4741), (BRAWL, 0.462)):  # from the code
+    for board, want in ((LIMITED, 0.2730), (BRAWL, 0.2628)):  # from the code
         got = ab.link_ability_boost(link, card, board)
         assert got.value == pytest.approx(want, abs=0.002)
 

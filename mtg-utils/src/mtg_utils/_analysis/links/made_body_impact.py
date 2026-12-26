@@ -26,7 +26,7 @@ carried worth (the owner's decision 14): the board's arrival, limited's rents.
 THREE MORE KINDS AND THE LATER USES (batch B3, the rows ``B3.1`` to ``B3.4``, decision
 74's quick pass, the coordinator's G434). An AMASS's Army (CR 701.47a): the card's
 first amass is one N/N body, each later one of the same card N +1/+1 counters on it,
-the grown body's stock less the one before (:func:`_army`; no other card's Army is
+what they add to it (:func:`_army`; no other card's Army is
 read). An INCUBATE's Phyrexian (CR 701.53a, 111.10i): an N/N body one own turn after
 the use, its {2} paid then, the mana beside (:func:`asked_mana`) and never added. A
 creature token a TARGET PLAYER creates: a body of its printed size, yours (you pick the
@@ -57,7 +57,7 @@ from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import fed, gates, having, how_many, how_often
 from mtg_utils._analysis.links import quick_pass as qp
-from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
+from mtg_utils._analysis.links.arrivals_impact import arrival_rows
 from mtg_utils._analysis.links.bodies import (
     AMASS,
     ANIMATED,
@@ -70,6 +70,7 @@ from mtg_utils._analysis.links.bodies import (
     card_made_body_links,
 )
 from mtg_utils._analysis.links.boost_impact import event_uses, holding, is_named
+from mtg_utils._analysis.links.boosts import P1P1
 from mtg_utils._analysis.links.counter_impact import share_that_counters
 from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.impact import (
@@ -85,6 +86,7 @@ from mtg_utils._analysis.links.life_impact import (
     uses,
 )
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
+from mtg_utils._card_ir.crosswalk.boosts import counter_pt
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -330,18 +332,15 @@ def zero_word(card: dict, link: MadeBodyLink, board: Board) -> str:
     return ""
 
 
+#: What one +1/+1 counter gives.
+_PLUS_ONE = counter_pt(P1P1)
+
+
 def fly_of(link: MadeBodyLink) -> str:
     """The class of the made body: a token's or a woken permanent's own, else the
     row's."""
     own = link.kind in (PLAYER_TOKEN, ANIMATED)
     return link.fly if own else row_of(link)["body"]["kind"]
-
-
-def kind_at(link: MadeBodyLink, body_size: int) -> str:
-    """The body file's kind of a body of ``body_size`` = power plus toughness, by its
-    class and its band (reach is one kind): what the counters it gets later step by."""
-    fly = fly_of(link)
-    return fly if fly == "reach" else f"{fly} {bp.band(body_size)}"
 
 
 def use_profile(
@@ -625,29 +624,27 @@ def _bodies_worth(card: dict, link: MadeBodyLink, board: Board) -> float:
 def _grown(card: dict, link: MadeBodyLink, board: Board) -> float:
     """The rents of a body that puts counters on itself as it attacks, each use at its
     size with its own counters, put before blocks (CR 508.3a), and those of the uses
-    before (``MadeBodyLink.grows``): the body at its own size, each counter by its
-    kind's step."""
+    before (``MadeBodyLink.grows``): the body at its own size, and what each counter
+    adds to it (``body_presence.step_at``)."""
     profile, _once = use_profile(card, link, board)
     seen = sum(share for _turn, share in arrival_rows(card, board))
     whole, done, total = size(card, link) or 0, 0.0, 0.0
     for turn, q in profile:
-        bare = bp.rent("yours", kind_at(link, whole), turn)
+        fly = fly_of(link)
         grown = sum(
             share
-            * bp.rent(
-                "yours", kind_at(link, whole + (link.grows + link.grows) * n), turn
-            )
+            * bp.step_at("yours", fly, whole, link.grows * n, link.grows * n, turn)
             for n, share in bp.split_levels(1 + done)
         )
-        total += q * (bp.size_worth("yours", fly_of(link), whole, turn) + grown - bare)
+        total += q * (bp.size_worth("yours", fly, whole, turn) + grown)
         done += q / seen if seen else 0
     return total
 
 
 def _army(card: dict, links: Sequence[MadeBodyLink], board: Board) -> tuple[float, ...]:
     """The points of each of the card's amasses, in the card's order (CR 701.47a): the
-    first a body at its own size, each later one N counters on it by its kind's step,
-    ``r(t; s + N) - r(t; s)``, ``s`` the Army's size so far, no Army 0. A link counted
+    first a body at its own size, each later one N counters on it, what they add for
+    good to an Army of its size so far (``body_presence.step_at``). A link counted
     once happens at one of its turns or never; a repeating one once a turn at its rate,
     each turn apart from the others (stated); the Army is read as staying (low: a new
     body after its death)."""
@@ -663,7 +660,10 @@ def _army(card: dict, links: Sequence[MadeBodyLink], board: Board) -> tuple[floa
         def added(at: int, s: int, turn: int, *, of: MadeBodyLink = link) -> float:
             if not at:
                 return _body_stock(of, s, turn)
-            return stock(kind_at(of, at + s), turn) - stock(kind_at(of, at), turn)
+            # (``s`` is their power and toughness together: a counter gives one of each)
+            each = s / sum(_PLUS_ONE)
+            more = each * _PLUS_ONE[0], each * _PLUS_ONE[1]
+            return bp.step_at("yours", fly_of(of), at, *more, turn, stock=True)
 
         gained = 0.0
         for uses_of in [profile] if once else [(use,) for use in profile]:

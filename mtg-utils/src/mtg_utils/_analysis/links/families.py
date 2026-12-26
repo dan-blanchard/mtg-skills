@@ -767,7 +767,9 @@ def _draw_why(card: dict, link: DrawLink, board: Board) -> str:
             return di.NO_TURNING
         return di.unread_word(link, card, board)
     if di.price_only(card, link, board):
-        return di.PRICE_ONLY
+        # what it is paid for reads 0 as its own answer: so does the price
+        nothing = pa.bought(card, link, board).what == (pa.NOTHING_BOUGHT,)
+        return pa.NOTHING_BOUGHT if nothing else di.PRICE_ONLY
     return di.lost_word(card, link, board)
 
 

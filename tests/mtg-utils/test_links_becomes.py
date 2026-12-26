@@ -124,19 +124,18 @@ def test_another_size_on_your_turn_in_the_same_band_is_the_printed_body():
     assert not _open("Circle of the Moon Druid")
 
 
-def test_a_bigger_size_on_your_turn_brings_its_attacks_alone():
+def test_a_bigger_size_on_your_turn_brings_half_a_round_of_its_points():
+    """Two points of each more than a 2/4 has, all past size 6, on your turn alone."""
     body = card_body(test_card("Circle of the Moon Druid"))
     grown = bp.replace(body, own_turn=(6, 4))
+    alone = bp.replace(body, own_turn=None)
     for turn in (4, 6):
         plain, more = (
             sum(p for _s, _k, p in bp.rents_on(b, im.LIMITED, turn))
-            for b in (body, grown)
+            for b in (alone, grown)
         )
-        blocks = [
-            bp.keyword_rent_of("yours", "defender", f"neither {band}", turn)
-            for band in ("medium", "large")
-        ]
-        assert more - plain == pytest.approx(blocks[0] - blocks[1])
+        points = bp.step_of("yours", alone, 2, 2, turn)
+        assert more - plain == pytest.approx(points / 2)
 
 
 def test_monstrosity_puts_its_counters_once():

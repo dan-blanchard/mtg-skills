@@ -530,7 +530,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "a static of the card's own on its own creature body (a fixed raise, a measured keyword column, the flying kind, haste) as long as a typed condition holds: the anthem's reading on its own body (the band difference of its kind's rent and the keyword rents it does not print, decisions 29 and 30) over its turns out, and haste's arrival-turn attack of its own body (printed haste's measured rates) in one opponent's life points, never added; the one condition value (general_inputs.json `condition`, measured 0.696 by E39 on conditional draw and removal links and carried, its reads_rule: 'every number reads this one value for every condition'), as batch Q1 reads a condition (decision 80; the kinds quick_pass.admits leaves out keep their word)",
+   "why": "a static of the card's own on its own creature body (a fixed raise, a measured keyword column, the flying kind, haste) as long as a typed condition holds: the anthem's reading on its own body (what each point adds to it for a turn, body_presence.json's step, G762, and the keyword rents it does not print, decision 30) over its turns out, and haste's arrival-turn attack of its own body (printed haste's measured rates) in one opponent's life points, never added; the one condition value (general_inputs.json `condition`, measured 0.696 by E39 on conditional draw and removal links and carried, its reads_rule: 'every number reads this one value for every condition'), as batch Q1 reads a condition (decision 80; the kinds quick_pass.admits leaves out keep their word)",
    "decision": "29, 30, 80, 88",
    "example": "Dragon's Rage Channeler"
   },
@@ -545,7 +545,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "a keyword counter (CR 122.1b) on a measured column or the flying kind: the counters' reading (the creature it lands on: the card's own body placed once, or a fresh average creature of yours, decision 32) with the keyword's stock in place of a P/T band difference (decision 30's granted keyword read at the printed keyword's figure), from its placement; a protective counter is the protection slice's, a repeated one on itself and a keyword with no column keep their word",
+   "why": "a keyword counter (CR 122.1b) on a measured column or the flying kind: the counters' reading (the creature it lands on: the card's own body placed once, or a fresh average creature of yours, decision 32) with the keyword's stock in place of a P/T step (decision 30's granted keyword read at the printed keyword's figure), from its placement; a protective counter is the protection slice's, a repeated one on itself and a keyword with no column keep their word",
    "decision": "30, 32, 75, 88",
    "example": "Ajani Fells the Godsire"
   },
@@ -642,7 +642,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "a printed prowess (CR 702.108a: 'Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn'): each of your noncreature casts one use, on your turn or the opponent's, at the average deck's measured rates of them, each worth half a round of the +1/+1's lasting reading on its own body (the band difference of its rent, decision 29; G223.1); two casts in a turn read as two single uses (a stack crossing a band reads either way); the average deck's rate reads LOW for a deck built around it (plan value)",
+   "why": "a printed prowess (CR 702.108a: 'Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn'): each of your noncreature casts one use, on your turn or the opponent's, at the average deck's measured rates of them, each worth half a round of the +1/+1's lasting reading on its own body (what a point of each adds to it for a turn, G762; G223.1); two casts in a turn read as two single uses; the average deck's rate reads LOW for a deck built around it (plan value)",
    "decision": "decisions 13, 14, 29, 74, 75, 79, 88; G223.1, G304, G309, G313",
    "example": "Monastery Swiftspear"
   },
@@ -657,7 +657,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "endure N on itself (CR 701.63a: 'creates an N/N white Spirit creature token unless they put N +1/+1 counters on that permanent'): its counter arm read as N +1/+1 counters on its own body (decision 29's band difference); the token arm is its other option, a made body's (B3.7), never added",
+   "why": "endure N on itself (CR 701.63a: 'creates an N/N white Spirit creature token unless they put N +1/+1 counters on that permanent'): its counter arm read as N +1/+1 counters on its own body (what each point adds to it for good, G762); the token arm is its other option, a made body's (B3.7), never added",
    "decision": "decisions 13, 14, 29, 74, 75, 79, 88; G223.1, G304, G309, G313",
    "example": "Fortress Kin-Guard"
   },
@@ -808,7 +808,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "an Equipment that brings its first creature (living weapon, CR 702.92a; job select, CR 702.182a; For Mirrodin!, CR 702.163a; a token, an amassed Army or a face-down 2/2 it is attached to): its statics on that creature while both stay (the two stays independent), each turn the better of the printed size's band step (rents) and your average creature's, then as any Equipment on your average creature; no first equip asked. The creature itself is the token number's or the made bodies', never counted here. A creature you must pay for is not counted: a plain Equipment with its first equip asked (low). High where the token's step is small and the Equipment is not moved; low for an Army already grown",
+   "why": "an Equipment that brings its first creature (living weapon, CR 702.92a; job select, CR 702.182a; For Mirrodin!, CR 702.163a; a token, an amassed Army or a face-down 2/2 it is attached to): its statics on that creature while both stay (the two stays independent), each turn the better of what it adds to that creature and to your average one, then as any Equipment on your average creature; no first equip asked. The creature itself is the token number's or the made bodies', never counted here. A creature you must pay for is not counted: a plain Equipment with its first equip asked (low). High where the token's step is small and the Equipment is not moved; low for an Army already grown",
    "decision": "29, 30, 74, 75, 88, 146; G434",
    "example": "White Mage's Staff"
   },
@@ -1171,22 +1171,6 @@
    "example": "Shredder, Unrelenting"
   },
   {
-   "id": "B6.12",
-   "word": "ability_boost_impact.PROWESS_STACKS",
-   "family": "boost",
-   "formula": "by rule: prowess shared",
-   "lift": null,
-   "factor": {
-    "value": 1,
-    "what": "the crossing's worth over the casts it takes"
-   },
-   "status": "quick pass",
-   "direction": "either",
-   "why": "a prowess whose single +1/+1 crosses no band on its body: each cast its share of the fewest casts that cross one together (a band is a step of our table, not of the game: three points of size are worth three thirds of the step)",
-   "decision": "decisions 13, 74, 75, 79, 88; G434; slice B6",
-   "example": "Ingenious Skaab"
-  },
-  {
    "id": "B6.13",
    "word": "trick_impact.ONE_UNIT",
    "family": "boost",
@@ -1261,7 +1245,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "a repeating trigger's +1/+1 counters on the card's own body, turn by turn, at the average deck's count of its event a round (data/event_rates.json, own_cast_rates.json; else the stated Board.event_rate), a condition or a narrowing on the event at the one condition value; the band is a step, so past the top band a counter adds nothing. Low where the tables hide an event (life gained and lost in one turn); high for an event no table holds. A deck built round the event makes it oftener: fit, not strength",
+   "why": "a repeating trigger's +1/+1 counters on the card's own body, turn by turn, at the average deck's count of its event a round (data/event_rates.json, own_cast_rates.json; else the stated Board.event_rate), a condition or a narrowing on the event at the one condition value. Low where the tables hide an event (life gained and lost in one turn); high for an event no table holds. A deck built round the event makes it oftener: fit, not strength",
    "decision": "29, 30, 74, 75, 79, 80, 88, 146; G434 (6)",
    "example": "Celestial Unicorn"
   },
@@ -1921,7 +1905,7 @@
    "status": "quick pass",
    "direction": "low",
    "one_turn": 0.5,
-   "why": "a loss of power on an opposing creature (-N/-0): the band step of a body's measured rent on THEIR side, over the average creature's sizes (theirs read as yours: the same decks), at each use's turn: a whole round until your next turn or under a static, half a round until end of turn (decision 61's half). Low: the average creature and not the one you would pick, the block it wins you unread, a creature left at 0 power read as a small body. Nothing where the removal number counts the creature",
+   "why": "a loss of power on an opposing creature (-N/-0): what each point of power is worth for a turn on THEIR side (body_presence.json's step), over the average creature's sizes (theirs read as yours: the same decks), at each use's turn: a whole round until your next turn or under a static, half a round until end of turn (decision 61's half). Low: the average creature and not the one you would pick, the block it wins you unread, a loss past its power (half its size) none. Nothing where the removal number counts the creature",
    "decision": "29, 61, 74, 75, 78, 88; G434",
    "example": "Cogwork Wrestler"
   },
@@ -2364,7 +2348,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "+1/+1 counters put on the token the same ability just made (Additive Evolution's 0/0 Fractal with three; CR 122.1a, 122.6): the band step of the body's rent from the token's printed size to its size with them, over its stay from the turn it is made, the counters placed beside it. The token count already says one token made, of no size. Low: a 0/0 is read at the lowest band, where without the counters it would die (CR 704.5f); an X or a counted number stays open with its word",
+   "why": "+1/+1 counters put on the token the same ability just made (Additive Evolution's 0/0 Fractal with three; CR 122.1a, 122.6): what each point adds for good to a body of the token's printed size, over its stay from the turn it is made, the counters placed beside it. The token count already says one token made, of no size. A 0/0 lives by the first of them (CR 704.5f): it is read as the 1/1 that makes it, and the others add to that; an X or a counted number stays open with its word",
    "decision": "61, 74, 75, 88",
    "example": "Additive Evolution"
   },
@@ -2578,12 +2562,12 @@
    "formula": "its size on your turn",
    "lift": null,
    "factor": {
-    "value": 1,
-    "what": "none: the body presence's own rents"
+    "value": 0.5,
+    "what": "half a round: your own turn of its two (G223.1)"
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "a creature with another base size on your turn (CR 613.4b; Circle of the Moon Druid, Snowmelt Stag): what a kind's attacks bring is its rent less a defender's of that kind, so on your turn the other size's attacks stand for the printed one's, and the blocks stay the printed size's. Where the two sizes share a band the answer is 0: LOW, the bands add power and toughness and a 4/2 attacks better than a 2/4",
+   "why": "a creature with another base size on your turn (CR 613.4b; Circle of the Moon Druid, Snowmelt Stag): on your turn, half of the round, the points its other size has more (body_presence.json's step, as much power as toughness: nothing says how much of either is the attack's). Where power and toughness only trade places the answer is 0: LOW, a 4/2 attacks better than a 2/4",
    "decision": "decisions 14, 24, 74, 75, 79, 88 and 125; the brief of 2026-12-22 (becomes)",
    "example": "Circle of the Moon Druid",
    "mark": "quick pass BC.5: another size on your own turn reads that size's attacks and the printed size's blocks"
@@ -2865,7 +2849,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "power for toughness on its own body: the bands read the two together; it wins fights",
+   "why": "power for toughness on its own body, its size the two together as before; it wins fights, and a point of power is worth more than one of toughness",
    "decision": "G614 (A)",
    "example": "Ingenious Skaab"
   },
@@ -4383,7 +4367,7 @@
    },
    "status": "quick pass",
    "direction": "high",
-   "why": "a Vehicle that becomes a creature for good as you tap ANOTHER Mount or Vehicle: from the turn there is one (data/kinds_held.json, each kind's own chance taken apart), its printed body over what it is worth crewed; a counted number of counters on a body in the top band raises nothing. The other one's attack that turn is not charged: HIGH by a turn of it, once",
+   "why": "a Vehicle that becomes a creature for good as you tap ANOTHER Mount or Vehicle: from the turn there is one (data/kinds_held.json, each kind's own chance taken apart), its printed body over what it is worth crewed; with what a counted number of +1/+1 counters its waking lays on it adds a turn (body_presence.json's step). The other one's attack that turn is not charged: HIGH by a turn of it, once",
    "decision": "74, 75, 80, 227; G690, G717",
    "example": "Spire Mechcycle",
    "mark": "quick pass R2T.S2.b3: awake for good once there is another Mount or Vehicle to tap"

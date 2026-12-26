@@ -39,26 +39,26 @@ def _value(name: str, board) -> float:
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
     [
-        ("Innkeeper's Talent", 8.7361, 6.2315),  # the beginning of combat
+        ("Innkeeper's Talent", 6.2557, 4.4851),  # the beginning of combat
         (
             "Ajani, Adversary of Tyrants",
-            7.9546,
-            3.801,
+            5.6799,
+            2.7432,
         ),  # a walker's plus  # from the code
         (
             "Ajani Steadfast",
-            5.5366,
-            3.355,
+            4.0781,
+            2.5029,
         ),  # a walker's, on each creature  # from the code
         (
             "Alesha, Who Laughs at Fate",
-            2.5118,
-            2.434,
+            1.0509,
+            1.0545,
         ),  # your attack, its own body  # from the code
         (
             "Bulwark Ox",
-            1.4575,
-            1.412,
+            1.0863,
+            1.0492,
         ),  # your attack, a target creature  # from the code
     ],
 )
@@ -85,17 +85,17 @@ def test_a_main_phase_or_upkeep_placement_reads_more(name, monkeypatch):
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
     [
-        ("Agitator Ant", 9.8955, 9.244),  # your end step  # from the code
+        ("Agitator Ant", 6.6229, 6.2373),  # your end step  # from the code
         # your end step with two attackers that turn: .326 of 1.28 turns out, .300 of
-        # 1.16, each a counter on each other creature (3.96 and 3.32)
-        ("Dawnstrike Vanguard", 1.3172, 0.9984),  # from the code
+        # 1.16, each a counter on each other creature
+        ("Dawnstrike Vanguard", 0.9744, 0.7486),  # from the code
         (
             "Michelangelo, the Heart",
-            2.8060,
-            2.601,
+            2.0888,
+            1.9385,
         ),  # your second main phase  # from the code
-        ("Bejeweled Warg", 1.2610, 1.197),  # combat damage dealt  # from the code
-        ("Feral Ghoul", 2.7417, 1.595),  # a death  # from the code
+        ("Bejeweled Warg", 0.9288, 0.8816),  # combat damage dealt  # from the code
+        ("Feral Ghoul", 1.2320, 0.6767),  # a death  # from the code
     ],
 )
 def test_a_counter_placed_after_your_attack_reads_as_before(name, limited, brawl):

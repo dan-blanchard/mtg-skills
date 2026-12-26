@@ -122,8 +122,11 @@ def test_a_card_with_no_presence_says_why(name, unread):
         ("Giant Spider", 10.400785),  # from the code  ; the curve by size, 2026-12-24
         # "Flying / {R}: This creature gets +1/+0 until end of turn." 5/5, mv 6
         ("Shivan Dragon", 12.334498),  # from the code  ; the curve by size, 2026-12-24
+        # a 15/15: past size 14 the line goes on by its last step, no card counted there
+        ("Worldspine Wurm", 16.504033),
     ],
 )
+# invariant: a size past the counted ones says so on the base too
 def test_presence_by_hand(name, limited):
     reading = presence(test_card(name), LIMITED)
     # the kind's own rent (body slice 2 adds the measured keywords beside it)
@@ -132,7 +135,8 @@ def test_presence_by_hand(name, limited):
     # the file's own status of its largest part: a flier's and a reach body's lines
     # are stated, the plain ones measured
     flies = name in ("Serra Angel", "Giant Spider", "Shivan Dragon")
-    assert reading.status == ("stated" if flies else "measured")
+    past = name == "Worldspine Wurm"
+    assert reading.status == ("stated" if flies else "carried" if past else "measured")
 
 
 #: Each body's whole value (its kind's rent and its measured keywords') by hand

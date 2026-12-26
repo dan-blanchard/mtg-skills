@@ -157,8 +157,9 @@ def test_a_return_reads_the_whole_kind_it_names(
         # in the logs, .95 delivered: .37, and draws where that one can't be countered
         ("Hindering Light", "card draw", "yours", 0.335, 0.41),
         ("Keep Safe", "card draw", "yours", 0.335, 0.41),
-        # +2/+1 as often as a card of its set's decks is a Hero, .163 for .05
-        ("Daredevil, Man Without Fear", "boosts", "yours", 0.17, 0.26),
+        # +2/+1 as often as a card of its set's decks is a Hero, .163 for .05: .229
+        # uses, half a round of .69 points each
+        ("Daredevil, Man Without Fear", "boosts", "yours", 0.072, 0.09),
     ],
 )
 def test_a_line_reads_the_chance_its_own_condition_has(

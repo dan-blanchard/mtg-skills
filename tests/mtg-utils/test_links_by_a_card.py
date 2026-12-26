@@ -44,22 +44,42 @@ def test_the_file_is_the_scripts() -> None:
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
     [
-        # one counter outright 3.578 points / 0.828 counters (Brawl 3.067 / 0.715),
+        # one counter outright 1.514 points / 0.828 counters (Brawl 1.335 / 0.715),
         # where the card revealed is no land: 1 - 0.425 of them
-        ("Merfolk Branchwalker", (2.057, 0.476), (1.764, 0.411)),
+        (
+            "Merfolk Branchwalker",
+            (0.871, 0.476),
+            (0.768, 0.411),  # the step on the same creature, 2026-12-25
+        ),  # the step on the same creature, 2026-12-25
         # the same body and turn, a nonland discard counted at the share 0.617
-        ("Raffine's Informant", (2.206, 0.510), (1.891, 0.441)),
+        (
+            "Raffine's Informant",
+            (0.934, 0.510),
+            (0.823, 0.441),  # the step on the same creature, 2026-12-25
+        ),  # the step on the same creature, 2026-12-25
         # an instant's, on a creature of yours: outright 1.757 / 0.678 (1.004 / 0.388),
         # at the share 0.617
         ("Unstable Experiment", (1.083, 0.418), (0.619, 0.239)),
         # a Map: a turn later, cracked at 0.698, no land at 0.575
-        ("Waterwind Scout", (0.700, 0.319), (0.561, 0.249)),
+        (
+            "Waterwind Scout",
+            (0.525, 0.319),
+            (0.423, 0.249),  # the step on the same creature, 2026-12-25
+        ),  # the step on the same creature, 2026-12-25
         # a counter that repeats on the card's own body: the uses that place none stay
         # in the walk (thinned uses by hand: 1.101 and 1.135, at 0.95)
-        ("Hypnotic Grifter", (1.046, 0.318), (1.078, 0.336)),
+        (
+            "Hypnotic Grifter",
+            (0.491, 0.318),
+            (0.522, 0.336),  # the step on the same creature, 2026-12-25
+        ),  # the step on the same creature, 2026-12-25
         # either player's second spell: .43 of yours and .54 of an opponent's over its
         # turns x .95, at the share 0.617
-        ("Ledger Shredder", (2.534, 0.564), (2.301, 0.515)),
+        (
+            "Ledger Shredder",
+            (1.111, 0.564),
+            (1.013, 0.515),  # the step on the same creature, 2026-12-25
+        ),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_the_counter_is_placed_where_the_card_is_no_land(name, limited, brawl) -> None:
@@ -156,5 +176,6 @@ def test_a_counter_with_its_link_is_answered_for(name) -> None:
 def test_a_counter_placed_outright_stays_as_it_was() -> None:
     card = test_card("Afterburner Expert")
     assert bi.boosted(card, LIMITED).yours == pytest.approx(
-        3.228, rel=0.001
+        2.2547,
+        rel=0.001,  # the step on the same creature, 2026-12-25
     )  # from the code

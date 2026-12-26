@@ -40,23 +40,32 @@ def _group_link(name: str) -> bo.BoostLink:
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 1.662758), (BRAWL, 0.937819), (COMMANDER, 1.763376)]
+    ("board", "hand"),
+    [
+        (LIMITED, 0.872925),
+        (BRAWL, 0.485902),
+        (COMMANDER, 0.931690),
+    ],  # the step on the same creature, 2026-12-25
 )
 def test_an_artifact_creature_anthem_reads_the_average_decks_artifact_share(
     board, hand
 ):
     """Tempered Steel ("Artifact creatures you control get +2/+2."): an enchantment,
     so P(N >= 1) E[N | N >= 1] creatures of yours times the artifact share (0.0920 at
-    own turn 5), each the rent band difference for P+T + 4 on the artifact creatures'
-    own mix, times the delivered share; stated. Excludes: the general mix (1.490458 /
-    0.833365 / 1.628295), the whole group (15.59 / 8.79 / 16.92)."""
+    own turn 5), each a turn of two points of each on the artifact creatures' own mix,
+    times the delivered share; stated."""
     got = bi.boosted(testkit.test_card("Tempered Steel"), board)
     assert _between(got.yours, hand)
     assert got.status == bi.STATED
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 1.865134), (BRAWL, 1.243031), (COMMANDER, 2.181562)]
+    ("board", "hand"),
+    [
+        (LIMITED, 0.917786),
+        (BRAWL, 0.606699),
+        (COMMANDER, 1.079388),
+    ],  # the step on the same creature, 2026-12-25
 )
 def test_a_colour_anthem_reads_the_colours_share_and_its_own_mix(board, hand):
     """Honor of the Pure ("White creatures you control get +1/+1."): the white share
@@ -68,7 +77,11 @@ def test_a_colour_anthem_reads_the_colours_share_and_its_own_mix(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 0.032569), (BRAWL, 0.024949), (COMMANDER, 0.028899)],  # from the code
+    [
+        (LIMITED, 0.031046),
+        (BRAWL, 0.024746),
+        (COMMANDER, 0.026435),
+    ],  # from the code; the step on the same creature, 2026-12-25
 )
 def test_a_keyword_grant_to_a_narrowed_group_leaves_out_its_own_creature(board, hand):
     """Kwende, Pride of Femeref (a 2/2 with double strike; "Creatures you control with
@@ -136,7 +149,10 @@ def test_henrika_keeps_the_no_cell_word(board):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 0.758321), (COMMANDER, 0.537527)],  # from the code
+    [
+        (LIMITED, 0.405958),
+        (COMMANDER, 0.290659),
+    ],  # from the code; the step on the same creature, 2026-12-25
 )
 def test_a_union_of_types_reads_the_union_cell(board, hand):
     """Lovisa Coldeyes (a Human; "Each creature that's a Barbarian, a Warrior, or a
@@ -151,7 +167,11 @@ def test_a_union_of_types_reads_the_union_cell(board, hand):
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 2.227439), (BRAWL, 1.550648)]
+    ("board", "hand"),
+    [
+        (LIMITED, 1.560308),
+        (BRAWL, 1.079462),
+    ],  # the step on the same creature, 2026-12-25
 )  # from the code
 def test_a_complement_reads_the_share_outside_the_type(board, hand):
     """Mikaeus, the Unhallowed ("Other non-Human creatures you control get +1/+1 and
@@ -163,7 +183,11 @@ def test_a_complement_reads_the_share_outside_the_type(board, hand):
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 0.357044), (COMMANDER, 0.264388)]
+    ("board", "hand"),
+    [
+        (LIMITED, 0.579354),
+        (COMMANDER, 0.400796),
+    ],  # the step on the same creature, 2026-12-25
 )
 def test_a_type_thin_only_on_its_first_two_turns_reads_the_rest(board, hand):
     """Crucible of Fire ("Dragon creatures you control get +3/+3."): the stored Dragon

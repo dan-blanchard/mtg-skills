@@ -96,9 +96,9 @@ def _again(name: str) -> dict[str, float]:
 @pytest.mark.parametrize(
     ("name", "part", "hand"),
     [
-        # .47 cast for four with its offspring x .95 x a small body made a medium one
-        # (1.9 a round over 2.1 rounds) x .7 for a forage and .7 again for the second
-        ("Bushy Bodyguard", "boosts: yours", 0.88),
+        # .47 cast for four with its offspring x .95 x two counters for good (1.6 each)
+        # x .7 for a forage and .7 again for the second
+        ("Bushy Bodyguard", "boosts: yours", 0.706),
         # .40 embalmed copies a card, each its own sacrifice and damage at the .72 kills
         # a cast of the card brings, on the .82 of the turns a six-mana embalm is paid that
         # another creature is there to give

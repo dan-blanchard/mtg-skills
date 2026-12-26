@@ -34,16 +34,16 @@ def _sized(name: str, board) -> bi.Part:
 @pytest.mark.parametrize(
     ("board", "hand", "events"),
     [
-        (LIMITED, 6.791, 2.6323),
-        (COMMANDER, 5.6873, 2.2725),
+        (LIMITED, 4.932, 2.6323),  # the step on the same creature, 2026-12-25
+        (COMMANDER, 4.1439, 2.2725),  # the step on the same creature, 2026-12-25
     ],  # repinned: hold's level (slice H); the combat step before the attack
 )
 def test_a_counter_on_target_creature_you_control_lands_on_an_average_creature(
     board, hand, events
 ):
     """Luminarch Aspirant: one counter at each of your combats on a fresh average
-    creature of yours (the owner's decision 32): the board-weighted mix's band
-    difference, times 1 (it can target itself), its uses, the delivered share;
+    creature of yours (the owner's decision 32): the board-weighted mix's own
+    step, times 1 (it can target itself), its uses, the delivered share;
     stated (decision 29); the counters placed beside, INFO."""
     got = bi.boosted(testkit.test_card("Luminarch Aspirant"), board)
     assert _between(got.yours, hand)
@@ -51,15 +51,23 @@ def test_a_counter_on_target_creature_you_control_lands_on_an_average_creature(
     assert got.status == bi.STATED
     (part,) = got.parts
     assert part.kind == bi.ANOTHER
-    assert (bi.BAND, bi.STATED) in part.inputs
+    assert (bi.STEP, bi.STATED) in part.inputs
     assert (bi.MIX, bi.MEASURED if board is LIMITED else bi.CARRIED) in part.inputs
 
 
 @pytest.mark.parametrize(
     ("board", "hand", "events"),
     [
-        (LIMITED, 1.5090, 0.5745),  # own-turns  ; from the code  ; from the code
-        (COMMANDER, 1.0118, 0.3864),  # own-turns
+        (
+            LIMITED,
+            1.0832,
+            0.5745,
+        ),  # own-turns  ; from the code  ; from the code  ; the step on the same creature, 2026-12-25
+        (
+            COMMANDER,
+            0.7225,
+            0.3864,
+        ),  # own-turns  ; the step on the same creature, 2026-12-25
     ],  # repinned: hold's level (slice H)
 )
 def test_a_counter_on_another_target_creature_reads_the_chance_there_is_another(
@@ -67,8 +75,8 @@ def test_a_counter_on_another_target_creature_reads_the_chance_there_is_another(
 ):
     """Will Riker, Assuming Command: "When Will Riker enters, put a +1/+1 counter on
     another target creature you control." Its own trigger saying ANOTHER: the
-    chance there is one, P(N >= 2 | N >= 1), times the board-weighted mix's band
-    difference, its one use, the delivered share
+    chance there is one, P(N >= 2 | N >= 1), times the board-weighted mix's
+    own step, its one use, the delivered share
     (``impact/boost-number-b1/fix-round/hand2.py``). Read as any creature (n = 1)
     it would be about twice this (the review's mutation M2)."""
     got = bi.boosted(testkit.test_card("Will Riker, Assuming Command"), board)
@@ -81,16 +89,23 @@ def test_a_counter_on_another_target_creature_reads_the_chance_there_is_another(
 @pytest.mark.parametrize(
     ("board", "hand", "events"),
     [
-        (LIMITED, 0.9311, 0.2907),  # own-turns and own-kinds
-        (COMMANDER, 0.6545, 0.21795),  # own-turns and own-kinds
+        (
+            LIMITED,
+            0.5678,
+            0.2907,
+        ),  # own-turns and own-kinds  ; the step on the same creature, 2026-12-25
+        (
+            COMMANDER,
+            0.3843,
+            0.21795,
+        ),  # own-turns and own-kinds  ; the step on the same creature, 2026-12-25
     ],  # repinned: hold's level (slice H)
 )
 def test_a_narrowed_group_reads_its_own_cells_share_and_mix(board, hand, events):
     """Thalia's Lieutenant: "When this creature enters, put a +1/+1 counter on each
     other Human you control." A group narrowed to a creature type: E[N - 1 | N >=
     1] (its own ability, "other") times the Human cell's share, each at the Human
-    cell's own mix (``hand2.py``). Its second link (a counter on itself, a 1/1:
-    P+T 2 -> 4) crosses no band."""
+    cell's own mix (``hand2.py``). Its second link is a counter on itself."""
     got = bi.boosted(testkit.test_card("Thalia's Lieutenant"), board)
     (part,) = (p for p in got.parts if p.value and p.kind == bi.GROUP)
     assert _between(part.value, hand)
@@ -101,13 +116,16 @@ def test_a_narrowed_group_reads_its_own_cells_share_and_mix(board, hand, events)
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 4.4631), (COMMANDER, 3.6141)],  # own-turns
+    [
+        (LIMITED, 3.3080),
+        (COMMANDER, 2.6541),
+    ],  # own-turns  ; the step on the same creature, 2026-12-25
 )  # repinned: hold's level (slice H)
 def test_a_counter_on_each_creature_you_control_reads_the_count_and_the_entry_mix(
     board, hand
 ):
     """Basri's Solidarity: a sorcery, so P(N >= 1) E[N | N >= 1] creatures, each at
-    the entry-weighted mix's band difference."""
+    the entry-weighted mix's own step."""
     part = _sized("Basri's Solidarity", board)
     assert part.kind == bi.GROUP
     assert _between(part.value, hand)
@@ -115,11 +133,14 @@ def test_a_counter_on_each_creature_you_control_reads_the_count_and_the_entry_mi
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 3.2408), (COMMANDER, 2.4041)],  # own-turns
+    [
+        (LIMITED, 1.2672),
+        (COMMANDER, 1.0194),
+    ],  # own-turns  ; the step on the same creature, 2026-12-25
 )  # repinned: hold's level (slice H)
-def test_a_creature_entering_with_counters_moves_its_own_body_up_its_bands(board, hand):
+def test_a_creature_entering_with_counters_is_that_much_larger(board, hand):
     """Gruul Spellbreaker: riot read as its counter (G210): a 3/3 entering with a
-    +1/+1 counter, P+T 6 -> 8, medium to large at each arrival turn's stocks; its
+    +1/+1 counter, both points past size 6, at each arrival turn's stocks; its
     own replacement, no delivered share (``fix-round/hand2.py``)."""
     part = _sized("Gruul Spellbreaker", board)
     assert part.kind == bi.ENTERS
@@ -144,21 +165,24 @@ def test_a_card_that_keeps_its_counters_is_sized_as_before():
     """Luminarch Aspirant removes no counter of its own: its link reads as the
     first test's, no word."""
     got = bi.boosted(testkit.test_card("Luminarch Aspirant"), LIMITED)
-    assert _between(got.yours, 6.791)
+    assert _between(got.yours, 4.932)  # the step on the same creature, 2026-12-25
     assert not got.words
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 5.4012), (COMMANDER, 4.640)]
+    ("board", "hand"),
+    [
+        (LIMITED, 3.3706),
+        (COMMANDER, 3.000),
+    ],  # the step on the same creature, 2026-12-25
 )  # repinned: hold's level (slice H)
-def test_a_repeating_self_grower_crosses_each_band_once(board, hand):
+def test_a_repeating_self_grower_adds_each_counter(board, hand):
     """Warden of the Grove: a 2/2 with a counter at each of your end steps: the
-    first crosses small to medium, the second medium to large, the rest nothing
-    (the step), over each arrival's placements."""
+    first two are worth their two points whole, those past size 6 less, over each
+    arrival's placements."""
     part = _sized("Warden of the Grove", board)
     assert part.kind == bi.ITSELF
     assert _between(part.value, hand)
-    assert bi.PAST_TOP in part.marks
 
 
 # invariant: the cases the slice re-pinned stand on the stack's base too
@@ -166,14 +190,12 @@ def test_a_repeating_self_grower_crosses_each_band_once(board, hand):
     ("name", "word"),
     [
         ("Kalonian Hydra", bi.ITS_BODY),
-        ("Korvold, Fae-Cursed King", bi.TOP_BAND),
         ("Demonic Junker", bi.CONDITIONAL),
     ],
 )
 def test_a_link_the_number_does_not_size_reads_nothing_with_its_word(name, word):
     """A doubling (the counters already there unread); a 0/0 body (the body
-    family's unread kind); a body in the top band (a counter gains it nothing
-    more); a conditional placement (its condition unread)."""
+    family's unread kind); a conditional placement (its condition unread)."""
     got = bi.boosted(testkit.test_card(name), LIMITED)
     assert word in got.words
     assert all(not p.value for p in got.parts if p.word == word)

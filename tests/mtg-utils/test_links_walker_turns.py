@@ -109,7 +109,7 @@ BEFORE_THE_SHARES = [
     ),  # from the code: the +1 casts the card off the top, .575 of them spells (CR 305.9)
     # the 0's +1/+1 counter on each creature you control (the boost number), before
     # the attack of the turn it is used
-    ("Elspeth, Storm Slayer", "boost points", 12.0890814, 5.5281784),  # from the code
+    ("Elspeth, Storm Slayer", "boost points", 8.7831084, 4.0829252),  # from the code
     ("Elspeth, Storm Slayer", "counters placed", 5.2307091, 2.2486816),  # from the code
 ]
 FIGURES = {

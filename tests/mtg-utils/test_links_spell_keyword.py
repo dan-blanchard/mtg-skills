@@ -40,12 +40,13 @@ def _open(name: str) -> dict[str, str]:
 @pytest.mark.parametrize(
     ("name", "low", "high"),
     [
-        # by hand: .78 casts x half a round x vigilance's .6 a round x .85 (a creature)
-        ("Dig Site Inventory", 0.11, 0.24),
-        # .63 casts x half a round x (vigilance .6 + trample .42) x 1.8 creatures
-        ("Synchronized Charge", 0.40, 0.75),
-        # .63 casts x half a round x .58 x 2.9 creatures of yours
-        ("Now for Wrath, Now for Ruin!", 0.35, 0.70),
+        # by hand: .78 casts x half a round x vigilance's .27 a round (fitted beside the
+        # size: -.1 on turn 3, .26 on 4, .4 on 5, .14 from 10) x .85 (a creature)
+        ("Dig Site Inventory", 0.08, 0.10),
+        # .63 casts x half a round x (vigilance .3 + trample .35) x 1.8 creatures
+        ("Synchronized Charge", 0.33, 0.41),
+        # .63 casts x half a round x .31 x 2.9 creatures of yours
+        ("Now for Wrath, Now for Ruin!", 0.25, 0.32),
     ],
 )
 def test_the_keyword_of_the_turn_is_one_use_of_its_rent(name, low, high):

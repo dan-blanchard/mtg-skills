@@ -265,7 +265,9 @@ def _growth_price(
     """What the counters the token puts on itself add from own turn ``turn`` on: its
     body raised by all it has by then, a land's entering at the counted land drops."""
     total, grown = 0.0, 0.0
-    each = (boost.count or 1) * ((boost.power or 0) + (boost.toughness or 0))
+    power, toughness = (
+        (boost.count or 1) * (each or 0) for each in (boost.power, boost.toughness)
+    )
     for at, weight in token_stay(turn, board, one_turn=link.one_turn):
         own, after = bi.event_uses(boost, board, at, stacks=True)
         if boost.landfall:
@@ -275,7 +277,7 @@ def _growth_price(
         if at > turn:
             grown += own
         total += weight * sum(
-            share * bi.body_risen(link.body, each * n, "", at, _rent, lambda _kind: 0.0)
+            share * bi.body_risen(link.body, (power * n, toughness * n), "", at)
             for n, share in bp.split_levels(grown)
         )
         grown += after
@@ -293,8 +295,8 @@ def _boost_price(
 
     def worth(at: int) -> float:
         if boost.who == "self":
-            gain = (boost.power or 0) + (boost.toughness or 0)
-            return bi.body_risen(link.body, gain, "", at, _rent, lambda _kind: 0.0)
+            gain = (boost.power or 0, boost.toughness or 0)
+            return bi.body_risen(link.body, gain, "", at)
         return _gain(boost, card, board, at, 1)
 
     if boost.delivery == _ACTIVATED:
@@ -308,10 +310,6 @@ def _boost_price(
             total += weight * half["own"] * own * worth(at - 1)
         total += weight * half["opp"] * after * worth(at)
     return total
-
-
-def _rent(kind: str, turn: int) -> float:
-    return bp.rent(bp.SIDES[0], kind, turn)
 
 
 def _parts(

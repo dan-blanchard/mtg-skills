@@ -42,7 +42,13 @@ def _figure(name: str, family: str, part: str) -> float:
         ("Price of Loyalty", "boost", "damage", 0.034, 0.056),
         # +1/+1 .569, and double strike (1.7 a round, half a round) on .58 uses, five
         # mana spent on .17 of them
-        ("Expressive Firedancer", "boost", "yours", 0.59, 0.72),
+        (
+            "Expressive Firedancer",
+            "boost",
+            "yours",
+            0.273,
+            0.333,
+        ),  # the step on the same creature, 2026-12-25
         # enters .88 (cast, delivered); leaves .69 (its own {3}{U} sacrifice) with a
         # creature to tap
         ("Sewer-veillance Cam", "taps", "tapped", 1.32, 1.61),

@@ -21,6 +21,7 @@ from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import noncreature_impact as nc
+from mtg_utils._analysis.links import paid
 from mtg_utils._analysis.links.impact import LIMITED
 from mtg_utils._analysis.links.mana import TAPPED_ENTRY
 from mtg_utils._analysis.links.prices import OPEN
@@ -256,7 +257,12 @@ def test_an_ability_no_number_sizes_is_listed():
         ),
         # a near miss: a mana price and the card's own tap are in the figures
         ("Prodigal Pyromancer", ()),
-        ("Sepulcher Ghoul", ()),
+        # an artifact given up for +2/+2: in the figures; a creature: never paid
+        ("Atog", ()),
+        (
+            "Sepulcher Ghoul",
+            (f"a creature of yours given up ({paid.NOTHING_BOUGHT})",),
+        ),
     ],
 )
 def test_a_price_no_figure_holds_is_said(name, said):

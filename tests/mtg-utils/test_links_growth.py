@@ -87,21 +87,66 @@ def test_the_event_counts_are_the_pinned_file() -> None:
     ("name", "limited", "brawl", "row"),
     [
         # life gained as often as in the sets that ask: .262 of them, .193 before
-        ("Celestial Unicorn", 0.178, 0.180, "B4.5"),
-        ("Pyre Hound", 0.470, 0.480, "B4.5"),
+        (
+            "Celestial Unicorn",
+            0.369,
+            0.359,
+            "B4.5",
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Pyre Hound",
+            0.720,
+            0.690,
+            "B4.5",
+        ),  # the step on the same creature, 2026-12-25
         # at least four mana spent on the noncreature spell: a third of them (.32 to .37
         # by turn, own_cast_rates.json), not the flat .7: .344 counters, .298 on Brawl
-        ("Blazing Bomb", 0.339, 0.284, "B4.5"),
+        (
+            "Blazing Bomb",
+            0.568,
+            0.492,
+            "B4.5",
+        ),  # the step on the same creature, 2026-12-25
         # its own forage each combat: .72 of them (the first turn three cards are there,
         # then three in ten), and .1 a turn beside: .867 (worked) x .95 counters
-        ("Corpseberry Cultivator", 0.877, 0.767, "B4.5"),
-        ("Erudite Wizard", 0.161, 0.164, "B4.5"),
-        ("Cloudfin Raptor", 2.294, 2.017, "B4.6"),
-        ("Textbook Tabulator", 3.143, 2.981, "B4.6"),
+        (
+            "Corpseberry Cultivator",
+            1.260,
+            1.084,
+            "B4.5",
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Erudite Wizard",
+            0.341,
+            0.334,
+            "B4.5",
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Cloudfin Raptor",
+            2.852,
+            2.576,
+            "B4.6",
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Textbook Tabulator",
+            2.010,
+            1.943,
+            "B4.6",
+        ),  # the step on the same creature, 2026-12-25
         ("Chasm Skulker", 2.711, 2.649, "B4.5"),
-        ("Monk of the Open Hand", 0.559, 0.468, "B4.5"),
+        (
+            "Monk of the Open Hand",
+            0.749,
+            0.650,
+            "B4.5",
+        ),  # the step on the same creature, 2026-12-25
         # counted: an own turn with an artifact in its own sets (worked: .668)
-        ("Ingenious Smith", 0.9469, 0.8841, "B4.5"),
+        (
+            "Ingenious Smith",
+            1.0764,
+            1.0216,
+            "B4.5",
+        ),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_growth_reads_its_hand_figure(name, limited, brawl, row) -> None:
@@ -113,19 +158,18 @@ def test_growth_reads_its_hand_figure(name, limited, brawl, row) -> None:
 
 
 @pytest.mark.parametrize(
-    ("name", "word"),
+    "name",
     [
-        # 3/2 to 4/3: both in the middle band, raided or not
-        ("Goblin Boarders", bi.NO_CROSSING),
-        # a 5/4 is in the top band already
-        ("Cruel Administrator", bi.TOP_BAND),
-        # 1/1 entering as a 2/2: one placement, never repeated
-        ("Dockworker Drone", bi.NO_CROSSING),
+        "Goblin Boarders",  # a 3/2, raided
+        "Cruel Administrator",  # a 5/4, raided
+        "Dockworker Drone",  # a 1/1 that enters with one
     ],
 )
-def test_a_zero_whatever_its_condition(name, word) -> None:
+def test_a_counter_adds_something_at_every_size(name) -> None:
     part = _own(name)
-    assert (part.value, part.word) == (0, word)
+    # one counter for good at two arrivals of three: 2.2 at most on a small body
+    assert 0.8 < part.value < 2.3
+    assert not part.word
 
 
 def test_a_creature_type_watched_reads_the_stated_event_rate() -> None:
@@ -176,7 +220,9 @@ def _cast_link(name: str):
 
 def test_a_counter_on_any_players_cast_reads_both_sides() -> None:
     both = _own("Lieutenant Commander Data")
-    assert both.value == pytest.approx(4.30, rel=0.02)
+    assert both.value == pytest.approx(
+        2.66, rel=0.02
+    )  # the step on the same creature, 2026-12-25
     assert both.value >= _own("Chandra's Emberling").value
 
 
@@ -185,15 +231,63 @@ def test_a_counter_on_any_players_cast_reads_both_sides() -> None:
     ("name", "row", "after", "narrowed", "limited"),
     [
         ("Ishai, Ojutai Dragonspeaker", "theirs:all", False, False, 3.84),
-        ("Brineborn Cutthroat", "cast:all", True, False, 0.95),
-        ("Hero of Iroas", "aimed:yours", False, False, 0.578),
+        (
+            "Brineborn Cutthroat",
+            "cast:all",
+            True,
+            False,
+            0.45,
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Hero of Iroas",
+            "aimed:yours",
+            False,
+            False,
+            0.232,
+        ),  # the step on the same creature, 2026-12-25
         # .674 multicoloured spells in the sets that ask (SOS), .263 over every set
-        ("Mage Tower Referee", "cast:multicoloured", False, False, 1.844),
-        ("K'rrik, Son of Yawgmoth", "cast:all", False, False, 0.663),
-        ("Quandrix Pledgemage", "cast:instant_sorcery", False, False, 2.06),
-        ("Surly Badgersaur", "discarded", False, True, 0.20),
-        ("Ivora, Insatiable Heir", "discarded", False, False, 0.048),
-        ("Arius, Flyby Trawler", "discarded", False, False, 0.056),
+        (
+            "Mage Tower Referee",
+            "cast:multicoloured",
+            False,
+            False,
+            1.043,
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "K'rrik, Son of Yawgmoth",
+            "cast:all",
+            False,
+            False,
+            0.247,
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Quandrix Pledgemage",
+            "cast:instant_sorcery",
+            False,
+            False,
+            0.91,
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Surly Badgersaur",
+            "discarded",
+            False,
+            True,
+            0.073,
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Ivora, Insatiable Heir",
+            "discarded",
+            False,
+            False,
+            0.185,
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Arius, Flyby Trawler",
+            "discarded",
+            False,
+            False,
+            0.241,
+        ),  # the step on the same creature, 2026-12-25
         # .16 of their discards while he is out, and the two his own kicker takes (.84 a
         # copy seen: "cards lost"), a counter each: .98 counters by hand
         (
@@ -201,7 +295,7 @@ def test_a_counter_on_any_players_cast_reads_both_sides() -> None:
             "their_discarded",
             False,
             False,
-            3.44,
+            2.16,  # the step on the same creature, 2026-12-25
         ),  # from the code
     ],
 )
@@ -242,7 +336,7 @@ def test_a_boost_that_asks_for_a_kicked_spell_is_no_boost_for_every_cast() -> No
 def test_a_card_that_gives_the_cast_keeps_its_figure() -> None:
     # invariant: Rocco exiles the cards it lets you cast
     assert bi.boosted(CARDS["Rocco, Street Chef"], LIMITED).yours == pytest.approx(
-        0.2914,
+        0.2173,  # the step on the same creature, 2026-12-25
         rel=0.01,  # own set's artifacts (worked: Ingenious Smith, Simulacrum)
     )
 
@@ -250,9 +344,27 @@ def test_a_card_that_gives_the_cast_keeps_its_figure() -> None:
 @pytest.mark.parametrize(
     ("name", "colours", "own", "limited", "brawl"),
     [
-        ("Mold Adder", 2, False, 2.284, 1.989),
-        ("Witchstalker", 2, True, 0.210, 0.204),
-        ("Titania's Chosen", 1, False, 1.370, 1.361),
+        (
+            "Mold Adder",
+            2,
+            False,
+            2.225,
+            1.989,
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Witchstalker",
+            2,
+            True,
+            0.0770,
+            0.0752,
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Titania's Chosen",
+            1,
+            False,
+            1.432,
+            1.361,
+        ),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_a_named_colour_reads_its_counted_share(
@@ -279,15 +391,13 @@ def test_an_opponents_life_gain_takes_no_row_of_yours() -> None:
 
 
 @pytest.mark.parametrize(
-    ("name", "limited"),
-    [
-        ("Forgotten Ancient", 4.34),
-        ("Taurean Mauler", 5.33),
-        ("Sunscorch Regent", 2.393),
-    ],  # from the code
+    "name", ["Forgotten Ancient", "Taurean Mauler", "Sunscorch Regent"]
 )
-def test_growth_stops_at_what_the_body_can_gain(name, limited) -> None:
-    assert _own(name).value == pytest.approx(limited, rel=0.01)
+def test_growth_has_no_ceiling(name) -> None:
+    """A counter at each spell a player casts: each is worth its own two points on the
+    body as it then stands, past size 6 a little less (1.2 to 2.2 by the file)."""
+    part = _own(name)
+    assert 1.2 < part.value / part.events < 2.2
 
 
 def test_a_narrower_event_than_its_row_is_marked_high() -> None:

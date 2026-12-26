@@ -27,8 +27,9 @@ of turn, :data:`AT_THEIR_END`), after combat, or for a spell's additional cost
 (:data:`IDLE_PAYS`). A creature's own {T} is no price here (the owner's decision of
 2026-12-15: a body is read gross).
 
-A counter taken off: what the body is worth with it less without it, for the turns left
-(the size curve's stock at the end of that turn). Cumulative upkeep: 1 mana, then 2,
+A counter taken off: what it adds to the creature it is on, for the turns left (the body
+file's ``step``, as a counter placed: ``body_presence.step_at``); the last one of a body
+that is nothing without it, the whole creature. Cumulative upkeep: 1 mana, then 2,
 then 3, on each turn the card is still out, at the share of a mana that had a use
 (``mana_impact.tapped_price_on``), beside an Equipment's equip mana.
 
@@ -567,14 +568,14 @@ def _counter(
     size, step = body.size or 0, _BOTH * (one.count or 1) * _each_of(unit)
     if size == _printed(card):
         size += step  # the size read holds no counter: the one taken off was on it
-    paid = sum(
-        n
-        * (
-            bp.size_worth("yours", bp.class_of(body), size, turn, stock=True)
-            - bp.size_worth("yours", bp.class_of(body), size - step, turn, stock=True)
-        )
-        for turn, n in turns
-    )
+    fly, left, off = bp.class_of(body), size - step, step / _BOTH
+
+    def worth(turn: int) -> float:
+        if left <= 0:  # its last toughness: the whole creature (CR 704.5f)
+            return bp.size_worth("yours", fly, size, turn, stock=True)
+        return bp.step_at("yours", fly, left, off, off, turn, stock=True)
+
+    paid = sum(n * worth(turn) for turn, n in turns)
     return _charged(replace(got, word=COUNTER), card, turns, paid, board, points=points)
 
 

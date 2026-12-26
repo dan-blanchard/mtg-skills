@@ -326,5 +326,7 @@ def test_nothing_reads_the_number():
         # the words it names for who carries whom (no number read)
         "_analysis/links/answers.py",
         "_analysis/links/families.py",
+        # a price is not paid where the pump it buys is under the smallest measured
+        "_analysis/links/paid.py",
         "_analysis/links/save_impact.py",
     ]

@@ -30,11 +30,23 @@ def figure(name: str, family: str, part: str, board: Board = LIMITED) -> float:
     [
         # repartee, aimed spells of yours: SOS casts instants and sorceries 1.75 times
         # as often as the average set, over .41 and .46 as joined
-        ("Rehearsed Debater", "boosts", "yours", 0.65, 0.78),
+        (
+            "Rehearsed Debater",
+            "boosts",
+            "yours",
+            0.163,
+            0.195,
+        ),  # the step on the same creature, 2026-12-25
         ("Melancholic Poet", "life", "yours", 0.74, 0.89),
         ("Informed Inkwright", "creature tokens' bodies", "yours", 5.0, 6.0),
         # prowess: KTK casts fewer noncreature spells, 1.16 joined x .8
-        ("Seeker of the Way", "boosts", "yours", 0.85, 1.02),
+        (
+            "Seeker of the Way",
+            "boosts",
+            "yours",
+            0.357,
+            0.428,
+        ),  # the step on the same creature, 2026-12-25
         # "if four or more mana was spent": FIN's casts of 4 or more are .37 to .42 of
         # its casts on turns 4 to 8 for .32 to .37 joined, over .43 counters
         ("Blazing Bomb", "boosts", "counters placed", 0.46, 0.53),

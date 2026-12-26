@@ -64,12 +64,17 @@ def test_a_price_of_n_creatures_is_n_creatures(name, creatures, want):
     assert 0.7 * creatures * uses < got < creatures * uses
 
 
-def test_a_price_nobody_counted_is_charged_on_its_own_share():
+def test_a_price_nobody_counted_is_charged_on_its_own_share(monkeypatch):
     # Furyblade Vampire's combat step ("you may discard a card. If you do, this
     # creature gets +3/+0") is no attack trigger: not the share counted on one attack
     # trigger (Inti, .82) but how often a step finds a card in hand (.9556, counted; the
     # condition value until counts3-b). 2.77 turns out, .83 of them the turn it comes,
-    # when it cannot attack (CR 302.6) and nothing is bought: 1.94 x .9556 x .95 = 1.76
+    # when it cannot attack (CR 302.6) and nothing is bought: 1.94 x .9556 x .95 = 1.76.
+    # A card is worth more than that turn of +3/+0, so it is not paid at all; so often it
+    # would be, were a card worth nothing
+    for board in (LIMITED, BRAWL):
+        assert not _figures("Furyblade Vampire", board, GIVEN_UP)
+    monkeypatch.setattr(paid, "_least_price", lambda _card, _unit: None)
     for board in (LIMITED, BRAWL):
         assert _figures("Furyblade Vampire", board, GIVEN_UP)
     got = _figures("Furyblade Vampire", LIMITED, GIVEN_UP)

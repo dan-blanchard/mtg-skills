@@ -411,13 +411,13 @@ def body_of(card: dict, tree: ConceptTree | None) -> CreatureBody:
     creature = tree.is_type("Creature")
     vehicle = "Vehicle" in tree.card_subtypes
     crew = dict(tree.card_keyword_amounts).get("Crew") if vehicle else None
-    needed, tier, tier_units = (None, (), ()) if creature else _station_tier(tree)
+    needed, tier, tier_units, raises = _NO_TIER if creature else _station_tier(tree)
     if not creature and crew is None and needed is None:
         return CreatureBody(
             vehicle=vehicle, unread=VEHICLE if vehicle else NOT_A_CREATURE
         )
     keywords = {normalised_keyword_name(k) for k in (*tree.card_keywords, *tier)}
-    size = _own_size(card, tree)
+    size = _own_size(card, tree, raises)
     if (choice := own_sizes.chosen(tree)) is not None:
         size = replace(
             size, power=choice[0][0], toughness=choice[0][1], units=choice[-1]
@@ -733,19 +733,23 @@ def _counts_itself(key: str, tree: ConceptTree) -> bool:
     return how_many.counts_itself(key, is_a)
 
 
-def _own_size(card: dict, tree: ConceptTree) -> _Size:
+#: The charge counters, keywords, units and raising units of a Spacecraft's tier.
+type _Tier = tuple[int | None, tuple[str, ...], tuple[int, ...], tuple[int, ...]]
+
+
+def _own_size(card: dict, tree: ConceptTree, raises: tuple[int, ...]) -> _Size:
     """The size the front face's own text gives its body. Printed, but for: a
     ``*`` its characteristic-defining ability fills (CR 604.3: a static on itself
     that SETS a stat); on a printed toughness of 0, a body only by what its own
     text adds (CR 704.5f), the +1/+1 counters it enters with (CR 614.1c) and its
     own unconditional raise "for each …"; on any body, the +1/+1 counters of an X
-    its controller paid (CR 107.3m). Other counters and raises are the boost
-    number's. One count a body: two different ones are left unread."""
+    its controller paid (CR 107.3m); a Spacecraft's raises at the tier it is a creature
+    at (the units ``raises``). Other counters and raises are the boost number's. One
+    count a body: two different ones are left unread."""
     fixed = {"power": tree.power, "toughness": tree.toughness}
     each = {"power": 0, "toughness": 0}
     printed = _Size(tree.power, tree.toughness)
     bare = tree.toughness == 0
-    stats = {**_SETS, **_RAISES} if bare else _SETS
     kinds: set[tuple[str, bool]] = set()
     units: list[int] = []
     shrinks = False
@@ -761,9 +765,10 @@ def _own_size(card: dict, tree: ConceptTree) -> _Size:
         if (
             unit.origin != "static"
             or not (alone or among)
-            or present(getattr(node, "condition", MISSING))
+            or (index not in raises and present(getattr(node, "condition", MISSING)))
         ):
             continue
+        stats = {**_SETS, **_RAISES} if bare or index in raises else _SETS
         mods = list_field(node, "modifications")
         lowers = alone and _lowers(mods)
         if not mods or not all(
@@ -858,25 +863,41 @@ def _lowers(mods: Iterable[object]) -> bool:
     )
 
 
-def _station_tier(
-    tree: ConceptTree,
-) -> tuple[int | None, tuple[str, ...], tuple[int, ...]]:
+#: :func:`_station_tier` of a card with no such tier.
+_NO_TIER: _Tier = (None, (), (), ())
+
+
+def _yours_and_it(filt: object) -> bool:
+    """Whether a static's filter is your creatures, every one: the card among them."""
+    return (
+        list_field(filt, "type_filters") == ["Creature"]
+        and getattr(filt, "controller", None) == "You"
+        and not list_field(filt, "properties")
+    )
+
+
+def _station_tier(tree: ConceptTree) -> _Tier:
     """The charge counters at which a station card is a creature (CR 722.2b), the
-    keywords it has with that many, and the units that say so; ``(None, (), ())``
-    for a card with no such tier."""
+    keywords it has with that many (one it gives all your creatures is its own too),
+    the units that say so of itself alone, and those that raise it;
+    :data:`_NO_TIER` for a card with no such tier."""
     tiers: list[tuple[int, int, list[object]]] = []
+    of_all: set[int] = set()
     for index, unit in enumerate(tree.units):
         node = unit.node
         condition = getattr(node, "condition", None)
         needed = getattr(condition, "minimum", None)
         kind = getattr(getattr(condition, "counters", None), "data", None)
+        affected = getattr(node, "affected", None)
         if (
             unit.origin == "static"
-            and tag_of(getattr(node, "affected", None)) == "SelfRef"
+            and (tag_of(affected) == "SelfRef" or _yours_and_it(affected))
             and tag_of(condition) == _HAS_COUNTERS
             and kind == "charge"
             and isinstance(needed, int)
         ):
+            if tag_of(affected) != "SelfRef":
+                of_all.add(index)
             tiers.append((index, needed, list(list_field(node, "modifications"))))
     creature = [
         (index, needed)
@@ -884,17 +905,22 @@ def _station_tier(
         if any(getattr(mod, "core_type", None) == "Creature" for mod in mods)
     ]
     if not creature:
-        return None, (), ()
+        return _NO_TIER
     at, needed = creature[0]
     keywords: list[str] = []
-    units = [at]
+    units, raises = [at], []
     for index, n, mods in tiers:
-        if n > needed or not mods or any(tag_of(m) != "AddKeyword" for m in mods):
+        if n > needed or not mods:
+            continue
+        if index not in of_all and all(tag_of(m) in _RAISES for m in mods):
+            raises.append(index)
+        if any(tag_of(m) != "AddKeyword" for m in mods):
             continue
         granted = [getattr(m, "keyword", "") for m in mods]
         keywords += [str(getattr(kw, "key", kw)) for kw in granted]
-        units.append(index)
-    return needed, tuple(keywords), tuple(units)
+        if index not in of_all:
+            units.append(index)
+    return needed, tuple(keywords), tuple(units), tuple(raises)
 
 
 def _lifted_by(tree: ConceptTree) -> Unless | None:

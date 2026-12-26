@@ -38,11 +38,11 @@ def _figures(name: str, family: str, board=LIMITED) -> dict[str, float]:
         # .873 cast x .535 = .468 returns x 13.13 = 6.14, less .03 (.535 for .532)
         ("Hellcat, Undying Vigilante", 6.11, 5.09),
         # your average creature with one counter more
-        ("Feign Death", 6.06, 5.07),
+        ("Feign Death", 5.81, 4.87),  # the step on the same creature, 2026-12-25
         (
             "Valkyrie's Call",
-            3.95,
-            3.15,
+            3.68,  # the step on the same creature, 2026-12-25
+            2.94,  # the step on the same creature, 2026-12-25
         ),  # .594 / .548 creatures of yours go, .76 / .66 of them die, x .7 x .95
         # a 2/3 that stays tapped two turns more: about half (the hand's 2.4)
         ("Unstoppable Slasher", 2.07, 1.44),
@@ -77,10 +77,20 @@ def test_a_return_at_the_average_and_at_its_own_size(name, points):
     [
         # "+1/+1 and vigilance", and "+1/+0" as long as it is a Human (.30 of the time;
         # .39 of SIR's creatures)
-        ("True-Faith Censer", "Subtype:Human", 4.803, 3.21),
+        (
+            "True-Faith Censer",
+            "Subtype:Human",
+            2.808,
+            1.89,
+        ),  # the step on the same creature, 2026-12-25
         # "+1/+1" as long as it is legendary: a tenth of your creatures on limited, a
-        # third on Brawl (by hand: 0.08 at limited's share times .336 / .09 = 0.32)
-        ("Combat Research", "HasSupertype:Legendary", 0.15, 0.32),
+        # third on Brawl
+        (
+            "Combat Research",
+            "HasSupertype:Legendary",
+            0.113,
+            0.253,
+        ),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_what_an_attached_line_asks_of_its_creature(name, asks, limited, brawl):
@@ -119,10 +129,25 @@ def test_a_card_that_has_left_is_not_lost_again(name):
 @pytest.mark.parametrize(
     ("name", "family", "part", "limited"),
     [
-        ("Evil Reawakened", "enters", BODIES, 8.13),
+        (
+            "Evil Reawakened",
+            "enters",
+            BODIES,
+            7.28,
+        ),  # the step on the same creature, 2026-12-25
         # the lifelink, 1.22, on the Humans among your creatures alone, in SIR
-        ("Butcher's Cleaver", "boost", "yours", 4.54),
-        ("Hope Against Hope", "boost", "yours", 4.303),
+        (
+            "Butcher's Cleaver",
+            "boost",
+            "yours",
+            2.38,
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Hope Against Hope",
+            "boost",
+            "yours",
+            3.524,
+        ),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_the_answer_keys_cards(name, family, part, limited):

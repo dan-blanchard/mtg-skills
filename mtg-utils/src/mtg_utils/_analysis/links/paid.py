@@ -53,6 +53,7 @@ from mtg_utils._card_ir.trees import trees_for
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from mtg_utils._analysis.links.boosts import BoostLink
     from mtg_utils._analysis.links.deaths import DeathLink
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
@@ -364,16 +365,111 @@ def _worth_nothing(got: Any, why: str) -> bool:  # noqa: ANN401 - any family's l
     from mtg_utils._analysis.links import boost_impact as bi
     from mtg_utils._analysis.links import fight_impact as fi
     from mtg_utils._analysis.links import mana_use as mu
+    from mtg_utils._analysis.links import trick_impact as tr
 
     if why == mu.NO_NET:
         return getattr(got, "kind", "") == "token"
     return why in {
-        bi.NO_CROSSING,
-        bi.TOP_BAND,
-        bi.REACH,
+        bi.NO_GAIN,
+        tr.SMALL_PUMP,
         ab.KEEPS_ITS_SIZE,
+        ab.ABOVE_ITS_WORTH,
         fi.UNHURT,
     }
+
+
+def _buys_more(card: dict, unit: str) -> bool:
+    """Whether a line does something besides its boost: another family has a link on it,
+    whatever that reads; or its price sets off another line of the card ("Whenever
+    another nontoken creature dies, draw a card")."""
+    from mtg_utils._analysis.links import families as fa
+    from mtg_utils._analysis.links import fed
+
+    for fam in fa.FAMILIES:
+        if fam.counted is None or fam.name in ("body", "boost"):
+            continue
+        for side in fam.sides:
+            for got in fam.counted(card, side):
+                if fam.unit(got) == unit and not is_given_up(fam.role(got), got):
+                    return True
+    if fed.feeds_a_line(card, unit):
+        return True
+    face, _bar, index = unit.rpartition("|")
+    return any(
+        at == int(index)
+        for tree in trees_for(card)
+        if tree.name == face
+        for line in tree.units
+        for at, _said in fed.does_it(tree, line)
+    )
+
+
+def _least_price(card: dict, unit: str) -> Callable[[int], float] | None:
+    """What one use of the line ``unit`` gives up of yours on own turn t, in points of
+    win chance, where its controller may leave it be: the least it can be. A creature
+    as a 1/1 token of that turn, the cheapest there is, as one tapped for a price is
+    read (``body_presence.crew_rent``), for good; a card in hand and a point of life at
+    the least of their measured worths (``data/general_inputs.json``, ``given_up``).
+    What has no such figure is taken for nothing: a permanent that is no creature, an X
+    of life, the card itself. ``None``: no price."""
+    from mtg_utils._analysis.links import body_presence as bp
+    from mtg_utils._analysis.links import draw_impact as di
+    from mtg_utils._analysis.links import families as fa
+    from mtg_utils._analysis.links import life_impact as lim
+    from mtg_utils._analysis.links.impact import inputs
+
+    worth = inputs()["given_up"]
+    flat = 0.0
+    leave, draw, life = (fa.by_name(name) for name in ("leave", "draw", "life"))
+    for card_given in di.card_draw_links(card):
+        may = di.is_price(card_given) or card_given.declinable
+        if may and draw.unit(card_given) == unit and _pays(card_given):
+            flat += worth["card"]["value"] * (card_given.amount or 1)
+    for paid in lim.counted_links(card):
+        if life.unit(paid) == unit and _life_paid(paid) and lim.chosen_use(paid):
+            flat += worth["life"]["value"] * (paid.amount or 0)
+    creatures = [
+        (link, _kinds(link))
+        for link in _payments(card)
+        if leave.unit(link) == unit
+        and is_payment(link)
+        and link.whose == "yours"
+        and link.creature
+        and link.to in ("graveyard", "exile")
+        and link.delivery != "spell"
+    ]
+    if not (flat or creatures):
+        return None
+
+    def at(turn: int) -> float:
+        token = bp.size_worth("yours", "neither", 1 + 1, turn, stock=True, token=True)
+        return flat + token * sum(
+            max(0, 1 - sum(_there(kinds, turn).values()) if kinds else 1)
+            * (link.amount or price(link))
+            for link, kinds in creatures
+            if not (kinds and kinds.land)
+        )
+
+    return at
+
+
+def at_a_loss(card: dict, link: BoostLink, board: Board, points: float) -> bool:
+    """Whether nobody would use a line for the boost it gives for a turn (``points`` a
+    use): its price may be left out, the boost is all it buys (:func:`_buys_more`), and
+    the least the price can be worth (:func:`_least_price`), over the turns the line is
+    used, is more. A choice nobody would take is worth 0, never less (G770 (4), G793
+    (1)): the boost then reads 0, and so does its price (:func:`bought`)."""
+    from mtg_utils._analysis.links import effect_events_impact as ei
+
+    face, _bar, index = link.unit.rpartition("|")
+    if not index.isdigit() or _is_handed(link):
+        return False
+    price_on = _least_price(card, link.unit)
+    if price_on is None or _buys_more(card, link.unit):
+        return False
+    turns = ei.unit_use_turns(card, face, int(index), board)
+    used = sum(n for _turn, n in turns)
+    return bool(used) and points * used < sum(n * price_on(t) for t, n in turns)
 
 
 def _wakes_it(card: dict, unit: str) -> bool:
@@ -585,6 +681,8 @@ def counted(card: dict, board: Board) -> Callable[[DeathLink, float], float]:
         if not is_payment(link):
             told = own and _said_by_its_body(card, link)
             return 0.0 if told else own * share_lost(card, link, board)
+        if _a_land_will_do(link):
+            return 0.0
         buys = bought(card, link, board)
         uses = buys.uses
         if uses is None and _uncounted(card, link, board):
@@ -609,6 +707,15 @@ def counted(card: dict, board: Board) -> Callable[[DeathLink, float], float]:
         return got * price(link)
 
     return read
+
+
+def _a_land_will_do(link: DeathLink) -> bool:
+    """Whether a price is a permanent of any kind put back in your hand ("return up to
+    one other target permanent you control to its owner's hand. If you do, ..."): a land
+    pays it and is played again, or a creature that does something as it enters; never a
+    creature lost (:class:`Kinds`: what any permanent can pay takes a land)."""
+    any_kind = "Permanent" in link.types and "Non:Land" not in link.narrowed
+    return any_kind and link.to == "hand"
 
 
 def _said_by_its_body(card: dict, link: DeathLink) -> bool:

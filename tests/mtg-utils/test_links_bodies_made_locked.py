@@ -45,8 +45,16 @@ def _near(value: float, hand: float) -> bool:
         ("Ichor Drinker", "limited", 3.183490),  # the curve by size, 2026-12-24
         ("Ichor Drinker", "brawl", 3.296019),  # the curve by size, 2026-12-24
         # repeating: one amass each upkeep, the same Army growing
-        ("Dreadhorde Invasion", "limited", 7.697562),  # the curve by size, 2026-12-24
-        ("Dreadhorde Invasion", "brawl", 7.669177),  # the curve by size, 2026-12-24
+        (
+            "Dreadhorde Invasion",
+            "limited",
+            7.258430,
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Dreadhorde Invasion",
+            "brawl",
+            7.235617,
+        ),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_a_made_body_by_hand(name, board, hand):
@@ -123,13 +131,14 @@ def test_a_target_opponents_token_is_no_body_of_yours():
 
 
 def test_a_later_amass_grows_the_army_and_makes_no_second_body():
-    """Orcish Bowmasters: the amass of a later draw is worth less than a new 1/1."""
+    """Orcish Bowmasters: the amass of a later draw is one counter on the Army, 1.2 to
+    2.2 points by the file, never a new 1/1's."""
     card, board = testkit.test_card("Orcish Bowmasters"), BOARDS["limited"]
     enters, drawn = bl.card_made_body_links(card)
     profile, _once = mb.use_profile(card, drawn, board)
-    alone = sum(q * mb.stock("neither small", turn) for turn, q in profile)
-    assert mb.link_value(card, enters, board) > 0
-    assert 0 < mb.link_value(card, drawn, board) < alone * 0.6
+    times = sum(q for _turn, q in profile)
+    assert mb.link_value(card, enters, board) > 5
+    assert 1.0 < mb.link_value(card, drawn, board) / times < 2.2
 
 
 def test_an_incubators_mana_stands_beside_and_is_never_added():

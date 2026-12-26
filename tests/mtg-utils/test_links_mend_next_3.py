@@ -44,8 +44,9 @@ def figure(name: str, family: str, part: str) -> float:
         ("The Master of Lake-town", "card draw", "yours", 0.42, 0.57),
         # near miss: +2/+0 for each graveyard of seven, and three cards milled a
         # trigger: 2.6 cards in all fill no graveyard. The average deck's count is
-        # .27 over his turns, .44 with his own cards in it: 1.2 to 1.9 points
-        ("Master's Councillors", "boosts", "yours", 1.1, 2.2),
+        # .27 over his turns, .44 with his own cards in it: two more power a turn .3 to .4 points
+        # in all
+        ("Master's Councillors", "boosts", "yours", 0.28, 0.38),
         # near miss: names instant and sorcery cards in your graveyard and mills
         # nothing: the average deck's count, as before
         ("Gandalf's Sanction", "removal", "theirs", 0.65, 0.80),
@@ -87,7 +88,7 @@ def test_a_second_thing_given_up_with_the_land(name, family, part, low, high):
         ("Fable of the Mirror-Breaker // Reflection of Kiki-Jiki", "tokens",
          "turned over: yours", 0.14, 0.2),
         ("Invasion of Tolvada // The Broken Sky", "boosts", "turned over: yours",
-         1.9, 2.3),
+         2.4, 2.8),
     ],
 )  # fmt: skip
 def test_a_back_nobody_turns_takes_no_count(name, family, part, low, high):

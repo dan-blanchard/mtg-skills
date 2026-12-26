@@ -24,21 +24,60 @@ BOOT_L = 1.729562
 #: attack without it; Boot Nipper with the delivered share (x 0.95) or both arms added (x ~2);
 #: Abigale without the creatures' keyword shares; Renata without Board.arrivals (x 1/0.56).
 HAND = {
-    ("Alpharael, Dreaming Acolyte", "limited"): (0.868126, 0.0),
-    ("Alpharael, Dreaming Acolyte", "brawl"): (0.782395, 0.0),
-    ("Alpharael, Dreaming Acolyte", "commander"): (0.772281, 0.0),
-    ("Dragon's Rage Channeler", "limited"): (2.529148, 0.0),
-    ("Dragon's Rage Channeler", "brawl"): (2.172134, 0.0),
-    ("Dragon's Rage Channeler", "commander"): (2.388789, 0.0),
-    ("Grumgully, the Generous", "limited"): (1.812230, 0.0),
-    ("Grumgully, the Generous", "brawl"): (2.170192, 0.0),
-    ("Grumgully, the Generous", "commander"): (3.218036, 0.0),
+    ("Alpharael, Dreaming Acolyte", "limited"): (
+        0.776822,
+        0.0,
+    ),
+    ("Alpharael, Dreaming Acolyte", "brawl"): (
+        0.710075,
+        0.0,
+    ),  # the step on the same creature, 2026-12-25
+    ("Alpharael, Dreaming Acolyte", "commander"): (
+        0.671272,
+        0.0,
+    ),
+    ("Dragon's Rage Channeler", "limited"): (
+        1.969290,
+        0.0,
+    ),  # the step on the same creature, 2026-12-25
+    ("Dragon's Rage Channeler", "brawl"): (
+        1.687120,
+        0.0,
+    ),
+    ("Dragon's Rage Channeler", "commander"): (
+        1.853702,
+        0.0,
+    ),  # the step on the same creature, 2026-12-25
+    ("Grumgully, the Generous", "limited"): (
+        1.480954,
+        0.0,
+    ),
+    ("Grumgully, the Generous", "brawl"): (
+        1.765823,
+        0.0,
+    ),  # the step on the same creature, 2026-12-25
+    ("Grumgully, the Generous", "commander"): (
+        2.602211,
+        0.0,
+    ),  # the step on the same creature, 2026-12-25
     ("Boot Nipper", "limited"): (BOOT_L, 0.0),
     ("Boot Nipper", "brawl"): (1.448394, 0.0),
-    ("Boot Nipper", "commander"): (1.505855, 0.0),
-    ("Renata, Called to the Hunt", "limited"): (2.094639, 0.0),
-    ("Renata, Called to the Hunt", "brawl"): (2.463428, 0.0),
-    ("Renata, Called to the Hunt", "commander"): (3.887742, 0.0),
+    ("Boot Nipper", "commander"): (
+        1.420076,
+        0.0,
+    ),
+    ("Renata, Called to the Hunt", "limited"): (
+        1.610864,
+        0.0,
+    ),  # the step on the same creature, 2026-12-25
+    ("Renata, Called to the Hunt", "brawl"): (
+        1.879065,
+        0.0,
+    ),
+    ("Renata, Called to the Hunt", "commander"): (
+        2.944009,
+        0.0,
+    ),  # the step on the same creature, 2026-12-25
 }
 ROWS = {
     "Alpharael, Dreaming Acolyte": "B8.1",
@@ -130,7 +169,7 @@ def test_a_conditional_haste_keeps_the_rest_of_its_static_and_names_the_word():
     """Gastal Thrillseeker's deathtouch part stays read, on the turns max speed is had
     (counted: ``how_many.THEIR_LOSS``); only its haste goes, with the word."""
     got = bi.boosted(testkit.test_card("Gastal Thrillseeker"), BOARDS["limited"])
-    assert _within(got.yours, 0.234082)
+    assert _within(got.yours, 0.167970)  # the step on the same creature, 2026-12-25
     assert got.status == qp.QUICK
     assert bi.CONDITIONAL_HASTE in got.words
     alone = bi.boosted(testkit.test_card("Fireblade Charger"), BOARDS["limited"])
@@ -144,10 +183,10 @@ def test_a_conditional_haste_keeps_the_rest_of_its_static_and_names_the_word():
     [
         # RULE 1 (G450): one trigger, one rule, so the counted event replaces the one
         # counter (3.5778): life gained 1.0 / 1.18 (.262 a game, the sets that ask)
-        ("Essence Channeler", 1.5765),
-        ("Voice of the Blessed", 2.992),
+        ("Essence Channeler", 0.9860),  # the step on the same creature, 2026-12-25
+        ("Voice of the Blessed", 2.205),  # the step on the same creature, 2026-12-25
         # counted: a crime .3 a turn (worked: .582 of them)
-        ("Vadmir, New Blood", 3.486),
+        ("Vadmir, New Blood", 2.143),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_a_static_on_itself_is_added_beside_an_unrated_counter_trigger(name, want):
@@ -299,7 +338,11 @@ def test_an_attached_objects_state_is_no_opponents_state():
 
 @pytest.mark.parametrize(
     ("board", "want"),
-    [("limited", 2.717919), ("brawl", 2.373195), ("commander", 2.152234)],
+    [
+        ("limited", 0.978443),
+        ("brawl", 0.847652),
+        ("commander", 0.764545),
+    ],  # the step on the same creature, 2026-12-25
 )
 def test_a_presence_of_your_own_permanent_still_reads(board, want):
     """G324 F3: Inventor's Apprentice's "as long as you control an artifact" is YOUR

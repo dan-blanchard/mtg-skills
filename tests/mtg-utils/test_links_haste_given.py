@@ -16,6 +16,7 @@ from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import families as fa
+from mtg_utils._analysis.links import paid as paid_for
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.impact import BOARDS
 from mtg_utils._analysis.links.protection_impact import ONE_CONDITION
@@ -184,10 +185,14 @@ def test_an_equip_s_haste_waits_for_its_condition_and_its_mana():
     assert 0.05 < life < 0.12
 
 
-def test_a_price_is_charged_on_the_turns_its_ability_can_be_used():
+def test_a_price_is_charged_on_the_turns_its_ability_can_be_used(monkeypatch):
     """Reaper of Flight Moonsilver: "Activate only if there are four or more card types
-    among cards in your graveyard": by hand .36 uses a game, on under half of the turns."""
-    read = card_readout(test_card("Reaper of Flight Moonsilver"), LIMITED)
+    among cards in your graveyard": by hand .36 uses a game, on under half of the turns,
+    were a creature worth nothing: for +2/+1 until end of turn it is not given up."""
+    card = test_card("Reaper of Flight Moonsilver")
+    assert ab.ability_boosts(card, LIMITED).words == (ab.ABOVE_ITS_WORTH,)
+    monkeypatch.setattr(paid_for, "_least_price", lambda _card, _unit: None)
+    read = card_readout(card, LIMITED)
     (paid,) = (
         figure.value
         for family in read.families

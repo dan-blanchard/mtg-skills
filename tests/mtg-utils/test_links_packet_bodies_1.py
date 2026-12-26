@@ -61,15 +61,15 @@ def _tenth(value: float) -> tuple[float, float]:
         # a 0/0 with six counters is a 6/6: .738 x 15.9
         ("Applied Geometry", "body", 11.72),
         # Zabu's land a turn, summed turn by turn
-        ("Ka-Zar of the Savage Land", "own", 2.06),
+        ("Ka-Zar of the Savage Land", "own", 0.749),
         # one amass a noncreature spell: .99 x .95 uses, the first a 1/1 token
         ("Bothersome Noisemaker", "made", 4.02),
         # counted: .777 others gone, .78 of them dead, x .143 with power four x .95: .08,
         # and its own death, .36, a 2/2 Army each at 6.6 (worked)
         ("Warbeast of Gorgoroth", "made", 2.9),
         # the attack's counter comes first: a 4/4 at its size beside its
-        # counters by band: the curve by size, 2026-12-24
-        ("Raging Ravine", "made", 0.843),
+        # counters' own step
+        ("Raging Ravine", "made", 0.664),
     ],
 )
 def test_the_hand_figures(name: str, part: str, by_hand: float) -> None:
