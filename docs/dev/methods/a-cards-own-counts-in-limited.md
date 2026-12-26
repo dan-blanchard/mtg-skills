@@ -3,9 +3,9 @@ title: A card's own counts in limited: its casts, the uses of its abilities, its
 files:
   - mtg-utils/src/mtg_utils/data/own_counts.json
 kind: measured
-script: listed.py, given.py, count.py, attach.py and write_down.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/, impact/mend-popular-gaps/)
+script: listed.py, given.py, count.py, attach.py, write_down.py and write_done.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/, impact/mend-popular-gaps/)
 sha256:
-  - a416a276ff0ba110636ff6eac2b61dd060f80bf287a3b273464bdcf48b88983a
+  - 7c748a5f1bd9717059a7514131078781ce454f74c90d7d88aaee6a7bf0553b76
 ---
 
 ## WHAT IT DOES
@@ -79,6 +79,12 @@ hardly lists, its copies that left the hand and were not discarded. A curve that
 Of a card that is no creature and can be cast face down (disguise: two cards), `casts_down` is the part of its casts made so: the log
 lists it among the creatures cast that turn, and among the lands played or the other spells where it was not (`c1b_down.py`: .474 and .673 of
 the copies seen, .497 and .70 by the reviewer's own count of every such cast). Of a creature the log's list is the same either way.
+
+**An offer nobody pays for** ("you may exile it. You may play that card from exile this turn") is not told by the uses, for the trigger goes on
+the stack before the player chooses. Of one card what the taken offer does shows in the log: a creature of the player's that was
+blocked and is cast again on that turn. `done` beside the line's uses is how often that came, by own turn (`c3_norin.py`: 13,821 such
+casts after 41,586 uses, less the .061 a blocked attacker that games without the card have, for a second copy cast on the turn: .272 of the uses). Someone
+else's count of the same, by the creatures that were out before the turn: 11,876 casts.
 
 What an ability id of the log says is taken from the tables of the earlier counts (`impact/e28-cards-<SET>.json`), which leave out
 the second faces of two-faced cards, the keywords and what stands behind another ability; for those from Arena's own card table

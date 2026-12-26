@@ -592,7 +592,7 @@ def test_every_familys_link_can_carry_its_count():
 
 #: sha256 of data/own_counts.json, written by ``impact/counts-file-3/by-deck/attach.py``
 #: and ``impact/mend-popular-gaps/write_down.py`` (``casts_down``)
-FILE_SHA256 = "a416a276ff0ba110636ff6eac2b61dd060f80bf287a3b273464bdcf48b88983a"
+FILE_SHA256 = "7c748a5f1bd9717059a7514131078781ce454f74c90d7d88aaee6a7bf0553b76"
 
 
 def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():

@@ -15,7 +15,7 @@ from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links import face_down as fd
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import noncreature_impact as nc
-from mtg_utils._analysis.links import paid, takes_impact
+from mtg_utils._analysis.links import own_counts, paid, takes_impact
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.impact import BOARDS as COUNTED_BOARDS
@@ -96,9 +96,16 @@ def test_a_card_for_each_gate_tapped_counts_the_gates():
 
 # ── a creature of yours exiled and cast again ────────────────────────────────────
 def test_your_creature_cast_again_from_exile_is_an_event():
-    """Nobody counts how often a creature of yours is blocked: once a copy cast."""
-    assert 0.85 < _learned("Norin, Swift Survivalist")["CastFromZone"] < 1.0
-    assert not _silent("Norin, Swift Survivalist")
+    """DSK's log: a blocked creature of the player's is offered 1.55 times a copy of
+    Norin seen and cast again on that turn after .27 of them: .43. Its mark says that
+    other cards set the line off, and what was seen done is a count of its own."""
+    part = "CastFromZone: yours"
+    norin = "Norin, Swift Survivalist"
+    assert 0.35 < _printed(norin, "effect events", part) < 0.45
+    use = own_counts.use(test_card(norin), f"{norin}|0")
+    assert (use.mark, use.set_off) == (own_counts.OWN, own_counts.PRINTED_ONLY)
+    assert use.holds
+    assert not _silent(norin)
 
 
 # ── the event a replacement lets happen ──────────────────────────────────────────
