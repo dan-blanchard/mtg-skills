@@ -4,6 +4,7 @@
 there."""
 
 import math
+from dataclasses import replace
 
 import pytest
 
@@ -11,6 +12,7 @@ from mtg_utils import testkit
 from mtg_utils._analysis import value_readout
 from mtg_utils._analysis.links import cast_turn as ct
 from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import made_body_impact as mb
 from mtg_utils._analysis.links import own_counts as oc
 from mtg_utils._analysis.links import token_counts as tc
 from mtg_utils._analysis.links.bodies import card_body_links
@@ -124,3 +126,63 @@ def test_the_kinds_board_reads_no_count_of_a_maker():
             off = tc.at_its_count(card, made, LIMITED, ((3, 0.5),))
             assert off == ((3, 0.5),)
             assert oc.on(card, made, LIMITED).own_use is None
+
+
+# ── Bodies that are no token ─────────────────────────────────────────────────
+
+
+def _wakes(name, board=COUNTED):
+    """The uses of a card's one made-body link, what the number takes off after its
+    line's own condition with them."""
+    card = testkit.test_card(name)
+    (link,) = mb.card_made_body_links(card)
+    link = mb.at_its_best_x(card, oc.on(card, link, board), board)
+    used = math.fsum(n for _turn, n in mb._used_on(card, link, board))
+    delivered = mb.chance(replace(link, conditional=False, branch=()))
+    return used * mb._chance(card, link, board) / delivered
+
+
+@pytest.mark.parametrize(
+    ("name", "uses"),
+    [
+        ("Den of the Bugbear", 0.645),  # {3}{R}: a 3/2 until end of turn
+        ("Hall of Storm Giants", 0.496),  # {5}{U}: our mana gave it .086
+        ("Restless Spire", 0.424),  # {U}{R}: our mana gave it .521
+        ("Mutavault", 1.033),
+        ("Ba Sing Se", 1.45),  # {2}{G}, {T}: earthbend 2
+        ("Easterling Vanguard", 0.608),  # as it dies, amass 1
+        ("Defiant Survivor", 0.588),  # "if this creature is tapped" (CR 603.4)
+        ("Case of the Filched Falcon", 0.474),  # its own "solved" asked once
+        ("Tatyova, Steward of Tides", 1.081),  # "if you control seven or more lands"
+        # a line that asks what else there is comes down to its count, no lower
+        ("Cavernous Maw", 0.320),
+    ],
+)
+def test_a_body_that_is_no_token_is_made_as_often_as_it_was_logged(name, uses):
+    assert _wakes(name) == pytest.approx(uses, abs=0.01)
+
+
+def test_a_body_other_cards_set_off_is_not_raised():
+    """Bothersome Noisemaker's amass waits for a noncreature spell (1.829 a copy in a
+    deck built for it), Tough Cookie's animation for an artifact of yours, Barad-dûr's
+    for a creature that died: ours stay."""
+    for name in ("Bothersome Noisemaker", "Tough Cookie", "Barad-dûr"):
+        assert _wakes(name) == pytest.approx(_wakes(name, LIMITED), abs=0.001)
+
+
+def test_a_counted_use_pays_the_x_its_turn_pays():
+    """Lair of the Hydra, "{X}{G}: becomes an X/X Hydra", .671 a copy: with X the mana
+    past {G} and its own (it attacks), 2 on own turn 4 and 4.7 on own turn 8, a body of
+    about 4/4 for a turn: some 3.2 points a use at .95, no 20/20."""
+    name = "Lair of the Hydra"
+    assert _wakes(name) == pytest.approx(0.671, abs=0.01)
+    assert 1.6 < _figure(name, "bodies made (no token)", "yours") < 2.7
+    # {G}, its own mana and about four of X, a little over half with a use
+    assert -2.2 < _figure(name, "bodies made (no token)", "the bodies' mana") < -1.1
+
+
+def test_what_a_woken_body_costs_is_paid_as_often_as_it_wakes():
+    """Den of the Bugbear pays {3}{R} and its own mana .645 times: 3.2 mana, a third to a
+    half of it with another use."""
+    spent = _figure("Den of the Bugbear", "bodies made (no token)", "the bodies' mana")
+    assert 0.25 * 3.2 < -spent < 0.6 * 3.2

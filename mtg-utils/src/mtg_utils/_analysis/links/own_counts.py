@@ -598,6 +598,7 @@ READ_BY = frozenset(
         "EffectEventLink",
         "GraveyardLink",
         "LifeLink",
+        "MadeBodyLink",
         "MillLink",
         "TapLink",
         "TokenBodyLink",
