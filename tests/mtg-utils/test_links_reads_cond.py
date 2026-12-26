@@ -143,3 +143,12 @@ def test_one_of_two_things_is_either_of_them():
     either = gates.when(gate, 4, im.LIMITED, "creature")(6)
     assert either == pytest.approx(1 - (1 - alone[0]) * (1 - alone[1]))
     assert either > max(alone) + 0.01
+
+
+def test_permanents_paid_as_a_line_resolves_are_not_given_up_each_turn():
+    """Scavenger's Talent, level 3: "At the beginning of your end step, you may sacrifice
+    three other nonland permanents. If you do, return a creature card ...": a price paid
+    as it resolves (CR 118.12), so no creature dies to it each end step for free: .59
+    creature deaths on Commander, not 4.35."""
+    talent = test_card("Scavenger's Talent")
+    assert 0.45 < im.impact(talent, im.COMMANDER, "yours", dies=True)[0] < 0.75

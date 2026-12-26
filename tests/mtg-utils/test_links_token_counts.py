@@ -384,11 +384,13 @@ def test_a_later_event_no_file_counts_is_a_condition():
     [
         # one firing: .7 x the share of seen copies cast (data/arrival.json), never
         # above the repeating reading (Fathom Fleet Captain, on an attack)
-        # repinned (wave1-mends): "if a creature died this turn" counted: 2.27 / 1.93
-        # end steps out x .26 / .28; the price not weighed beside it (HIGH)
-        ("Liliana's Devotee", (0.58, 0.593), (0.52, 0.536)),
-        ("Death-Priest of Myrkul", (0.531, 0.543), (0.47, 0.482)),
-        ("Tivash, Gloom Summoner", (0.516, 0.526), (0.353, 0.363)),  # from the code
+        # repinned (join-left-numbers-3): "if a creature died this turn" counted: 2.27 /
+        # 1.93 end steps out x .26 / .28, x .7 for the price nobody counts
+        ("Liliana's Devotee", (0.406, 0.415), (0.364, 0.375)),
+        ("Death-Priest of Myrkul", (0.372, 0.381), (0.329, 0.338)),
+        # .744 / .512 cast x .7 for the life paid x .71 / .76 that you ever gained life
+        # by one of her end steps: .5 on each, her own lifelink among it
+        ("Tivash, Gloom Summoner", (0.36, 0.38), (0.265, 0.282)),
         ("Fathom Fleet Captain", (0.40, 0.43), (0.38, 0.41)),
         # a Wizard entering (turn_counts) .058 / .059 x .7 for its {1}
         # (on limited FIN's Wizards: .083 x .7)

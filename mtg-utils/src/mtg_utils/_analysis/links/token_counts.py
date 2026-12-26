@@ -551,22 +551,27 @@ def holds(card: dict, link: BodyLink, board: Board) -> OnTurn | None:
         # "you may pay {1}. When you do", as the card itself arrives; the death this
         # turn of the creature the same card pumps
         return gates.when(counted, cast_for(card, link), board, "")
+    # "you may pay {1}. If you do" beside it: nobody counts how often that is paid
+    paid = board.conditional if link.price else 1.0
     if link.conditional and link.asks and link.asks[0] == having.BURIED:
         # "if there are two or more creature cards in your graveyard": counted by turn,
         # for a maker that goes off once too
         kind, least, _others = link.asks
-        return lambda turn: sum(
-            share
-            for n, share in how_many.levels_of(
-                kind, card, board, turn, out=False, itself=False
+        return lambda turn: (
+            paid
+            * sum(
+                share
+                for n, share in how_many.levels_of(
+                    kind, card, board, turn, out=False, itself=False
+                )
+                if n >= least
             )
-            if n >= least
         )
     if link.conditional and link.asks and link.asks[0] in gates.DIED:
         # "if a creature died this turn", for a maker that goes off once too
         kind, least, _others = link.asks
         at = gates.moment(link)
-        return lambda turn: gates.died(kind, least, turn, at)
+        return lambda turn: paid * gates.died(kind, least, turn, at)
     if not (link.repeatable and link.conditional) or link.opponent_decides:
         return None
     # an arm of an exclusive choice: its chance is ``outcomes_chance``'s
@@ -714,19 +719,23 @@ def _uncounted(card: dict, link: BodyLink, board: Board) -> bool:
         # "you may have an opponent gain control of ... When you do": your own act, made
         # anew each time the trigger comes (Iroh, Tea Master), at the condition value
         return False
+    if gates.reads_all(link, card, board):
+        return False
     return holds(card, link, board) is None
 
 
 def once_if_uncounted(card: dict, link: BodyLink, board: Board) -> BodyLink:
     """``link`` as ``impact.body_worth`` reads it, for the count and for the points: a
     repeating maker under a condition no file counts goes off ONCE, at the one
-    condition value (the owner's decision 220), and never more often than its repeating
-    reading (as ``impact.count_once_ceiling`` holds the other numbers)."""
+    condition value (the owner's decision 220), times the counted share of a part a file
+    does count (``gates.settled``), and never more often than its repeating reading (as
+    ``impact.count_once_ceiling`` holds the other numbers)."""
     from mtg_utils._analysis.links.impact import body_worth
 
     if (link.price and not link.gated) or not _uncounted(card, link, board):
         return link
-    once = replace(link, repeatable=False, conditional=True)
+    once = replace(link, repeatable=False, conditional=True, held_share=None)
+    once = gates.settled(once, card, board)
     return min((once, link), key=lambda one: body_worth(card, one, board, held=False))
 
 

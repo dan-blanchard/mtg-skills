@@ -66,6 +66,7 @@ from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import effect_events as ee
 from mtg_utils._analysis.links import (
+    gates,
     having,
     how_often,
     nth_event,
@@ -85,6 +86,7 @@ from mtg_utils._analysis.links.impact import (
     Board,
     Face,
     Stays,
+    _is_omen,
     _own_stay,
     arrival_class,
     arrival_profiles,
@@ -701,6 +703,8 @@ def _halves(card: dict, board: Board) -> tuple[FaceRead, ...]:
         as_permanent(card, board),
         as_spell_half(card, board),
     )
+    if card.get("layout") == "adventure" and not _is_omen(card):
+        spell = {**spell, gates.OTHER_HALF: permanent}
     return (
         FaceRead(
             permanent,

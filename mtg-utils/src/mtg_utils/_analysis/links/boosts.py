@@ -3273,7 +3273,9 @@ def event_read(tree: ConceptTree, unit: AbilityUnit) -> tuple[dict[str, Any], bo
                 row = NO_ROW
     elif event == "drawn" and limit.startswith("Nth"):
         who = how_often.whose_event(trig)
-        row = how_often.of_players("second_draw", who) if nth == _SECOND else NO_ROW
+        so_many = how_often.nth_draw(nth) if nth > _SECOND else ""
+        row = "second_draw" if nth == _SECOND else so_many
+        row = how_often.of_players(row, who) or NO_ROW
     elif event == "drawn" and tag_of(getattr(trig, "condition", None)) == _PAST_FIRST:
         # each draw past the step's own: the turns with a second one, a floor
         row = how_often.of_players("second_draw", how_often.whose_event(trig))

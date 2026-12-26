@@ -19,7 +19,9 @@ EXAMPLES = {
     "R2E.void_out.j2": testkit.test_card("Interceptor Mechan"),
     "R2E.lands.j2": testkit.test_card("Sunstar Expansionist"),
     "R2E.pack.j2": testkit.test_card("Gnoll Hunter"),
+    "R2E.looked_at.j2": testkit.test_card("Omnath, Locus of All"),
     "R2E.buried.j2": testkit.test_card("Council of Echoes"),
+    "R2E.lost.j2": testkit.test_card("Lunar Convocation"),
     "R2E.speed.j2": testkit.test_card("Gastal Raider"),
     "R2E.raid.j2": testkit.test_card("Dawnstrike Vanguard"),
     "R2E.tapped.j2": testkit.test_card("Acrobatic Cheerleader"),
@@ -33,6 +35,7 @@ EXAMPLES = {
     "R2E.mirrored.j2": testkit.test_card("Entropic Battlecruiser"),
     "R2E.grows.j2": testkit.test_card("The One Ring"),
     "R2E.narrowed.j2": testkit.test_card("Anim Pakal, Thousandth Moon"),
+    "R2E.large_creature.j2": testkit.test_card("Baxter Building"),
 }
 
 
@@ -75,3 +78,10 @@ def test_the_decks_table_shows_the_direction_beside_the_figure():
         if line.startswith("| Dwarfhold Champion")
     )
     assert "q LOW" in row
+
+
+def test_a_counted_part_says_its_word_beside_a_part_nobody_counts():
+    """Glimmer Seeker, "if this creature is tapped, ... if you control a Glimmer": the
+    tapped part is counted and says LOW, though who controls a Glimmer is not."""
+    said = _words(testkit.test_card("Glimmer Seeker"))
+    assert any(w.startswith("LOW (R2E.tapped.j2): ") for w in said)

@@ -8881,7 +8881,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - Small misreadings: See the Truth, Dawnhand Dissident, Hallowed Respite, Planar Genesis, Starving Revenant.
 - Small burn: kickers and "instead" are not in the count of small creatures; three lines of `ways.cast_for_its_mana_alone` are dead; Sewer Plague.
 - Gifts: Tether Technician, a granted line behind backup, Lorehold; Inti at .82.
-- A discard you may make: Olivia, Mobilized for War reads the stated .7 for the counter it buys and every event for the discard (`boost_impact._rate_in`, row Q1.1; the counted share stands in `rare_conditions.a_card_to_discard`); Highway Robbery (a discard OR a land) and Take Out the Trash (asks for a Raccoon first) read no share.
+- A discard you may make: Olivia, Mobilized for War reads the stated .7 for the counter it buys and every event for the discard (`boost_impact._rate_in`, row Q1.1; the counted share stands in `rare_conditions.a_card_to_discard`); Highway Robbery (a discard OR a land) reads no share.
 - A spell half with {X} reads X as 3 and was counted at its printed cost: Exude Toxin stands in the count of two-mana Omens and reads the pooled row of five; Grove's Bounty the Adventures of four.
 - `life_moved` and `boosted` called straight on a card of two halves read both at the permanent's casts; the registry's own readings add the halves right.
 - Three guards of the two count slices that no test holds and no limited card needs: `bought_with_a_card` on a named kind of discard, the mana family's sum of two halves, a half's `first_cast`.
@@ -9042,7 +9042,6 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   regard to the ten, HIGH.
 - "Frogs you control have {T}: Add ..." on a Frog: the mana family reads the average share of Frogs alone, without
   Clement, the Worrywort itself, LOW.
-- The second arm inside ONE family reads the one condition value, .3, not the rest of the first (Omnath, Locus of All), LOW.
 - The Zombie Havengul Runebinder makes gets the +1/+1 counter for certain (its ruling); the number does not say so, LOW.
 - Wickerfolk Thresher's land arm makes .533 mana whether delirium holds or not: HIGH, about .25 by hand.
 
@@ -9262,6 +9261,36 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   own parser; until then the line is to be opened.
 - **A creature that begins the game in play** (Quicksilver, Brash Blur) has the event and no points: a copy in the opening hand would
   be cast on an early turn anyway, so its gain is about its one mana; no reading holds that difference.
+
+### Left by `left-numbers-3` (2026-12-25)
+
+- Max speed reads about half of what the decks that ask for it reach (`gates._at_max_speed`, LOW, row R2E.speed.j2): counted in a
+  quarter of the logged Aetherdrift games, a Leonin Surveyor in play stands beside max speed on .06 .29 .39 .47 .51 of turns 5 to 9
+  as the turn begins and on .32 .44 .52 .56 .59 as it ends; the reader says .01 .05 .13 .19 .25. Missing: the turn of the last rise
+  itself (a second main phase, an end step), the other engines (out first beside .3 to .5 of such cards), and that a deck that dealt
+  damage last turn does so again. Hour of Victory .15 cards (the logs: .47 uses a copy), Starting Column .19, the Surveyors .08 to
+  .11, Slick Imitator .08 (.29), Gas Guzzler .12 (.53 at most), Risen Necroregent .09 (.95). It wants a counted curve, by turn.
+- "Activate only if" on LOW readings: two attackers are every deck's, not those of the decks that play Minas Tirith (.35 for .28 on
+  turn 6 to 8); Lagomos, Hand of Hatred counts five deaths of the average deck's, not its own Elemental each turn; Master's
+  Manufactory enters turned over, an artifact that came this turn, so its first Golem is certain (.05 Golems, the logs say .77).
+- Conditions nobody counts, at the general .7 though the line's other condition is counted: a number of lands that is prime
+  (Zimone, All-Questioning) and a Glimmer you control (Glimmer Seeker), each ONE token a game; eight artifacts (Golbez, Crystal
+  Collector's life), cards in hand (Bandit's Talent), a counter a permanent had (Leader's Talent). "If it's your main phase" on All-Out Assault's own arrival is always so, LOW. "Dealt
+  damage this way" (The Black Arrow) is nearly always so where the other half is a Dragon, LOW.
+- For our parser: the moment phase leaves out of a paid play ("during any turn you put a lore counter on this Saga", Summon:
+  Brynhildr; "during your next turn", Galvanic Relay; Hedonist's Trove). Read as the longer window until then.
+- A line used once that waits for each ATTACK or cast (Wickerfolk Thresher's land at delirium; Tellah, Great Sage's sacrifice at
+  eight mana) or in the graveyard (Flamewake Phoenix, Phoenix Chick, Persistent Marshstalker) still takes its condition's share on
+  the turn of the cast, LOW: `gates.waits_each_turn` knows the steps of a turn alone.
+- A card's own end at a counted condition is taken for certain: Tellah, Great Sage loses .74 of herself for a share of .011, Corpses
+  of the Lost beside its own return. Fatal Push's revolt arm keeps the general .7 though a permanent of yours that left is counted
+  (.2 to .3): HIGH.
+- Beyond limited: Aerith, Last Ancient .16 -> .08 on Brawl, by hand about .67 (nobody counts the "instead" at seven life gained, and
+  the first arm is left the rest): LOW. Fblthp, Impossibly Lost 1.66 takes his being sent away as certain, by hand .9 to 1.2: HIGH.
+- Kami of Jealous Thirst: "costs {4}{B} less if you've drawn three or more cards this turn" is asked by no family, LOW.
+- Smog Smasher (digital): "Sacrifice them" is taken for the card's own leaving, so its line goes off once. Read it with `them`.
+- Birthing Ritual gives up .63 creatures and puts .51 onto the battlefield for them: one use a game stands for how often its player
+  does, which nothing counts, LOW.
 
 ## From slice `words-8` (2026-12-25)
 

@@ -201,8 +201,9 @@ def test_going_back_into_your_library_is_your_graveyards():
         # 0.347 x .7, a creature with haste the board does not always hold
         # counted: .989 noncreature casts, x .7 with haste (worked)
         ("Speed, Young Avenger", 0.217),
-        # counted: .496 artifact casts in the sets that ask (.206 over every set)
-        ("Mendicant Core, Guidelight", 0.1607),
+        # counted: .496 artifact casts in the sets that ask (.206 over every set), at max
+        # speed .097 of the turns: .43 -> .04 copies, the {1} of each
+        ("Mendicant Core, Guidelight", 0.0156),
         # counted: .411 Eldrazi entering, two mana each (worked)
         ("Ulalek, Fused Atrocity", 0.2017),
         ("Balthier and Fran", 0.924),

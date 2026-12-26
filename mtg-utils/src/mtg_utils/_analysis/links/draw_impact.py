@@ -447,9 +447,10 @@ def _costs_at_least(least: int, asker: str) -> float:
 def _window_share(link: DrawLink, note: Note) -> float:
     """The share of a play from outside the hand that is played (the owner's
     ruling 5, stated): until the end of your next turn, with no end or cast
-    free the longer window's; this turn only, and every other window, the
-    shorter's (the rulings name no other: read as the shorter, listed)."""
-    if link.free or link.window in ("next_turn", "none"):
+    free the longer window's, as a later turn the tree does not name (LOW for one that
+    lasts longer); this turn only, and every other window, the shorter's (the rulings
+    name no other: read as the shorter, listed)."""
+    if link.free or link.window in ("next_turn", "none", "untyped"):
         _note(note, "stated/impulse_until_end_of_next_turn")
         return _figure("stated", "impulse_until_end_of_next_turn", "value")
     _note(note, "stated/impulse_this_turn")

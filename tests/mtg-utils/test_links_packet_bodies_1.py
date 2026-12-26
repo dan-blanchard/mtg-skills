@@ -53,9 +53,9 @@ def _tenth(value: float) -> tuple[float, float]:
         ("Seed Guardian", "body", 3.48),
         # .440 deaths x a flier token of the counted size, 7.1
         ("Unwilling Vessel", "body", 3.12),
-        # 1.93 end steps x .28 that a creature died x 4.5 a token, later ones worth less
-        # (the curve by size, 2026-12-24)
-        ("Death-Priest of Myrkul", "body", 2.42),
+        # 1.93 end steps x .28 that a creature died x .7 for the {1} x 4.5 a token, later
+        # ones worth less (the curve by size, 2026-12-24)
+        ("Death-Priest of Myrkul", "body", 1.69),
         # .744 attacks x half a round of a 2/2
         ("Kavaron Harrier", "body", 1.21),
         # a 0/0 with six counters is a 6/6: .738 x 15.9

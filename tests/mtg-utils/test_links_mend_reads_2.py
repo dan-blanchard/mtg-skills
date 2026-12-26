@@ -155,8 +155,9 @@ def test_your_creatures_die_on_your_own_turn_less_than_half_the_time(turn, part)
         ("Council of Echoes", 0.040, 0.048),
         # seven cards in your graveyard as a three drop is cast, .102
         ("Tidecaller Mentor", 0.023, 0.029),
-        # you descended this turn, .29 of the turns it is out
-        ("Zoyowa Lava-Tongue", 0.035, 0.042),
+        # you descended this turn, .29 of each of the 3.6 end steps it is out (.039 of an
+        # artifact a time)
+        ("Zoyowa Lava-Tongue", 0.13, 0.153),
     ],
 )
 def test_both_counts_of_a_line_read_one_chance(name, low, high):
@@ -189,13 +190,10 @@ def test_a_stun_counter_on_your_own_turn_asks_whose_turn_it_is():
         ("Druid Class", "mana", 0.38, 0.44),
         # void, .55 as a four drop is cast
         ("Roving Actuator", "graveyard", 0.36, 0.44),
-        # an attacker is still tapped in the second main phase, .42 of turns
-        (
-            "Defiant Survivor",
-            "bodies made (no token)",
-            2.25,
-            2.60,
-        ),  # the curve by size, 2026-12-24
+        # an attacker is still tapped in the second main phase, .42 of turns, and each
+        # such turn brings one: 1.48 turns after the one it came x .42 x .95 = .59 (the
+        # logs: .59 a copy), each a 2/2 at 10.7
+        ("Defiant Survivor", "bodies made (no token)", 5.7, 7.0),
     ],
 )
 def test_every_family_asks_the_one_reader(name, family, low, high):

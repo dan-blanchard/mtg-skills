@@ -306,6 +306,32 @@ def _held_chance(
     return holding(asker, card, board)
 
 
+def _at_first(
+    link: EffectEventLink,
+    uses_of: tuple[tuple[int, float], ...],
+    held: Callable[[int], float] | None,
+    card: dict,
+    board: Board,
+    *,
+    once: bool,
+) -> tuple[tuple[int, float], ...] | None:
+    """``uses_of`` of a line that waits each turn and is used ``once``, on the turns
+    what its condition asks is first there, by its counted chance ``held``
+    (``gates.at_first``). ``None`` for any other line, whose uses take the chance of
+    their own turn, and for uses that are the line's own count: that holds the turns it
+    waited."""
+    if not once or held is None or link.asks is None:
+        return None
+    if link.own_use is not None and link.own_use.holds:
+        return None
+    first = gates.asked_to_use(link, card)
+    gate = gates.Gate(link.asks[0], when=gates.moment(link), to_use=first)
+    if not gates.waits_to_be_used(link, (gate,)):
+        return None
+    copy = printed_value(card), board, stays_as(card)
+    return gates.at_first([(gate, held)], uses_of, link, *copy)
+
+
 def _later_event(
     card: dict, link: EffectEventLink, board: Board
 ) -> Callable[[int], float] | None:
@@ -372,10 +398,15 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
     got = uses(life, printed_value(card), ends, stays_as(card))
     if link.paid_first is not None:
         got = _once_unpaid(card, link.paid_first, board)
-    shares = _waits_for(link, card, board, survived=survived, later=later)
+    held = _held_chance(link, card, board) if link.conditional else None
+    first = _at_first(link, got, held, card, board, once=not life.repeatable)
+    if first is not None:
+        # those uses are net of the condition, which is not asked again below
+        got, held = first, _always
+    shares = _waits_for(link, card, board, held, survived=survived, later=later)
     if link.own_use is not None:
-        held = [share for share in shares if share.counted]
-        got = own_counts.level(link, got, lambda turn: _all_of(held, turn))
+        counted = [share for share in shares if share.counted]
+        got = own_counts.level(link, got, lambda turn: _all_of(counted, turn))
         if link.own_use.holds:
             shares = [share for share in shares if not share.counted]
     if link.verb == MELD:
@@ -392,21 +423,26 @@ def _all_of(shares: Sequence[_Share], turn: int) -> float:
     )
 
 
+def _always(_turn: int) -> float:
+    return 1.0
+
+
 def _waits_for(
     link: EffectEventLink,
     card: dict,
     board: Board,
+    held: Callable[[int], float] | None,
     *,
     survived: bool,
     later: Callable[[int], float] | None,
 ) -> list[_Share]:
-    """All a use of ``link`` waits for beside its event and its price."""
+    """All a use of ``link`` waits for beside its event and its price; ``held``: the
+    counted chance of its condition (:func:`_held_chance`)."""
     counted = link.own_use
     offered = counted is not None and counted.accepted is not None
     asked = counted is not None and counted.asked
     aimed = own_counts.aimed(card, link)
     out: list[_Share] = []
-    held = _held_chance(link, card, board) if link.conditional else None
     if link.verb == MELD:
         # its condition is the other card itself, seen as seldom as a second copy of a
         # card: asked before the line triggers (CR 603.4), and nobody pays for the
@@ -424,7 +460,9 @@ def _waits_for(
         # have them, and tapping them costs no more
         pass
     elif link.conditional:
-        out.append(_Share(board.conditional, asked))
+        # a part a file counts beside one nobody does keeps its share (``gates.share``)
+        part = gates.share(link, card, board)
+        out.append(_Share(board.conditional if part is None else part, asked))
     if not link.conditional and (arm := taken(link.branch)) is not None:
         # the arm an "instead" or an "if you don't" gives: the condition's value, once
         out.append(_Share(arm_value(arm, board.conditional), counted=False))

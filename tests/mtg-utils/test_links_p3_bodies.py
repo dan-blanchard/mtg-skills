@@ -190,7 +190,12 @@ def test_counters_on_an_artifact_or_a_creature_are_two_options() -> None:
     assert laid.option is not None
     assert made.option.choice == laid.option.choice
     assert (laid.option.option, made.option.option) == (0, 1)
-    # a 0/0 with three counters, once: .789 cast x .95 x .7 x a 3/3's 12
+    # a 0/0 with three counters, once, at the first of his end steps that finds a
+    # permanent of yours gone (which half it is, is the choice of the target): cast on
+    # turn 5 he is out for 1, .62, .41, .24, .14 of the next, which find one .21, .26,
+    # .30, .31, .32 of the time: .21 + .13 + .07 + .03 + .01 = .46 (.44 to .47 cast on
+    # another), of .744 cast .33 makings x .95 x a 3/3's 14 = 4.5 (2.52 on the turn of
+    # the cast alone); the logs list the trigger 1.10 times a copy
     assert made.base == 6
-    low, high = _around(6.3)
+    low, high = _around(4.5)
     assert low < mb.made_bodies(card, LIMITED).value < high
