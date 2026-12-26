@@ -999,7 +999,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "a pump on two or more target creatures: the run's row for what each of them gets, the first one whole and a further one as often as a further creature of yours attacks, in a mode too. Two raises, each naming a creature of its own, both happen (G788 (3), decision 263): one on ANOTHER creature as often as a further one attacks, raises alike the same; raises that differ and may name one creature (+3/+0, and +0/+3) are added whole. Of targets a spell's other instructions name, as many as a pump-all's",
+   "why": "a pump on two or more target creatures: the run's row for what each of them gets, the first one whole and a further one as often as a further creature of yours attacks, in a mode too. Raises that each name a target of their own (CR 115.3: the same creature may be chosen for each) are read at the better of two ways (B6.13): all on one creature, one pump of their sum, or a creature for each, a further one as often as a further one attacks; one on ANOTHER creature has only the second (G794). LOW: where the pump of one is the better in the mean, a second attacker's own raise is left out. Of targets a spell's other instructions name, as many as a pump-all's",
    "decision": "decisions 13, 74, 75, 88, 122, 125; G434; slice B6",
    "example": "Mabel's Mettle"
   },
@@ -1185,6 +1185,23 @@
    "why": "a prowess whose single +1/+1 crosses no band on its body: each cast its share of the fewest casts that cross one together (a band is a step of our table, not of the game: three points of size are worth three thirds of the step)",
    "decision": "decisions 13, 74, 75, 79, 88; G434; slice B6",
    "example": "Ingenious Skaab"
+  },
+  {
+   "id": "B6.13",
+   "word": "trick_impact.ONE_UNIT",
+   "family": "boost",
+   "formula": "the better of two ways to use a spell, in points: (creatures killed + kept) x your average creature's worth + (their life + yours) x this",
+   "lift": null,
+   "factor": {
+    "value": 1.716,
+    "turn": 5,
+    "what": "a point of life in points of win chance on own turn 5, the turn your average creature is read on: the exchange table's life_own (value-tests/table/exchange.v2.json, sha256 b05dd66d141778dd05d64cb9481006d4f49628e0ca455b70f25c72506fea643d)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "which of two modes a player takes, or whether two raises go on one creature: it sets the ORDER only, no figure holds it. On limited a creature is 9.79 points (protection_impact.kept_worth) and a point of life 1.716; a life point counts for less where a player starts with more (body_presence.life_scale: .8 on Brawl, .5 on Commander), and what one of several opponents loses for that share of it. One turn for every card, and one figure for their life and yours (the table has 1.635 for theirs): early and late tricks are ordered as on turn 5",
+   "decision": "G794 (3), the coordinator's, under decisions 122, 125 and 263",
+   "example": "Fortify"
   },
   {
    "id": "B10.1",

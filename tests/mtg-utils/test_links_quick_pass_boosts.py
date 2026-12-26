@@ -80,13 +80,16 @@ EVENTS = {
         (0.1722, 0.0359, 1.3884),
         (0.1930, 0.0402, 1.5565),
     ),
-    # Q2.6, two pump-all modes of which one cast takes one, whole, the creatures first:
-    # +0/+2 keeps .2235 of one creature's row and deals nothing (CR 510.1a); +2/+0 by the
-    # count of a pump of all kills and keeps .2073 - .1273 = .08. Brawl's casts are .780 of
-    # limited's; Commander's .894, on 1.147 attackers
+    # Q2.6, two pump-all modes of which one cast takes one, whole, the one worth more
+    # points (G794, row B6.13): +2/+0 by the count of a pump of all kills .2073, loses
+    # .1273 of yours and deals 1.672, .080 x 9.79 a creature + 1.672 x 1.716 a life = 3.65;
+    # +0/+2 keeps .2235 of one creature's row and deals nothing (CR 510.1a): 2.19. Brawl's
+    # casts are .780 of limited's, a creature 8.96 and a life 1.716 x .8: 2.35 against 1.56.
+    # Commander's casts .894 on 1.147 attackers, a creature 10.12, a life 1.716 x .5, and
+    # what one of three opponents loses a third of it: -.10 against 2.32
     ("Fortify", tr.MODAL_ROW): (
-        (0.0, 0.2235, 0.0),
-        (0.0, 0.1743, 0.0),
+        (0.2073, -0.1273, 1.6718),
+        (0.1617, -0.0993, 1.3040),
         (0.0, 0.2290, 0.0),
     ),
     # Q2.8, the pump alone beside a Role token (R1): +2/+0, and the Role's +0/+1

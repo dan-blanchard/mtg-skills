@@ -110,10 +110,9 @@ def test_a_second_creature_is_reached_where_it_is_there(
 @pytest.mark.parametrize(
     ("name", "killed", "kept", "dealt"),
     [
-        # "+3/+0 ... target creature gets +0/+3", on one creature or on two, both whole:
-        # the first kills .088, deals .352 and keeps -.077 (a pump of no toughness), the
-        # second keeps .214 alone. Before pumps were read by what they give: .182 kept
-        ("Martial Glory", 0.088, 0.137, 0.352),
+        # "+3/+0 ... target creature gets +0/+3": both on one creature are a +3/+3, better
+        # than one each (G794)
+        ("Martial Glory", 0.093, 0.223, 0.662),
         # +2/+0 and first strike: .088, .308, .077; +0/+2 and lifelink on up to one OTHER
         # creature keeps .293 more where a second attacks, .404 of the time
         ("Rally Maneuver", 0.088, 0.426, 0.077),

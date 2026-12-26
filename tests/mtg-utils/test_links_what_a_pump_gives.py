@@ -156,17 +156,17 @@ def test_toughness_beside_hexproof_is_the_saves_alone():
     assert tr.NO_POWER in ability_classes.ZERO_ANSWERS
 
 
-def test_two_creatures_that_each_get_their_own_both_happen():
-    """Martial Glory, "+3/+0 ... target creature gets +0/+3": both raises happen, on one
-    creature or on two, and add (never a +2/+2, never the mean): kept -.0768 + .2140,
-    killed .0878 + 0, dealt .3523 + 0; on every board."""
+def test_two_raises_on_one_creature_are_one_pump_of_their_sum():
+    """Martial Glory, "+3/+0 ... target creature gets +0/+3": both may name one creature
+    (CR 115.3), a +3/+3 as Giant Growth's (never the +3/+0's own loss of its creature,
+    -.0768, beside the other's .2140); on every board."""
     got = _got("Martial Glory")
-    assert _near(got.kept, -0.076833 + 0.21404)
-    assert _near(got.kills, 0.087841)
-    assert _near(got.damage, 0.352259)
+    assert _near(got.kept, 0.223461)
+    assert _near(got.kills, 0.093017)
+    assert _near(got.damage, 0.662425)
     brawl = tr.tricks(testkit.test_card("Martial Glory"), im.BRAWL)
     (part, _other) = brawl.parts
-    assert _near(brawl.damage, 0.352259 * part.times)
+    assert _near(brawl.damage, 0.662425 * part.times)
 
 
 @pytest.mark.parametrize("name", ["Octopus Form", "Killian's Confidence"])

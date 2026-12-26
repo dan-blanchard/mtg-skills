@@ -159,8 +159,8 @@ def test_each_mode_once_in_a_game() -> None:
         ("Practiced Offense", "theirs, killed by a trick", 0.085, 0.095),
         ("Practiced Offense", "yours, a trick's lifelink", 0.0, 0.0),
         # +1/+0 and first strike .133, and with delirium on .29 of its casts the 1.49 life
-        # of double strike: .436 (.13 in all where both strikes shared one row's .44)
-        ("Violent Urge", "theirs, a trick's damage", 0.53, 0.61),
+        # of double strike in its place: .095 + .436
+        ("Violent Urge", "theirs, a trick's damage", 0.51, 0.55),
     ],
 )
 def test_a_pump_reads_at_its_modes_full_number(

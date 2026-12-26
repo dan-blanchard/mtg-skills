@@ -1,0 +1,157 @@
+"""What ONE use gives to one creature is read together, and which of two ways to use a
+spell is the better one is asked in one unit (ruling G794; ADR-0070's amendment "what one
+use gives to one creature is read together"). Every range is worked by hand from the
+card's text and the counted rows (``data/trick_inputs.json``), before the code's figure
+was read."""
+
+from __future__ import annotations
+
+import pytest
+
+from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import trick_impact as tr
+from mtg_utils._analysis.links.boosts import card_boost_links
+from mtg_utils._analysis.value_readout import card_readout
+from mtg_utils.testkit import test_card
+
+LIMITED = im.LIMITED
+FIGHT = (
+    "theirs, killed by a trick",
+    "yours, kept by a trick",
+    "theirs, a trick's damage",
+)
+LIFE = "yours, a trick's lifelink"
+
+
+def _figure(name: str, part: str, board: im.Board = LIMITED) -> float:
+    """One boost figure of the card's own readout; a part it does not show is 0."""
+    return sum(
+        figure.value
+        for one in card_readout(test_card(name), board).families
+        for figure in one.figures
+        if one.family == "boosts" and figure.part == part
+    )
+
+
+def _fight(name: str, board: im.Board = LIMITED) -> list[float]:
+    return [_figure(name, part, board) for part in FIGHT]
+
+
+# ── raises that may name one creature ──────────────────────────────────────────────
+@pytest.mark.parametrize(
+    ("name", "fight"),
+    [
+        # +3/+0 and +0/+3 on one creature are a +3/+3 (Giant Growth's counted row): 3.1
+        # points in creatures, 1.1 in life. One each: the first loses its creature .077
+        # of the time, the second keeps one .214 x .404: 1.6 points in all
+        ("Martial Glory", (0.093, 0.223, 0.662)),
+        # three times +1/+1 is the same +3/+3: 4.2 points; one each .044 / .126 / .176 x
+        # 1.541 attackers: 3.0
+        ("Seeds of Strength", (0.093, 0.223, 0.662)),
+        # three times +3/+3: more on one creature saves no second one, so one each
+        ("Bounty of Might", (0.143, 0.344, 1.021)),
+        # "up to one OTHER target creature gets +1/+1": never one +3/+3
+        ("Mabel's Mettle", (0.106, 0.265, 0.423)),
+        # +0/+2 on up to one OTHER creature than the +2/+0 with first strike
+        ("Rally Maneuver", (0.088, 0.426, 0.077)),
+    ],
+)
+def test_raises_that_may_name_one_creature_are_read_at_the_better_way(
+    name: str, fight: tuple[float, ...]
+) -> None:
+    assert _fight(name) == pytest.approx(fight, abs=0.004)
+
+
+# ── lifelink by all the power the use gives ────────────────────────────────────────
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # .744 cast x .7 whose creature deals its damage x (2.22 + the +1/+1 counter)
+        ("Take Up the Shield", 1.64, 1.71),
+        # +2/+2 on the line before, lifelink on the .66 of its casts that are bargained
+        # (its own set's players): .33 x 4.22; and Revelation's, on a creature with a
+        # counter on it, .19 x 4.22
+        ("Archon's Glory", 1.38, 1.52),
+        ("Revelation of Power", 0.78, 0.83),
+        # all of yours get +2/+1, the Warriors lifelink: .0644 x 4.22 (2.22 + 1.74 times
+        # as many attackers stand in the .0644)
+        ("Rush of Battle", 0.26, 0.28),
+        # lifelink on ANOTHER creature than the one that gets +2/+0: 2.22 alone, .404 of
+        # the time
+        ("Rally Maneuver", 0.40, 0.46),
+        # its own +3/+1 counted once: .744 x .7 x 5.22
+        ("Grotesque Mutation", 2.67, 2.76),
+    ],
+)
+def test_lifelink_drains_by_all_the_power_the_use_gives(
+    name: str, low: float, high: float
+) -> None:
+    assert low <= _figure(name, LIFE) <= high
+
+
+@pytest.mark.parametrize(
+    ("name", "at", "low", "high"),
+    [
+        # two +1/+1 counters: .744 x .7 x 4.22, in the mode that has them
+        ("Archenemy's Charm", 2, 2.15, 2.24),
+        # a counter on each creature of yours, then lifelink on one of them: x 3.22
+        ("Practiced Offense", 1, 1.64, 1.71),
+        # +1/+1, and lifelink where it is the keyword chosen
+        ("Alchemist's Gift", 1, 1.64, 1.71),
+    ],
+)
+def test_an_options_lifelink_drains_by_what_its_own_use_gives(
+    name: str, at: int, low: float, high: float
+) -> None:
+    card = test_card(name)
+    links = [lk for lk in card_boost_links(card) if tr.one_turn(lk)]
+    life = [
+        part.life
+        for part, link in zip(tr.tricks(card, LIMITED).parts, links, strict=True)
+        if link.option is not None and link.option.option == at
+    ]
+    assert low <= max(life) <= high
+
+
+# ── one unit for the better way ────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    ("name", "board", "fight", "life"),
+    [
+        # all yours +2/+0: (.207 - .127) x 9.79 points a creature + 1.67 x 1.716 a life =
+        # 3.65; +0/+2 keeps .2235: 2.19
+        ("Fortify", LIMITED, (0.207, -0.127, 1.672), 0.0),
+        # .78 of limited's casts, a life at .8: 2.35 against 1.56
+        ("Fortify", im.BRAWL, (0.162, -0.099, 1.304), 0.0),
+        # a life at .5, and one of three opponents loses it: below 0 against 2.32
+        ("Fortify", im.COMMANDER, (0.0, 0.229, 0.0), 0.0),
+        # +4/+0 and trample on one: .010 x 9.79 + 1.89 x 1.716 = 3.3; two of +2/+0: 2.9
+        ("Invigorated Rampage", LIMITED, (0.087, -0.077, 1.886), 0.0),
+        # lifelink .202 x 9.79 + (.05 + 1.68) x 1.716 = 4.9; deathtouch 3.1
+        ("Alchemist's Gift", LIMITED, (0.132, 0.070, 0.047), 1.677),
+        # all yours +2/+0 is 3.65; one +2/+0 with first strike and a counter .429 x 9.79 +
+        # .08 x 1.716 = 4.3
+        ("Charge the Sanctum", LIMITED, (0.088, 0.341, 0.077), 0.0),
+        # flying and double strike for all .232 x 9.79 + 1.67 x 1.716 = 5.1; lifelink 3.4
+        ("Akroma's Will", LIMITED, (0.207, 0.025, 1.672), 0.0),
+        # double strike .228 x 9.79 + 1.49 x 1.716 = 4.8; lifelink 2.9
+        ("Practiced Offense", LIMITED, (0.089, 0.139, 1.492), 0.0),
+    ],
+)
+def test_the_better_option_is_the_one_worth_more_points(
+    name: str, board: im.Board, fight: tuple[float, ...], life: float
+) -> None:
+    assert _fight(name, board) == pytest.approx(fight, abs=0.004)
+    assert _figure(name, LIFE, board) == pytest.approx(life, abs=0.03)
+
+
+def test_a_mode_that_loses_more_than_it_brings_is_taken_beside_no_other() -> None:
+    """The points of a loss are below those of nothing: your creature lost .1, a life."""
+    assert max(tr._rank((0.0, -0.1, 0.5, 0.0, 0.0), LIMITED)) <= 0
+    assert max(tr._rank((0.0, -0.1, 0.6, 0.0, 0.0), LIMITED)) > 0
+
+
+# ── a keyword in place of another ──────────────────────────────────────────────────
+def test_double_strike_in_place_of_first_strike_takes_its_share_out() -> None:
+    """Violent Urge: .133 life of +1/+0 and first strike on the .71 of its casts without
+    delirium, 1.49 of double strike on the .29 with it: .095 + .436."""
+    assert 0.51 <= _figure("Violent Urge", FIGHT[2]) <= 0.55

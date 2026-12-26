@@ -85,8 +85,8 @@ def figure(name: str, family: str, part: str) -> float:
         ("Self-Destruct", "removal", "yours", 0.65, 0.8),
         # A TRICK'S LIFELINK: .74 casts x .7 whose creature deals damage x power 2.2 + 3
         ("Grotesque Mutation", "boosts", "yours, a trick's lifelink", 2.2, 3.2),
-        # the same with no raise of the turn's own
-        ("Take Up the Shield", "boosts", "yours, a trick's lifelink", 0.95, 1.35),
+        # the same with no raise of the turn's own, but its +1/+1 counter: x 3.2
+        ("Take Up the Shield", "boosts", "yours, a trick's lifelink", 1.5, 1.85),
         # {T}: ADD ITS POWER in mana: one a turn as a one-mana creature's (Unicorn: .64)
         ("Mona Lisa, Science Geek", "mana", "had a use", 0.55, 0.72),
         # power 2: the second mana of a turn has a use less often
