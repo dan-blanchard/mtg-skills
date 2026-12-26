@@ -9196,7 +9196,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   table's last row says .619, for it holds the cards whose cost is cut: HIGH by a fifth. The block `past_seven` of `arrival.json` begins at
   eight; a row for seven would move every such body. Brawl's and Commander's tables end at seven too, with no counts of their own.
 - **"Draw that many cards" granted by an effect** (Hunter's Prowess, Subterfuge; Kosei, Penitent Warlord to itself) reads one card, not the
-  power that hits: LOW.
+  power that hits: LOW. The Treasures and the life lost of the same words (Kain, Traitorous Dragoon) read one and none.
 - **A Role's own scry** (Unassuming Sage, Living Lectern, Splashy Spellcaster, Spellbook Vendor: the Sorcerer Role) is a token's text, which no link
   reads. LOW; row B4.3 says so.
 - **A card that returns itself and makes something as it enters** (Haunted Dead; Grafted Butcher, Haunt of the Dead Marshes) says that the second

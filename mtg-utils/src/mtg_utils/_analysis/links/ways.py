@@ -518,18 +518,28 @@ def as_cast(card: dict, board: Board) -> Board:
     )
 
 
+#: phase's name for a static line it parks unread.
+UNREAD_STATIC = "static_structure"
+
+
 def _at_its_price(card: dict, board: Board) -> Board:
     """``board`` as a card dearer than the arrival table's last row comes out
     (``impact.past_the_table``): a card nothing makes cheaper, a warped one too, whose
     own figures are the cast at its full price (CR 702.185a). Any other is held by the
-    table's last row, counted on just such cards."""
+    table's last row, counted on just such cards; so is a card with a static line nobody
+    reads, for it may be what cuts the cost ("If your life total is less than your
+    starting life total, this spell costs {X} less"). A Room is never cast for both of
+    its costs (CR 709.3a): each door is read at its own."""
     from mtg_utils._analysis.links.cast_turn import WARP, cost_feature
+    from mtg_utils._analysis.links.faces import is_room
 
     dear = past_the_table(printed_value(card), board)
-    if dear is board:
+    if dear is board or is_room(card):
         return board
     feature = cost_feature(card)
-    return dear if not feature or feature.endswith(f": {WARP}") else board
+    cut = bool(feature) and not feature.endswith(f": {WARP}")
+    unread = any(tree.has_residue(UNREAD_STATIC) for tree in trees_for(dict(card)))
+    return board if cut or unread else dear
 
 
 def _as_cast(card: dict, board: Board) -> Board:
