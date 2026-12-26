@@ -103,7 +103,9 @@ BODIES = "creature tokens' bodies"
 @pytest.mark.parametrize(
     ("name", "hand", "by"),
     [
-        ("Zimone, All-Questioning", 8.87, 0.03),  # as many as your lands
+        # as many as your lands; one token, .84 cast x .85 that a land came that turn x .7
+        # that their number is prime = .50 (.59 without the land)
+        ("Zimone, All-Questioning", 7.53, 0.03),
         # as many as your differently named lands; the uses' turns are the code's own
         ("Emil, Vastlands Roamer", 1.13, 0.03),
         ("Wild Hypothesis", 9.60, 0.03),  # X: every land but one

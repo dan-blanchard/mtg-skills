@@ -1425,19 +1425,21 @@ def test_p2_the_record_holds_a_state_restriction_alone(name, held):
         # or more artifacts." Once as it arrives ("other permanent|2": 0.8300 /
         # 0.8533 / 0.8773), a timed kill at the level 0.915. Was 0.7594 /
         # 0.7808 / 0.8027.
-        # commander: 0.8773 x 0.915 x 0.70 = 0.5619 (before the hold's level; repinned after slice H)
-        ("Underhanded Designs", LIMITED, "theirs", 0.5316),
+        # Repinned (join-left-numbers-3): the two artifacts are counted, asked once, at
+        # the turns the enchantment can be used on: .392 / .357 / .385 in place of 0.70
+        # (0.5316 / 0.5014 / 0.5234). LOW for a deck of artifacts, said.
+        ("Underhanded Designs", LIMITED, "theirs", 0.2973),
         (
             "Underhanded Designs",
             BRAWL,
             "theirs",
-            0.5014,  # repinned: hold's level (slice H)
-        ),  # repinned: Brawl length 8.225 (slice L)
+            0.2556,
+        ),
         (
             "Underhanded Designs",
             COMMANDER,
             "theirs",
-            0.5234,
+            0.2879,
         ),  # repinned: hold's level (slice H)
         # Candletrap ({W} Aura): "Coven — {2}{W}, Sacrifice this Aura: Exile
         # enchanted creature. Activate only if you control three or more
@@ -1452,13 +1454,10 @@ def test_p2_the_record_holds_a_state_restriction_alone(name, held):
         # more cards in your graveyard." The ruling's own example, 3.108 to
         # 2.176 on Commander: main's value (the number's own figure, an
         # intermediate) times 0.70.
-        # commander: 3.1081 x 0.70 = 2.1757 (before the hold's level; repinned after slice H)
-        (
-            "Infected Vermin",
-            COMMANDER,
-            "theirs",
-            1.6540,
-        ),  # repinned: hold's level (slice H)
+        # Repinned (join-left-numbers-3): seven cards in your graveyard are counted, .252
+        # of a copy's uses in place of 0.70: 1.654 x .252 / .70 = .595, less than its
+        # other line, "{2}{B}: 1 damage to each creature", which asks nothing: .877.
+        ("Infected Vermin", COMMANDER, "theirs", 0.8765),
         # Bloodshot Trainee: "{T}: This creature deals 4 damage to target
         # creature. Activate only if this creature's power is 4 or greater."
         # Was theirs 0.5376 on Commander (an intermediate); it leaves
