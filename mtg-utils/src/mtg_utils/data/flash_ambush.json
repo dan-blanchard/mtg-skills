@@ -284,8 +284,8 @@
  },
  "rows": {
   "MAIN|ALL": {
-   "own_casts": 0.6948756781543256,
-   "own_casts_cards": 109,
+   "own_casts": 0.6954637597315153,
+   "own_casts_cards": 107,
    "per_seen": {
     "kills": 0.10647271173067291,
     "life_kept": 0.30950391729004,
@@ -330,8 +330,8 @@
    }
   },
   "MAIN|large": {
-   "own_casts": 0.5708325493958408,
-   "own_casts_cards": 16,
+   "own_casts": 0.5638739578313962,
+   "own_casts_cards": 15,
    "per_seen": {
     "kills": 0.11629521943450473,
     "life_kept": 0.351499131977496,
@@ -376,8 +376,8 @@
    }
   },
   "MAIN|medium": {
-   "own_casts": 0.6558543627216787,
-   "own_casts_cards": 46,
+   "own_casts": 0.6554285566707313,
+   "own_casts_cards": 45,
    "per_seen": {
     "kills": 0.11299971313677155,
     "life_kept": 0.2916572096102697,
