@@ -135,6 +135,7 @@ def test_a_price_is_paid_as_often_as_its_tokens_are_made():
     assert _figure(name, "life", "yours") == pytest.approx(-0.530, abs=0.01)
 
 
+# invariant: the counts are limited's alone
 def test_the_kinds_board_reads_no_count_of_a_maker():
     for name in ("Krenko, Mob Boss", "Uneasy Alliance", "Assemble the Legion"):
         card = testkit.test_card(name)
@@ -178,6 +179,7 @@ def test_a_body_that_is_no_token_is_made_as_often_as_it_was_logged(name, uses):
     assert _wakes(name) == pytest.approx(uses, abs=0.01)
 
 
+# invariant: a deck built for the card sets it off, ours stays
 def test_a_body_other_cards_set_off_is_not_raised():
     """Bothersome Noisemaker's amass waits for a noncreature spell (1.829 a copy in a
     deck built for it), Tough Cookie's animation for an artifact of yours, Barad-dûr's
@@ -353,7 +355,7 @@ def test_a_put_chosen_as_it_resolves_is_logged_with_none_in_hand():
 
 def test_a_condition_asked_as_it_resolves_is_still_asked():
     """Barrowin attacks .59 times whether or not a dungeon is completed."""
-    assert _put("Barrowin of Clan Undurr")[0] < 0.1
+    assert 0.046 < _put("Barrowin of Clan Undurr")[0] < 0.1
 
 
 def test_a_return_other_cards_set_off_is_only_brought_down():
@@ -440,6 +442,7 @@ def test_the_mana_of_a_counted_line_is_spent_on_the_turns_it_came():
     """A Treasure a death: spent by the turns after it, .5 to .95 of it. The Rouser's
     red mana goes with the turn: a share of .2 to .46 of it had a use."""
     made, used = _mana("Shambling Ghast")
+    assert made == pytest.approx(0.717, abs=0.01)
     assert 0.5 * made < used < 0.95 * made
     made, used = _mana("Rubble Rouser")
     assert 0.2 * made < used < 0.46 * made
@@ -461,6 +464,7 @@ def test_mana_that_costs_the_card_gets_what_the_other_ending_leaves():
     assert _mana("Courier's Briefcase", counted=False)[0] > 0.8
 
 
+# invariant: a tap for mana alone is hardly logged
 def test_mana_with_nothing_beside_it_that_was_counted_stays():
     """Mind Stone's own cards end it, and are a ceiling on another ability's reading:
     its taps stay; and what adds mana to a tap for mana uses no stack (CR 605.4a), so
@@ -469,6 +473,7 @@ def test_mana_with_nothing_beside_it_that_was_counted_stays():
         assert _mana(name) == _mana(name, counted=False)
 
 
+# invariant: a deck built for the card sets it off, ours stays
 def test_a_maker_of_mana_other_cards_set_off_is_not_raised():
     """Lands under the Threats and counters on the Broodscale come with the deck built
     for them: 1.9 and .82 a copy, and the average deck's stay below."""
@@ -585,6 +590,7 @@ def test_spells_cost_less_on_the_turns_the_line_was_used():
     assert _saved("Tamiyo, Field Researcher", "yours", counted=False) > 0.09
 
 
+# invariant: the draw it follows read its count before
 def test_a_free_cast_comes_as_often_as_the_card_it_finds():
     """Hidden Courtyard's {4}{W}, {T} and its end: .357 discovers, the mana of a card
     of 4 or less each (1.8 of it, a land in none)."""
@@ -630,11 +636,23 @@ def test_a_counted_return_is_not_said_to_come_once():
 # ── What a line does once, and what another cast already read ────────────────
 
 
+# invariant: it was so before its line's uses were counted
 def test_a_mode_that_gives_up_its_card_comes_once_a_copy():
     """Three Bowls of Porridge was used 1.43 times a copy cast .869 times; the mode
     that sacrifices it for 3 life comes once from each."""
     life = _figure("Three Bowls of Porridge", "life", "yours")
     assert 2.2 < life <= 3 * 0.869
+
+
+def test_a_land_put_too_late_for_its_price_says_so():
+    """Aftermath Analyst gives itself up for its lands .236 times a copy, {3}{G} each: on
+    the turns it was logged they bring less mana than that, and its line is read."""
+    readout = value_readout.card_readout(
+        testkit.test_card("Aftermath Analyst"), COUNTED
+    )
+    assert not readout.not_read
+    (mana,) = (one for one in readout.families if one.family == "mana")
+    assert mu.ABOVE_ITS_PRICE in mana.left
 
 
 def test_a_line_read_on_the_cast_face_up_is_not_unread_face_down():

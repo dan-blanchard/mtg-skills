@@ -177,6 +177,7 @@ _IF_CAST_LIMITED = {
 
 
 @pytest.mark.parametrize("name", ["Iridescent Tiger", "Coal Stoker"])
+# invariant: the kind's hand figure, on the board without a card's own counts
 def test_an_if_you_cast_it_link_is_unconditional_and_keeps_its_figure(name):
     """ "When this creature enters, if you cast it, add ...": the cast meets its own
     condition, so the link is unconditional and carries no facts (an empty

@@ -48,6 +48,7 @@ ability itself (CR 605.1b, 605.4a: "whenever you tap a creature for mana, add an
 - A mode that gives up its card comes once a copy, however often the line was used (Three Bowls of Porridge's life).
 - A line whose count was read on another way to cast the card answers 0 there and says so (Ashcloud Phoenix, face down).
 - A land put from the hand by a counted tap comes as often as it was used, with nothing taken off for a price or an event.
+- A land put whose counted uses all come too late to give what they ask reads 0 and says so (Aftermath Analyst).
 - Two counted lines of one card both happened, and add, also where one of them is used from the hand or ends the card.
 
 **What costs less.** The mana saved by a cut on the card's own ability is the cut times the counted uses, and that of a spell
@@ -56,5 +57,11 @@ power 3 or less") is not held by a count of the ability and stays. It reads HIGH
 cheaper, and those already stand in its own number. A cut on the turn the card entered (power-up, CR 702.193a) is taken on no
 more casts than the ability was used at all. A free cast follows the count of the card-draw line that finds it.
 
-**Which way it errs, and what is left**, is in `docs/plans/backlog.md`, "A card's own counts: what the slice `own-uses-bodies`
+### BEFORE ANYTHING READS THIS NUMBER
+
+- HIGH: mana that costs the card itself, Treasures an ability makes as it turns its card over, and what a cheaper ability saves.
+- LOW: an own trigger under a condition that is only a ceiling still loses the condition value under it.
+- The counts are those of the average deck that played the card, on limited alone.
+
+Which way each figure errs, and what is left, is in `docs/plans/backlog.md`, "A card's own counts: what the slice `own-uses-bodies`
 left". With the counts off no figure moves, on limited or any other board.

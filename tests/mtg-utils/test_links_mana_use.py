@@ -278,6 +278,7 @@ HART = {
 
 
 @pytest.mark.parametrize("board", ["limited", "commander"])
+# invariant: the kind's hand figure, on the board without a card's own counts
 def test_the_asked_mana_counts_as_far_as_it_had_a_use(board):
     """The asked mana counts against the gain at the seam's use(t) on the turn it is
     paid: never in full, never nothing; the reading is stated."""
@@ -459,6 +460,7 @@ HAND_M2 = {
 
 @pytest.mark.parametrize("name", sorted(HAND_M2))
 @pytest.mark.parametrize("board", [LIMITED, COMMANDER], ids=["limited", "commander"])
+# invariant: the kind's hand figure, on the board without a card's own counts
 def test_the_m2_hand_values(name, board):
     """A ritual's net at its pooled share on the turn it is cast; a Treasure or Gold
     maker's tokens held as one stock (Smothering Tithe's from the next own turn,

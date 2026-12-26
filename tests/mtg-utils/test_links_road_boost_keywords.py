@@ -34,6 +34,7 @@ def _near(value: float, hand: float) -> bool:
         ("Soulstone Sanctuary", 5.227, 6.524),  # the 1.14: from the code
     ],
 )
+# invariant: the kind's hand figure, on the board without a card's own counts
 def test_a_land_that_becomes_a_creature_for_good(name, limited, brawl):
     card = test_card(name)
     for board, hand in ((KINDS, limited), (BRAWL, brawl)):

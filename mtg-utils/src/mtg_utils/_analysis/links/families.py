@@ -689,6 +689,8 @@ def _mana_why(link: ManaLink, board: Board, card: dict) -> str:
         and link.net <= 0
     ):
         return mu.BESIDE_ANOTHER
+    if link.kind == "land" and mu.counted_too_late(link, card, board):
+        return mu.ABOVE_ITS_PRICE
     if link.counted and counts_as_yours(link):
         return mu.COUNTED_NOTHING
     if link.kind == TAPPED_ENTRY and link.unpriced:

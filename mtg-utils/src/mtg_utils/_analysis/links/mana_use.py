@@ -1206,6 +1206,15 @@ def link_used(
     return got, ""
 
 
+def counted_too_late(link: ManaLink, card: dict, board: Board) -> bool:
+    """Whether ``link`` puts lands on the turns its line was used, each too late to give
+    what its use asks (:data:`ABOVE_ITS_PRICE`; Aftermath Analyst)."""
+    return (
+        own_counts.on(card, link, board).own_use is not None
+        and mi.link_mana(link, card, board, gross=True) > 0
+    )
+
+
 def for_them(link: ManaLink) -> bool:
     """Whether a link's mana is an opponent's alone (row :data:`THEIRS_ROW`), by what
     the card does without a choice of yours: a token or a land its text gives an

@@ -85,9 +85,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   its count (most of them "whenever equipped creature ...") still loses .7 of it in the life, draws, events and taps numbers,
   as mana's did: S.H.I.E.L.D. Spy Kit, Delver's Torch, Repeat Offender's asks as it resolves, Drossclaw and ten more,
   `held-twice.txt` in the same folder. (n) "Choose one that hasn't been chosen" reads each mode once a copy cast, together more
-  than the line was used (Zuko, Conflicted: 1.89 steps logged): HIGH. (o) A paid land put whose counted uses all come too late
-  to pay their price reads 0 with no word, so the line stands unread (Aftermath Analyst, Thrasios, Triton Hero; .003% of play
-  together): by its kind it read .00001.
+  than the line was used (Zuko, Conflicted: 1.89 steps logged): HIGH.
 - **A card's own counts: what the slice `mend-own-data` left** (2026-12-25; tables in
   `~/mtg/tuner-work/cause-graph/impact/mend-own-data/`). (a) Kinds of trigger nobody laid beside their events, which the older
   sets surely list short too: a draw, becoming tapped or the target, a sacrifice, life gained, leaving, a block, counters put, a
