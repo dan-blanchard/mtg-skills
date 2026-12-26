@@ -5130,11 +5130,12 @@ def shrinks(link: BoostLink) -> bool:
 
 
 def _shrinks_its_bearer(link: BoostLink, card: dict) -> bool:
-    """An Aura's loss of POWER alone, fixed or counted, on a creature of theirs: not one
+    """An Aura's fixed loss of POWER alone on a creature of theirs: not one
     it makes leave, nor one it takes (yours from then on)."""
     return (
-        (bool(link.lowered_by) or ((link.power or 0) < 0 and link.amount == "fixed"))
+        (link.power or 0) < 0
         and not (link.toughness or link.keywords or link.bearer_is)
+        and link.amount == "fixed"
         and link.side in ("theirs", "either")
         and link.held == ATTACHED
         and link.verb == _STATIC_VERB
@@ -5149,14 +5150,9 @@ def _on_their_creature(link: BoostLink, card: dict, board: Board, when: When) ->
     of theirs to enchant, a round of that creature's lesser size (:func:`_weaker`) for
     as long as it stays, as a creature of yours does."""
 
-    def weaker(turn: int) -> float:
-        if not link.lowered_by:
-            return _weaker(turn, -(link.power or 0))
-        lost = held_levels(link.lowered_by, link, card, board, turn)
-        return sum(share * _weaker(turn, n) for n, share in lost if n)
-
+    lost = -(link.power or 0)
     return _while_theirs_stays(
-        arrival_rows(card, board), board, lambda t: when(t) * weaker(t)
+        arrival_rows(card, board), board, lambda t: when(t) * _weaker(t, lost)
     )
 
 
@@ -5223,14 +5219,13 @@ def _shrunk(link: BoostLink, card: dict, board: Board, on: When | None = None) -
         given = sum(n * s for n, s in board.spread("theirs", turn, out=True))
         return board.opponents * there * given
 
+    value = sum(
+        uses_on * reached(turn) * _weaker(turn, -cast("int", link.power))
+        for turn, uses_on in rows
+        if uses_on
+    ) * (row["one_turn"] if link.held == TURN else 1)
     if link.held == ATTACHED:
         value = _on_their_creature(link, card, board, when or (lambda _turn: 1.0))
-    else:
-        value = sum(
-            uses_on * reached(turn) * _weaker(turn, -cast("int", link.power))
-            for turn, uses_on in rows
-            if uses_on
-        ) * (row["one_turn"] if link.held == TURN else 1)
     if not value:
         return Part(kind, link.unit, link.ability, word=NO_CROSSING)
     part = Part(

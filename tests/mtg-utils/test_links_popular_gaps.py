@@ -12,8 +12,9 @@ from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import noncreature_impact as nc
-from mtg_utils._analysis.links import takes_impact
+from mtg_utils._analysis.links import paid, takes_impact
 from mtg_utils._analysis.links.boosts import card_boost_links
+from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
 from mtg_utils._analysis.links.learned import learned_lines
 from mtg_utils._analysis.links.mill import card_mill_links
@@ -271,6 +272,12 @@ def test_the_other_cards_of_a_name_are_a_second_copy():
     )
     first, others = (got["value"] for _link, got in rows)
     assert 0 < others < 0.1 * first
+    # three Rats are given for each return of the one card, never for the second copy
+    card = test_card("Rat King, Verminister")
+    price = next(lk for lk in card_leave_links(card) if lk.role == "cost")
+    uses = paid.bought(card, price, LIMITED).uses
+    assert uses is not None
+    assert 0.03 < uses < 0.05
 
 
 # ── a loss of power that counts a graveyard ──────────────────────────────────────
@@ -279,7 +286,7 @@ def test_a_loss_of_power_counts_the_cards_of_their_graveyard():
     Fresh Start from the first turn on (1.7)."""
     card = test_card("Disturbing Conversion")
     (link,) = card_boost_links(card)
-    assert link.lowered_by == "graveyard:theirs:all"
+    assert (link.counts, link.count_per) == ("graveyard:theirs:all", (-1, 0))
     fixed = next(
         lk for lk in card_boost_links(test_card("Fresh Start")) if lk.power == -5
     )

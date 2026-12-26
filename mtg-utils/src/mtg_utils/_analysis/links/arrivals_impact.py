@@ -125,6 +125,7 @@ from mtg_utils._analysis.links.enters import (
     ONE_EACH,
     PERMANENT,
     EnterLink,
+    beside_the_one,
     card_enter_links,
 )
 from mtg_utils._analysis.links.enters import OWNER_UNREAD as UNREAD_OWNER
@@ -208,7 +209,6 @@ NAMED_ROW = "R2N.G4"
 #: A put of a card by a name that is not its own, by the quick pass's row.
 OTHER_NAME_ROW = "R2N.step.c3"
 #: "And all other cards with the same name as that card", beside the return of one.
-_SAME_NAME = "SameNameAsParentTarget"
 SAME_NAME_ROW = "R2N.step.c6"
 #: The card itself, exiled and put back by one ability: with its other face up the other
 #: face's lines carry it; as it was, no card arrives.
@@ -1620,7 +1620,7 @@ def quick_reading(link: EnterLink, card: dict, board: Board) -> LinkArrived | No
         row = qp.row(ITS_DISCARD_ROW)
         cards = _put(link, qp.factor(row))
         return _as_quick(LinkArrived(cards, "", "", (EVENTS_ONLY,), ()), row)
-    if word and link.creature and link.narrowed == (_SAME_NAME,):
+    if word and beside_the_one(link):
         got = _same_name(link, card, board)
         return _as_quick(got, qp.row(SAME_NAME_ROW)) if any(got.events) else None
     asked = _supply_word(link) if word == NOT_AT_ARRIVAL else word

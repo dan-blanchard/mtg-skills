@@ -9293,7 +9293,6 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **A creature a Saga takes is one, where the chapter takes "up to two"** (The Super Hero Civil War): the second needs the counted
   second target under a mana value. LOW.
 - **What a lock's "loses all abilities" is worth beside a new base size** is on no figure: Trickster's Elk reads 0 beside its creature.
-- **An Aura's loss of power by a count reads graveyards alone** (`BoostLink.lowered_by`); any other count keeps its word.
 - **Counters put on every creature of a token's kind** are the token's size only where the token is printed with toughness 0. With a
   body of its own (Insidious Roots, Havengul Runebinder) the counters stay the boost number's, on the tokens and the rest alike.
 - **PARSER: "An opponent separates those cards into two piles. Put one pile into your hand and the other into your graveyard"** (Sphinx of

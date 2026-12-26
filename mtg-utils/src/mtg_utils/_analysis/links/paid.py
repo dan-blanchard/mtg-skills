@@ -386,6 +386,7 @@ def _placed(
     from mtg_utils._analysis.links import impact as im
     from mtg_utils._analysis.links.arriving_bodies import link_arrived
     from mtg_utils._analysis.links.boost_impact import link_boosted
+    from mtg_utils._analysis.links.enters import beside_the_one
     from mtg_utils._analysis.links.families import EFFECT_EVENTS
 
     if getattr(link, "delivery", "") == "spell" and not _on_resolution(link):
@@ -394,7 +395,7 @@ def _placed(
         if got.who not in ("self", "one"):
             return None
         return link_boosted(got, card, board).events / int(got.count) or None
-    if fam == "enters" and got.count == "one":
+    if fam == "enters" and (got.count == "one" or beside_the_one(got)):
         return sum(link_arrived(got, card, board).events[:-1]) or None
     if fam == EFFECT_EVENTS and (got.amount or 1) == 1:
         return found
