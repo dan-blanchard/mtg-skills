@@ -184,6 +184,7 @@ from mtg_utils._analysis.links.impact import (
     LIMITED,
     PASSED_STEPS,
     Beside,
+    OneTurn,
     _face_colours,
     _figure,
     arrival_profiles,
@@ -3576,6 +3577,18 @@ def _first_landings(
     return tuple(sorted(landed.items()))
 
 
+def _while_it_is_there(card: dict, board: Board) -> float:
+    """The share of a creature's turns out that a static of ``card`` stands for on a
+    board that holds it for one turn alone (a warped cast, ``impact.OneTurn``): that
+    turn of all a creature of its cost is out; 1 on any other board."""
+    if not isinstance(board.face, OneTurn):
+        return 1.0
+    stays = arrival_profiles(printed_value(card), replace(board, face=None), "creature")
+    came = sum(weights[0][1] for _turn, weights in stays if weights)
+    out = sum(share for _turn, weights in stays for _t, share in weights)
+    return min(1.0, board.face.turn * came / out) if out else 1.0
+
+
 def _on_countered(link: BoostLink, card: dict, board: Board) -> Part | None:
     """A keyword "each creature you control with a +1/+1 counter on it" has, on the
     creatures the card ITSELF puts counters on (row :data:`COUNTERED_ROW`): each of
@@ -3618,7 +3631,7 @@ def _on_countered(link: BoostLink, card: dict, board: Board) -> Part | None:
         ANTHEM,
         link.unit,
         link.ability,
-        value=sum(p.value for p in parts),
+        value=sum(p.value for p in parts) * _while_it_is_there(card, board),
         status=STATED,
         inputs=tuple(dict.fromkeys(i for p in parts for i in p.inputs)),
         marks=tuple(dict.fromkeys(m for p in parts for m in p.marks)),
@@ -5091,6 +5104,34 @@ def held_levels(
         key, card, board, turn, out=out, itself=itself, asker=link if there else None
     )
     return how_many.at_least_one(held, key, card)
+
+
+def its_own_statics(
+    card: dict, board: Board, turn: int
+) -> tuple[float, frozenset[str]]:
+    """(the power, the keywords) the card's own unconditional statics give the card
+    itself as it attacks on own turn ``turn`` (CR 611.3a): "gets +1/+0 for each other
+    creature you control" at the counted number there (Leonardo, Big Brother),
+    "attacking creatures you control have double strike" (Raphael, the Nightwatcher).
+    One that sizes its printed body (:func:`_its_body`) is the body's; one under a
+    condition is not read (LOW)."""
+    power, keywords = 0.0, set()
+    for link in card_boost_links(card):
+        if link.held != STATIC or link.conditional or link.side != "yours":
+            continue
+        if _its_body(link, card) or not _own_creature(link, card):
+            continue
+        group = link.who == GROUP and not link.others
+        kind = tuple(t for t in link.narrowed if t != _ATTACKING)
+        if not (link.who == "self" or (group and is_named(kind, link, card))):
+            continue
+        keywords.update(link.keywords)
+        if link.amount == "counted":
+            each, _toughness = link.count_per
+            levels = _levels_on(link, card, board, turn)
+            power += sum(each * level * share for level, share in levels)
+        power += link.power or 0
+    return power, frozenset(keywords)
 
 
 def _grown_by(card: dict, board: Board) -> tuple[tuple[int, float], ...]:

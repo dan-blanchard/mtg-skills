@@ -445,6 +445,10 @@ _SUBTYPES: dict[str, tuple[str, str]] = {
     "Subtype:Saga": ("enchantment", "saga"),
 }
 
+#: "Historic" (CR 700.6): an artifact, a legendary, a Saga; a planeswalker is legendary.
+_HISTORIC = "Historic"
+_HISTORIC_KINDS = frozenset({"artifact", "enchantment", "planeswalker"})
+
 #: Narrowings that change nothing here: the supply's kinds are nontoken.
 _NO_CHANGE: frozenset[str] = frozenset({"NonToken"})
 
@@ -602,6 +606,10 @@ def admitted(link: DeathLink) -> Admitted | str:
             kinds = [k for k in kinds if k != _NON[token]]
         elif token == "NotSupertype:Basic":
             columns["land"] = "land_nonbasic"
+        elif token == _HISTORIC:
+            # LOW: a legendary enchantment that is no Saga, a legendary land
+            columns["enchantment"] = "saga"
+            kinds = [k for k in kinds if k in _HISTORIC_KINDS]
         elif token == "Token":
             columns |= _TOKEN_COLUMN
             kinds = [k for k in kinds if k in _TOKEN_COLUMN]
@@ -891,6 +899,26 @@ def _at(side: str, table: str, column: str, turn: float | None) -> float:
     return read(_cell(side, low)) * (1 - frac) + read(_cell(side, high)) * frac
 
 
+def held_beside(link: DeathLink, turn: float | None) -> float | None:
+    """The chance that a player who gives up "a creature or" another kind of permanent
+    ("an artifact or creature", Glistening Goremonger; "a creature or Vehicle", Momentum
+    Breaker) has one of the other kind that is no creature, a card or a token of it (the
+    two apart, STATED); ``None`` where the edict names no creature, or anything."""
+    kinds = [k for one in link.spares for k in _TYPE_KINDS.get(one, ())]
+    if "Creature" not in link.types or not kinds or "land" in kinds:
+        return None
+    columns = [_SUBTYPES[token][1] for token in link.arm if token in _SUBTYPES]
+    if link.arm and not columns:
+        return None
+    columns = columns or [
+        column
+        for kind in kinds
+        for column in (_COLUMN[kind], _TOKEN_COLUMN.get(kind))
+        if column
+    ]
+    return 1 - math.prod(1 - _at("theirs", "share", c, turn) for c in columns)
+
+
 def yours_with(column: str, turn: float | None) -> float:
     """The share of your boards at the start of your turn ``turn`` with what
     ``column`` counts (:func:`_at`)."""
@@ -1159,7 +1187,7 @@ def _uses(
     value, stays = cast_as(card, link)
     stays = spell_class(link, board, stays)
     out = []
-    for read, at, turn in _readings(card, link, board, value):
+    for read, at, turn in _readings(card, link, board, value, side):
         count, by_turn = uses_by_turn(
             read, at, board, side, stays, made, cast_turn=turn
         )

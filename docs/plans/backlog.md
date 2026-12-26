@@ -1198,8 +1198,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   leaves out a picked target and a picked player's edict, but not an Aura's host, a second arm of the same
   shot or a sweep of one picked player (53 cards, 1.06% / 0.35%: Dead Weight, Dragon's Fire, River's Rebuke):
   it should ask `labels.taken_from_you`'s own test of a link on either side. (b) Still named a loss, the
-  typed facts too few: a creature met in combat, or that damages you, is an opponent's (5 cards, 0.11% /
-  0.01%: Battle-Scarred Goblin, East-Mark Cavalier, No Mercy); an activated ability whose effect takes its own
+  typed facts too few: a creature it damages, or that damages you, is an opponent's
+  (East-Mark Cavalier, No Mercy; what blocks it is read since 2026-12-26); an activated ability whose effect takes its own
   card (11, 0.04% / 0.03%: Displacer Beast; Gandalf, Wandering Wizard draws three for it); unearth's exile (23,
   0.04% / 0.10%); "another target creature you control" phase writes with `selection: at_resolution`, so no
   target (5, 0.02%: Dour Port-Mage). (c) "Exile it instead" of dying, on the card itself, is read as the card
@@ -8490,8 +8490,8 @@ from Open)**
 - Trial of Agony: a rule of our parser (the opponent chooses), then a kill of the lesser of two creatures, the other's "can't block" typed. Yarus: a
   count of face-down creatures by turn (unsized with a word till then). Corrupted Shapeshifter: the body as the best of
   three. Starving Revenant: the share of cards kept. Walking Bulwark, The Kingpin of Crime, Bill the Pony: toughness less
-  power among your creatures by turn. Undercover Operative: the shield counter in the tree. Not Dead After All: a link for
-  the Wicked Role. Hide in Plain Sight: the best two of five (slight).
+  power among your creatures by turn. Undercover Operative: the shield counter in the tree. Hide in
+  Plain Sight: the best two of five (slight).
 - The bearer's kind in the protection and life families (Combat Research's ward).
 
 ### Left by `misreads-3` (2026-12-22)
@@ -8812,8 +8812,7 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
   ask, and three more things a card's own lines bring"; `~/mtg/tuner-work/cause-graph/impact/mend-reads-1/deaf-finds.md`,
   `fed-twice.md`): (1) `data/casts_by_set.json`: four of its rows were counted by two people who did not see each other's
   figures; colourless by the second count, now made again, and `colourless|7` with it, wait for another's count; (2) a Clue cracked on your own turn is no second draw (Loxodon Eavesdropper, Raven
-  Eagle: low); (3) Gremlin Tamer's two arms are read as the best one, not both; (4) your own spells on an opponent's turn
-  cost you life (Scytheclaw Raptor: unread); (5) the card Dredger's Insight takes from the graveyard as it enters; (6)
+  Eagle: low); (3) Gremlin Tamer's two arms are read as the best one, not both; (5) the card Dredger's Insight takes from the graveyard as it enters; (6)
   `their_artifact_given` counts artifacts that left, not those sacrificed: high; (7) an own line's card put back or put
   into play that is no token feeds no "enters" (Airbender Ascension, Distinguished Conjurer), nor does a populate
   (Nesting Dovehawk: how often you have a creature token is uncounted) or a connived counter; (8) hits by a kind of creature nobody counted (a Warrior, one with a counter) are seven in ten: high, but where
@@ -9122,8 +9121,9 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   Vadmir, New Blood) are another shape; Airbender Ascension's fourth counter, a trigger counted once, reads .47 where .37 is right.
 - Backs: Thing in the Ice is read by the instants and sorceries it counts though its own turning is counted (`by_card` of `own`): which
   of the two is nearer was not asked.
-- CREATURES cast by a sneak cost enter attacking and unblocked too (CR 702.190b; Foot Ninjas and the eight others of
-  `cheaper_casts.json`): their arrival attack, as a haste creature's, is on no line. LOW by their power x .468.
+- A creature that NINJUTSU puts in attacking (CR 702.49a) has no arrival attack on any line, as a sneaked one has (row B5.6): nobody
+  counted how often one comes that way. A CARD another line puts in attacking (Shadowfax, Lord of Horses; Persistent Marshstalker) has
+  its attack in its body's points, for the block it misses, where a token has it in life points (row TK.7).
 - `returns.json` holds the spells that give a creature its return one by one too (Fake Your Own Death .69, Feign Death .83); the arrivals
   and the mana numbers read their mean, .75.
 - Prices tied to a purchase that is itself read too low: Chthonian Nightmare .25 for .87 logged, Threefold Thunderhulk .24 for .60,
@@ -9458,3 +9458,22 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **Escape, jump-start, retrace, buyback** read flashback's share by cost, HIGH: Nethergoyf was cast again .11 for each first cast, Phlage .38, Kroxa .56,
   where flashback's share at three and four mana is .64 and .55. Three cards are no row; a fourth logged one would do.
 - **Flashback for something other than mana** (Group Project taps three creatures) has a row of one card at no mana, and any other such card reads it.
+
+## Left by `judged-top-does` (2026-12-26; counts in `~/mtg/tuner-work/cause-graph/impact/judged-top-does/`)
+
+- **Arrivals by ninjutsu from the hand** have no counted share, and a creature CARD another line puts in attacking (Shadowfax, Lord of
+  Horses, Persistent Marshstalker) is not read: LOW by its attack.
+- **A single kill of a counted size used once** stays "a kill of any size" (G691, G727), and a sweep sized by what no file counts keeps the
+  plain sweep's (Calamitous Cave-In): HIGH.
+- **The bite of a creature as it enters** reads the bite spell's measured share (Hunter's Talent .87, Itzquinth .64 with the {2} it waits for); the size reader on the
+  turn of the arrival gives about half. HIGH if it errs; a count of such triggers would settle it.
+- **"Any number of target creatures you own", each paid for** (The Eagles Are Coming!, kicked) takes every one there is: HIGH.
+- **A sweep as large as a count of yours** (Gates Ablaze, Terror Tide): their half reads one of any size, LOW by its word; a count of the
+  board it was cast on would size it.
+- **A land that fights for a turn** is half a round (row R6.3, stated); Den of the Bugbear attacked after .85 of its uses (counted 2026-12-26,
+  `impact/mend-judged-top-does/den_goblins.json`), and its Goblin's own hit as it comes attacking is not read: LOW.
+- **"Up to three", "one or two" targets** count in full in the generic events, HIGH by their word (eleven limited cards, each under .01%).
+- **More targets where a cost was paid instead** (Fight with Fire's ten divided, Peerless Recycling's two, Dewdrop Cure's three) stay at the
+  plain cast's number: LOW, each under .02% of limited's play.
+- **PARSER: "Enchant nonland permanent"** (Minimus Containment and four more) has no Enchant filter in phase's record; "exile its
+  controller's graveyard" (Burn Away) is given the creature as its target, not the player.

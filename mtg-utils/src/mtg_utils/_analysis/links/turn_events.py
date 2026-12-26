@@ -20,6 +20,11 @@ THE DECK is the average deck of the sets that print cards asking for the event, 
 weighed by those cards' play: a set's own mechanic is never averaged over sets without
 it, and what a deck built for it does more is fit's.
 
+THREE COUNTS OF ONE LINE'S QUESTION stand beside it (``data/sneak_and_off_turn.json``):
+:func:`given_back`, the power of the attacker a sneak returns, :func:`off_turn`, whose
+spells a card that punishes a spell on another's turn has hit, and
+:func:`woken_attack`, the tokens a land's own attack leaves.
+
 This module holds no number but 0 and 1.
 """
 
@@ -34,11 +39,12 @@ if TYPE_CHECKING:
     from mtg_utils._analysis.links.impact import Board
 
 _FILE = "data/turn_events.json"
+_LINES = "data/sneak_and_off_turn.json"
 
 
 @functools.cache
-def _data() -> dict[str, Any]:
-    path = files("mtg_utils").joinpath(_FILE)
+def _data(name: str = _FILE) -> dict[str, Any]:
+    path = files("mtg_utils").joinpath(name)
     return json.loads(path.read_text(encoding="utf-8"))
 
 
@@ -104,6 +110,32 @@ def attackers(
 
         count *= board.your_creatures / LIMITED.your_creatures
     return max(1.0, count) if together else count
+
+
+def attacker_power(turn: int) -> float:
+    """The mean power of one attacker of yours on your turn ``turn``."""
+    count = per_turn("attackers", turn)
+    return per_turn("attack_power", turn) / count if count else 0.0
+
+
+def given_back() -> float:
+    """The mean printed power of the unblocked attacker returned to its owner's hand for
+    a sneak (CR 702.190a), counted: a small one, for its player picks it."""
+    return _data(_LINES)["given_back"]["power"]
+
+
+def off_turn(name: str) -> float | None:
+    """Of the hits of card ``name``'s "whenever a player casts a spell, if it's not
+    their turn", the share on its own controller; ``None`` for one nobody counted."""
+    row = _data(_LINES)["off_turn"].get(name)
+    return row["yours_share"] if row else None
+
+
+def woken_attack() -> float:
+    """The creature tokens that stand at the turn's end by the attack of a land its own
+    ability makes a creature for that turn ("whenever this creature attacks, create"),
+    a use of that ability, counted: uses answered and turns it stayed home are in it."""
+    return _data(_LINES)["woken_attack"]["standing"]
 
 
 def beside_a_creature(event: str, least: int, turn: int) -> float:

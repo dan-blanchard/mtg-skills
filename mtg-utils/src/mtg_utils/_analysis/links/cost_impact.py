@@ -194,6 +194,13 @@ def cheaper_casts_input() -> Mapping[str, Any]:
     return json.loads(raw)
 
 
+def paid_share(keyword: str, card: Mapping[str, Any]) -> float:
+    """The share of ``card``'s casts paid at its ``keyword``'s cost: its own where the
+    file counts the card, else its keyword's cards' together."""
+    row = cheaper_casts_input()["keyword"][keyword]
+    return row.get("by_card", {}).get(card["name"], row["share"])
+
+
 #: The quick pass's status (the owner's decisions 74 and 75): ranked weakest of all.
 QUICK = "quick pass"
 #: The statuses, weakest last.
@@ -2004,4 +2011,5 @@ __all__ = [
     "own_count",
     "own_cut",
     "own_cut_word",
+    "paid_share",
 ]

@@ -38,6 +38,7 @@ from __future__ import annotations
 import dataclasses
 import functools
 import json
+from collections import Counter
 from dataclasses import dataclass, replace
 from itertools import pairwise
 from typing import TYPE_CHECKING, Any, cast
@@ -3079,22 +3080,24 @@ def _by_a_card_link(
 def _keyword_links(tree: ConceptTree) -> list[BoostLink]:
     """A printed prowess's link (:data:`PROWESS`), keyed on its keyword row
     (``<face>|kw:<keyword>``): +1/+1 on the card itself until end of turn (CR
-    514.2's cleanup ends it), each time you cast a noncreature spell (CR 702.108a)."""
+    514.2's cleanup ends it), each time you cast a noncreature spell (CR 702.108a).
+    Printed twice it is one link of +2/+2: each instance triggers on the same cast (CR
+    702.108b; Gitaxian Spellstalker)."""
     out: list[BoostLink] = []
-    for kw in dict.fromkeys(tree.card_keywords):
+    for kw, times in Counter(map(str, tree.card_keywords)).items():
         if normalised_keyword_name(kw) != normalised_keyword_name(PROWESS):
             continue
-        out.append(_prowess_link(tree, f"{tree.name}|kw:{kw}"))
+        out.append(_prowess_link(tree, f"{tree.name}|kw:{kw}", times))
     return out
 
 
-def _prowess_link(tree: ConceptTree, key: str) -> BoostLink:
+def _prowess_link(tree: ConceptTree, key: str, times: int = 1) -> BoostLink:
     return BoostLink(
         card=tree.name,
         rule=RULE_PROWESS,
         verb=PROWESS,
-        power=1,
-        toughness=1,
+        power=times,
+        toughness=times,
         amount="fixed",
         held=TURN,
         who="self",
@@ -3750,7 +3753,8 @@ def _returned_links(
             if tag_of(one.node) == "ChangeZone"
             and getattr(one.node, "destination", None) == "Exile"
             and tag_of(getattr(one.node, "target", None)) == "Typed"
-            and _side_of(cast("Any", one.node).target, group=False) == "yours"
+            and _side_of(cast("Any", one.node).target, group=False)
+            in ("yours", "either")
         ),
         None,
     )

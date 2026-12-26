@@ -115,6 +115,10 @@ GROUP_TAPPED = (
     " (LOW: a creature tapped for mana or by an opponent; HIGH: vigilance)"
 )
 COUNTED_ONCE = "stated: counted once"
+MOST_TARGETS = (
+    "HIGH: an event for each target its words allow ('up to three', 'one or two'), as"
+    " if all were there and chosen"
+)
 PAID_EACH_TIME = (
     "stated: an optional payment read as paid at the condition value (HIGH)"
 )
@@ -263,6 +267,8 @@ def link_words(link: EffectEventLink, board: Board) -> frozenset[str]:
     if link.how_many == GROUP:
         sized = _untapped(link, board, 1) is not None
         out.add(GROUP_TAPPED if sized else GROUP_AS_ONE)
+    if link.fewer:
+        out.add(MOST_TARGETS)
     if link.pays:
         out.add(PAID_EACH_TIME)
     if link.waits:

@@ -71,7 +71,9 @@ def test_a_copied_ability_names_its_target():
     """Echo, Perceptive Prodigy copies "target activated or triggered ability": an
     object on the stack, targeted."""
     card = testkit.test_card("Echo, Perceptive Prodigy")
-    link = next(one for one in card_effect_event_links(card) if one.verb == "CopySpell")
+    link = next(
+        one for one in card_effect_event_links(card) if one.verb == "CopySpell/ability"
+    )
     assert oc.aimed(card, oc.on(card, link, COUNTED))
 
 

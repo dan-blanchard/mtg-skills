@@ -133,8 +133,9 @@ def test_a_discard_a_gain_carries_is_no_discard_link(name):
     assert _lost(name) == []
 
 
+# invariant: an exile that gives nothing back keeps the word it had
 def test_an_exile_from_a_revealed_hand_is_a_card_lost_with_its_word():
-    got = di.cards_lost(_card("Tidehollow Sculler"), im.LIMITED)
+    got = di.cards_lost(_card("Nimble Larcenist"), im.LIMITED)
     assert got.theirs > 0
     assert di.EXILED in got.words
 
@@ -255,14 +256,14 @@ def test_a_card_its_owner_may_still_play_is_taxed_not_lost(name):
     assert all(link.owner_plays for link in _lost(name))
 
 
-def test_an_exile_until_the_source_leaves_keeps_the_exiled_reading():
+def test_an_exile_until_the_source_leaves_is_lost_for_that_long():
     """G293.3 does not touch G279.6's kind: Tidehollow Sculler's card is back when
-    it leaves, read as lost with the EXILED word."""
+    it leaves, read as lost for the share of the game it is away."""
     (link,) = _lost("Tidehollow Sculler")
     assert not link.owner_plays
     got = di.cards_lost(_card("Tidehollow Sculler"), im.LIMITED)
-    assert got.theirs > 0
-    assert di.EXILED in got.words
+    assert 0.36 < got.theirs < 0.46
+    assert di.EXILED_UNTIL in got.words
 
 
 @pytest.mark.parametrize("board", ["limited", "brawl", "commander"])

@@ -185,7 +185,8 @@ Shared machinery (each the ONE place):
   `kept_away`, until the creature is cast again (`_away_until_cast_again`, `data/bounce_away.json` by
   `bounce_away_input`); tests `tests/mtg-utils/test_links_bounce_away.py`. Put into its owner's library (Griptide): the
   same `kept_away` by the place (`reads.library_place`, `DeathLink.place`, `impact.library_row`), the draw it costs them
-  `draw_impact.theirs_not_drawn`; tests `tests/mtg-utils/test_links_tuck_away.py`.
+  `draw_impact.theirs_not_drawn`; tests `tests/mtg-utils/test_links_tuck_away.py`. A card exiled from a HAND until the
+  permanent leaves (Deep-Cavern Bat): `impact.withheld`, off the same file, for `draw_impact.link_lost`.
 - Cast face down (batch B5): `links/face_down.py` (`presence(card, board)`, the registry's body: the better of a morph's two castings,
   `Presence.castings`; `turning`, `turned_up`), row B5.1; the castings as options `choices.CASTINGS`, `turning_cost`, `_cast_options`; a creature that
   enters tapped `body_presence._entered_tapped` (row B5.2); tests `tests/mtg-utils/test_links_face_down.py`.
@@ -304,6 +305,12 @@ Shared machinery (each the ONE place):
 - All five colours in an ability's cost: `links/five_colours.py` (`kind`, `used_by`; data `data/five_colours.json`). A cut of your spells by a count: `links/counted_cuts.py`.
 - A body its own text ends or holds back: `links/own_limits.py`; sizes no table holds: `links/own_sizes.py`, `links/star_sizes.py`; another creature for good: `links/new_shape.py`; what wakes a permanent: `links/waking.py`; a token that copies the card itself: `links/copy_again.py`; counters a card gathers at each death: `links/grown.py`.
 - What a token you make has of its own that is learned: `links/token_learned.py` (`kinds_at`, `amount`). One effect, one learned line: `learned._permission_said_twice`.
+- Whom a line takes, how many, how large (2026-12-26, `tests/mtg-utils/test_links_judged_top_does.py`): what blocks your creature
+  `reads.filter_controller` (`reads.in_combat_with_the_source`); any number, each paid for `reads.every_one_chosen`; X of each of X `BodyLink.each_of_x`; your half of
+  "each player who casts on another's turn" `life_impact.yours_to_hold` at `turn_events.off_turn`; the attacker a sneak
+  gives back `turn_events.given_back`, the token a woken land's attack leaves `turn_events.woken_attack` (`data/sneak_and_off_turn.json`); what its
+  own statics give an attacker `boost_impact.its_own_statics`; a sweep as large as a count `impact.sized_by_its_count`; a die's row on a learned line `tap_impact.row_chance`; a kill
+  bound to a power held for one that is there `Board._at_its_bound`.
 - The round's owed tests: `tests/mtg-utils/test_links_finish_round_2.py`.
 - The chance that you have a kind (batch B8): `links/having.py` (`chance`, `creatures`, `creature_share`; inputs
   `data/kinds_held.json`, the counts on limited; `boost_inputs.json`'s `narrow`, `noncreature_supply.json` off it); asked by `BoostLink.asks`, read by

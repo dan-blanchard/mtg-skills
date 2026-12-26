@@ -97,6 +97,7 @@ from mtg_utils._analysis.links import (
     quick_pass,
     rare_conditions,
     taken_together,
+    turn_events,
 )
 from mtg_utils._analysis.links.bodies import BodyLink, body_links, token_makers
 from mtg_utils._analysis.links.deaths import (
@@ -181,6 +182,12 @@ ONE_ROW = "WW.9"
 #: Life an opponent gains by giving up the creature the card enchants: seldom.
 THEIR_PRICE_ROW = "LA.3"
 CHOICE = "the payer's choice: the arm that loses no life"
+#: Your half of "whenever a player casts a spell, if it's not their turn"
+#: (:func:`yours_to_hold`) of a card whose own hits nobody counted: left out, the
+#: opponents' read alone (G698 as G802 (2) mends it).
+YOURS_TO_HOLD = (
+    "unsized: your own spells on their turn, yours to hold: no file counts them"
+)
 #: Life a keyword's cost pays for the card's other cast (:func:`_of_its_other_cast`).
 OTHER_CAST = "paid by the card's other cast, never by the one from the hand"
 #: A line that asks a total over all your creatures so high that no file counts it.
@@ -650,6 +657,10 @@ def uses(
         return at_once.on_turns(link, board, once)
     if getattr(link, "casts", "") and not held_back(link, board):
         _note(note, OWN_CASTS)
+        if (hits := _off_turn_hits(link)) is not None:
+            return hits
+        if yours_to_hold(link):
+            return ()  # left out with its word (:data:`YOURS_TO_HOLD`)
         return as_they_cast(link, mana_value, board, stays)
     if board.given_fires and getattr(link, "given_event", None) is not None:
         return at_once.on_turns(link, board, board.given_fires)
@@ -781,6 +792,34 @@ def as_they_cast(
     return tuple(sorted(out.items()))
 
 
+def yours_to_hold(link: LifeLink) -> bool:
+    """Whether ``link`` is your half of "whenever a player casts a spell, if it's not
+    their turn" (Scytheclaw Raptor): a spell of your own you can keep for your turn."""
+    return getattr(link, "casts_off", False) and link.whose == "yours"
+
+
+def _held_unread(link: LifeLink, card: dict, board: Board) -> bool:
+    """Whether :func:`yours_to_hold` is so of a card whose log holds no count of it."""
+    if not yours_to_hold(link):
+        return False
+    return _off_turn_hits(own_counts.on(card, link, board)) is None
+
+
+def _off_turn_hits(link: LifeLink) -> tuple[tuple[int, float], ...] | None:
+    """The uses of one half of "whenever a player casts a spell, if it's not their
+    turn": the card's own logged hits by turn, which are both players', at that side's
+    counted share of them (``turn_events.off_turn``); ``None`` for any other line, and
+    where either is not counted."""
+    counted = getattr(link, "own_use", None)
+    if not getattr(link, "casts_off", False) or counted is None or not counted.uses:
+        return None
+    share = turn_events.off_turn(link.card)
+    if share is None:
+        return None
+    part = share if link.whose == "yours" else 1 - share
+    return tuple((turn, hits * part) for turn, hits in enumerate(counted.uses, 1))
+
+
 def _at_its_rate(link: LifeLink, board: Board, stays: Stays) -> LifeLink | None:
     """``link`` read repeating at its own rate (``impact.repeat_reading``),
     or ``None`` where there is no such reading or :func:`uses` still counts
@@ -839,6 +878,7 @@ def left_word(link: LifeLink, card: dict, board: Board) -> str:
         or condition_word(link, card, board)
         or gates.since_word(link, card)
         or amount_word(link, card, board)
+        or (YOURS_TO_HOLD if _held_unread(link, card, board) else "")
         or (OTHER_CAST if _of_its_other_cast(link, card, board) else "")
     )
 

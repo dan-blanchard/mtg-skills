@@ -292,6 +292,8 @@ def levels(card: dict, link: BodyLink, board: Board, turn: int) -> Spread:
         found: Spread = ((int(board.opponents), 1.0),)
     elif key == how_many.PAID_X:
         found = x_on(card, link, board, turn)
+        if link.each_of_x:
+            found = tuple((n * n, share) for n, share in found)
     elif key.startswith(having.OWN):
         # an X of counters it enters with is the X its cast is read at, and none at
         # all says that what it gains later is unread, never that it makes no token

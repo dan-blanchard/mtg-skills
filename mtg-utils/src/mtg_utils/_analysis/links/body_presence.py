@@ -97,6 +97,7 @@ from mtg_utils._analysis.links import (
     own_limits,
     own_sizes,
     star_sizes,
+    turn_events,
 )
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.creature_body import (
@@ -223,6 +224,14 @@ OWN_TURN_ROW = "BC.5"
 OWN_TURN_SOURCE = "its size on your turn"
 #: The row of a body that enters tapped, and the breakdown's key for what it loses.
 TAPPED_ROW = "B5.2"
+#: A creature cast at its sneak cost (``ConceptTree.card_alt_costs``' kind, the counts'
+#: name), and the row of that arrival.
+_SNEAK, SNEAK, SNEAK_ROW = "sneak", "Sneak", "B5.6"
+SNEAKED = (
+    "sneaked in tapped, attacking and unblocked: its power, with what its own statics"
+    " give it, less the counted power of the attacker given back, at the counted share"
+    " of its casts"
+)
 #: The row of what stun counters, or a turn that is not yours, make of it.
 STUNNED_ROW = "R2T.tapped"
 FLASH = "flash"
@@ -1351,6 +1360,60 @@ def _arrival_attack(
     )
 
 
+def sneaked(card: dict) -> float:
+    """The share of ``card``'s casts that come in attacking (CR 702.190b): those paid
+    at its sneak cost as it was counted; 0 for a card with none."""
+    from mtg_utils._analysis.links.cost_impact import paid_share
+
+    tree = _front_tree(card)
+    if tree is None or all(alt.kind != _SNEAK for alt in tree.card_alt_costs):
+        return 0
+    return paid_share(SNEAK, card)
+
+
+def sneaked_attack(card: dict, board: Board) -> ArrivalAttack | None:
+    """The attack of a creature sneaked in, in one opponent's life points as haste's is
+    (:func:`arrival_attack`; row :data:`SNEAK_ROW`): it is attacking and unblocked (CR
+    508.4d) and hits for its whole power, with what its own statics give it there
+    (``boost_impact.its_own_statics``), in the place of the unblocked attacker given
+    back for it (CR 702.190a), whose power is counted (``turn_events.given_back``); a
+    creature smaller than that one takes less than was given up; ``None`` for a card
+    never sneaked."""
+    from mtg_utils._analysis.links.boost_impact import its_own_statics
+
+    share, body = sneaked(card), usual(card_body(card))
+    if not share or not body.creature:
+        return None
+    if _INFECT in body.keywords:
+        return ArrivalAttack(0, UNREAD, reason=NO_LIFE_INFECT)
+    printed = max(0, (body.power or 0) - body.counters)
+    turns = arrival_turns(card, board)
+    given = {turn: its_own_statics(card, board, turn) for turn, _seen in turns}
+
+    def strikes(turn: int) -> int:
+        return 1 + (_DOUBLE in body.keywords | given[turn][1])
+
+    return ArrivalAttack(
+        life=sum(
+            seen
+            * share
+            * (
+                max(0, printed + given[turn][0]) * strikes(turn)
+                - turn_events.given_back()
+            )
+            for turn, seen in turns
+        ),
+        status=str(qp.row(SNEAK_ROW)["status"]),
+        arrived=sum(seen for _turn, seen in turns),
+        attack_rate=share,
+        power=printed,
+        strikes=max(map(strikes, given), default=1),
+        by_turn=tuple((turn, seen, share, 0.0) for turn, seen in turns),
+        life_scale=life_scale(board),
+        marks=(LIFE_UNIT_MARK, SNEAKED),
+    )
+
+
 def last_chapter(card: dict) -> int:
     """The final chapter of a card whose front face is a Saga creature, else 0."""
     front = _front_tree(card)
@@ -1838,6 +1901,10 @@ def presence(
     tapped = turns_out is None and waits_untapped(body)
     if tapped:
         rows += _entered_tapped(side, card, body, board, _held_back(body, on)[0])
+    elif turns_out is None and (slyly := sneaked(card)) and not body.cant_block:
+        # tapped too, on those casts: the same first block
+        lost = _entered_tapped(side, card, body, board, _held_back(body, on)[0])
+        rows += [(source, part, points * slyly) for source, part, points in lost]
     parts, sources = tally(rows)
     columns = keyword_columns(body)
     marks = [str(body_presence_input()["meta"]["label"]), "gross"]
@@ -1861,6 +1928,10 @@ def presence(
     if tapped:
         plain = body.tapped_entry == TappedEntry()
         row = qp.row(TAPPED_ROW if plain else STUNNED_ROW)
+        status = str(row["status"])
+        marks.append(str(row["mark"]))
+    elif UNTAPS_NEXT in sources:
+        row = qp.row(SNEAK_ROW)
         status = str(row["status"])
         marks.append(str(row["mark"]))
     return Presence(

@@ -20,8 +20,14 @@ if TYPE_CHECKING:
 
 FIREBENDING = "N9"
 CREWS_STRONGER = "static:CrewContribution"
+#: "Can't be blocked by more than one creature" (White Tiger, Ava Ayala's Tiger God).
+ONE_BLOCKER = "static:CantBeBlockedByMoreThan"
 #: A token's keyword or static of its own (phase's names), by its learned kind.
-KINDS = {"Firebending": FIREBENDING, "CrewContribution": CREWS_STRONGER}
+KINDS = {
+    "Firebending": FIREBENDING,
+    "CrewContribution": CREWS_STRONGER,
+    "CantBeBlockedByMoreThan": ONE_BLOCKER,
+}
 #: The kinds that count what happens as the token attacks, the others its turns out.
 _AT_AN_ATTACK = frozenset({FIREBENDING})
 _ATTACKS = "attacks"
@@ -70,4 +76,12 @@ def amount(card: dict, board: Board, index: int, kind: str) -> float:
     )
 
 
-__all__ = ["CREWS_STRONGER", "FIREBENDING", "KINDS", "amount", "kinds", "kinds_at"]
+__all__ = [
+    "CREWS_STRONGER",
+    "FIREBENDING",
+    "KINDS",
+    "ONE_BLOCKER",
+    "amount",
+    "kinds",
+    "kinds_at",
+]

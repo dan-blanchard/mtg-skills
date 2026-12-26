@@ -39,7 +39,13 @@ def _figure(card: dict, family: str, part: str) -> float:
         ("Photon Blast Barrage", "effect_events", "CopySpell: yours", 2.3, 2.95),
         # about .8 uses of {2} and a tap over 1.5 turns out, X half of six lands less
         # what is kept, a target held at .7
-        ("Gogo, Master of Mimicry", "effect_events", "CopySpell: yours", 0.8, 1.2),
+        (
+            "Gogo, Master of Mimicry",
+            "effect_events",
+            "CopySpell/ability: yours",
+            0.8,
+            1.2,
+        ),
         # .658 x .95 x the two colours a deck plays
         ("Together as One", "draw", "yours", 1.12, 1.37),
         ("Together as One", "life", "yours", 1.12, 1.37),

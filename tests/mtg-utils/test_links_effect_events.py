@@ -208,7 +208,7 @@ def test_the_table_names_each_kind_once_with_a_why():
 
 #: sha256 of data/effect_events.json (the review's T1: the table is pinned as the
 #: other inputs are; a change to a kind is a deliberate edit of this line)
-TABLE_SHA256 = "a8a6e88d8db4b18843d9cd8c5798a19ccb925f79b025d9cddd539eef6d5fd94d"
+TABLE_SHA256 = "4f8371743136579dd1a9a4ba805631b7e72f52b594f1a9125c4e901f95dfd814"
 
 
 def test_the_table_is_pinned():
@@ -390,6 +390,31 @@ def test_a_count_of_counters_is_one_event_a_resolution():
     use, not five."""
     link = _link("Way of the Cryomancer", "EmpowerJace")
     assert (link.count, link.how_many) == (1, ev.FIXED)
+
+
+@pytest.mark.parametrize(
+    ("name", "verb", "each"),
+    [
+        # "Two target creatures you control ... can't be blocked this turn"
+        ("Secret Tunnel", "GenericEffect/AddStaticMode", 2),
+        # "that player gets two poison counters": the tenth loses the game (CR 122.1f)
+        ("Fynn, the Fangbearer", "GivePlayerCounter", 2),
+        # "put three stun counters on it": three untaps it does not get (CR 122.1d)
+        ("Ambling Stormshell", "PutCounter/stun", 3),
+    ],
+)
+def test_a_use_is_as_many_events_as_its_record_says(name, verb, each):
+    """Each target an effect takes, each counter a player gets, by the record's own
+    number: ``each`` times the uses its line's own logged count holds."""
+    from mtg_utils._analysis.links.impact import LIMITED
+
+    link = _link(name, verb)
+    assert (link.count, link.how_many) == (each, ev.FIXED)
+    card = test_card(name)
+    once = ei.link_events(card, replace(link, count=1), LIMITED)
+    got = ei.link_events(card, link, LIMITED)
+    assert once.yours + once.theirs > 0
+    assert got.yours + got.theirs == pytest.approx(each * (once.yours + once.theirs))
 
 
 @pytest.mark.parametrize("name", ["Lion Sash", "Rabbit Battery"])

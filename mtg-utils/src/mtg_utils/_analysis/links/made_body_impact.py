@@ -62,6 +62,7 @@ from mtg_utils._analysis.links import (
     how_many,
     how_often,
     own_counts,
+    turn_events,
 )
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows
@@ -630,20 +631,17 @@ def _bodies_worth(card: dict, link: MadeBodyLink, board: Board) -> float:
         fly = fly_of(link)
 
         def worth_on(turn: int) -> float:
-            one = sum(
+            return sum(
                 share * bp.size_worth("yours", fly, s, turn)
                 for _n, s, share in made_on(card, link, board, turn)
                 if s
             )
-            # a token its attack makes stands from that turn on
-            made = link.brings or 0
-            return one + bp.size_worth("yours", fly, made, turn, stock=True, token=True)
 
         return (
             held
             * _chance(card, link, board)
             * sum(q * worth_on(turn) for turn, q in profile)
-        )
+        ) + _left_by_its_attack(link, profile)
     worth = 0.0
     for turn, q in profile:
         # a body of 0/0 is nothing (CR 704.5f)
@@ -658,6 +656,22 @@ def _bodies_worth(card: dict, link: MadeBodyLink, board: Board) -> float:
         )
     many = board.opponents if link.each else 1
     return _chance(card, link, board) * worth * many
+
+
+def _left_by_its_attack(
+    link: MadeBodyLink, profile: Sequence[tuple[int, float]]
+) -> float:
+    """The creature token a land's own attack makes (``MadeBodyLink.brings``), a body of
+    its printed size from that turn on, at the counted tokens a use leaves
+    (``turn_events.woken_attack``, which holds the uses answered): no half round and no
+    chance beside it."""
+    if not link.brings:
+        return 0.0
+    return turn_events.woken_attack() * sum(
+        q
+        * bp.size_worth("yours", bl.NEITHER, link.brings, turn, stock=True, token=True)
+        for turn, q in profile
+    )
 
 
 def _grown(card: dict, link: MadeBodyLink, board: Board) -> float:

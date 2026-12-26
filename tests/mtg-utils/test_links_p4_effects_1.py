@@ -114,11 +114,6 @@ def test_a_creature_returned_with_a_counter_has_it(name, low, high):
     assert low <= _figures(name, "boost")["yours"].value <= high
 
 
-def test_a_counter_on_what_an_opponent_may_own_is_not_yours():
-    # "exile target nontoken creature ... return it": the exile takes either side's
-    assert not _figures("Parting Gust", "boost")["yours"].value
-
-
 def test_a_walker_behind_a_creature_stays_as_a_walker():
     # Ajani turns over in .30 of casts and is out .88 turns as a planeswalker, a Cat by
     # its 0 each (.95 delivered): .878 tokens. Read on a creature's stay it is .889

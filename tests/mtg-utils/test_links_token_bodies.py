@@ -150,13 +150,14 @@ def test_a_living_weapons_germ_is_held_by_its_equipment(name, limited):
 
 
 @pytest.mark.parametrize(
-    ("board", "damage", "body"), [(LIMITED, 1.037, 9.67), (BRAWL, 0.735, 7.26)]
+    ("board", "damage", "body"), [(LIMITED, 0.620, 9.56), (BRAWL, 0.440, 7.18)]
 )
 def test_tokens_a_sneaked_spell_makes_attacking_deal_their_damage(board, damage, body):
     """The Last Ronin's Technique: three 1/1s, attacking after blocks where its sneak
-    cost was paid (CR 702.190a, 508.4d). By hand: 3 x the .468 of casts sneaked x the
-    share of copies cast (.738 on limited, .523 on Brawl), one opponent's life; as many
-    lose their first block, half a round, of the three bodies' 10.67 and 7.98 points."""
+    cost was paid (CR 702.190a, 508.4d). By hand: its own .518 of casts sneaked x the
+    share of copies cast (.738 on limited, .523 on Brawl) x (3 power less the 1.38 of
+    the attacker given back), one opponent's life; as many lose their first block,
+    half a round, of the three bodies' 10.67 and 7.98 points."""
     card = test_card("The Last Ronin's Technique")
     read = _family().read
     assert read is not None
@@ -165,6 +166,7 @@ def test_tokens_a_sneaked_spell_makes_attacking_deal_their_damage(board, damage,
     assert (attack.unit, attack.status) == (fm.LIFE_POINTS, fm.QUICK)
     assert attack.value == pytest.approx(damage, abs=0.02)
     assert got["yours"].value == pytest.approx(body, rel=0.02)
-    # a token put in as attackers are declared may be blocked: no such figure
+    # two Humans put in as attackers are declared may be blocked, and come each attack
     garrison = test_card("Hanweir Garrison")
-    assert fm.ARRIVAL_ATTACK not in {f.part for f in read(garrison, board, None)}
+    came = {f.part: f.value for f in read(garrison, board, None)}
+    assert 0 < came[fm.ARRIVAL_ATTACK] < came["yours"]

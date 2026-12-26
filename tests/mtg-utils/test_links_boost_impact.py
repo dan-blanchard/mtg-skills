@@ -241,6 +241,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/answers.py",
         # the step of the counters a creature arrives with
         "_analysis/links/arriving_bodies.py",
+        # what a sneaked creature's own statics give it as it comes: no worth
+        "_analysis/links/body_presence.py",
         # a cut held for a second spell reads the event rates: no number of the file
         "_analysis/links/cost_impact.py",
         # flying's share of the creatures that enter ("unless you discard a creature

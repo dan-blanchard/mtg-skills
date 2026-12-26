@@ -143,6 +143,7 @@ from mtg_utils._analysis.links.impact import (
     use_turns,
     wait_routes,
     whole_way,
+    withheld,
 )
 from mtg_utils._analysis.links.labels import gains_cards, selects_cards
 from mtg_utils._analysis.links.life_impact import counted_uses, reading
@@ -2584,6 +2585,10 @@ EXILED = (
     "quick pass: a card exiled from a revealed hand read as lost "
     "(a later return, where the card has one, unread)"
 )
+EXILED_UNTIL = (
+    "quick pass: a card exiled from a revealed hand until this card leaves read as "
+    "lost for the share of the game it is away"
+)
 
 #: The inputs a discard part reads, by the name :func:`input_status` is asked
 #: for: the land share is the file's (``stated.hand_land_share``, stated on every
@@ -2938,6 +2943,9 @@ def link_lost(
             lost_yours *= paid(link, used)
     elif yours and is_price(link):
         lost_yours *= _as_often_as_it_returns(card, link, board, profile)
+    if link.until_leaves:
+        # back in the hand when the card leaves (Deep-Cavern Bat)
+        share *= withheld(card, board)
     return Lost(theirs * lost_theirs * share, yours * lost_yours * share)
 
 
@@ -3027,7 +3035,7 @@ def cards_lost(card: dict, board: Board, *, paid: Paid | None = None) -> CardsLo
         if got.theirs and (link.whose in ("chosen", "either")):
             words.append(TARGET_PLAYER)
         if got.theirs and link.verb == "ChangeZone" and link.chooser:
-            words.append(EXILED)
+            words.append(EXILED_UNTIL if link.until_leaves else EXILED)
     left = [lost_word(card, link, board) for link, _got in read]
     return CardsLost(
         theirs,

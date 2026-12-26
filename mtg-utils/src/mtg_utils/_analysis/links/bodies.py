@@ -76,8 +76,10 @@ from mtg_utils._card_ir.crosswalk.reads import (
     amount_factor,
     earthbend_effects,
     effect_is_delayed,
+    effect_targets_x,
     effect_wrapper_field,
     entered_this_turn,
+    every_one_chosen,
     filter_controller,
     filter_core_types,
     filter_inzone_zones,
@@ -317,6 +319,9 @@ class BodyLink:
     #: trigger asks first (``boosts.price_of``). Read by ``token_counts``.
     counts: str = ""
     count_times: int = 1
+    #: The number, an ``{X}`` paid, made for EACH of X targets (Doppelgang: "For each of
+    #: X target permanents, create X tokens"; ``reads.effect_targets_x``): X times X.
+    each_of_x: bool = False
     asks: tuple[str, int, bool] | None = None
     price: str = ""
     #: The row that counts what its trigger waits for where that is the second, or a
@@ -773,6 +778,8 @@ def links_of(
                 option=option_of(tree, unit, node=node),
                 counts=counts,
                 count_times=times,
+                each_of_x=counts == how_many.PAID_X
+                and effect_targets_x(unit.node, node),
                 asks=_gate_asks(unit, node) if conditional else None,
                 price=price,
                 later_event=later,
@@ -914,7 +921,16 @@ def _how_many(
     printed = amount_factor(node, "count") if has_fixed_count(node, "count") else None
     each = _for_each(unit, node, name)
     if each is None:
-        return (None, *number_by(node, name)) if printed is None else (printed, "", 1)
+        if printed is not None:
+            return printed, "", 1
+        if tag_of(getattr(getattr(node, "count", None), "qty", None)) == _MOVED and (
+            chosen := every_one_chosen(unit, node)
+        ):
+            sides = filter_controller(chosen), filter_owned_controller(chosen)
+            if "You" in sides and filter_core_types(chosen) == ("Creature",):
+                # every creature of yours there is: HIGH, one may be worth more kept
+                return None, _YOUR_CREATURES, 1
+        return (None, *number_by(node, name))
     (key, times), repeat = each
     if printed is None:
         return None, "", 1
@@ -1372,6 +1388,10 @@ YOURS, THEIRS, ELSEWHERE = "yours", "theirs", "elsewhere"
 _REMOVED_ONES = frozenset({"ParentTargetController", "ParentTargetOwner"})
 #: "Each player creates" (the token count reads your own of them).
 _EACH_PLAYER = "All"
+#: phase's count of what an earlier instruction moved ("returned ... this way").
+_MOVED = "FilteredTrackedSetSize"
+#: The key of your creatures, as ``token_counts.levels`` asks the board for them.
+_YOUR_CREATURES = "creatures"
 
 
 def _face_down_whose(tree: ConceptTree, unit: AbilityUnit, node: object) -> str:

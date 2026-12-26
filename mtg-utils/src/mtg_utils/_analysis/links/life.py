@@ -1984,10 +1984,10 @@ def _by_caster(
     """``link`` of a "whenever a player casts ..., ... to that player" as its two
     halves, your casts and the opponents' (:attr:`LifeLink.casts`; the coordinator's
     G709.3), each a link of its own side; ``link`` alone for any other. "If it's not
-    their turn" (Scytheclaw Raptor) is the opponents' half alone, for your own spell on
-    their turn is yours to hold (G698). A kind no file counts reads every cast, held to
-    the one condition value; a cast from another zone stays as it is, unread (Ash
-    Zealot, opened)."""
+    their turn" (Scytheclaw Raptor) has your half too, a spell yours to hold
+    (``life_impact.yours_to_hold``): each half at its counted share of the hits. A kind
+    no file counts reads every cast, held to the one condition value; a cast from
+    another zone stays as it is, unread (Ash Zealot, opened)."""
     from mtg_utils._analysis.links.cost_impact import kind_of
     from mtg_utils._analysis.links.waits import unit_cast_waits
 
@@ -2013,8 +2013,6 @@ def _by_caster(
     )
     kind = kind if known else (kind_of(kinds, ()) or "all")
     theirs = replace(half, whose="theirs", casts=f"theirs:{kind}")
-    if off:
-        return (theirs,)
     return (replace(half, whose="yours", casts=f"yours:{kind}"), theirs)
 
 

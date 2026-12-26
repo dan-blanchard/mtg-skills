@@ -1,0 +1,64 @@
+{
+ "meta": {
+  "given_back": "the unblocked attacker returned to its owner's hand to pay a sneak cost (CR 702.190a): its printed power, a sneak cast",
+  "off_turn": "\"whenever a player casts a spell, if it's not their turn\": the hits of the card on the player who cast, by whose spell it was",
+  "woken_attack": "a land its own ability makes a creature until end of turn, whose attack makes a creature token: the tokens more that stand at that turn's end, a use of the ability",
+  "population": "limited (17Lands, Premier Draft), the recorder's own casts and copies, strict games: given_back on TMT, turns with one sneak card cast at its sneak cost; off_turn every resolution logged on the sets named; woken_attack on AFR, own turns with a use and no other maker of that token played or out",
+  "status": "measured; carried to every other board",
+  "not_seen": "given_back: a turn whose returned attacker no list shows (3.4% of them) and one with two candidates (1.0%) are left out; boosts on the attacker are not in a printed power; woken_attack: a token that came and died the same turn is not in it (the land attacked after .85 of the uses)",
+  "written_by": "impact/mend-judged-top-does/write_data.py",
+  "counted_twice": "a reviewer's own count, made first and opened only after this one was written (drafts/review-judged-top-does.md): given_back and off_turn within 1%; woken_attack .64 a use here, .69 a turn there with the other makers' turns in it (.68 here)",
+  "sources": {
+   "returned_power.py": "6d998d1b62cc675ce2a5e20ada6a6e928a656b055600d5c72157242292b2d3c0",
+   "returned_power.json": "527396b23a3cfa1bcbab71281b10c0557207c093fa82ac0c4ccc89c4536fb65c",
+   "sneak_costs.json": "908a234340f8dabca7e06af58ce551a130930ce7acd61c4a32f0bcdfcfb71a4d",
+   "hits_by_whose_turn.py": "b6fe3530970ca843841fc4f62613f9b8dcd3425abd6b7532f11b37d545144c8f",
+   "hits_by_whose_turn.json": "d540e14e6972c04a71033499c4c08c84f602e48d455b1ccef3c4bdebce526b9c",
+   "den_goblins.py": "bd27482188db4c9ed303530bccebb07ed65819a87ab538b8cb4c62dbc9db7ac9",
+   "den_goblins.json": "1331eb6a36da4ec6e0a9f5361f234f79063ef6016863fa9f45f14a1792b96ac7",
+   "review-judged-top-does.md": "516601d2a1bf4b39cba67f5431aa688befdee9794ad60ae302d9e1c441e3f217"
+  }
+ },
+ "given_back": {
+  "casts": 58454,
+  "power": 1.37698,
+  "share_by_power": {
+   "0": 0.112003,
+   "1": 0.500205,
+   "2": 0.320183,
+   "3": 0.046088,
+   "4": 0.013686,
+   "5": 0.005765,
+   "6": 0.000787,
+   "7": 0.000804,
+   "8": 8.6e-05,
+   "9": 0.000393
+  }
+ },
+ "off_turn": {
+  "Scytheclaw Raptor": {
+   "sets": [
+    "LCI",
+    "PIO"
+   ],
+   "theirs": 5486,
+   "yours": 3069,
+   "yours_share": 0.358738
+  },
+  "Adrenaline Jockey": {
+   "sets": [
+    "DFT"
+   ],
+   "theirs": 2194,
+   "yours": 1677,
+   "yours_share": 0.433221
+  }
+ },
+ "woken_attack": {
+  "uses": 1846,
+  "turns": 1826,
+  "tokens": 1188,
+  "standing": 0.643554,
+  "tokens_a_turn_without_a_use": 0.003438
+ }
+}

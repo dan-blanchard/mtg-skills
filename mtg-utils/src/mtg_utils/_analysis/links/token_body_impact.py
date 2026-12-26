@@ -40,6 +40,7 @@ from mtg_utils._analysis.links import (
     how_many,
     how_often,
     token_counts,
+    turn_events,
 )
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import quick_pass as qp
@@ -51,7 +52,7 @@ from mtg_utils._analysis.links.ability_boost_impact import (
 from mtg_utils._analysis.links.answers import NO_SIZE
 from mtg_utils._analysis.links.bodies import body_arms_read
 from mtg_utils._analysis.links.boosts import COUNTER
-from mtg_utils._analysis.links.cost_impact import cheaper_casts_input
+from mtg_utils._analysis.links.cost_impact import paid_share
 from mtg_utils._analysis.links.protection_impact import _on_cell
 from mtg_utils._analysis.links.token_bodies import (
     A_CARD,
@@ -78,6 +79,8 @@ COUNTED_ROW, SOME_ROW = "R2T.S1", "R2T.G1"
 PRICE_ROW = token_counts.PRICE_ROW
 #: Tokens a spell makes attacking where its sneak cost was paid.
 SNEAK_ROW = "TK.6"
+#: Tokens that enter attacking and stay.
+ATTACKING_ROW = "TK.7"
 SADDLED_ROW, GROWS_ROW = "R2T.S2", "R2T.S3"
 
 
@@ -99,17 +102,24 @@ ONE_TOKEN = "a number of tokens nothing counts: one"
 SNEAKED = (
     "tokens a spell makes attacking: unblocked, at the counted share of its sneaks"
 )
+ATTACKING = "tokens that enter attacking: at the counted share not blocked"
 #: Why a token's body reads 0.
 NEVER_MADE = "a token never made from the hand"
 #: A printed 0/0 its maker attaches itself to as it is made (living weapon, CR
 #: 702.92a): 0 is the token's own answer (G601).
 ON_BEARER = "a 0/0 its maker is attached to: the Equipment's number holds its body"
+#: The word of a token whose own ability makes the next one: read by no number.
+MAKES_MORE = "the creature token a token's own ability makes"
+#: What the reading of X copies of each of X things says beside its row.
+EACH_ALONE = (
+    "HIGH: each copy priced as if it came alone; a copy of a land or an artifact priced"
+    " as a creature"
+)
 WATCHED = "a token made as a creature of yours of one kind dies: that kind's share"
 WATCHED_ROW = "R2T.G4.watched.b2"
 _TURN = "turn"
 _ACTIVATED = "activated"
 _ATTACKS = "triggered:attacks"
-SNEAK = "Sneak"
 #: "Whenever this token and at least one other creature token attack", and its row.
 _TOGETHER, TOGETHER_ROW = "MinCoAttackers", "R2T.G2.o4"
 
@@ -124,6 +134,7 @@ class TokenBodies:
     attack: float = 0.0
     rows: tuple[str, ...] = ()
     left: tuple[str, ...] = ()
+    said: tuple[str, ...] = ()
 
 
 @functools.cache
@@ -351,8 +362,9 @@ def _parts(
 def _sneaked(card: dict, link: TokenBodyLink, board: Board) -> tuple[float, float]:
     """(the damage, the first blocks lost in points) of the tokens ``link`` makes
     attacking, on the counted share of casts at the sneak cost (``cheaper_casts.json``):
-    every one is unblocked (CR 508.4d) and deals its printed power. HIGH: the attacker
-    returned for it deals none, which no count holds."""
+    every one is unblocked (CR 508.4d) and deals its printed power, and the attacker
+    returned to pay for them deals none: its power is counted
+    (``turn_events.given_back``)."""
     always = replace(
         link,
         conditional=False,
@@ -361,11 +373,13 @@ def _sneaked(card: dict, link: TokenBodyLink, board: Board) -> tuple[float, floa
         unpriced=(),
         branch=(),
     )
-    share = cheaper_casts_input()["keyword"][SNEAK]["share"]
+    share = paid_share(bp.SNEAK, card)
+    count = max(1, link.count or 1)
 
     def power(turn: int) -> float:
         held = token_counts.bodies_on(card, link, board, turn)
-        return sum(part * max(body.power or 0, 0) for body, part in held)
+        hit = sum(part * max(body.power or 0, 0) for body, part in held)
+        return hit - turn_events.given_back() / count
 
     def first_block(turn: int) -> float:
         up = replace(always, tapped=False), replace(always, tapped=True)
@@ -377,6 +391,16 @@ def _sneaked(card: dict, link: TokenBodyLink, board: Board) -> tuple[float, floa
         for each in (power, first_block)
     )
     return damage, lost
+
+
+def _unblocked(card: dict, link: TokenBodyLink, board: Board, turn: int) -> float:
+    """The damage of one token that enters attacking on own turn ``turn``: its printed
+    power on the share of attackers of its size not blocked as they come (haste's)."""
+    return sum(
+        part * max(body.power or 0, 0) * (1 - bp.attack_blocked(kind, turn, body))
+        for body, part in token_counts.bodies_on(card, link, board, turn)
+        if (kind := bp.attack_kind(body))
+    )
 
 
 def link_value(card: dict, link: TokenBodyLink, board: Board) -> float:
@@ -426,6 +450,7 @@ def token_bodies(card: dict, board: Board) -> TokenBodies:
             sum(one.attack for one in got),
             tuple(dict.fromkeys(row for one in got for row in one.rows)),
             tuple(dict.fromkeys(word for one in got for word in one.left)),
+            tuple(dict.fromkeys(word for one in got for word in one.said)),
         )
     card, board = ways[0]
     links = cast(
@@ -436,6 +461,8 @@ def token_bodies(card: dict, board: Board) -> TokenBodies:
         dict.fromkeys(filter(None, (zero_word(card, lk, board) for lk in links)))
     )
     left += token_counts.beside_words(links)
+    if any(link.makes_more for link in links):
+        left += (MAKES_MORE,)
     if _one_of_a_name([(0.0, link) for link in links])[1]:
         left += (token_counts.ONE_AT_A_TIME,)
 
@@ -453,6 +480,17 @@ def token_bodies(card: dict, board: Board) -> TokenBodies:
         return TokenBodies()
     given_up = counter_impact.token_given_up(card, board)
     body, boost = (over(part) * (1 - given_up) for part in (0, 1))
+    came: list[tuple[float, BodyLink]] = [
+        (
+            im.body_worth(
+                card, lk, board, lambda t, lk=lk: _unblocked(card, lk, board, t)
+            ),
+            lk,
+        )
+        for lk in links
+        if lk.attacking and not zero_word(card, lk, board)
+    ]
+    hits = im.makers_added(card, came, board) * (1 - given_up) if came else 0.0
     sneaked = [_sneaked(card, lk, board) for lk in links if lk.sneaked]
     attack = sum(damage for damage, _lost in sneaked) * (1 - given_up)
     body -= sum(lost for _damage, lost in sneaked) * (1 - given_up)
@@ -472,8 +510,13 @@ def token_bodies(card: dict, board: Board) -> TokenBodies:
         one = any(token_counts.number_unread(card, lk, board) for lk in links)
         rows += [ONE_ROW] if one else []
         rows += [SNEAK_ROW] if attack else []
+        rows += [ATTACKING_ROW] if hits else []
     if boost:
         own = [b for lk in links for b in lk.boosts]
         rows += [ABILITY_ROW] if any(map(reads_boost, own)) else []
         rows += [GROWS_ROW] if any(map(reads_growth, own)) else []
-    return TokenBodies(body, boost, attack, tuple(dict.fromkeys(rows)), left)
+    alone = any(link.each_of_x for link in links) and body
+    said = (EACH_ALONE,) if alone else ()
+    return TokenBodies(
+        body, boost, attack + hits, tuple(dict.fromkeys(rows)), left, said
+    )

@@ -83,6 +83,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     damage_from_toughness,
     effect_actor_scope,
     effect_child_items,
+    effect_may_take_fewer,
     effect_player_reach,
     effect_target_count,
     effect_targets_object,
@@ -207,6 +208,8 @@ class EffectEventLink:
     #: targets of an untap by ``reads.effect_target_count``; 1 where none is
     #: typed), ``None`` for X or a counted number.
     count: int | None = 1
+    #: Its player may take fewer targets than ``count`` ("up to three", "one or two").
+    fewer: bool = False
     #: :data:`FIXED`, :data:`GROUP`, :data:`X_AMOUNT` or :data:`COUNTED`.
     how_many: str = FIXED
     #: Of an untap of every creature of a group (:func:`_group_untapped`): what else
@@ -355,6 +358,10 @@ _ON_ANOTHER = "shield"
 _ON_YOURS = frozenset({"lore", "charge"})
 #: "Remove a lore counter from target Saga you control": its last chapter comes again.
 SAGA_BACK = "RemoveCounter/lore"
+#: The counters that are an event each: a player's (the tenth poison counter loses the
+#: game, CR 122.1f), a stun counter's untap that does not come (CR 122.1d). A number
+#: counted off the board reads as one (LOW).
+EACH_COUNTER = frozenset({"GivePlayerCounter", "PutCounter/stun"})
 
 
 def _counter_name(tag: str, node: object, *, alone: bool) -> str:
@@ -415,6 +422,12 @@ def _blanks_while_it_stays(unit: AbilityUnit, node: object) -> bool:
 
 
 # ── one effect ────────────────────────────────────────────────────────────────────
+#: "Copy target activated or triggered ability" (Echo, Perceptive Prodigy): phase's
+#: ``CopySpell`` of an ability on the stack, no spell.
+ABILITY_COPIED = "CopySpell/ability"
+_AN_ABILITY = "StackAbility"
+
+
 def event_name(unit: AbilityUnit, node: object) -> str:
     """The effect's name (:attr:`EffectEventLink.verb`), as the coverage classes'
     E group names it; an untap of the card itself is ``SetTapState`` (not read)."""
@@ -460,6 +473,8 @@ def event_name(unit: AbilityUnit, node: object) -> str:
         return SPELL_RETURNED
     if tag == "ExileTop" and _their_cards_gone(unit, node):
         return THEIR_TOP
+    if tag == "CopySpell" and tag_of(getattr(node, "target", None)) == _AN_ABILITY:
+        return ABILITY_COPIED
     if tag == "CastFromZone" and _as_though_flash(unit, node):
         return AT_INSTANT_SPEED
     if plotted_from_hand(unit, node) is not None or _cast_again(unit, node):
@@ -1136,6 +1151,8 @@ def _group_facts(unit: AbilityUnit, node: object, delivery: str) -> dict[str, An
 def _count_of(unit: AbilityUnit, node: object) -> tuple[int | None, str]:
     """(count, how_many) of one effect a use, before any repeat."""
     tag = tag_of(node)
+    if event_name(unit, node) in EACH_COUNTER:
+        return fixed_count(getattr(node, "count", None)) or 1, FIXED
     if tag in table()["resolution"] or tag in COUNTER_TAGS:
         # its ``count`` is counters, not a number of events: one a resolution
         return 1, FIXED
@@ -1145,7 +1162,8 @@ def _count_of(unit: AbilityUnit, node: object) -> tuple[int | None, str]:
         return effect_target_count(unit.node, node), FIXED
     count = getattr(node, "count", MISSING)
     if count is MISSING or count is None:
-        return 1, FIXED
+        # "two target creatures can't be blocked": an event for each it takes
+        return effect_target_count(unit.node, node), FIXED
     # "up to three creature cards" of your own library: you find them
     fixed = fixed_count(count, up_to=tag == "SearchLibrary")
     if fixed is not None:
@@ -1215,7 +1233,7 @@ def _flip_repeated(unit: AbilityUnit, nodes: Sequence[object]) -> frozenset[int]
 #: opponent's sent back) are chosen as the spell is.
 #: A permanent of yours of one kind, counted as the board holds it.
 OF_A_KIND = frozenset({TURNED, SAGA_BACK, *(f"PutCounter/{c}" for c in _ON_YOURS)})
-_PICKS = frozenset({"CopySpell", "SetRoomDoorLock", UNTAP}) | OF_A_KIND
+_PICKS = frozenset({"CopySpell", ABILITY_COPIED, "SetRoomDoorLock", UNTAP}) | OF_A_KIND
 _ON_THE_STACK = frozenset({"StackSpell", "StackAbility"})
 _ANY_KIND = frozenset({"Non:Land", "Another"})
 #: Between the subtypes one target may be of (:func:`_picks`).
@@ -1380,6 +1398,9 @@ def _unit_links(
                 side=side,
                 one_player=one_player,
                 count=count,
+                fewer=how_many == FIXED
+                and (count or 1) > 1
+                and effect_may_take_fewer(unit.node, node),
                 how_many=how_many,
                 waits=name == "CopySpell" and in_delayed_trigger(unit, node),
                 picked_from=_picked_from(node) if name == GRAVEYARD_CAST else "",

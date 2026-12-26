@@ -107,7 +107,7 @@ from mtg_utils._analysis.links import (
     turn_events,
 )
 from mtg_utils._analysis.links import quick_pass as qp
-from mtg_utils._analysis.links.body_presence import life_scale
+from mtg_utils._analysis.links.body_presence import SNEAK, life_scale
 from mtg_utils._analysis.links.boosts import (
     ATTACHED,
     COUNTER,
@@ -699,13 +699,12 @@ def _slowly(card: dict, link: BoostLink) -> float:
     a sorcery's but those sneaked in after blocks (CR 702.190a), at the counted share of
     casts at that cost (``data/cheaper_casts.json``)."""
     from mtg_utils._analysis.links.cost_changes import card_cost_links
-    from mtg_utils._analysis.links.cost_impact import cheaper_casts_input
-    from mtg_utils._analysis.links.token_body_impact import SNEAK
+    from mtg_utils._analysis.links.cost_impact import paid_share
 
     if not _is_slow(card, link):
         return 0.0
     if any(cost.verb == SNEAK for cost in card_cost_links(card)):
-        return 1 - cheaper_casts_input()["keyword"][SNEAK]["share"]
+        return 1 - paid_share(SNEAK, card)
     return 1.0
 
 

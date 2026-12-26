@@ -630,8 +630,22 @@ def _to(node: object) -> str:
     return to
 
 
+def _of_a_player(node: object) -> bool:
+    """Whether what an instruction moves is a targeted PLAYER's graveyard, never a card
+    of it ("Exile any number of target players' graveyards", Thraben Charm: phase's
+    ``ChangeZone`` out of the graveyard on a ``Player``): every card in it."""
+    return tag_of(getattr(node, "target", None)) == "Player"
+
+
+def _each_player_aimed(read: _Read, node: object) -> bool:
+    """Whether such an instruction may take ANY NUMBER of players: each opponent's."""
+    multi = effect_wrapper_field(read.root, node, "multi_target")
+    most = getattr(getattr(multi, "max", None), "value", None)
+    return _of_a_player(node) and multi is not None and not isinstance(most, int)
+
+
 def _reach(read: _Read, node: object) -> tuple[str, int | None]:
-    if tag_of(node) == "ChangeZoneAll":
+    if tag_of(node) == "ChangeZoneAll" or _of_a_player(node):
         return "all", None
     multi = effect_wrapper_field(read.root, node, "multi_target")
     if multi is not None:
@@ -683,7 +697,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> GraveyardLink | None:
         random=getattr(node, "random", None) is True,
         targeted=effect_targets(read.root, node, read.unit),
         then=tuple(tag_of(s.node) or "" for s in steps if s is not step),
-        per_player=per_player,
+        per_player=per_player or _each_player_aimed(read, node),
         their_own_cost=_their_own_cost(read, steps, at),
         may_refill_yours=to.startswith("library") and whose in _CAN_BE_YOURS,
         delivery="delayed" if step.delayed else read.way.delivery,

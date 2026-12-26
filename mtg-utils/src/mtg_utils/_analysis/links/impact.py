@@ -323,6 +323,14 @@ TIMED_NAMED: tuple[tuple[str, float], ...] = (
     ("NotColor", 1.0),
 )
 
+#: The bound each size kind of :data:`TIMED_NAMED` was measured on (the four cards of
+#: ``Power:GE`` and the one of ``Toughness:GE`` in ``narrow-kinds.txt``): another bound
+#: of the kind reads its own share (:meth:`Board._at_its_bound`).
+TIMED_NAMED_ON: dict[str, str] = {
+    "Power:GE": "Power:GE:4",
+    "Toughness:GE": "Toughness:GE:4",
+}
+
 #: Confounded, recorded and not read (Dan's ruling of 2026-11-30 on M7): the
 #: flyer-only kind's 0.334 rests on two cards that both have a use from the
 #: hand that is not a cast (Fowl Strike's reinforce, Thornado's cycling), so
@@ -2189,9 +2197,14 @@ class Board:
         are tokens (CR 111.4) or copies: there the board's own :attr:`token`
         share, CARRIED (an upper bound, :meth:`names_carried`; the owner's
         ruling of 2026-12-14). Still no reading (:meth:`reads` is False): the
-        whitelist and the timed sweep keep it out."""
+        whitelist and the timed sweep keep it out. One whose presence on a board is
+        measured (a land creature: Bumi Bash) at the share that finds one so often:
+        the curve ``1 - (1 - s)^k`` turned round, on either side's creatures."""
         if token == SAME_NAME_PREDICATE and self.singleton:
             return self.token
+        found = dict(self.presence).get(token)
+        if found is not None:
+            return 1 - (1 - found) ** (1 / self.timed_named_k)
         return self.other_narrowing
 
     def names_carried(self, narrowed: tuple[str, ...]) -> bool:
@@ -2249,7 +2262,8 @@ class Board:
             if token in _COMBAT_STATES or token.partition(":")[0] in _COMBAT_NARROWINGS:
                 return None, "combat"
             if measured is not None:
-                got, why = 1 - (1 - min(1.0, measured)) ** self.opponents, "figure"
+                measured = self._at_its_bound(token, min(1.0, measured))
+                got, why = 1 - (1 - measured) ** self.opponents, "figure"
             elif token in presence and _identity(token):
                 got, why = 1 - (1 - presence[token]) ** self.opponents, "presence"
             elif self.names_stated((token,)):
@@ -2266,6 +2280,17 @@ class Board:
             if found is None or got < found:
                 found, basis = got, why
         return found, basis
+
+    def _at_its_bound(self, token: str, measured: float) -> float:
+        """A size kind's ``measured`` figure at ``token``'s own bound, where it was
+        measured on another (:data:`TIMED_NAMED_ON`): the curve of a kind with a share
+        (``1 - (1 - s)^k``) through the measured bound, so "power 5 or greater"
+        (Selesnya Charm) finds its creature less often than "power 4 or greater"."""
+        on = TIMED_NAMED_ON.get(narrowing_kind(token), token)
+        share, base = self._names_one(token), self._names_one(on)
+        if on == token or not share or not base or max(share, base, measured) >= 1:
+            return measured
+        return 1 - (1 - measured) ** (math.log1p(-share) / math.log1p(-base))
 
     def names_stated(self, narrowed: tuple[str, ...]) -> bool:
         """Whether a narrowing's share rests on a stated default (the share
@@ -3232,6 +3257,11 @@ def with_x(card: dict, link: DeathLink, board: Board, turn: float) -> DeathLink:
 #: A removal of one creature whose size is a count no key reads: a kill of any size
 #: (the quick pass's row R3.2; rulings G634 D1 and G691).
 ANY_SIZE = "a counted size, read as a kill of any size"
+#: The word of a sweep's opposing half (:func:`sized_by_its_count`).
+WAITED_FOR = (
+    "LOW: a sweep as large as a count of yours, read as one of any size: its player"
+    " casts it once the count is large"
+)
 
 
 @functools.lru_cache(maxsize=16)
@@ -3259,7 +3289,23 @@ def size_unread(card: dict, link: DeathLink, board: Board) -> bool:
     return one_use(link.amount_at or ("", 1), link, card, board, 1) is None
 
 
-def with_count(card: dict, link: DeathLink, board: Board, turn: float) -> DeathLink:
+def sized_by_its_count(card: dict, link: DeathLink, board: Board) -> bool:
+    """Whether ``link`` is a sweep made once whose size is a count a file holds in the
+    average deck ("X damage to each creature, where X is the number of Gates you
+    control", Gates Ablaze). Its caster picks the moment (X is found as it resolves, CR
+    608.2h), so the count sizes YOUR loss, and the opponents' stays a sweep's of any
+    size (the ruling G802 (1); :data:`WAITED_FOR`)."""
+    from mtg_utils._analysis.links.how_many import held_by_a_file
+
+    counted = (link.counted_amount or link.any_size) and not link.counts
+    if not counted or link.reach != "all" or _repeats(link, board):
+        return False
+    return held_by_a_file((link.amount_at or ("", 1))[0], card)
+
+
+def with_count(
+    card: dict, link: DeathLink, board: Board, turn: float, side: Side
+) -> DeathLink:
     """``link`` with its counted amount read on ``board`` at your turn
     ``turn`` (``DeathLink.counts``, ``mana_impact.count_on``: your lands or
     Swamps, half your creatures for a tribe, the stated colours for domain and
@@ -3269,16 +3315,23 @@ def with_count(card: dict, link: DeathLink, board: Board, turn: float) -> DeathL
     than one Treasure would read as none); where no file answers at ONE, a floor, or at
     nothing for a count that can be none (:attr:`DeathLink.amount_least`, G795 (4)),
     which is no figure and no "no" (:attr:`Board.size_unread_at`): a kill of any size is
-    read of a kill made once (G691, G727)."""
+    read of a kill made once (G691, G727), but for what a sweep of a counted size
+    (:func:`sized_by_its_count`) takes on ``side`` yours."""
     if link.counts == "x-targets":
         return link
     if not link.counts:
-        if not (link.counted_amount or link.any_size) or not _repeats(link, board):
+        if not (link.counted_amount or link.any_size):
             return link
         from mtg_utils._analysis.links.how_many import makes_its_own, one_use
 
         own_turn, amount = max(1, round(turn)), link.amount_at or ("", 1)
         size = one_use(amount, link, card, board, own_turn)
+        if not _repeats(link, board):
+            # a kill of ONE waits for the size it needs
+            held = side == "yours" and sized_by_its_count(card, link, board)
+            if not held or size is None:
+                return link
+            return replace(link, count_size=max(size, 1e-9))
         if size is None:
             size = max(min(link.amount_least, 1), board.size_unread_at)
         elif makes_its_own(amount[0], card):
@@ -3354,16 +3407,13 @@ def _levelled(link: DeathLink, board: Board) -> bool:
     them), carried to every other timed delivery (ruling A: the card's own
     enters trigger, an ability counted once, an Aura on its host, a Saga
     chapter, a granted one-shot, a delayed, face-up or cast trigger), save a
-    fight or a bite by the card's own enters trigger, whose class failed
-    E31's held-out test and keeps its reading. A use that is not timed takes
-    none."""
+    fight by the card's own enters trigger, whose class failed E31's held-out
+    test and keeps its reading. A use that is not timed takes none."""
     if not timed(link, board):
         return False
     if link.reach == "all" or _edict(link) or _victim_picks_another(link):
         return False
-    return not (
-        link.delivery == "triggered:enters" and (link.bite or link.route == "fight")
-    )
+    return not (link.delivery == "triggered:enters" and link.route == "fight")
 
 
 def _sides(link: DeathLink, side: Side) -> tuple[str, ...]:
@@ -3589,9 +3639,13 @@ def per_use(
     # opponents
     own_share = 1.0
     if is_timed and fights:
-        if link.delivery == "spell":
-            # a bite of twice the power misses no creature for its size: a plain kill's
-            # (HIGH: the share holds the casts with no creature of yours too)
+        if link.delivery == "spell" or (
+            link.bite and link.delivery == "triggered:enters"
+        ):
+            # a bite as the card enters is the bite spell's (Hunter's Talent, cast when
+            # a creature of yours can take one: CARRIED). A bite of twice the power
+            # misses no creature for its size: a plain kill's (HIGH: the share holds
+            # the casts with no creature of yours too)
             own_share = 1.0 if link.over_power else board.spell_fight_share
         else:
             own_share = board.timed_fight if link.route == "fight" else board.timed_bite
@@ -3803,7 +3857,12 @@ def per_use(
         # side the player who picks is you, a free choice the number reads
         # at its best for what it counts, a creature (``GLOSSARY.md``, "Free
         # choice"; the table step's B1-3, item 4)
-        count *= board.victim_creature
+        from mtg_utils._analysis.links.noncreature_impact import held_beside
+
+        # "a creature or Vehicle": a creature where they have no Vehicle (STATED: one
+        # who has the other kind gives that)
+        other = held_beside(link, turn)
+        count *= board.victim_creature if other is None else 1 - other
     return count * level * _chance(link, board)
 
 
@@ -6681,7 +6740,7 @@ def card_per_use(card: dict, link: DeathLink, board: Board, side: Side) -> float
     stays = spell_class(link, board, stays)
     made = bodies(card, board) if link.watched_made else None
     out = []
-    for read, at, turn in _readings(card, of_creatures(link), board, value):
+    for read, at, turn in _readings(card, of_creatures(link), board, value, side):
         _count, by_turn = uses_by_turn(
             read, at, board, side, stays, made, cast_turn=turn
         )
@@ -6706,7 +6765,7 @@ def of_creatures(link: DeathLink) -> DeathLink:
 
 
 def _readings(
-    card: dict, link: DeathLink, board: Board, value: float
+    card: dict, link: DeathLink, board: Board, value: float, side: Side
 ) -> list[tuple[DeathLink, float, float | None]]:
     """How a link of ``card`` is read: ``(link, mana value, cast turn)``, its
     counts and an X paid in mana read at that turn (:func:`with_count`,
@@ -6730,7 +6789,7 @@ def _readings(
             if turn
             else board.arrival.read_turn(at)
         )
-        lk = _waits_for_its_size(card, with_count(card, lk, board, when), board)
+        lk = _waits_for_its_size(card, with_count(card, lk, board, when, side), board)
         return (with_x(card, lk, board, when), at, turn)
 
     if not _timed_sweep(link, board):
@@ -7223,7 +7282,7 @@ def _card_link_impact(
             itself=_its_own_victim(card, read, side),
             leaves_once=leaves_once,
         )
-        for read, at, turn in _readings(card, link, board, value)
+        for read, at, turn in _readings(card, link, board, value, side)
     )
 
 
@@ -7316,6 +7375,26 @@ def _away_until_it_leaves(card: dict, board: Board) -> Sequence[float] | None:
         min(1.0, share * here / counted)
         for share, here, counted in zip(away, stay(board), stay(LIMITED), strict=False)
     ]
+
+
+def withheld(card: dict, board: Board) -> float:
+    """The share of the rounds left in a game that a card exiled from a HAND until
+    ``card`` leaves stays out of it (Deep-Cavern Bat; back in the hand then, CR 610.3):
+    the counted share of the creatures exiled so (:func:`exile_until_input`), less the
+    tokens among them, which never come back, over the rounds the game still runs; 1 for
+    a kind of permanent the file does not count."""
+    away = _away_until_it_leaves(card, board)
+    if away is None:
+        return 1.0
+    tokens = exile_until_input()["meta"]["tokens"][_exiler(card)[0]]
+    there = [max(0.0, share - tokens) / (1 - tokens) for share in away]
+    held = cast = 0.0
+    for turn, share in cast_turns(printed_value(card), board, stays_as(card)):
+        runs = board.reaches[turn:][: len(there)]
+        if share and runs:
+            held += share * sum(a * b for a, b in zip(there, runs, strict=False))
+            cast += share * sum(runs)
+    return held / cast if cast else 1.0
 
 
 def _away_until_cast_again(link: DeathLink, turn: int) -> Sequence[float] | None:

@@ -176,16 +176,18 @@ def test_a_reflexive_bite_reads_its_condition(board):
     """Itzquinth, Firstborn of Gishath ({R}{G}): "When Itzquinth enters, you
     may pay {2}. When you do, target Dinosaur you control deals damage equal
     to its power to another target creature." phase chains the damage after
-    the reflexive's target, so the "when you do" reaches it: a bite by its
-    enters trigger, 1.0 a cast, times how often the {2} is there beside its own cost:
-    the share of its arrivals on a turn with four mana (a turn whose mean mana lies
-    between two amounts counts the part of the way), .58 on limited: 0.8713 x .58 =
-    0.505 (0.70, the one condition value, before slice p3-effects: 0.6099)."""
+    the reflexive's target, so the "when you do" reaches it, times how often the {2}
+    is there beside its own cost: the share of its arrivals on a turn with four mana (a
+    turn whose mean mana lies between two amounts counts the part of the way), .58 on
+    limited: 0.8784 x .58 = 0.509 (0.70, the one condition value, before slice
+    p3-effects: 0.6099). The Dinosaur that deals the damage is chosen, so its power is
+    not Itzquinth's own 2: a bite spell's share, .96 x .915 of the uses (the log: .936
+    kills on a cast with four mana spent, .002 with two)."""
     both = sum(
         share * min(1.0, max(0.0, board.on_turn(board.your_mana, round(turn)) - 3))
         for turn, share in cast_turns(2, board, "creature")
     )
-    hand = board.timed_bite * both
+    hand = board.kill_level * board.spell_fight_share * both
     got = _theirs(test_card("Itzquinth, Firstborn of Gishath"), board)
     assert got == pytest.approx(hand, rel=WITHIN)
 

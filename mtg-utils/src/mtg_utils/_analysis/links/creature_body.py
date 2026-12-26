@@ -66,6 +66,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     OwnEvasion,
     OwnHandicap,
     blocks_only_fliers,
+    blocks_only_one_kind,
     condition_reads,
     earthbend_effects,
     entering_puts,
@@ -465,7 +466,8 @@ def body_of(card: dict, tree: ConceptTree | None) -> CreatureBody:
     body = replace(
         body,
         counters=counters,
-        cant_block=_blocks_never(tree),
+        # one that blocks Spirits alone blocks next to nothing (LOW by those blocks)
+        cant_block=_blocks_never(tree) or bool(blocks_only_one_kind(tree)),
         cant_block_when=any(h.conditional for h in _held_back(tree)),
         goes_home=bool(home),
         read_units=(

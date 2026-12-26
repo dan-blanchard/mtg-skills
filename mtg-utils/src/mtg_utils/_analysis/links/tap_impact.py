@@ -656,12 +656,13 @@ def _worst(statuses: Iterable[str]) -> str:
     return MEASURED if got else ""
 
 
-def _row_chance(link: TapLink, links: Sequence[TapLink], board: Board) -> float:
-    """The chance of the die's row a kept-down tap stands in, where another row of the
-    same die taps and keeps nothing down (the sum weighs only rows with a figure)."""
+def row_chance(link: TapLink, links: Sequence[TapLink], board: Board) -> float:
+    """The chance of the die's row a tap stands in, where another row of the same die
+    is among ``links``: the rows are shares of one roll, never each in full (Scion of
+    Stygia)."""
     chance = 1.0
     for arm in link.branch:
-        rows = [b for k in links if not k.kept_by for b in k.branch]
+        rows = [b for k in links for b in k.branch]
         if any(b.group == arm.group and b.arm != arm.arm for b in rows):
             chance *= arm_chance(arm, value=board.conditional)
     return chance
@@ -698,7 +699,9 @@ def permanents_tapped(card: dict, board: Board) -> Tapped:
         sized = [(value, link) for value, link in scored if value]
         if part == "kept":
             # a row of a die that keeps nothing down is a row still: its chance here
-            sized = [(v * _row_chance(k, links, board), k) for v, k in sized]
+            # (the sum weighs the rows with a figure)
+            bare = [link for link in links if not link.kept_by]
+            sized = [(v * row_chance(k, bare, board), k) for v, k in sized]
         apart = own_counts.counted_apart(card, sized, board)
         both = outcomes_weighed(apart, board, frozenset(), _second_there, card)
         totals[part] = sum_by_ability(both, event_rate=board.event_rate)

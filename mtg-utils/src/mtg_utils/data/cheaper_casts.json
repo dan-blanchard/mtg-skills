@@ -16,7 +16,8 @@
    "detonation.py": "40d5b29d9ebac4c209c38ddff01f3a30253804335546e49a3095ec95c2364cb3",
    "detonation.json": "691a33f20f8793287f3182f0702a6287c5c833b0a47e52d854b5556567705d74"
   },
-  "asked": "a cut that asks for something GIVEN UP this turn, by the condition's key (links/holds.py): own turns; a Clue cracked for {2} beside the cast (CR 111.10f) shows as a saving of the cut less 2; counted twice, apart: a blind judge's .38 of 27,893 own-turn casts (honest-sample/s3), and detonation.py"
+  "asked": "a cut that asks for something GIVEN UP this turn, by the condition's key (links/holds.py): own turns; a Clue cracked for {2} beside the cast (CR 111.10f) shows as a saving of the cut less 2; counted twice, apart: a blind judge's .38 of 27,893 own-turn casts (honest-sample/s3), and detonation.py",
+  "by_card": "of the row's cards the share of their own casts, by name (impact/judged-top-does/write_sneaked_by_card.py, casts.json 863b06d20114c760d1733c432e5a496290c7f37ccda9ef2d912d1b3bd827ac1a); beside a cost above the printed one a tenth or less of the class are turns that spent as much on something else"
  },
  "keyword": {
   "Plot": {
@@ -85,7 +86,32 @@
     "Splinter's Technique (TMT)",
     "Splinter, Hamato Yoshi (TMT)",
     "The Last Ronin's Technique (TMT)"
-   ]
+   ],
+   "by_card": {
+    "Donatello's Technique": 0.418311,
+    "Donatello, Gadget Master": 0.613042,
+    "Elektra, Daughter of the Hand": 0.258051,
+    "Foot Ninjas": 0.656472,
+    "Jennika's Technique": 0.164767,
+    "Karai, Future of the Foot": 0.516535,
+    "Kitsune's Technique": 0.746032,
+    "Leonardo's Technique": 0.252955,
+    "Leonardo, Big Brother": 0.442803,
+    "Leonardo, Cutting Edge": 0.462201,
+    "Leonardo, Leader in Blue": 0.161416,
+    "Michelangelo's Technique": 0.277108,
+    "New Generation's Technique": 0.278107,
+    "Oroku Saki, Shredder Rising": 0.613032,
+    "Raphael's Technique": 0.546875,
+    "Raphael, the Nightwatcher": 0.428397,
+    "Shark Shredder, Killer Clone": 0.489179,
+    "Shredder's Technique": 0.22483,
+    "Shredder, Unrelenting": 0.599282,
+    "Splinter's Technique": 0.459732,
+    "Splinter, Hamato Yoshi": 0.22623,
+    "The Last Ronin's Technique": 0.518052,
+    "Turncoat Kunoichi": 0.421384
+   }
   },
   "Madness": {
    "share": 0.409711,

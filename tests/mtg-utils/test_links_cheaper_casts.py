@@ -16,8 +16,9 @@ from mtg_utils._analysis.links.impact import BRAWL, LIMITED, cast_again
 BOARDS = {"limited": LIMITED, "brawl": BRAWL}
 #: sha256 of data/cheaper_casts.json, written by
 #: ``impact/cheaper-casts/planner/cheaper_inputs.py`` from its counts, its block
-#: ``asked`` by ``impact/mend-reads-2/write_asked.py``.
-SHARES_SHA256 = "2fef41fe2c9ff57e1e72256d9568a8324c8d35d5c65e2fe4dfb10b13d395b59a"
+#: ``asked`` by ``impact/mend-reads-2/write_asked.py``, ``by_card`` by
+#: ``impact/judged-top-does/write_sneaked_by_card.py``.
+SHARES_SHA256 = "35acd14547836ec85a9cb606347f064e7accb2897994fb94409e9c1a400030ae"
 
 
 def _own_link(name: str) -> cost_changes.CostLink:

@@ -115,6 +115,12 @@
    "side": "benefit",
    "measure": "events"
   },
+  "CopySpell/ability": {
+   "name": "copies an ability",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
   "CastCopyOfCard": {
    "name": "casts a copy of a card",
    "group": "extra",
@@ -1214,6 +1220,7 @@
   "GenericEffect/AddKeyword/graveyard": "graveyard-cast",
   "CopyTokenOf/noncreature": "copies-noncreature",
   "CopySpell": "CopySpell",
+  "CopySpell/ability": "CopySpell/ability",
   "CastCopyOfCard": "CastCopyOfCard",
   "MoveCounters": "MoveCounters",
   "MultiplyCounter": "MultiplyCounter",

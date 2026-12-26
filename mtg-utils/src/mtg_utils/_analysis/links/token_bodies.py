@@ -99,6 +99,8 @@ class TokenBodyLink(bl.BodyLink):
     one_of_a_name: str = ""
     #: The boosts of the token's own abilities.
     boosts: tuple[BoostLink, ...] = ()
+    #: An ability of the token's own makes a creature token (Reef Worm's Fish).
+    makes_more: bool = False
     #: The same ability puts counters on it (``BoostLink.on_made``), which the boost
     #: number reads: a 0/0 lives by them (CR 704.5f).
     countered: bool = False
@@ -120,8 +122,9 @@ class TokenBodyLink(bl.BodyLink):
     #: tokens_only``, delayed: mobilize, "Sacrifice it at the beginning of the next end
     #: step"), however often the ability is used.
     one_turn: bool = False
-    #: It enters tapped and not attacking: no block on the opponent's next turn (CR
-    #: 509.1a), as a card that enters tapped (row B5.2).
+    #: It enters tapped: no block on the opponent's next turn (CR 509.1a), as a card
+    #: that enters tapped (row B5.2). Not said of one that attacks as it enters on some
+    #: casts alone (:attr:`sneaked`) or for its one turn.
     tapped: bool = False
     #: What must be there to copy: a token of yours the card does not make itself
     #: (:data:`A_TOKEN`) or makes (:data:`OWN_TOKEN`), a card in your graveyard
@@ -134,6 +137,8 @@ class TokenBodyLink(bl.BodyLink):
     #: The spell makes it attacking if its SNEAK cost was paid (CR 702.190a, 508.4):
     #: the blockers are declared by then, so it deals its damage unblocked.
     sneaked: bool = False
+    #: It enters attacking, before blocks (CR 508.4), and stays after that turn.
+    attacking: bool = False
     #: Read by another count of the card's as one of its tokens (``token_counts.
     #: own_tokens``): its own number then leaves the card's own tokens out (G756).
     followed: bool = False
@@ -507,6 +512,7 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
         unit = f"{tree.name}|{index}"
         boosts: tuple[BoostLink, ...] = ()
         for_good: tuple[str, ...] = ()
+        makes_more = False
         if tag_of(node) == _COPY:
             source, body = _copied_body(card, tree, tree.units[index], node)
         else:
@@ -514,6 +520,7 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
             face = token_face(tree, node, for_good)
             source, body = PRINTED, body_of({}, face)
             boosts = boost_links(face)
+            makes_more = bool(bl.links_of(face, _token_nodes))
         key, times, laid = "", 1, False
         by_count = unit in counted
         if (
@@ -533,6 +540,9 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
         if _is_the_card(tree.units[index]):
             words = tuple(w for w in made.unpriced if w != "a condition")
             made = replace(made, conditional=False, gated=False, unpriced=words)  # noqa: PLW2901
+        gone = ability_key(tree, index, tree.units[index]) in cleaned
+        sneaked = _sneaked(tree.units[index], node)
+        at_once = getattr(node, "enters_attacking", False) is True
         out.append(
             TokenBodyLink(
                 **{f.name: getattr(made, f.name) for f in fields(bl.BodyLink)},
@@ -545,6 +555,7 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
                 if "Legendary" in list_field(node, "supertypes")
                 else "",
                 boosts=boosts,
+                makes_more=makes_more,
                 countered=unit in grown or (by_count and not laid),
                 sized_by=key,
                 size_times=times,
@@ -555,10 +566,11 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
                 needs=_needs(tree, tree.units[index], node)
                 if tag_of(node) == _COPY
                 else "",
-                one_turn=ability_key(tree, index, tree.units[index]) in cleaned,
+                one_turn=gone,
                 tapped=getattr(node, "tapped", False) is True
-                and getattr(node, "enters_attacking", False) is not True,
-                sneaked=_sneaked(tree.units[index], node),
+                and not (at_once and (sneaked or gone)),
+                sneaked=sneaked,
+                attacking=at_once and not (sneaked or gone),
             )
         )
     return tuple(out)

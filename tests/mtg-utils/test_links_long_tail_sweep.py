@@ -77,8 +77,9 @@ def test_an_enchantment_that_turns_into_an_equipment_boosts_on_its_back():
         ("Lyev Skyknight", "Detain", 0.6, 1.0),
         # its Adventure's spell on the counted casts of such spells (.59 x .95)
         ("Bonecrusher Giant", "AddRestriction/prevent", 0.5, 0.65),
-        # his own hits (.61) and a tenth of the others' (deathtouch): .68
-        ("Fynn, the Fangbearer", "GivePlayerCounter", 0.63, 0.72),
+        # his own hits (.61) and a tenth of the others' (deathtouch), two counters
+        # each: 2 x .68
+        ("Fynn, the Fangbearer", "GivePlayerCounter", 1.26, 1.44),
         ("Thermo-Alchemist", "Untap", 0.6, 1.0),
         # past the two its own energy pays (p2-effects-2)
         ("Electrozoa", "SetTapState/Tap", 0.55, 0.69),

@@ -396,9 +396,7 @@ _BESIDE_ITS_ATTACK = f"{holds.ITS_ATTACK}attack_power"
 
 def _attackers_of(power: int, turn: int) -> int:
     """How many attackers bring ``power``, each at that turn's mean attacker."""
-    each = turn_events.per_turn("attack_power", turn) / (
-        turn_events.per_turn("attackers", turn) or 1
-    )
+    each = turn_events.attacker_power(turn)
     return math.ceil(power / each) if each and power > 0 else 0
 
 

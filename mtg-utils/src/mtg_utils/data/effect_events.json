@@ -40,6 +40,7 @@
     "ChangeTargets": "a spell's target changed (CR 115.7)",
     "ControlNextTurn": "a player's next turn controlled (CR 724.1)",
     "CopySpell": "a spell copied (CR 707.10)",
+    "CopySpell/ability": "an activated or triggered ability copied (CR 707.10)",
     "CreateBoon": "a boon (digital)",
     "CreateEmblem": "an emblem (CR 114.1)",
     "Double": "a doubling",
@@ -104,7 +105,6 @@
   "resolution": {
     "BlightEffect": "its count is the counters put: one event a resolution (G322.7)",
     "EmpowerJace": "its count is the loyalty counters put: one event a resolution (G322.7)",
-    "GivePlayerCounter": "its count is the counters given: one event a resolution (G322.7)",
     "MoveCounters": "its count is the counters moved: one event a resolution (G322.7)"
   },
   "unsized": {

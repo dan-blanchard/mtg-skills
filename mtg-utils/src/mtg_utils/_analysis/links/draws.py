@@ -101,6 +101,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_wrapper_field,
     escaped_by_a_paid_cost,
     exclusive_arms,
+    exiles_until_host_leaves,
     filter_controller,
     filter_controller_side,
     filter_core_types,
@@ -1065,6 +1066,10 @@ class DrawLink:
     #: ("For as long as that card remains exiled, its owner may play it": a
     #: ``GrantCastingPermission`` to the ``ObjectOwner``): taxed, not lost.
     owner_plays: bool = False
+    #: For a ``discard`` link that exiles a card from a hand: the exile lasts until this
+    #: card leaves the battlefield (CR 610.3; ``reads.exiles_until_host_leaves``: both
+    #: wordings, Deep-Cavern Bat and Tidehollow Sculler), and the card is back then.
+    until_leaves: bool = False
     #: For a ``discard`` link that exiles a card of your own hand: the exile is all its
     #: ability does, what it is for being another ability of the card (CR 607.2a:
     #: Chrome Mox's mana).
@@ -2853,6 +2858,8 @@ def _discard_links(read: _Read, hands: _Hands) -> Iterator[tuple[int, DrawLink]]
                 instead=given_as_offered(read.root, node),
                 declinable=effect_owner_optional(read.root, node),
                 owner_plays=tag == "ChangeZone" and _owner_may_play_after(steps, at),
+                until_leaves=tag == "ChangeZone"
+                and exiles_until_host_leaves(read.tree, read.unit, node),
                 **facts,
             ),
         )

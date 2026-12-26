@@ -136,6 +136,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_targets_optional,
     effect_trigger_def,
     effect_wrapper_field,
+    every_one_chosen,
     exiles_until_host_leaves,
     exiles_what_it_hits_instead,
     filter_admits,
@@ -153,6 +154,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     given_as_offered,
     has_fixed_count,
     has_structural_legend_rule_off,
+    in_combat_with_the_source,
     is_made_tokens_end,
     is_self_enters_trigger,
     is_self_leaves_trigger,
@@ -2653,8 +2655,10 @@ def _link(
     ):
         # a mass verb over the targets chosen before it ("Choose any target,
         # then choose another target for each time this spell was kicked.
-        # Comet Storm deals X damage to each of them"): the targets, no sweep
-        reach = "one"
+        # Comet Storm deals X damage to each of them"): the targets, no sweep, but
+        # where any number of them may be chosen and each is paid for
+        paid_each = unit is not None and every_one_chosen(unit, node) is not None
+        reach = "all" if paid_each else "one"
     attached = ATTACHED_OBJECT_PREDICATES & set(filter_predicates(target))
     on_host = (
         tag_of(target) == "AttachedTo"
@@ -2734,7 +2738,7 @@ def _link(
     )
     if per_opponent and whose == "either":
         whose = "theirs"  # each target "that player controls", an opponent
-    if whose == "either" and _fights_the_card(target):
+    if whose == "either" and in_combat_with_the_source(target):
         # the creatures in combat with the card ("all creatures blocked by
         # this creature" — Wall of Nets) are another player's (CR 509.1a: the
         # defending player's creatures block the creatures attacking them)
@@ -3373,15 +3377,6 @@ def sacrificer_unread(card: dict, link: DeathLink) -> bool:
             for c in unit.effects
         )
     return False
-
-
-def _fights_the_card(target: object) -> bool:
-    """Whether a filter names only creatures in combat with the card itself
-    (phase's ``CombatRelation`` on ``subject: Source``)."""
-    return any(
-        tag_of(prop) == "CombatRelation" and getattr(prop, "subject", None) == "Source"
-        for prop in list_field(target, "properties")
-    )
 
 
 def _your_creatures_by_what_they_did(
@@ -5636,6 +5631,12 @@ def _retype_link(
         for kind in list_field(mod, "core_types")
     }
     named = tuple(tree.card_enchant_core_types or ())
+    # "Enchanted permanent ..." under an enchant ability phase leaves untyped
+    # ("nonland permanent", Minimus Containment): the static's own word for its host,
+    # and no land, which the line nobody read may leave out
+    untyped = tree.card_enchant_filter is None
+    if untyped:
+        named = filter_core_types(affected)
     others = tuple(kind for kind in named if kind not in {"Creature", *made})
     return _death_link(
         tree,
@@ -5647,6 +5648,7 @@ def _retype_link(
         repeatable=False,
         verb="SetCardTypes",
         types=("Permanent",) if "Permanent" in others else ("Creature", *others),
+        narrowed=("Non:Land",) if untyped and "Permanent" in others else (),
         to="",
         creature=True,
         targeted=True,
@@ -6643,7 +6645,7 @@ def _only_its_combatants(unit: AbilityUnit) -> bool:
     targets = [getattr(c.node, "target", None) for c in unit.effects]
     return (
         bool(targets)
-        and all(_fights_the_card(t) for t in targets if tag_of(t) == "Typed")
+        and all(in_combat_with_the_source(t) for t in targets if tag_of(t) == "Typed")
         and all(tag_of(t) in ("Typed", "ExiledBySource") for t in targets)
     )
 

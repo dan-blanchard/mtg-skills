@@ -123,7 +123,8 @@ def test_a_die_less_the_hand_is_no_reading():
 # CR 400.3: a card goes to its owner's hand
 def test_a_card_taken_and_returned_is_never_yours(name):
     assert _gained(name) == 0
-    assert _lost(name).theirs > 0.6
+    # .73 a copy as it comes x the .56 of the rounds left that it stays away
+    assert 0.36 < _lost(name).theirs < 0.46
 
 
 def test_a_count_that_is_held_is_read_and_one_that_is_not_is_a_power():

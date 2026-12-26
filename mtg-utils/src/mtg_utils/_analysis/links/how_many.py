@@ -766,6 +766,20 @@ def makes_its_own(key: str, card: dict) -> bool:
 
 
 _TOKEN = "Token"
+#: A count of your permanents of one subtype, and of the cards in your graveyard.
+_OF_A_SUBTYPE = f"{having.YOURS}Subtype:"
+_BURIED = f"{having.GRAVEYARD}{having.YOURS}"
+
+
+def held_by_a_file(key: str, card: dict) -> bool:
+    """Whether ``key`` names what a file counts in the average deck and the card's own
+    text makes none of: your permanents of one subtype (a Gate, ``kinds_of_land.json``)
+    or the cards in your graveyard; never a stated ONE."""
+    from mtg_utils._analysis.links.token_counts import makes_token
+
+    if key.startswith(_OF_A_SUBTYPE):
+        return not makes_token(card, key.removeprefix(_OF_A_SUBTYPE))
+    return key.startswith(_BURIED)
 
 
 def _a_count_of_permanents(key: str) -> bool:

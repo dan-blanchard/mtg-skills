@@ -143,6 +143,8 @@ FROM_HAND = "INFO: the cards put from your hand, their own negative figure, neve
 MATERIALS = "the materials a craft exiles are not charged (reads high)"
 #: The counters it arrives with, read in its size, and the turns stun counters hold it.
 ITS_COUNTERS = "the counters it arrives with are in its size"
+#: So of a Role put on it as it arrives (``EnterLink.role``: Not Dead After All).
+ITS_ROLE = "the Role it arrives with is in its size"
 HELD_DOWN = "tapped until its stun counters are gone: those turns read nothing"
 _SIZED = {"P1P1": 1, "M1M1": -1}
 #: What one +1/+1 counter adds, (power, toughness).
@@ -651,6 +653,7 @@ def link_arrived(
     marks += [AFTER_ITS_CARD] if link.fights_after else []
     face = counted_face(link, card, board)
     row = qp.row(face.row if face else _ROWS[kind])
+    marks += [ITS_ROLE] if link.role else []
     if link.counters:
         # a -1/-1 counter is read on the card's own body alone
         read = _all_read(link) and (kind in _ITSELF or arrives_with(link)[0] > 0)

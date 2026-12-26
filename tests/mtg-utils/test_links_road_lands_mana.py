@@ -62,7 +62,6 @@ def test_a_bigger_price_is_paid_less_often():
     assert 0 < hall < cottage  # {5}{U} for a 7/7, {2}{B}{G} for a 4/4
 
 
-# invariant: the figure the base's code reads, by hand from the curve
 def test_the_token_a_lands_attack_makes_stays():
     """Den of the Bugbear's 3/2 brings a 1/1 that stays; Hive of the Eye Tyrant's 3/3,
     at the same price, brings none."""
@@ -71,9 +70,9 @@ def test_the_token_a_lands_attack_makes_stays():
     assert (mine.brings, other.brings) == (2, 0)
     assert "Token" in mine.body_effects
     assert mb.link_value(den, mine, LIMITED) > mb.link_value(hive, other, LIMITED) > 0
-    # by hand: half a round x .95 x the casts' turns x (a card 3/2's rent, the 5-point
-    # line, and a TOKEN 1/1's stock, the token's step on it): 1.056, not 1.40 as a card's
-    assert 1.05 < mb.link_value(den, mine, LIMITED) < 1.062
+    # by hand: half a round x .95 x the casts' turns x a card 3/2's rent, .528, and the
+    # .64 Goblins a use leaves (counted) x a TOKEN 1/1's stock on the same turns, .715
+    assert 1.23 < mb.link_value(den, mine, LIMITED) < 1.27
 
 
 def test_a_land_found_tapped_costs_less_where_its_use_untaps_it():

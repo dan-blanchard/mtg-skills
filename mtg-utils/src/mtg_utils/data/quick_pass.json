@@ -1306,6 +1306,23 @@
    "mark": "quick pass B5.2: it enters tapped: half its first turn's rent taken off"
   },
   {
+   "id": "B5.6",
+   "word": "body_presence.SNEAKED",
+   "family": "presence",
+   "formula": "cast at its sneak cost: its power with its own statics', unblocked, less the counted power of the attacker given back, x the counted share of its casts; its first block lost",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the card's own counted share (data/cheaper_casts.json, `by_card`; the kind's where it has none), its printed power and its own statics', the attacker given back (data/sneak_and_off_turn.json) and row B5.2's half round"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a permanent spell whose sneak cost was paid enters tapped and attacking (CR 702.190b), unblocked (CR 508.4d), where the unblocked attacker returned for it (CR 702.190a) would have hit: its printed power is counted over the sneak casts of one set (1.38), for its player picks a small one. In one opponent's life points, as a haste creature's arrival attack is; tapped, it misses the opponent's next turn (CR 509.1a)",
+   "decision": "74, 75",
+   "example": "Foot Ninjas",
+   "mark": "quick pass B5.6: sneaked in at the counted share of its casts: its first block lost"
+  },
+  {
    "id": "B9.1",
    "word": "save_impact.TRIGGERED",
    "family": "protection",
@@ -3270,7 +3287,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "a land whose own ability makes it a creature until end of turn (CR 613.1d, 613.4b; Restless Cottage, Den of the Bugbear): each use the shared machinery expects brings half of that turn's rent of a creature of its band, as row BC.2, from a turn that has the ability's mana and the land's own (it taps as it attacks: CR 508.1f), and both are its negative figure; a token its attack makes stands from that turn, on the same half. HIGH: a turn's mana is often wanted for a spell, and a land that dies fighting is not charged. LOW: a sorcery does not answer it, a ward or hexproof it has while it fights is not read, nor lifelink, deathtouch, first and double strike, trample, \"can't be blocked\" or infect it has while it fights, and the counters that stay on it; one with vigilance keeps its own mana (charged here all the same). HIGH: an activation condition is read at the one condition value (Cavernous Maw's three Caves: as much as a 4/4 without one); a 1/1 flier reads the average small flier's rent",
+   "why": "a land whose own ability makes it a creature until end of turn (CR 613.1d, 613.4b; Restless Cottage, Den of the Bugbear): each use the shared machinery expects brings half of that turn's rent of a creature of its band, as row BC.2, from a turn that has the ability's mana and the land's own (it taps as it attacks: CR 508.1f), and both are its negative figure; a token its attack makes stands from that turn, at the counted tokens a use leaves (.64: turn_events.woken_attack). HIGH: a turn's mana is often wanted for a spell, and a land that dies fighting is not charged. LOW: a sorcery does not answer it, a ward or hexproof it has while it fights is not read, nor lifelink, deathtouch, first and double strike, trample, \"can't be blocked\" or infect it has while it fights, and the counters that stay on it; one with vigilance keeps its own mana (charged here all the same). HIGH: an activation condition is read at the one condition value (Cavernous Maw's three Caves: as much as a 4/4 without one); a 1/1 flier reads the average small flier's rent",
    "decision": "decisions 14, 24, 74, 75, 79 and 88",
    "example": "Restless Cottage",
    "mark": "quick pass R6.3: a land its own ability makes a creature reads half a round of its rent a use, its own mana asked beside"
@@ -6274,17 +6291,33 @@
    "id": "TK.6",
    "word": "token_body_impact.SNEAKED",
    "family": "token body",
-   "formula": "the tokens' printed power, unblocked, x the counted share of casts at the sneak cost; their first block lost",
+   "formula": "the tokens' printed power, unblocked, less the counted power of the attacker given back, x the counted share of the card's casts at its sneak cost; their first block lost",
    "lift": null,
    "factor": {
     "value": 1,
-    "what": "none: the counted share of sneaked casts (data/cheaper_casts.json), the tokens' printed power and row B5.2's half round"
+    "what": "none: the card's own counted share of sneaked casts (data/cheaper_casts.json), the tokens' printed power, the attacker given back (data/sneak_and_off_turn.json) and row B5.2's half round"
    },
    "status": "quick pass",
-   "direction": "high",
-   "why": "\"If this spell's sneak cost was paid, they enter tapped and attacking\": a sneak cost is paid in the declare blockers step (CR 702.190a), so the tokens are attacking and unblocked (CR 508.4, 508.4d) and deal their power to the player that turn, on .47 of the casts of the nineteen sneak cards counted; tapped, they miss the opponent's next turn (CR 509.1a). In one opponent's life points, as a haste creature's arrival attack is. HIGH: the unblocked attacker returned to pay deals no damage, and nobody counted what it would have dealt",
+   "direction": "either",
+   "why": "\"If this spell's sneak cost was paid, they enter tapped and attacking\": a sneak cost is paid in the declare blockers step (CR 702.190a), so the tokens are attacking and unblocked (CR 508.4, 508.4d) and deal their power to the player that turn, on the card's own counted share of its casts; the unblocked attacker returned to pay deals none: its printed power is counted (1.38). Tapped, the tokens miss the opponent's next turn (CR 509.1a). In one opponent's life points, as a haste creature's arrival attack is",
    "decision": "74, 75",
    "example": "The Last Ronin's Technique"
+  },
+  {
+   "id": "TK.7",
+   "word": "token_body_impact.ATTACKING",
+   "family": "token body",
+   "formula": "the tokens' printed power x the share of attackers of their size not blocked as they arrive; their first block lost",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted blocks of a creature that attacks as it comes (data/haste_arrival.json, the row of its size), the tokens' printed power and row B5.2's half round"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "\"create a tapped and attacking 1/1\": put in as attackers are declared, before blocks (CR 508.4), so a blocker may still be declared for it (CR 509.1a); tapped, it misses the opponent's next turn. In one opponent's life points, as a haste creature's arrival attack is. A token gone as that turn ends has that attack for its one round: its body's figure holds it",
+   "decision": "74, 75",
+   "example": "Pugnacious Pugilist"
   },
   {
    "id": "B3.7",

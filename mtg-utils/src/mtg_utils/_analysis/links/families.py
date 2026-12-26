@@ -1338,9 +1338,9 @@ def _leave_read(
             counted=lambda link, _got: fi.fighter_lost(card, link, board).value,
         )[0]
     waits = any(im.waits_for_a_partner(link, "theirs") for link in own)
-    or_spell = any(
-        link.or_spell for link in im.counted_links(card, share=im.side_share("theirs"))
-    )
+    theirs = im.counted_links(card, share=im.side_share("theirs"))
+    or_spell = any(link.or_spell for link in theirs)
+    waited = any(im.sized_by_its_count(card, link, board) for link in theirs)
     return (
         # the removal number records no status (the backlog): never the worst
         # input the count of noncreature removals notes on the same family's rows;
@@ -1358,6 +1358,7 @@ def _leave_read(
             (
                 *((PARTNER_WAIT,) if waits else ()),
                 *((OR_A_SPELL,) if or_spell else ()),
+                *((im.WAITED_FOR,) if waited else ()),
             ),
         ),
         *(
@@ -1713,6 +1714,27 @@ def _arrivals_read(
     )
 
 
+#: The word of a boost on the very creature a removal of the card takes, anyone's.
+ON_WHAT_IT_TAKES = f"{AIMED_AT_YOUR_OWN}: on the creature its own removal takes"
+
+
+def _on_what_it_takes(card: dict) -> bool:
+    """Whether a boost of ``card`` that may be anyone's goes to the creature its own
+    removal takes (``acts_on``: Parting Gust's counter on the card it brings back); a
+    -2/-2 is that removal itself."""
+    taken = {
+        (link.ability, link.acts_on)
+        for link in deaths.card_leave_links(card, "you")
+        if link.whose == "either" and link.acts_on
+    }
+    return any(
+        link.side == "either"
+        and (link.ability, link.acts_on) in taken
+        and all(n is not None and n > 0 for n in (link.power, link.toughness))
+        for link in bo.card_boost_links(card)
+    )
+
+
 def _boost_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
@@ -1753,6 +1775,7 @@ def _boost_read(
     words = tuple(
         dict.fromkeys(
             [
+                *((ON_WHAT_IT_TAKES,) if _on_what_it_takes(card) else ()),
                 *(w for w in got.words if w != bo.ONE_TURN_WORD),
                 *ability.words,
                 *(m for p in got.parts if p.value for m in p.marks if m in told),
@@ -1945,11 +1968,11 @@ def _tap_value(
 ) -> float:
     """A tap link's events alone (``tap_impact.link_value``: a tap's opposing
     permanents tapped, a replacement's made to enter tapped, a lock's untap steps
-    kept down); 0 where unsized."""
+    kept down), a row of a die at its share of the roll; 0 where unsized."""
     value, status = ta.link_value(card, link, board)
     if value:
         note(status)
-    return value
+    return value * ta.row_chance(link, ta.card_tap_links(card), board)
 
 
 def _tap_read(
@@ -2382,7 +2405,9 @@ def _token_body_read(
     got = tbi.token_bodies(card, board)
     status = QUICK if got.rows else None
     return (
-        Figure("yours", got.body, WIN_POINTS, status, (*got.rows, *got.left)),
+        Figure(
+            "yours", got.body, WIN_POINTS, status, (*got.rows, *got.left, *got.said)
+        ),
         Figure("their own boosts", got.boost, WIN_POINTS, status),
         *(
             (Figure(ARRIVAL_ATTACK, got.attack, LIFE_POINTS, QUICK),)
@@ -3355,6 +3380,11 @@ def _presence_read(
                 (f"haste: {attack.reason}",) if attack.reason else (),
             )
         )
+    slyly = None if down or attack else bp.sneaked_attack(whole(card), board)
+    if slyly is not None:
+        status = slyly.status if slyly.status in RANK else None
+        said = slyly.reason or bp.SNEAKED
+        out.append(Figure(ARRIVAL_ATTACK, slyly.life, LIFE_POINTS, status, (said,)))
     behind = _back_attack(card, board)
     if behind is not None:
         out.append(

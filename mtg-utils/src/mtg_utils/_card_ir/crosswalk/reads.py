@@ -2326,6 +2326,8 @@ def filter_controller(filt: object, unit: AbilityUnit | None = None) -> str | No
             # the player an earlier step targeted ("Tap all untapped permanents of
             # the chosen type target player controls" — Turnabout)
             return "TargetPlayer" if c.key == "DeclaredPlayer" else c.key
+        if c is None and in_combat_with_the_source(filt):
+            return "Opponent"
         return c if isinstance(c, str) else None
     if t in ("Or", "And"):
         for sub in getattr(filt, "filters", ()) or ():
@@ -2453,6 +2455,20 @@ def _in_combat_with_one_object(filt: object) -> bool:
             tag_of(prop) == "CombatRelation"
             and partner_kind(prop) is None
             and getattr(prop, "subject", None) in _ONE_COMBAT_SUBJECTS
+        )
+        for prop in list_field(filt, "properties")
+    )
+
+
+def in_combat_with_the_source(filt: object) -> bool:
+    """Whether a filter names only creatures blocking the ability's source or blocked
+    by it ("target creature blocking it", Goblin Javelineer): never its controller's,
+    who picks the blockers of the other player's attackers alone (CR 508.1a, 509.1a)."""
+    return any(
+        tag_of(prop) == "BlockingSource"
+        or (
+            tag_of(prop) == "CombatRelation"
+            and getattr(prop, "subject", None) == "Source"
         )
         for prop in list_field(filt, "properties")
     )
@@ -9361,6 +9377,14 @@ def effect_target_count(root: object, effect_node: object) -> int:
     return value if isinstance(value, int) and value > 1 else 1
 
 
+def effect_may_take_fewer(root: object, effect_node: object) -> bool:
+    """Whether ``effect_node``'s wrapper lets its player take fewer objects than the
+    fixed number :func:`effect_target_count` reads ("up to three target creatures", "one
+    or two target creatures"; CR 601.2c)."""
+    least = getattr(_owner_multi_target(root, effect_node), "min", None)
+    return isinstance(least, int) and least < effect_target_count(root, effect_node)
+
+
 def effect_takes_any_number(root: object, effect_node: object) -> bool:
     """Whether ``effect_node``'s wrapper takes as many of the objects it names
     as its controller picks, with no most: phase's ``multi_target`` range with
@@ -15323,6 +15347,28 @@ def chosen_count(root: object, choice: object) -> int:
     return most if isinstance(most, int) and most > 1 else 1
 
 
+def every_one_chosen(unit: AbilityUnit, node: object) -> object | None:
+    """What a choice of ANY NUMBER of targets before ``node`` picks from
+    (:func:`chosen_filter`), where the ability pays for each one moved (phase's
+    ``FilteredTrackedSetSize``), so that its controller picks every one there is:
+    "choose any number of target creatures you own. Return each chosen creature to your
+    hand ... create a 4/4 Bird for each creature returned to your hand this
+    way" (The Eagles Are Coming! on its kicked way; the card as a whole also chooses
+    one, unkicked); ``None`` for any other."""
+    if not any(
+        tag_of(n) == "FilteredTrackedSetSize" for n in iter_typed_nodes(unit.node)
+    ):
+        return None
+    choices = [
+        before
+        for before in _instructions_before(unit, node) or ()
+        if tag_of(before) == "TargetOnly"
+    ]
+    if not choices or not all(effect_takes_any_number(unit.node, c) for c in choices):
+        return None
+    return chosen_filter(choices[-1])
+
+
 def rest_sacrificed_by_opponents(unit: AbilityUnit | None, node: object) -> bool:
     """Whether the players who keep some and sacrifice the rest (phase's
     ``ChooseAndSacrificeRest``) are the opponents alone (CR 701.21a: a player
@@ -18181,7 +18227,24 @@ def _power_bound_kind(filt: object) -> str | None:
             return "strong"
         if comparator in _LESS_COMPARATORS:
             return "weak"
+    if _all_but_one_kind(filt):
+        return "quality"
     return "named" if _names_one_kind(filt) else None
+
+
+def _all_but_one_kind(filt: object) -> bool:
+    """Whether a filter is the creatures that are not of one subtype and nothing more
+    ("non-Spirit creatures", Foggy Swamp Spirit Keeper's token): what can't be blocked
+    by them is blocked by Spirits alone, as "except by Spirits" says (CR 509.1b)."""
+    others = [w for w in list_field(filt, "type_filters") if w != "Creature"]
+    return (
+        tag_of(filt) == "Typed"
+        and not list_field(filt, "properties")
+        and len(others) == 1
+        and isinstance(others[0], MirrorVariant)
+        and others[0].key == "Non"
+        and getattr(others[0].inner, "key", None) == "Subtype"
+    )
 
 
 def _evasion_mode_kind(sdef: object, node: object) -> str | None:
@@ -18236,6 +18299,19 @@ def blocks_only_fliers(tree: ConceptTree) -> tuple[int, ...]:
             for p in list_field(blocked, "properties")
         ]
         == [("WithKeyword", "Flying")]
+    )
+
+
+def blocks_only_one_kind(tree: ConceptTree) -> tuple[int, ...]:
+    """The statics of a card that "can't block non-Spirit creatures" (CR 509.1b), with
+    no condition: phase's ``BlockRestriction`` to all but :func:`_all_but_one_kind`."""
+    return tuple(
+        index
+        for index, sdef, node in _own_static_modes(tree)
+        if static_mode_tag(node) == "BlockRestriction"
+        and not _gating_condition(sdef)
+        and tag_of(blocked := static_mode_field(node, "filter")) == "Not"
+        and _all_but_one_kind(getattr(blocked, "filter", None))
     )
 
 
