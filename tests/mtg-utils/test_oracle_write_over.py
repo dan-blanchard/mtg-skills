@@ -13,7 +13,12 @@ from pathlib import Path
 import pytest
 
 from mtg_utils._card_ir import _combinators as comb
-from mtg_utils._card_ir.oracle import assembly, read_own_words, write_over_phase
+from mtg_utils._card_ir.oracle import (
+    assembly,
+    oracle_dispatch,
+    read_own_words,
+    write_over_phase,
+)
 from mtg_utils._card_ir.oracle.assembly import (
     BODY,
     DROPPED,
@@ -29,7 +34,7 @@ from mtg_utils._card_ir.oracle.context import (
     Named,
     ParseContext,
 )
-from mtg_utils._card_ir.oracle.walk import links, next_group, places
+from mtg_utils._card_ir.oracle.walk import FIELDS, links, next_group, places
 from mtg_utils.testkit import snapshot_records, test_phase_records
 
 #: The trees built under a test's own rules are forgotten behind it, and those the
@@ -629,7 +634,7 @@ def _changed(name: str) -> list[tuple[str, dict, dict]]:
     out = []
     for rec in test_phase_records(name):
         made = read_own_words(rec)
-        for held in ("abilities", "triggers"):
+        for held in FIELDS:
             pairs = zip(rec.get(held) or (), made.get(held) or (), strict=True)
             out += [(held, a, b) for a, b in pairs if a != b]
     return out
@@ -885,8 +890,9 @@ def _table() -> list[tuple[WriteOver, str]]:
 
 @dataclass(frozen=True)
 class Typed:
-    """A sentence of a card of the snapshot, phase's raw bodies for it, and where our
-    reading differs from them: ``None`` where our grammar does not read it whole."""
+    """A sentence or a line of a card of the snapshot, phase's raw bodies for it (of a
+    line: its nodes, each under the list it stands in), and where our reading differs
+    from them: ``None`` where our grammar does not read it whole."""
 
     card: str
     words: str
@@ -913,6 +919,15 @@ def _typed(name: str, rec: dict) -> Iterator[Typed]:
         for span, _front, bodies in assembly._sentences(place):
             words = place.words[slice(*span)]
             yield Typed(name, words, bodies, read.get(words))
+    for line in oracle_dispatch.lines(rec):
+        whole = oracle_dispatch.read_line(line.words)
+        differ = None if whole is None else oracle_dispatch.compared(line, whole)
+        yield Typed(name, line.words, _listed_nodes(line), differ)
+
+
+def _listed_nodes(line: oracle_dispatch.Line) -> list[dict]:
+    """Phase's nodes for ``line``, each under the name of its list."""
+    return [{where: [node]} for where, node in line.nodes]
 
 
 @pytest.fixture(scope="module")
@@ -1120,10 +1135,12 @@ def _is_wrong(line: WriteOver, body: dict) -> bool:
     return all(_holds_wrong(part, body) for part in line.parts)
 
 
-def _allowed(part: Field) -> bool:
-    """Whether what ``part`` writes over is what phase writes for want of a better."""
-    if part.over == (DROPPED,):  # an empty field of one value is no part left out
-        return part.field in assembly._SETS
+def _allowed(part: Field, *, else_filled: bool) -> bool:
+    """Whether what ``part`` writes over is what phase writes for want of a better. An
+    empty field of one value is no part left out, but where phase fills it behind the
+    line's words on every other card that prints them (``else_filled``)."""
+    if part.over == (DROPPED,):
+        return part.field in assembly._SETS or else_filled
     own = {MOVED: HAS_MOVED, TAKEN: HAS_TAKEN}.get(part.writes, DEFAULTS)
     return part.over != () and {*part.over} <= own
 
@@ -1203,7 +1220,13 @@ def _spoiled(
 
 
 def _bodies_of(words: str, rec: dict) -> list[dict]:
-    return [
+    of_lines = [
+        node
+        for line in oracle_dispatch.lines(rec)
+        if line.words == words
+        for node in _listed_nodes(line)
+    ]
+    return of_lines + [
         body
         for place in places(rec)
         for span, _front, bodies in assembly._sentences(place)
@@ -1237,18 +1260,18 @@ def _breaks(line: WriteOver, typed: list[Typed], cards: OfFew) -> list[str]:
     forms = [
         value for said in changed for *_at, value in _one_for_the_other(said, line)
     ]
+    left = {said.card for said in census if said not in changed}
     laws = {
         "it writes over what phase writes for want of a better": all(
-            map(_allowed, line.parts)
+            _allowed(part, else_filled=witnesses != [] and not left)
+            for part in line.parts
         )
         and all(form["value"] == 1 for form in forms if assembly._is(form, "Fixed")),
         "its words do not decide which cards it changes": _alone(line, typed)
         == _alone(line, typed, by_words=False),
         "each card it changes is named": {said.card for said in changed}
         == cards.changed,
-        "each card with the wrong forms it leaves is named": {
-            said.card for said in census if said not in changed
-        }
+        "each card with the wrong forms it leaves is named": left
         == cards.right | cards.misread,
         "two other cards show the form": len({said.card for said in witnesses})
         >= WITNESSES,
@@ -1282,6 +1305,7 @@ OF_FEW: dict[object, OfFew] = {
                 "Intellectual Offering",
                 "Jurin, Leading the Charge",
                 "Nature's Will",
+                "Popular Entertainer",
                 "Professor Onyx",
             }
         ),
@@ -1321,6 +1345,7 @@ OF_FEW: dict[object, OfFew] = {
                 "Gerrard, Weatherlight Hero",
                 "Ghost of Ramirez DePietro",
                 "Grim Return",
+                "Kagha, Shadow Archdruid",
                 "Niambi, Beloved Protector",
                 "Night Nurse, Healer of Heroes",
                 "Reenact the Crime",
@@ -1334,6 +1359,12 @@ OF_FEW: dict[object, OfFew] = {
         # "card other than a basic land card from an opponent's graveyard": a card of no
         # zone to phase, and no arm reads it
         misread=frozenset({"Kotose, the Silent Spider"}),
+    ),
+    # phase says whose damage behind these words on every other card that prints them
+    ("source", "you", "control"): OfFew(
+        changed=frozenset({"Obosh, the Preypiercer"}),
+        right=frozenset(),
+        misread=frozenset(),
     ),
     "endures": OfFew(
         changed=frozenset({"Anafenza, Unyielding Lineage"}),
@@ -1427,7 +1458,7 @@ def test_the_witnesses_of_a_bundle_print_nothing_alike(name):
             ),
         ),
         (
-            "Blight",
+            "No Mercy",
             WriteOver(
                 ("destroy",), "Destroy", "target", "SelfRef", ("TriggeringSource",)
             ),

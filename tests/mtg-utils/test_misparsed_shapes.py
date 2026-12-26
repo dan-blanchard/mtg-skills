@@ -3307,43 +3307,6 @@ def _retire(name: str) -> str:
     )
 
 
-_ODD = {"type": "ManaValueParity", "parity": {"type": "Fixed", "value": "Odd"}}
-_EVEN = {"type": "ManaValueParity", "parity": {"type": "Fixed", "value": "Even"}}
-
-
-@pytest.mark.retirement_canary
-def test_odd_mana_value_damage_source_canary():
-    """ "A source you control with an odd mana value": phase drops the whole source."""
-    name = "Obosh, the Preypiercer"
-    (rec,) = test_phase_records("Obosh, the Preypiercer")
-    assert "damage_source_filter" not in rec["replacements"][0], _retire(name)
-    (fixed,) = correct_misparsed_shapes(rec)["replacements"]
-    assert fixed["damage_source_filter"] == {
-        "type": "Typed",
-        "type_filters": [],
-        "controller": "You",
-        "properties": [_ODD],
-    }
-
-
-@pytest.mark.retirement_canary
-def test_opponents_cant_block_canary():
-    """ "Your opponents can't block with creatures with even mana values": phase puts
-    the restriction on the card itself."""
-    name = "Void Winnower"
-    (rec,) = test_phase_records("Void Winnower")
-    casts, blocks = rec["static_abilities"]
-    assert blocks["affected"] == {"type": "SelfRef"}, _retire(name)
-    kept, fixed = correct_misparsed_shapes(rec)["static_abilities"]
-    assert kept == casts
-    assert fixed["affected"] == {
-        "type": "Typed",
-        "type_filters": ["Creature"],
-        "controller": "Opponent",
-        "properties": [_EVEN],
-    }
-
-
 @pytest.mark.retirement_canary
 def test_die_result_target_canary():
     """Spiked Pit Trap's "Choose target creature, then roll a d20. ... deals 5 damage to

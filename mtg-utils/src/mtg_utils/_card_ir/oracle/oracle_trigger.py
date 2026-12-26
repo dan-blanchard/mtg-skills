@@ -6,9 +6,10 @@ others without a warning ("Whenever you gain life during your turn"). It would g
 ``parse_during_turn_spec``, before the event is dispatched. The event stays as phase
 has it.
 
-``event`` reads an event whole, or not at all: who does what, or what happens to which
+``EVENT`` reads an event whole, or not at all: who does what, or what happens to which
 object. Whose turn it is limited to, and what "it" is behind it, are only taken from an
-event that was read.
+event that was read; and of an event of one object :func:`event_of` gives the trigger's
+own fields, as phase writes them.
 """
 
 from __future__ import annotations
@@ -17,11 +18,24 @@ from dataclasses import dataclass, replace
 
 from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle import doc
-from mtg_utils._card_ir.oracle.context import UNTOLD, ParseContext, of_trigger
-from mtg_utils._card_ir.oracle.oracle_condition import condition, for_a_trigger, lower
+from mtg_utils._card_ir.oracle.context import (
+    ANY_PLAYER,
+    SELF,
+    UNTOLD,
+    Named,
+    ParseContext,
+    of_trigger,
+)
+from mtg_utils._card_ir.oracle.oracle_condition import (
+    DAMAGE_KIND,
+    condition,
+    for_a_trigger,
+    lower,
+)
 from mtg_utils._card_ir.oracle.oracle_nom import (
     COLOR,
     COUNT,
+    JOINED,
     bag,
     lit,
     map_opt,
@@ -30,8 +44,10 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     whole,
 )
 from mtg_utils._card_ir.oracle.oracle_target import (
+    CALLED,
     NOUN,
     SPELL,
+    Filter,
     Thing,
     already_named,
     another,
@@ -63,19 +79,37 @@ _CONSTRAINT = {
 class Said:
     """What an event's words name: whether an object, whether a player who does it ("an
     opponent casts a spell"), whether one it falls on ("damage to a player", "each
-    player's upkeep")."""
+    player's upkeep"). ``fields``: the trigger's own fields that say the same, as phase
+    writes them, where this grammar tells them all. ``second``: an object named beside
+    the event's own, but for the card itself, which is called by its name."""
 
     of_an_object: bool = False
     by_a_player: bool = False
     on_a_player: bool = False
+    fields: dict | None = None
+    second: Named | None = None
 
 
 _NOTHING_BEFORE = ParseContext()
 _ONE = map_opt(so_many(_NOTHING_BEFORE), lambda read: read[1] if read[0] == 1 else None)
+
+
+def _or_itself(thing: Thing) -> Thing:
+    return replace(thing, node={"type": "Or", "filters": [SELF, thing.node]})
+
+
+#: "Enchanted creature", "equipped creature", "fortified land": in an event phase names
+#: what the card is attached to, and not every permanent it could be.
+_HOST = {"type": "AttachedTo"}
+_ITS_HOST = say(
+    comb.alt(lit("enchanted"), lit("equipped"), lit("fortified")),
+    comb.alt(*map(lit, CALLED)),
+).map(lambda read: Thing(_HOST, "named", frozenset({read[1], "permanent"})))
 #: The one object an event is of: "~", "enchanted creature", "a Goblin you control",
 #: "another creature", "~ or another creature".
 _OBJECT: comb.Parser[Thing] = comb.alt(
-    say("~ or", another(_NOTHING_BEFORE)).map(lambda read: read[0]),
+    say("~ or", another(_NOTHING_BEFORE)).map(lambda read: _or_itself(read[0])),
+    _ITS_HOST,
     already_named(_NOTHING_BEFORE),
     another(_NOTHING_BEFORE),
     _ONE,
@@ -107,26 +141,76 @@ _BY_A_PLAYER = comb.alt(
     _does("sacrifice", _OBJECT, an_object=True),
     _does("cast", _A_SPELL, an_object=True),
 )
-#: What happens to one object.
-_HAPPENS = comb.alt(
-    lit("enters or attacks"),
-    lit("enters"),
-    lit("dies"),
-    lit("attacks alone"),
-    lit("attacks"),
-    lit("blocks"),
-    lit("becomes tapped"),
-    lit("becomes untapped"),
-    lit("is turned face up"),
+#: No other creature attacks beside it (CR 506.5).
+_ALONE = {"type": "Not", "condition": {"type": "MinCoAttackers", "minimum": 1}}
+
+
+def _moves(to: str, origin: str | None = None) -> dict:
+    gone = {"mode": "ChangesZone", "destination": to}
+    return {**gone, "origin": origin} if origin else gone
+
+
+_DIES = _moves("Graveyard", "Battlefield")
+#: What happens to one object, and what phase writes for it.
+_HAPPENS = one_of(
+    {
+        "enters or attacks": {**_moves("Battlefield"), "mode": "EntersOrAttacks"},
+        "enters": _moves("Battlefield"),
+        "dies": _DIES,
+        "attacks alone": {"mode": "Attacks", "condition": _ALONE},
+        "attacks": {"mode": "Attacks"},
+        "blocks": {"mode": "Blocks"},
+        "becomes tapped": {"mode": "Taps"},
+        "becomes untapped": {"mode": "Untaps"},
+        "is turned face up": {"mode": "TurnFaceUp"},
+    }
 )
-_KIND_OF_DAMAGE = comb.alt(lit("combat"), lit("noncombat"))
-_TO_A_PLAYER = say("to", comb.alt(lit("a player"), lit("an opponent")))
-_DEALS = say("deals", comb.opt(_KIND_OF_DAMAGE), "damage", comb.opt(_TO_A_PLAYER))
+
+
+def _happens(read: list) -> Said:
+    thing, fields = read
+    return Said(of_an_object=True, fields={**fields, "valid_card": thing.node})
+
+
+#: "a creature dealt damage by enchanted creature this turn dies"
+_DEALT = say("dealt damage", "by", _OBJECT, "this turn").map(lambda read: read[0])
+
+
+def _dies_of_it(read: list) -> Said:
+    """The damage is a part of the event, and phase has it as the trigger's condition:
+    one for the card's own damage, one for another's."""
+    thing, source, fields = read
+    dealt: dict = {"type": "DealtDamageBySourceThisTurn"}
+    second = None
+    if source.node != SELF:
+        dealt = {"type": "DealtDamageThisTurnBySource", "source": source.node}
+        second = Named(source.node, source.kinds)
+    said = {**fields, "valid_card": thing.node, "condition": dealt}
+    return Said(of_an_object=True, fields=said, second=second)
+
+
+_TO_A_PLAYER = say(
+    "to",
+    one_of({"a player": ANY_PLAYER, "an opponent": Filter((), "Opponent").node()}),
+).map(lambda read: read[0])
+_DEALS = say("deals", comb.opt(DAMAGE_KIND), "damage", comb.opt(_TO_A_PLAYER))
+
+
+def _deals(read: list) -> Said:
+    thing, (kind, whom) = read
+    fields = {
+        "mode": "DamageDone",
+        "valid_source": thing.node,
+        "damage_kind": kind or "Any",
+        "valid_target": whom,
+    }
+    return Said(of_an_object=True, on_a_player=whom is not None, fields=fields)
+
+
 _TO_AN_OBJECT = comb.alt(
-    comb.value(Said(of_an_object=True), say(_OBJECT, _HAPPENS)),
-    say(_OBJECT, _DEALS).map(
-        lambda read: Said(of_an_object=True, on_a_player=read[1][1] is not None)
-    ),
+    say(_OBJECT, _HAPPENS).map(_happens),
+    say(_OBJECT, _DEALT, comb.value(_DIES, lit("dies"))).map(_dies_of_it),
+    say(_OBJECT, _DEALS).map(_deals),
 )
 #: "your upkeep", "each player's end step": whose step, and whether that names a player.
 _WHOSE_STEP = one_of(
@@ -166,7 +250,23 @@ def named_by(trig: dict | None) -> ParseContext:
     said = read[0][0][0] if read else None
     if said is None or said.of_an_object != (told.event is not None):
         return ParseContext(event=UNTOLD)
+    told = replace(told, second=said.second)
     return told if said.on_a_player else replace(told, player=None)
+
+
+def event_of(words: str) -> dict | None:
+    """The fields phase writes for the event of ``words``, where it is read whole up to
+    its comma and this grammar tells them all."""
+    read = _WHOLE.run(words)
+    if read is None or event_end(words, (0, len(words))) != _behind(words, read[1]):
+        return None
+    (said, whose), _comma = read[0]
+    return said.fields if whose is None else None
+
+
+def _behind(words: str, rest: str) -> int:
+    """Where what follows an event and its comma begins in ``words``."""
+    return len(words) - len(rest.lstrip(" "))
 
 
 def _in_a_list(words: str) -> bool:
@@ -229,14 +329,14 @@ def _put_turn(trig: dict) -> bool:
     return True
 
 
-def _triggers(node: object) -> list[dict]:
+def triggers(node: object) -> list[dict]:
     """Every trigger under ``node``, a granted one and a token's own among them."""
     if isinstance(node, list):
-        return [trig for held in node for trig in _triggers(held)]
+        return [trig for held in node for trig in triggers(held)]
     if not isinstance(node, dict):
         return []
     own = [node] if "execute" in node and "mode" in node else []
-    return [*own, *(trig for held in node.values() for trig in _triggers(held))]
+    return [*own, *(trig for held in node.values() for trig in triggers(held))]
 
 
 def says_a_turn(trig: dict) -> bool:
@@ -247,15 +347,14 @@ def says_a_turn(trig: dict) -> bool:
 def type_whose_turn(rec: dict) -> bool:
     """The turn each trigger of ``rec`` says and does not hold, put on it: as its
     ``constraint``, or as a condition where another limit stands there."""
-    done = [_put_turn(trig) for trig in _triggers(rec.get("triggers"))]
+    done = [_put_turn(trig) for trig in triggers(rec.get("triggers"))]
     return any(done)
 
 
 # ── The "if" right behind the event (CR 603.4) ───────────────────────────────
 
-#: Two conditions joined, by phase's word for both; and what stands behind the same word
-#: inside one: "three or more", "white and black".
-_JOINED = {"and": "And", "or": "Or"}
+#: What stands behind a joining word inside one condition: "three or more", "white and
+#: black".
 _INSIDE_ONE = comb.alt(
     COLOR, *(lit(word) for word in ("more", "greater", "fewer", "less"))
 )
@@ -278,10 +377,10 @@ def _asked_first(words: str) -> str | None:
 def _says_more(asked: str, held: dict) -> bool:
     """Whether the words join two conditions where phase's ``held`` is one."""
     rest = asked
-    while (joint := comb.find_word(_JOINED).run(rest)) is not None:
+    while (joint := comb.find_word(JOINED).run(rest)) is not None:
         word, behind = joint
         rest = behind.lstrip()
-        if _INSIDE_ONE.run(rest) is None and held["type"] != _JOINED[word]:
+        if _INSIDE_ONE.run(rest) is None and held["type"] != JOINED[word]:
             return True
     return False
 
@@ -319,7 +418,7 @@ def type_the_if_behind_the_event(rec: dict) -> bool:
     the instruction: the ability "checks whether the stated condition is true" before it
     triggers."""
     done = False
-    for trig in _triggers(rec.get("triggers")):
+    for trig in triggers(rec.get("triggers")):
         asked = _asked_of_the_event(trig)
         if asked is not None:
             trig["condition"], trig["execute"]["condition"] = asked, None

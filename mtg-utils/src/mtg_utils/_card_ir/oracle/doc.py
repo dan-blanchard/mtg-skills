@@ -7,8 +7,10 @@ sentence the fragment stands in, found here."""
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from mtg_utils._card_ir import _combinators as comb
-from mtg_utils._card_ir.oracle.oracle_nom import lit
+from mtg_utils._card_ir.oracle.oracle_nom import JOINED, lit, one_of, separated
 
 Span = tuple[int, int]
 
@@ -111,3 +113,155 @@ def after_the_cost(words: str, span: Span) -> int | None:
     ends = (i for i in range(*span) if depths[i] == 0 and colon.run(words[i:]))
     first = next(ends, None)
     return None if first is None else first + 2
+
+
+# ── The printed lines of a face ──────────────────────────────────────────────
+
+#: What a card calls itself beside its name (CR 201.5), where phase writes "~". "This
+#: spell" and "this card" stay as they are printed.
+_CALLS_ITSELF = tuple(
+    f"this {kind}"
+    for kind in (
+        "creature",
+        "permanent",
+        "artifact",
+        "land",
+        "enchantment",
+        "Aura",
+        "Equipment",
+        "Vehicle",
+        "planeswalker",
+        "token",
+        "Attraction",
+        "Spacecraft",
+        "Saga",
+        "Class",
+        "Case",
+        "Room",
+        "battle",
+        "source",
+    )
+)
+
+
+def lines(words: str) -> list[Span]:
+    """The span of each printed line."""
+    out, start = [], 0
+    for i, char in enumerate(f"{words}\n"):
+        if char == "\n":
+            out.append((start, i))
+            start = i + 1
+    return out
+
+
+#: The Roman numerals of chapters, and what stands in front of a chapter's instructions:
+#: "I, II — " (CR 715.2a).
+_NUMERALS = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X")
+_NUMERAL = one_of({numeral: n for n, numeral in enumerate(_NUMERALS, start=1)})
+_THIS_SAGA = comb.tag("this Saga")
+_CHAPTERS = comb.seq(separated(_NUMERAL, ", "), comb.tag(" — "))
+
+
+def chapter(words: str, number: int) -> str | None:
+    """What the chapter ``number`` of a Saga of these ``words`` does: the line that has
+    it among its symbols, behind them, with "~" for the Saga as phase writes it."""
+    for start, end in lines(words):
+        read = _CHAPTERS.run(words[start:end])
+        if read is not None and number in read[0][0][0]:
+            return _signed(_without_reminders(read[1]))
+    return None
+
+
+_OTHERWISE = comb.tag("Otherwise, ")
+
+
+def otherwise(words: str) -> str | None:
+    """What an ability of these ``words`` does otherwise, to its end: None where no
+    sentence, or more than one, opens so."""
+    opened = [(at, _OTHERWISE.run(words[slice(*at)])) for at in sentences(words)]
+    behind = [words[at[1] - len(read[1]) :] for at, read in opened if read]
+    return behind[0] if len(behind) == 1 else None
+
+
+def _signed(line: str) -> str:
+    """``line`` with "~" where it says "this Saga"."""
+    out, rest = "", line
+    while rest:
+        itself = _THIS_SAGA.run(rest)
+        out, rest = (f"{out}~", itself[1]) if itself else (out + rest[0], rest[1:])
+    return out
+
+
+def _without_reminders(line: str) -> str:
+    """``line`` with the text in brackets gone, as phase takes it off (CR 207.2a)."""
+    out: list[str] = []
+    depth = 0
+    for char in line:
+        depth += char == "("
+        space_again = char == " " and out[-1:] == [" "]
+        if not depth and not space_again:
+            out.append(char)
+        depth -= char == ")"
+    return "".join(out).strip()
+
+
+#: The words a card's name holds in small letters, beside the two that join.
+_INSIDE_A_NAME = (
+    "a",
+    "an",
+    "at",
+    "by",
+    "de",
+    "del",
+    "for",
+    "from",
+    "in",
+    "into",
+    "la",
+    "le",
+    "of",
+    "on",
+    "the",
+    "to",
+    "under",
+    "upon",
+    "with",
+    "von",
+)
+_IN_SMALL = comb.keyword((*_INSIDE_A_NAME, *JOINED))
+_OPENS_A_NAME = frozenset("\"'_")
+
+
+def _itself(line: str) -> Iterator[int]:
+    """Where what a card calls itself may end at the head of ``line``: behind "this
+    creature", or behind each word a name may end with. Phase told which it is where it
+    wrote its "~"."""
+    calls = comb.alt(*map(comb.tag, _CALLS_ITSELF)).run(line)
+    if calls is not None:
+        yield len(line) - len(calls[1])
+    rest = line
+    while (read := comb.word().run(rest)) is not None:
+        said, left = read
+        if said[0].isupper() or said[0].isdigit() or said[0] in _OPENS_A_NAME:
+            ends = len(line) - len(left)
+            yield from (n for n in range(ends - len(said) + 1, ends + 1))
+        elif _IN_SMALL.run(rest) is None:
+            return
+        rest = left.lstrip(" ")
+
+
+def _alike(words: str, line: str) -> bool:
+    for i, char in enumerate(words):
+        if char == "~":
+            ends = _itself(line[i:])
+            return any(_alike(words[i + 1 :], line[i + end :]) for end in ends)
+        if line[i : i + 1] != char:
+            return False
+    return len(words) == len(line)
+
+
+def says_the_line(words: str, line: str) -> bool:
+    """Whether phase's ``words``, with "~" for the card, are the whole printed ``line``:
+    no word fewer."""
+    said = words.strip().removesuffix(".")
+    return _alike(said, _without_reminders(line).removesuffix("."))

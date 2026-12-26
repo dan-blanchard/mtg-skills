@@ -99,6 +99,8 @@ def map_opt[T, U](parser: comb.Parser[T], f: Callable[[T], U | None]) -> comb.Pa
 
 #: What stands between the words any one of which will do: "blue or red".
 ANY_OF = (" or ", " and/or ")
+#: The two words that join two of a kind, by phase's word for both.
+JOINED = {"and": "And", "or": "Or"}
 
 
 def separated[T](

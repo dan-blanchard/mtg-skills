@@ -320,7 +320,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   0.381 of YOUR creatures removed (CR 506.2), and its 1 damage from each Dragon is damage of no known size, so it kills
   anything: HIGH.
 - **Parse gaps seen beside batch P's three dropped words, not fixed** (2026-12-22): "can't block" about an enchanted
-  creature typed on the Aura itself (Hobble, Ironclaw Curse, Kirtar's Desire); "a source you control would deal exactly
+  creature typed on the Aura itself (Ironclaw Curse); "a source you control would deal exactly
   2 damage" with no `damage_source_filter` (Mijo, the Bull).
 - **Two-armed and joined shapes batch P did not reach** (2026-12-22, its review): Mishra's Domination (its +2/+2 is
   laid on the Aura itself and "can't block" is dropped), Armament of Nyx, Gibbering Descent ("loses 1 life and discards a
@@ -8964,6 +8964,18 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 
 - Kitesail Larcenist, Protean Raider, Dreadhound, Syr Konrad, Security Rhox's Treasure clause; the 10 to 19 arm of a die that loses "the other into your hand".
 - `assembly.Beside.in_more` tells no reader of 383 sentences our rules leave alone (`oracle_run.py` lists the rest); mended with the first set of rules.
+- Lines the way in for static abilities, replacements and events reached and could not mend (2026-12-26): a line phase has a node
+  fewer for than it prints (Thryx, the Sudden Storm and Cunning Nightbonder: the cost; Varchild, Betrayer of Kjeldor, Katabatic Winds,
+  Serra Bestiary); some 21 static abilities phase leaves as a node with no change in it (Anthem of Rakdos, Archon of Coronation), which
+  are parked lines in disguise and stay; whose damage on Bitter Feud, Curse of Bloodletting and Disciples of the Inferno; "Enchanted
+  creature's activated abilities can't be activated" (Detainment Spell, Stupefying Touch), which has the Aura itself in two fields, whom
+  the line is about and the mode's `source_filter`, as the second node of Stasis Cocoon's line has.
+- 138 events on legal cards stay words: `oracle_trigger.event_of` reads one object's; a player's deeds, a source's damage and "you own but
+  don't control" are the widest left. Phase writes the object of an event as `ParentTarget` in "return that card to its owner's hand"
+  (Ares, God of War, Demonic Vigor, Squee's Embrace) and as `TriggeringSource` elsewhere: its engine reads both alike.
+- An object chosen as a card enters and kept for "the chosen <kind>" (CR 607.2d; Dauntless Bodyguard, Tyrannical Pitlord, Scheming Fence):
+  both lines stay parked. `ChoosePermanent` is phase's copy choice and not the form; `ChooseObjectsIntoTrackedSet` with `RememberCard` behind
+  it, read back as `ChosenCard` (Zenos yae Galvus), is one to look at first.
 - phase's own list of faces it reads wrongly (`metadata.confirmed_misparse` in its card data; `crates/phase-ast/data/confirmed-misparses.toml`) is a LEAD for the open lines, never a verdict: 232 limited cards on it count as read here.
 
 ### Tests, tools and pages

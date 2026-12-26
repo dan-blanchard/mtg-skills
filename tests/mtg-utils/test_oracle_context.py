@@ -89,10 +89,10 @@ def _event(name: str, starts: str) -> ParseContext:
         ("Tephraderm", "Whenever a creature deals damage to ~"),
         ("Akroan Crusader", "Whenever you cast a spell that targets ~"),
         ("Blood Reckoning", "Whenever a creature attacks you or a planeswalker"),
-        ("Bushi Tenderfoot", "When a creature dealt damage by ~ this turn dies"),
         ("Autarch Mammoth", "Whenever ~ attacks while saddled"),
     ],
 )
+# invariant: these six were left before; the seventh, read now, stands in the next test
 def test_an_event_of_two_objects_names_none(name, starts):
     told = _event(name, starts)
     assert told.event == UNTOLD
@@ -108,6 +108,7 @@ def test_an_event_of_two_objects_names_none(name, starts):
         ("Alexios, Deimos of Kosmos", "At the beginning of", None, "ScopedPlayer"),
         ("Aang, A Lot to Learn", "Whenever another creature", TRIGGERING, None),
         ("Exalted Angel", "Whenever ~ deals damage", SELF, None),
+        ("Bushi Tenderfoot", "When a creature dealt damage by ~", TRIGGERING, None),
         ("Impaler Shrike", "Whenever ~ deals", SELF, "TriggeringPlayer"),
         ("Jet, Freedom Fighter", "When ~ dies", SELF, None),
         ("Korvold, Fae-Cursed King", "Whenever you sacrifice", TRIGGERING, None),

@@ -243,6 +243,7 @@ def test_a_saga_holds_what_it_took_until_its_last_chapter():
 
 
 # ── a hone counter ───────────────────────────────────────────────────────────────
+# invariant: the range was mended, no number moved: the base's code gives it too
 def test_a_hone_counter_raises_the_creature_its_equipment_is_on():
     """+1/+0 for each Equipment (CR 122.1j), as often as HOB's log has the line (2.07 a
     copy), by the Equipment HOB's average deck has out on those turns: .1 on turn 2, .36
@@ -347,6 +348,7 @@ def test_a_creature_discarded_for_a_boost_is_the_trick_an_instant_is():
         ("Webstrike Elite", "removal", "theirs: artifact", 0.05, 0.075),
     ],
 )
+# invariant: the range was mended, no number moved: the base's code gives it too
 def test_an_ability_from_the_hand_comes_as_often_as_its_own_line(
     name, family, part, low, high
 ):
@@ -413,6 +415,7 @@ def test_a_creature_taken_with_its_power_lowered_is_worth_less_as_yours():
 
 
 # ── a card that is no creature, cast face down ───────────────────────────────────
+# invariant: the range was mended, no number moved: the base's code gives it too
 def test_a_card_that_is_no_creature_is_a_body_until_it_is_turned_up():
     """MKM's log: Branch of Vitu-Ghazi is cast face down on .47 of its copies, Concealed
     Weapon on .69, and turned up on .12 and .27. A 2/2 for three mana that stays one is

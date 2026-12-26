@@ -437,8 +437,12 @@ def _than_its_own(read: list) -> dict:
 #: "with power less than ~'s power".
 _THAN_ITS_OWN = say("with", _STAT, _BESIDE, "~'s", _STAT).map(_than_its_own)
 #: "with an odd mana value".
-_PARITY = say("with", one_of({"an odd": "Odd", "an even": "Even"}), "mana value").map(
-    lambda read: _prop("ManaValueParity", parity={"type": "Fixed", "value": read[0]})
+_ODD_OR_EVEN = comb.alt(
+    say(one_of({"an odd": "Odd", "an even": "Even"}), "mana value"),
+    say(one_of({"odd": "Odd", "even": "Even"}), "mana values"),
+)
+PARITY = say("with", _ODD_OR_EVEN).map(
+    lambda read: _prop("ManaValueParity", parity={"type": "Fixed", "value": read[0][0]})
 )
 _MOST = say(
     "with the",
@@ -502,7 +506,7 @@ _OF_SO_MANY_COLORS = say(
 def _beside_the_noun(ctx: ParseContext) -> comb.Parser[dict]:
     """What a kind of object is said to have, or to be to another object."""
     among = comb.Parser(lambda s: _of_the_group(ctx, s))
-    itself = comb.alt(_THAN_ITS_OWN, _PARITY, _OF_SO_MANY_COLORS, among)
+    itself = comb.alt(_THAN_ITS_OWN, PARITY, _OF_SO_MANY_COLORS, among)
     told = lit("of that color").map(lambda _: _prop("HasColor", color=ctx.color))
     in_turn = told if ctx.color else comb.alt()
     return comb.alt(
@@ -759,6 +763,7 @@ _BEARER = one_of(
         "enchanted creature": ("Creature", "EnchantedBy"),
         "equipped creature": ("Creature", "EquippedBy"),
         "enchanted permanent": ("Permanent", "EnchantedBy"),
+        "enchanted artifact": ("Artifact", "EnchantedBy"),
     }
 )
 

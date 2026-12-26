@@ -13,11 +13,11 @@ differs."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field, replace
 
 from mtg_utils._card_ir import _combinators as comb
-from mtg_utils._card_ir.oracle import doc
+from mtg_utils._card_ir.oracle import doc, oracle_replacement
 from mtg_utils._card_ir.oracle.context import (
     FIRST_GROUP,
     UNTOLD,
@@ -680,6 +680,26 @@ WRITES_OVER: tuple[WriteOver, ...] = (
     WriteOver(
         (("with", "different"),), "Typed", "properties", "SharesQuality", (DROPPED,)
     ),
+    # A static of a group, or of what an Aura is attached to, that phase has of the card
+    # itself: "enchanted creature can't block if it's black", "your opponents can't
+    # block with creatures ...": 3 cards of the pool (2026-12-26)
+    WriteOver(
+        ("enchanted", "opponents"),
+        "static_abilities",
+        "affected",
+        "Typed",
+        ("SelfRef",),
+    ),
+    # "If a source you control with an odd mana value would deal damage": whose damage,
+    # dropped, which phase has of "a red source you control": 1 card of the pool
+    # (2026-12-26)
+    WriteOver(
+        (("source", "you", "control"),),
+        "replacements",
+        "damage_source_filter",
+        "Typed",
+        (DROPPED,),
+    ),
     # "equipped" and ``EquippedBy`` join it (Dáin Ironfoot, Item Shopkeep, Cloud,
     # Ex-SOLDIER) when the links' boosts have a number for a pick narrowed by
     # ``HasAttachment``: tried 2026-12-25, the first two lose theirs. "Equipped
@@ -897,12 +917,17 @@ def _fields_of(diff: Difference) -> list[str]:
     return [at, *(f"{at}.{name}" for pair in both for name in _apart_in(*pair))]
 
 
+#: The fields phase writes on a node of this name where they say nothing too.
+_ALWAYS = {BODY: AT_REST, "replacements": oracle_replacement.AT_REST}
+
+
 def _put(diff: Difference) -> None:
     """A field of phase's node as the sentence says it: what it held rightly stays where
-    it stands. An instruction of phase's has no field for what it does not say, but for
-    those of ``AT_REST``."""
+    it stands. An instruction or a replacement of phase's has no field for what it does
+    not say, but for those of ``_ALWAYS``."""
     value = diff.said
-    if _at_rest(value) and BODY in diff.names and diff.field not in AT_REST:
+    always = next((_ALWAYS[name] for name in diff.names if name in _ALWAYS), None)
+    if _at_rest(value) and always is not None and diff.field not in always:
         del diff.held[diff.field]
         return
     if isinstance(value, list) and isinstance(diff.typed, list):
@@ -1019,6 +1044,22 @@ def beside(place: Place, rules: tuple[WriteOver, ...]) -> Iterator[Beside]:
         yield Beside(printed, own, _compared(place, bodies, reads))
 
 
+def all_said(place: Place) -> list[Difference] | None:
+    """Where the whole ability of ``place`` is not as its words say, None where one of
+    its sentences is not read."""
+    held, chain = _sentences(place), [*links(place.head)]
+    if sum(len(bodies) for _span, _front, bodies in held) != len(chain):
+        return None
+    out: list[Difference] = []
+    for span, front, bodies in held:
+        here = replace(place, group=_chosen_here(bodies) or place.group)
+        reads = _reads(here, _context(here, chain, front), span)
+        if reads is None:
+            return None
+        out += _compared(place, bodies, reads)
+    return out
+
+
 def _speaks_of(node: object, number: object) -> bool:
     """Whether ``node`` names the choice phase gave this ``number``: a player or an
     object by its ``group``, an instruction by the choice it reads."""
@@ -1065,9 +1106,14 @@ def _kept_on_the_trigger(place: Place, here: list[Difference]) -> list[Differenc
 
 def write_over(place: Place, rules: tuple[WriteOver, ...]) -> bool:
     """What a rule may write of each sentence of ``place``, written."""
+    return put_down(beside(place, rules))
+
+
+def put_down(read: Iterable[Beside]) -> bool:
+    """What a rule may write of each sentence or line of ``read``, written."""
     done = False
-    for read in beside(place, rules):
-        for diff in (fields := read.to_write):
+    for one in read:
+        for diff in (fields := one.to_write):
             _put(diff)
         done = done or bool(fields)
     return done

@@ -75,7 +75,9 @@ def _side(side: int | dict) -> dict:
     return fixed(side)
 
 
-def static(mode: str, affected: dict, changes: list[dict], says: str | None) -> dict:
+def static(
+    mode: str | dict, affected: dict, changes: list[dict], says: str | None
+) -> dict:
     """Phase's record of a static ability of no condition."""
     return {
         "mode": mode,

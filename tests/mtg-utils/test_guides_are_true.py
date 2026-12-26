@@ -37,6 +37,7 @@ MODULES = {
     "comb": "../_combinators.py",
     "oracle": "__init__.py",
     **{f"oracle_{m}": f"oracle_{m}.py" for m in ("nom", "target", "condition")},
+    **{f"oracle_{m}": f"oracle_{m}.py" for m in ("static", "replacement", "dispatch")},
     "oracle_trigger": "oracle_trigger.py",
     **{m: f"{m}.py" for m in ("context", "doc", "walk", "assembly", "shapes", "slots")},
     **{

@@ -14,6 +14,8 @@ are named as phase's:
 * ``oracle_quantity``: what an amount counts ("where X is", "equal to", "for each").
 * ``oracle_effect``: the instructions and the sentence of them.
 * ``oracle_trigger``: the words of a trigger's event.
+* ``oracle_static``, ``oracle_replacement``: a line that is no instruction and no
+  trigger; ``oracle_dispatch``: which of them reads it, and phase's nodes for it.
 * ``doc``, ``walk``, ``assembly``: the printed sentence a parked fragment stands in,
   the places phase parks one, and what was read put in its place.
 * ``shapes``: the nodes phase's types allow and no record of its shows.
@@ -28,10 +30,15 @@ wrong, or the few that say one thing together are, the arm has a line in
 from __future__ import annotations
 
 import copy
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 
-from mtg_utils._card_ir.oracle import assembly, oracle_condition, oracle_trigger
+from mtg_utils._card_ir.oracle import (
+    assembly,
+    oracle_condition,
+    oracle_dispatch,
+    oracle_trigger,
+)
 from mtg_utils._card_ir.oracle.assembly import type_every_parked
 from mtg_utils._card_ir.oracle.walk import links, next_group, parked, places
 
@@ -48,7 +55,8 @@ def type_parked_sentences(rec: dict) -> bool:
 
 def write_over_phase(rec: dict) -> bool:
     """What a rule of ``assembly.WRITES_OVER`` may write, in every sentence phase typed
-    and typed wrongly there."""
+    and typed wrongly there, and in every line it typed as a static ability or as a
+    replacement."""
     rules = _over(rec)
     if not rules:
         return False
@@ -57,7 +65,24 @@ def write_over_phase(rec: dict) -> bool:
         assembly.write_over(replace(place, group=group), rules)
         for place in list(places(rec))
     ]
+    done.append(assembly.put_down(_of_lines(rec, rules)))
     return any(done)
+
+
+def beside_phase(rec: dict) -> Iterator[assembly.Beside]:
+    """Every sentence and every line of ``rec`` that a rule of ``assembly.WRITES_OVER``
+    has a word in and that is read whole, beside phase's own nodes for it."""
+    rules = _over(rec)
+    for place in places(rec) if rules else ():
+        yield from assembly.beside(place, rules)
+    yield from _of_lines(rec, rules)
+
+
+def _of_lines(
+    rec: dict, rules: tuple[assembly.WriteOver, ...]
+) -> Iterator[assembly.Beside]:
+    yield from oracle_dispatch.beside_events(rec, rules)
+    yield from oracle_dispatch.beside_lines(rec, rules)
 
 
 def _over(rec: dict) -> tuple[assembly.WriteOver, ...]:
@@ -69,7 +94,9 @@ def _over(rec: dict) -> tuple[assembly.WriteOver, ...]:
 
 #: Each rule types what it reads in the record it is given and says whether it did.
 RULES: tuple[Callable[[dict], bool], ...] = (
+    oracle_dispatch.type_the_events,
     type_parked_sentences,
+    oracle_dispatch.type_parked_lines,
     write_over_phase,
     *oracle_trigger.RULES,
     *oracle_condition.RULES,
@@ -77,10 +104,12 @@ RULES: tuple[Callable[[dict], bool], ...] = (
 
 
 def _worth_reading(rec: dict) -> bool:
-    """Whether a rule can have work in ``rec``: something parked, a turn said, an "if"
-    behind an event, a condition left as text, or the words of a rule that writes over
-    phase."""
+    """Whether a rule can have work in ``rec``: something parked, an event left as
+    words, a turn said, an "if" behind an event, a condition left as text, or the words
+    of a rule that writes over phase."""
     if _over(rec) or oracle_condition.leaves_a_condition(rec):
+        return True
+    if oracle_dispatch.leaves_an_event(rec):
         return True
     said = (oracle_trigger.says_a_turn, oracle_trigger.asks_first)
     if any(says(trig) for trig in rec.get("triggers") or () for says in said):

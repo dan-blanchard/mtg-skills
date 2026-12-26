@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 
+from mtg_utils._card_ir.oracle import doc
 from mtg_utils._card_ir.oracle.context import FIRST_GROUP
 
 FIELDS = ("abilities", "triggers", "static_abilities", "replacements")
@@ -105,7 +106,15 @@ def _chain(
         yield from _under(body.get("effect", {}), words)
         other = body.get("else_ability")
         if isinstance(other, dict):
-            yield from _chain(other, words, None, behind=True, cost=cost)
+            said = doc.otherwise(words) if own else None
+            yield from _chain(
+                other,
+                said or words,
+                None,
+                behind=True,
+                cost=cost,
+                own=said is not None,
+            )
         said = (body.get("modal") or {}).get("mode_descriptions") or ()
         modes = body.get("mode_abilities") or ()
         for mode, printed in zip(modes, said, strict=False):
@@ -125,7 +134,18 @@ def places(rec: dict) -> Iterator[Place]:
             if spell and (mode := _mode(rec, node)) is not None:
                 yield from _chain(node, mode, None, behind=False, cost=paid, own=True)
                 continue
+            if (said := _chapter(node, words)) is not None:
+                yield from _chain(node["execute"], said, None, behind=False, own=True)
+                continue
             yield from _under(node, words, paid if spell else None)
+
+
+def _chapter(node: dict, words: str) -> str | None:
+    """The words of the chapter ability ``node`` is: phase has its number alone. No
+    event stands in front of them, and none names an object."""
+    number, body = node.get("saga_chapter"), node.get("execute")
+    held = isinstance(number, int) and isinstance(body, dict)
+    return doc.chapter(words, number) if held else None
 
 
 def _mode(rec: dict, node: dict) -> str | None:

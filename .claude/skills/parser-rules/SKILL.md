@@ -98,7 +98,8 @@ the file phase would put it in; `$PHASE/crates/phase-parser/src/parser/` shows w
 | who acts ("each opponent", "target player") | `imperative.who_acts` |
 | an instruction | an arm in the `ARMS` of `oracle_effect/imperative.py`, `oracle_effect/zone_change.py`, `oracle_effect/subject.py` or `oracle_effect/token.py` |
 | how instructions are joined ("then", "and", a condition behind) | `oracle_effect/sequence.py` |
-| the words of an event | `oracle_trigger.py` |
+| the words of an event, and the trigger's own fields they are | `oracle_trigger.py` (`oracle_trigger.EVENT`, `oracle_trigger.event_of`) |
+| a printed line that is a static ability, or a replacement | an arm in `oracle_static.ARMS` (the whole line, the nodes it is), or in `oracle_replacement.ARMS` |
 | a place phase parks a sentence in | `walk.places` |
 | a node phase's types allow and no record of its shows | `shapes.SHAPES` |
 | a fact phase's types have no place for | `slots.SLOTS`, with its heading on `docs/plans/phase-upstream-issues/our-own-slots.md` |
@@ -152,6 +153,14 @@ often written a second time:
 **Where phase parked nothing: the table `assembly.WRITES_OVER`.** The arm reads the sentence; a LINE of the table lets it write over
 phase's own node (rule 9). Nothing else may: no write of your own, in no file.
 
+The same table reaches four places; in each the WHOLE text is read, and the node is found by where it stands:
+- an instruction's sentence, and one step deeper a mode's, a Saga chapter's, an "Otherwise", a quoted ability's (`walk.places`);
+- a static ability's line or a replacement's, its node named "static_abilities" or "replacements" (`oracle_dispatch.beside_lines`);
+- a trigger's event, its node named "trigger" (`oracle_dispatch.beside_events`): the head alone, the body stays.
+
+**Where phase parked a whole line, or an event.** No table, an arm is all: `oracle_dispatch.type_parked_lines` puts a whole line's nodes
+in phase's place, `oracle_dispatch.type_the_events` an event's fields, where the body behind it is what its own words say.
+
 - A line (`assembly.WriteOver`) has five parts, in this order: words in small letters, one of which the sentence prints (a few that
   stand together in a bracket of their own); phase's node, by its type or by where it stands (the two words bound above the table: an
   instruction's own fields, the trigger's); its one field; the form that belongs there; the wrong forms phase has in its place. One
@@ -183,8 +192,9 @@ phase's own node (rule 9). Nothing else may: no write of your own, in no file.
   card and name it in the hand-back: a listed card is a finding.
 
 What this door CANNOT do. Such a row stays the ledger row it is, and you name it; nobody writes a write of their own for it:
-- a static ability, a replacement, a trigger's event or its "unless ... pays", a Saga's chapter, "Otherwise", a delayed trigger's
-  instructions, an ability phase wrote without its words (cycling, unearth): there is no way in;
+- a trigger's "unless ... pays", a delayed trigger's instructions, an ability without its words (cycling, unearth): no way in;
+- a line phase has FEWER nodes for than it prints: both are compared, and nothing is written, for no rule adds a node beside phase's;
+- a line phase kept a part of, or that the card prints twice: whose node it is cannot be told;
 - take a part OUT that no other field now says, add a whole instruction, or mend two faults that are no one form: "Equipped
   creatures you control" (Resistance Reunited) lacks the property and the player, and is listed;
 - a value that is no form's name: true or false, a number, a least and a most;

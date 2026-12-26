@@ -2756,51 +2756,6 @@ def _starting_player_taps(rec: dict) -> list[dict]:
     return out
 
 
-_PARITY_SOURCE = re.compile(
-    r"^If a source you control with an (odd|even) mana value would deal damage "
-)
-_PARITY_BLOCKERS = re.compile(
-    r"^Your opponents can't block with creatures with (odd|even) mana values\."
-)
-
-
-def _parity_filter(types: list[str], controller: str, parity: str) -> dict:
-    """Phase's ``Typed`` filter of the odd or even mana values ``controller`` holds."""
-    value = {"type": "Fixed", "value": parity.capitalize()}
-    return {
-        "type": "Typed",
-        "type_filters": types,
-        "controller": controller,
-        "properties": [{"type": "ManaValueParity", "parity": value}],
-    }
-
-
-def _sourceless_parity_damage(rec: dict) -> list[tuple[dict, str]]:
-    """Each damage replacement with no ``damage_source_filter`` whose line names "a
-    source you control with an odd mana value": Obosh, the Preypiercer at v0.133.0."""
-    return [
-        (repl, match[1])
-        for repl in rec.get("replacements") or ()
-        if isinstance(repl, dict)
-        and repl.get("event") == "DamageDone"
-        and repl.get("damage_source_filter") is None
-        and (match := _PARITY_SOURCE.match(str(repl.get("description") or "")))
-    ]
-
-
-def _self_typed_opponent_blocks(rec: dict) -> list[tuple[dict, str]]:
-    """Each ``CantBlock`` static on ``SelfRef`` whose line binds the opponents'
-    creatures of one parity of mana value: Void Winnower at v0.133.0."""
-    return [
-        (static, match[1])
-        for static in rec.get("static_abilities") or ()
-        if isinstance(static, dict)
-        and static.get("mode") == "CantBlock"
-        and static.get("affected") == {"type": "SelfRef"}
-        and (match := _PARITY_BLOCKERS.match(str(static.get("description") or "")))
-    ]
-
-
 #: "Conjure a duplicate of this card into your hand" as phase types it
 #: (Endless Corridor): a ``Conjure`` of one duplicate of ``ParentTarget``, the
 #: card itself at the head of its ability.
@@ -3791,11 +3746,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     enchanted_watches = _untyped_enchanted_triggers(rec)
     paid_taps = _paid_taps_destroyed(rec)
     group_lines = _group_uncounterable_lines(rec)
-    parity_sources = _sourceless_parity_damage(rec)
-    opponent_blocks = _self_typed_opponent_blocks(rec)
     found = (
-        parity_sources,
-        opponent_blocks,
         group_lines,
         paid_taps,
         zone_recipients,
@@ -3861,14 +3812,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         assert isinstance(target, dict)
         target["amount"] = {"type": "Fixed", "value": dealt}
         target["target"] = {"type": "ParentTarget"}
-    for repl, parity in parity_sources:
-        target = memo[id(repl)]
-        assert isinstance(target, dict)
-        target["damage_source_filter"] = _parity_filter([], "You", parity)
-    for static, parity in opponent_blocks:
-        target = memo[id(static)]
-        assert isinstance(target, dict)
-        target["affected"] = _parity_filter(["Creature"], "Opponent", parity)
     for static, group in group_lines:
         target = memo[id(static)]
         assert isinstance(target, dict)

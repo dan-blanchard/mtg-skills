@@ -404,7 +404,7 @@ _WHO_WAS_DEALT = one_of(
         "you've been": ("You", False),
     }
 )
-_DAMAGE_KIND = one_of({"combat": "CombatOnly", "noncombat": "NoncombatOnly"})
+DAMAGE_KIND = one_of({"combat": "CombatOnly", "noncombat": "NoncombatOnly"})
 
 
 def _was_dealt(read: list) -> Compare | None:
@@ -422,7 +422,7 @@ _DAMAGE_DEALT = map_opt(
         _WHO_WAS_DEALT,
         "dealt",
         comb.opt(_AT_LEAST),
-        comb.opt(_DAMAGE_KIND),
+        comb.opt(DAMAGE_KIND),
         "damage",
         WINDOW,
     ),
@@ -1109,6 +1109,9 @@ def _state(read: Is, layer: Layer, ctx: ParseContext) -> dict | None:
     if layer == "trigger" and read.who.node == TRIGGERING:
         about = {"type": "EventObjectMatchesFilter", "filter": read.filter}
         return _not(about, denied=read.denied)
+    if layer == "static" and read.who == ctx.event and read.who.bearer:
+        of = {"type": "RecipientMatchesFilter", "filter": read.filter}
+        return _not(of, denied=read.denied)
     if read.who.node != SELF:
         return None
     state = (read.filter.get("properties") or [{}])[0]

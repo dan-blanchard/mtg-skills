@@ -15255,6 +15255,23 @@ def test_cant_block_grant_structural_and_gates():
     assert "cant_block_grant" not in _keys("Pacifism")
 
 
+def test_a_typed_cant_block_is_not_read_again_by_its_words():
+    """Hobble and Kirtar's Desire: "Enchanted creature can't attack" beside a "can't
+    block" that holds under a condition is Pacifism's shape, an answer to one creature.
+    The typed read leaves it out, and the scan of the words does not let it in again.
+    With the "can't attack" gone, what is left is a creature that can't block."""
+
+    def _cant_attack_gone(rec: dict) -> None:
+        (cant_block,) = (d for d in rec["static_abilities"] if d["mode"] == "CantBlock")
+        assert len(rec["static_abilities"]) == 2
+        rec["static_abilities"] = [cant_block]
+
+    for name in ("Hobble", "Kirtar's Desire"):
+        assert "cant_block_grant" not in {s.key for s in test_signals(name)}, name
+        alone = _idents_as_typed(name, _cant_attack_gone)
+        assert ("cant_block_grant", "you", "") in alone, name
+
+
 def test_global_ability_grant_quoted_gates():
     """CR 113.3 / 604.3 / 613.1f: a QUOTED ability granted to your creature
     board fires scope "any" (Cryptolith Rite, Battery Bearer); a bare

@@ -1210,7 +1210,8 @@ def _arm_cant_block_grant(tree: ConceptTree) -> ConceptNode | None:
     """Synthesize a ``cant_block_grant`` node for the two marker-pass
     residues (the deleted per-unit raw scan + whole-oracle modal-bullet/
     quote scan relocated verbatim), gap-gated against
-    :func:`has_structural_cant_block_grant`."""
+    :func:`has_structural_cant_block_grant`, which has judged every static whose
+    ``CantBlock`` is typed: such a unit's words are not read again."""
     if has_structural_cant_block_grant(tree):
         return None
     for unit in tree.units:
@@ -1220,9 +1221,7 @@ def _arm_cant_block_grant(tree: ConceptTree) -> ConceptNode | None:
             unit.origin == "static"
             and len(tree.units) > 1
             and any(
-                static_mode_tag(sd) == "CantBlock"
-                and tag_of(getattr(sd, "affected", None)) == "SelfRef"
-                for sd in iter_static_defs(unit.node)
+                static_mode_tag(sd) == "CantBlock" for sd in iter_static_defs(unit.node)
             )
         ):
             continue

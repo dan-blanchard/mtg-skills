@@ -59,7 +59,8 @@ def _the_one(named: Iterable[Named | None]) -> Named | None:
 @dataclass(frozen=True)
 class ParseContext:
     """``last``: the object the instruction before acted on. ``event``: the object of
-    the trigger's event. ``player``: the player of that event ("that player").
+    the trigger's event, ``second``: another one its words name ("a creature dealt
+    damage by enchanted creature"). ``player``: that event's player ("that player").
     ``guard``: the object the condition in front spoke of. ``zone``: where the event put
     its object ("When ~ dies"). ``actor``: who did the instruction before, where a third
     person did ("each opponent loses 1 life and discards a card"). ``chose``: a player
@@ -83,6 +84,7 @@ class ParseContext:
 
     last: Named | None = None
     event: Named | None = None
+    second: Named | None = None
     player: dict | None = None
     guard: Named | None = None
     zone: str | None = None
@@ -110,12 +112,14 @@ class ParseContext:
         before = self.last or self.event
         if self.guard is not None and self.guard.bearer and before == Named(SELF):
             return self.guard
-        return _the_one((before, self.guard))
+        return _the_one((before, self.guard, self.second))
 
     def that(self, kind: str) -> Named | None:
         """What "that <kind>" stands for: never the card itself, which a card calls by
-        its name (CR 201.5) or "this creature"."""
-        spoken = (self.last or self.event, self.guard)
+        its name (CR 201.5) or "this creature". Of an event's two objects: the one that
+        is of the kind, where the other is not."""
+        second = self.second if self.second and kind in self.second.kinds else None
+        spoken = (self.last or self.event, self.guard, second)
         first = _the_one(n for n in spoken if n is not None and not n.itself)
         if first is None or kind not in first.kinds:
             return None
@@ -124,7 +128,8 @@ class ParseContext:
     def other_than(self) -> dict | None:
         """What "other" is other than: the card itself where no other object was named,
         the target the instruction before chose, or nothing we can tell."""
-        spoken = [n for n in (self.last or self.event, self.guard) if n is not None]
+        named = (self.last or self.event, self.guard, self.second)
+        spoken = [n for n in named if n is not None]
         if all(n.itself for n in spoken):
             return SELF
         one = _the_one(spoken)
@@ -222,7 +227,7 @@ EVENTS: dict[str, Event] = {
 }
 #: The fields of a trigger that hold who or what its event is about.
 _ABOUT = ("valid_card", "valid_source", "valid_target")
-_ANY_PLAYER = {"type": "Player"}
+ANY_PLAYER = {"type": "Player"}
 _SPELL = frozenset({"spell"})
 _PERMANENT = frozenset(t.lower() for t in PERMANENT_TYPES)
 
@@ -274,6 +279,8 @@ def of_trigger(trig: dict | None) -> ParseContext:
     if named.itself or not isinstance(held, dict):
         return ParseContext(event=UNTOLD, player=player)
     kinds = _SPELL if mode == "SpellCast" else kinds_of(held)
+    if zone == "Graveyard":
+        kinds |= {"card"}  # what died is a card there (CR 400.7)
     return replace(told, event=Named(TRIGGERING, kinds))
 
 
@@ -289,7 +296,7 @@ def _an_opponent(node: object) -> bool:
 
 def _no_object(node: object) -> bool:
     """Whether a field beside the event's object names no second object."""
-    of_nobody = node in (None, _ANY_PLAYER, {"type": "Controller"})
+    of_nobody = node in (None, ANY_PLAYER, {"type": "Controller"})
     return of_nobody or _an_opponent(node)
 
 
@@ -297,7 +304,7 @@ def _that_player(trig: dict, named: Event) -> dict | None:
     """The one player the event names, where it names one: whom damage was dealt to, or
     whose step begins ("each player's upkeep", "each opponent's")."""
     who = trig.get("valid_target")
-    if named.that_player is None or not (who == _ANY_PLAYER or _an_opponent(who)):
+    if named.that_player is None or not (who == ANY_PLAYER or _an_opponent(who)):
         return None
     return {"type": named.that_player}
 
@@ -335,7 +342,7 @@ def chosen_player(body: dict) -> dict | None:
     them. Nothing where it chooses none: phase numbers objects chosen as well."""
     target = (body.get("effect") or {}).get("target")
     group = body.get("declares_chosen_group")
-    if group is None or not (target == _ANY_PLAYER or _an_opponent(target)):
+    if group is None or not (target == ANY_PLAYER or _an_opponent(target)):
         return None
     return {"type": "DeclaredPlayer", "group": group}
 
