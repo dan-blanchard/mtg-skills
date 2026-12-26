@@ -9287,11 +9287,19 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 
 ## From slice `popular-gaps` (2026-12-25)
 
-- **A card that is no creature, cast face down, has no figure** (Concealed Weapon, Gift of Doom, Zoetic Cavern; learned as "another
-  cast"): `links/face_down.py` reads creature cards alone, and the 2/2 for three mana is a body the card has nowhere else. LOW.
-- **How often an opponent makes you discard is counted by nobody**: Loxodon Smiter and Wilt-Leaf Liege stand at a step (`seldom`).
-- **A creature a Saga takes is one, where the chapter takes "up to two"** (The Super Hero Civil War): the second needs the counted
-  second target under a mana value. LOW.
+- **A morph cost that is no mana** (Gift of Doom: "Morph—Sacrifice another creature") has no face-down cast: `links/face_down.py` reads a price in mana.
+- **How often an opponent makes you discard, on Brawl and Commander**: Wilt-Leaf Liege and three others read limited's one count (.006), LOW there.
+- **A creature a Saga takes is one, where the chapter takes "up to two"** (The Super Hero Civil War): the log has 1.40 for the .75 read, 1.62 at
+  each first chapter. LOW.
+- **The saddle's price takes back the whole gain** of District Mascot's counters (1.48 for 1.48), a line used .95 times a game: LOW.
+- **The price of permanents tapped is said in "creatures"** where a Gate or an artifact is tapped (Guild Summit): the taps' unit.
+- **A second trigger of a turn is read HIGH** (`having.second_share`): Elrond, Lord of Rivendell .50 for the log's .21 to .46, Sizzling Soloist .29 for .13 to .24.
+- **Boosts and removals read no line's own count** (`own_counts.READ_BY`), but for a counter on each permanent of a kind and a line used from the hand:
+  373 counter links of limited's cards have one. "If aimed at your own" of Norin, Swift Survivalist reads .95 for .43.
+- **What a hone counter on each Equipment adds is on limited alone**: how many Equipment you have is counted nowhere else (Dwalin, Weaponmaster has a word there).
+- **"When you cast or cycle this card"** (Warped Tusker, Drownyard Lurker) makes its token on the casts alone: .47 for .65. LOW.
+- **Progenitor Mimic's token each upkeep** ("create a token that's a copy of this creature", added to a copy) is a body a turn and on no figure: LOW, the line open.
+- **"The top X plus one cards", in two piles** (Epiphany at the Drownyard): phase writes X; the pile put into the graveyard has a word.
 - **What a lock's "loses all abilities" is worth beside a new base size** is on no figure: Trickster's Elk reads 0 beside its creature.
 - **Counters put on every creature of a token's kind** are the token's size only where the token is printed with toughness 0. With a
   body of its own (Insidious Roots, Havengul Runebinder) the counters stay the boost number's, on the tokens and the rest alike.

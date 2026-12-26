@@ -214,7 +214,8 @@ def second_enters(kind: str, turn: int) -> float:
 
 def second_share(kind: str, turn: int) -> float:
     """The share of the permanents of ``kind`` entering on your own turn ``turn`` that
-    are not the first of it: how often a trigger on them goes off again."""
+    are not the first of it: how often a trigger on them goes off again. HIGH where the
+    log could be asked (Elrond, Lord of Rivendell; Sizzling Soloist)."""
     own = turn_counts()["enters"][kind]["own"]["mean"]
     return second_enters(kind, turn) / float(own[min(turn, len(own)) - 1])
 

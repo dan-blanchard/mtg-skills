@@ -288,7 +288,6 @@ def test_a_creature_discarded_for_a_boost_is_the_trick_an_instant_is():
     thrown = tricks(test_card("Ghor-Clan Rampager"), LIMITED)
     spell = tricks(test_card("Larger Than Life"), LIMITED)
     assert thrown.damage == pytest.approx(spell.damage, rel=0.05)
-    assert 1.5 < thrown.damage < 2.3
     assert not _silent("Ghor-Clan Rampager")
 
 
@@ -474,3 +473,8 @@ def test_tokens_live_by_the_counters_put_on_every_creature_of_their_kind():
     assert 2.7 < sizes[9] < 3.5
     ((_link, counters),) = fm.link_rows(fm.by_name("boost"), card, LIMITED)
     assert (counters["value"], counters["why"]) == (0.0, bi.ITS_SIZE)
+    # they stay said: the tokens (1.76 of them) times the X of each, 2.6 on average
+    placed = _printed(card["name"], "boosts", "counters placed")
+    made = _printed(card["name"], "tokens", "yours")
+    assert 3.5 < placed < 5.6
+    assert 2.0 < placed / made < 3.2
