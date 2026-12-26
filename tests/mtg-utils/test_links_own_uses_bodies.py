@@ -17,6 +17,7 @@ from mtg_utils._analysis.links import arriving_bodies as arb
 from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import cast_turn as ct
+from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import made_body_impact as mb
 from mtg_utils._analysis.links import mana_impact as mi
@@ -472,3 +473,93 @@ def test_an_amount_counted_on_the_board_is_held_from_each_cast():
         _mana("Avengers: Under Siege")[1]
         < _mana("Avengers: Under Siege", counted=False)[1]
     )
+
+
+# ── Costs ────────────────────────────────────────────────────────────────────
+
+
+def _saved(name, part, *, counted=True):
+    """The mana a card's cost changes save, by part, a seen copy."""
+    card = testkit.test_card(name)
+    board = replace(ways.as_cast(card, COUNTED), own_counts=counted)
+    return math.fsum(
+        value.value
+        for link in ci.figured_links(card)
+        for named, value in ci.link_parts(card, link, board)
+        if named == part
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        ("Plate Armor", 1.6, 1.7),  # 1.65 equips, {1} for one other Equipment
+        ("The Lonely Mountain", 0.24, 0.45),  # .988 uses, .35 Equipment beside it
+        ("Starport Security", 1.15, 1.26),  # .863 uses, {2} in .7 of them
+        ("Jodah's Codex", 6.4, 7.5),  # 2.206 uses, three basic land types
+        ("Qiqirn Merchant", 0.17, 0.2),  # .182 uses, one Town
+    ],
+)
+def test_an_ability_is_cheaper_as_often_as_it_was_used(name, low, high):
+    assert low < _saved(name, "abilities") < high
+
+
+def test_a_power_up_is_cheaper_on_no_more_casts_than_it_was_used():
+    """Its mana cost less if it entered this turn (CR 702.193a): Stature's lands pay
+    for both on .53 casts, and .38 copies used it at all; Nick Fury .34 and .18."""
+    for name, value, uses in (
+        ("Stature, Size Shifter", 1, 0.38),
+        ("Nick Fury, Agent of S.H.I.E.L.D.", 1, 0.182),
+    ):
+        assert _saved(name, "abilities") == pytest.approx(value * uses, abs=0.002)
+        assert _saved(name, "abilities", counted=False) > value * uses
+
+
+def test_spells_cost_less_on_the_turns_the_line_was_used():
+    """1.739 attacks of Goblin Maskmaker, .82 face-down spells after each at most;
+    Tamiyo's seven loyalty was reached by .014 copies."""
+    assert 1.2 < _saved("Goblin Maskmaker", "yours") < 1.45
+    assert _saved("Tamiyo, Field Researcher", "yours") < 0.03
+    assert _saved("Tamiyo, Field Researcher", "yours", counted=False) > 0.09
+
+
+def test_a_free_cast_comes_as_often_as_the_card_it_finds():
+    """Hidden Courtyard's {4}{W}, {T} and its end: .357 discovers, the mana of a card
+    of 4 or less each (1.8 of it, a land in none)."""
+    assert 0.55 < _saved("Hidden Courtyard", "yours") < 0.75
+
+
+# ── What every reader keeps ──────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "family", "count"),
+    [
+        ("Krenko, Mob Boss", "tokens", "counted: 1.01 a copy"),
+        ("Reassembling Skeleton", "arrivals", "counted: 1.28 a copy"),
+        ("Hoarding Ogre", "mana", "counted: 0.93 a copy"),
+        ("Plate Armor", "cost changes", "counted: 1.65 a copy"),
+    ],
+)
+def test_the_readout_names_the_count(name, family, count):
+    readout = value_readout.card_readout(testkit.test_card(name), COUNTED)
+    said = [
+        str(figure)
+        for found in readout.families
+        if found.family == family
+        for figure in found.figures
+    ]
+    assert any(count in one for one in said), said
+
+
+def test_a_counted_return_is_not_said_to_come_once():
+    words = {
+        board.own_counts: str(
+            value_readout.card_readout(
+                testkit.test_card("Reassembling Skeleton"), board
+            )
+        )
+        for board in (COUNTED, LIMITED)
+    }
+    assert arb.REPEATS in words[False]
+    assert arb.REPEATS not in words[True]

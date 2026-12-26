@@ -627,7 +627,8 @@ def link_arrived(
         if own is None:
             return got
         events, points = own
-        marks += [REPEATS] if kind == PAID else []
+        counted = link.own_use is not None and link.own_use.holds
+        marks += [REPEATS] if kind == PAID and not counted else []
         marks += [link.returns_as] if kind == DOWN else []
         marks += [PRICED_RETURN] if _share_row(kind, link) == TRIGGER_PAID else []
         marks += [ONE_TURN] if link.one_turn else []

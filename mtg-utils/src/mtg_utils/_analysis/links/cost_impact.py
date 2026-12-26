@@ -83,7 +83,14 @@ from typing import TYPE_CHECKING, Any, cast
 from mtg_utils._analysis.costs import SELF_PAYING_KEYWORDS
 from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import cost_changes as cc
-from mtg_utils._analysis.links import counted_cuts, gates, having, how_many, how_often
+from mtg_utils._analysis.links import (
+    counted_cuts,
+    gates,
+    having,
+    how_many,
+    how_often,
+    own_counts,
+)
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cast_turn import second_cast
 from mtg_utils._analysis.links.cost_changes import (
@@ -126,7 +133,7 @@ from mtg_utils._analysis.links.labels import (
     taxes_opponents,
     taxes_you,
 )
-from mtg_utils._analysis.links.life_impact import chance, reading, uses
+from mtg_utils._analysis.links.life_impact import chance, counted_uses, reading
 from mtg_utils._analysis.links.mana_impact import count_on
 from mtg_utils._card_ir.crosswalk.reads import COND_OPPONENT, ability_cost
 from mtg_utils._card_ir.trees import trees_for
@@ -1043,6 +1050,7 @@ def _vehicle(card: dict, link: CostLink) -> GraveyardLink:
         branch=link.branch,
         ability=link.ability,
         unpriced=tuple(dict.fromkeys(words)),
+        own_use=link.own_use,
         **facts,
     )
 
@@ -1053,7 +1061,9 @@ def _one_shot_value(
     """A one-shot reduction at the uses its delivery gives: the next spell's
     amount once a use (at most one matching cast that turn), a reduction that
     lasts the turn at your own turn's matching casts; with ``spent``, each use's
-    saving read as mana that had a use on its turn."""
+    saving read as mana that had a use on its turn. Where its line has a count
+    (``own_counts``), the uses are the count's, with what it holds lifted."""
+    link = own_counts.on(card, link, board)
     amount = _amount(link)
     if amount is None:
         return Part(status="unsized", why=(COUNTED if link.counts else NO_AMOUNT,))
@@ -1064,7 +1074,7 @@ def _one_shot_value(
         event = replace(event, once=True)
     life = cast("LifeLink", _vehicle(card, link))
     read = reading(life, card, board)
-    profile = uses(read, printed_value(card), board, stays_as(card))
+    profile = counted_uses(read, card, board)
     used = 0.0
     for turn, count in profile:
         each = how_often.on_turn(event, board, round(turn))[0]
@@ -1090,14 +1100,19 @@ def _ability_cut(
 ) -> Part:
     """What the card's own ability costs less ("This ability costs {1} less to activate
     for each creature card in your graveyard"): the cut on each turn it is used, at the
-    uses its printed mana gives (low: the cheaper ability is used more). A cut by the
-    card's own mana cost on the turn it entered: its cost, on the casts whose lands
-    pay card and ability on that turn. With ``spent``, that saving as mana that had a
-    use."""
+    ability's own count (``own_counts``; high, for some of those uses came of the lower
+    price and are in the ability's own number), else at the uses its printed mana gives
+    (low: the cheaper ability is used more). A cut by the card's own mana cost on the
+    turn it entered: its cost, on the casts whose lands pay card and ability on that
+    turn, and on no more of them than the ability was used at all, that turn or later.
+    With ``spent``, that saving as mana that had a use."""
     word = _abilities_word(link)
     if word:
         return Part(status="unsized", why=(word,))
-    unit = cast("LifeLink", _vehicle(card, replace(link, conditional=False)))
+    # (what the count of its uses holds is no condition of the cut)
+    counted = own_counts.on(card, link, board).own_use
+    used_so = replace(link, conditional=False, own_use=counted)
+    unit = cast("LifeLink", _vehicle(card, used_so))
     if link.counts == _ITS_MANA_COST:
         from mtg_utils._analysis.links.ways import lands_at_least
 
@@ -1106,10 +1121,10 @@ def _ability_cut(
             (turn, share * lands_at_least(asked, board, turn))
             for turn, share in cast_turns(printed_value(card), board, stays_as(card))
         )
+        profile = own_counts.at_most(unit, profile)
         cut, status = (lambda _turn: printed_value(card)), "stated"
     else:
-        read = reading(unit, card, board)
-        profile = uses(read, printed_value(card), board, stays_as(card))
+        profile = counted_uses(reading(unit, card, board), card, board)
         cut, status = _cut_a_use(card, link, board)
     value = sum(
         count * (cut(turn) if spent is None else spent(turn, cut(turn)))

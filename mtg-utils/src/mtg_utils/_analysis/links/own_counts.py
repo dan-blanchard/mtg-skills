@@ -624,6 +624,7 @@ def _is_damage_by_a_kind(side: object) -> bool:
 READ_BY = frozenset(
     {
         "BodyLink",
+        "CostLink",
         "DrawLink",
         "EffectEventLink",
         "EnterLink",
@@ -959,6 +960,18 @@ def level(
             stands, ours = own, _used(own, met)
         return tuple((turn, n * held / ours) for turn, n in stands) if ours else profile
     most = held * counted.ceiling_times
+    if ours <= most:
+        return profile
+    return tuple((turn, n * most / ours) for turn, n in profile)
+
+
+def at_most(link: object, profile: Profile) -> Profile:
+    """``profile``, some of a line's uses alone (those on the turn its card came),
+    brought down to the line's own count of them all."""
+    counted: Use | None = getattr(link, "own_use", None)
+    if counted is None or not counted.holds:
+        return profile
+    ours, most = _used(profile, None), math.fsum(counted.uses) * counted.taken
     if ours <= most:
         return profile
     return tuple((turn, n * most / ours) for turn, n in profile)
