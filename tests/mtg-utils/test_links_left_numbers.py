@@ -156,10 +156,11 @@ def test_the_card_is_one_of_the_group_its_line_names():
 
 
 def test_a_card_its_own_line_does_not_name_is_beside_the_group():
-    """ "Mounts and Vehicles you control have hexproof": Miriam is a Human, so 1.5 of the
-    2.5 creatures out beside her may be Mounts, not all of them."""
+    """ "Mounts and Vehicles you control have hexproof": Miriam is a Human, so she is none
+    of them. Of the 2.5 creatures out beside her on turn 6, .18 are Mounts in her own
+    set, and its decks have .02 Vehicles, crewed .42 of the time (all sets' have .21)."""
     miriam = test_card("Miriam, Herd Whisperer")
-    assert 0.09 < _figure(miriam, "protection", "yours") < 0.13
+    assert 0.07 < _figure(miriam, "protection", "yours") < 0.10
 
 
 def test_a_goblin_that_gives_goblins_haste_has_it():

@@ -34,9 +34,9 @@ creatures of theirs. An {X} in the cleave cost is not read (Lantern Flare).
 Civil War .75.
 
 **8. A hone counter is +1/+0** on the creature its Equipment is attached to (CR 122.1j), one for "each Equipment you control": as many as the average
-deck of the card's set has out on the turns the line is used (The Hobbit: .1 on turn 2, .42 on turn 6), as often as the log has the line. Any other card that counts your Equipment or Vehicles reads its own
-set's too (Cloudspire Captain .92 points, The Lonely Mountain). Dwalin,
-Weaponmaster .74 counters, 1.0 points. His holders have twice that many, .79 at each use, 1.6 counters: that is fit's.
+deck of the card's set has out on the turns the line is used (The Hobbit: .1 on turn 2, .42 on turn 6), as often as the log has the line. Dwalin, Weaponmaster .74 counters, 1.0 points. His holders have twice
+that many, .79 at each use, 1.6 counters: that is fit's. Any other card that counts your Equipment or Vehicles reads its own set's too (The Lonely
+Mountain; Cloudspire Captain .63 to .92 points, for its set is full of Vehicles; Miriam, Herd Whisperer's hexproof .13 to .09, for hers has .02 on turn 6).
 
 **9. The pile you do not get is your graveyard's** (CR 700.3): the smaller half of the cards comes to your hand, the larger half
 is milled. Curator of Destinies 1.3 cards and 2.06 milled; Atris, Oracle of Half-Truths, Sauron's Ransom and Riddles in the Dark. phase writes three

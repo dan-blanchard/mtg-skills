@@ -178,9 +178,9 @@ def test_a_stun_counter_on_your_own_turn_asks_whose_turn_it_is():
     ("name", "family", "low", "high"),
     [
         # hexproof during your turn stops what would take your Mounts on your own turn:
-        # .28 .34 .37 of a round's leavings (turns 5, 7 and 9), on the Mounts among the
-        # creatures beside her (1.8 of 2.8 on turn 6: she is a Human), .11 points
-        ("Miriam, Herd Whisperer", "protection", 0.09, 0.13),
+        # .28 .34 .37 of a round's leavings (turns 5, 7 and 9), on the .18 Mounts beside
+        # her on turn 6 (she is a Human) and her set's .02 Vehicles, .08 points
+        ("Miriam, Herd Whisperer", "protection", 0.07, 0.10),
         # ... indestructible, on its own body: 1.35 points (at the one value 2.78)
         ("Zurgo Helmsmasher", "protection", 1.2, 1.5),
         # two creatures of yours dead this turn, .008 .019 .024 of turns 5, 7 and 9
