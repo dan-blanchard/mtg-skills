@@ -129,6 +129,7 @@ def test_the_event_a_replacement_replaces_is_no_gain_of_its_line():
     }
     assert words["Connive", "replacement"] == di.AS_IT_WOULD_HAVE
     assert not words["Draw", "replacement"]
+    assert not _silent("Leader, Super-Genius")
 
 
 def test_a_replacement_of_what_the_card_does_comes_as_often_as_that_line():
@@ -149,7 +150,6 @@ def test_a_replacement_of_what_the_card_does_comes_as_often_as_that_line():
     assert 1.6 < more("Leader, Super-Genius", "Draw", LIMITED) < 2.2
     assert 2.2 < _printed("Leader, Super-Genius", "card draw", "yours") < 2.7
     assert 0.20 < more("Twists and Turns", "Scry", COUNTED) < 0.23
-    assert not _silent("Leader, Super-Genius")
 
 
 def test_a_card_drawn_in_place_of_a_draw_is_no_draw_of_the_cards_own():
@@ -308,6 +308,7 @@ def test_a_pile_of_x_cards_put_into_the_graveyard_keeps_its_word():
 
 
 # ── bloodrush ────────────────────────────────────────────────────────────────────
+# invariant: on the plain board both read as before; its own count is the next test's
 def test_a_creature_discarded_for_a_boost_is_the_trick_an_instant_is():
     """{R}{G}, discard it: +4/+4 and trample for the turn, as Larger Than Life gives for
     the same two mana."""
@@ -485,6 +486,7 @@ def test_a_loss_of_power_counts_the_cards_of_their_graveyard():
 
 
 # ── tokens sized by the counters their line puts on their kind ───────────────────
+# invariant: the counters placed were said already, and no test held them
 def test_tokens_live_by_the_counters_put_on_every_creature_of_their_kind():
     """X Fractals with X counters each, X the mana past {U} halved: 1/1 on turn 3, two
     2/2 on turn 5; and the counters are no second figure."""
