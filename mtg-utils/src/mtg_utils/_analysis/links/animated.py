@@ -55,6 +55,7 @@ from mtg_utils._analysis.links.impact import printed_value, stays_as
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
+    iter_typed_nodes,
     list_field,
     normalised_keyword_name,
 )
@@ -121,6 +122,8 @@ _TIMED = frozenset({"fading", "vanishing"})
 _GRANTS = frozenset({"GrantTrigger", "GrantAbility", "GrantStaticAbility"})
 #: The one a learned kind holds (``ability_classes.HANDED_TRIGGER``).
 _HANDED = frozenset({"GrantTrigger"})
+#: phase's instructions that make a token.
+_MAKES = frozenset({"Token", "CopyTokenOf"})
 #: Whose creatures a copy may choose (the target's controller): the sides read.
 _ANY = ("yours", "theirs")
 _WHOSE = {"You": ("yours",), "Opponent": ("theirs",)}
@@ -484,6 +487,14 @@ def _sacrifices(mod: object) -> bool:
     return tag_of(effect) == "Sacrifice" and _self(getattr(effect, "target", None))
 
 
+def _makes_a_token(mod: object) -> bool:
+    """Whether an added trigger makes a token: "at the beginning of your upkeep, create
+    a token that's a copy of this creature" (Progenitor Mimic), a body a turn and no
+    text of the copy's own."""
+    trigger = getattr(mod, "trigger", None)
+    return any(tag_of(n) in _MAKES for n in iter_typed_nodes(trigger))
+
+
 def _a_copy(tree: ConceptTree) -> Becomes | None:
     """A replacement that has a creature enter as a copy of a creature: one of printed
     toughness 0, or one with a body of its own that may, whenever it is cast."""
@@ -520,6 +531,7 @@ def _a_copy(tree: ConceptTree) -> Becomes | None:
                 continue
             grants = {tag_of(m) for m in extra} & _GRANTS
             open_units = (index,) if grants else ()
+            handed = grants == _HANDED and not any(map(_makes_a_token, extra))
             if added & _TIMED or any(_sacrifices(mod) for mod in extra):
                 return Becomes(COPY, open_units=open_units, unread=SACRIFICES_ITSELF)
             return Becomes(
@@ -529,8 +541,8 @@ def _a_copy(tree: ConceptTree) -> Becomes | None:
                 units=(index,)
                 if all(tag_of(mod) in _TYPE_WORDS for mod in extra)
                 else (),
-                open_units=() if grants == _HANDED else open_units,
-                handed_units=open_units if grants == _HANDED else (),
+                open_units=() if handed else open_units,
+                handed_units=open_units if handed else (),
             )
     return None
 

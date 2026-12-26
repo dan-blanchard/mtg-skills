@@ -5402,6 +5402,32 @@ def cards_piled(node: object) -> int | None:
     return looked
 
 
+def shown_in_piles(unit: AbilityUnit) -> object | None:
+    """The look at the top of your library whose cards are split into two piles, the one
+    chosen going to your hand and the other into your graveyard, in phase's older form
+    (Steam Augury): a reveal, a choice, and a move "from the graveyard" to your hand
+    of what was chosen, which is all it writes of the other pile. ``None`` for any other
+    line."""
+    nodes = [c.node for c in unit.effects]
+    look = next((n for n in nodes if tag_of(n) in ("Dig", "RevealTop")), None)
+    if look is None:
+        return None
+    taken = any(
+        tag_of(n) == "ChangeZone"
+        and getattr(n, "origin", None) == "Graveyard"
+        and getattr(n, "destination", None) == "Hand"
+        and tag_of(getattr(n, "target", None)) == "ParentTarget"
+        for n in nodes[nodes.index(look) + 1 :]
+    )
+    return look if taken else None
+
+
+def cards_shown(look: object) -> int | None:
+    """How many cards a look at the top of a library shows, ``None`` for an X."""
+    count = getattr(look, "count", None)
+    return count if isinstance(count, int) else count_amount(count)[0]
+
+
 def unchosen_to(node: object) -> str:
     """The zone the pile not taken of a ``SeparateIntoPiles`` goes to."""
     rest = getattr(getattr(node, "unchosen_pile_effect", None), "effect", None)
@@ -5415,20 +5441,11 @@ def _own_count(unit: AbilityUnit, link: DrawLink) -> DrawLink:
     drawn past those you choose to discard ("that many cards plus one": none need be,
     and what is discarded is made good)."""
     nodes = [c.node for c in unit.effects]
-    look = next((n for n in nodes if tag_of(n) in ("Dig", "RevealTop")), None)
-    count = getattr(look, "count", None)
-    seen = count if isinstance(count, int) else count_amount(count)[0]
-    after = nodes[nodes.index(look) + 1 :] if look is not None else []
     if link.verb == "SeparateIntoPiles":  # phase's own form (Fact or Fiction)
         piled, seen = link.amount is None, link.looked
     else:
-        piled = any(
-            tag_of(n) == "ChangeZone"
-            and getattr(n, "origin", None) == "Graveyard"
-            and getattr(n, "destination", None) == "Hand"
-            and tag_of(getattr(n, "target", None)) == "ParentTarget"
-            for n in after
-        )
+        look = shown_in_piles(unit)
+        piled, seen = look is not None, cards_shown(look)
     if piled and seen and link.route == "to_hand":
         from mtg_utils._analysis.links.how_many import pile_kept
 

@@ -18,7 +18,13 @@ from mtg_utils._analysis.links import face_down as fd
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import how_many as hm
 from mtg_utils._analysis.links import noncreature_impact as nc
-from mtg_utils._analysis.links import own_casts, own_counts, paid, takes_impact
+from mtg_utils._analysis.links import (
+    opened,
+    own_casts,
+    own_counts,
+    paid,
+    takes_impact,
+)
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.impact import BOARDS as COUNTED_BOARDS
@@ -256,6 +262,23 @@ def test_the_pile_not_taken_goes_to_the_graveyard():
     assert (link.count, link.keeps) == (5, 2)
     assert 1.6 < _learned("Curator of Destinies")["mill"] < 2.3
     assert not _silent("Curator of Destinies")
+
+
+@pytest.mark.parametrize("name", ["Steam Augury", "Intrude on the Mind"])
+def test_the_pile_an_opponent_leaves_goes_to_the_graveyard(name):
+    """Five cards revealed, the smaller pile taken: three milled, on .7 of the copies
+    seen. phase writes these as a reveal and a choice, no two piles."""
+    (link,) = card_mill_links(test_card(name))
+    assert (link.count, link.keeps) == (5, 2)
+    assert 1.6 < _printed(name, "mill", "yours") < 2.4
+    assert not _silent(name)
+
+
+def test_a_pile_of_x_cards_put_into_the_graveyard_keeps_its_word():
+    epiphany = test_card("Epiphany at the Drownyard")
+    assert card_mill_links(epiphany) == ()
+    words = [one.word for one in opened.open_lines(epiphany).values()]
+    assert words == [opened.PILE_REST]
 
 
 # ── bloodrush ────────────────────────────────────────────────────────────────────

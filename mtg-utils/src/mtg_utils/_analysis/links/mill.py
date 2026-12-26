@@ -52,7 +52,13 @@ from mtg_utils._analysis.links.boosts import (
 from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.creature_body import _buried
 from mtg_utils._analysis.links.deaths import ability_key
-from mtg_utils._analysis.links.draws import cards_piled, take_arms, unchosen_to
+from mtg_utils._analysis.links.draws import (
+    cards_piled,
+    cards_shown,
+    shown_in_piles,
+    take_arms,
+    unchosen_to,
+)
 from mtg_utils._analysis.links.holds import asked
 from mtg_utils._analysis.links.how_often import Event
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
@@ -481,14 +487,23 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[MillLi
                 },
             )
         )
-    out += _piles(tree, base, nodes)
+    out += _piles(tree, unit, base, nodes)
     return out
 
 
-def _piles(tree: ConceptTree, base: MillLink, nodes: list) -> list[MillLink]:
+def _piles(
+    tree: ConceptTree, unit: AbilityUnit, base: MillLink, nodes: list
+) -> list[MillLink]:
     """The cards of the top of your library split into two piles, the one not taken put
     into your graveyard (CR 700.3): a look that keeps the smaller half, as the draw
-    family reads the pile taken (``how_many.pile_kept``)."""
+    family reads the pile taken (``how_many.pile_kept``). In phase's older form
+    (``draws.shown_in_piles``) the look itself holds how many."""
+    look = shown_in_piles(unit)
+    split = [
+        (node, cards_shown(node)) if node is look else (node, cards_piled(node))
+        for node in nodes
+        if node is look or unchosen_to(node) == _GRAVEYARD
+    ]
     return [
         replace(
             base,
@@ -501,8 +516,8 @@ def _piles(tree: ConceptTree, base: MillLink, nodes: list) -> list[MillLink]:
             conditional=_stated_condition(tree, node),
             **_record_facts(tree, node),
         )
-        for node in nodes
-        if (many := cards_piled(node)) and unchosen_to(node) == _GRAVEYARD
+        for node, many in split
+        if many
     ]
 
 

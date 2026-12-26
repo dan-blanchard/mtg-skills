@@ -159,8 +159,9 @@ def test_a_copy_whose_added_text_is_unread_keeps_a_true_word(name, word):
     ("name", "open_"),
     [
         ("Phantasmal Image", True),
-        # a triggered ability alone: learned as a text handed out
-        ("Progenitor Mimic", False),
+        # a triggered ability alone: learned as a text handed out, but one that makes
+        # a token: a body a turn
+        ("Progenitor Mimic", True),
         ("Copycrook", False),
         ("Pirated Copy", False),
         # nothing added, and a keyword alone: nothing left open
