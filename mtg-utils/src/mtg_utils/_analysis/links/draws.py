@@ -83,6 +83,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     bought_with_a_card,
     cast_trigger_breadth,
     chooser_tag,
+    chooses_of_the_shown,
     controller_paid_cost_leaves,
     counted_cast_zones,
     drawing_players,
@@ -141,8 +142,9 @@ from mtg_utils._card_ir.crosswalk.reads import (
 )
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
 from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
+from mtg_utils._card_ir.oracle.slots import OUR_EFFECTS
 from mtg_utils._card_ir.paid_costs import ANY_NUMBER, cost_count
-from mtg_utils._card_ir.recovery import parked_discard
+from mtg_utils._card_ir.recovery import escaped_discard, parked_discard
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -493,6 +495,7 @@ NO_DRAW_EFFECTS: frozenset[str] = frozenset(
         "HordePlayCard",
         "Incubate",
         "Intensify",
+        "LookAtFaceDown",
         "LoseAllPlayerCounters",
         "LoseLife",
         "LoseTheGame",
@@ -599,7 +602,7 @@ STATIC_ROUTES: dict[str, str] = {
 #: read as the moves they are), a life gain (Lich), a scry (Eligeth,
 #: Crossroads Augur), prevented damage (Swans of Bryn Argoll).
 
-_EFFECT_TAGS: frozenset[str] = frozenset(EFFECT_VARIANTS)
+_EFFECT_TAGS: frozenset[str] = OUR_EFFECTS.union(EFFECT_VARIANTS)
 
 #: Fields of the shared effect walk (``reads.effect_child_items``) whose child
 #: is an alternative, not the next instruction: each starts a body of its own.
@@ -800,6 +803,9 @@ class DrawLink:
     #: For an amount that is a count (:attr:`amount` ``None``): what it counts
     #: (``how_many.amount_key``) and how many times it; ``None`` where no file answers.
     amount_at: tuple[str, int] | None = None
+    #: The least such an amount can be by the words, 0 where it can be none
+    #: (:mod:`least`): what the number reads where no file answers.
+    amount_least: int = 0
     #: For a gain whose one condition is what the card on top of your library is ("look
     #: at the top card. If it's a creature card, put it into your hand"): what it asks,
     #: in the words of :attr:`takes` (:func:`_top_asked`), as for the look beside it,
@@ -1362,16 +1368,33 @@ def _add(total: int | None, more: int | None) -> int | None:
     return None if total is None or more is None else total + more
 
 
+def _all_of(asked: object) -> list[object]:
+    """Each condition of an "and", or the one there is."""
+    return list_field(asked, "conditions") if tag_of(asked) == "And" else [asked]
+
+
+def _on_the_game(asked: object) -> bool:
+    if tag_of(asked) == "Not":
+        # "unless a permanent entered ... or you turned a permanent face up"
+        return _on_the_game(cast("Any", asked).condition)
+    if tag_of(asked) == "Or":
+        return all(map(_on_the_game, list_field(asked, "conditions")))
+    held = getattr(getattr(asked, "lhs", None), "qty", None)
+    counts = tag_of(asked) == "QuantityCheck"
+    return counts and tag_of(held) != "PreviousEffectAmount"
+
+
 def _gated_loss(root: object, node: object, gain: _Step) -> bool:
     """Whether a condition on the game, which the gaining instruction is not under,
     gates a loss from the hand (:attr:`DrawLink.loss_if`); not one about what the same
-    ability just did ("if you do", "if you draw one or more cards this way")."""
+    ability just did ("if you do", "if you draw one or more cards this way") alone:
+    "if you do, discard a card unless you turned a permanent face up this turn" is."""
     asked = effect_owner_condition(root, node)
     other = effect_owner_otherwise(root, node)
-    held = getattr(getattr(asked, "lhs", None), "qty", None)
+    game = [one for one in _all_of(asked) if tag_of(one) != "EffectOutcome"]
     return (
-        tag_of(asked) == "QuantityCheck"
-        and tag_of(held) != "PreviousEffectAmount"
+        bool(game)
+        and all(map(_on_the_game, game))
         and other is None
         and effect_owner_condition(root, gain.node) is None
     )
@@ -1420,7 +1443,7 @@ def _takes(
                 continue
             out.discards = _add(out.discards, n)
             out.discard_when = out.discard_when or ("before" if i < at else "after")
-        elif (escaped := legacy.drawn_escaped_discard(tree, unit, node)) is not None:
+        elif (escaped := escaped_discard(unit, node)) is not None:
             n, how = escaped
             # an escape met on every use takes no card (Wonderscape Sage's own
             # pick of the land its cost returns)
@@ -2059,6 +2082,7 @@ def _amount_at(tree: ConceptTree, unit: AbilityUnit, link: DrawLink) -> DrawLink
     if link.amount is not None or link.amount_kind != "counted" or link.looks_at:
         return link
     from mtg_utils._analysis.links import having, how_many
+    from mtg_utils._analysis.links.least import least_moved, least_of, of_an_event
 
     nodes = [c.node for c in unit.effects]
     mine = [n for n in nodes if tag_of(n) == link.verb]
@@ -2069,6 +2093,10 @@ def _amount_at(tree: ConceptTree, unit: AbilityUnit, link: DrawLink) -> DrawLink
                 continue
             before = tuple(nodes[: nodes.index(node)])
             key, times = how_many.amount_key(count, before, link.delivery)
+            least = least_of(count, tree, unit, link.delivery, before)
+            # ("for each opponent who does": their choice is a condition, and no amount)
+            least = least or int(link.opponent_decides and link.counts == "PlayerCount")
+            link = replace(link, amount_least=least)
             # (each mode of a spell is a unit of its own: Season of Loss)
             beside = [u for u in tree.units if link.delivery == "spell"]
             fed = [*nodes, *(c.node for other in beside for c in other.effects)]
@@ -2078,6 +2106,14 @@ def _amount_at(tree: ConceptTree, unit: AbilityUnit, link: DrawLink) -> DrawLink
             if key == how_many.POWER and not before and tag_of(own) == "SelfRef":
                 key = having.OWN_POWER  # "whenever this attacks, ... its power"
             return replace(link, amount_at=(key, times or 1)) if key else link
+    if link.counts in ("EventContextAmount", "Toughness"):
+        # a handed-out trigger's own event ("deals combat damage to a player, draw that
+        # many cards": Hunter's Prowess), whose instruction stands in no unit
+        least = link.counts == "Toughness" or of_an_event(link.delivery)
+        return replace(link, amount_least=int(least))
+    if link.verb == "ChangeZoneAll" and link.counts == "All" and mine:
+        before = tuple(nodes[: nodes.index(mine[0])])
+        return replace(link, amount_least=least_moved(mine[0], tree, unit, before))
     if link.counts == "PlayerCount" and link.route == "play":
         # a card of each player's library ("the top card of each player's library")
         return replace(link, amount_at=(how_many.PLAYERS, 1))
@@ -2516,6 +2552,8 @@ NO_ABILITIES = "no abilities"
 NO_MORE_THAN = "mv<="
 MANA_VALUES = (NO_MORE_THAN, "mv>=", "mv=")
 LEGENDARY = "legendary"
+#: A card with two faces, whichever is up (CR 712.1).
+DOUBLE_FACED = "double-faced"
 #: Predicates that say where a card is or whose, never what it is.
 _NO_KIND = frozenset({"InZone", "Another", "Owned"})
 #: The verb of a search of a library (CR 701.23a).
@@ -2597,6 +2635,7 @@ def _arm_words(filt: object) -> tuple[str, ...]:
         *(["mv=" + "|".join(map(str, exact))] if exact else []),
         *([LEGENDARY] if "HasSupertype" in supertypes else []),
         *([NOT_LEGENDARY] if "NotSupertype" in supertypes else []),
+        *([DOUBLE_FACED] if any(tag_of(p) == "DoubleFaced" for p in props) else []),
     ]
     out += bounds
     unread = len(props) - len(powers) - len(bounds)
@@ -3349,13 +3388,16 @@ def _revealed_choice(
     )
     facts = _base(read, step, "to_hand", "RevealTop", ROUTES["to_hand"], whose)
     facts.update(_gain_facts(read, at, whose, hands))
+    of_each = chooses_of_the_shown(read.steps[at + 1].node)
+    if of_each:
+        facts["unpriced"] = (ONE_OF_EACH,)
     return DrawLink(
         whose=whose,
         amount=split.amount,
         amount_kind=split.amount_kind,
         counts="",
         looked=looked,
-        up_to=split.up_to,
+        up_to=split.up_to or of_each,
         chooser=split.chooser,
         **facts,
     )
@@ -3828,6 +3870,11 @@ SEEKS_AS_MANY = "a seek of as many cards as the same instruction discards"
 PUT_THIS_TURN = (
     "unsized: a card put there this turn: the graveyard's count is not its supply"
 )
+
+
+#: "For each color pair, choose a card that's exactly those colors from among them": of
+#: how many kinds there is a card among those shown is the deck's, and no file has it.
+ONE_OF_EACH = "unsized: a card of each kind among those shown, as many as the deck has"
 
 
 #: The turns a return of a card put there this turn can follow: every player's (an
@@ -5568,8 +5615,7 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
                 words.append(legacy.A_CONDITION)
             if SEEKS_AS_MANY in link.unpriced:
                 words.append(SEEKS_AS_MANY)
-            if PUT_THIS_TURN in link.unpriced:
-                words.append(PUT_THIS_TURN)
+            words += [w for w in (PUT_THIS_TURN, ONE_OF_EACH) if w in link.unpriced]
             # the records its facts were read at: its unit's, at its verb
             words += _number_words(link, tuple(d for d in seen if d.verb == link.verb))
             if waits:

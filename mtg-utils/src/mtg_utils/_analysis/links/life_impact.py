@@ -464,11 +464,11 @@ def _its_own_unread(link: LifeLink, card: dict) -> bool:
 
 def _as_one(link: LifeLink, note: Note) -> float:
     """A counted amount no file holds, or one the card itself makes: ONE, a floor (row
-    WW.9), as "that much" is; nothing for a loss of yours, for each player's own count
-    (nonbasic lands: a deck often has none, ruling G738), or for a share of a number,
+    WW.9), where its least is one or more (:attr:`LifeLink.amount_least`); nothing where
+    it can be none (ruling G795 (4)), for a loss of yours, or for a share of a number,
     which ONE does not stand for."""
     yours = link.route != "gain" and _side(link) in ("yours", "everyone")
-    if yours or link.counts in _A_SHARE_OF:
+    if yours or not link.amount_least or link.counts in _A_SHARE_OF:
         return 0.0
     _note(note, ONE_ROW)
     return quick_pass.factor(quick_pass.row(ONE_ROW))
@@ -837,6 +837,7 @@ def left_word(link: LifeLink, card: dict, board: Board) -> str:
     return (
         link_status(link)
         or condition_word(link, card, board)
+        or gates.since_word(link, card)
         or amount_word(link, card, board)
         or (OTHER_CAST if _of_its_other_cast(link, card, board) else "")
     )
@@ -1020,7 +1021,7 @@ def link_moved(
         return Life(yours=entry_payment(link, card, board, note=note))
     if _adds_to_your_gains(link):
         return _more_life(link, card, board, note)
-    if condition_word(link, card, board):
+    if condition_word(link, card, board) or gates.since_word(link, card):
         return Life()
     moved = Life()
     routes = _routes(link, card, board)

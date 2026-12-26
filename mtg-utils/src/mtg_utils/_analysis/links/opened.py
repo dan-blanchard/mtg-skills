@@ -36,8 +36,6 @@ from mtg_utils._card_ir.trees import derived_memo, phase_records_for, trees_for
 
 #: "For each opponent who can't, ...", after a discard or a sacrifice each one makes.
 NOTHING_TO_GIVE = "an opponent with nothing to give up: how often is uncounted"
-#: "If you do, discard a card unless ...": phase parks the discard with its condition.
-UNLESS = "a discard unless a condition: unread"
 #: "Each of that player's opponents", on a trigger any player's cast sets off.
 WHO_CASTS = "which player casts first is unread"
 #: A back face reached by a turning nobody counted (the draw family's
@@ -76,6 +74,13 @@ SECOND_KEEP = "a look keeps a second time: what it puts there is uncounted"
 #: "Put one pile into your hand and the other into your graveyard" (Fact or Fiction's
 #: kin): the pile not taken is no mill link.
 PILE_REST = "the pile put into your graveyard is uncounted"
+
+#: "~ deals 2 damage to each player who sacrificed a Plains this way" (Desolation),
+#: behind what only some of the players do: phase lets go of the "who ..." and writes
+#: the damage to everybody.
+WHICH_OF_THEM = "damage behind what some players do: to which of them is unread"
+#: Phase's players of whom something is so: not all of them, nor all opponents.
+_SOME_PLAYERS = frozenset({"PlayerAttribute", "OpponentLostLife", "OpponentGainedLife"})
 
 #: Every family's figure stands: the line is right as far as it is read (a floor), and
 #: only what the word names is missing.
@@ -218,9 +223,6 @@ def _shape(unit: AbilityUnit) -> Opened | None:
         return Opened(ENERGY_PAID)
     if "OpponentOfTriggeringPlayer" in tags and unit.trigger_event == "cast_spell":
         return Opened(WHO_CASTS)
-    unless = any(getattr(n, "name", "") == "Unsupported unless clause" for n in nodes)
-    if unless and "Draw" in tags and "OptionalEffectPerformed" in signals:
-        return Opened(UNLESS)
     if any(
         tag_of(n) == "ChangeZone"
         and getattr(n, "destination", None) == "Battlefield"
@@ -233,6 +235,14 @@ def _shape(unit: AbilityUnit) -> Opened | None:
         for n in nodes
     ):
         return Opened(COUNTERS_IF, ("enters",))
+    if any(
+        tag_of(getattr(n, "player_scope", None)) in _SOME_PLAYERS for n in nodes
+    ) and any(
+        tag_of(n) == "DamageEachPlayer"
+        and tag_of(getattr(n, "player_filter", None)) in ("All", "Opponent")
+        for n in nodes
+    ):
+        return Opened(WHICH_OF_THEM, ("leave", "draw", "mill"))
     if any(_sets_a_counted_base(n) for n in nodes) and not _its_own_size(unit):
         return Opened(COUNTED_BASE, (ALL,))
     for n in nodes:

@@ -526,8 +526,8 @@ def has_trigger_draw_bleed(tree: ConceptTree) -> bool:
         for c in unit.effect_concepts("lose_life"):
             if c.recovered_by == "lose_life":
                 # phase v0.104.0's fail-closed intervening-if draw-and-bleed
-                # ("if …, you draw a card and you lose 1 life" — Marchesa,
-                # Resolute Monarch): the seam reads "you" as the loser
+                # ("if …, you lose 1 life and you draw an additional card" —
+                # Lord Skitter's Blessing): the seam reads "you" as the loser
                 if IMPERATIVE in c.reading:
                     return True
                 continue

@@ -385,6 +385,7 @@
     "TurnFaceUp": {"by": [], "said": "the card turning to its other face"},
     "Unimplemented": {"by": [], "said": "a step of its own line"},
     "Unsuspect": {"by": ["effect_events"], "said": "a creature no longer suspected"},
+    "LookAtFaceDown": {"by": [], "said": "information alone: what a hidden creature is, seen once"},
     "Vote": {"by": [], "said": "a step of its own line"},
     "CopyTokenOf/self": {"by": ["body", "token body"], "said": "a token that copies the card itself"}
   }

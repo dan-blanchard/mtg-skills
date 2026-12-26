@@ -26,14 +26,32 @@ from mtg_utils._card_ir.oracle.context import (
     chosen_player,
     paid_as,
 )
-from mtg_utils._card_ir.oracle.oracle_condition import Condition, lower, zone_asked
+from mtg_utils._card_ir.oracle.oracle_condition import (
+    Condition,
+    both,
+    lower,
+    zone_asked,
+)
 from mtg_utils._card_ir.oracle.oracle_effect.body import AT_REST
 from mtg_utils._card_ir.oracle.oracle_effect.imperative import who_acts
 from mtg_utils._card_ir.oracle.oracle_effect.sequence import (
+    LOOKED_AT,
+    TAKEN_FROM_THEM,
+    THE_REST,
     Clause,
     sentence,
 )
-from mtg_utils._card_ir.oracle.oracle_nom import ABILITY_WORD, DURATION, lit, whole
+from mtg_utils._card_ir.oracle.oracle_effect.zone_change import (
+    CHOSEN_AND_THE_REST,
+    ONE_A_PAIR,
+)
+from mtg_utils._card_ir.oracle.oracle_nom import (
+    ABILITY_WORD,
+    DURATION,
+    fixed,
+    lit,
+    whole,
+)
 from mtg_utils._card_ir.oracle.oracle_trigger import (
     EVENT_WORD,
     event_end,
@@ -66,7 +84,8 @@ _NEXT_SENTENCE = "SequentialSibling"
 @dataclass(frozen=True)
 class _Read:
     """One instruction, first in its sentence or not, with the condition it is under
-    and whether that condition is the trigger's own."""
+    and whether that condition is the trigger's own. ``in_front``: what the "if" at the
+    sentence's head asks, where an "unless" behind asks more."""
 
     clause: Clause
     opens: bool
@@ -74,6 +93,7 @@ class _Read:
     guard_at: int | None
     of_the_trigger: bool = False
     asked: Condition | None = None
+    in_front: dict | None = None
 
 
 def _sacrifices(node: object) -> bool:
@@ -120,12 +140,18 @@ def _context(place: Place, chain: list[dict], until: int) -> ParseContext:
     return told
 
 
+def _start_word(place: Place) -> comb.Parser:
+    """An ability word, or the keyword that stands for a visit's event (CR 702.159a)."""
+    visit = (place.trig or {}).get("mode") == "VisitAttraction"
+    return comb.tag("Visit — ") if visit else ABILITY_WORD
+
+
 def _start(place: Place, span: doc.Span) -> int | None:
     """Where the instructions of an ability's first sentence begin, past its ability
     word: behind the event's comma, behind the cost's colon, or at once. ``None`` where
     an event stands in front that no node of phase's holds ("At the beginning of the
     next end step, ...")."""
-    word = ABILITY_WORD.run(place.words[slice(*span)])
+    word = _start_word(place).run(place.words[slice(*span)])
     if word is not None:
         span = (span[1] - len(word[1]), span[1])
     if EVENT_WORD.run(place.words[slice(*span)]) is not None:
@@ -155,10 +181,13 @@ def _reads(place: Place, ctx: ParseContext, at: doc.Span) -> list[_Read] | None:
             return None
         for n, clause in enumerate(read.clauses):
             first = n == 0
-            node = held if first and held else clause.only_if
             guard_at = read.start if first and held else None
             own = intervening and guard_at is not None
-            out.append(_Read(clause, first, node, guard_at, own, read.guard))
+            under = both(held if first else None, clause.only_if)
+            if own and under != held:
+                return None  # one asked of the event, the other as it resolves
+            front = held if first else None
+            out.append(_Read(clause, first, under, guard_at, own, read.guard, front))
         ctx = read.after
     return out
 
@@ -183,22 +212,34 @@ def _bounds_a_set(body: dict, read: _Read) -> bool:
     return held is not None and held == {n: effect.get(n, "") for n in ("min", "max")}
 
 
+def _narrows(scope: object, said: object) -> bool:
+    """Whether ``said`` is "each player" with what phase left unread behind it."""
+    relation = said.get("relation") if isinstance(said, dict) else None
+    return scope is not None and relation == scope
+
+
 def _accounts_for(body: dict, read: _Read, *, this_turn: bool) -> bool:
     """Whether everything the parked ``body`` says of itself was read. ``this_turn``:
     phase took the last words of an amount for how long the instruction lasts."""
-    said = _fields(read)
+    said, untold = _fields(read), read.clause.untold
+    before = {} if untold is None else untold.fields()
+    if read.in_front is not None and body.get("condition") == read.in_front:
+        said["condition"] = read.in_front
+    if _narrows(body.get("player_scope"), said.get("player_scope")):
+        said["player_scope"] = body["player_scope"]
     held = {k: v for k, v in body.items() if k not in _NOT_THE_WORDS and v}
     if this_turn and held.get("duration") == "UntilEndOfTurn":
         held.pop("duration")
     if _bounds_a_set(body, read):
         held.pop("multi_target")
-    return all(said.get(name) == value for name, value in held.items())
+    return all(value in (said.get(k), before.get(k)) for k, value in held.items())
 
 
 def _of_an_amount(place: Place, read: _Read, end: int) -> bool:
-    """Whether a "this turn" behind the fragment, which ends at ``end``, belongs to the
-    amount of ``read``: "the damage dealt to you this turn"."""
-    behind = comb.tag(" this turn").run(place.words[end:])
+    """Whether a "this turn" right behind the fragment, which ends at ``end``, or its
+    last words, is the amount's of ``read``: "the damage dealt to you this turn"."""
+    before = place.words[:end].removesuffix(" this turn")
+    behind = comb.tag(" this turn").run(place.words[len(before) :])
     return (
         behind is not None
         and read.clause.body.duration is None
@@ -230,8 +271,19 @@ def chained(reads: list[_Read], then: dict | None = None) -> dict | None:
     return then
 
 
+def _not_so_long(place: Place, read: _Read) -> None:
+    """Phase took the amount's own "this turn" for how long the whole sentence lasts
+    and wrote it on the ability's head, an instruction that is over at once."""
+    head = place.head
+    at_once = (head.get("effect") or {}).get("type") in ("Destroy", "ExileTop")
+    if at_once and read.clause.body.duration is None:
+        head["duration"] = None
+
+
 def _write(place: Place, body: dict, inside: list[_Read]) -> None:
     first, *more = inside
+    if first.clause.told_at is not None and place.head.get("duration"):
+        _not_so_long(place, first)
     trig = place.trig if body is place.head else None
     if first.of_the_trigger and trig is not None:
         trig["condition"] = first.condition
@@ -265,7 +317,7 @@ def _guard_stands(place: Place, body: dict, read: _Read, at: doc.Span) -> bool:
     if not parked_too and typed is None and body is place.head:
         # phase took the "if" off the instruction it parked, and kept it nowhere
         return read.of_the_trigger and not any(_asks(b) for b in links(place.head))
-    return typed is None if parked_too else typed == read.condition
+    return typed is None if parked_too else typed in (read.condition, read.in_front)
 
 
 def _of_its_own_instruction(reads: list[_Read], n: int, at: doc.Span) -> doc.Span:
@@ -287,7 +339,7 @@ def type_parked(place: Place, chain: list[dict], i: int) -> bool:
             continue
         at = _of_its_own_instruction(reads, i - first, stands)
         front = [r for r in reads if r.clause.end <= at[0]]
-        if len(front) != i - first:
+        if len(front) != i - first or not _hangs(place, chain, at, first):
             continue
         told = _when_you_do(reads)
         inside = [r for r in told if r.clause.end > at[0] and r.clause.start < at[1]]
@@ -299,7 +351,6 @@ def type_parked(place: Place, chain: list[dict], i: int) -> bool:
             bool(inside)
             and _begins(place, inside[0], at[0], _context(place, chain, first))
             and own
-            and _hangs(place, chain, at, first)
             and len(behind) == len(after)
             and all(map(_agrees, chain[first:i], front))
             and all(map(_agrees, behind, after))
@@ -384,9 +435,106 @@ def type_every_parked(place: Place) -> bool:
     done, i = False, 0
     while i < len(chain := list(links(place.head))):
         if parked(chain[i]) is not None:
-            done = type_parked(place, chain, i) or done
+            # a player phase numbered as it let go of the instruction keeps the number
+            here = replace(place, group=_chosen_here([chain[i]]) or place.group)
+            read = any(rule(here, chain, i) for rule in _OF_A_PARKED)
+            done = read or done
         i += 1
     return done
+
+
+def _took_nothing(look: dict) -> bool:
+    """Whether a look at your own library is typed and nothing taken of it."""
+    whose = [look.get(name, {}).get("type") for name in ("player", "filter")]
+    return (
+        look["type"] == "Dig"
+        and whose == ["Controller", "Any"]
+        and look.get("keep_count") == 0
+        and not look.get("destination")
+    )
+
+
+def _goes_to_the_bottom(rest: dict) -> bool:
+    down = rest.get("position", {}).get("type") == "Bottom"
+    return down and rest["type"] == "PutAtLibraryPosition"
+
+
+def _bare(body: dict) -> bool:
+    """Whether ``body`` opens its sentence and says nothing beside its effect."""
+    said = [name for name in body if name not in _NOT_THE_WORDS and body[name]]
+    return not said and body.get("sub_link") == _NEXT_SENTENCE
+
+
+def _before_the_rest(place: Place, chain: list[dict], i: int) -> int | None:
+    """Which sentence the parked body ``i`` is, where it is one between an instruction
+    and what becomes of the rest of the cards, and phase left both bare."""
+    stands = doc.standing_at(parked(chain[i]) or "", place.words)
+    if stands is None or not 0 < i < len(chain) - 1:
+        return None
+    if not _goes_to_the_bottom(chain[i + 1]["effect"]):
+        return None
+    if not _bare(chain[i]) or not _bare(chain[i + 1]):
+        return None
+    spans = doc.sentences(place.words)
+    n = next((n for n, span in enumerate(spans) if span[0] == stands[0]), 0)
+    return n if 0 < n < len(spans) - 1 else None
+
+
+def _said_of[T](place: Place, parser: comb.Parser[T], at: doc.Span) -> T | None:
+    """What ``parser`` makes of the whole sentence ``at``."""
+    return whole(parser, place.words[slice(*at)].removesuffix("."))
+
+
+def take_of_a_look(place: Place, chain: list[dict], i: int) -> bool:
+    """ "Look at the top five cards of your library. You may reveal a land or
+    double-faced card from among them and put it into your hand. Put the rest on the
+    bottom of your library in a random order.": the take is parked between the two
+    sentences phase typed, and phase has the three as one ``Dig``."""
+    n = _before_the_rest(place, chain, i)
+    if n is None or not _took_nothing(look := chain[i - 1]["effect"]):
+        return False
+    spans = doc.sentences(place.words)
+    start = _start(place, spans[0]) if n == 1 else spans[n - 1][0]
+    if start is None:
+        return False
+    before = _said_of(place, LOOKED_AT, (start, spans[n - 1][1]))
+    taken = _said_of(place, TAKEN_FROM_THEM, spans[n])
+    behind = _said_of(place, THE_REST, spans[n + 1])
+    if taken is None or behind is None or look["count"] != fixed(before or 0):
+        return False
+    look.update(taken, **behind)
+    chain[i - 1]["sub_ability"] = chain[i + 1].get("sub_ability")
+    return True
+
+
+def card_a_pair(place: Place, chain: list[dict], i: int) -> bool:
+    """ "Reveal the top ten cards of your library. For each color pair, choose a card
+    that's exactly those colors from among them. Put the chosen cards into your hand and
+    the rest on the bottom of your library in a random order.": the choice is parked,
+    and of the sentence behind it phase keeps where the rest goes."""
+    n = _before_the_rest(place, chain, i)
+    if n is None:
+        return False
+    shown = chain[i - 1]["effect"]
+    if (shown["type"], shown.get("player")) != ("RevealTop", {"type": "Controller"}):
+        return False
+    spans = doc.sentences(place.words)
+    taken = _said_of(place, ONE_A_PAIR, spans[n])
+    rest = _said_of(place, CHOSEN_AND_THE_REST, spans[n + 1])
+    if taken is None or rest is None:
+        return False
+    chain[i + 1]["effect"], then = rest, chain[i + 1]
+    first, *more = taken
+    for effect in reversed(more):
+        chooses = effect["type"] == first["type"]
+        hangs = {"sub_link": _NEXT_SENTENCE} if chooses else {}
+        then = {**AT_REST, "effect": effect, "sub_ability": then, **hangs}
+    chain[i].update(effect=first, sub_ability=then)
+    return True
+
+
+#: How a parked body is read: alone, or with the typed ones beside it.
+_OF_A_PARKED = (type_parked, take_of_a_look, card_a_pair)
 
 
 # ── A sentence phase typed itself, and typed wrongly in the field a rule names ───

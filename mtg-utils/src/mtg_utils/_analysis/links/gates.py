@@ -43,6 +43,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_typed_nodes,
     list_field,
     restricting_conditions,
+    since_your_last_turn,
     waits_on_the_named_death,
 )
 from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
@@ -84,6 +85,12 @@ AS_YOURS_LEAVES = "a creature of yours leaves"
 _A_CONDITION = "a condition"
 #: The verb of a link whose card is one its player searched for.
 _SEARCHED = "SearchLibrary"
+#: The word of a condition over more turns than one ("if you haven't been dealt combat
+#: damage since your last turn"): every figure of a condition is of one turn, so none
+#: stands for it (ruling G795 (4)).
+SINCE_YOUR_LAST = (
+    "unsized: a condition on what came since your last turn, which no file holds"
+)
 #: The end of the key a removal link gives what an attachment does to its creature.
 ON_HOST = "|host"
 _EXPLOIT = ":exploited"
@@ -1555,6 +1562,17 @@ def by_its_uses[L](link: L, card: dict) -> L:
         counts="",
         waits_for=(Gate(GROWING, least=growth.first, mana=growth.each),),
     )
+
+
+def since_word(link: object, card: dict) -> str:
+    """:data:`SINCE_YOUR_LAST` for a link whose ability waits for that, else ``""``."""
+    at = unit_of(card, link) if getattr(link, "conditional", False) else None
+    if at is None:
+        return ""
+    tree, index = at
+    asked = getattr(tree.units[index].node, "condition", None)
+    since = any(since_your_last_turn(n) for n in iter_typed_nodes(cast("Any", asked)))
+    return SINCE_YOUR_LAST if since else ""
 
 
 def on[L](link: L, card: dict) -> L:

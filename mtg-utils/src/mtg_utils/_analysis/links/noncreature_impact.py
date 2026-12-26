@@ -708,9 +708,10 @@ def _dealt_on(
     """How much damage one use deals on your own turn ``turn``, as (damage, share): the
     fixed amount; for a bite your greatest power, for its player picks the creature (a
     turn with none unread, HIGH; a pump before it unread, LOW); a count at its levels of
-    that turn (``how_many.use_levels``), ONE where no file answers it; an X at what that
-    turn's lands leave for it past the cost's other mana (``how_many.x_paid``: HIGH
-    where other spells want it); the number printed beside a count or an X added."""
+    that turn (``how_many.use_levels``), where no file answers it ONE or, for one that
+    can be none (:attr:`DeathLink.amount_least`), nothing; an X at what that turn's
+    lands leave for it past the cost's other mana (``how_many.x_paid``: HIGH where other
+    spells want it); the number printed beside a count or an X added."""
     if link.amount is not None:
         return ((link.amount * link.mode_times, 1.0),)
     on = max(1, round(turn))
@@ -723,7 +724,8 @@ def _dealt_on(
         symbols, other = (link.x, link.mana or 0) if used else face_x(card, link.card)
         levels = how_many.x_paid(other, symbols, board, on)
     else:
-        levels = how_many.use_levels(key, link, card, board, on)
+        least = int(link.amount_least > more * times)
+        levels = how_many.use_levels(key, link, card, board, on, least=least)
     return tuple(((more + n) * times, share) for n, share in levels)
 
 

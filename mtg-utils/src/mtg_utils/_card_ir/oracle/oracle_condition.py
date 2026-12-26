@@ -27,8 +27,8 @@ from mtg_utils._card_ir.oracle.context import (
 )
 from mtg_utils._card_ir.oracle.oracle_nom import (
     ANY_COUNTER_NOUN,
-    ANY_OF,
     ARTICLE,
+    CARDS,
     CARDS_LIE,
     COLOR,
     MANA_SIGNS,
@@ -42,8 +42,18 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     separated,
     whole,
 )
+from mtg_utils._card_ir.oracle.oracle_quantity import (
+    SPELL_KIND,
+    SPELLS,
+    WINDOW,
+    damage_dealt,
+    deeds,
+    player,
+    spells_cast,
+)
 from mtg_utils._card_ir.oracle.oracle_target import (
     CARD_OF,
+    FACE_DOWN,
     HAS_WITH,
     ON_THEM,
     STATES_OF_ONE,
@@ -177,6 +187,13 @@ class Joined:
     of: tuple[Condition, ...]
 
 
+@dataclass(frozen=True)
+class Denied:
+    """That another is not so, where its own words do not say that ("unless ...")."""
+
+    of: Condition
+
+
 Condition = (
     CountersOn
     | Compare
@@ -191,6 +208,7 @@ Condition = (
     | YourTurn
     | YouDid
     | Joined
+    | Denied
 )
 
 # ── How many ─────────────────────────────────────────────────────────────────
@@ -354,29 +372,6 @@ _THEY_CAST = {
     "that player cast": ("ScopedPlayer", False),
     "that player didn't cast": ("ScopedPlayer", True),
 }
-_SPELL_TYPE = one_of(
-    {
-        **{t.lower(): (t,) for t in ("Creature", "Artifact", "Enchantment")},
-        **{f"non{t.lower()}": ({"Non": t},) for t in ("Creature", "Artifact")},
-        "instant or sorcery": ("Instant", "Sorcery"),
-    }
-)
-
-
-def _of_a_color(read: tuple[list[str], list[str]]) -> tuple[tuple, ...] | None:
-    colors, said = read
-    if len(set(said)) > 1 or len(set(colors)) != len(colors):
-        return None
-    return tuple(("Card", {"type": "HasColor", "color": c}) for c in colors)
-
-
-#: The kinds of a spell, any one of them: its type, or its color.
-_SPELL_KIND = comb.alt(
-    _SPELL_TYPE.map(lambda types: tuple((t, None) for t in types)),
-    map_opt(separated(COLOR, *ANY_OF), _of_a_color),
-)
-_SPELL = comb.alt(lit("spells"), lit("spell"))
-_HAND = {"type": "InZone", "zone": "Hand"}
 
 
 def _cast(read: list) -> Compare | None:
@@ -385,14 +380,7 @@ def _cast(read: list) -> Compare | None:
         return None
     if scope == "Opponents" and least != 1:
         return None  # one opponent's two spells, not two opponents' one each
-    qty: dict = {"type": "SpellsCast", "scope": scope}
-    nodes = [
-        _typed((kind,) if kind else (), *([_HAND] if hand else []), *filter(None, [of]))
-        for kind, of in kinds or ((None, None),)
-    ]
-    if kinds or hand:
-        one = len(nodes) == 1
-        qty["filter"] = nodes[0] if one else {"type": "Or", "filters": nodes}
+    qty = spells_cast(scope, kinds, from_hand=bool(hand))
     return Compare(qty, "EQ" if denied else "GE", 0 if denied else least)
 
 
@@ -402,8 +390,44 @@ def _spells_cast(ctx: ParseContext) -> comb.Parser[Condition]:
     if ctx.player == {"type": "ScopedPlayer"}:
         who = comb.alt(who, one_of(_THEY_CAST))
     hand = comb.opt(lit("from your hand"))
-    kind = comb.opt(_SPELL_KIND)
-    return map_opt(say(who, _HOW_MANY, kind, _SPELL, hand, "this turn"), _cast)
+    kind = comb.opt(SPELL_KIND)
+    return map_opt(say(who, _HOW_MANY, kind, SPELLS, hand, "this turn"), _cast)
+
+
+#: Whom damage was dealt to, and whether the sentence denies it.
+_WHO_WAS_DEALT = one_of(
+    {
+        **{f"you {was}": ("You", False) for was in ("were", "have been")},
+        **{f"you {was}": ("You", True) for was in ("weren't", "haven't been")},
+        **{f"an opponent {was}": ("Opponent", False) for was in ("was", "has been")},
+        **{f"a player {was}": (None, False) for was in ("was", "has been")},
+        "you've been": ("You", False),
+    }
+)
+_DAMAGE_KIND = one_of({"combat": "CombatOnly", "noncombat": "NoncombatOnly"})
+
+
+def _was_dealt(read: list) -> Compare | None:
+    (who, denied), many, kind, window = read
+    least, most = many or (1, None)
+    if most is not None or (many and (denied or who != "You")):
+        return None  # "a player was dealt 4 or more": one of them, not all together
+    qty = damage_dealt(player(who), kind, window)
+    return Compare(qty, "EQ" if denied else "GE", 0 if denied else least)
+
+
+#: "You haven't been dealt combat damage since your last turn".
+_DAMAGE_DEALT = map_opt(
+    say(
+        _WHO_WAS_DEALT,
+        "dealt",
+        comb.opt(_AT_LEAST),
+        comb.opt(_DAMAGE_KIND),
+        "damage",
+        WINDOW,
+    ),
+    _was_dealt,
+)
 
 
 def _lands_played(read: list) -> Compare | None:
@@ -466,22 +490,30 @@ def _went(origin: str | None, to: str | None, of: Filter) -> dict:
     return {"type": "ZoneChangeCountThisTurn", **said, "filter": of.node()}
 
 
-def _entered(of: Filter, *, yours: bool) -> dict | None:
-    if not yours:
+#: Whose count of them phase asks. "An opponent's": one of them alone, not what all of
+#: them have together.
+_THEIRS = {
+    "You": {"type": "Controller"},
+    "Opponent": {"type": "Opponent", "aggregate": "Max"},
+}
+
+
+def _entered(of: Filter, whose: str | None) -> dict | None:
+    if whose is None:
         return None  # whose is not said, and phase counts them a player
-    who = {"type": "Controller"}
+    who = _THEIRS[whose]
     return {"type": "BattlefieldEntriesThisTurn", "player": who, "filter": of.node()}
 
 
-def _died(of: Filter, *, yours: bool) -> dict:
-    if yours:
+def _died(of: Filter, whose: str | None) -> dict:
+    if whose:
         here = (*of.properties, {"type": "InZone", "zone": "Battlefield"})
-        of = replace(of, controller="You", properties=here)
+        of = replace(of, controller=whose, properties=here)
     return _went("Battlefield", "Graveyard", of)
 
 
-def _left(of: Filter, *, yours: bool) -> dict:
-    return _went("Battlefield", None, replace(of, controller="You") if yours else of)
+def _left(of: Filter, whose: str | None) -> dict:
+    return _went("Battlefield", None, replace(of, controller=whose) if whose else of)
 
 
 #: What happened to permanents, and phase's count of it for the turn.
@@ -495,7 +527,9 @@ _BEFELL = one_of(
 )
 #: "You had ... enter the battlefield".
 _BEFELL_YOU = one_of({"enter the battlefield": _entered})
-_UNDER_YOURS = comb.opt(lit("under your control")).map(bool)
+_UNDER = one_of(
+    {"under your control": "You", "under an opponent's control": "Opponent"}
+)
 #: The turn it happened in. The last one is a slot of ours, on what entered alone.
 _WHICH_TURN = one_of({"this turn": None, "last turn": "LastTurn"})
 _YOU_OWN_IT = {"type": "Owned", "controller": "You"}
@@ -513,6 +547,16 @@ def _cards_went(read: list) -> dict:
     types, (origin, to, whose) = read
     kinds = tuple(t for t in types if t != "Card")
     return _went(origin, to, Filter(kinds, None, (*whose, {"type": "NonToken"})))
+
+
+def _entered_so(read: list) -> dict | None:
+    """What befell permanents, and how they came: "entered ... face down"."""
+    what, befell, hidden, whose = read
+    if hidden is not None:
+        if befell is not _entered:
+            return None
+        what = replace(what, properties=(*what.properties, FACE_DOWN))
+    return befell(what, whose)
 
 
 def _happened(ctx: ParseContext) -> comb.Parser[Condition]:
@@ -540,9 +584,8 @@ def _happened(ctx: ParseContext) -> comb.Parser[Condition]:
             return None
         (many, than), rest = read
         what = one_kind(ctx, other=than)
-        counted = map_opt(
-            say(what, befell, _UNDER_YOURS), lambda r: r[1](r[0], yours=r[2])
-        )
+        down = comb.opt(lit("face down"))
+        counted = map_opt(say(what, befell, down, comb.opt(_UNDER)), _entered_so)
         return map_opt(say(comb.succeed(many), counted, _WHICH_TURN), so_many).run(
             rest[1:]
         )
@@ -550,6 +593,54 @@ def _happened(ctx: ParseContext) -> comb.Parser[Condition]:
     went = say(CARD_OF, _CARDS_WENT).map(_cards_went)
     cards = say(_HOW_MANY, went, comb.value(None, lit("this turn"))).map(so_many)
     return comb.alt(comb.Parser(permanents), cards)
+
+
+_ONCE = comb.succeed((1, None))
+_OF_LIFE = comb.alt(
+    comb.value((1, None), lit("life")), say(_AT_LEAST, "life").map(lambda r: r[0])
+)
+_OF_CARDS = say(_HOW_MANY, CARDS).map(lambda read: read[0])
+_OF_LANDS = say(_HOW_MANY, comb.alt(lit("lands"), lit("land"))).map(lambda r: r[0])
+
+
+def did(who: str) -> comb.Parser[Compare]:
+    """What a player did this turn, by phase's count of it: "attacked", "lost 3 or more
+    life", "cast a noncreature spell". ``who`` is you (``Controller``) or, for "each
+    player who ...", the one of them (``ScopedPlayer``); the words are the same. The
+    last two are slots of ours."""
+    player = {"type": who}
+    counts = (
+        ("attacked", _ONCE, {"type": "AttackedThisTurn", "scope": who}),
+        ("lost", _OF_LIFE, {"type": "LifeLost", "player": player}),
+        ("gained", _OF_LIFE, {"type": "LifeGained", "basis": player}),
+        ("drew", _OF_CARDS, {"type": "CardsDrawnThisTurn", "player": player}),
+        ("discarded", _OF_CARDS, {"type": "CardsDiscardedThisTurn", "player": player}),
+        ("played", _OF_LANDS, {"type": "LandsPlayedThisTurn", "player": player}),
+        ("scried", _ONCE, deeds("Scry", who)),
+        ("surveilled", _ONCE, deeds("Surveil", who)),
+        ("tapped", say(ARTICLE, "land for mana"), deeds("TapLandForMana", who)),
+        ("turned", say(ARTICLE, "permanent face up"), deeds("TurnFaceUp", who)),
+    )
+
+    def of(verb: str, many: comb.Parser, qty: dict) -> comb.Parser[Compare]:
+        return say(verb, many).map(lambda read: _so_often(qty, read[0]))
+
+    cast = say("cast", _HOW_MANY, comb.opt(SPELL_KIND), SPELLS).map(
+        lambda read: _so_often(spells_cast(who, read[1]), read[0])
+    )
+    return say(comb.alt(cast, *(of(*row) for row in counts)), "this turn").map(
+        lambda read: read[0]
+    )
+
+
+def _so_often(qty: dict, many: tuple | list) -> Compare:
+    return Compare(qty, *_compared(*(many if isinstance(many, tuple) else (1, None))))
+
+
+#: "You've surveilled this turn", "you attacked this turn".
+_YOU_DEED = say(one_of({"you've": None, "you": None}), did("Controller")).map(
+    lambda read: read[1]
+)
 
 
 # ── What a player controls, and what lies in a graveyard ─────────────────────
@@ -840,6 +931,8 @@ KINDS: tuple[Callable[[ParseContext], comb.Parser[Any]], ...] = (
     lambda _ctx: _LANDS_PLAYED,
     _attacked,
     _happened,
+    lambda _ctx: _YOU_DEED,
+    lambda _ctx: _DAMAGE_DEALT,
     _controls,
     _most,
     lambda _ctx: _BEARER_IS_YOURS,
@@ -899,6 +992,27 @@ def zone_asked(read: Condition | None) -> str | None:
 
 
 # ── A condition as each layer of phase's tree writes it ──────────────────────
+
+
+#: The other way round, comparator by comparator.
+_ELSE = {"GE": "LT", "LT": "GE", "GT": "LE", "LE": "GT", "EQ": "NE", "NE": "EQ"}
+
+
+def denied(read: Condition) -> Condition:
+    """What an "unless" asks: that ``read`` is not so. Of one count phase turns the
+    comparison round, of several joined by "or" it denies the whole."""
+    if isinstance(read, Compare):
+        return replace(read, comparator=_ELSE[read.comparator], one=None)
+    return Denied(read)
+
+
+def both(front: dict | None, behind: dict | None) -> dict | None:
+    """What the "if" in front of an instruction and the "unless" behind it ask, as they
+    are written."""
+    if front is None or behind is None:
+        return front or behind
+    more = behind["conditions"] if behind["type"] == "And" else [behind]
+    return {"type": "And", "conditions": [front, *more]}
 
 
 def _held(kind: str | None) -> dict:
@@ -1072,6 +1186,9 @@ def lower(read: Condition, layer: Layer, ctx: ParseContext) -> dict | None:
         case Joined(how, of):
             nodes = [lower(c, layer, ctx) for c in of]
             return None if None in nodes else {"type": how, "conditions": nodes}
+        case Denied(of):
+            node = lower(of, layer, ctx)
+            return node and _not(node, denied=True)
         case Compare():
             return _compare(read, layer)
         case Holds():

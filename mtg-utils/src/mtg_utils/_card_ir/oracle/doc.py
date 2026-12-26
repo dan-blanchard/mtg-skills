@@ -15,6 +15,9 @@ Span = tuple[int, int]
 _OPENS, _SHUTS = frozenset("(“"), frozenset(")”")
 
 
+_NOTE = comb.tag(" (unless: ")
+
+
 def _depths(words: str) -> list[int]:
     """How deep each character stands in quotes and brackets."""
     depth, quoted, out = 0, False, []
@@ -27,6 +30,13 @@ def _depths(words: str) -> list[int]:
             depth -= 1
         out.append(depth + quoted)
     return out
+
+
+def is_a_reminder(words: str) -> bool:
+    """Whether ``words`` are one text in brackets: it tells the rules, it makes none."""
+    held = words.strip().removesuffix(".")
+    shut = held[:1] in _OPENS and held[-1:] in _SHUTS
+    return shut and 0 not in _depths(held)[:-1]
 
 
 def sentences(words: str) -> list[Span]:
@@ -60,10 +70,16 @@ def _as_printed(fragment: str) -> list[str]:
     return [fragment, f"{verb}s{rest}", f"{verb} any number of{rest}"]
 
 
+def _without_its_note(fragment: str) -> str:
+    """Phase says the "unless" of a fragment again behind it, in brackets."""
+    begins = [i for i in range(len(fragment)) if _NOTE.run(fragment[i:]) is not None]
+    return fragment[: begins[-1]] if begins and fragment[-1:] == ")" else fragment
+
+
 def standing_at(fragment: str, words: str) -> Span | None:
     """The one place of ``words`` where ``fragment`` stands, from a word's beginning to
     a word's end; ``None`` where it is not there, or there twice."""
-    said = fragment.strip().removesuffix(".")
+    said = _without_its_note(fragment.strip()).removesuffix(".")
     spans = [_one_place(form, words) for form in _as_printed(said)] if said else []
     return next((span for span in spans if span), None)
 

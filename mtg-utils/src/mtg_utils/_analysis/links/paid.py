@@ -213,28 +213,31 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                     why = fam.why(card, got, board) if fam.why else ""
                     if why == sv.NEVER_LEAVES:
                         needless.append(fam.label or fam.name)
+                    elif why in fa.AMOUNT_UNREAD:
+                        pass  # it has uses, though nobody knows how much of it
                     elif _worth_nothing(got, why):
                         zeros = True
                     elif not getattr(got, "paid_on_resolution", False):
                         gap = True  # (the payment itself is none)
-                    continue
+                    if why not in fa.AMOUNT_UNREAD:
+                        continue
                 used = fa.times_used(fam, card, got, side, board)
                 if fam.name == "protection" and got.protects == "self" and used:
                     option = getattr(got, "option", None)
                     waits = bool(getattr(got, "conditional", False))
                     saves.append((waits, option, fam.label or fam.name, used, None))
                     continue
-                if used is not None and _only_its_rider(link, got):
+                if found and used is not None and _only_its_rider(link, got):
                     # as often as the tap finds a creature, "if you do" once
                     used = min(used, found) * board.conditional
-                if _its_own_land(link):
+                if found and _its_own_land(link):
                     used = _with_its_target(fam.name, got, used, found, card, board)
                 if used is None and at_once.own_made(link):
                     # a number that hands over no uses: one thing a use (a card put)
                     parts = fam.parts(card, got, side, board) if fam.parts else ()
                     used = next((n for _p, u, n in parts if u == fam.units[0]), None)
                 kills_here = None
-                if fam.name == "leave" and side == "theirs":
+                if found and fam.name == "leave" and side == "theirs":
                     # a creature that comes back was there to be taken all the same
                     kept = (
                         im.kept_away(card, got, board)

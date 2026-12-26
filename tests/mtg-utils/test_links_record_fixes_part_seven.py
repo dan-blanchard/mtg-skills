@@ -16,7 +16,7 @@ beside an alternative or of no number is not read by fix 1.
 Fix round 1 (the coordinator's G110): a discard phase parked under an "unless" (CR
 118.12a: "[Do something] unless [a player does something else]" means "[A player may do
 something else]. If [that player doesn't], [do something]") whose escape is an
-additional cost paid or a state of this turn is the arm that
+additional cost paid is the arm that
 escape's condition does not give: the shared walk puts it in an "otherwise"'s rest arm,
 card draw reads the gain once in each arm, the discard in the rest only, and the number
 weighs the arms (the arm the condition gives at the one condition value, the rest at the
@@ -27,7 +27,7 @@ Fix round 2 (G110 as revised): an escape that is the controller's own payment as
 ability resolves ("unless you waterbend {2}") is the controller's option, declined (the
 owner's G58): the discard is read in full, no outcome. A condition's escape on a
 repeating ability gets no twins; Oblivious Bookworm's is a loss under the one condition
-value (its line waits for our parser).
+value (our parser reads its line).
 """
 
 from __future__ import annotations
@@ -347,6 +347,7 @@ def test_intets_play_waits_on_its_payment(board, hand):
 # ── fix round 1: a discard "unless ..." (G110) ─────────────────────────────────
 
 
+# invariant: the ways out it reads still; a state of this turn went to our parser
 @pytest.mark.parametrize(
     ("clause", "read"),
     [
@@ -362,14 +363,6 @@ def test_intets_play_waits_on_its_payment(board, hand):
             UnlessDiscard(1, "additional_cost"),
         ),
         ("discard a card unless you waterbend {2}", UnlessDiscard(1, "paid")),
-        (
-            (
-                "discard a card unless a permanent entered the battlefield face"
-                " down under your control this turn or you turned a permanent"
-                " face up this turn"
-            ),
-            UnlessDiscard(1, "this_turn"),
-        ),
         (
             "discard a card unless that land had a nonbasic land type",
             UnlessDiscard(1, "that_object", "land"),
@@ -508,10 +501,10 @@ _ESCAPED = 1 - 0.30 * 0.75
             "commander",
             0.4615,
         ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
-        # its loot read: 2.77 end steps x .95 x
+        # its loot read: 2.78 end steps on limited (2.77 when it was first read) x .95 x
         # (1 - .7 x .75: a chosen discard at the one condition value); the other
         # boards at their own end steps
-        ("Oblivious Bookworm", "limited", 1.2503),
+        ("Oblivious Bookworm", "limited", 1.2549),
         ("Oblivious Bookworm", "brawl", 1.1672),
         ("Oblivious Bookworm", "commander", 1.0795),
         # met: main's reading (0.5447 / 0.6536 / 0.5409)

@@ -22,6 +22,8 @@ creature out 2.7708 of your turns from its cast (1.9390 from the turn after).
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from mtg_utils._analysis.links import mana_impact
@@ -263,8 +265,9 @@ def test_a_link_that_loses_cards_takes_the_fewer_uses(board):
     """Narset, Jeskai Waymaster ({U}{R}{W}): "At the beginning of your end
     step, you may discard your hand. If you do, draw cards equal to the
     number of spells you've cast this turn." Held back (a condition, an
-    optional trigger, a counted amount read as one card), each use gains one
-    card and gives up a whole hand, so its worth is below 0. Once: 0.95 x
+    optional trigger), and set here to one card a use (what she counts can be none:
+    no number of her own, G795 (4)), each use gains one card and gives up a whole hand,
+    so its worth is below 0. Once: 0.95 x
     0.70 x cast_by(3) = 0.95 x 0.70 x 0.8372 = 0.5568 uses (its end step
     comes the turn it is cast). Repeating each end step: 0.95 x 0.70 x
     2.2711 = 1.5103 uses, the more negative worth (-4.861 on limited against
@@ -272,6 +275,8 @@ def test_a_link_that_loses_cards_takes_the_fewer_uses(board):
     uses for a worse worth. The card totals 0 either way (the floor)."""
     card = test_card("Narset, Jeskai Waymaster")
     (link,) = draw_links(card)
+    assert link_draws(link, card, board).gained == 0
+    link = replace(link, amount=1, amount_kind="fixed", counts="")
     once = DELIVERED * COND * cast_by(3, board, "creature")
     rep = DELIVERED * COND * _out(3, board, "creature")
     assert rep > 2 * once

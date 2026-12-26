@@ -33,7 +33,7 @@ def _silent(card: dict) -> set[str]:
         (test_card("Giant Inheritance"), {"Token"}),
         # a word that is no more than a nought ("that much" life; Nocturnal Hunger's
         # loss has a figure since its gift's share is counted)
-        (test_card("Asmodeus the Archfiend"), {"LoseLife"}),
+        (test_card("Rise of the Deathbringer"), {"LoseLife"}),
     ],
     ids=lambda v: v.get("name") if isinstance(v, dict) else "",
 )
@@ -211,7 +211,7 @@ def test_a_figure_and_a_zero_answer_answer():
 
 # invariant: another card for the one whose Role has a figure now
 def test_the_meter_names_what_is_silent_by_its_word():
-    cards = [test_card("Essence Reliquary"), test_card("Asmodeus the Archfiend")]
+    cards = [test_card("Essence Reliquary"), test_card("Rise of the Deathbringer")]
     rows = {c["name"]: card_row(c, BOARDS["limited"]) for c in cards}
     pool = {name: coverage.PoolCard(weight=1.0, land=False) for name in rows}
     lines = coverage.headline(coverage.Census.of(rows, pool))

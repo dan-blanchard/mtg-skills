@@ -337,7 +337,10 @@ def test_minus_counters_serves_placers_and_keyword_bearers():
 
 def test_land_destruction_serves_every_kind_not_symmetric_tap_taxes():
     assert _served("land_destruction", "Acid Rain")
-    assert not _served("land_destruction", "Desolation")
+    # "each player who tapped a land for mana this turn sacrifices a land", an edict of
+    # lands on everybody, as Mana Vortex's
+    assert _served("land_destruction", "Desolation")
+    assert not _served("land_destruction", "Overabundance")
 
 
 def test_mass_death_payoff_serves_creature_wipes_not_mass_exile_text():

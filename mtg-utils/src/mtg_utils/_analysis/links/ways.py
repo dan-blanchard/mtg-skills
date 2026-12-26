@@ -83,6 +83,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_core_types,
     filter_predicates,
     fixed_count,
+    since_your_last_turn,
 )
 from mtg_utils._card_ir.open_lines import open_cast
 from mtg_utils._card_ir.paid_costs import (
@@ -1435,6 +1436,8 @@ def ask(cond: object) -> tuple[str, int] | None:
 
     qty = getattr(getattr(cond, "lhs", None), "qty", None)
     least = fixed_count(getattr(cond, "rhs", None))
+    if since_your_last_turn(qty):
+        return None
     if getattr(cond, "comparator", "") == "GE" and least:
         player, scope = getattr(qty, "player", None), getattr(qty, "scope", None)
         if tag_of(qty) in ("PlayerActionsThisTurn", "SpellsCast"):

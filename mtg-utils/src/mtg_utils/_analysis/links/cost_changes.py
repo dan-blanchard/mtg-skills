@@ -77,6 +77,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     memo_on,
     modify_cost_mode,
     names_attached_object,
+    since_your_last_turn,
     spells_cast_this_turn,
     static_mode_field,
     static_mode_tag,
@@ -336,6 +337,7 @@ NO_COST_EFFECTS: frozenset[str] = frozenset(
         "Intensify",
         "Investigate",
         "Learn",
+        "LookAtFaceDown",
         "LoseAllPlayerCounters",
         "LoseLife",
         "LoseTheGame",
@@ -720,7 +722,7 @@ def _theirs_asked(condition: object) -> tuple[str, int] | None:
     mine = tag_of(getattr(qty, "player", None)) == "Controller"
     if tag_of(qty) == "LifeTotal" and compared == "LE" and least and mine:
         return YOUR_LIFE, least
-    if compared != "GE" or not least:
+    if compared != "GE" or not least or since_your_last_turn(qty):
         return None
     if tag_of(qty) == "SpellsCast" and getattr(qty, "scope", None) == "Opponents":
         return THEIR_SPELLS, least

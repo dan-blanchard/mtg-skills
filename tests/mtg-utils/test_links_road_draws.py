@@ -54,11 +54,9 @@ def _lost(name: str, board=LIMITED) -> di.CardsLost:
         # three cards with three Lessons buried (.099 of its casts), else one and two
         # filtered: .743 x (3 x .099 + 1.5 x .901) = 1.225
         ("Accumulate Wisdom", LIMITED, 1.1, 1.35),
-        # cast from the hand it keeps one of three; "any number" at 3 life a card is one
-        # one of three kept, two filtered: (1 + 2 x 0.25) x 0.95 x 0.78 = 1.115 (the
+        # cast from the hand it keeps one of three, two filtered: (1 + 2 x 0.25) x 0.95 x 0.78 = 1.115 (the
         # "put each of them" arm is a cast from elsewhere, none of the counted ones)
         ("See the Truth", LIMITED, 1.05, 1.18),
-        ("Blex, Vexing Pest // Search for Blex", LIMITED, 0.7, 0.9),
         # the spell's five mana once: .605 counted casts (G731), .174 of them of mana
         # value 5 or more by turn (every spell's; .11 of the instants and sorceries
         # printed, .25 of SOS's), x .95 x .75: .075
@@ -78,6 +76,7 @@ def _lost(name: str, board=LIMITED) -> di.CardsLost:
     ],
 )
 # invariant: the kinds' reading, which no card's own count moves
+# invariant: the other rows stay; Search for Blex left them (test_links_least)
 def test_the_cards_gained(name, board, low, high):
     assert low < _gained(name, board) < high
 

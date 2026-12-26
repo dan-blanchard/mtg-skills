@@ -561,6 +561,7 @@ NO_MANA_EFFECTS: frozenset[str] = frozenset(
         "Intensify",
         "Investigate",
         "Learn",  # a Lesson to your hand
+        "LookAtFaceDown",
         "LoseAllPlayerCounters",
         "LoseLife",
         "LoseTheGame",

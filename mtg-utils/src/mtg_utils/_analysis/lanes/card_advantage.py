@@ -3721,13 +3721,12 @@ def _facedown_matters(tree: ConceptTree) -> list[Signal]:
       long as enchanted creature is face down, it can't be turned face
       up" lock) or a static ``mode == "CantBeTurnedFaceUp"`` (Karlov
       Watchdog);
-    * an ``Unimplemented`` residue whose own ``name`` is phase's ``look``
-      or ``turn`` discriminator AND whose description names "face" —
-      narrower than a bare text scan (Smoke Teller/Aven Soulgazer's
-      "look at target face-down creature", Showstopping Surprise/
-      Backslide/Cyber Conversion/Illithid Harvester's "turn ... face
-      down/up"), or an Unimplemented ``static_structure`` residue naming
-      a morph-cost tax (Exiled Doomsayer);
+    * an ``Unimplemented`` residue whose own ``name`` is phase's ``turn``
+      discriminator AND whose description names "face" — narrower than a
+      bare text scan (Showstopping Surprise/Backslide/Cyber Conversion/
+      Illithid Harvester's "turn ... face down/up"), or an Unimplemented
+      ``static_structure`` residue naming a morph-cost tax (Exiled
+      Doomsayer);
     * LAST RESORT: any node's own description matching
       :data:`_FACEDOWN_REF_HOOK_RX` (a genuine "face-down creature(s)"/
       "face-down permanent(s)" reference or a "turn(ed) ... face up"
@@ -3758,7 +3757,7 @@ def _facedown_matters(tree: ConceptTree) -> list[Signal]:
             if t == "Unimplemented":
                 desc = getattr(n, "description", "") or ""
                 if (
-                    (residue_is(n, "look") or residue_is(n, "turn"))
+                    residue_is(n, "turn")
                     and "face" in desc.lower()
                     and not unit_is_maker_idiom
                 ):

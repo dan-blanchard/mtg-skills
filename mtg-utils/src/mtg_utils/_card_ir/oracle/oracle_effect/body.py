@@ -37,8 +37,9 @@ class Body:
     other creature that shares a color with it"). ``repeat_for``: it is done once for
     each of so many. ``resolves``: what it acts on is no target, and is picked as the
     instruction is followed. ``onset``: phase's word for a base size that is there from
-    the moment the object is. ``listed``: one more of the targets a sentence lists,
-    which are all chosen together (CR 601.2c)."""
+    the moment the object is. ``listed``: it is one more of the targets a sentence
+    lists, with one verb or for each color, which are all chosen together (CR 601.2c:
+    "untap target creature and target land")."""
 
     effect: dict
     duration: str | None = None

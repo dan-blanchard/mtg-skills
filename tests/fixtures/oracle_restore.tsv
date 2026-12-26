@@ -16,7 +16,7 @@ Aarakocra Sneak	r
 Abandon Attachments	ss
 Abandon the Post	r
 Abandoned Campground	rr
-Abbot of Keral Keep	rr
+Abbot of Keral Keep	sr
 Abdel Adrian, Gorion's Ward	rr
 Abduction	sr
 Aberrant Mind Sorcerer	r
@@ -47,6 +47,8 @@ Abundance	u
 Abundant Countryside	rur
 Abundant Growth	sr
 Abundant Maw	s
+Abyssal Gatekeeper	s
+Abyssal Gorestalker	s
 Abyssal Harvester	drr
 Abyssal Hunter	ss
 Abyssal Nocturnus	r
@@ -80,13 +82,14 @@ Acrobatic Cheerleader	s
 Act of Authority	ssr
 Act of Heroism	sr
 Act of Treason	rsr
-Act on Impulse	rr
+Act on Impulse	sr
 Action News Crew	ss
 Adagia, Windswept Bastion	rrr
 Adanto Vanguard	s
 Adanto, the First Fort	rs
 Adaptive Automaton	r
 Adaptive Gemguard	s
+Adaptive Omnitool	u
 Adaptive Snapjaw	r
 Adaptive Training Post	rr
 Adarkar Wastes	rrs
@@ -102,8 +105,10 @@ Adorned Pouncer	u
 Adrenaline Jockey	rs
 Advanced Floral Invocations	rrs
 Advanced Hoverguard	s
+Adventure Awaits	u
 Adventurer's Airship	s
 Adventuring Gear	s
+Adventurous Impulse	u
 Adéwalé, Breaker of Chains	ur
 Aegis of the Legion	r
 Aeon Chronicler	srr
@@ -134,7 +139,7 @@ Aether Vial	rs
 Aetherblade Agent	s
 Aetherflame Wall	s
 Aetherflux Conduit	r
-Aetherflux Reservoir	sr
+Aetherflux Reservoir	ss
 Aetherize	r
 Aetherling	srurss
 Aethermage's Touch	us
@@ -205,6 +210,7 @@ Ajani, Nacatl Avenger	ssrr
 Ajani, Nacatl Pariah	sr
 Ajani, Sleeper Agent	urrrr
 Ajani, Strength of the Pride	rrsr
+Ajani, Wise Counselor	ssr
 Akal Pakal, First Among Equals	u
 Akim, the Soaring Wind	ss
 Akiri, Fearless Voyager	s
@@ -235,11 +241,13 @@ Alchor's Tomb	r
 Aleatory	u
 Alela, Artful Provocateur	s
 Alela, Cunning Conqueror	sr
+Alert Heedbonder	s
 Alesha's Legacy	s
 Alesha, Who Laughs at Fate	sr
 Alesha, Who Smiles at Death	rr
 Alexios, Deimos of Kosmos	rs
 Alhammarret's Archive	rr
+Alicia Masters, Skilled Sculptor	sr
 Alien Invasion	rr
 Aligned Heart	sr
 Alisaie Leveilleur	r
@@ -256,6 +264,7 @@ Allied Teamwork	s
 Alloy Animist	r
 Alloy Golem	r
 Allure of Power	s
+Allure of the Unknown	rrr
 Alluring Siren	r
 Alms Collector	r
 Aloe Alchemist	us
@@ -291,6 +300,7 @@ Amoeboid Changeling	rr
 Amok	s
 Amped Raptor	rrr
 Amphin Mutineer	urs
+Amplifire	rrr
 Amulet of Safekeeping	r
 Amulet of Vigor	r
 Amy Pond	rr
@@ -329,6 +339,7 @@ Angel of Finality	r
 Angel of Grace	rr
 Angel of Indemnity	us
 Angel of Invention	rrs
+Angel of Renewal	s
 Angel of Salvation	r
 Angel of Sanctions	us
 Angel of Serenity	rr
@@ -338,7 +349,7 @@ Angel's Grace	rr
 Angel's Herald	r
 Angelfire Ignition	ss
 Angelic Aberration	rr
-Angelic Accord	r
+Angelic Accord	s
 Angelic Blessing	s
 Angelic Chorus	s
 Angelic Destiny	s
@@ -371,13 +382,14 @@ Ant-Man's Army	rss
 Ant-Man, Elusive Avenger	r
 Anthem of Rakdos	s
 Anthropede	u
+Anthropological Mission	ssr
 Anti-Venom, Horrifying Healer	rr
 Anticausal Vestige	r
 Antiquities on the Loose	sr
 Antler Skulkin	r
 Ao, the Dawn Sky	ur
 Apes of Rath	r
-Apex of Power	rrr
+Apex of Power	srr
 Aphelia, Viper Whisperer	rrs
 Aphetto Alchemist	s
 Aphetto Dredging	r
@@ -458,7 +470,7 @@ Arctic Merfolk	r
 Arcum Dagsson	rr
 Ardbert, Warrior of Darkness	srsr
 Ardenn, Intrepid Archaeologist	r
-Ardent Dustspeaker	rrr
+Ardent Dustspeaker	rsr
 Ardent Electromancer	r
 Ardent Plea	r
 Ardenvale Fealty	s
@@ -515,7 +527,7 @@ As Foretold	s
 Ascendant Spirit	rrrs
 Ascent of the Worthy	ur
 Asceticism	r
-Asgardian Inspiration	rrrr
+Asgardian Inspiration	srrr
 Ash Barrens	ru
 Ash Zealot	r
 Ash, Party Crasher	s
@@ -540,6 +552,7 @@ Aspect of Hydra	r
 Assassin Gauntlet	rrs
 Assassin Initiate	rrrr
 Assassin's Trophy	sr
+Assassinate	s
 Assault Formation	rs
 Assault Strobe	s
 Assault Suit	rr
@@ -566,7 +579,7 @@ Atraxa, Praetors' Voice	r
 Atreus, Impulsive Son	rs
 Atris, Oracle of Half-Truths	u
 Atrocious Experiment	s
-Atsushi, the Blazing Sky	rrs
+Atsushi, the Blazing Sky	srs
 Attentive Skywarden	r
 Attentive Sunscribe	s
 Attrition	s
@@ -681,6 +694,7 @@ Bala Ged Sanctuary	rr
 Balamb Garden, Airborne	s
 Balamb Garden, SeeD Academy	rur
 Balance	u
+Balance of Power	r
 Balance of Terror	ruur
 Balancing Act	rr
 Balduvian Berserker	sr
@@ -814,6 +828,7 @@ Belladonna Took	rrr
 Belligerent Regisaur	s
 Belligerent Yearling	r
 Bello, Bard of the Brambles	s
+Bellowsbreath Ogre	rr
 Belonging	ur
 Benalish Cavalry	r
 Benalish Faithbonder	r
@@ -992,6 +1007,7 @@ Blue Sun's Twilight	rr
 Blue Sun's Zenith	sr
 Blur of Heroism	s
 Blustersquall	s
+Boarded Window	s
 Body Count	r
 Body Dropper	ss
 Body Launderer	rr
@@ -1054,7 +1070,7 @@ Boros Battleshaper	r
 Boros Charm	sss
 Boros Reckoner	sr
 Boros Signet	r
-Boros Strike-Captain	rr
+Boros Strike-Captain	sr
 Borough Backup	su
 Bortuk Bonerattle	u
 Boseiju, Who Endures	ru
@@ -1125,7 +1141,7 @@ Breathkeeper Seraph	rrr
 Breathstealer's Crypt	rr
 Bred for the Hunt	r
 Breeches, Brazen Plunderer	rr
-Breeches, Eager Pillager	srrr
+Breeches, Eager Pillager	srsr
 Breeding Pool	uu
 Breena, the Demagogue	r
 Brenard, Ginger Sculptor	srs
@@ -1250,15 +1266,16 @@ Cactuar	r
 Cadaver Lab	s
 Cadaverous Bloom	r
 Cadric, Soul Kindler	u
-Caesar, Legion's Emperor	rss
+Caesar, Legion's Emperor	sss
 Caged Sun	rr
-Cait Sith, Fortune Teller	rrr
+Cait Sith, Fortune Teller	srr
 Calamitous Cave-In	r
 Calciderm	rrr
 Caldaia Guardian	s
 Caldaia Strongarm	s
 Caldera Pyremaw	sr
 Calibrated Blast	u
+Calix, Destiny's Hand	urr
 Calix, Guided by Fate	su
 Call Damage Control	rrrr
 Call for Aid	rrrrr
@@ -1268,6 +1285,7 @@ Call of the Ring	rrs
 Call of the Wild	u
 Call the Crash	rurr
 Call the Gatewatch	r
+Call the Spirit Dragons	sr
 Call to Heel	sr
 Call to the Grave	rr
 Call to the Kindred	u
@@ -1278,7 +1296,7 @@ Calming Licid	u
 Camaraderie	ss
 Campfire	srr
 Campsite Cuisine	srr
-Campus Renovation	srr
+Campus Renovation	ssr
 Can't Stay Away	rr
 Candelabra of Tawnos	s
 Candlekeep Sage	ss
@@ -1294,13 +1312,13 @@ Canyon Vaulter	r
 Capenna Express	r
 Capital City	rru
 Capital Punishment	u
-Capricious Sliver	rr
+Capricious Sliver	sr
 Capsize	s
 Captain America's Shield	r
 Captain America, First Avenger	ur
 Captain America, Skybound	sr
 Captain America, Team Leader	sr
-Captain Benjamin Sisko	rrr
+Captain Benjamin Sisko	srr
 Captain Janeway, Endgame	rs
 Captain Lannery Storm	ss
 Captain Marvel, Earth's Protector	r
@@ -1309,7 +1327,7 @@ Captain N'ghathrod	rsr
 Captain Rex Nebula	sr
 Captain Sisay	r
 Captain Storm, Cosmium Raider	s
-Captain's Claws	r
+Captain's Claws	s
 Captain's Hook	r
 Captivating Cave	rrs
 Captivating Crew	rsr
@@ -1421,6 +1439,7 @@ Chain of Vapor	srr
 Chainer, Dementia Master	rrs
 Chains of Mephistopheles	rrr
 Chainsaw	rs
+Chakra Meditation	ssr
 Chalk Outline	r
 Chamber Sentry	rrr
 Chamber of Manipulation	r
@@ -1451,16 +1470,16 @@ Chandra's Spitfire	s
 Chandra, Acolyte of Flame	ssrrurr
 Chandra, Bold Pyromancer	rss
 Chandra, Chill of Compliance	srusrrs
-Chandra, Fire Artisan	rrrrr
+Chandra, Fire Artisan	srsrr
 Chandra, Fire of Kaladesh	srs
 Chandra, Flame's Fury	sr
 Chandra, Flamecaller	srurr
-Chandra, Flameshaper	rrrrrsr
-Chandra, Hope's Beacon	rrrru
-Chandra, Pyromaster	rrrr
+Chandra, Flameshaper	rsrrrsr
+Chandra, Hope's Beacon	rsrru
+Chandra, Pyromaster	rrsr
 Chandra, Roaring Flame	sssr
 Chandra, Spark Hunter	ssdsrrssr
-Chandra, Torch of Defiance	rrrrsrs
+Chandra, Torch of Defiance	srrrsrs
 Chandra, the Firebrand	sur
 Change of Fortune	r
 Changeling Berserker	rrrr
@@ -1488,9 +1507,10 @@ Charm Peddler	r
 Charmed Clothier	s
 Charmed Sleep	s
 Charming Prince	ssrr
-Charred Foyer	rr
+Charred Foyer	sr
 Charred Graverobber	dr
 Charring Bite	s
+Chart a Course	sr
 Chase Inspiration	s
 Chasm Skulker	sr
 Chatter of the Squirrel	s
@@ -1577,6 +1597,7 @@ Clear Shot	ss
 Cleave Shadows	s
 Cleopatra, Exiled Pharaoh	srs
 Cleric Class	rrsur
+Cleric of the Forward Order	r
 Clever Concealment	r
 Clever Impersonator	r
 Clifftop Lookout	u
@@ -1586,7 +1607,7 @@ Clive's Hideaway	rrr
 Cloak and Dagger, Entwined	rrr
 Clockspinning	rr
 Clockwork Hydra	srsr
-Clockwork Percussionist	rr
+Clockwork Percussionist	sr
 Cloister Gargoyle	r
 Clone	r
 Clone Shell	rrr
@@ -1814,7 +1835,7 @@ Creeping Peeper	u
 Creepy Doll	u
 Cremate	ss
 Crescendo of War	s
-Crested Sunmare	r
+Crested Sunmare	s
 Crimestopper Sprite	sr
 Crimson Wisps	rs
 Crippling Chill	srs
@@ -1866,6 +1887,7 @@ Crystalline Giant	rr
 Crystalline Resonance	r
 Crystallization	r
 Cubwarden	s
+Culling Dais	sr
 Culling Drone	r
 Culling Ritual	sr
 Culling the Weak	r
@@ -1897,6 +1919,7 @@ Curse of Obsession	rr
 Curse of Opulence	sr
 Curse of Shaken Faith	r
 Curse of Silence	ssr
+Curse of Thirst	r
 Curse of Vengeance	sr
 Curse of the Bloody Tome	r
 Curse of the Cabal	rurrrr
@@ -1947,13 +1970,13 @@ Damocles Base, Sword of Kang	rrr
 Dance of Many	rrsr
 Dance of the Dead	urr
 Dance of the Manse	rr
-Dance of the Tumbleweeds	rr
+Dance of the Tumbleweeds	rs
 Dandân	s
 Danitha, Benalia's Hope	r
 Danitha, Sword of Hope	s
 Danny Pink	rs
 Dapper Shieldmate	r
-Daredevil, Man Without Fear	rrr
+Daredevil, Man Without Fear	srr
 Darien, King of Kjeldor	r
 Darigaaz Reincarnated	r
 Darigaaz's Whelp	r
@@ -2015,6 +2038,7 @@ Deadeye Navigator	rrs
 Deadly Complication	srr
 Deadly Cover-Up	srrr
 Deadly Dispute	s
+Deadly Embrace	sr
 Deadly Rollick	s
 Deadpool, Trading Card	rs
 Death Begets Life	sr
@@ -2057,7 +2081,7 @@ Deem Inferior	r
 Deep Analysis	s
 Deep Forest Hermit	srrr
 Deep Gnome Terramancer	u
-Deep Space 9	rrrr
+Deep Space 9	srsr
 Deep Spawn	rsr
 Deep-Sea Kraken	urrr
 Deepcavern Imp	r
@@ -2113,7 +2137,7 @@ Demonic Stench	r
 Demonic Taskmaster	r
 Demonic Tutor	r
 Den Protector	su
-Den of the Bugbear	rurr
+Den of the Bugbear	rusr
 Denethor, Ruling Steward	ss
 Denizen of the Deep	r
 Depala, Pilot Exemplar	rr
@@ -2130,6 +2154,7 @@ Derelict Attic	s
 Derevi, Empyrial Tactician	rrrrrrr
 Dermoplasm	rs
 Dermotaxi	r
+Descent into Avernus	sr
 Descent of the Dragons	sr
 Desdemona, Freedom's Edge	u
 Desecrate Reality	sr
@@ -2148,6 +2173,7 @@ Desolation Giant	sr
 Desolation Prowler	s
 Desolation Twin	s
 Despark	s
+Desperate Futurescribe	u
 Desperate Measures	sr
 Despotic Scepter	u
 Destined	s
@@ -2292,7 +2318,7 @@ Dominator Drone	rr
 Domri Rade	rrrr
 Domri, Anarch of Bolas	rrr
 Domri, Chaos Bringer	uurs
-Don & Leo, Problem Solvers	rr
+Don & Leo, Problem Solvers	sr
 Don Andres, the Renegade	s
 Don't Make a Sound	rr
 Donal, Herald of Wings	u
@@ -2355,7 +2381,7 @@ Dragon-Kami's Egg	r
 Dragon-Scarred Bear	r
 Dragonbroods' Relic	rrrs
 Dragonfire Blade	u
-Dragonhawk, Fate's Tempest	rrr
+Dragonhawk, Fate's Tempest	srr
 Dragonkin Berserker	s
 Dragonlord Kolaghan	r
 Dragonlord Ojutai	u
@@ -2496,6 +2522,7 @@ Eden, Seat of the Sanctum	rsrs
 Edgar Markov	rs
 Edgar, King of Figaro	s
 Edgar, Master Machinist	r
+Edgar, Moonlit Sovereign	ss
 Edge Rover	r
 Edge of Autumn	ru
 Edgewall Inn	rrrr
@@ -2589,9 +2616,10 @@ Elvish Warmaster	ss
 Embalmed Brawler	rr
 Ember Gale	rd
 Ember Swallower	rs
+Ember-Fist Zubera	r
 Embereth Blaze	s
 Embereth Veteran	s
-Emberheart Challenger	rr
+Emberheart Challenger	sr
 Embermouth Sentinel	u
 Emberwilde Captain	rr
 Embiggen	r
@@ -2658,6 +2686,7 @@ Enslaved Horror	r
 Ent's Fury	rr
 Ent-Draught Basin	r
 Enter the Enigma	rs
+Enter the God-Eternals	rsr
 Enterprising Scallywag	r
 Entish Restoration	u
 Entropic Battlecruiser	ru
@@ -2690,7 +2719,7 @@ Ertai, Wizard Adept	r
 Ertha Jo, Frontier Mentor	rsu
 Erudite Wizard	s
 Escape Tunnel	rr
-Escape to the Wilds	rrr
+Escape to the Wilds	srr
 Eshki, Temur's Roar	srr
 Esika, God of the Tree	rr
 Esix, Fractal Bloom	r
@@ -2731,6 +2760,7 @@ Evacuation	s
 Evangelize	r
 Evelyn, the Covetous	r
 Even the Score	s
+Evendo Brushrazer	rs
 Evendo, Waking Haven	rrr
 Eventide's Shadow	rr
 Evercoat Ursine	rrr
@@ -2837,7 +2867,8 @@ Faithful Watchdog	r
 Faithless Looting	s
 Fake Your Own Death	rs
 Falco Spara, Pactweaver	r
-Faldorn, Dread Wolf Herald	rrss
+Falconer Adept	s
+Faldorn, Dread Wolf Herald	srss
 Falkenrath Aristocrat	sr
 Falkenrath Exterminator	rs
 Falkenrath Forebear	rs
@@ -2904,6 +2935,7 @@ Fear of Missing Out	srr
 Fearless Swashbuckler	r
 Feast of Blood	ss
 Feast of Dreams	d
+Feast of Flesh	r
 Feast of Worms	sr
 Feast on the Fallen	r
 Feasting Hobbit	r
@@ -3003,7 +3035,7 @@ Fireblade Charger	s
 Fireblast	s
 Firemane Commando	sr
 Firemind Vessel	rr
-Fires of Mount Doom	rrrsr
+Fires of Mount Doom	srrsr
 Fires of Victory	rs
 Firespitter Whelp	s
 Firestorm	r
@@ -3021,6 +3053,7 @@ Fix What's Broken	r
 Flailing Drake	r
 Flailing Soldier	uu
 Flame Blitz	us
+Flame Burst	r
 Flame On!	rs
 Flame Slash	s
 Flame Spill	u
@@ -3222,6 +3255,7 @@ Galvanic Bombardment	r
 Galvanic Discharge	srr
 Gamble	r
 Game Preserve	rr
+Gamma Grotesque	rr
 Gandalf of the Secret Fire	rr
 Gandalf's Sanction	u
 Gandalf, Friend of the Shire	r
@@ -3299,7 +3333,7 @@ Georgiou, Terran Emperor	sr
 Geosurge	u
 Geralf's Masterpiece	r
 Geralf's Messenger	srr
-Geralf, Visionary Stitcher	r
+Geralf, Visionary Stitcher	s
 Geralf, the Fleshwright	sr
 Gerrard's Wisdom	s
 Gerrard, Weatherlight Hero	r
@@ -3400,7 +3434,7 @@ Glen Elendra Archmage	rr
 Glimpse of Tomorrow	rrurr
 Glimpse the Core	rs
 Glimpse the Cosmos	u
-Glimpse the Impossible	rrrrr
+Glimpse the Impossible	srrrr
 Glimpse the Unthinkable	s
 Glint Weaver	r
 Glint-Horn Buccaneer	ss
@@ -3419,7 +3453,7 @@ Gloomlake Verge	rr
 Gloomwidow's Feast	sr
 Glorfindel, Dauntless Rescuer	rr
 Glorious Protector	r
-Glorious Purpose	rrrrr
+Glorious Purpose	rrsrr
 Glorious Sunrise	srrss
 Glorybringer	u
 Gloryheath Lynx	r
@@ -3460,7 +3494,7 @@ Goblin Firebomb	s
 Goblin Glasswright	r
 Goblin Goliath	rr
 Goblin Grenade	s
-Goblin Grenadiers	rr
+Goblin Grenadiers	rs
 Goblin Guide	rr
 Goblin Heelcutter	r
 Goblin Kaboomist	us
@@ -3506,6 +3540,7 @@ Gold-Forge Garrison	rs
 Golden Argosy	rr
 Golden Demise	u
 Golden Guardian	rr
+Golden Ratio	s
 Golden Wish	rs
 Golden-Tail Trainer	s
 Goldhound	r
@@ -3529,7 +3564,7 @@ Gonti, Night Minister	ru
 Gorbag of Minas Morgul	ss
 Gore Vassal	sr
 Goreclaw, Terror of Qal Sisma	s
-Gorehorn Raider	r
+Gorehorn Raider	s
 Goremand	r
 Gorex, the Tombshell	rr
 Gorger Wurm	r
@@ -3578,6 +3613,7 @@ Great Hall of the Biblioplex	ruus
 Greed	s
 Green Dragon	r
 Green Goblin, Back for More	ss
+Green Goblin, Revenant	sr
 Green Sun's Zenith	rr
 Greenbelt Radical	ss
 Greenbelt Rampager	rr
@@ -3585,7 +3621,7 @@ Gremlin Tamer	ss
 Grenzo, Crooked Jailer	rr
 Grenzo, Havoc Raiser	rrr
 Greymond, Avacyn's Stalwart	r
-Griffin Aerie	r
+Griffin Aerie	s
 Griffin Guide	s
 Griffin Protector	s
 Grilka, Widowed Warrior	rsrr
@@ -3665,6 +3701,7 @@ Gyome, Master Chef	ssr
 Gyox, Brutal Carnivora	s
 Gyruda, Doom of Depths	u
 Gysahl Greens	rs
+H.E.R.B.I.E., Lovable Robot	rrs
 H.M.S. Bounty, Unlikely Timeship	rsr
 HYDRA Assault Robot	s
 HYDRA Infiltration	ss
@@ -3679,7 +3716,7 @@ Hakoda, Selfless Commander	s
 Halana and Alena, Partners	ss
 Halana, Kessig Ranger	rs
 Haldir, Lórien Lieutenant	rr
-Haliya, Guided by Light	sr
+Haliya, Guided by Light	ss
 Hall of Oracles	rrs
 Hall of Storm Giants	rrrr
 Hall of Tagsin	rrs
@@ -3706,7 +3743,7 @@ Hand of Vecna	r
 Hand of the Praetors	r
 Hangarback Walker	srr
 Hanweir Battlements	rsr
-Hanweir Garrison	r
+Hanweir Garrison	s
 Hapatra, Vizier of Poisons	ss
 Hapatra, the Desert Fang	r
 Hapatra, the Desert Frost	ssr
@@ -3728,7 +3765,7 @@ Harmonic Sliver	s
 Harmonious Emergence	r
 Harmonize	s
 Harnessed Lightning	srr
-Harnfel, Horn of Bounty	rr
+Harnfel, Horn of Bounty	sr
 Harold and Bob, First Numens	rrrr
 Harried Artisan	s
 Harried Dash	sr
@@ -3785,7 +3822,7 @@ Hearthhull, the Worldseed	srs
 Heartlash Cinder	r
 Heartless Act	rr
 Heartless Hidetsugu	r
-Heartless Pillage	sr
+Heartless Pillage	ss
 Heartwarming Redemption	rs
 Heat Stroke	r
 Heated Argument	drr
@@ -3825,7 +3862,7 @@ Hengegate Pathway	r
 Henrika Domnathi	sss
 Henrika, Infernal Seer	r
 Henry Wu, InGen Geneticist	sr
-Herald of Amity	rrrs
+Herald of Amity	srrs
 Herald of Anafenza	us
 Herald of Leshrac	r
 Herald of Vengeance	r
@@ -3844,7 +3881,7 @@ Heritage Reclamation	ssss
 Hermit Druid	u
 Hermitic Herbalist	ru
 Hero in Training	ss
-Hero of Bladehold	rr
+Hero of Bladehold	sr
 Hero of Bretagard	r
 Hero of Iroas	s
 Hero of Precinct One	s
@@ -3883,6 +3920,7 @@ High Tide	r
 High-Society Hunter	rss
 Highway Robbery	sssdu
 Higure, the Still Wind	rur
+Higure, the Still Wind Avatar	r
 Hinder	rr
 Hindering Light	rs
 Hinterland Harbor	rr
@@ -3973,6 +4011,7 @@ Huatli, Poet of Unity	rr
 Hulk, Gamma Goliath	r
 Hulk, Strongest There Is	rr
 Hullbreaker Horror	rs
+Human Torch	srr
 Humble Defector	sr
 Hunger of the Howlpack	d
 Hungering Puppetbeast	srrrrr
@@ -3983,11 +4022,13 @@ Hunted Troll	rr
 Hunted Wumpus	r
 Hunter of Eyeblights	ss
 Hunter's Insight	sr
+Hunter's Prowess	rr
 Hunter's Talent	rrrsd
 Hunting Grounds	r
 Hunting Wilds	rrr
 Huntmaster of the Fells	ssr
 Hurkyl's Prodigy	s
+Hurkyl, Master Wizard	rrr
 Hurricane	r
 Hurska Sweet-Tooth	srr
 Hustle	r
@@ -4127,7 +4168,7 @@ Intellectual Offering	trtr
 Interceptor Mechan	sr
 Interface Ace	s
 Intermediate Chirography	rrssd
-Inti, Seneschal of the Sun	sssrr
+Inti, Seneschal of the Sun	ssssr
 Into the Fae Court	sr
 Into the Roil	sr
 Into the Story	s
@@ -4214,6 +4255,7 @@ Itzquinth, Firstborn of Gishath	rr
 Ivora, Insatiable Heir	sss
 Ivory Charm	ssr
 Ivory Gargoyle	sr
+Ivory Tower	r
 Ivy Lane Denizen	s
 Ixalan's Binding	s
 Ixidor, Reality Sculptor	r
@@ -4264,7 +4306,7 @@ Jecht, Reluctant Guardian	r
 Jeering Instigator	rsr
 Jennifer Walters	s
 Jenova, Ancient Calamity	rrs
-Jeska's Will	rrr
+Jeska's Will	rsr
 Jeskai Ascendancy	srss
 Jeskai Barricade	s
 Jeskai Charm	rss
@@ -4386,6 +4428,7 @@ Karn Liberated	rs
 Karn's Bastion	rr
 Karn's Sylex	rr
 Karn's Touch	r
+Karn, Gilded Guardian	r
 Karn, Living Legacy	srr
 Karn, Scion of Urza	rrrrr
 Karn, Silver Golem	rr
@@ -4436,7 +4479,7 @@ Keldon Twilight	r
 Keldon Warcaller	s
 Kellan Joins Up	us
 Kellan, Inquisitive Prodigy	sr
-Kellan, Planar Trailblazer	rrrr
+Kellan, Planar Trailblazer	rsrr
 Kellan, the Kid	rr
 Kelsien, the Plague	sr
 Kenessos, Priest of Thassa	rrrr
@@ -4486,7 +4529,7 @@ King of the Oathbreakers	rs
 King's Assassin	s
 Kinnan, Bonder Prodigy	ur
 Kiora's Follower	s
-Kiora, Master of the Depths	rurrr
+Kiora, Master of the Depths	surrr
 Kiora, the Crashing Wave	srrs
 Kira, Great Glass-Spinner	r
 Kirol, History Buff	r
@@ -4588,10 +4631,11 @@ Kíli the Resourceful	s
 Laboratory Maniac	r
 Labyrinth Champion	s
 Labyrinth Raptor	sr
+Lady of Laughter	s
 Lae'zel's Acrobatics	r
 Lae'zel, Githyanki Warrior	urs
 Lae'zel, Wrathful Warrior	ss
-Laelia, the Blade Reforged	rrs
+Laelia, the Blade Reforged	srs
 Lagoon Breach	r
 Lagrella, the Magpie	rr
 Lair of the Hydra	rrrr
@@ -4601,7 +4645,7 @@ Land Grant	r
 Languish	s
 Lantern of the Lost	ss
 Laquatus's Creativity	r
-Lara Croft, Tomb Raider	rrr
+Lara Croft, Tomb Raider	rrs
 Larval Scoutlander	sr
 Lash of Malice	s
 Last Gasp	s
@@ -4656,7 +4700,7 @@ Leinore, Autumn Sovereign	sr
 Leonardo, Leader in Blue	sr
 Leonardo, the Balance	su
 Leonin Iconoclast	s
-Leonin Warleader	r
+Leonin Warleader	s
 Lesser Masticore	sr
 Let's Play a Game	sss
 Lethal Exploit	sr
@@ -4683,6 +4727,7 @@ Lich's Mastery	rrr
 Lich's Relic	rs
 Lich's Tomb	r
 Lich-Knights' Conquest	rr
+Lictor	s
 Lie in Wait	sr
 Lieutenant Commander Data	ss
 Life Matrix	rr
@@ -4691,7 +4736,7 @@ Life of the Party	su
 Lifebane Zombie	u
 Lifeline	r
 Light 'Em Up	sr
-Light Up the Stage	rr
+Light Up the Stage	sr
 Light of Judgment	sr
 Light-Paws, Emperor's Voice	r
 Lightfoot Rogue	r
@@ -4770,6 +4815,7 @@ Longtusk Stalker	rrrr
 Lonis, Cryptozoologist	rrrr
 Loot, Exuberant Explorer	u
 Loot, the Anomaly	s
+Loot, the Key to Everything	rr
 Loran of the Third Path	rs
 Lord Skitter's Blessing	s
 Lord Skitter's Butcher	srds
@@ -4784,6 +4830,7 @@ Lore Drakkis	s
 Lorehold, the Historian	ss
 Losheel, Clockwork Scholar	s
 Lost Isle Calling	rrs
+Lost Monarch of Ifnir	rr
 Lost Vale	r
 Lost in the Maze	rr
 Lothlórien Blade	r
@@ -4821,6 +4868,7 @@ Luminollusk	s
 Luminous Broodmoth	r
 Luminous Phantom	sr
 Lunar Force	r
+Lunar Insight	s
 Lunar Mystic	rs
 Lunarch Mantle	s
 Lunarch Veteran	s
@@ -4921,6 +4969,7 @@ Mangara, the Diplomat	rs
 Manic Scribe	sr
 Manifest Dread	r
 Manifestation Sage	u
+Manifold Insights	rrr
 Manifold Mouse	rrrr
 Maralen of the Mornsong	r
 Maralen, Fae Ascendant	r
@@ -4940,8 +4989,8 @@ Marchesa, the Black Rose	rr
 Mardu Blazebringer	r
 Mardu Charm	ssru
 Mardu Devotee	rs
-Mardu Heart-Piercer	r
-Mardu Hordechief	r
+Mardu Heart-Piercer	s
+Mardu Hordechief	s
 Mardu Monument	srr
 Mardu Siegebreaker	srr
 Mardu Thunderkite	r
@@ -5078,7 +5127,7 @@ Miasma Demon	rr
 Mica, Reader of Ruins	sr
 Michelangelo, Mutant BFF	r
 Michelangelo, Weirdness to 11	r
-Michelangelo, the Heart	r
+Michelangelo, the Heart	s
 Michiko Konda, Truth Seeker	r
 Midgar, City of Mako	rr
 Midnight Arsonist	r
@@ -5170,6 +5219,7 @@ Mistfire Weaver	s
 Mistgate Pathway	r
 Misthoof Kirin	u
 Mistway Spy	r
+Misty Knight, Hero for Hire	r
 Misty Rainforest	r
 Mite Overseer	r
 Mithril Coat	r
@@ -5224,7 +5274,7 @@ Mondrak, Glory Dominus	s
 Mongrel Pack	s
 Monica Rambeau	s
 Monitor Monitor	r
-Monk Class	rrrr
+Monk Class	rrsr
 Monk Gyatso	r
 Monk of the Open Hand	s
 Monsoon	r
@@ -5234,6 +5284,8 @@ Monstrous Rage	ss
 Monstrous Vortex	r
 Monument to Endurance	sss
 Monumental Henge	rur
+Moon-Circuit Hacker	usr
+Moonlight Bargain	rrr
 Moonlight Hunt	sr
 Moonlit Meditation	r
 Moonsilver Key	r
@@ -5245,7 +5297,7 @@ Mordant Dragon	sr
 Mordenkainen	rr
 Mordenkainen's Polymorph	r
 Morgul-Knife Wound	r
-Moria Marauder	rr
+Moria Marauder	sr
 Morinfen Avatar	s
 Moritte of the Frost	r
 Morlun, Devourer of Spiders	rr
@@ -5281,7 +5333,7 @@ Mu Yanling, Wind Rider	rs
 Muddle the Mixture	ru
 Muddle, the Ever-Changing	r
 Mudflat Village	rus
-Muerra, Trash Tactician	rsrr
+Muerra, Trash Tactician	rssr
 Mul Daya Channelers	r
 Mulch	rr
 Mulldrifter	sr
@@ -5320,11 +5372,11 @@ Myr Battlesphere	su
 Myr Galvanizer	s
 Myrel, Shield of Argive	s
 Myrkul's Edict	r
-Mysterio's Mirage	r
+Mysterio's Mirage	s
 Mysterious Limousine	sr
 Mystery Key	ss
 Mystic Barrier	rr
-Mystic Forge	r
+Mystic Forge	s
 Mystic Monastery	rr
 Mystic Remora	rr
 Mystic Sanctuary	urr
@@ -5338,7 +5390,7 @@ Nadaar, Selfless Paladin	r
 Nadier's Nightblade	s
 Nael, Avizoa Aeronaut	rrr
 Nahiri's Warcrafting	u
-Nahiri, Forged in Fury	rrr
+Nahiri, Forged in Fury	srr
 Nahiri, Heir of the Ancients	srus
 Nahiri, Storm of Stone	r
 Nahiri, the Harbinger	ssrrrru
@@ -5358,8 +5410,8 @@ Narset Transcendent	r
 Narset's Rebuke	uu
 Narset's Reversal	u
 Narset, Enlightened Exile	u
-Narset, Enlightened Master	rr
-Narset, Jeskai Waymaster	rr
+Narset, Enlightened Master	sr
+Narset, Jeskai Waymaster	rd
 Narset, Parter of Veils	u
 Nashi, Moon Sage's Scion	uu
 Nashi, Searcher in the Dark	u
@@ -5426,10 +5478,11 @@ Next of Kin	rr
 Nexus Mentality	rrr
 Nexus of Becoming	srr
 Nexus of Fate	rr
-Neyali, Suns' Vanguard	rr
+Neyali, Suns' Vanguard	sr
 Nezahal, Primal Tide	srus
 Nezumi Graverobber	sr
 Niambi, Beloved Protector	rrrs
+Niambi, Esteemed Speaker	sss
 Nibelheim Aflame	sdr
 Niblis of Frost	sr
 Nicanzil, Current Conductor	rs
@@ -5450,7 +5503,7 @@ Nightmarish End	s
 Nightscape Master	ss
 Nightshade Assassin	rrrr
 Nightsky Mimic	r
-Nightsquad Commando	r
+Nightsquad Commando	s
 Nightveil Specter	r
 Nihiloor	rrr
 Nikara, Lair Scavenger	rr
@@ -5474,6 +5527,7 @@ Nirkana Revenant	sr
 Nissa's Judgment	rsr
 Nissa's Pilgrimage	rr
 Nissa, Ascended Animist	rsr
+Nissa, Genesis Mage	ssu
 Nissa, Leyline Tamer	u
 Nissa, Sage Animist	ursrr
 Nissa, Steward of Elements	ssrr
@@ -5496,6 +5550,7 @@ Noble's Purse	sr
 Nobody	ss
 Nocturnal Raid	r
 Nog, Ambitious Cadet	rsr
+Noise Marine	s
 Nomads en-Kor	r
 Noose Constrictor	s
 Norin the Wary	srsr
@@ -5505,7 +5560,7 @@ Norn's Decree	r
 North Pole Gates	rsr
 North Wind Avatar	r
 Northampton Farm	rrrr
-Nosy Goblin	r
+Nosy Goblin	s
 Not Dead After All	rs
 Not of This World	r
 Notion Rain	ss
@@ -5548,10 +5603,10 @@ Oath of the Grey Host	rurr
 Oathkeeper, Takeno's Daisho	rs
 Ob Nixilis Reignited	ssrs
 Ob Nixilis of the Black Oath	srss
-Ob Nixilis, Captive Kingpin	srr
+Ob Nixilis, Captive Kingpin	ssr
 Ob Nixilis, Unshackled	rs
 Ob Nixilis, the Adversary	rsrssr
-Ob Nixilis, the Ascended	srr
+Ob Nixilis, the Ascended	srs
 Ob Nixilis, the Fallen	rs
 Obeka, Splitter of Seconds	r
 Obelisk Spider	rs
@@ -5572,7 +5627,7 @@ Obstinate Baloth	sr
 Obstinate Gargoyle	r
 Obzedat, Ghost Council	ssrr
 Occult Epiphany	sr
-Ocelot Pride	rr
+Ocelot Pride	sr
 Ochre Jelly	r
 Octomancer	r
 Octopus Form	ss
@@ -5641,7 +5696,7 @@ Ooze Patrol	s
 Opal Archangel	r
 Open the Armory	r
 Open the Vaults	r
-Opera Love Song	rrr
+Opera Love Song	srr
 Ophidian	sr
 Ophiomancer	s
 Opportunistic Dragon	sr
@@ -5702,7 +5757,7 @@ Outlaw Stitcher	u
 Outlaws' Merriment	rrrs
 Outmuscle	r
 Outnumber	s
-Outpost Siege	rrsr
+Outpost Siege	srsr
 Overabundance	r
 Overburden	r
 Overclocked Electromancer	rsr
@@ -5735,11 +5790,12 @@ Pain Seer	rr
 Painful Quandary	r
 Painful Truths	r
 Painter's Servant	r
-Painter's Studio	rr
+Painter's Studio	sr
 Palace Jailer	rr
 Palace Siege	ssr
 Paladin Class	rrr
 Paladin Danse, Steel Maverick	r
+Paladin of Atonement	rs
 Palani's Hatcher	sd
 Palantír of Orthanc	srr
 Pale Rider of Trostad	s
@@ -5860,6 +5916,7 @@ Phoenix Chick	rr
 Phoenix Fleet Airship	r
 Photon Blast Barrage	su
 Photon, Living Light	r
+Phthisis	srurr
 Phylactery Lich	s
 Phyrexian Altar	r
 Phyrexian Arena	s
@@ -5870,6 +5927,7 @@ Phyrexian Etchings	rrr
 Phyrexian Harvester	rr
 Phyrexian Ironworks	sr
 Phyrexian Obliterator	r
+Phyrexian Rebirth	r
 Phyrexian Reclamation	s
 Phyrexian Scuta	r
 Phyrexian Soulgorger	r
@@ -5881,8 +5939,9 @@ Pia Nalaar	srs
 Pia Nalaar, Chief Mechanic	r
 Pia Nalaar, Consul of Revival	ss
 Pia and Kiran Nalaar	ss
-Pick Up the Pace	r
+Pick Up the Pace	s
 Pick Your Poison	sss
+Pictures of Spider-Man	su
 Piety Charm	ss
 Pillage the Bog	uu
 Pillar Launch	ss
@@ -5964,6 +6023,7 @@ Portal of Sanctuary	r
 Portal to Phyrexia	srr
 Portcullis	rr
 Portent Tracker	s
+Portent of Calamity	u
 Possessed Aven	s
 Possessed Barbarian	s
 Possessed Portal	r
@@ -5993,6 +6053,7 @@ Predatory Urge	sr
 Predictive Preparations	r
 Preferred Selection	u
 Prehistoric Pet	s
+Premature Burial	r
 Preordain	s
 Prepare	ss
 Preposterous Proportions	s
@@ -6033,7 +6094,7 @@ Prodigal Pyromancer	s
 Prodigal Sorcerer	s
 Profane Memento	s
 Profane Tutor	rurr
-Professional Face-Breaker	rrs
+Professional Face-Breaker	srs
 Professor Hojo	s
 Professor Onyx	urus
 Professor Zei, Anthropologist	ss
@@ -6047,7 +6108,7 @@ Promising Stairs	sr
 Prompto Argentum	r
 Propagator Drone	rr
 Prophetic Prism	rs
-Prosper, Tome-Bound	rrs
+Prosper, Tome-Bound	srs
 Prosperity	s
 Prosperity Tycoon	srrs
 Prosperous Bandit	rr
@@ -6091,6 +6152,7 @@ Pull from the Deep	rs
 Pulsar Squadron Ace	u
 Pulse of Murasa	ss
 Pulse of the Fields	sr
+Pummeler for Hire	r
 Puncturing Light	s
 Punishing Fire	srr
 Punishing Punch	r
@@ -6114,7 +6176,7 @@ Pyramids	u
 Pyre Hound	s
 Pyre Rhymer	r
 Pyre Zombie	rrr
-Pyre of the World Tree	srr
+Pyre of the World Tree	ssr
 Pyre-Sledge Arsonist	r
 Pyretic Rebirth	sr
 Pyroblast	rs
@@ -6126,6 +6188,7 @@ Pyxis of Pandemonium	r
 Qarsi High Priest	r
 Qasali Pridemage	sr
 Qiqirn Merchant	su
+Quandrix Apprentice	u
 Quandrix Pledgemage	s
 Quantum Riddler	sr
 Quarry Hauler	rrr
@@ -6204,7 +6267,7 @@ Ral Zarek	rsuu
 Ral and the Implicit Maze	rurr
 Ral's Staticaster	r
 Ral, Izzet Viceroy	usrs
-Ral, Leyline Prodigy	rrrrr
+Ral, Leyline Prodigy	rrsrr
 Ral, Monsoon Mage	u
 Rally Maneuver	sr
 Rally at the Hornburg	ss
@@ -6240,7 +6303,7 @@ Ransack the Lab	u
 Ransom Note	urrss
 Raphael's Technique	r
 Raphael, Fiendish Savior	rs
-Raphael, Most Attitude	rr
+Raphael, Most Attitude	sr
 Raphael, the Muscle	r
 Rapid Augmenter	rr
 Rapid Fire	sr
@@ -6250,7 +6313,7 @@ Rashida Scalebane	u
 Rashmi and Ragavan	rrr
 Rashmi, Eternities Crafter	rrr
 Rasputin, the Oneiromancer	rrrr
-Rassilon, the War President	rr
+Rassilon, the War President	sr
 Rat King, Pale Piper	ss
 Rat King, Verminister	rs
 Ratadrabik of Urborg	r
@@ -6288,6 +6351,7 @@ Razzle-Dazzler	sr
 Reach Through Mists	s
 Reactor Raid	ss
 Ready	ss
+Reality Heist	u
 Reality Ripple	r
 Reality Scramble	u
 Reality Shift	sr
@@ -6328,7 +6392,7 @@ Recruiter of the Guard	r
 Recursive Recruitment	rr
 Red Hulk	rr
 Red Mage's Rapier	rs
-Redcap Gutter-Dweller	srrr
+Redcap Gutter-Dweller	srsr
 Redirect	r
 Redoubled Stormsinger	rr
 Redrock Sentinel	s
@@ -6360,7 +6424,7 @@ Release	r
 Release the Dogs	s
 Release to the Wind	sr
 Relentless Assault	rr
-Relic Crush	r
+Relic Crush	s
 Relic Golem	s
 Relic Retriever	s
 Relic Seeker	rr
@@ -6398,7 +6462,7 @@ Resolute Reinforcements	s
 Resolute Strike	sr
 Resonating Lute	su
 Resourceful Defense	rr
-Resplendent Angel	sr
+Resplendent Angel	ss
 Resplendent Marshal	rrrr
 Rest in Peace	rr
 Restless Anchorage	rrrsr
@@ -6462,7 +6526,7 @@ Righteous Authority	r
 Righteous Blow	s
 Righteous Fury	sr
 Righteous Valkyrie	r
-Riku of Many Paths	rrsss
+Riku of Many Paths	srsss
 Rile	srs
 Rime Tender	r
 Rimewind Taskmage	rrr
@@ -6510,7 +6574,7 @@ Roar of Challenge	rr
 Roar of Jukai	r
 Roar of Reclamation	s
 Roar of the Fifth People	rrrrrr
-Rob the Archives	rrr
+Rob the Archives	srr
 Robe of Stars	r
 Robobrain War Mind	rs
 Robot Domination	sr
@@ -6598,7 +6662,7 @@ Run Out of Town	r
 Run Over	r
 Run Wild	rr
 Runadi, Behemoth Caller	rrr
-Rundvelt Hordemaster	rr
+Rundvelt Hordemaster	sr
 Rune of Mortality	s
 Rune-Brand Juggler	sr
 Runed Halo	r
@@ -6666,6 +6730,7 @@ Samurai of the Pale Curtain	rrr
 Samut, Vizier of Naktamun	r
 Samwise Gamgee	rs
 Samwise the Stouthearted	srr
+Sanar, Innovative First-Year	rrrr
 Sanctuary Warden	rsr
 Sanctum Lurker	rs
 Sanctum Spirit	s
@@ -6823,7 +6888,7 @@ Security Blockade	sr
 Security Bypass	r
 Sedge Sliver	r
 See the Truth	u
-Seed Guardian	r
+Seed Guardian	s
 Seedling Charm	drs
 Seeds of Strength	ttt
 Seedship Agrarian	rs
@@ -6841,7 +6906,7 @@ Seismic Assault	s
 Seismic Monstrosaur	su
 Seismic Sense	u
 Seismic Wave	r
-Seize Opportunity	rrr
+Seize Opportunity	srr
 Seize the Day	sr
 Seize the Soul	ssssr
 Sekki, Seasons' Guide	rr
@@ -6950,6 +7015,7 @@ Sheoldred	rs
 Sheoldred's Edict	sss
 Sheoldred, Whispering One	sr
 Sheoldred, the Apocalypse	sr
+Shepherd of Heroes	r
 Shepherd of the Clouds	u
 Shield Broker	rr
 Shield Wall	s
@@ -6964,6 +7030,7 @@ Shiko, Paragon of the Way	sr
 Shilgengar, Sire of Famine	urr
 Shimmer	r
 Shimmering Grotto	rr
+Shinestriker	s
 Shiny Impetus	s
 Shipwreck Sifters	ss
 Shire Shirriff	ss
@@ -6997,7 +7064,7 @@ Sickening Dreams	r
 Sickening Shoal	r
 Sidar Jabari	rr
 Sidar Jabari of Zhalfir	rs
-Sidequest: Hunt the Mark	srr
+Sidequest: Hunt the Mark	ssr
 Sidisi's Faithful	s
 Sidisi, Brood Tyrant	ss
 Sidisi, Undead Vizier	r
@@ -7214,6 +7281,7 @@ Soul Shredder	r
 Soul Snare	r
 Soul Stair Expedition	ss
 Soul Strings	r
+Soul Swindler	r
 Soul Tithe	r
 Soul Transfer	ss
 Soul Warden	s
@@ -7350,7 +7418,7 @@ Spyglass Siren	s
 Squadron Hawk	r
 Squall, Gunblade Duelist	rr
 Squandered Resources	r
-Squee, Dubious Monarch	r
+Squee, Dubious Monarch	s
 Squee, Goblin Nabob	r
 Squirrel Nest	s
 Squirrel Sanctuary	srs
@@ -7403,7 +7471,7 @@ Steel Overseer	s
 Steel Seraph	rrrr
 Steeling Stance	ss
 Steelshaper's Gift	r
-Stella Lee, Wild Card	urr
+Stella Lee, Wild Card	usr
 Stensia Masquerade	rrr
 Stensia Uprising	srs
 Step Right Up	r
@@ -7479,6 +7547,7 @@ Struggle for Project Purity	srrr
 Stubborn Burrowfiend	d
 Stuck in Summoner's Sanctum	s
 Studious First-Year	r
+Study the Classics	rr
 Stuffy Doll	rrr
 Stump Stomp	r
 Stunning Shot	sd
@@ -7486,6 +7555,7 @@ Subira, Tulzidi Caravanner	rr
 Sublime Archangel	r
 Sublime Epiphany	rrsrs
 Sudden Demise	rr
+Sudden Insight	s
 Suffer the Past	rr
 Suffocation	rr
 Sugar Coat	s
@@ -7580,11 +7650,12 @@ Sword of Fire and Ice	s
 Sword of Hearth and Home	rr
 Sword of Light and Shadow	s
 Sword of Once and Future	srr
-Sword of Sinew and Steel	r
+Sword of Sinew and Steel	s
 Sword of War and Peace	r
 Sword of Wealth and Power	u
 Sword of the Animist	r
 Sword of the Realms	s
+Sword-Point Diplomacy	rrr
 Swords to Plowshares	sr
 Swords to Plowshares#2	sr
 Sycorax Commander	rrr
@@ -7606,7 +7677,7 @@ Synchronized Charge	rs
 Synchronized Spellcraft	r
 Syndic of Tithes	u
 Synod Sanctum	sr
-Synth Eradicator	srrr
+Synth Eradicator	ssrr
 Synthesizer Labship	r
 Synthetic Destiny	sr
 Syphon Mind	rr
@@ -7811,7 +7882,7 @@ Tezzeret's Gambit	r
 Tezzeret's Touch	r
 Tezzeret, Agent of Bolas	urs
 Tezzeret, Artifice Master	surr
-Tezzeret, Master of the Bridge	srsrr
+Tezzeret, Master of the Bridge	srssr
 Thada Adel, Acquisitor	rrr
 Thalakos Seer	s
 Thalia's Lieutenant	ss
@@ -7835,7 +7906,7 @@ The Belligerent	sr
 The Best of Both Worlds	rrrr
 The Black Gate	rrr
 The Blackstaff of Waterdeep	r
-The Book of Exalted Deeds	srr
+The Book of Exalted Deeds	srs
 The Borg Queen	rrr
 The Boulder, Ready to Rumble	r
 The Broken Sky	s
@@ -7959,6 +8030,7 @@ The Shire	rsr
 The Sibsig Ceremony	r
 The Spear of Leonidas	rrr
 The Speed Demon	r
+The Spot, Living Portal	drr
 The Stone Brain	rrr
 The Super Hero Civil War	rrrr
 The Swarmlord	sr
@@ -8121,7 +8193,7 @@ Tinybones, Pocket Nuisance	ss
 Tinybones, Trinket Thief	rr
 Tinybones, the Pickpocket	r
 Tip the Scales	sr
-Tippy-Toe, Terrific Partner	r
+Tippy-Toe, Terrific Partner	s
 Tireless Provisioner	rss
 Tireless Tracker	rs
 Tishana's Tidebinder	u
@@ -8294,6 +8366,7 @@ Tundra Tank	s
 Tune Up	rr
 Tune the Narrative	sr
 Tunnel Rats	r
+Tunnel Tipster	rs
 Tunnel of Hate	s
 Tunnel of Love	u
 Turf War	d
@@ -8308,7 +8381,7 @@ Turtle Van	rr
 Turtle-Duck	r
 Turtles in Time	srs
 Tusk and Whiskers	rrr
-Tuskeri Firewalker	rr
+Tuskeri Firewalker	sr
 Tuvasa the Sunlit	s
 Twice the Rage	s
 Twiddle	rrr
@@ -8429,7 +8502,7 @@ Unravel the Aether	sr
 Unruly Krasis	r
 Unscrupulous Agent	r
 Unscrupulous Contractor	uss
-Unstable Amulet	rrrs
+Unstable Amulet	srrs
 Unstable Glyphbridge	u
 Unstoppable Slasher	rr
 Unsubstantiate	r
@@ -8444,7 +8517,7 @@ Up the Beanstalk	ss
 Upheaval	s
 Urabrask	rsr
 Urabrask's Anointer	s
-Urabrask, Heretic Praetor	rr
+Urabrask, Heretic Praetor	sr
 Urban Retreat	rrr
 Urborg Scavengers	ss
 Urdnan, Dromoka Warrior	s
@@ -8472,7 +8545,7 @@ Uvilda, Dean of Perfection	rrs
 Vaan, Street Thief	rrrr
 Vadmir, New Blood	s
 Valakut Awakening	r
-Valakut Exploration	rrr
+Valakut Exploration	srr
 Valakut Stoneforge	rr
 Valakut, the Molten Pinnacle	rrr
 Valentin, Dean of the Vein	us
@@ -8499,7 +8572,7 @@ Vampire Soulcaller	s
 Vampiric Fury	s
 Vampiric Rites	s
 Vampiric Tutor	rs
-Vance's Blasting Cannons	rrs
+Vance's Blasting Cannons	srs
 Vandal's Edit	ss
 Vandalblast	s
 Vanguard of the Rose	sr
@@ -8625,7 +8698,7 @@ Vision Quest	rrr
 Vision Skeins	s
 Vision of Love	ssds
 Vision, Synthezoid Avenger	rsr
-Visions of Phyrexia	rr
+Visions of Phyrexia	sr
 Vitalize	s
 Vito, Thorn of the Dusk Rose	sr
 Vitu-Ghazi Inspector	r
@@ -8656,6 +8729,7 @@ Volatile Wanderglyph	ss
 Volcanic Eruption	sr
 Volcanic Fallout	r
 Volcanic Spite	srs
+Volcanic Torrent	s
 Voldaren Bloodcaster	ss
 Voldaren Pariah	srr
 Voldaren Thrillseeker	rur
@@ -8663,7 +8737,7 @@ Volo, Guide to Monsters	r
 Volo, Itinerant Scholar	r
 Volrath, the Shapestealer	rs
 Volshe Tideturner	u
-Voltaic Visionary	srrs
+Voltaic Visionary	ssrs
 Voltstorm Angel	rss
 Vona, Butcher of Magan	s
 Voracious Bibliophile	r
@@ -8713,7 +8787,7 @@ Wand of the Worldsoul	rrr
 Wandering Archaic	u
 Wanted Scoundrels	r
 War Balloon	s
-War Elemental	rr
+War Elemental	dr
 War Machine, Avenging Arsenal	s
 War Oracle	r
 War's Toll	r
@@ -8749,6 +8823,7 @@ Wasteland	rs
 Wastes	r
 Watcher for Tomorrow	rrr
 Watcher of the Roost	s
+Watchful Blisterzoa	rr
 Watchful Naga	u
 Water Tribe Rallier	u
 Water Weird	s
@@ -8966,7 +9041,7 @@ Xantid Swarm	r
 Xathrid Demon	rr
 Xathrid Necromancer	s
 Xenagos, God of Revels	s
-Xenagos, the Reveler	rsrr
+Xenagos, the Reveler	rssr
 Xenograft	r
 Xerex Strobe-Knight	s
 Xolatoyac, the Smiling Flood	srs
@@ -8989,7 +9064,7 @@ Yedora, Grave Gardener	u
 Yenna, Redtooth Regent	rrr
 Yennett, Cryptic Sovereign	rrr
 Yes Man, Personal Securitron	r
-Yggdrasil, Rebirth Engine	rrrs
+Yggdrasil, Rebirth Engine	srrs
 Ygra, Eater of All	ss
 Yiazmat, Ultimate Mark	sr
 Yip Yip!	sr
@@ -9029,7 +9104,7 @@ Zell Dincht	r
 Zendikar Resurgent	rs
 Zeriam, Golden Wind	s
 Zero, Incorporeal Sensate	u
-Zethi, Arcane Blademaster	rrrr
+Zethi, Arcane Blademaster	srrr
 Zhang Liao, Hero of Hefei	r
 Zhentarim Bandit	rs
 Zhur-Taa Ancient	r

@@ -798,6 +798,8 @@ PAY_ENERGY = "PayEnergy"
 #: casting that card is its own unit; a static whose sentence goes on past the look
 #: carries a parked clause (``unit_text.parked_clauses``) and is never read here.
 LOOK_AT_TOP = "MayLookAtTopOfLibrary"
+#: The instruction that shows you once what a face-down creature is: the same.
+LOOK_AT_FACE_DOWN = "LookAtFaceDown"
 #: CR 402.2's maximum hand size, removed for a player by a static (its mode).
 NO_MAXIMUM_HAND_SIZE = "NoMaximumHandSize"
 #: The statics that give the card itself a subtype or a colour (a subtype it adds, a
@@ -863,6 +865,7 @@ ONE_INSTRUCTION_NO_VALUE = {
     "SolveCase": "N11",
     "BecomePrepared": "N14",
     CHOOSE: "N16",
+    LOOK_AT_FACE_DOWN: "N18",
 }
 # (U4, "can't be countered", is the protection family's link since slice P0: a link
 # no number counts, with its word)
@@ -1842,7 +1845,7 @@ def _no_value_kind(
     one instruction (:data:`ONE_INSTRUCTION_NO_VALUE`), fuel for its own ability
     (:func:`_fuel`, N10), its own subtype or colour (:data:`OWN_KIND_STATICS`, N12),
     no maximum hand size (CR 402.2, N15), a look at your library's top card
-    (:data:`LOOK_AT_TOP`, N18)."""
+    (:data:`LOOK_AT_TOP`, N18; at a face-down creature by its one instruction)."""
     if _turns_over(u):
         return "N7"
     if _ends_its_exile(u, eff, face_units):

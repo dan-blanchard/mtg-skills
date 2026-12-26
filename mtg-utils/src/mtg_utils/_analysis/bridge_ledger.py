@@ -4342,13 +4342,6 @@ BRIDGES.update(
 
 
 # ── Item (o): the pattern-free theme pages' parse gaps (2026-10-25) ──────────────
-# A "where X is …" burn whose damage clause phase drops: only the binding
-# survives, as a ``where_x_binding`` residue (Power Surge's "deals X damage to
-# that player, where X is the number of untapped lands …").
-_WHERE_X_PLAYER_BURN_RX = re.compile(
-    r"\bdeals X damage to (?:that player|target opponent)\b[^.]*, where X is\b",
-    re.IGNORECASE,
-)
 # Builder's Bane's "deals damage to each player equal to the number of artifacts
 # they controlled …" parks whole as an ``unparsed_quantity`` residue.
 _EACH_PLAYER_EQUAL_DAMAGE_RX = re.compile(
@@ -4468,21 +4461,6 @@ def _secret_choice_edict_parked(tree: ConceptTree) -> bool:
     return _says(_SECRET_CHOICE_EDICT_RX, tree.residues("unrecognized_clause_head"))
 
 
-# Desolation's "each player who tapped a land for mana this turn sacrifices a land
-# of their choice": phase v0.133.0 parks the clause as an ``unbound_subject``
-# residue, and the links read a parked sacrifice of creatures only, so no edict
-# link carries it (``links.labels.edicts``) — though every player it names
-# sacrifices a land they pick (CR 701.21a, 101.4).
-_TAPPED_LAND_EDICT_RX = re.compile(
-    r"\bwho tapped a land for mana this turn sacrifices a land\b",
-    re.IGNORECASE,
-)
-
-
-def _tapped_land_edict_parked(tree: ConceptTree) -> bool:
-    return _says(_TAPPED_LAND_EDICT_RX, tree.residues("unbound_subject"))
-
-
 # Choice of Damnations' "that player sacrifices all but that many permanents of
 # their choice" (its ruling: "that opponent chooses that many permanents and then
 # sacrifices the rest"): phase v0.133.0 types the sacrifice as one permanent of
@@ -4535,29 +4513,6 @@ BRIDGES.update(
     {
         b.bridge_id: b
         for b in (
-            Bridge(
-                bridge_id="where_x_player_burn_dropped",
-                key="direct_damage",
-                kind="dropped_clause",
-                todo=(
-                    "upstream phase-rs report candidate (Dan posts): a 'deals X "
-                    "damage to that player / target opponent, where X is …' burn "
-                    "keeps only the where_x_binding residue, its damage clause "
-                    "dropped. The recovery stage reads the burn from the "
-                    "binding's sentence since 2026-11-25 (Dwarven Shrine, Power "
-                    "Surge, Psychic Allergy); Concert Kaboomist's 'is turned face "
-                    "up' twin stays out of that read. Retires on the bump that "
-                    "types the damage"
-                ),
-                census=(
-                    "1 hit / the legal corpus's where-X player burns no read "
-                    "serves (Concert Kaboomist), MTGJSON 2026-11-24 @ phase "
-                    "v0.131.0, 2026-11-25"
-                ),
-                pins=("Concert Kaboomist",),
-                gap=_no_player_reaching_damage_node,
-                match=_oracle_match(_WHERE_X_PLAYER_BURN_RX),
-            ),
             Bridge(
                 bridge_id="each_player_equal_damage_parse_failure",
                 key="direct_damage",
@@ -4728,27 +4683,6 @@ BRIDGES.update(
                 gap=_secret_choice_edict_parked,
                 match=_secret_choice_edict_parked,
                 scope="opponents",
-            ),
-            Bridge(
-                bridge_id="tapped_land_edict_parse_failure",
-                key="edict_makers",
-                kind="upstream_parse_failure",
-                todo=(
-                    "upstream phase-rs report candidate (Dan posts): Desolation's "
-                    "'each player who tapped a land for mana this turn sacrifices "
-                    "a land of their choice' parks as unbound_subject, so no edict "
-                    "link carries it; retires on the bump that types the sacrifice "
-                    "with its per-player condition (or once the links read a parked "
-                    "land sacrifice)"
-                ),
-                census=(
-                    "1 hit / the legal corpus (Desolation), MTGJSON @ phase "
-                    "v0.133.0, 2026-12-11"
-                ),
-                pins=("Desolation",),
-                gap=_tapped_land_edict_parked,
-                match=_tapped_land_edict_parked,
-                scope="each",
             ),
             *_with_crime_twin(
                 Bridge(
@@ -7133,17 +7067,17 @@ def _event_opened_parked_damage_unlinked(tree: ConceptTree) -> bool:
     return _event_opened_parked_damage(tree) and _no_removal_link(tree)
 
 
-# Nine burns to any target phase v0.133.0 parks with an amount it cannot bind (a
-# power, a count, an X "where X is ..."): the leave walk reads a parked damage
-# only where its clause states a fixed amount (``deaths._recovered_amount``, over
+# Burns to any target phase v0.133.0 parks with an amount it cannot bind (a power, a
+# count, an X "where X is ..."): the leave walk reads a parked damage only where its
+# clause states a fixed amount (``deaths._recovered_amount``, over
 # ``clause_grammar.stated_damage``) and holds the rest rather than read them as a
 # kill of any creature. Ian the Reckless ("deal damage equal to its power to you
 # and any target"), Morgue Burst, Rumbling Aftershocks, Sentinel Tower and
-# Voracious Dragon park the damage clause; Mount Velus Manticore, Niv-Mizzet,
-# Guildpact, Porcuparrot and Zenith Flare park the "where X is ..." their damage
-# deals. The read is of the clause the recovery stage reads as damage
-# (``recovered_by`` "damage"), so the same "where X" parked on another verb is
-# none of these (Archipelagore's tap, Insatiable Hemophage's life loss).
+# Voracious Dragon park the damage clause; Mount Velus Manticore, Porcuparrot and
+# Zenith Flare park the "where X is ..." their damage deals. The read is of the
+# clause the recovery stage reads as damage (``recovered_by`` "damage"), so the same
+# "where X" parked on another verb is none of these (Archipelagore's tap, Insatiable
+# Hemophage's life loss).
 _COUNTED_PARKED_DAMAGE_RX = re.compile(
     r"^(?:deal damage equal to its power to you and any target"
     r"|deal damage to any target equal to the power of the card returned this way"
@@ -7151,8 +7085,6 @@ _COUNTED_PARKED_DAMAGE_RX = re.compile(
     r"|deal damage to any target equal to 1 plus the number of instant and sorcery "
     r"spells cast before that spell"
     r"|where X is the number of card types the discarded card has"
-    r"|where X is the number of different color pairs among permanents you control "
-    r"that are exactly two colors"
     r"|where X is the number of times ~ has mutated"
     r"|where X is the number of cards with a cycling ability in your graveyard)$",
     re.IGNORECASE,
@@ -7469,7 +7401,7 @@ BRIDGES.update(
                     key="removal",
                     kind="upstream_parse_failure",
                     todo=_upstream(
-                        "nine burns to any target parked with an amount phase cannot "
+                        "burns to any target parked with an amount phase cannot "
                         "bind (a power, a count, an X). Retires card by card on the "
                         "bump that types each amount, or once the leave walk reads a "
                         "parked damage of a counted amount (``deaths."

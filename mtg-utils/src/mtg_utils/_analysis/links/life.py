@@ -119,6 +119,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 )
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
 from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
+from mtg_utils._card_ir.oracle.slots import OUR_EFFECTS
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import land_drop_faces, tapped_entries
 
@@ -409,6 +410,7 @@ NO_LIFE_EFFECTS: frozenset[str] = frozenset(
         "Intensify",
         "Investigate",
         "Learn",
+        "LookAtFaceDown",
         "LoseAllPlayerCounters",
         "LoseTheGame",
         "Mana",
@@ -497,7 +499,7 @@ NO_LIFE_EFFECTS: frozenset[str] = frozenset(
     }
 )
 
-_EFFECT_TAGS: frozenset[str] = frozenset(EFFECT_VARIANTS)
+_EFFECT_TAGS: frozenset[str] = OUR_EFFECTS.union(EFFECT_VARIANTS)
 
 #: Fields of the shared effect walk (``reads.effect_child_items``) whose child
 #: starts a body of its own (an alternative, not the next instruction).
@@ -607,6 +609,9 @@ class LifeLink:
     amount_key: str = ""
     amount_times: int = 1
     amount_made: int = 0
+    #: The least a counted amount can be by the words, 0 where it can be none
+    #: (:mod:`least`): what the number reads where no file answers.
+    amount_least: int = 0
     #: A trigger's rate where the rules give it (``mana._rated_by``'s
     #: reading): a player drawing a card (``reads.drawing_players``,
     #: ``draws:<players>``: CR 504.1, each player draws once on each of their
@@ -1172,6 +1177,7 @@ def _counted_amount(read: _Read, step: _Step, count: object) -> dict[str, Any]:
     ("create two Thopter artifact creature tokens ... X life, where X is the number of
     artifacts you control")."""
     from mtg_utils._analysis.links import having, how_many
+    from mtg_utils._analysis.links.least import least_of
 
     before: list[object] = []
     for other in _steps(read.root):
@@ -1190,7 +1196,13 @@ def _counted_amount(read: _Read, step: _Step, count: object) -> dict[str, Any]:
             if tag_of(node) == "Token" and "Artifact" in list_field(node, "types")
         ]
         made = sum(n or 0 for n in tokens)
-    return {"amount_key": key, "amount_times": times or 1, "amount_made": made}
+    least = least_of(count, read.tree, read.unit, read.way.delivery, tuple(before))
+    return {
+        "amount_key": key,
+        "amount_times": times or 1,
+        "amount_made": made,
+        "amount_least": least,
+    }
 
 
 def _its_own(read: _Read, count: object, before: list[object]) -> bool:

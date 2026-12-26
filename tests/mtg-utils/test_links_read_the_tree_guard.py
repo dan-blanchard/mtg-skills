@@ -37,7 +37,6 @@ LINKS_RECOVERY_NAMES: dict[str, str] = {
     "TARGETED": "a constant: a mark in a recovered node's ``subject``",
     "YOUR_TARGET": "a constant: a mark in a recovered node's ``subject``",
     "UNLESS_BY_ITS_CONTROLLER": "a constant: a word of the node's ``unread`` mark",
-    "EscapeRead": "a type: the answers ``escaped_discard`` gives",
     "parked_discard": "reads the recovered node's ``discard_count``",
     "escaped_discard": "reads the recovered node's ``unless_discard``",
     "is_theirs": "reads the recovered node's ``scope`` and ``reading`` (its marks)",
@@ -200,6 +199,7 @@ def test_the_links_keep_the_rule():
     assert not breaks, f"{_MARK_IT}: {breaks}"
 
 
+# invariant: what the rule finds in made-up sources; the names it allows only got fewer
 def test_the_rule_closes_the_side_doors():
     cases = {
         # the reviewer's case: the module bound, a reader called off it

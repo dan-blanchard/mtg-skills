@@ -127,9 +127,11 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_owner_player_scope,
     effect_owner_reads_chosen_group,
     effect_owner_targets_per_opponent,
+    effect_scope_deed,
     effect_takes_any_number,
     effect_target_constraints,
     effect_target_count,
+    effect_targets_deeds,
     effect_targets_object,
     effect_targets_optional,
     effect_trigger_def,
@@ -490,6 +492,7 @@ NO_LEAVE_EFFECTS: frozenset[str] = frozenset(
         # draw, life, mana, library, hand and graveyard cards
         "Draw",
         "GainLife",
+        "LookAtFaceDown",
         "LoseLife",
         "SetLifeTotal",
         "ExchangeLifeTotals",
@@ -1109,6 +1112,10 @@ class DeathLink:
     #: 601.2c): a count its controller chooses, where :attr:`reach` stays
     #: ``one`` and :attr:`targets` 1. Read by nothing yet.
     any_number: bool = False
+    #: Whether it takes as many targets as you did something this turn, which no file
+    #: holds and a turn may well hold none of (``reads.effect_targets_deeds``: "up to X
+    #: other target creatures, where X is the number of Attractions you've visited").
+    targets_deeds: bool = False
     #: Whether the permanent that leaves is a target the link's controller
     #: chose (CR 115.1; ``reads.effect_targets_object``; a clause phase left
     #: unparsed by the recovery stage's ``TARGET_OBJECT`` mark). Not
@@ -1237,7 +1244,8 @@ class DeathLink:
     landfall: bool = False
     #: Whether the permanent it takes is the active player's ("destroy target
     #: nonartifact creature that player controls" on each player's upkeep —
-    #: The Abyss): each player's turn takes one of that player's.
+    #: The Abyss; "each player who tapped a land for mana this turn", Desolation):
+    #: each player's turn takes one of that player's.
     active_player: bool = False
     #: For a trigger on an event of the creature an Equipment is attached to
     #: ("Whenever equipped creature deals combat damage to a player" — Sword
@@ -1379,6 +1387,9 @@ class DeathLink:
     #: source at the count on the turn of the use, ONE where nothing answers
     #: (``impact.with_count``); a kill made once stays one of any size (G727).
     amount_at: tuple[str, int] | None = None
+    #: The least such a size can be by the words, 0 where it can be none (:mod:`least`):
+    #: ONE stands for no other.
+    amount_least: int = 0
     #: What the CREATURES an "or" of targets names have to be, where that is more than
     #: every arm asks (:func:`_creature_narrowing`: "target artifact, enchantment, or
     #: creature with flying" - Broken Wings): the removal number's narrowing;
@@ -1576,6 +1587,7 @@ def _death_link(
     keeps_power: int | None = None,
     targets: int = 1,
     any_number: bool = False,
+    targets_deeds: bool = False,
     targeted: bool = False,
     amount_x: bool = False,
     one_player: bool = False,
@@ -1591,6 +1603,7 @@ def _death_link(
     counts: str = "",
     any_size: bool = False,
     amount_at: tuple[str, int] | None = None,
+    amount_least: int = 0,
     creature_narrowed: tuple[str, ...] = (),
     gives_up: bool = False,
     sacrifices: int = 0,
@@ -1660,6 +1673,7 @@ def _death_link(
         keeps_power=keeps_power,
         targets=targets,
         any_number=any_number,
+        targets_deeds=targets_deeds,
         targeted=targeted,
         amount_x=amount_x,
         one_player=one_player,
@@ -1675,6 +1689,7 @@ def _death_link(
         counts=counts,
         any_size=any_size,
         amount_at=amount_at,
+        amount_least=amount_least,
         creature_narrowed=creature_narrowed,
         gives_up=gives_up,
         sacrifices=sacrifices,
@@ -2817,7 +2832,13 @@ def _link(
             (reach == "one" and filter_controller(target) == "ScopedPlayer")
             or (
                 root is not None
-                and effect_owner_player_scope(root, node) == "TriggeringPlayer"
+                and (
+                    effect_owner_player_scope(root, node) == "TriggeringPlayer"
+                    # "each player who tapped a land for mana this turn": the one
+                    # whose turn it is (stated; LOW, a land may be tapped on
+                    # another's)
+                    or effect_scope_deed(root, node) == "TapLandForMana"
+                )
             )
         )
     )
@@ -2985,6 +3006,7 @@ def _link(
         and reach == "one"
         and tag != "EachDealsDamageEqualToPower"
         and effect_takes_any_number(root, node),
+        targets_deeds=root is not None and effect_targets_deeds(root, node),
         # a target the controller chose; never the object an Aura or
         # Equipment is on (CR 115.1b), nor the card itself where phase binds
         # its "sacrifice this creature" to the ability's target (Heart Wolf:
@@ -3031,6 +3053,7 @@ def _link(
         counts=counted or (f"floor:{floor}" if floor else ""),
         any_size=any_size,
         amount_at=amount_at,
+        amount_least=_size_least(size_at, tree, unit, node, delivery),
         # a target's alone: what a player picks to give up is read by its own arms
         creature_narrowed=_creature_narrowing(event or target)
         if role == "effect" and route != "sacrifice" and whose != "self"
@@ -3763,6 +3786,20 @@ def _pays_the_x(tree: ConceptTree, unit: AbilityUnit | None, delivery: str) -> s
     leaves = [leaf for cost in unit.costs for leaf in iter_cost_leaves(cost.node)]
     by_loyalty = any(_loyalty_cost(leaf) is not None for leaf in leaves)
     return how_many.OWN_LOYALTY if by_loyalty else ""
+
+
+def _size_least(
+    size: object, tree: ConceptTree, unit: AbilityUnit | None, node: object, how: str
+) -> int:
+    """:attr:`DeathLink.amount_least` of the counted ``size`` of the instruction
+    ``node`` (0 for no such size), set off ``how``."""
+    from mtg_utils._analysis.links.least import least_of
+
+    if size is None or unit is None:
+        return 0
+    nodes: list[object] = [c.node for c in unit.effects]
+    before = nodes[: nodes.index(node)] if node in nodes else []
+    return least_of(size, tree, unit, how, tuple(before))
 
 
 def _x_targets(root: object) -> bool:
@@ -4742,6 +4779,13 @@ def _counter_damage_links(
             creature=False,
             amount=_amount(node),
             amount_at=_walker_size(tree, node, unit, delivery, ability),
+            amount_least=_size_least(
+                (_amount(node) is None and _counted_size(node)) or None,
+                tree,
+                unit,
+                node,
+                delivery,
+            ),
             bite=_bites(tag, node),
             mana=mana,
             targeted=targeted,
@@ -9675,6 +9719,12 @@ def lowers_itself_by_choice(link: DeathLink) -> bool:
         and link.role == "effect"
         and link.delivery == "activated"
     )
+
+
+def counts_nothing_known(link: DeathLink) -> bool:
+    """Whether how much, or how many, it does is a count no file holds and which is
+    often none: a kind devoured, or what you did this turn."""
+    return link.targets_deeds or sized_by_a_kind_devoured(link)
 
 
 def sized_by_a_kind_devoured(link: DeathLink) -> bool:

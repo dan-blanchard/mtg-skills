@@ -38,7 +38,7 @@ def _keyed(name: str, *keys: str) -> set[tuple[str, str, str]]:
         # the secretly chosen creature's sacrifice (a ledgered bridge)
         ("Malik, Grim Manipulator", "opponents"),
         # "each player who tapped a land for mana this turn sacrifices a land of
-        # their choice" (parked; a ledgered bridge)
+        # their choice" (who tapped one: a slot of ours)
         ("Desolation", "each"),
         # "that player sacrifices all but that many permanents of their choice"
         # (typed as one untyped permanent; a ledgered bridge)

@@ -45,6 +45,19 @@ class Slot:
     nodes: tuple[Node, ...] = ()
 
 
+def _deed(kind: str, *nodes: Node) -> Slot:
+    """A deed of a player's: counted, asked of an instruction, or an event's."""
+    return Slot(
+        name=f"PlayerActionKind::{kind}",
+        looks=(
+            Look(says=kind, at="action", of="PlayerActionsThisTurn"),
+            Look(says=kind, at="action", of="PerformedActionThisWay"),
+            Look(says=kind, at="player_actions"),
+        ),
+        nodes=nodes,
+    )
+
+
 SLOTS: tuple[Slot, ...] = (
     Slot(
         name="QuantityRef::DevouredCount",
@@ -116,4 +129,74 @@ SLOTS: tuple[Slot, ...] = (
             Look(says="Madness", at="variant", of="CastVariantPaidInstead"),
         ),
     ),
+    Slot(
+        name="FilterProp::DoubleFaced",
+        looks=(Look(says="DoubleFaced"),),
+        nodes=(Node(at="properties", node={"type": "DoubleFaced"}),),
+    ),
+    Slot(
+        name="Effect::LookAtFaceDown",
+        looks=(Look(says="LookAtFaceDown"),),
+        nodes=(
+            Node(
+                at="effect",
+                node={
+                    "type": "LookAtFaceDown",
+                    "target": {
+                        "type": "Typed",
+                        "type_filters": ["Creature"],
+                        "controller": None,
+                        "properties": [{"type": "FaceDown"}],
+                    },
+                },
+            ),
+        ),
+    ),
+    Slot(
+        name="QuantityRef::UnlockedDoorCount",
+        looks=(Look(says="UnlockedDoorCount"),),
+        nodes=(
+            Node(
+                at="qty",
+                node={
+                    "type": "UnlockedDoorCount",
+                    "filter": {
+                        "type": "Typed",
+                        "type_filters": [{"Subtype": "Room"}],
+                        "controller": "You",
+                        "properties": [],
+                    },
+                },
+            ),
+        ),
+    ),
+    _deed("VisitAttraction"),
+    _deed(
+        "TapLandForMana",
+        Node(
+            at="attr",
+            node={
+                "type": "PlayerActionsThisTurn",
+                "player": {"type": "ScopedPlayer"},
+                "action": "TapLandForMana",
+            },
+        ),
+    ),
+    _deed("TurnFaceUp"),
+    Slot(
+        name="TurnWindow::SinceYourLastTurnEnded",
+        looks=(Look(says="SinceYourLastTurnEnded"),),
+    ),
+    Slot(
+        name="TurnWindow::SinceYourLastTurnBegan",
+        looks=(Look(says="SinceYourLastTurnBegan"),),
+    ),
+    # its one card stays unread, nothing writes it yet
+    Slot(name="TurnWindow::OwnLastTurn", looks=(Look(says="OwnLastTurn"),)),
+)
+
+#: The instructions among them. A table that classes every effect of phase's
+#: (``mirror.EFFECT_VARIANTS``) classes these beside them.
+OUR_EFFECTS: frozenset[str] = frozenset(
+    node.node["type"] for slot in SLOTS for node in slot.nodes if node.at == "effect"
 )

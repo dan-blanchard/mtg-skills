@@ -645,6 +645,12 @@ class T_qty__TurnsTaken(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_qty__UnlockedDoorCount(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "UnlockedDoorCount"
+    filter: U_filter
+
+
+@dataclass(frozen=True)
 class T_qty__UnspentMana(TypedMirrorNode):
     _tag: ClassVar[str | None] = "UnspentMana"
     color: str | None
@@ -862,6 +868,7 @@ type U_qty = (
     | T_qty__TriggeringScryBottomCount
     | T_qty__TriggeringScryLookCount
     | T_qty__TurnsTaken
+    | T_qty__UnlockedDoorCount
     | T_qty__UnspentMana
     | T_qty__Variable
     | T_qty__VoteCount

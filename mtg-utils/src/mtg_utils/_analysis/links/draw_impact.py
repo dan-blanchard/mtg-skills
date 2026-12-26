@@ -90,6 +90,7 @@ from mtg_utils._analysis.links.draws import (
     A_ROUND,
     COLOURLESS,
     DIGITAL_TO_HAND,
+    DOUBLE_FACED,
     LANDS_LOOKED,
     LEGENDARY,
     LOOK_VERBS,
@@ -98,6 +99,7 @@ from mtg_utils._analysis.links.draws import (
     NO_MORE_THAN,
     NONARTIFACT,
     NOT_LEGENDARY,
+    ONE_OF_EACH,
     PUT_THIS_TURN,
     SEARCH,
     SEEKS_AS_MANY,
@@ -337,7 +339,8 @@ def _amount(
     X at the shared stated X; a count of what a wheel discarded as the hand
     given up, "that many" of a counted discard as the cards the use discards; a count
     a file answers at ``counted`` (:func:`_counted`, row :data:`COUNTED_ROW`); any
-    other at the stated :data:`~mana_impact.UNCOUNTED`."""
+    other at the stated :data:`~mana_impact.UNCOUNTED`, a floor, where its least is one
+    (a count that can be none has no number: :func:`amount_word`)."""
     if link.amount is not None and link.each_color:
         # a card of each color: of the two a deck plays (row R2.1's, stated)
         return link.amount * float(qp.row(COUNTED_LOSS_ROW)["colours"]) / len(COLOURS)
@@ -468,6 +471,38 @@ def _explore(deck: DrawDeck | None, note: Note = None) -> Cards:
 #: The crack of each token the card family makes, by the token's rule
 #: (``crack``): a Clue draws a card (CR 111.10f), a Blood discards one and
 #: draws one (111.10g), a Map's creature explores (111.10s).
+def amount_word(link: DrawLink, card: dict, board: Board) -> str:
+    """Why a gain of a counted number of cards, or one beside a counted discard, has no
+    number (:data:`MAY_BE_NONE`, :data:`GIVES_UP_SOME`): no file holds what it counts,
+    and it can be none (:attr:`DrawLink.amount_least`, ruling G795 (4)); ``""`` for any
+    other link."""
+    if link.route in ("select", "discard") or link.own_name:
+        return ""  # (how many copies of its own a deck holds is counted)
+    if link.discards is None and not link.amount_least:
+        return GIVES_UP_SOME
+    if link.amount is not None:
+        return ""
+    if link.milled != 0 or _by_chance(link) or _off_the_top(link):
+        return ""
+    if link.per_discarded and (link.hand or link.discards):
+        return ""
+    counts = link.amount_kind == "counted" and link.counts not in ("", SPENT)
+    if not (counts or link.amount_kind == "open") or link.amount_least:
+        return ""
+    return "" if _counted(link, card, board, 1) is not None else MAY_BE_NONE
+
+
+def unread_word(link: DrawLink, card: dict, board: Board) -> str:
+    """Why a gain has no number: its take (:func:`milled_word`), the condition it waits
+    for (``gates.since_word``) or its amount (:func:`amount_word`); ``""`` for one that
+    has."""
+    return (
+        milled_word(link)
+        or gates.since_word(link, card)
+        or amount_word(link, card, board)
+    )
+
+
 def _crack(token: str, deck: DrawDeck | None, note: Note) -> Cards:
     _note(note, f"crack/{token.lower()}")
     if token == "Blood":
@@ -675,13 +710,13 @@ def _arm_share_in(words: tuple[str, ...], asker: str = "") -> float | None:
     powers = [w for w in words if w.startswith(TAKES_POWER)]
     asked = [w for w in words if w.startswith(TAKES_KEYWORD)]
     barred = [w for w in words if w.startswith(TAKES_NOT)]
-    apart = {*kinds, *powers, *asked, UNREAD, NO_ABILITIES, LEGENDARY, COLOURLESS}
+    apart = {*kinds, *powers, *asked, UNREAD, NO_ABILITIES, COLOURLESS, *_OF_NONLAND}
     rest = tuple(w for w in words if w not in apart and w not in barred)
-    legendary = LEGENDARY in words
+    of_nonland = _OF_NONLAND.keys() & set(words)
     only_barred = barred and UNREAD not in words
-    if not kinds and not powers and not rest and not legendary and not only_barred:
+    if not kinds and not powers and not rest and not of_nonland and not only_barred:
         return None
-    share = _deck_share((*rest, "nonland") if legendary else rest, asker)
+    share = _deck_share((*rest, "nonland") if of_nonland else rest, asker)
     if share is None:
         return None
     if kinds:
@@ -696,8 +731,8 @@ def _arm_share_in(words: tuple[str, ...], asker: str = "") -> float | None:
         share = max(0.0, share - _barred_share(word, share, rest, asker))
     for word in powers:
         share *= ck.of_power(word)
-    if legendary:
-        share *= ck.spell_share(ck.LEGENDARY, asker) or 0.0
+    for word in of_nonland:
+        share *= _OF_NONLAND[word](asker)
     if COLOURLESS in words and UNREAD not in words:
         dear = _dear_colourless_share(rest) if not (kinds or powers) else None
         share = share * _colourless_share() if dear is None else dear
@@ -714,6 +749,13 @@ def _barred_share(word: str, share: float, rest: tuple[str, ...], asker: str) ->
         return _arm_share_in((kind, *rest), asker) or 0.0
     spells = min(share, _deck_share((*rest, "nonland"), asker) or 0.0)
     return spells * (ck.spell_share(ck.LEGENDARY, asker) or 0.0)
+
+
+#: An arm's words that are counted of the nonland cards alone.
+_OF_NONLAND: dict[str, Callable[[str], float]] = {
+    LEGENDARY: lambda asker: ck.spell_share(ck.LEGENDARY, asker) or 0.0,
+    DOUBLE_FACED: ck.double_faced,
+}
 
 
 def _dear_colourless_share(rest: tuple[str, ...]) -> float | None:
@@ -794,10 +836,11 @@ def take_share(link: DrawLink) -> float | None:
 def milled_word(link: DrawLink) -> str:
     """Why a take from the milled cards or the cards looked at has no number, or a
     return of a card put there this turn (:data:`MILLED_X`, :data:`MILLED_KIND`,
-    :data:`LOOKED_KIND`, :data:`LOOKED_X`, :data:`PUT_THIS_TURN`), ``""`` where it has
-    one or is no such link."""
-    if PUT_THIS_TURN in link.unpriced:
-        return PUT_THIS_TURN
+    :data:`LOOKED_KIND`, :data:`LOOKED_X`, :data:`PUT_THIS_TURN`,
+    :data:`ONE_OF_EACH`), ``""`` where it has one or is no such link."""
+    for word in (PUT_THIS_TURN, ONE_OF_EACH):
+        if word in link.unpriced:
+            return word
     if link.milled is None:
         return MILLED_X
     if link.milled:
@@ -1716,7 +1759,12 @@ def link_draws(
     of exclusive ones is weighed against the others in :func:`_by_unit`. A
     use with two routes, one of which skips its summoning-sickness wait,
     reads each route's cards at its weight (``impact.wait_routes``)."""
-    if unturned(link, card) or milled_word(link):
+    unread = unread_word(link, card, board)
+    if unread == MAY_BE_NONE and link.hand and not link.optional:
+        # how many it brings nobody knows; the hand it is drawn for goes all the same
+        none = replace(link, amount=0, amount_kind="fixed", counts="", amount_at=None)
+        return link_draws(none, card, board, deck=deck, note=note)
+    if unread or unturned(link, card):
         return Cards()
     for branch in link.branch:
         if branch.kind in CONDITIONED and branch.arm != "taken":
@@ -2443,6 +2491,9 @@ def unturned(link: DrawLink, card: dict) -> bool:
         and not back_is_creature(card)
     )
 
+
+MAY_BE_NONE = "unsized: a number of cards that can be none, which no file holds"
+GIVES_UP_SOME = "unsized: it then discards a counted number of cards that can be none"
 
 #: Words: why a discard link counts 0 (unsized).
 X_OR_COUNTED = "unsized: an X or counted discard"

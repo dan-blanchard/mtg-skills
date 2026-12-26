@@ -3722,9 +3722,9 @@ _THAT_OBJECT_HAD = comb.seq(comb.keyword({"that"}), comb.word(), comb.keyword({"
 
 #: What an "unless" escape is (:func:`unless_discard`): ``additional_cost`` an
 #: additional cost of the card's paid, ``paid`` mana paid as the ability
-#: resolves, ``this_turn`` a state of this turn, ``that_object`` a check of an
-#: object the ability named before; ``""`` any other escape.
-UnlessEscape = Literal["additional_cost", "paid", "this_turn", "that_object", ""]
+#: resolves, ``that_object`` a check of an object the ability named before;
+#: ``""`` any other escape (a state of this turn is our parser's to read).
+UnlessEscape = Literal["additional_cost", "paid", "that_object", ""]
 
 
 @dataclass(frozen=True)
@@ -3739,17 +3739,6 @@ class UnlessDiscard:
     named: str = ""
 
 
-def _this_turn(escape: str) -> bool:
-    """Whether each "or" part of an escape ends on "this turn": "a permanent
-    entered the battlefield face down under your control this turn or you
-    turned a permanent face up this turn"."""
-    parts = re.split(r"\s+or\s+", escape.strip(" ."))
-    return all(
-        [comb.norm_word(w) for w in part.split()[-2:]] == ["this", "turn"]
-        for part in parts
-    )
-
-
 def _escape_kind(escape: str) -> tuple[UnlessEscape, str]:
     """:attr:`UnlessDiscard.escape` and :attr:`UnlessDiscard.named` of an
     "unless" escape's words."""
@@ -3759,8 +3748,6 @@ def _escape_kind(escape: str) -> tuple[UnlessEscape, str]:
     paid = _YOU_PAY.run(escape)
     if paid is not None and _MANA_ONLY_RX.match(paid[1].rstrip(" .")):
         return "paid", ""
-    if _this_turn(escape):
-        return "this_turn", ""
     named = _THAT_OBJECT_HAD.run(escape)
     if named is not None:
         return "that_object", comb.norm_word(named[0][1])
@@ -3772,13 +3759,11 @@ def unless_discard(clause: str) -> UnlessDiscard | None:
     (CR 118.12a: "[Do something] unless [a player does something else]"),
     with what its escape is: "discard a card unless this spell was cast using
     teamwork" (Timeline Inquiry) ``additional_cost``; "discard a card unless
-    you waterbend {2}" (Waterbending Lesson) ``paid``; "discard a card unless a
-    permanent entered the battlefield face down under your control this turn
-    or you turned a permanent face up this turn" (Oblivious Bookworm)
-    ``this_turn``; "discard a card unless that land had a nonbasic land type"
-    (Wonderscape Sage) ``that_object``. phase's own "(unless: …)" note is set
-    aside. ``None`` where the clause is no discard of the controller's own
-    ("Target player discards a card unless …") or names no count."""
+    you waterbend {2}" (Waterbending Lesson) ``paid``; "discard a card unless
+    that land had a nonbasic land type" (Wonderscape Sage) ``that_object``.
+    phase's own "(unless: …)" note is set aside. ``None`` where the clause is no
+    discard of the controller's own ("Target player discards a card unless …")
+    or names no count."""
     read = _DISCARD_UNLESS.run(_UNLESS_NOTE_RX.sub("", clause))
     if read is None:
         return None

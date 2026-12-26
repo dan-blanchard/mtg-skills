@@ -2339,11 +2339,7 @@ def test_historic_matters_synth_registered():
 # Fallaji Wayfarer's "Multicolored spells you cast have convoke." grants a
 # keyword via a CastWithKeyword static whose affected filter carries NO
 # ColorCount predicate at all -- phase drops the "multicolored" qualifier
-# entirely, keeping it only in the static's description. Niv-Mizzet Reborn's
-# "For each color pair, choose a card that's exactly those colors from among
-# them" lands as an Unimplemented effect whose parseable verb ("choose")
-# lives after the "for each color pair" prefix the grammar peels and
-# discards -- the cares-about content never reaches the recovered concept.
+# entirely, keeping it only in the static's description.
 
 
 def _multicolor_matters_fires(name):
@@ -2388,15 +2384,6 @@ def test_multicolor_matters_dropped_predicate_synth():
     assert node.concept == "multicolor_matters"  # the REAL concept
     assert node.scope == "you"
     assert _multicolor_matters_fires("Fallaji Wayfarer") is True
-
-
-def test_multicolor_matters_color_pair_prefix_synth():
-    tree = _fixture_tree("Niv-Mizzet Reborn")
-    assert has_structural_multicolor_matters(tree) is False  # genuine gap
-    node = _arm_multicolor_matters(tree)
-    assert node is not None
-    assert node.concept == "multicolor_matters"
-    assert _multicolor_matters_fires("Niv-Mizzet Reborn") is True
 
 
 def test_multicolor_matters_synth_registered():

@@ -103,6 +103,8 @@ def _prop(kind: str, /, **held: object) -> dict:
 
 _NON_TYPES = {f"non{t.lower()}": {"Non": t} for t in (*PERMANENT_TYPES, *SPELL_TYPES)}
 _NON_COLORS = {f"non{c.lower()}": _prop("NotColor", color=c) for c in COLORS}
+#: An object with its face down (CR 708.2).
+FACE_DOWN = _prop("FaceDown")
 #: The adjectives one object is said to be ("if it's tapped"), with the property each
 #: adds, phase's ``FilterProp``.
 STATES_OF_ONE = {
@@ -125,6 +127,9 @@ _STATES = {
     "nonlegendary": _prop("NotSupertype", value="Legendary"),
     "basic": _prop("HasSupertype", value="Basic"),
     "nonbasic": _prop("NotSupertype", value="Basic"),
+    # a slot of ours: any card with two faces, whichever is up (CR 712.1)
+    "double-faced": _prop("DoubleFaced"),
+    "face-down": FACE_DOWN,
     **_NON_COLORS,
 }
 _ADJECTIVE = comb.alt(
@@ -196,6 +201,29 @@ def _card(read: tuple[tuple, tuple, bool]) -> tuple | None:
 #: The types of a noun that says "card" and nothing else of it.
 CARD_OF = map_opt(NOUN, _card)
 _NOUNS = separated(NOUN, ", and/or ", ", or ", ", ", " and/or ", " or ", " and ")
+
+
+def _cards(read: tuple[list[list], list[str]]) -> dict | None:
+    """The kinds of a card taken out of others, any one of them. An adjective in front
+    of the first of several does not tell whether it is said of the others too."""
+    said, _joints = read
+    states = [state for state, _noun_said in said]
+    nouns = [noun for _state, noun in said]
+    held = [card or token for _types, token, card in nouns]
+    if any(states[:-1]) or any(held[:-1]) or not nouns[-1][2] or nouns[-1][1]:
+        return None
+    kinds = [types for types, _token, _card in _of_the_last(nouns) or ()]
+    props = [(state,) if state else () for state in states]
+    found = [Filter(k, None, p) for k, p in zip(kinds, props, strict=False)]
+    return joined(found) if found else None
+
+
+#: "creature card", "land or double-faced card": the kinds a card is one of, in front of
+#: "from among them".
+KINDS_OF_CARD = map_opt(
+    separated(say(comb.opt(_ADJECTIVE), NOUN), ", and/or ", ", or ", ", ", *ANY_OF),
+    _cards,
+)
 
 # ── The words after the noun ─────────────────────────────────────────────────
 
@@ -465,10 +493,16 @@ def _in_a_block(ctx: ParseContext) -> comb.Parser[dict]:
     return say(_BLOCKED, whom, _IN_WHICH).map(paired)
 
 
+#: "Permanents that are exactly two colors" (CR 105.2).
+_OF_SO_MANY_COLORS = say(
+    comb.alt(lit("that's"), lit("that are")), "exactly", NUMBER, "colors"
+).map(lambda read: _prop("ColorCount", comparator="EQ", count=read[1]))
+
+
 def _beside_the_noun(ctx: ParseContext) -> comb.Parser[dict]:
     """What a kind of object is said to have, or to be to another object."""
     among = comb.Parser(lambda s: _of_the_group(ctx, s))
-    itself = comb.alt(_THAN_ITS_OWN, _PARITY, among)
+    itself = comb.alt(_THAN_ITS_OWN, _PARITY, _OF_SO_MANY_COLORS, among)
     told = lit("of that color").map(lambda _: _prop("HasColor", color=ctx.color))
     in_turn = told if ctx.color else comb.alt()
     return comb.alt(
@@ -661,7 +695,7 @@ def _kinds(found: list[Filter]) -> frozenset[str]:
 # ── How many, and the words for an object already named ──────────────────────
 
 
-def _up_to(count: int) -> dict | None:
+def _up_to(count: int | dict) -> dict | None:
     return {"min": 0, "max": fixed(count)}
 
 
@@ -669,14 +703,15 @@ def _exactly(count: int) -> dict | None:
     return None if count == 1 else {"min": count, "max": fixed(count)}
 
 
-#: "target", "another target", "up to two target", "two other target", "X target".
+_X = comb.value(X, lit("X"))
+#: "target", "another target", "up to two target", "up to X other target", "two other
+#: target", "X target".
 _TARGETS = comb.alt(
     comb.value((None, False), lit("target")),
     comb.value((None, True), say("another", "target")),
     comb.value(({"min": X, "max": X}, False), say("X", "target")),
-    comb.value(({"min": 0, "max": X}, False), say("up to X", "target")),
     comb.value(({"min": 0, "max": None}, False), say("any number of", "target")),
-    say("up to", NUMBER, comb.opt(lit("other")), "target").map(
+    say("up to", comb.alt(NUMBER, _X), comb.opt(lit("other")), "target").map(
         lambda r: (_up_to(r[0]), r[1] is not None)
     ),
     say(NUMBER, comb.opt(lit("other")), "target").map(
@@ -689,24 +724,25 @@ _GROUP = say(comb.alt(lit("each"), lit("all")), comb.opt(lit("other"))).map(
 )
 
 
-def _said(ctx: ParseContext, how: str) -> comb.Parser[Thing]:
-    """``target ...``, ``each ...`` or ``a ...`` with the filter behind it."""
+def _said(
+    ctx: ParseContext, how: str, than: tuple[dict, ...] | None = None
+) -> comb.Parser[Thing]:
+    """``target ...``, ``each ...`` or ``a ...`` with the filter behind it. ``than``:
+    what "other" says here, where the caller knows."""
 
     def go(s: str) -> tuple[Thing, str] | None:
         read = (_TARGETS if how == "target" else _GROUP).run(s)
         if read is None or read[1][:1] != " ":
             return None
         multi, said_other = read[0]
-        other = another_than_it(ctx, group=how == "group") if said_other else ()
+        others = than or another_than_it(ctx, group=how == "group")
+        other = others if said_other else ()
         if other is None:
             return None
         found = filters(ctx, other=other, several=multi is not None).run(read[1][1:])
         if found is None:
             return None
         (kinds, joints), rest = found
-        if multi is not None and X in multi.values() and not ctx.paid_x:
-            return None  # "where X is ...": as many as those words say
-
         if how != "group" and any(j in (" and ", _AND_EACH) for j in joints):
             return None  # "target artifact and enchantment": two phrases, not one
         return Thing(joined(kinds), how, _kinds(kinds), multi), rest
@@ -776,6 +812,12 @@ def already_named(ctx: ParseContext) -> comb.Parser[Thing]:
 def one_thing(ctx: ParseContext) -> comb.Parser[Thing]:
     """An object named before, or targets."""
     return comb.alt(already_named(ctx), _said(ctx, "target"))
+
+
+def a_second_target(ctx: ParseContext) -> comb.Parser[Thing]:
+    """ "Another target creature", "up to one target land" said right behind a first
+    target, of the same verb: "other" is what phase says of any object there."""
+    return _said(ctx, "target", (_prop("Another"),))
 
 
 def _beside_it(others: Thing) -> bool:

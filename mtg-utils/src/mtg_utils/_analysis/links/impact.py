@@ -70,13 +70,13 @@ from mtg_utils._analysis.links.deaths import (
     card_counter_placements,
     card_leave_links,
     card_meets_narrowing,
+    counts_nothing_known,
     its_holders_choice,
     kept_by_you,
     leave_arms_read,
     lowers_itself_by_choice,
     names_its_own_tokens,
     sacrificer_unread,
-    sized_by_a_kind_devoured,
     waits_on_an_unpaid_cost,
 )
 from mtg_utils._analysis.links.outcomes import (
@@ -3113,15 +3113,31 @@ def with_x(card: dict, link: DeathLink, board: Board, turn: float) -> DeathLink:
 ANY_SIZE = "a counted size, read as a kill of any size"
 
 
+def size_unread(card: dict, link: DeathLink, board: Board) -> bool:
+    """Whether the size of a REPEATING source's damage or -N is a count that can be none
+    (:attr:`DeathLink.amount_least`) and that no file holds: no number."""
+    from mtg_utils._analysis.links.how_many import one_use
+
+    counted = (link.counted_amount or link.any_size) and not link.counts
+    if not counted or link.amount_least:
+        return False
+    # one held back to a single use reads the lower of the two (Kjeldoran Javelineer)
+    again = _at_its_rate(link, board) or link
+    if not (_repeats(link, board) or _repeats(again, board)):
+        return False
+    return one_use(link.amount_at or ("", 1), link, card, board, 1) is None
+
+
 def with_count(card: dict, link: DeathLink, board: Board, turn: float) -> DeathLink:
     """``link`` with its counted amount read on ``board`` at your turn
     ``turn`` (``DeathLink.counts``, ``mana_impact.count_on``: your lands or
     Swamps, half your creatures for a tribe, the stated colours for domain and
     converge; Dan's decisions of 2026-11-30). A REPEATING source's size no key of
-    those says is read at what it counts that turn (``how_many.one_use``), ONE where no
-    file answers, and ONE at least of what the card's own lines make (one turn stands
-    for all its uses here, and less than one Treasure would read as none): a kill of any
-    size is read of a kill made once (G691, G727)."""
+    those says is read at what it counts that turn (``how_many.one_use``), ONE at least
+    of what the card's own lines make (one turn stands for all its uses here, and less
+    than one Treasure would read as none); where no file answers at ONE, a floor, or at
+    nothing for a count that can be none (:attr:`DeathLink.amount_least`, G795 (4)): a
+    kill of any size is read of a kill made once (G691, G727)."""
     if link.counts == "x-targets":
         return link
     if not link.counts:
@@ -3131,9 +3147,11 @@ def with_count(card: dict, link: DeathLink, board: Board, turn: float) -> DeathL
 
         own_turn, amount = max(1, round(turn)), link.amount_at or ("", 1)
         size = one_use(amount, link, card, board, own_turn)
-        if size is not None and makes_its_own(amount[0], card):
+        if size is None:
+            size = min(link.amount_least, 1)
+        elif makes_its_own(amount[0], card):
             size = max(1.0, size)
-        return replace(link, count_size=max(1.0 if size is None else size, 1e-9))
+        return replace(link, count_size=max(size, 1e-9))
     from mtg_utils._analysis.links.mana_impact import count_on
 
     size = count_on(link.counts, board, max(1, round(turn)), card)
@@ -6549,7 +6567,7 @@ def counted_links(
         and not waits_on_an_unpaid_cost(card, link)
         and not already_left(link)
         and not lowers_itself_by_choice(link)
-        and not sized_by_a_kind_devoured(link)
+        and not counts_nothing_known(link)
         # one way out of a counted offer: ``life_impact.permanents_given``
         and rare_conditions.their_answer(link, "permanent") is None
     ]

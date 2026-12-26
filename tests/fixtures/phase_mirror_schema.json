@@ -3783,6 +3783,25 @@
     },
     {
       "ckey": "attr",
+      "tag": "PlayerActionsThisTurn",
+      "count": 1,
+      "fields": {
+        "action": {
+          "kinds": [
+            "str"
+          ],
+          "seen": 1
+        },
+        "player": {
+          "kinds": [
+            "tagged"
+          ],
+          "seen": 1
+        }
+      }
+    },
+    {
+      "ckey": "attr",
       "tag": "PlayerChosenNumber",
       "count": 6,
       "fields": {
@@ -13570,6 +13589,19 @@
     },
     {
       "ckey": "effect",
+      "tag": "LookAtFaceDown",
+      "count": 1,
+      "fields": {
+        "target": {
+          "kinds": [
+            "tagged"
+          ],
+          "seen": 1
+        }
+      }
+    },
+    {
+      "ckey": "effect",
       "tag": "LoseAllPlayerCounters",
       "count": 2,
       "fields": {
@@ -16389,7 +16421,7 @@
     {
       "ckey": "filter",
       "tag": "Typed",
-      "count": 7797,
+      "count": 7798,
       "fields": {
         "controller": {
           "kinds": [
@@ -16397,19 +16429,19 @@
             "str",
             "variant1"
           ],
-          "seen": 7797
+          "seen": 7798
         },
         "properties": {
           "kinds": [
             "list"
           ],
-          "seen": 7797
+          "seen": 7798
         },
         "type_filters": {
           "kinds": [
             "list"
           ],
-          "seen": 7797
+          "seen": 7798
         }
       }
     },
@@ -16473,6 +16505,12 @@
       "ckey": "filters",
       "tag": "LastCreated",
       "count": 4,
+      "fields": {}
+    },
+    {
+      "ckey": "filters",
+      "tag": "LastRevealed",
+      "count": 1,
       "fields": {}
     },
     {
@@ -19705,7 +19743,7 @@
     {
       "ckey": "player",
       "tag": "ScopedPlayer",
-      "count": 202,
+      "count": 203,
       "fields": {}
     },
     {
@@ -21118,6 +21156,12 @@
     },
     {
       "ckey": "properties",
+      "tag": "DoubleFaced",
+      "count": 1,
+      "fields": {}
+    },
+    {
+      "ckey": "properties",
       "tag": "EnchantedBy",
       "count": 1526,
       "fields": {}
@@ -21137,7 +21181,7 @@
     {
       "ckey": "properties",
       "tag": "FaceDown",
-      "count": 40,
+      "count": 41,
       "fields": {}
     },
     {
@@ -23199,6 +23243,19 @@
       "tag": "TurnsTaken",
       "count": 6,
       "fields": {}
+    },
+    {
+      "ckey": "qty",
+      "tag": "UnlockedDoorCount",
+      "count": 1,
+      "fields": {
+        "filter": {
+          "kinds": [
+            "tagged"
+          ],
+          "seen": 1
+        }
+      }
     },
     {
       "ckey": "qty",
@@ -26082,7 +26139,7 @@
     {
       "ckey": "target",
       "tag": "Typed",
-      "count": 16066,
+      "count": 16067,
       "fields": {
         "controller": {
           "kinds": [
@@ -26090,19 +26147,19 @@
             "str",
             "variant1"
           ],
-          "seen": 16066
+          "seen": 16067
         },
         "properties": {
           "kinds": [
             "list"
           ],
-          "seen": 16066
+          "seen": 16067
         },
         "type_filters": {
           "kinds": [
             "list"
           ],
-          "seen": 16066
+          "seen": 16067
         }
       }
     },

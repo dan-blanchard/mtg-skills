@@ -20,6 +20,7 @@ from mtg_utils._analysis.links.life import (
     card_life_links,
 )
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
+from mtg_utils._card_ir.oracle.slots import OUR_EFFECTS
 from mtg_utils.testkit import test_card
 
 
@@ -43,7 +44,7 @@ def test_every_phase_effect_is_classified():
     for i, one in enumerate(tables):
         for other in tables[i + 1 :]:
             assert not one & other
-    assert set().union(*tables) == set(EFFECT_VARIANTS)
+    assert set().union(*tables) == {*EFFECT_VARIANTS, *OUR_EFFECTS}
     assert set(EFFECT_READS.values()) <= {*ROUTES, "token"}
 
 

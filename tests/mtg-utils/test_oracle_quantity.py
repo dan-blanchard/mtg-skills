@@ -9,9 +9,15 @@ from mtg_utils._card_ir import oracle
 from mtg_utils._card_ir.oracle import read_own_words
 from mtg_utils._card_ir.oracle.context import ParseContext
 from mtg_utils._card_ir.oracle.oracle_effect import sequence
-from mtg_utils.testkit import test_phase_records
+from mtg_utils.testkit import test_card, test_phase_records, test_signals
 
 YOU = {"type": "Controller"}
+
+
+X_PAIRS = (
+    "Draw X cards, where X is the number of different color pairs among permanents "
+    "you control that are"
+)
 
 
 def _of(kind: str) -> dict:
@@ -140,6 +146,57 @@ def test_zenith_flare_counts_cards_by_a_keyword_in_both_instructions():
 def _to_player(controller: str) -> dict:
     whose = {"type_filters": [], "controller": controller, "properties": []}
     return {"type": "And", "filters": [_of("Player"), {"type": "Typed", **whose}]}
+
+
+_PAIRS = _ref(
+    "ObjectCountDistinct",
+    filter={
+        "type": "Typed",
+        "type_filters": ["Permanent"],
+        "controller": "You",
+        "properties": [{"type": "ColorCount", "comparator": "EQ", "count": 2}],
+    },
+    qualities=["Color"],
+)
+
+
+def test_niv_mizzet_guildpact_does_three_things_by_the_color_pairs():
+    """Permanents of two colors each differ in their colors where they differ in their
+    pair (CR 105.5): phase's distinct count, by colors."""
+    name = "Niv-Mizzet, Guildpact"
+    damage, draw, life = _effects(name)
+    assert damage == {"type": "DealDamage", "amount": _PAIRS, "target": _of("Any")}
+    assert draw == {"type": "Draw", "count": _PAIRS, "target": _of("Player")}
+    assert (life["type"], life["amount"]) == ("GainLife", _PAIRS)
+    # both rest on the count alone: he is of five colors, and no pair himself
+    keys = {(s.key, s.scope) for s in test_signals(name)}
+    assert {("multicolor_matters", "you"), ("draw_for_each", "you")} <= keys
+
+
+@pytest.mark.parametrize(
+    ("name", "said", "differ"),
+    [
+        ("Lunar Insight", "for each different mana value among", "ManaValue"),
+        ("Sudden Insight", "for each different mana value among", "ManaValue"),
+        ("Golden Ratio", "for each different power among", "Power"),
+    ],
+)
+def test_the_color_pairs_in_the_place_of_what_phase_counts(name, said, differ):
+    """A sentence phase reads, as our grammar reads it and with the pairs in it: the
+    quality counted and the kind of permanent are all that changes."""
+    [phases] = [r["abilities"][0]["effect"] for r in test_phase_records(name)]
+    words = test_card(name)["oracle_text"].split("\n")[0]
+    assert said in words
+    assert phases["count"]["qty"]["qualities"] == [differ]
+    read = _read(words)
+    assert read is not None
+    [clause] = read.clauses
+    assert clause.body.effect == phases
+    front = words[: words.index(said)]
+    pairs = "for each different color pair among permanents you control that are"
+    exchanged = _read(f"{front}{pairs} exactly two colors.")
+    assert exchanged is not None
+    assert exchanged.clauses[0].body.effect == {**phases, "count": _PAIRS}
 
 
 def test_the_damage_dealt_to_a_player_this_turn():
@@ -306,6 +363,19 @@ def test_an_amount_is_phases_own_node(words, amount):
             "Draw a card for each card with cycling in all graveyards.",
             "Draw a card for each card with cycling in your graveyard.",
         ),
+        # a pair is of two colors (CR 105.5): a permanent of one or of three has none
+        (
+            "Draw a card for each different color pair among permanents you control.",
+            "Draw a card for each different power among creatures you control.",
+        ),
+        (
+            f"{X_PAIRS} exactly three colors.",
+            f"{X_PAIRS} exactly two colors.",
+        ),
+        (
+            "Draw a card for each different name among creatures you control.",
+            "Draw a card for each different mana value among creatures you control.",
+        ),
         # an X and what tells it go together
         ("Draw X cards.", "Draw X cards, where X is ~'s power."),
         ("Draw two cards, where X is ~'s power.", "Draw two cards."),
@@ -359,6 +429,7 @@ def test_the_word_for_what_the_cost_took(cost, word):
         "Impelled Giant",
         "Lich Lord of Unx",
         "Morgue Burst",
+        "Niv-Mizzet, Guildpact",
         "Notorious Throng",
         "Simulacrum",
         "Tangled Colony",

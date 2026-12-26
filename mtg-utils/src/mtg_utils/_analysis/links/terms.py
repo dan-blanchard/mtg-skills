@@ -799,6 +799,7 @@ QUANTITY_GROUPS: Mapping[str, str] = {
             "ControlledByEachPlayer",
             "DistinctCounterKindsAmong",
             "DistinctSubtypes",
+            "UnlockedDoorCount",
         ),
         "your_board",
     ),

@@ -32,6 +32,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_inzone_zones,
     filter_predicates,
     list_field,
+    since_your_last_turn,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.trees import trees_for
@@ -94,7 +95,7 @@ KICKED = NEW + "kicked"
 PARTY = NEW + "party"
 IN_COMMON = NEW + "in_common"
 ANYONES = NEW + "anyones:"
-_PARTY_TYPES = ("Cleric", "Rogue", "Warrior", "Wizard")
+PARTY_TYPES = ("Cleric", "Rogue", "Warrior", "Wizard")
 #: Deeds of yours this turn no file counts and a turn may well hold none of ("for each
 #: dilemma you've faced this turn"): NONE, with its word (digest G743 (12)).
 DEEDS = NEW + "deeds"
@@ -103,6 +104,9 @@ DEEDS = NEW + "deeds"
 #: floor); only those of a kind, of which there may well be none: NONE, with its word.
 DEVOURED = NEW + "devoured"
 DEVOURED_KIND = NEW + "devoured_kind"
+#: The unlocked doors among your Rooms (CR 709.5c): ONE, a floor, for the count is asked
+#: as one of them is unlocked; how many more there are no file holds.
+DOORS = NEW + "doors"
 UNREAD_KIND = "unsized: how many of a kind it devoured, which no file holds"
 #: The word of an amount read at :data:`DEEDS`.
 NOBODY_COUNTS = "unsized: a count of what you did this turn, which no file holds"
@@ -227,6 +231,8 @@ def board_counts() -> Mapping[str, Any]:
 def key_of(qty: object) -> str:
     """The key of what a bare quantity counts, ``""`` where nothing answers."""
     q = cast("Any", qty)
+    if since_your_last_turn(q):
+        return ""
     tag = tag_of(q)
     whose = tag_of(getattr(q, "player", None)) or tag_of(getattr(q, "scope", None))
     if tag == "HandSize":
@@ -237,6 +243,9 @@ def key_of(qty: object) -> str:
         return SOME
     if tag == "DevouredCount":
         return DEVOURED_KIND if tag_of(getattr(q, "filter", None)) else DEVOURED
+    if tag == "UnlockedDoorCount":
+        mine = getattr(getattr(q, "filter", None), "controller", None) == "You"
+        return DOORS if mine and not list_field(q, "qualities") else ""
     if tag == "Power":
         return "" if whose in ("Source", None) else POWER
     if tag == "ZoneChangeCountThisTurn":
@@ -271,6 +280,8 @@ def amount_key(
     if key:
         return key, times
     q = cast("Any", getattr(count, "qty", None) if tag_of(count) == "Ref" else None)
+    if since_your_last_turn(q):
+        return "", 0
     tag = tag_of(q)
     if tag == "ObjectCount" and "EquippedBy" in filter_predicates(q.filter):
         # "equipped creatures you control": no more than your Equipment (HIGH: one that
@@ -650,16 +661,19 @@ def one_use(
     return None if got is None else got * times
 
 
-def use_levels(key: str, link: object, card: dict, board: Board, turn: int) -> Spread:
+def use_levels(
+    key: str, link: object, card: dict, board: Board, turn: int, *, least: int = 1
+) -> Spread:
     """:func:`one_use` as (number, share), for a reading that is no straight line in the
     amount: what ``key`` counts at its levels of that turn where a file holds them, else
-    its mean between the two whole numbers around it; ONE where no file answers."""
+    its mean between the two whole numbers around it; ``least`` where no file answers:
+    ONE, or none where there can be none."""
     from mtg_utils._analysis.links.body_presence import split_levels
     from mtg_utils._analysis.links.boost_impact import held_levels
 
     mean = one_use((key, 1), link, card, board, turn)
     if mean is None:
-        return ((1, 1.0),)
+        return ((least, 1.0),)
     # the card's own power, or its own uses so far, are its mean's to read
     alone = key == OWN_USES or key.startswith(having.OWN)
     asks = cast("LifeLink", _asks(link))
@@ -686,7 +700,7 @@ def _is_counted(key: str, link: LifeLink, card: dict) -> bool:
         return False
     face = cast("Any", link)
     if key == PARTY:
-        return any(is_named((_SUBTYPE + t,), face, card) for t in _PARTY_TYPES)
+        return any(is_named((_SUBTYPE + t,), face, card) for t in PARTY_TYPES)
     if key == IN_COMMON:
         return is_named(("Type:Creature",), face, card)
     if key.startswith((ANYONES, PERMANENT)):
@@ -916,7 +930,7 @@ def counts_itself(key: str, is_a: Callable[[str], bool]) -> bool:
     if key == NONLAND:
         return not is_a("Type:Land")
     if key == PARTY:
-        return any(is_a(_SUBTYPE + t) for t in _PARTY_TYPES)
+        return any(is_a(_SUBTYPE + t) for t in PARTY_TYPES)
     if key.startswith(having.OTHERS) or not key.startswith((having.YOURS, PERMANENT)):
         return False
     return is_a(key.removeprefix(having.YOURS).removeprefix(PERMANENT))
@@ -956,7 +970,7 @@ def levels(key: str, board: Board, turn: int, *, out: bool, itself: bool) -> Spr
         return ((0, 1.0),)
     if not answered(key, board):
         return ()
-    if key in (SOME, SPARE):
+    if key in (SOME, SPARE, DOORS):
         return ((1, 1.0),)
     if key == DEVOURED:
         there = one_to_devour(board, turn)

@@ -47,7 +47,8 @@ def stands(board: Board) -> bool:
 @cache
 def by_set() -> Mapping[str, Any]:
     """What a deck of each limited set plays by kind, and the sets each card is played
-    in (``impact/judged-mana/by-set/kinds_by_set.py`` writes it)."""
+    in (``impact/judged-mana/by-set/kinds_by_set.py`` writes it,
+    ``impact/own-slots-1/double_faced_by_set.py`` its double-faced cards)."""
     path = resources.files("mtg_utils.data").joinpath("kinds_by_set.json")
     return json.loads(path.read_text(encoding="utf-8"))
 
@@ -177,9 +178,19 @@ def spell_share(kind: str, asker: str = "") -> float | None:
     return in_its_sets(asker, lambda held: float(held["subtypes"].get(name, 0)))
 
 
+def double_faced(asker: str = "") -> float:
+    """The share of a set's nonland cards that are double-faced (CR 712.1), whichever
+    face is up: in the sets that play ``asker``, the plain mean of the sets for a card
+    the file does not hold. Of a land with a second face it holds none."""
+    sets = by_set()["sets"]
+    mine = sets_of(asker) or tuple((at, 1 / len(sets)) for at in sets)
+    return sum(part * sets[at]["double_faced"] for at, part in mine)
+
+
 __all__ = [
     "CREATURE",
     "LEGENDARY",
+    "double_faced",
     "mean_value",
     "played",
     "settled",

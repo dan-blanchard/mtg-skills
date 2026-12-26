@@ -85,6 +85,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     replacement_event_tag,
     revealed_card_types,
     scope_of,
+    since_your_last_turn,
     tag_of,
     token_creator_side,
     trigger_constraint_tag,
@@ -963,7 +964,8 @@ def _event_asked(cond: object) -> tuple[str, int, bool] | None:
         return None
     lhs = getattr(leaves[0], "lhs", None)
     qty, least = getattr(lhs, "qty", None), fixed_count(getattr(leaves[0], "rhs", None))
-    if not least or tag_of(leaves[0]) != terms.condition_leaf(cond).split("[")[0]:
+    known = tag_of(leaves[0]) == terms.condition_leaf(cond).split("[")[0]
+    if not least or not known or since_your_last_turn(qty):
         return None
     key, times = boosts._count_key(lhs)  # noqa: SLF001
     if times == 1 and key in COUNTED_AT_THE_END:

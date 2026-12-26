@@ -243,6 +243,13 @@ class T_attr__LifeTotal(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_attr__PlayerActionsThisTurn(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "PlayerActionsThisTurn"
+    action: str
+    player: U_player
+
+
+@dataclass(frozen=True)
 class T_attr__PlayerChosenNumber(TypedMirrorNode):
     _tag: ClassVar[str | None] = "PlayerChosenNumber"
     player: U_player
@@ -621,6 +628,7 @@ type U_attr = (
     | T_attr__HandSize
     | T_attr__LifeLost
     | T_attr__LifeTotal
+    | T_attr__PlayerActionsThisTurn
     | T_attr__PlayerChosenNumber
     | T_attr__PlayerCounter
     | T_attr__SpellsCast
