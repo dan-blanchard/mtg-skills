@@ -1253,19 +1253,21 @@ def _before_a_bite(link: BoostLink, card: dict, board: Board, word: str) -> Tric
     :data:`BITE_ROW`: the LIFE part alone of the run's row for that pump, at the speed
     of its spell (:data:`SORCERY_ROW`). What it adds to the kill is
     in the counted share of such spells already (``impact.SPELL_FIGHT_SHARE``: half of
-    those counted pump), so the row's kills and kept are left out. A raise under the
-    run's bands is its zero (:func:`_no_band_beside`), and so is one of no power
-    (CR 510.1a: combat damage is equal to power): counted in the fight."""
+    those counted pump), so the row's kills and kept are left out. One power, under the
+    run's bands, reads the stated cell of one power (:data:`ONE_POWER_ROW`). A raise of
+    no power is a zero (CR 510.1a: combat damage is equal to power): counted in the
+    fight."""
     none = Trick("", link.unit, link.ability, word=word)
     if link.back_face or link.parked:
         return replace(none, word=_alone_word(link) or word)
     if folded_keywords(link) <= _DEALS_NO_MORE:
         # "+1/+0 and gains vigilance": the life part is the raise's alone
         link = replace(link, keywords=())
-    if _no_band_beside(link, bites=True):
+    small = _no_band_beside(link, bites=True)
+    if small and not link.power:
         return replace(none, word=bi.NO_CROSSING)
     pump = _raised(link, card, board)
-    row, sized = _wide_row((pump,))
+    row, sized = (_lowest_row(), "") if small else _wide_row((pump,))
     parts = _row_parts(sized, folded_keywords(pump))
     if row and pump.amount == _FIXED and not (pump.power or parts):
         return replace(none, word=FIGHTS)
@@ -1675,6 +1677,14 @@ def _raised(
         rise = max(0, rise)
         power = min(rise, max(0, power))
     return replace(link, power=power, toughness=rise - power, amount=_FIXED)
+
+
+def _lowest_row() -> str:
+    """The inputs row of the smallest band: its cells by power hold the stated one of
+    one power, which no band holds (:data:`ONE_POWER_ROW`)."""
+    read = trick_inputs()["read"]
+    _lowest, band = min(read["bands"])
+    return read["R1"][band]
 
 
 def _wide_row(pump: tuple[BoostLink, ...]) -> tuple[str, str]:

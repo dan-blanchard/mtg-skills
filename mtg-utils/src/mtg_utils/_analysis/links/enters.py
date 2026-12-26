@@ -42,7 +42,12 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import asked_puts, legacy, terms
 from mtg_utils._analysis.links.boosts import rule_tokens
-from mtg_utils._analysis.links.choices import Option, option_of, spell_modes
+from mtg_utils._analysis.links.choices import (
+    Option,
+    offered,
+    option_of,
+    spell_modes,
+)
 from mtg_utils._analysis.links.deaths import (
     ATTACHED_EVENT,
     USE_FACTS,
@@ -1665,6 +1670,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         delivery="delayed" if step.delayed else read.way.delivery,
         repeatable=repeatable,
         mode=step.mode if step.mode is not None else read.mode,
+        option=offered(read.tree, node),
         **_record_facts(read.tree, node),
     )
 
@@ -1893,7 +1899,7 @@ def _tree_links(tree: ConceptTree) -> tuple[EnterLink, ...]:
                     repeatable=repeatable,
                     ability=key,
                     unit=f"{tree.name}|{index}",
-                    option=option_of(tree, unit, mode=link.mode),
+                    option=link.option or option_of(tree, unit, mode=link.mode),
                     cast=unit.origin == "ability" and unit.kind == "Spell",
                     from_hand=link.from_hand or "|hand:" in key,
                     unpriced=tuple(dict.fromkeys(words)),

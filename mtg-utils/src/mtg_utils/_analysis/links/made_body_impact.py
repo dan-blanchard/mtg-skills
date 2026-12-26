@@ -686,12 +686,14 @@ def _army(card: dict, links: Sequence[MadeBodyLink], board: Board) -> tuple[floa
 def _values(card: dict, board: Board) -> tuple[tuple[MadeBodyLink, float], ...]:
     """Each made-body link of the card with its points."""
     links = card_made_body_links(card)
-    armies = [link for link in links if link.kind == AMASS]
-    grown = iter(_army(card, armies, board))
+    grown: dict[int, float] = {}
+    for theirs in (False, True):  # each player's own Army grows
+        armies = [lk for lk in links if lk.kind == AMASS and lk.theirs is theirs]
+        grown.update(zip(map(id, armies), _army(card, armies, board), strict=True))
     return tuple(
         (
             link,
-            next(grown)
+            grown[id(link)]
             if link.kind == AMASS
             else 0.0
             if zero_word(card, link, board)

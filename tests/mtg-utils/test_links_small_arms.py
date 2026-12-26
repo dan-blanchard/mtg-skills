@@ -10,7 +10,7 @@ from mtg_utils._analysis import value_readout as vr
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import bodies as bl
-from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import choices as ch
 from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import made_body_impact as mb
@@ -118,12 +118,14 @@ def test_a_permanent_given_up_as_a_price_is_not_counted_twice():
     ("name", "least", "most"),
     [
         # .75 uses find a permanent card of 3 or less on .645 of the copies seen (its
-        # hand arm's .563 over .873), a Mount is there on .127: at most .082, and the
-        # creature cards among them alone are read
-        ("Shepherd of the Clouds", 0.04, 0.083),
-        # the hand arm's .183 over .532 times the .468 of its casts that sneak: at most
-        # .161; the yard's own cards, taken once each, hold it lower
-        ("Karai, Future of the Foot", 0.09, 0.162),
+        # hand arm's .563 over .873), a Mount is there on .127, asked once: at most .082,
+        # and the creature cards among them alone are read
+        ("Shepherd of the Clouds", 0.065, 0.083),
+        # .84 arrivals by turn (.26 on turn 3, .12, .11, .09, .08, .06 ...), .468 of them
+        # sneaked in beside the unblocked attacker she takes the place of, so she hits
+        # THAT turn (CR 702.190b); a creature card in your graveyard on .09 of the third
+        # turns, then .27, .47, .65, .78, .86: .185, less the card she sends there
+        ("Karai, Future of the Foot", 0.163, 0.19),
     ],
 )
 def test_the_battlefield_arm_is_its_share_of_the_return(name, least, most):
@@ -143,6 +145,29 @@ def test_a_hero_put_from_the_hand_is_counted_by_its_sets_hands():
     got = ar.arrivals(test_card("Origin of the Avengers"), LIMITED)
     assert 0.29 < got.yours_creature.value < 0.40
     assert _silent("Origin of the Avengers") == set()
+
+
+def test_the_hero_put_and_the_card_drawn_are_options_of_one_choice():
+    """Origin of the Avengers, chapter II: "If you don't, draw a card": one of the two,
+    each at its full number, the card at the .70 chapters its own line has."""
+    card = test_card("Origin of the Avengers")
+    beside, put, drawn = vr.option_readouts(card, LIMITED)
+    assert (put.option.choice, put.option.chosen, put.option.printed) == (
+        drawn.option.choice,
+        1,
+        2,
+    )
+    assert [fam.family for fam in put.families] == ["arrivals"]
+    (cards,) = [fam for fam in drawn.families if fam.family == "card draw"]
+    assert 0.65 < cards.figures[0].value < 0.76
+    # chapter I's scry stands whatever is chosen
+    (scry,) = [fam for fam in beside.families if fam.family == "card draw"]
+    assert 0.3 < scry.figures[0].value < 0.5
+
+
+# invariant: an opponent's offer is their choice, no option of yours
+def test_an_offer_an_opponent_takes_up_is_no_choice_of_yours():
+    assert ch.card_options(test_card("Rakdos, Patron of Chaos")) == ()
 
 
 def test_one_card_of_each_graveyard():
@@ -248,12 +273,29 @@ def test_a_counted_body_beside_what_it_counts(name, least, most):
     assert _silent(name) == set()
 
 
-def test_the_army_of_the_killed_creatures_controller_is_theirs():
+def test_the_army_goes_with_the_creature_that_dies():
     """Azog, Moria's Ruin: .86 arrivals x .665, an Army as large as the creature that
-    died (2.2 power): 11 to 13 points a use, an opponent's."""
-    got = mb.made_bodies(test_card("Azog, Moria's Ruin"), LIMITED)
-    assert got.value == 0
+    died (2.2 power): 11 to 13 points a use, an opponent's where theirs dies, 10 to 11
+    of yours, beside the card drawn, where yours does: never the two together."""
+    card = test_card("Azog, Moria's Ruin")
+    got = mb.made_bodies(card, LIMITED)
     assert -7.8 < got.theirs < -5.8
+    assert 5.4 < got.value < 6.6
+    links = {one.option.option: one.theirs for one in bl.card_made_body_links(card)}
+    assert links == {0: True, 1: False}
+    _none, theirs, yours = vr.option_readouts(card, LIMITED)
+    sides = [
+        {
+            f.part: f.value
+            for fam in one.families
+            for f in fam.figures
+            if "bodies" in fam.family and f.value
+        }
+        for one in (theirs, yours)
+    ]
+    assert [set(one) for one in sides] == [{"theirs"}, {"yours"}]
+    assert "card draw" in {fam.family for fam in yours.families}
+    assert "card draw" not in {fam.family for fam in theirs.families}
     assert _silent("Azog, Moria's Ruin") == set()
 
 
@@ -263,10 +305,10 @@ def test_the_army_of_the_killed_creatures_controller_is_theirs():
 @pytest.mark.parametrize(
     ("name", "counters", "points"),
     [
-        # .8 casts of a one-mana creature, about 2.8 upkeeps out, another creature of
-        # yours there on .7 of them: 1.6 returns, a counter each; 3 points a counter on
-        # a 2/2 in the first turns
-        ("Mistbreath Elder", (1.3, 2.0), (4.0, 6.5)),
+        # .8 casts of a one-mana creature, about 2.8 upkeeps out; another creature of
+        # yours there as the turn BEFORE ended (.13 of the second turns, .49, .68, .77):
+        # 1.4 returns, a counter each; 3 points a counter on a 2/2 in the first turns
+        ("Mistbreath Elder", (1.25, 1.5), (4.0, 5.1)),
         # a counter each time it attacks and draws (.61), on one of your creatures: 2.5
         ("Talion's Messenger", (0.5, 0.75), (1.2, 1.9)),
         # the third token in one turn, seldom (.1) of half a token's arrival, on each of
@@ -288,6 +330,22 @@ def test_what_is_returned_is_paid_as_often_as_the_counter_it_buys():
     paid_for = _figures("Mistbreath Elder", "removal")["yours: paid"]
     placed = _figures("Mistbreath Elder", "boosts")["counters placed"]
     assert paid_for == pytest.approx(placed, abs=0.01)
+
+
+def test_an_upkeep_finds_what_the_turn_before_left():
+    """Inventors' Fair, "at the beginning of your upkeep, if you control three or more
+    artifacts" (CR 503.1a: before your main phase): the third upkeep finds the second
+    turn's boards (.001), then .02, .07, .14, .19, .23, .26 of them. Asked of the same
+    turn's end it read .43."""
+    got = _figures("Inventors' Fair", "life")
+    assert 0.34 < got["yours"] < 0.40
+
+
+# invariant: an opponent with more lands than you is counted at your turn's START, and
+# their upkeep comes right after your turn: neither is asked of a turn before
+def test_what_is_counted_at_the_start_and_an_opponents_upkeep_stay():
+    assert 0.33 < _figures("Discerning Financier", "card draw")["yours"] < 0.41
+    assert 4.6 < _figures("Manic Scribe", "mill")["theirs"] < 5.5
 
 
 def test_a_nonland_card_discarded_is_not_every_card_discarded():
@@ -401,12 +459,14 @@ def test_what_an_amassed_army_lets_the_card_take_is_as_small_as_that_army():
 
 
 def test_vigilance_before_a_bite_adds_no_damage():
-    """Diplomatic Relations: what +1/+0 adds to the kill is in the kill's counted share;
-    beside it a creature that stays untapped deals the opponent no more (CR 702.20b)."""
+    """Diplomatic Relations: what +1/+0 adds to the kill is in the kill's counted share,
+    and its one power reads the life of any one power (.176), kills and kept left out; a
+    creature that stays untapped deals the opponent no more (CR 702.20b)."""
     card = test_card("Diplomatic Relations")
     (pump,) = card_boost_links(card)
     got = trick_impact.link_trick(pump, card, LIMITED)
-    assert (got.damage, got.kills, got.word) == (0, 0, bi.NO_CROSSING)
+    assert 0.17 < got.damage < 0.18
+    assert (got.kills, got.kept, got.word) == (0, 0, "")
     assert _figures("Diplomatic Relations", "removal") == {
         "theirs": pytest.approx(0.696, abs=0.02)
     }

@@ -48,6 +48,7 @@ from mtg_utils._analysis.links.choices import (
     additional_cost,
     aimed_at_yours,
     as_often,
+    offered,
     option_of,
     price_arms,
     spell_modes,
@@ -1769,6 +1770,8 @@ def _base(
     if unit is not None and aimed_at_yours(aimed):
         kind = _aimed_kind(read.tree, unit)
         chosen = {"conditional": False, "option": aimed, "aims_at": kind}
+    elif other := offered(read.tree, node):
+        chosen = {"option": other}
     return {
         "card": read.tree.name,
         "route": route,

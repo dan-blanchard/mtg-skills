@@ -19,10 +19,12 @@ from mtg_utils._analysis.card_reads import card_read, of_part
 from mtg_utils._analysis.links import boosts, gates, holds, how_many, legacy, terms
 from mtg_utils._analysis.links.choices import (
     Option,
+    aimed_at_yours,
     as_often,
     counters_or_body,
     is_given_up,
     option_of,
+    whose_target,
 )
 from mtg_utils._analysis.links.deaths import (
     EXERTED,
@@ -1333,7 +1335,7 @@ def _keyword_whose(tree: ConceptTree, unit: AbilityUnit, node: object) -> str:
         return THEIRS
     player = tag_of(getattr(node, "player", None))
     if player in _REMOVED_ONES:
-        return THEIRS  # the killed creature's controller: you aim at theirs (Azog)
+        return THEIRS  # the killed creature's controller: you aim at theirs
     return YOURS if player in (None, "Controller") else ELSEWHERE
 
 
@@ -1930,39 +1932,44 @@ def _counted_bodies(
         if token and base is None and _sum_of_values(getattr(node, "power", None)):
             # an X/X of the exiled card's mana value: a spell's mean one
             base, counts = 0, how_many.VALUE + how_many.SPELL
-        out.append(
-            MadeBodyLink(
-                card=tree.name,
-                unit=f"{tree.name}|{index}",
-                option=option_of(tree, unit, node=node, body=True),
-                counts=counts,
-                count_times=times,
-                number_by=how_many.PAID_X if _is_x(named) else "",
-                itself_too=_watches_itself(unit)
-                and (use.delivery == ENTERS or bool(use.watched and use.rate_event)),
-                kind=PLAYER_TOKEN if token else COUNTED_BODY_TAGS[tag],
-                count=fixed if token else incubators,
-                counters=None if token and counts else 0 if token else fixed,
-                base=base,
-                delivery=unit_delivery(unit, tree),
-                own_moment=bool(event.get("own_moment", False)),
-                graveyard=bool(event.get("graveyard", False)),
-                own_death=bool(event.get("own_death", False)),
-                back_face=back_face,
-                delayed=_later(unit, node),
-                other_player=whose == ELSEWHERE,
-                theirs=whose == THEIRS,
-                each=scope_of(unit, node) in ("Opponent", _EACH_PLAYER),
-                turned=tag == "Incubate" and _turns_it(tree, unit, node),
-                own_power=not token and _own_power(node),
-                fly=next((f for f in FLIES if f in words), NEITHER),
-                conditional=bool(facts["conditional"]) and not (found or in_place),
-                in_place=in_place,
-                waits_for=found,
-                cast_elsewhere=bool(facts["cast_elsewhere"]),
-                opponent_decides=bool(facts["opponent_decides"]),
-                branch=tuple(facts["branch"]),
-                use=use,
-            )
+        maker = tag_of(getattr(node, "owner" if token else "player", None))
+        whichever = whose_target(tree, index) if maker in _REMOVED_ONES else ()
+        link = MadeBodyLink(
+            card=tree.name,
+            unit=f"{tree.name}|{index}",
+            option=option_of(tree, unit, node=node, body=True),
+            counts=counts,
+            count_times=times,
+            number_by=how_many.PAID_X if _is_x(named) else "",
+            itself_too=_watches_itself(unit)
+            and (use.delivery == ENTERS or bool(use.watched and use.rate_event)),
+            kind=PLAYER_TOKEN if token else COUNTED_BODY_TAGS[tag],
+            count=fixed if token else incubators,
+            counters=None if token and counts else 0 if token else fixed,
+            base=base,
+            delivery=unit_delivery(unit, tree),
+            own_moment=bool(event.get("own_moment", False)),
+            graveyard=bool(event.get("graveyard", False)),
+            own_death=bool(event.get("own_death", False)),
+            back_face=back_face,
+            delayed=_later(unit, node),
+            other_player=whose == ELSEWHERE,
+            theirs=whose == THEIRS,
+            each=scope_of(unit, node) in ("Opponent", _EACH_PLAYER),
+            turned=tag == "Incubate" and _turns_it(tree, unit, node),
+            own_power=not token and _own_power(node),
+            fly=next((f for f in FLIES if f in words), NEITHER),
+            conditional=bool(facts["conditional"]) and not (found or in_place),
+            in_place=in_place,
+            waits_for=found,
+            cast_elsewhere=bool(facts["cast_elsewhere"]),
+            opponent_decides=bool(facts["opponent_decides"]),
+            branch=tuple(facts["branch"]),
+            use=use,
         )
+        # "its controller amasses": theirs where theirs is aimed at, else yours
+        out += [
+            replace(link, option=one, theirs=not aimed_at_yours(one))
+            for one in whichever
+        ] or [link]
     return out

@@ -10,7 +10,6 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils import testkit
-from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import counter_impact as cn
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import mana_use as mu
@@ -46,6 +45,10 @@ def _family(name: str) -> fm.Family:
         ("Savage Punch", 0.0907, 0.0780),  # with a creature of power 4: .257 of casts
         ("Throw from the Saddle", 0.1447, 0.1358),  # unless it is a Mount: .822
         ("Temur Charm", 0.1761, 0.1374),  # +1/+1, one mode of three at its full number
+        # +1/+0, in no band of the run: the cell stated for one power, as +1/+1's
+        ("Diplomatic Relations", 0.1761, 0.1374),
+        ("Rabid Gnaw", 0.1761, 0.1381),
+        ("Swift Kick", 0.1761, 0.1249),
     ],
 )
 def test_a_pump_before_a_bite_reads_its_life_part_alone(name, limited, brawl):
@@ -71,10 +74,12 @@ def test_a_bite_with_no_pump_and_a_pump_in_another_mode_stay():
     assert _near(got.damage, 0.6624)
 
 
-def test_a_raise_under_the_runs_bands_is_its_zero():
-    got = tr.tricks(card("Rabid Gnaw"), LIMITED)  # +1/+0
-    assert (got.kills, got.kept, got.damage) == (0, 0, 0)
-    assert got.words == (bi.NO_CROSSING,)
+def test_one_power_under_a_condition_is_less_than_one_power():
+    """Burrog Barrage: +1/+0 only "if you've cast another instant or sorcery spell this
+    turn", which nobody counts for a card: the one condition value of the .176."""
+    got = tr.tricks(card("Burrog Barrage"), LIMITED)
+    assert 0 < got.damage < 0.1761 * 0.75
+    assert got.kills == got.kept == 0
 
 
 # invariant: phase gives the pump the counter's condition, and whose it is is unread
