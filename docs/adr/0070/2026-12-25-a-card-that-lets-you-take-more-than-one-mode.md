@@ -34,8 +34,8 @@ Ashling's Command; none of limited's): HIGH by up to a third, for nobody counted
 
 **A modal pump at its full number.** The boost family alone divided a one-turn pump by the number of its
 spell's modes. It no longer does. The modes of a trick are compared as wholes, each with its kills, its
-creatures kept, its damage and its life: the creatures decide first, then the life points, an order of our
-own, for nothing counts the two in one unit. What each pump gives is read by its power, its toughness and its
+creatures kept, its damage and its life, in one unit since "what one use gives to one creature is read together"
+(here the creatures decided first, then the life points). What each pump gives is read by its power, its toughness and its
 keyword ("a pump keeps by its toughness and deals by its power"). Epic Fight .05 to .09 creatures killed,
 .33 to .66 damage;
 Akroma's Will reads flying and double strike, and its lifelink, the other mode, on that option alone.

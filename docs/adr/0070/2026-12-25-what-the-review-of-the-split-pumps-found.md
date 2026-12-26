@@ -9,7 +9,8 @@ looked at in the replay data. A copy seen, on limited:
   (Uncaged Fury, 1,469 casts), standing in at no toughness (HIGH) and at more (LOW). THIS CUT WAS CHOSEN
   AFTER ITS FIGURES WERE SEEN.
 - **Two raises of one spell that each name a creature add** (Martial Glory: .088 killed, .137 kept,
-  .352 life), never their mean; raises alike keep their reach (decision 263).
+  .352 life), never their mean; raises alike keep their reach (decision 263). Since "what one use gives to one creature is read together"
+  they are read on one creature where that is better.
 - **Toughness the same ability lays on the pumped creature for good** (a Role, a counter) saves it that
   turn too (Monstrous Rage keeps .126, not -.077).
 - **A pump of one power** reads halfway between nothing at no power (CR 510.2) and the counted cell of

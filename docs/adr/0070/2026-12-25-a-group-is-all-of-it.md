@@ -46,7 +46,8 @@ instead says that no number reads that target (`families.OR_A_SPELL`): Aang, Swi
 - a modified creature (CR 700.9) is the board's share of creatures with a counter in every family, LOW by Auras and Equipment:
   Ondu Knotmaster 3.6 points, not 4.9. The made bodies read it so already (row R2T.S5.b6). An Aura's own creature stands
   beside that share whole ("enchanted creature or another modified creature you control dies", `fed.its_bearer_dies`): it dies
-  once, as often as a creature that came as the Aura did. One with the Kami makes .94 Spirits, not 1.34, and .38 without it.
+  once, as often as a creature that came as the Aura did. One with the Kami makes .94 Spirits on limited, not 1.34, and .38
+  without it (.56 on Brawl).
 
 ### BEFORE ANYTHING READS THIS NUMBER
 

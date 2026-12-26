@@ -9186,3 +9186,8 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   is counted now, and still no number reads what the copies do.
 - **Speedball's own log holds .78 spells a copy** where the average deck's count and the ladder give .32: right for the average
   deck, which is what own value means, and LOW for the player who aims at him on purpose (fit's part). The figure does not say so.
+- **Several raises of one spell on fewer creatures than raises** (Seeds of Strength: two on one, the third on another): only the two
+  whole ways are compared, all on one or each on its own (`trick_impact._wide`). LOW.
+- **Regent's Authority** ("+1/+1 instead" for a target that is neither legendary nor an enchantment) reads as +3/+3: phase puts
+  both raises side by side with no condition. For our parser: "instead" on the second raise. No card of limited's pool.
+- **The better mode of a pump is chosen by the life point of own turn 5** (row B6.13), whatever turn it is cast on.

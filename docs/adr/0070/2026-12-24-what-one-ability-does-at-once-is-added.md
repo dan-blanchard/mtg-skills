@@ -43,7 +43,7 @@ counts where a second attacks, its keyword too (Mabel's Mettle .214 to .265 kept
 to .426 kept, .088 killed and .077 dealt by its first raise alone, its lifelink 1.06 to .43), and so do
 raises alike (Seeds of Strength). A raise unlike the first that may go on the same creature is whole:
 Martial Glory, +3/+0 and +0/+3, .088 killed, .137 kept (.214 less the .077 a pump of no toughness
-loses), .352 life, as the split of the pumps had it. A second one whose power is LOWERED stands across from the first, so it adds nothing
+loses), .352 life, as the split of the pumps had it (read as one +3/+3 since "what one use gives to one creature is read together"). A second one whose power is LOWERED stands across from the first, so it adds nothing
 here (Rookie Mistake). An ability's pump on two targets read its second creature already (row B6.7:
 Quickbeam) and stands. A doubling of the counters just put on every creature is on every
 creature (Fangs of Kalonia, overloaded), and one on "each creature you control" reaches a second
