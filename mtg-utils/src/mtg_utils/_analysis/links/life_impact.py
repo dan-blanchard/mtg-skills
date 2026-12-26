@@ -651,8 +651,8 @@ def uses(
     if getattr(link, "casts", "") and not held_back(link, board):
         _note(note, OWN_CASTS)
         return as_they_cast(link, mana_value, board, stays)
-    if board.token_fires and getattr(link, "token_event", None) is not None:
-        return at_once.on_turns(link, board, board.token_fires)
+    if board.given_fires and getattr(link, "given_event", None) is not None:
+        return at_once.on_turns(link, board, board.given_fires)
     if on_its_leaving(link, stays):
         token = link.delivery.startswith("granted:")
         # a chapter's token comes that many turns after the card
@@ -983,7 +983,7 @@ def card_use_turns(
     out: dict[int, float] = {}
     for weight, route in _routes(link, card, board):
         read = reading(route, card, board)
-        profile = counted_uses(read, card, board)
+        profile = counted_uses(read, card, as_it_ends(card, read, board))
         if weight == 1:
             return profile
         for turn, used in profile:

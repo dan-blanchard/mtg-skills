@@ -18,6 +18,8 @@ def _near(got, by_hand):
     return low <= got <= high
 
 
+# invariant: Ninja's Blades is read at each hit since "a trigger handed to the creature it
+# is on", whose slice left this row at one hit a copy; the other rows stand as they were
 @pytest.mark.parametrize(
     ("name", "by_hand"),
     [
@@ -27,9 +29,10 @@ def _near(got, by_hand):
         # two Thopters and the 1.42 artifacts you have beside them in DFT (.989 over every
         # set), at five mana
         ("Haunt the Network", 0.675 * 0.95 * 3.42),
-        # one hit a copy, as its loot is read; the discarded card is a nonland one, as
-        # Blast of Genius's (HIGH: a land is mana value 0)
-        ("Ninja's Blades", 0.8056 * 0.95 * 3.008),
+        # each hit of the creature it is on: 2.07 own turns after the one it comes on (its
+        # Hero is new that turn), .42 attacks a turn, .75 of them hits; the discarded card
+        # is a nonland one, as Blast of Genius's (HIGH: a land is mana value 0)
+        ("Ninja's Blades", 2.07 * 0.42 * 0.75 * 0.95 * 3.008),
     ],
 )
 def test_that_player_by_hand(name, by_hand):

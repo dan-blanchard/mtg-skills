@@ -698,9 +698,11 @@ class LifeLink:
     hosted: int | None = None
     landfall: bool = False
     rate_event: str | Event = ""
-    #: What a made token's own trigger waits for (``how_often.of_a_token``), its uses
-    #: counted over that token's stay (``impact.token_fires``); ``None`` for any other.
-    token_event: Event | None = None
+    #: What a trigger its line hands to another permanent waits for: a made token's own
+    #: (``how_often.of_a_token``), or one of the creature the card is on
+    #: (``how_often.of_its_bearer``). Its uses are counted over that one's turns
+    #: (``impact.given_fires``); ``None`` for any other.
+    given_event: Event | None = None
     #: For "whenever a player casts ..., ... to that player": whose casts this half
     #: counts and of which kind, ``yours:<kind>`` or ``theirs:<kind>`` of
     #: ``data/own_cast_rates.json`` (:func:`_by_caster`); ``""`` for any other link.
@@ -1730,6 +1732,8 @@ class Granted:
     own_death: bool = False
     #: The instruction that makes the token that has it, else ``None``.
     token: object = None
+    #: Whether what has it is the one object the card is attached to.
+    borne: bool = False
 
 
 def granted_roots(tree: ConceptTree, unit: AbilityUnit) -> Iterator[Granted]:
@@ -1785,6 +1789,9 @@ def granted_roots(tree: ConceptTree, unit: AbilityUnit) -> Iterator[Granted]:
                 body if body_kind == "trigger" else None,
                 is_made_tokens_end(body, given_to),
                 given_to if kind == "token" else None,
+                kind == "granted"
+                and unit.origin == "static"
+                and how_often.on_its_bearer(given_to),
             )
 
 
@@ -1854,9 +1861,14 @@ def _granted_links(
                 tap=cost.tap if cost is not None else False,
                 spends_itself=cost.spends_itself if cost is not None else False,
                 own_death=granted.own_death or link.own_death,
-                token_event=None
-                if granted.own_death
-                else how_often.of_a_token(tree, granted.token, granted.trigger),
+                given_event=how_often.of_another(
+                    tree,
+                    granted.token,
+                    granted.trigger,
+                    borne=granted.borne,
+                    ends=granted.own_death,
+                    theirs=holder == "theirs",
+                ),
                 holders=how_many.THEIR_DEAD if theirs else "",
                 branch=made + link.branch,
             )

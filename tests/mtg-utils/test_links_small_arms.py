@@ -103,9 +103,10 @@ def test_the_land_a_bounce_land_returns_is_no_loss():
 
 
 def test_a_land_returned_each_end_step_is_counted():
-    """Zell Dincht: a land each of its .7 delivered copies' three or so end steps."""
+    """Zell Dincht: a land at each of its end steps, 1.74 a copy seen by its own count
+    (.84 of the copies are cast, two turns each)."""
     removed = nc.permanents_removed(test_card("Zell Dincht"), LIMITED)
-    assert 1.8 < removed.yours.kinds.land < 2.8
+    assert 1.6 < removed.yours.kinds.land < 1.9
     # the land is in hand, to be played again: no land lost for good
     assert nc.BACK_TO_HAND in removed.yours.words
     assert nc.BACK_TO_HAND.startswith("HIGH")
@@ -240,15 +241,17 @@ def test_a_land_the_lands_found_are_counted_without_is_no_second_loss(name):
     assert not paid.given(test_card(name), LIMITED)
 
 
-def test_what_an_equipped_creature_gives_up_is_paid_as_often_as_it_kills():
+def test_what_an_equipped_creature_gives_up_is_paid_as_often_as_it_is_taken():
     """Dire Blunderbuss: "you may sacrifice an artifact other than Dire Blunderbuss. When
-    you do": .097 kills, .097 artifacts."""
+    you do": its own count, .59 attacks a copy with .73 of the offers taken, .43
+    artifacts; damage of its creature's power, 3 and more, kills on about three in
+    four."""
     card = test_card("Dire Flail // Dire Blunderbuss")
     got = {(f.part, f.unit): f.value for f in fm.figures_of(LEAVE, card, LIMITED, None)}
     kills = got["turned over: theirs", fm.CREATURES_REMOVED]
     artifacts = got["turned over: yours: paid artifact", fm.NONCREATURE_REMOVED]
-    assert 0.07 < artifacts < 0.12
-    assert artifacts == pytest.approx(kills, rel=0.05)
+    assert artifacts == pytest.approx(0.587 * 0.733, abs=0.01)
+    assert 0.65 < kills / artifacts < 0.9
     assert _silent(card["name"]) == set()
 
 
@@ -430,10 +433,12 @@ def test_a_counter_placed_on_a_cast_from_elsewhere_is_the_second_casts():
 
 # invariant: the price stood so before the Army was counted; the count must not cut it
 def test_a_body_of_what_the_damage_has_over_is_no_use_of_its_own():
-    """Bolg of the North: the creature given up is paid as often as it kills, whatever
-    the spare damage makes."""
+    """Bolg of the North: a creature is given up on .80 of its .65 arrivals a copy, by
+    its own count, whatever the spare damage makes; damage equal to a small creature's
+    power kills on fewer of them."""
     got = _figures("Bolg of the North", "removal")
-    assert got["yours: paid"] == pytest.approx(got["theirs"], abs=0.001)
+    assert got["yours: paid"] == pytest.approx(0.65 * 0.80, abs=0.01)
+    assert 0.6 < got["theirs"] / got["yours: paid"] < 0.85
 
 
 # --- a tap the card hands on, its own tap, and an untap of yours ----------------------
@@ -577,10 +582,11 @@ def test_a_chapters_option_reads_the_chapters_own_count():
 
 
 def test_what_an_amassed_army_lets_the_card_take_is_as_small_as_that_army():
-    """Grishnákh, Brash Instigator: Act of Treason's .725 of a three-mana card, where
-    the opponent holds a creature of power 2 or less that is no legend (.60 of
-    creatures; about .84 of the boards that hold any): .61, and its one attack for a
-    third less."""
+    """Grishnákh, Brash Instigator: .83 arrivals a copy by its own count, at .915 as any
+    take, where the opponent holds a creature of power 2 or less that is no legend (.60
+    of creatures; .79 of the boards that hold any, for the count is of the arrival and
+    the target is chosen after it: CR 603.12): .60, and its one attack for a third
+    less."""
     card = test_card("Grishnákh, Brash Instigator")
     (link,) = takes.card_take_links(card)
     assert link.army == 2

@@ -56,8 +56,16 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.costs import X_COST_VALUE
+from mtg_utils._analysis.links import (
+    at_once,
+    fed,
+    gates,
+    having,
+    land_uses,
+    own_casts,
+    own_counts,
+)
 from mtg_utils._analysis.links import card_kinds as ck
-from mtg_utils._analysis.links import fed, gates, having, land_uses, own_casts
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.choices import own_choice
 from mtg_utils._analysis.links.deaths import EXERTED, ability_key
@@ -392,6 +400,8 @@ def uses(
     repeatable one does (CR 302.6)."""
     if link.back_face:
         return transformed_once(mana_value, board, link.loyalty_wait, link.loyalty)
+    if board.given_fires and link.given_event is not None:
+        return at_once.on_turns(link, board, board.given_fires)
     if on_its_leaving(link, stays):
         # a made token's own death waits on the token (a creature token: the
         # creature curve), counted from the turn the card is cast (stated);
@@ -1341,7 +1351,14 @@ def _held_by_cast(
     each cast turn of the card (``Board.arrival``, as :func:`uses` reads it) is
     one stock holding every use of that cast (:func:`_held_tokens` on the board
     of that cast, :func:`_cast_on`), weighted by the share of games that cast it
-    then; a card cast on one turn only (on curve) reads as before."""
+    then; a card cast on one turn only (on curve) reads as before. Uses at the line's
+    own count (``own_counts.level``) are the whole copy's, of all its casts together,
+    each cast's never: they are held once, on their own turns (the mean stock: HIGH by a
+    hundredth for a Treasure at each attack)."""
+    if own_counts.where_read(card, link, board).own_use is not None:
+        whole = uses(link, when, as_it_ends(card, link, board), stays)
+        made = tuple((turn, count) for turn, count in whole if count)
+        return _held_tokens(link, card, board, made, held, deck, chance)
     total = 0.0
     for cast, share in board.arrival.turns(when, board.reaches, arrival_class(stays)):
         at = _cast_on(board, cast, when)

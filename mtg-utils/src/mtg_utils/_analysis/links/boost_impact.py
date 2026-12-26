@@ -402,6 +402,8 @@ MOVE = "a move of counters: what it takes from unread"
 WHOM_UNREAD = "whom unread: the tree names no creature"
 BEARER = "on the creature an Aura or Equipment is attached to: the attached slice"
 GRANTED = "a granted ability's: its holder unread"
+#: The input of a trigger handed to the creature the card is on.
+BEARERS_EVENT = "how often its bearer's event comes while it is on one"
 ARRIVING = "each creature of yours entering with counters: your arrivals unread"
 NARROWED_PICK = "a narrowed pick: the mix has no board-weighted cell for it"
 #: What a boost asks that no file counts (G498, G502): energy paid for each use
@@ -4030,6 +4032,103 @@ def _bearer_share(
     return tuple((t, w, both[t] / w) for t, w in out.items() if w)
 
 
+def bearer_turns(
+    card: dict, board: Board
+) -> tuple[tuple[int, float, tuple[tuple[int, float], ...]], ...]:
+    """The turns the card is on a creature, those its boost is read over, by the own
+    turn it came on: the share of those copies on a creature that was there before them,
+    which may attack that turn (CR 302.6; :func:`_the_turn_it_comes`), and the share of
+    seen copies on a creature on that own turn and each later one. An Equipment stays
+    while it is out and needs one of your creatures (CR 301.5c), or has the one it
+    brings while that stays; an Aura goes with its creature (CR 704.5m). Empty for a
+    card that is a creature itself while it is on none."""
+    if stays_as(card) == "creature":
+        return ()
+
+    def there(turn: int) -> float:
+        return _count(board, turn)["p_at_least_1"] if turn else 0.0
+
+    out = []
+    held = None if _attached_kind(card) == AURA else _first_bearer(card)
+    brought = _bearer_chance(card) if held else 0.0
+    for came, share in arrival_rows(card, board):
+        if _attached_kind(card) == AURA:
+            stay = token_stay(came, board, one_turn=False)
+            alone = 0.0 if _first_bearer(card) else there(came - 1)
+            out.append((came, alone, tuple((t, share * w) for t, w in stay)))
+            continue
+        rows = tuple(
+            (turn, w * (brought * alive + (1 - brought * alive) * there(turn)))
+            for turn, w, alive in _bearer_share(
+                ((came, share),), board, printed_value(card), None
+            )
+        )
+        early = (1 - brought) * _on_at_once(card, board, came) * there(came - 1)
+        now = dict(rows).get(came, 0.0) / share if share else 0.0
+        out.append((came, min(1.0, early / now) if now else 0.0, rows))
+    return tuple(out)
+
+
+def bearer_fires(
+    card: dict, board: Board, event: how_often.Event
+) -> tuple[tuple[int, float], ...]:
+    """How often ``event``, what a trigger the card hands to the creature it is on waits
+    for, comes on each own turn while it is on one (:func:`bearer_turns`), at your
+    average creature's rate: LOW, since a player puts it on the creature that attacks,
+    and LOW for a hit where the card itself makes that creature hard to block."""
+    turns = bearer_turns(card, board)
+    early = {came: share for came, share, _rows in turns}
+    out = [(came, rows) for came, _early, rows in turns]
+    return how_often.over(event, board, out, early)
+
+
+def on_its_bearer(
+    link: BoostLink, card: dict, board: Board, when: When | None
+) -> Part | None:
+    """What a trigger the card hands to the creature it is on puts on that creature
+    ("Whenever you cast a noncreature spell, this creature gets +2/+0 until end of
+    turn"), each time it goes off (:func:`bearer_fires`, at its own count where the
+    board reads one), on your average creature: a counter from that turn on, a boost of
+    one turn for your own half of a round. A connive's or an explore's counter comes
+    where its card is no land. ``None`` for a size, or a length, it does not read."""
+    from mtg_utils._analysis.links.impact import given_fires
+
+    turn_only = link.held == TURN
+    if (
+        link.amount != "fixed"
+        or link.conditional
+        or link.keywords
+        or shrinks(link)
+        or not (turn_only or (link.held == COUNTER and link.counter == "P1P1"))
+    ):
+        return None
+    event = cast("how_often.Event", link.given_event)
+    fires = weighed(given_fires(card, cast("Any", link), board, event), when)
+    many = link.count if link.held == COUNTER and link.count else 1
+    share = nonland_share(link.verb, board) if link.verb in BY_A_CARD else 1.0
+    if turn_only:
+        share *= float(ability_boost_rates()["read"]["half_round"][TURN]["own"])
+    each = replace(
+        link, power=(link.power or 0) * many, toughness=(link.toughness or 0) * many
+    )
+    value = share * sum(
+        n * _average(each, turn, stocks=not turn_only) for turn, n in fires
+    )
+    if not value:
+        return None
+    kind = _attached_kind(card)
+    return Part(
+        kind,
+        link.unit,
+        link.ability,
+        value=value,
+        events=0.0 if turn_only else share * many * sum(n for _turn, n in fires),
+        status=STATED,
+        inputs=_inputs(board, kind, fires, [BEARERS_EVENT], link, once=False),
+        marks=(REACH_SHARE,),
+    )
+
+
 def _with_first(
     link: BoostLink,
     board: Board,
@@ -5433,6 +5532,12 @@ def link_boosted(
         )
         read = link_boosted(awake, card, board, when, many)
         return qp.quick(read, qp.row(ATTACKER_UNTAPPED_ROW)) if read.value else read
+    if link.given_event is not None and (
+        part := on_its_bearer(link, card, board, when)
+    ):
+        if link.held == TURN:  # the ability number's (``ability_boost_impact``)
+            return Part(ANOTHER, link.unit, link.ability, word=ONE_TURN_WORD)
+        return part
     if link.verb in BY_A_CARD and not link.granted:
         return _by_a_card(link, card, board, when)
     if link.on_made is not None and link.held == TURN:

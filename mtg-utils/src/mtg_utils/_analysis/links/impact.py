@@ -1405,9 +1405,11 @@ class Board:
     #: token's trigger on its own leaving (:func:`as_it_ends`); empty for every other
     #: reading.
     token_ends: tuple[tuple[int, float], ...] = field(default=(), kw_only=True)
-    #: How often what those tokens' own trigger waits for comes on each own turn, over
-    #: the turns they are out (:func:`token_fires`); empty for every other reading.
-    token_fires: tuple[tuple[int, float], ...] = field(default=(), kw_only=True)
+    #: How often what a trigger the card hands to another permanent waits for comes on
+    #: each own turn: a made token's over the turns those are out (:func:`token_fires`),
+    #: its bearer's over the turns the card is on one (``boost_impact.bearer_fires``);
+    #: empty for every other reading.
+    given_fires: tuple[tuple[int, float], ...] = field(default=(), kw_only=True)
     #: The counted sets the card this board is read for is played in, each with the
     #: share of its copies there (``card_kinds.at_home``): what a kind amounts to is
     #: read in them, where the file by set holds it. Empty: every count as joined.
@@ -5250,12 +5252,13 @@ def as_it_ends(
     sacrifices itself too (CR 700.4, 701.21a; ``Board.ends_itself``). For one on the
     leaving of a creature token the card makes, the board says how many of the tokens
     its maker makes leave on each turn (:func:`token_ends`,
-    ``Board.token_ends``). For any other trigger a token it makes has, how often its
-    event comes over the token's stay (:func:`token_fires`). A link of the line that
+    ``Board.token_ends``). For any other trigger a token it makes has, or the creature
+    it is on is given, how often its event comes over the token's stay, or while the
+    card is on one (:func:`given_fires`). A link of the line that
     turns the card over finds the front still up (:func:`as_it_turns`)."""
     board = as_it_turns(link, board)
-    if (event := getattr(link, "token_event", None)) is not None:
-        return replace(board, token_fires=token_fires(card, link, board, event))
+    if (event := getattr(link, "given_event", None)) is not None:
+        return replace(board, given_fires=given_fires(card, link, board, event))
     if not link.own_death:
         return board
     if isinstance(board.face, OneTurn) and not link.delivery.startswith("granted:"):
@@ -5382,6 +5385,25 @@ def _maker_of(
     mine = [m for m in card_token_body_links(card) if m.unit.partition("|")[0] == face]
     made = [m for m in mine if m.unit == ability] or mine
     return max(made, key=lambda one: body_worth(card, one, board), default=None)
+
+
+def given_fires(
+    card: dict,
+    link: DeathLink | DrawLink | LifeLink | ManaLink | BodyLink,
+    board: Board,
+    event: how_often.Event,
+) -> tuple[tuple[int, float], ...]:
+    """How often ``event`` comes on each own turn, what a trigger the card hands to
+    another permanent waits for: a token it makes (:func:`token_fires`), else the
+    creature it is on (``boost_impact.bearer_fires``), at its own count where ``board``
+    reads one."""
+    from mtg_utils._analysis.links import own_counts
+    from mtg_utils._analysis.links.boost_impact import bearer_fires
+
+    if link.delivery == "granted:token":
+        return token_fires(card, link, board, event)
+    counted = own_counts.on(card, link, board)
+    return own_counts.level(counted, bearer_fires(card, board, event))
 
 
 def token_fires(

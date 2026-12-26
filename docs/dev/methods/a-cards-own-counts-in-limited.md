@@ -3,9 +3,9 @@ title: A card's own counts in limited: its casts, the uses of its abilities, its
 files:
   - mtg-utils/src/mtg_utils/data/own_counts.json
 kind: measured
-script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/)
+script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py
 sha256:
-  - 06f50bae7ce1da3c19c9c5eb83477ff8f573995e33838332ff7e8c6fc6192016
+  - 1a59aca03e9af185d5d14b24586ba553482a40bea9580bde4f243778749f2b4c
 ---
 
 ## WHAT IT DOES
@@ -73,6 +73,19 @@ So of a kind the log lists more than a twentieth short:
 `at least`. Kinds nobody
 asked (a discard, a sacrifice, life gained, a second draw) stand as the log lists them.
 
+**What a card hands to its bearer** (`handed`, beside `lines`). "Equipped creature has 'Whenever this creature attacks, you gain
+1 life'": the log writes each use as the equipped creature's, under a number of its own that Arena keeps behind the card that
+hands it out. Counted for 22 Equipment and Auras (`mend-granted-lines/count.py`), in the games whose player's own deck holds
+the card or who held a copy, over the same copies and at the same reach as `lines`, raised by the share of such events the log lists. For a line that
+offers something (Sunfire Torch, Spare Dagger, Dire Blunderbuss), `accepted` is how often its "when you do" followed; the log lists an
+offer that was taken less often than the set's other attacks (.62 to .69 of them, for .85 to .87), so the offers are marked `at least`:
+that share's figure, or turn by turn the more of the offers listed and of the "when you do"s, whichever is more. `accepted` is then the most
+it can be, and the uses times `accepted`, the offers taken, hold. Of the 21 with an earlier
+count of the same number, every one is that count to the last use. Two triggers handed out by one paragraph are not told apart and not in it, nor is a number whose words no source gives
+(Combat Research). The opponent's list is read for a creature of theirs (Morgul-Knife Wound). Someone else counted
+17 of the 22 blind (impact/recount-granted-lines/): as listed each is the same within .1%, and the offers above are its find. The five
+left (Sage's Nouliths, Trickster's Talisman, Dire Blunderbuss, Summoner's Grimoire, Cement Shoes) no number reads.
+
 **The casts** are a copy's first cast from the hand, but for the cards with `cast_from`: a plotted or suspended card, or one
 its own ability exiles to be cast later, counts that cast from exile too (CR 702.170d, 702.62a); a Siege, whose cast the log
 hardly lists, its copies that left the hand and were not discarded. A curve that scaling carried past 1 is cut there.
@@ -111,7 +124,7 @@ The review of 2026-12-25 found the attack triggers short, by the attackers and b
 the question whose use it is was settled as above, and someone else counted 24 cards (48 abilities) blind by that rule: on the file's own
 scale every figure is within 1.2%.
 
-The programs that wrote the file as it stands, by sha256 (first 16): listed.py 86fb9e7e0f29c83a, events.py 57f775ced457c4c5, count.py cfdb1e49b91d1515, put_together.py 15dd1807b137e5b6, attach.py 823f3fb141bd52b0.
+The programs that wrote the file as it stands, by sha256 (first 16): listed.py 86fb9e7e0f29c83a, events.py 57f775ced457c4c5, count.py cfdb1e49b91d1515, put_together.py 15dd1807b137e5b6, attach.py 823f3fb141bd52b0; for `handed`, mend-granted-lines/count.py 83f1bfadbc448483 and mend-granted-lines/attach.py b5f3a66c6e01841d, run after attach.py each time.
 
 ## HOW IT ENDS
 

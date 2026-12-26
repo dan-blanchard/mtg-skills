@@ -1601,8 +1601,8 @@ def uses(
     if link.back_face:
         once = transformed_once(mana_value, board, link.loyalty_wait, link.loyalty)
         return at_once.on_turns(link, board, once)
-    if board.token_fires and link.token_event is not None:
-        return at_once.on_turns(link, board, board.token_fires)
+    if board.given_fires and link.given_event is not None:
+        return at_once.on_turns(link, board, board.given_fires)
     if on_its_leaving(link, stays):
         # on the card's own leaving; an ability of a permanent that works
         # only from the graveyard, once, when it is there

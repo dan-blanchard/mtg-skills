@@ -458,6 +458,9 @@ class BoostLink:
     #: An ability the card hands out does it (Sunbond's "Enchanted creature has
     #: 'Whenever you gain life, put that many +1/+1 counters on this creature'").
     granted: bool = False
+    #: What the trigger its line hands to the creature the card is on waits for
+    #: (``life.LifeLink.given_event``), where the boost is that trigger's.
+    given_event: Event | None = None
     #: For an ``Attach``: ``itself`` (the card attaches itself: equip, or its own
     #: trigger's "attach it to" — Embercleave, :func:`_attaches_itself`; its bearer
     #: boosts are copied onto this link from the card's own statics) or
@@ -1602,10 +1605,16 @@ def _static_links(
             for mod in mods:
                 if tag_of(mod) not in ABILITY_GRANT_MOD_TAGS:
                     continue
+                event = how_often.of_another(
+                    tree,
+                    None,
+                    getattr(mod, "trigger", None),
+                    borne=whom["who"] == "bearer",
+                    theirs=whom["side"] == "theirs",
+                )
                 for n in _granted_growth(mod):
-                    out.append(
-                        _granted_link(base, mod, n, whom, conditional=conditional)
-                    )
+                    given = _granted_link(base, mod, n, whom, conditional=conditional)
+                    out.append(replace(given, given_event=event))
 
 
 def _line_kind(tree: ConceptTree, affected: object) -> str:

@@ -102,8 +102,23 @@ def test_who_takes_the_counter(name, who, side) -> None:
     assert (link.who, link.side, link.counter) == (who, side, "P1P1")
 
 
-def test_a_granted_explore_has_its_word() -> None:
-    assert _part("Glowcap Lantern", LIMITED).word == bi.GRANTED
+# invariant: read since "a trigger handed to the creature it is on"; this test was not
+def test_a_granted_explore_places_its_counter_at_each_attack() -> None:
+    """Glowcap Lantern is on a creature for 2.06 own turns after the one it comes on, and
+    on that one for .50 of the copies, beside a creature that may attack at once: .42
+    attacks a turn, 1.07 explores, .575 of them no land: .62 counters."""
+    part = _part("Glowcap Lantern", LIMITED)
+    assert 0.59 < part.events < 0.65
+    assert part.word == ""
+
+
+# invariant: the word that test held, for a holder nobody reads yet
+def test_a_counter_every_creature_of_yours_is_given_has_its_word() -> None:
+    """Mephidross Vampire: each creature you control has "Whenever this creature deals
+    damage to a creature, put a +1/+1 counter on this creature"."""
+    name = "Mephidross Vampire"
+    (link,) = boosts.card_boost_links(test_card(name))
+    assert bi.link_boosted(link, test_card(name), LIMITED).word == bi.GRANTED
 
 
 # invariant: no link on either tree; a Map's row must not take the opponents' Maps

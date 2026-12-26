@@ -98,6 +98,8 @@ def test_a_completed_dungeon_is_counted_by_turn():
     assert 0.60 < sum(part.value for part in parts) < 0.72
 
 
-def test_an_auras_gift_is_its_creatures_and_an_equipments_trigger_is_unread():
+def test_an_auras_gift_and_an_equipments_trigger_are_its_creatures():
+    """ "Whenever you cast a noncreature spell, this creature gets +2/+0 until end of
+    turn", handed to the equipped creature: read while the Rapier is on one."""
     assert ability_boosts(test_card("Dragon Mantle"), LIMITED).yours > 0
-    assert ability_boosts(test_card("Red Mage's Rapier"), LIMITED).yours == 0
+    assert 0.35 < ability_boosts(test_card("Red Mage's Rapier"), LIMITED).yours < 0.75
