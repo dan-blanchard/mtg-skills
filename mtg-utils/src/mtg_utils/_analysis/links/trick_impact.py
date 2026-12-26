@@ -1064,8 +1064,10 @@ def _drained(link: BoostLink, got: Trick, card: dict, board: Board) -> float:
         * trick_inputs()["rows"][got.row]["cast_share"]
         * got.times
     )
-    if link.who == _GROUP and (ATTACKERS, STATED) not in got.inputs:
-        casts *= _they_attack(card, board)
+    if link.who == _GROUP:
+        # each attacker's life, in place of the mean count a pump-all's fight reads
+        counted = _attackers(board) if (ATTACKERS, STATED) in got.inputs else 1.0
+        casts *= _they_attack(card, board) / counted
     power = board.mean_power() + _power_given(link, card, board)
     return casts * qp.factor(qp.row(LIFE_ROW)) * power
 
@@ -1877,6 +1879,11 @@ def _each_creatures(link: BoostLink, card: dict) -> tuple[tuple[BoostLink, ...],
     return tuple(map(tuple, sorted(by.values(), key=lambda of: of[0].others)))
 
 
+def _attackers(board: Board) -> float:
+    """The creatures of a pump-all that attack, at least one (:data:`ATTACKERS`)."""
+    return max(1.0, board.your_creatures * board.attack_rate)
+
+
 def _pumped(
     pump: tuple[BoostLink, ...],
     targets: int,
@@ -1900,7 +1907,7 @@ def _pumped(
     given = _with_laid(_given_by(pump), pump, card)
     if trick_inputs()["population"]["instant"] not in face_types(card, link.card):
         rows.append(SORCERY_ROW)
-    attackers = max(1.0, board.your_creatures * board.attack_rate)
+    attackers = _attackers(board)
     if pump[0].who == _GROUP:
         factor *= attackers
         inputs.append((ATTACKERS, STATED))

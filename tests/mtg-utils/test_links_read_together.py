@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import pytest
 
+from mtg_utils._analysis.links import how_often
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.value_readout import card_readout
+from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
 LIMITED = im.LIMITED
@@ -155,3 +157,68 @@ def test_double_strike_in_place_of_first_strike_takes_its_share_out() -> None:
     """Violent Urge: .133 life of +1/+0 and first strike on the .71 of its casts without
     delirium, 1.49 of double strike on the .29 with it: .095 + .436."""
     assert 0.51 <= _figure("Violent Urge", FIGHT[2]) <= 0.55
+
+
+# ── from the check of "a group is all of it" ───────────────────────────────────────
+def _part(name: str, family: str, part: str, board: im.Board = LIMITED) -> float:
+    return sum(
+        figure.value
+        for one in card_readout(test_card(name), board).families
+        for figure in one.figures
+        if one.family == family and figure.part == part
+    )
+
+
+def test_every_arm_of_an_or_of_casts_brings_its_event() -> None:
+    """Danitha, Sword of Hope, "an Equipment spell or a spell that targets a creature you
+    control": the aimed ones come .073 a round on own turn 5, an Equipment the ladder's
+    tenth, .167 of the rounds bring one or both: .120 cards x .167 / .073 = .27, less on
+    the early turns."""
+    (tree,) = trees_for(test_card("Danitha, Sword of Hope"))
+    (event,) = [e for u in tree.units if (e := how_often.event_of(tree, u))]
+    assert event.row == "aimed:yours+enters, one kind"
+    assert 0.23 <= _part("Danitha, Sword of Hope", "card draw", "yours") <= 0.28
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "low", "high"),
+    [
+        # as it enters, two face-down creatures and a card for each: .67 casts x .95
+        # delivered x 2 = 1.27, and .11 for the deck's other face-down ones
+        ("They Came from the Pipes", LIMITED, 1.30, 1.46),
+        ("They Came from the Pipes", im.COMMANDER, 1.20, 1.38),
+        # "you may pay {3}. If you do, proliferate twice": .40 proliferates of its own, a
+        # card each, and .1 of the deck's others
+        ("Ezuri, Stalker of Spheres", LIMITED, 0.44, 0.54),
+    ],
+)
+def test_what_one_use_does_twice_sets_a_trigger_off_twice(
+    name: str, board: im.Board, low: float, high: float
+) -> None:
+    assert low <= _part(name, "card draw", "yours", board) <= high
+
+
+def test_an_exerted_creature_untaps_the_others_alone() -> None:
+    """Combat Celebrant, "untap all other creatures you control ... an additional combat
+    phase": 1.4 to 1.95 creatures attack together, the Celebrant among them, so .4 to .95
+    others for each extra combat; with itself 1.4 at least."""
+    name = "Combat Celebrant"
+    untapped = _part(name, "effect events", "Untap: yours")
+    extra = _part(name, "effect events", "AdditionalPhase: yours")
+    assert 0.6 <= untapped / extra <= 0.95
+
+
+@pytest.mark.parametrize(
+    ("board", "low", "high"),
+    [
+        # Willing, deathtouch and lifelink for all: .718 cast x .7 x 2.22 power x the 1.68
+        # that attack together (never the mean count of the kills besides: 1 here)
+        (LIMITED, 1.81, 1.93),
+        # .894 of limited's casts, 2.20 attackers (1.15 in the mean count)
+        (im.COMMANDER, 2.12, 2.26),
+    ],
+)
+def test_a_lifelink_for_all_counts_its_attackers_once(
+    board: im.Board, low: float, high: float
+) -> None:
+    assert low <= _figure("Ready // Willing", LIFE, board) <= high

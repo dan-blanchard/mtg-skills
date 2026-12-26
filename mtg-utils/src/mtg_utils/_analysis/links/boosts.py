@@ -3304,7 +3304,7 @@ def event_read(tree: ConceptTree, unit: AbilityUnit) -> tuple[dict[str, Any], bo
         kind = having.ENTERS + " & ".join(nontoken)
     if at := aimed.event_of(unit):
         # a spell of yours aimed at a creature: its own count, never a share of .7
-        row, narrowed = at, False
+        row, narrowed = how_often.beside_the_aimed(watched, at), False
     if event == _FULLY_UNLOCK:
         row, narrowed = UNLOCKS, False  # the event names its one kind, a Room
     if attacks_you(trig) or _attacked_later(trig):

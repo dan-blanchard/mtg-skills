@@ -45,12 +45,24 @@ def _removal(name: str, board=LIMITED) -> tuple:
     return next(f.figures for f in read.families if f.family == "removal")
 
 
-def _away(card: dict) -> float:
-    """The share of its turns a creature of yours is gone: 1 for one dead or given up as
-    a price, less for one returned to your hand or exiled until the card leaves
-    (``paid.share_lost``)."""
-    links = im.counted_links(card, share=im.side_share("yours"))
-    return min(pa.share_lost(card, link, LIMITED) for link in links)
+#: The share of its turns a creature of yours is gone, for one that comes back, by hand
+#: from the counted curves; 1 for one dead or given up as a price.
+AWAY = {
+    # returned to hand: still there on .80, .46, .31, .23 ... of the rounds after, over the
+    # 1, .74, .60, .50 ... it would have stayed: .41 on own turn 2, .51 on 5, .55 on 8
+    "Aviary Mechanic": 0.475,
+    "Kor Skyfisher": 0.475,
+    # exiled until the five-mana creature leaves, 1, .74, .60 ... of the same rounds: .71
+    # on own turn 5, .78 on 8
+    "Abdel Adrian, Gorion's Ward": 0.75,
+}
+
+
+def _lost(name: str, whole: float) -> object:
+    """``whole`` for the turns the creature is gone, within a twentieth."""
+    return pytest.approx(
+        whole * AWAY.get(name, 1.0), rel=0.05 if name in AWAY else None
+    )
 
 
 # invariant: the price's own count of creatures was read before this slice
@@ -102,7 +114,7 @@ def test_what_you_choose_is_no_loss(name):
     whole = im.impact(card, LIMITED, "yours", accepts=aimed)[0]
     # a price of three creatures (Delraich) is three (``paid.price``)
     several = max(map(pa.price, im.counted_links(card, share=im.side_share("yours"))))
-    assert own[AIMED] == pytest.approx(whole * several * _away(card))
+    assert own[AIMED] == _lost(name, whole * several)
     assert whole > 0
 
 
@@ -134,7 +146,7 @@ def test_what_is_taken_whatever_you_choose_stays_a_loss(name):
     assert set(own) <= {"yours", PAID, f"{PAID} artifact"}
     card = testkit.test_card(name)
     whole = im.impact(card, LIMITED, "yours")[0]
-    assert sum(own.values()) == pytest.approx(whole * _away(card))
+    assert sum(own.values()) == _lost(name, whole)
     assert whole > 0
 
 

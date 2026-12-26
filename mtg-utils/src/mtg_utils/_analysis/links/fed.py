@@ -938,6 +938,16 @@ def _each_time(unit: AbilityUnit, said: object, board: Board) -> float:
     return many * (1 if named else board.conditional)
 
 
+def _over(unit: AbilityUnit, line: AbilityUnit, said: object) -> int:
+    """How many times over one use of ``line`` does ``said`` ("manifest dread twice"):
+    each sets the trigger ``unit`` off, but one that goes off once for them all; an X or
+    a count of times reads as one (LOW)."""
+    from mtg_utils._analysis.links.draws import repeated_amount
+
+    amount, kind, _counts = repeated_amount(line.node, said, 1, "fixed", "")
+    return amount if amount and kind == "fixed" and not _comes_once(unit) else 1
+
+
 def _card_kinds(watched: object) -> set[str]:
     """What a filter asks of a card beside being one: its types, its narrowings."""
     if tag_of(watched) == "Or":
@@ -1489,7 +1499,8 @@ def beside(card: dict, tree: ConceptTree, unit: AbilityUnit, board: Board) -> fl
     puts: list[tuple[int, float, object]]
     puts = [(index, 1.0, None) for index in puts_on_it(tree, unit)]
     puts += [
-        (i, _each_time(unit, said, board), said) for i, said in does_it(tree, unit)
+        (i, _each_time(unit, said, board) * _over(unit, tree.units[i], said), said)
+        for i, said in does_it(tree, unit)
     ]
     own = activates_it(tree, unit)
     puts += [(index, 1.0, None) for index in own if not _is_loyalty(tree.units[index])]

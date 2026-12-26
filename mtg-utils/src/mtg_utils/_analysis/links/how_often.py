@@ -798,6 +798,17 @@ def row_of_a_cast(token: str) -> str:
     }.get(token, "")
 
 
+def beside_the_aimed(watched: object, at: str) -> str:
+    """The row of a cast trigger that waits for a spell aimed at a creature (``at``, one
+    of :mod:`aimed`'s), with the casts every other arm of its "or" names beside it ("an
+    Equipment spell or a spell that targets a creature you control")."""
+    from mtg_utils._analysis.links.deaths import _narrowing
+
+    others = (arm for arm in arms_of(watched) if not aimed.aimed_at(arm))
+    rows = (casts_of(filter_core_types(one), _narrowing(one)).row for one in others)
+    return _JOINED.join((at, *rows))
+
+
 def casts_of(types: Iterable[str], narrowed: Iterable[str], nth: int = 0) -> Event:
     """Your casts of the spells a line names by their card ``types`` and what it
     ``narrowed`` them by, the ``nth`` of a turn alone (1: the first): the event a

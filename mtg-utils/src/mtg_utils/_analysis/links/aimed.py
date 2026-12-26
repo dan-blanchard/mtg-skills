@@ -57,7 +57,7 @@ def aimed_casts() -> Mapping[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _aimed_at(watched: object) -> tuple[object, ...]:
+def aimed_at(watched: object) -> tuple[object, ...]:
     """What the spell a cast trigger watches has to target (phase's ``Targets``), or to
     target alone (``TargetsOnly``: HIGH by the spells of two targets)."""
     arms = list_field(watched, "filters") if tag_of(watched) == "Or" else (watched,)
@@ -96,7 +96,7 @@ def event_of(unit: AbilityUnit) -> str:
     by = tag_of(getattr(node, "valid_target", None))
     if by not in ("Controller", None):
         return ""
-    row = _cast_at(_aimed_at(watched))
+    row = _cast_at(aimed_at(watched))
     if by == "Controller" or not row:
         return row
     # their own aimed at the asking creature are a step of the ladder, those aimed at
