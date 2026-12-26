@@ -134,7 +134,11 @@ from mtg_utils._analysis.links.life_impact import (
 )
 from mtg_utils._analysis.links.protection_impact import kept_worth
 from mtg_utils._analysis.links.token_counts import makes_token
-from mtg_utils._card_ir.crosswalk.reads import PROTECTIVE_KEYWORDS, tag_of
+from mtg_utils._card_ir.crosswalk.reads import (
+    INSTEAD_CONDITIONS,
+    PROTECTIVE_KEYWORDS,
+    tag_of,
+)
 from mtg_utils._card_ir.paid_costs import MODES, picks_of, split_id
 from mtg_utils._card_ir.trees import trees_for
 
@@ -663,9 +667,28 @@ def _pump(
     link: BoostLink, card: dict, *, alone: bool = False, met: bool = False
 ) -> list[BoostLink]:
     """The links that make up the pump :func:`trick_row` reads ``link`` in: a second
-    effect under a condition only with ``met``."""
-    held = (lk for lk in _in_reach(link, card, alone=alone) if one_turn(lk))
-    return [lk for lk in held if met or not lk.conditional]
+    effect under a condition only with ``met``, and one that takes the first one's place
+    ("+4/+0 instead") with the first one's power and toughness left out."""
+    held = [lk for lk in _in_reach(link, card, alone=alone) if one_turn(lk)]
+    plain = [lk for lk in held if not lk.conditional]
+    if not met:
+        return plain
+    second = [lk for lk in held if lk.conditional]
+    placed = {lk.unit for lk in second if _takes_its_place(lk)}
+    return [
+        *(
+            replace(lk, power=0, toughness=0) if lk.unit in placed else lk
+            for lk in plain
+        ),
+        *second,
+    ]
+
+
+def _takes_its_place(link: BoostLink) -> bool:
+    """Whether a second effect is given instead of the first, in each of phase's forms
+    (``reads.INSTEAD_CONDITIONS``: an "instead" on a cost paid has its own)."""
+    asked = link.condition
+    return asked.startswith(_INSTEAD) or asked in INSTEAD_CONDITIONS
 
 
 def trick_row(

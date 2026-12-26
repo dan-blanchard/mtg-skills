@@ -105,9 +105,11 @@ from mtg_utils._card_ir.crosswalk.boosts import (
     generic_effect_boosts,
     in_delayed_trigger,
     named_object,
+    object_recipient,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
     ABILITY_GRANT_MOD_TAGS,
+    ANAPHORIC,
     OBJECT_FILTER_TAGS,
     PROTECTIVE_KEYWORDS,
     ability_cost,
@@ -124,6 +126,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     damage_from_toughness,
     delayed_trigger_conditions,
     earthbend_effects,
+    effect_arms,
     effect_owner_duration,
     effect_owner_rebinds_kind,
     effect_reflexive_condition,
@@ -2101,14 +2104,23 @@ def _conditions(
     double strike": phase writes it on the static), its owning wrapper's, the
     trigger's, the reflexive clause it sits inside (``reads.
     effect_reflexive_condition``: a later sentence of "When you do, if ...");
-    ``None`` for each that is unset."""
+    ``None`` for each that is unset. An instruction further down an "instead"
+    ("instead put a +1/+1 counter on it and it gets +1/+1") has the "instead"'s."""
     return (
         getattr(static, "condition", None),
         effect_wrapper_field(unit.node, node, "condition"),
+        _of_its_instead(unit, node),
         getattr(unit.node, "condition", None),
         effect_reflexive_condition(unit.node, node),
         _restriction(unit),
     )
+
+
+def _of_its_instead(unit: AbilityUnit, node: object) -> object | None:
+    """The condition of the "instead" ``node`` is a part of (``reads.effect_arms``)."""
+    arms = effect_arms(unit.node).get(id(node), ())
+    taken = [a.group for a in arms if (a.kind, a.arm) == ("instead", "taken")]
+    return getattr(taken[-1], "condition", None) if taken else None
 
 
 def _restriction(unit: AbilityUnit) -> object | None:
@@ -2161,6 +2173,33 @@ def _pump_held(unit: AbilityUnit, c: ConceptNode, duration: str, delivery: str) 
     return TURN if dropped and delivery in (ENLISTED, "spell") else held
 
 
+def _named_before(unit: AbilityUnit, c: ConceptNode) -> object | None:
+    """The instruction before ``c`` in its ability that names the object ``c``'s "it" is
+    ("Target creature gets +2/+2 ... instead put a +1/+1 counter on it and it gets
+    +1/+1"); ``None`` where the tree names none ("If target creature has toughness 5 or
+    greater, it gets +4/-4": the target is in the condition's words alone)."""
+    named = None
+    for one in unit.effects:
+        if one.node is c.node:
+            break
+        if tag_of(getattr(one.node, "target", None)) in OBJECT_FILTER_TAGS:
+            named = one.node
+    return named
+
+
+def _whom_it_names(
+    tree: ConceptTree, unit: AbilityUnit, first: object | None
+) -> dict | None:
+    """:func:`_whom` of an "it" phase writes on the card itself and our overlay marks
+    (``reads.ANAPHORIC``): the object of ``first`` (:func:`_named_before`), and unknown
+    where none is named, never the spell, which is no creature on the battlefield."""
+    if first is None:
+        return {"who": "unknown", "side": ""}
+    target = getattr(first, "target", None)
+    side = object_recipient(unit, target, first)
+    return _whom(tree, unit, first, target, side, group=acts_on_a_group(first, unit))
+
+
 def _pump_link(
     tree: ConceptTree,
     unit: AbilityUnit,
@@ -2175,15 +2214,20 @@ def _pump_link(
         [(f, getattr(node, f, MISSING)) for f in ("power", "toughness")]
     )
     duration = effect_owner_duration(unit.node, node) or node_duration(node) or ""
-    recipient = _recipient(unit, c)
-    whom = _whom(
-        tree,
-        unit,
-        node,
-        _object(unit, node),
-        recipient,
-        group=acts_on_a_group(node, unit),
-    )
+    if ANAPHORIC in c.subject:
+        first = _named_before(unit, c)
+        whom = _whom_it_names(tree, unit, first)
+        if first is not None:
+            base = replace(base, acts_on=terms.acts_on(tree, first))
+    else:
+        whom = _whom(
+            tree,
+            unit,
+            node,
+            _object(unit, node),
+            _recipient(unit, c),
+            group=acts_on_a_group(node, unit),
+        )
     if whom is None:
         gone.append(LeftOut(base.card, base.unit, tag_of(node) or "", NO_CREATURE))
         return

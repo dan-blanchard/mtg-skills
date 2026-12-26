@@ -9188,7 +9188,4 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   deck, which is what own value means, and LOW for the player who aims at him on purpose (fit's part). The figure does not say so.
 - **Several raises of one spell on fewer creatures than raises** (Seeds of Strength: two on one, the third on another): only the two
   whole ways are compared, all on one or each on its own (`trick_impact._wide`). LOW.
-- **Regent's Authority** (+2/+2; for an enchantment or legendary creature a +1/+1 counter and +1/+1 instead) reads as +3/+3, and is
-  +2/+2 for the turn either way: phase types "it gets +1/+1" on the spell itself (`SelfRef`) below the "instead" it does mark, and
-  `trick_impact._pump` adds every raise of the unit. For our parser: that "it" is the target. No card of limited's pool.
 - **The better mode of a pump is chosen by the life point of own turn 5** (row B6.13), whatever turn it is cast on.

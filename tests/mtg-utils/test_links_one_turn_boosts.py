@@ -43,7 +43,8 @@ def _ability(name: str) -> list:
     [
         # Rush of Battle and Overrun left this list: a sorcery that pumps ALL your
         # creatures reads the rows counted on such spells (test_links_pump_of_all.py)
-        ("Compelled Duel", "B6.1", (0.093017, 0.223461, 0.662425)),
+        # a sorcery's +3/+3 answers no spell: it keeps what the counted sorcery did
+        ("Compelled Duel", "B6.1", (0.093017, 0.0546, 0.662425)),
         # +2/+2 whole (.087841, .214040, .352259), and +1/+1 (.043921, .125920, .176129:
         # half the counted two, kept by one toughness) on the other where a second
         # creature attacks: .404322 of the time

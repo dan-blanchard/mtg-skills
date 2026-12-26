@@ -8,6 +8,7 @@ from mtg_utils import testkit
 from mtg_utils._analysis import value_readout as vr
 from mtg_utils._analysis.links import arriving_bodies, how_many, ways
 from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.learned import learned_lines
 
@@ -230,3 +231,33 @@ def test_an_options_lifelink_has_the_raise_that_comes_with_every_option(name):
             "second cast: second cast (flashback): boosts: yours, a trick's lifelink"
         )
         assert near(lifelink[again], 1.427)
+
+
+@pytest.mark.parametrize(
+    ("part", "by_hand"),
+    [
+        # the counted row of 3 or 4 points in all: .0878 creatures, .214 of yours, .352 life
+        ("theirs, killed by a trick", 0.0878),
+        ("yours, kept by a trick", 0.214),
+        ("theirs, a trick's damage", 0.352),
+    ],
+)
+def test_what_is_given_instead_does_not_come_on_top(part, by_hand):
+    """Regent's Authority: +2/+2, or for some creatures a +1/+1 counter and +1/+1 INSTEAD:
+    +2/+2 for the turn either way (it read +3/+3: .093, .224, .662)."""
+    assert near(value("Regent's Authority", "boosts", part), by_hand, by=0.01)
+    assert near(value("Will of the All-Hunter", "boosts", part), by_hand, by=0.01)
+
+
+def test_an_it_of_a_spell_is_the_creature_it_named_before():
+    """Regent's Authority's last "it" is phase's own spell in the tree, which is never on
+    the battlefield to get +1/+1."""
+    links = card_boost_links(testkit.test_card("Regent's Authority"))
+    first, _counter, last = links
+    assert (last.power, last.toughness, last.who, last.side) == (1, 1, "one", "either")
+    assert last.targeted
+    assert last.conditional
+    assert last.acts_on == first.acts_on
+    # "If target creature has toughness 5 or greater, it gets +4/-4": no target is typed
+    lust = card_boost_links(testkit.test_card("Blood Lust"))
+    assert {lk.who for lk in lust} == {"unknown"}

@@ -200,6 +200,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     tag_of,
     target_check,
     targets_a_player,
+    targets_the_card,
     total_power_kept,
     trigger_def_event,
     trigger_watched,
@@ -6613,7 +6614,7 @@ def _harms_its_card(unit: AbilityUnit) -> bool:
     return any(
         (
             tag_of(c.node) in ("DealDamage", "Pump", "PutCounter")
-            and tag_of(getattr(c.node, "target", None)) == "SelfRef"
+            and targets_the_card(c)
             and (
                 tag_of(c.node) == "DealDamage"
                 or (tag_of(c.node) == "Pump" and negative_pt_field(c.node, "toughness"))
