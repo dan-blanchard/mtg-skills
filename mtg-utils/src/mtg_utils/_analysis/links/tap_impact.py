@@ -49,9 +49,13 @@ A mixed filter (an artifact, creature or land; a nonland permanent) is read on i
 creatures alone (:data:`CREATURES_ALONE`, a floor). An either side's tap is counted
 on the opponents' side; yours reads 0 with :data:`OWN_TAP` (offer 3 (a)), but for an
 untapped creature of yours tapped for what follows ("Tap one or two target untapped
-creatures you control. They each deal damage ..."), an event of its own
-(:func:`_own_price`, never added to the others); a target
-player's is read as an opponent's, one board (offer 1 (a), :data:`TARGET_PLAYER`).
+creatures you control. They each deal damage ...", "you may tap him. When you do"), an
+event of its own (:func:`_own_price`, never added to the others). A tap the card HANDS
+to a creature of yours (:data:`HANDED_ROW`) is an Equipment's activated ability counted
+ONCE, as the Equipment comes, at any cost (an ability on another permanent), or one
+attack of the creature handed it for a turn, on the counted share of your turns with an
+attack. A target player's is read as an opponent's, one board (offer 1 (a),
+:data:`TARGET_PLAYER`).
 A card's links are summed as the other numbers sum them (``impact.sum_by_ability``:
 separate abilities added, the best within one, an ability's exclusive modes each read
 as if always chosen). Each part's status is the worst of its sized links': MEASURED on
@@ -98,6 +102,7 @@ from mtg_utils._analysis.links.taps import (
     ATTACHED,
     ENTERS_TAPPED,
     EVENTS_OWN,
+    ITS_ATTACK,
     KEEPS_DOWN,
     STUN,
     TAP,
@@ -138,6 +143,8 @@ NARROWING_UNREAD = "unsized: a narrowing the board does not read"
 NO_ARRIVAL_INPUT = "unsized: opposing noncreature arrivals (no input)"
 #: The row an untapped creature of yours tapped for what follows is read by.
 OWN_PRICE_ROW = "W3.own_tap"
+#: The row a tap handed to a creature of yours is read by (``TapLink.handed``).
+HANDED_ROW = "W5.handed_tap"
 #: A symmetric "permanents enter tapped": your own part, apart.
 OWN_ENTRY_TAPPED = "unsized: permanents of yours made to enter tapped"
 #: A stun counter or lock with no tap, a skipped step, a group's static.
@@ -280,7 +287,7 @@ def zero_word(card: dict, link: TapLink, board: Board) -> str:
         if link.side == "yours":
             return OWN_TAP
         return "" if not_removed(card, board) else ALREADY_REMOVED
-    if link.granted:
+    if link.granted and not link.handed:
         return GRANTED
     if link.who == "unknown":
         return UNREAD_OBJECT
@@ -481,9 +488,12 @@ def _tapped(
 
 
 def is_own_price(link: TapLink) -> bool:
-    """Whether ``link`` taps UNTAPPED creatures you choose of any kind: what asks for an
-    untapped one of yours is paid with it (CR 118.12's "if you do", or the instruction
-    that follows)."""
+    """Whether ``link`` taps UNTAPPED creatures you choose of any kind, or the card
+    itself: what asks for an untapped one of yours is paid with it (CR 118.12's "if you
+    do", or the instruction that follows)."""
+    if link.who == "self":
+        # the card itself, tapped for what follows ("you may tap him. When you do")
+        return link.verb == TAP and link.side == "yours"
     return (
         link.verb == TAP
         and link.side == "yours"
@@ -510,7 +520,7 @@ def _own_price(
     own = card_body(card) is not None
 
     def there(turn: int) -> float:
-        if once:
+        if once or link.who == "self":
             return 1.0
         found = having.chance("Creature", 1, board, turn, out=own, itself=False)
         return found or 0.0
@@ -518,6 +528,12 @@ def _own_price(
     gone = as_it_ends(card, cast("LifeLink", link), board)
     turns = _profile(link, card, gone, holds_on)
     return sum(q * holds_on(turn) * there(turn) for turn, q in turns)
+
+
+def _in_its_attack(holds_on: Callable[[int], float]) -> Callable[[int], float]:
+    """The chance ``holds_on`` of a turn with an attack of yours in it: the creature
+    handed the tap for a turn is one that attacks where any does."""
+    return lambda turn: holds_on(turn) * having.any_attacks(turn)
 
 
 def link_tapped(card: dict, link: TapLink, board: Board) -> LinkTapped:
@@ -533,6 +549,10 @@ def link_tapped(card: dict, link: TapLink, board: Board) -> LinkTapped:
         mark = str(qp.row(OWN_PRICE_ROW)["mark"])
         return LinkTapped(own=paid, words=frozenset({mark}))
     words = link_words(link)
+    if link.handed:
+        words |= {str(qp.row(HANDED_ROW)["mark"])}
+    if link.handed == ITS_ATTACK:
+        holds_on = _in_its_attack(holds_on)
     mana_value, stays = printed_value(card), stays_as(card)
     if link.verb == KEEPS_DOWN and link.kept_by == STUN:
         # a stun counter on a target that is tapped already: no tap of its own
@@ -577,7 +597,7 @@ def link_status(link: TapLink, board: Board, part: str) -> str:
     """MEASURED on the limited board for a repeating, unconditional, unnarrowed,
     priced tap of creatures alone (``part`` ``tapped``) and an unconditional "enter
     tapped" of creatures alone (``entered``); else STATED (KEPT DOWN always)."""
-    if part == "own":
+    if part == "own" or link.handed:
         return QUICK
     if board.name != LIMITED.name or part == "kept" or link.conditional:
         return STATED

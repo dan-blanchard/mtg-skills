@@ -29,8 +29,6 @@ def _silent(card: dict) -> set[str]:
     [
         # a player the parse names with no side: the one a Curse is on
         (test_card("Curse of Fool's Wisdom"), {"LoseLife"}),
-        # what it gives up, and no figure of a price
-        (test_card("Nobody"), {"Bounce"}),
         # the boost of the Role its bearer makes as it attacks
         (test_card("Giant Inheritance"), {"Token"}),
         # a word that is no more than a nought ("that much" life; Nocturnal Hunger's
@@ -213,7 +211,7 @@ def test_a_figure_and_a_zero_answer_answer():
 
 # invariant: another card for the one whose Role has a figure now
 def test_the_meter_names_what_is_silent_by_its_word():
-    cards = [test_card("Nobody"), test_card("Asmodeus the Archfiend")]
+    cards = [test_card("Essence Reliquary"), test_card("Asmodeus the Archfiend")]
     rows = {c["name"]: card_row(c, BOARDS["limited"]) for c in cards}
     pool = {name: coverage.PoolCard(weight=1.0, land=False) for name in rows}
     lines = coverage.headline(coverage.Census.of(rows, pool))

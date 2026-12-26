@@ -19,16 +19,15 @@ from mtg_utils._analysis.card_reads import card_read, of_part
 from mtg_utils._analysis.links import boosts, gates, holds, how_many, legacy, terms
 from mtg_utils._analysis.links.choices import (
     Option,
+    aimed_at_yours,
     as_often,
     counters_or_body,
     is_given_up,
     option_of,
+    whose_target,
 )
-from mtg_utils._analysis.links.countering import EFFECT_READS as COUNTER_EFFECTS
 from mtg_utils._analysis.links.deaths import (
-    EFFECT_ROUTES,
     EXERTED,
-    LEAVE_ROUTES,
     TOKEN_MAKERS,
     AbilityCost,
     _event_blockers,
@@ -1044,26 +1043,8 @@ NEITHER = "neither"
 #: phase's effect tags that put a face-down 2/2 onto the battlefield.
 FACE_DOWN_TAGS: frozenset[str] = frozenset({"Manifest", "ManifestDread", "Cloak"})
 
-#: The effect tags that remove a permanent (destroy, sacrifice, exile or another move
-#: off the battlefield, a bounce or tuck) or counter a spell: the removal links' own
-#: routes (``deaths.EFFECT_ROUTES``, ``deaths.LEAVE_ROUTES``) and the countering
-#: link's (``countering.EFFECT_READS``), never a list of this module's own. A
-#: face-down body made in a unit that holds one may be the other player's:
-#: phase writes "its controller manifests dread" with no recipient.
-REMOVES_OR_COUNTERS: frozenset[str] = frozenset(
-    {
-        tag
-        for tag, (route, _reach) in EFFECT_ROUTES.items()
-        if route in ("destroy", "sacrifice", "move")
-    }
-    | set(LEAVE_ROUTES)
-    | set(COUNTER_EFFECTS)
-)
-
 #: The delivery of a trigger on a permanent entering the battlefield.
 ENTERS = "triggered:enters"
-#: The delivery of a trigger on a permanent leaving the battlefield.
-_LEAVES = "triggered:leaves"
 
 #: phase's effect that fills a tracked set with permanents the player chooses
 #: (a filter no zone names is the battlefield's).
@@ -1132,12 +1113,6 @@ class MadeBodyLink:
     #: The same ability transforms the Incubator it makes: a body at once, its {2} not
     #: asked.
     turned: bool = False
-    #: A face-down body made in a unit that also counters a spell or removes a
-    #: permanent, with no recipient on the tree ("Its controller manifests dread"):
-    #: whose it is is not read (:data:`REMOVES_OR_COUNTERS`); so too one made as the
-    #: card leaves the battlefield where another of its units removes a permanent
-    #: ("the exiled card's owner manifests dread").
-    recipient_unread: bool = False
     #: The face-down cards are permanents already on the battlefield (a tracked set
     #: of chosen permanents no zone filters): no new body is gained.
     from_battlefield: bool = False
@@ -1241,19 +1216,6 @@ def made_body_links(
         if not found:
             continue
         event = event_facts(tree, unit)
-        removes = any(
-            tag_of(other) in REMOVES_OR_COUNTERS
-            for _c, other in instructions(unit.effects)
-        )
-        # "When this leaves the battlefield, the exiled card's owner manifests dread"
-        # (Unidentified Hovership): no recipient on the tree, and the card another
-        # unit removed is an opponent's
-        removes_elsewhere = any(
-            tag_of(other) in REMOVES_OR_COUNTERS
-            for held in tree.units
-            if held is not unit
-            for _c, other in instructions(held.effects)
-        )
         chosen = [
             other
             for _c, other in instructions(unit.effects)
@@ -1333,10 +1295,6 @@ def made_body_links(
                     delayed=_later(unit, node),
                     other_player=whose == ELSEWHERE,
                     theirs=whose == THEIRS,
-                    recipient_unread=kind == FACE_DOWN
-                    and whose == YOURS
-                    and (removes or (delivery == _LEAVES and removes_elsewhere))
-                    and getattr(node, "target", None) is None,
                     from_battlefield=kind == FACE_DOWN
                     and tag_of(getattr(node, "object_source", None)) == "TrackedSet"
                     and any(
@@ -1391,6 +1349,8 @@ def _keyword_whose(tree: ConceptTree, unit: AbilityUnit, node: object) -> str:
     if opponents_carry_out(tree, unit, node):
         return THEIRS
     player = tag_of(getattr(node, "player", None))
+    if player in _REMOVED_ONES:
+        return THEIRS  # the killed creature's controller: you aim at theirs
     return YOURS if player in (None, "Controller") else ELSEWHERE
 
 
@@ -1492,10 +1452,13 @@ def _is_x(amount: object) -> bool:
     )
 
 
-def _counters_by(node: object, field: str = "count") -> tuple[str, int]:
+def _counters_by(
+    node: object, field: str = "count", before: Sequence[object] = ()
+) -> tuple[str, int]:
     """(what an amass's, incubate's or endure's counted N counts, how many times each):
     an ``{X}`` paid, the mana value of the spell its trigger names, "that many" of an
-    event (one, a floor), or what :func:`number_by` names."""
+    event (one, a floor), what the instructions ``before`` it have just done
+    (``how_many.just_done``), or what :func:`number_by` names."""
     amount = getattr(node, field, None)
     qty = getattr(amount, "qty", None)
     if _is_x(amount):
@@ -1507,6 +1470,8 @@ def _counters_by(node: object, field: str = "count") -> tuple[str, int]:
         and tag_of(getattr(qty, "scope", None)) == "EventSource"
     ):
         return how_many.VALUE + how_many.SPELL, 1
+    if done := how_many.just_done(qty, before):
+        return done, 1
     return _counted_by(node, field)
 
 
@@ -1948,7 +1913,8 @@ def _counted_bodies(
     family."""
     out: list[MadeBodyLink] = []
     event: Mapping[str, Any] = {}
-    for _cnode, node in instructions(unit.effects):
+    nodes = [node for _cnode, node in instructions(unit.effects)]
+    for at, node in enumerate(nodes):
         tag = tag_of(node) or ""
         token = (
             tag == "Token"
@@ -1970,7 +1936,7 @@ def _counted_bodies(
         repeat = effect_wrapper_field(unit.node, node, "repeat_for")
         incubators = 1 if repeat is None or tag != "Incubate" else _fixed_repeat(repeat)
         counted = not token and fixed is None
-        counts, times = _counters_by(node, field) if counted else ("", 1)
+        counts, times = _counters_by(node, field, nodes[:at]) if counted else ("", 1)
         use = _use(tree, index, unit, facts, back_face=back_face)
         found = _died_first(unit, node, use)
         # "unless they pay. If they do": one choice of theirs, no condition
@@ -1981,39 +1947,45 @@ def _counted_bodies(
         if token and base is None and _sum_of_values(getattr(node, "power", None)):
             # an X/X of the exiled card's mana value: a spell's mean one
             base, counts = 0, how_many.VALUE + how_many.SPELL
-        out.append(
-            MadeBodyLink(
-                card=tree.name,
-                unit=f"{tree.name}|{index}",
-                option=option_of(tree, unit, node=node, body=True),
-                counts=counts,
-                count_times=times,
-                number_by=how_many.PAID_X if _is_x(named) else "",
-                itself_too=_watches_itself(unit)
-                and (use.delivery == ENTERS or bool(use.watched and use.rate_event)),
-                kind=PLAYER_TOKEN if token else COUNTED_BODY_TAGS[tag],
-                count=fixed if token else incubators,
-                counters=None if token and counts else 0 if token else fixed,
-                base=base,
-                delivery=unit_delivery(unit, tree),
-                own_moment=bool(event.get("own_moment", False)),
-                graveyard=bool(event.get("graveyard", False)),
-                own_death=bool(event.get("own_death", False)),
-                back_face=back_face,
-                delayed=_later(unit, node),
-                other_player=whose == ELSEWHERE,
-                theirs=whose == THEIRS,
-                each=scope_of(unit, node) in ("Opponent", _EACH_PLAYER),
-                turned=tag == "Incubate" and _turns_it(tree, unit, node),
-                own_power=not token and _own_power(node),
-                fly=next((f for f in FLIES if f in words), NEITHER),
-                conditional=bool(facts["conditional"]) and not (found or in_place),
-                in_place=in_place,
-                waits_for=found,
-                cast_elsewhere=bool(facts["cast_elsewhere"]),
-                opponent_decides=bool(facts["opponent_decides"]),
-                branch=tuple(facts["branch"]),
-                use=use,
-            )
+        maker = tag_of(getattr(node, "owner" if token else "player", None))
+        aimed = option_of(tree, unit, node=node, body=True)
+        either = maker in _REMOVED_ONES and aimed is None
+        link = MadeBodyLink(
+            card=tree.name,
+            unit=f"{tree.name}|{index}",
+            option=aimed,
+            counts=counts,
+            count_times=times,
+            number_by=how_many.PAID_X if _is_x(named) else "",
+            itself_too=_watches_itself(unit)
+            and (use.delivery == ENTERS or bool(use.watched and use.rate_event)),
+            kind=PLAYER_TOKEN if token else COUNTED_BODY_TAGS[tag],
+            count=fixed if token else incubators,
+            counters=None if token and counts else 0 if token else fixed,
+            base=base,
+            delivery=unit_delivery(unit, tree),
+            own_moment=bool(event.get("own_moment", False)),
+            graveyard=bool(event.get("graveyard", False)),
+            own_death=bool(event.get("own_death", False)),
+            back_face=back_face,
+            delayed=_later(unit, node),
+            other_player=whose == ELSEWHERE,
+            theirs=whose == THEIRS,
+            each=scope_of(unit, node) in ("Opponent", _EACH_PLAYER),
+            turned=tag == "Incubate" and _turns_it(tree, unit, node),
+            own_power=not token and _own_power(node),
+            fly=next((f for f in FLIES if f in words), NEITHER),
+            conditional=bool(facts["conditional"]) and not (found or in_place),
+            in_place=in_place,
+            waits_for=found,
+            cast_elsewhere=bool(facts["cast_elsewhere"]),
+            opponent_decides=bool(facts["opponent_decides"]),
+            branch=tuple(facts["branch"]),
+            use=use,
         )
+        # "its controller amasses": theirs where theirs is aimed at, else yours
+        out += [
+            replace(link, option=one, theirs=not aimed_at_yours(one))
+            for one in (whose_target(tree, index) if either else ())
+        ] or [link]
     return out

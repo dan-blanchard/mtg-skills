@@ -1663,6 +1663,16 @@ class TreeTerms(Mapping[TermsKey, Terms]):
             and any(d.written == "carried" for d in rec.decides)
         ]
 
+    def is_an_arm_of(self, on: TermsKey, key: TermsKey) -> bool:
+        """Whether ``key`` is one way to do ``on``, a choice, that gives something up
+        ("you may sacrifice an artifact or discard a card": Vision of Love)."""
+        return (
+            key != on
+            and key[:3] == on[:3]
+            and key.path[: len(on.path)] == on.path
+            and key in self.payments
+        )
+
     @functools.cached_property
     def given_with(self) -> Mapping[TermsKey, tuple[Payment, ...]]:
         """Each instruction an "if you do" / "when you do" asks about, with
@@ -5940,13 +5950,19 @@ def paid_on_resolution(s: Site, *, share: Share | None = None) -> bool:
     are no price).
     A wait phase left parked (``Unimplemented``) is not typed; an "if you
     don't" or "when you don't" asks about no payment. A cost of casting the
-    spell (kicker, bargain, casualty) has no such wait."""
+    spell (kicker, bargain, casualty) has no such wait. An arm of a choice the wait is
+    on is the price of the uses that take it ("you may sacrifice an artifact or discard
+    a card. If you do")."""
     s = _at(s, share)
     return any(
         w.relation in ("did", "when_did")
         and (_your_cost(w) or w.waits_on == "mandatory")
         and s.terms.typed_wait(on, w)
-        and (on == s.key or s.key in s.terms.carried_before_wait(on))
+        and (
+            on == s.key
+            or s.key in s.terms.carried_before_wait(on)
+            or s.terms.is_an_arm_of(on, s.key)
+        )
         for on, waits in s.terms.asked_by.items()
         for w in waits
     )

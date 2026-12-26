@@ -42,7 +42,9 @@ A creature token that sacrifices itself for mana (an Eldrazi Spawn) is a choice 
 it stays a body, or it is given up and is mana (CR 111.10 does not name it, its own
 ability does). The body's links are the first option, the mana's the second
 (:func:`is_given_up`), where no other choice holds the token (Warping Wail's mode).
-Endure is one too: +1/+1 counters or a token (:func:`_endure_options`).
+Endure is one too: +1/+1 counters or a token (:func:`_endure_options`); so are an offer
+of yours that opens its line and what comes "if you don't"
+(:func:`_if_you_dont_options`).
 
 Not read: a face whose modes are not one spell unit each (Bind to Secrecy's rider beside
 its two modes: :func:`spell_modes`), an "X or Y" within one instruction (phase's
@@ -64,6 +66,7 @@ from mtg_utils._card_ir.crosswalk.core import (
     tag_of,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
+    effect_wrapper_field,
     filter_core_types,
     is_self_enters_trigger,
     iter_cost_leaves,
@@ -807,6 +810,59 @@ def _whose_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
                 yield id(concept.node), Option(choice, 0, 1, 2)
 
 
+def whose_target(tree: ConceptTree, index: int) -> tuple[Option, ...]:
+    """The two options of whose permanent the target of ``tree``'s unit ``index`` is
+    (:func:`_whose_options`), an opponent's first; none where no rider asks it."""
+    choice = f"{tree.name}|{index}|{_WHOSE}"
+    return tuple(
+        sorted({one for one in _options(tree).values() if one.choice == choice})
+    )
+
+
+_IF_NOT = "if you don't"
+#: What an offer brings you: a card put onto the battlefield, a spell cast.
+_BRINGS = frozenset({"ChangeZone", "CastFromZone"})
+
+
+def _if_you_dont_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
+    """ "You may put a Hero creature card from your hand onto the battlefield. If you
+    don't, draw a card": the offer is the first option, what comes where it is not taken
+    up the second (ruling G722 (1)). Only an offer of YOURS that opens its line: one
+    after a look at a card has that card's kind for its reason, a share and no
+    choice."""
+    for index, unit in enumerate(tree.units):
+        nodes = [concept.node for concept in unit.effects[: 1 + 1]]
+        if len(nodes) <= 1 or tag_of(nodes[0]) not in _BRINGS:
+            continue
+        may, whose, asked = (
+            effect_wrapper_field(unit.node, node, name)
+            for node, name in (
+                (nodes[0], "optional"),
+                (nodes[0], "optional_player"),
+                (nodes[1], "condition"),
+            )
+        )
+        outcome = getattr(asked, "condition", None) if tag_of(asked) == "Not" else None
+        if (
+            may is True
+            and tag_of(whose) in (None, "Controller")
+            and tag_of(outcome) == "EffectOutcome"
+            and getattr(outcome, "signal", "") == "OptionalEffectPerformed"
+        ):
+            for at, node in enumerate(nodes):
+                yield (
+                    id(node),
+                    Option(f"{tree.name}|{index}|{_IF_NOT}", at, 1, len(nodes)),
+                )
+
+
+def offered(tree: ConceptTree, node: object) -> Option | None:
+    """The option an instruction is of an offer of yours and what comes "if you don't"
+    (:func:`_if_you_dont_options`); ``None`` outside one."""
+    found = _options(tree).get(id(node))
+    return found if found and found.choice.endswith(f"|{_IF_NOT}") else None
+
+
 def aimed_at_yours(option: object) -> bool:
     """Whether what a link does asks its target to be yours (:func:`_whose_options`):
     the choice of the target, no condition."""
@@ -831,6 +887,7 @@ def _options(tree: ConceptTree) -> dict[object, Option]:
     def walked(t: ConceptTree) -> dict[object, Option]:
         held = {
             **dict(_whose_options(t)),
+            **dict(_if_you_dont_options(t)),
             **dict(_aura_options(t)),
             **dict(_cast_options(t)),
             **dict(_hand_options(t)),

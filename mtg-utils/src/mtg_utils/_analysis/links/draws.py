@@ -48,6 +48,7 @@ from mtg_utils._analysis.links.choices import (
     additional_cost,
     aimed_at_yours,
     as_often,
+    offered,
     option_of,
     price_arms,
     spell_modes,
@@ -135,6 +136,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     triggers_only_once,
     unit_repeats,
     waits_for_a_nth_counter,
+    works_only_from_graveyard,
     zone_change_origins,
 )
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
@@ -1776,6 +1778,8 @@ def _base(
     if unit is not None and aimed_at_yours(aimed):
         kind = _aimed_kind(read.tree, unit)
         chosen = {"conditional": False, "option": aimed, "aims_at": kind}
+    elif other := offered(read.tree, node):
+        chosen = {"option": other}
     return {
         "card": read.tree.name,
         "route": route,
@@ -2989,7 +2993,11 @@ def _step_links(
             **facts,
         )
     elif tag == "Bounce":
-        link = _graveyard_bounce(read, at, hands) or _land_back(read, at, hands)
+        link = (
+            _itself_back(read, at, hands)
+            or _graveyard_bounce(read, at, hands)
+            or _land_back(read, at, hands)
+        )
         if link is not None:
             yield link
     elif tag in ("ChangeZone", "ChangeZoneAll"):
@@ -3632,6 +3640,20 @@ def _mills_first(read: _Read, at: int) -> int:
         )
         in YOURS
     )
+
+
+def _itself_back(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
+    """The card itself returned to its player's hand by an ability that works from the
+    graveyard ("10-19 | Return this card to your hand. Activate only if this card is in
+    your graveyard": Loathsome Troll), as a move from there says it (CR 400.7)."""
+    step = read.steps[at]
+    itself = tag_of(getattr(step.node, "target", None)) == "SelfRef"
+    if not itself or read.granted or not works_only_from_graveyard(read.unit):
+        return None
+    facts = _base(read, step, "to_hand", "Bounce", ROUTES["to_hand"], "yours")
+    facts.update(_gain_facts(read, at, "yours", hands))
+    facts["from_zone"] = "Graveyard"
+    return DrawLink(whose="yours", amount=1, amount_kind="fixed", counts="", **facts)
 
 
 def _graveyard_bounce(read: _Read, at: int, hands: _Hands) -> DrawLink | None:

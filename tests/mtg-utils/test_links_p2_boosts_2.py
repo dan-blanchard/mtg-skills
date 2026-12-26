@@ -130,10 +130,14 @@ def test_each_option_of_a_modal_ability_is_read_alone():
 
 
 def test_an_arm_of_an_instead_is_not_the_arm_of_an_otherwise():
-    # "if exactly three colors of mana were spent": far rarer than the one value
+    # "if exactly three colors of mana were spent": far rarer than the one value (the
+    # ladder's "seldom", .1)
     card = testkit.test_card("Paragon of Modernity")
-    counters = [lk for lk in card_boost_links(card) if lk.held == bi.COUNTER]
-    assert all(not bi.link_boosted(lk, card, LIMITED).value for lk in counters)
+    (counter,) = (lk for lk in card_boost_links(card) if lk.held == bi.COUNTER)
+    read = bi.link_boosted(counter, card, LIMITED).value
+    always = bi.link_boosted(bi.answered(counter), card, LIMITED).value
+    # a second counter on one body is worth a little less than the first
+    assert 0.1 * always < read < 0.13 * always
 
 
 def test_the_case_reads_what_solves_it():

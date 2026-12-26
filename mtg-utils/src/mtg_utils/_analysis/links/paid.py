@@ -85,8 +85,11 @@ CREATURE = "creature"
 PRICE = "|price"
 _YOURS = frozenset({"yours", "self"})
 _NOTHING = float("inf")
-#: The narrowings of a price the supply's columns still cover.
-_READ = frozenset({"Non:Land", "Non:Creature", "HasSupertype:Legendary"})
+#: The narrowings of a price the supply's columns still cover ("an artifact other than
+#: <this>": the columns count the deck's others).
+_READ = frozenset(
+    {"Non:Land", "Non:Creature", "HasSupertype:Legendary", "DistinctFrom"}
+)
 #: How the supply names a column of artifact tokens of one kind (``tok_food``).
 _NAMED_TOKEN = "tok_"
 
@@ -244,6 +247,10 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                 ):
                     placed.add(len(does))
                 waits = getattr(got, "conditional", False)
+                if used is None and waits and does and fam.name == "made body":
+                    # what comes only of what it buys already ("if excess damage was
+                    # dealt this way, amass Goblins X"): no use of its own
+                    continue
                 own = fam.name == "boost" and ab.ability_link(got, card)
                 priced = priced or (own and bool(got.price))
                 if getattr(got, "alongside", False):
@@ -659,7 +666,7 @@ def _kinds(link: DeathLink) -> Kinds | None:
         or link.whose != "yours"
         or link.back
         or link.to not in ("graveyard", "exile")
-        or link.delivery.startswith("granted")
+        or (link.role == "cost" and link.delivery.startswith("granted"))
         or types <= {"Creature", "Planeswalker"}
     ):
         return None
@@ -704,12 +711,13 @@ def _there(kinds: Kinds, turn: float) -> dict[str, float]:
 
 def takes_or_discards(card: dict, link: DeathLink) -> bool:
     """Whether a permanent given up is one way to pay a price a discard also pays, and
-    no life or mana does (``having.permanent_arm``)."""
+    no life or mana does (``having.permanent_arm``): a cost, or what you may do as the
+    ability resolves."""
     from mtg_utils._analysis.links import having
     from mtg_utils._analysis.links.choices import price_arms
     from mtg_utils._analysis.links.families import by_name
 
-    if link.role != "cost" or not link.avoidable:
+    if not is_payment(link) or not link.avoidable:
         return False
     face, _bar, index = by_name("leave").unit(link).rpartition("|")
     tree = next((t for t in trees_for(card) if t.name == face), None)

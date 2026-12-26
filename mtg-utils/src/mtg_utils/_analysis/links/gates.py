@@ -68,7 +68,8 @@ DIED = (how_many.DIED, how_many.DIED_ANY)
 #: may be used on any; at each player's end step; on both, for what stands on both.
 OWN_TURN, AS_CAST, EITHER_TURN, EACH_TURN = "own", "cast", "either", "each"
 BOTH = "both"
-#: At the start of your own turn, in its combat, by its end (a completed dungeon).
+#: At the start of your own turn (an upkeep, a draw step: what stands there is what the
+#: turn BEFORE left), in its combat, by its end.
 AT_THE_START, IN_COMBAT, AT_THE_END = "start", "combat", "end"
 _DUNGEONS = (holds.DUNGEON, holds.OWN_DUNGEON)
 _VENTURES = frozenset({"VentureIntoDungeon"})
@@ -331,6 +332,10 @@ def _in_the_turn(event: str, gate: Gate, turn: int) -> float:
         waited = turn_events.as_cast(event, gate.least, turn)
         if waited is not None:
             return waited
+    if gate.when == AT_THE_START and event in _STANDS:
+        turn -= 1
+        if not turn:
+            return 0.0
     own = turn_events.at_least(event, gate.least, turn)
     after = turn_events.at_least(event, gate.least, turn, after=True)
     stands = event in _STANDS and gate.when == EITHER_TURN
@@ -561,8 +566,16 @@ def _of_your_attacks(event: str, least: int, turn: int) -> float:
 
 def _you_have(gate: Gate, board: Board) -> When | None:
     """The chance that you have so many of a kind (``having``, ``how_many``), or that
-    one entered or you gained life this turn; ``None`` where no file holds it."""
+    one entered or you gained life this turn; ``None`` where no file holds it. The
+    files count a turn's END: an upkeep of yours (:data:`AT_THE_START`) finds what the
+    turn before left (CR 503.1a), and nothing on the first."""
     kind, least = gate.kind, gate.least
+    of_the_turn = kind in (having.GAINED, how_many.THEIR_LOSS)
+    if gate.when == AT_THE_START and not (
+        of_the_turn or kind.startswith(having.ENTERS)
+    ):
+        left = _you_have(replace(gate, when=OWN_TURN), board)
+        return None if left is None else lambda n: left(n - 1) if n > 1 else 0.0
     if kind == having.GAINED or kind.startswith(having.ENTERS):
         if gate.when == AS_CAST and kind == having.GAINED:
             return lambda turn: turn_events.as_cast("gained", least, turn) or 0.0
@@ -798,6 +811,11 @@ def looked_at(link: object, kind: str) -> str:
         # "whenever ... during your turn": an event of either turn, but an attack, a
         # step of yours and an entering are your own turn's
         return OWN_TURN if delivery in _OWN_TURNS else BOTH
+    if delivery == "triggered:phase" and looked == OWN_TURN:
+        # an opponent's upkeep comes right after your turn and finds what it left
+        yours = getattr(link, "turns", "") != "opponents"
+        starts = _STEPS.get(str(getattr(link, "step", ""))) == AT_THE_START
+        return AT_THE_START if yours and starts else looked
     return looked
 
 
@@ -1700,9 +1718,13 @@ def _over_its_turns(
 
 def _past[L](link: L) -> L:
     """``link`` read past its own condition: the word that holds a line to one use for
-    want of it goes too."""
-    one = cast("Any", link)
+    want of it goes too, and the "instead" arm that very condition gives is settled
+    (``outcomes.taken`` would ask it a second time)."""
+    one, arm = cast("Any", link), _arm(link)
     past = replace(one, conditional=False)
+    if arm is not None and (arm.kind, arm.arm) == ("instead", "taken"):
+        arms = tuple(b._replace(held=True) if b is arm else b for b in one.branch)
+        past = replace(past, branch=arms)
     if hasattr(one, "unpriced"):
         past = replace(
             past, unpriced=tuple(w for w in one.unpriced if w != _A_CONDITION)

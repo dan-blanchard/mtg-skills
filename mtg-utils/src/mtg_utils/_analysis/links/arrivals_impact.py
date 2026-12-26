@@ -120,7 +120,7 @@ from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.boosts import STATIC, card_boost_links
-from mtg_utils._analysis.links.deaths import ATTACHED_EVENT
+from mtg_utils._analysis.links.deaths import ATTACHED_EVENT, wait_skipped_by
 from mtg_utils._analysis.links.enters import (
     ONE_EACH,
     PERMANENT,
@@ -130,6 +130,7 @@ from mtg_utils._analysis.links.enters import (
 from mtg_utils._analysis.links.enters import OWNER_UNREAD as UNREAD_OWNER
 from mtg_utils._analysis.links.graveyard_impact import _held
 from mtg_utils._analysis.links.graveyard_moves import card_graveyard_links
+from mtg_utils._analysis.links.holds import PAID_COST
 from mtg_utils._analysis.links.impact import (
     Board,
     _figure,
@@ -299,6 +300,10 @@ CAPPED = (
 )
 ONCE = "counted once: the count-once ceiling (the conservative rule holds it back)"
 AT_START = "a use at no upkeep or end step read at its turn's START (stated)"
+SNEAKED_IN = (
+    "HIGH: it came in attacking in an unblocked attacker's place, so it hits on the"
+    " turn it comes (stated: answered first in no game)"
+)
 #: A quick-pass reading's marks.
 EVENTS_ONLY = "events only: the put card's worth unread"
 #: "Any number of permanent cards from among them": the lands are put as well.
@@ -977,6 +982,8 @@ def _marks(link: EnterLink, side: str, board: Board) -> list[str]:
         marks.append(ATTACKING)
     if link.leaves_with_it:
         marks.append(LEAVES_WITH_IT)
+    if link.combat and not link.repeatable:
+        marks.append(SNEAKED_IN)
     if link.lasts:
         marks.append(LASTS)
     if _HASTE in link.grants:
@@ -1094,6 +1101,8 @@ def _sized(
         def read(on: str):  # noqa: ANN202 — own turn -> _Graveyard
             return lambda turn: _read(link, on, turn, board, bound)
 
+        # nobody holds a creature back for the card its first hit brings
+        timed = timed and not link.combat
         cards = points = 0.0
         for on, times in sides or ((side, 1),):
             got_cards, got_points = _over_a_game(read(on), rows, board, timed=timed)
@@ -1737,6 +1746,14 @@ def _kind_share_in(link: EnterLink, at: str) -> tuple[float, ...] | None:
             lambda has, _mv: _CREATURE not in has and bool(has & types), at
         )
         return both / whole, other / rest, both + other
+    low = 1.0
+    if _CREATURE in link.types and len(asked) > 1:
+        # "a Hero creature card with mana value 3 or less": the share of the creature
+        # cards under the bound taken as every kind's (stated)
+        bound = [t for t in asked if t.startswith(f"{_MV}:{_AT_MOST}:")]
+        if (under := _creatures_under(link, bound, at)) is not None:
+            low = under / ck.played(lambda has, _mv: _CREATURE in has, at)
+            asked = [t for t in asked if t not in bound]
     names = [
         arm.removeprefix("Subtype:")
         for token in asked
@@ -1748,8 +1765,8 @@ def _kind_share_in(link: EnterLink, at: str) -> tuple[float, ...] | None:
     if len(names) != len(asked[0].split("|")):
         return None
     kinds = "kinds:" + "|".join(names)
-    share = ck.of_spells(kinds, at)
-    if at and share == ck.of_spells(kinds):
+    share = ck.of_spells(kinds, at) * low
+    if at and share == ck.of_spells(kinds) * low:
         # a kind no row of its sets holds (a Cave): the pooled decks throughout
         return _kind_share_in(link, "")
     if link.creature:
@@ -1896,8 +1913,22 @@ def _of_a_kind(link: EnterLink, card: dict, board: Board) -> LinkArrived | None:
 # ── a card ─────────────────────────────────────────────────────────────────────
 
 
+def _as_it_sneaks_in(link: EnterLink, card: dict) -> EnterLink:
+    """``link``, and where it is a put on the card's own combat damage to a player that
+    asks that the card came in attacking THIS turn ("If her sneak cost was paid this
+    turn"), one used once, as the card arrives: it took the place of an unblocked
+    attacker (CR 702.190b, 508.4d) and hits that turn, and no later hit has paid."""
+    at = gates.unit_of(card, link) if link.combat else None
+    if at is None or not wait_skipped_by(at[0], at[0].units[at[1]]):
+        return link
+    asked, _whole = gates.unit_gates(card, *at, link)
+    if not any(gate.kind.startswith(PAID_COST) for gate in asked):
+        return link
+    return replace(link, repeatable=False, own_moment=True)
+
+
 def counted_links(card: dict) -> list[EnterLink]:
-    return list(card_enter_links(card))
+    return [_as_it_sneaks_in(link, card) for link in card_enter_links(card)]
 
 
 def _by_unit(

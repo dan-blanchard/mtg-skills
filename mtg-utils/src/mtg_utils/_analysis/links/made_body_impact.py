@@ -121,15 +121,11 @@ OTHER_PLAYER = (
     "a body under another player's control (or a face-down one under a target"
     " player's): its side unread"
 )
-RECIPIENT_UNREAD = (
-    "a face-down body made with a spell's counter or a permanent's removal: the body"
-    " may be the other player's, who makes it is not on the tree"
-)
 NO_NEW_BODY = (
     "a face-down body made of permanents already on the battlefield: no new body is"
     " gained, unread"
 )
-WORDS = (LATER, COUNTED, OTHER_PLAYER, RECIPIENT_UNREAD, NO_NEW_BODY)
+WORDS = (LATER, COUNTED, OTHER_PLAYER, NO_NEW_BODY)
 
 #: The row of each kind (``data/quick_pass.json``).
 ROWS: dict[str, str] = {
@@ -159,6 +155,10 @@ LATER_ROW = "B3.4"
 
 #: The row of a body an opponent gets, whatever its kind.
 THEIRS_ROW = "R2T.S4.b2"
+#: The rows of a body as large as the damage its line's hit has to spare, and as the
+#: creatures its line has just swept away.
+SPARE_ROW, SWEPT_ROW = "W5.spare_damage", "W5.swept"
+_COUNTS_ROWS = {how_many.SPARE: SPARE_ROW, how_many.SWEPT: SWEPT_ROW}
 #: The row of an Incubator transformed by the ability that makes it.
 TURNED_ROW = "R2T.S5.b2"
 
@@ -319,8 +319,6 @@ def zero_word(card: dict, link: MadeBodyLink, board: Board) -> str:
     """Why this number reads ``link`` 0 by its own facts, or ``""``."""
     if link.other_player:
         return OTHER_PLAYER
-    if link.recipient_unread:
-        return RECIPIENT_UNREAD
     if link.from_battlefield:
         return NO_NEW_BODY
     if link.delayed:
@@ -692,12 +690,14 @@ def _army(card: dict, links: Sequence[MadeBodyLink], board: Board) -> tuple[floa
 def _values(card: dict, board: Board) -> tuple[tuple[MadeBodyLink, float], ...]:
     """Each made-body link of the card with its points."""
     links = card_made_body_links(card)
-    armies = [link for link in links if link.kind == AMASS]
-    grown = iter(_army(card, armies, board))
+    grown: dict[int, float] = {}
+    for theirs in (False, True):  # each player's own Army grows
+        armies = [lk for lk in links if lk.kind == AMASS and lk.theirs is theirs]
+        grown.update(zip(map(id, armies), _army(card, armies, board), strict=True))
     return tuple(
         (
             link,
-            next(grown)
+            grown[id(link)]
             if link.kind == AMASS
             else 0.0
             if zero_word(card, link, board)
@@ -755,6 +755,7 @@ def _row_read(link: MadeBodyLink) -> tuple[str, ...]:
         *((BURIED_ROW,) if link.buried else ()),
         *(() if at_arrival(link) else (LATER_ROW,)),
         *((MODIFIED_ROW,) if _waits_for_modified(link) else ()),
+        *((_COUNTS_ROWS[link.counts],) if link.counts in _COUNTS_ROWS else ()),
     )
 
 

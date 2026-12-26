@@ -476,6 +476,9 @@ class BoostLink:
     #: nothing else: (the kind, how many, whether the card itself is left out), the
     #: kind as :mod:`having` names it; ``None`` for any other condition.
     asks: tuple[str, int, bool] | None = None
+    #: The same of a condition on what the ability's own line has just done, which no
+    #: board answers alone (``rare_conditions.of_its_own_line``).
+    line_asks: tuple[str, int, bool] | None = None
     #: The kind whose second entering in a turn the effect waits for ("If this is the
     #: second time this ability has resolved this turn": ``draws.DrawLink.second_of``).
     second_of: str = ""
@@ -1935,6 +1938,7 @@ def _placement_link(
             price_kind=price_kind_of(unit),
             condition_reads=_condition_reads(unit, node),
             asks=_unit_asks(unit, node),
+            line_asks=_line_asks(unit, node),
             on_made=made,
             each_of=_each_of(unit, c.node),
             **whom,
@@ -2141,6 +2145,17 @@ def _unit_asks(
     if unit.origin != "trigger":
         return None
     return rare_conditions.attacks_a_battle(unit.node)
+
+
+def _line_asks(unit: AbilityUnit, node: object) -> tuple[str, int, bool] | None:
+    """:attr:`BoostLink.line_asks` of the placement ``node``."""
+    before = [one.node for one in unit.effects]
+    at = next((i for i, one in enumerate(before) if one is node), 0)
+    may = at > 0 and effect_wrapper_field(unit.node, before[at - 1], "optional") is True
+    cond = effect_wrapper_field(unit.node, node, "condition")
+    if cond in (None, MISSING):
+        return None
+    return rare_conditions.of_its_own_line(cond, before[:at], may=may)
 
 
 def _condition(unit: AbilityUnit, node: object, static: object = None) -> str:
@@ -3704,18 +3719,27 @@ def _paid_as_counted(link: BoostLink) -> BoostLink:
 
 def _untaps_attacker(unit: AbilityUnit) -> bool:
     """Whether a trigger ``unit`` grants untaps an attacking creature of the attack it
-    waits for, the creature that holds it among them (CR 508.1f, 701.26b)."""
+    waits for, the creature that holds it among them (CR 508.1f, 701.26b), or the
+    creature that holds it as it deals its combat damage (CR 510.2)."""
     for granted in iter_granted_triggers(unit):
         trigger = cast("Any", granted.trigger)
         effect = getattr(getattr(trigger, "execute", None), "effect", None)
         if (
-            trigger_def_event(trigger) != "attacks"
-            or tag_of(getattr(trigger, "valid_card", None)) != "SelfRef"
-            or tag_of(effect) != "SetTapState"
+            tag_of(effect) != "SetTapState"
             or str(settap_state(cast("Any", effect))) != "Untap"
         ):
             continue
-        target = getattr(effect, "target", None)
+        target, event = getattr(effect, "target", None), trigger_def_event(trigger)
+        if (
+            event == "deals_damage"
+            and getattr(trigger, "damage_kind", None) == "CombatOnly"
+            and tag_of(getattr(trigger, "valid_source", None)) == "SelfRef"
+            and tag_of(target) == "SelfRef"
+        ):
+            return True
+        held = tag_of(getattr(trigger, "valid_card", None)) == "SelfRef"
+        if event != "attacks" or not held:
+            continue
         if tag_of(target) == "SelfRef" or "Attacking" in filter_predicates(target):
             return True
     return False

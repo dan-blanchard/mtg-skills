@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py + impact/counts-tail/write_rows.py + impact/energy-uses/write_quick_pass.py + impact/misreads-2/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/cards-later/write_rows.py + impact/owed-last/write_rows.py + impact/becomes/rows.py + impact/exile-until/quick_row.py + impact/token-counts/rows.py + ~/mtg/tuner-work/cause-graph/impact/small-families/review/fixes.py + impact/small-families-2/rows_s2.py + impact/small-families-3/rows_s3.py + impact/misreads-4/fix/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/packet-boosts-1/rows_table.py + impact/reads-cond-3/rows_table.py + ~/mtg/tuner-work/cause-graph/impact/readers-code-2/quick_pass_table.py + impact/words-1/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/words-2/quick_pass_table.py + impact/words-k/quick_rows.py + impact/removal-small/quick_row.py + impact/counts3-a/quick_pass_table.py + impact/mend-words/quick_row.py + impact/mend-counts-cd/rows.py + impact/counts3-e/rows.py + impact/words-4/quick_pass_table.py + impact/words-6/rows.py + impact/mend-words-6/rows.py + ~/mtg/tuner-work/cause-graph/impact/left-numbers-2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/mend-left-numbers-2/quick_pass_table.py + impact/mend-judged-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/both-happen/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/both-happen-2/quick_pass_table.py + impact/words-8/rows.py + impact/join-words-8/rows.py + ~/mtg/tuner-work/cause-graph/impact/words-7/rows.py + ~/mtg/tuner-work/cause-graph/impact/join-next-56/rows.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py + impact/counts-tail/write_rows.py + impact/energy-uses/write_quick_pass.py + impact/misreads-2/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/cards-later/write_rows.py + impact/owed-last/write_rows.py + impact/becomes/rows.py + impact/exile-until/quick_row.py + impact/token-counts/rows.py + ~/mtg/tuner-work/cause-graph/impact/small-families/review/fixes.py + impact/small-families-2/rows_s2.py + impact/small-families-3/rows_s3.py + impact/misreads-4/fix/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/packet-boosts-1/rows_table.py + impact/reads-cond-3/rows_table.py + ~/mtg/tuner-work/cause-graph/impact/readers-code-2/quick_pass_table.py + impact/words-1/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/words-2/quick_pass_table.py + impact/words-k/quick_rows.py + impact/removal-small/quick_row.py + impact/counts3-a/quick_pass_table.py + impact/mend-words/quick_row.py + impact/mend-counts-cd/rows.py + impact/counts3-e/rows.py + impact/words-4/quick_pass_table.py + impact/words-6/rows.py + impact/mend-words-6/rows.py + ~/mtg/tuner-work/cause-graph/impact/left-numbers-2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/mend-left-numbers-2/quick_pass_table.py + impact/mend-judged-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/both-happen/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/both-happen-2/quick_pass_table.py + impact/words-8/rows.py + impact/join-words-8/rows.py + ~/mtg/tuner-work/cause-graph/impact/words-7/rows.py + ~/mtg/tuner-work/cause-graph/impact/join-next-56/rows.py + impact/words-5/rows.py + impact/join-words-5/rows.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -3995,7 +3995,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "'whenever this creature attacks, untap target attacking creature' handed to an Equipment's or Aura's creature (Sage's Nouliths): it attacks and still stands untapped to block, as a creature with vigilance does (CR 702.20b), at vigilance's rent on that creature. LOW: its player may untap a better attacker of the same attack. An untap of lands (Bear Umbra) is not this. Words: 'SILENT Untap'.",
+   "why": "'whenever this creature attacks, untap target attacking creature' handed to an Equipment's or Aura's creature (Sage's Nouliths): it attacks and still stands untapped to block, as a creature with vigilance does (CR 702.20b), at vigilance's rent on that creature. LOW: its player may untap a better attacker of the same attack. An untap of lands (Bear Umbra) is not this. Words: 'SILENT Untap'. 'Whenever this creature deals combat damage, untap it' (Quintessential Katana) the same: a creature that attacks nearly always deals its damage and stands untapped to block; HIGH where it dies there, LOW for the blocker that untaps.",
    "decision": "74, 75, 80, 227; G690",
    "example": "Sage's Nouliths"
   },
@@ -4619,14 +4619,16 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "G3 and the ladder of G717. AN ADVENTURE CARD OF YOURS IN EXILE (Howling Galefang): sometimes, like an artifact of yours that is no token (.26 to .30): a few such cards a deck, in exile from the adventure to the creature's cast; LOW in a deck built on them. AN ATTACK ON A BATTLE (Thrashing Frontliner): of the attacks, seldom, like three or more attackers: a battle has to be out and be the one attacked; no file counts either; LOW in a deck of battles. 30 LIFE AND A PLAYER AT 10 (Blood Baron of Vizkopa): their life counted as yours is (.01 on turn 4, about .5 on turn 9), 30 of yours seldom, like three or more attackers: HIGH. AN INSTANT AND A SORCERY IN YOUR GRAVEYARD (Bloodfire Enforcers): two or more of them counted (.20 on turn 5, .47 on turn 7) x .7 that both kinds are there: HIGH with exactly two (about .5), LOW with more. AN OPPONENT AT 10 LIFE OR LESS (Bloodghast): counted. Words: 'a conditional static on itself: its condition unread' An offer its own ability puts first ('you may put a card from among them into your hand. If you don't, ...'): what comes only where that is not taken up, at the step its `things` names (either).",
+   "why": "G3 and the ladder of G717. AN ADVENTURE CARD OF YOURS IN EXILE (Howling Galefang): sometimes, like an artifact of yours that is no token (.26 to .30): a few such cards a deck, in exile from the adventure to the creature's cast; LOW in a deck built on them. AN ATTACK ON A BATTLE (Thrashing Frontliner): of the attacks, seldom, like three or more attackers: a battle has to be out and be the one attacked; no file counts either; LOW in a deck of battles. 30 LIFE AND A PLAYER AT 10 (Blood Baron of Vizkopa): their life counted as yours is (.01 on turn 4, about .5 on turn 9), 30 of yours seldom, like three or more attackers: HIGH. AN INSTANT AND A SORCERY IN YOUR GRAVEYARD (Bloodfire Enforcers): two or more of them counted (.20 on turn 5, .47 on turn 7) x .7 that both kinds are there: HIGH with exactly two (about .5), LOW with more. AN OPPONENT AT 10 LIFE OR LESS (Bloodghast): counted. Words: 'a conditional static on itself: its condition unread' An offer its own ability puts first ('you may put a card from among them into your hand. If you don't, ...'): what comes only where that is not taken up, at the step its `things` names (either). THE THIRD TIME THIS TURN (Belladonna Took: a third token of yours entering in one turn): seldom, like three or more attackers. THREE COLOURS OF MANA spent on one use (Paragon of Modernity): seldom, for a limited deck has two; LOW in a deck of three colours, HIGH by the tenth of the +1/+1 it takes the place of.",
    "decision": "74, 75, 80, 227; G690",
    "example": "Howling Galefang",
    "things": {
     "a card with an Adventure in exile": "sometimes",
     "your life high, an opponent's at most": "seldom",
     "an offer of the same ability not taken up": "sometimes",
-    "an attack on a battle": "seldom"
+    "an attack on a battle": "seldom",
+    "the third time or later this turn": "seldom",
+    "mana of three colours spent on one use": "seldom"
    },
    "mark": "quick pass R2B.G3.o3: its condition at its counted part, times a step of the ladder for the part nobody counts"
   },
@@ -4962,7 +4964,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "'gain control of target creature with lesser power', 'with a +1/+1 counter on it', 'with mana value 1 or less': CT.1's reading times the chance that such a creature is there to take (the removal number's own, Board.timed_names; else the share of creatures it names). A power told against the card's own is read at its printed power; under a bound on power or mana value the creature taken is the average one of power plus toughness at most twice that bound and one. LOW: the best creature it may take is taken; a kicked or grown card takes a larger one. HIGH: a small creature is taken as often as any (the removal number's chance, met by the measured kills)",
+   "why": "'gain control of target creature with lesser power', 'with a +1/+1 counter on it', 'with mana value 1 or less': CT.1's reading times the chance that such a creature is there to take (the removal number's own, Board.timed_names; else the share of creatures it names). A power told against the card's own is read at its printed power; under a bound on power or mana value the creature taken is the average one of power plus toughness at most twice that bound and one. LOW: the best creature it may take is taken; a kicked or grown card takes a larger one. HIGH: a small creature is taken as often as any (the removal number's chance, met by the measured kills). 'With power less than or equal to the amassed Army's power' (Grishnákh, Brash Instigator: amass Orcs 2) at the counters its own line amasses, on a 0/0 (CR 701.47a); LOW where an Army was there already",
    "decision": "74, 75, 80, 227; G690",
    "example": "Rangers of Ithilien",
    "mark": "quick pass R2K.taken.e9: a creature its narrowing names, at the chance one is there"
@@ -5824,7 +5826,7 @@
    },
    "status": "quick pass",
    "direction": "high",
-   "why": "a pump your creature gets just before the same spell has it bite or fight ('gets +1/+1 until end of turn. It deals damage equal to its power to ...'): what it adds to the kill is in the counted share of such spells already (impact.SPELL_FIGHT_SHARE, counted on 34 spells of which 17 pump), so only what it does beside the kill is read: it lasts the turn and the same creature may attack, the opponent's life lost by the trick run's row for that pump. HIGH: a trick is cast on a creature whose attack gets through, a bite to kill, often in the opponent's turn. A +1/+0 is in no band of the run (its zero answer), a raise of no power hurts nobody",
+   "why": "a pump your creature gets just before the same spell has it bite or fight ('gets +1/+1 until end of turn. It deals damage equal to its power to ...'): what it adds to the kill is in the counted share of such spells already (impact.SPELL_FIGHT_SHARE, counted on 34 spells of which 17 pump), so only what it does beside the kill is read: it lasts the turn and the same creature may attack, the opponent's life lost by the trick run's row for that pump. HIGH: a trick is cast on a creature whose attack gets through, a bite to kill, often in the opponent's turn. One power, in no band of the run, reads the cell stated for it (row PG.5, G788 (1)): .176 a copy seen (Diplomatic Relations, Tandem Takedown, Rabid Gnaw, Swift Kick), its kills left out like every other's; a raise of no power hurts nobody. A keyword that deals the opponent no more (vigilance, CR 702.20b; reach) leaves the raise's own life part (Diplomatic Relations); LOW by the block a creature with vigilance is still there for",
    "decision": "74, 75, 80, 227; G745, G748",
    "example": "Clear Shot",
    "mark": "quick pass W1.bite: a pump before its own spell's bite, its life part alone"
@@ -6214,7 +6216,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "\"Tap one or two target untapped creatures you control. They each deal damage equal to their power to target creature an opponent controls\", \"tap any number of untapped creatures you control. This creature gets +1/+1 for each\": what the line gives up is an event of its own, apart from what it does and worth nothing yet, like every other tap (decision 67). ONE a use, a floor (LOW for \"any number\", and for the second creature where you have it). HIGH where the creature tapped had attacked already or would not fight that turn, or the line may be refused",
+   "why": "\"Tap one or two target untapped creatures you control. They each deal damage equal to their power to target creature an opponent controls\", \"tap any number of untapped creatures you control. This creature gets +1/+1 for each\": what the line gives up is an event of its own, apart from what it does and worth nothing yet, like every other tap (decision 67). ONE a use, a floor (LOW for \"any number\", and for the second creature where you have it). HIGH where the creature tapped had attacked already or would not fight that turn, or the line may be refused The card itself tapped as it arrives (\"When Spider-Man enters, you may tap him. When you do, another target creature gains indestructible\"): one of yours tapped each time it is paid.",
    "decision": "decisions 67, 74, 75; the coordinator's order for the small boosts",
    "example": "Coordinated Clobbering",
    "mark": "quick pass W3.own_tap: ONE untapped creature of yours a use (a floor)"
@@ -6520,6 +6522,73 @@
    "decision": "decisions 30, 74 and 80; G765 (5)",
    "example": "Dig Site Inventory",
    "mark": "quick pass W7.keyword: one turn of the keyword's rent on the creature that got the counter"
+  },
+  {
+   "id": "W5.own_line",
+   "word": "rare_conditions.OWN_LINE_ROW",
+   "family": "boost",
+   "formula": "a counter placed where the line itself has just done something: the chance of that by turn",
+   "lift": null,
+   "three": 3,
+   "factor": {
+    "value": 1,
+    "what": "none: the chance is read by the code (`gates.when`: a creature of yours there; the step R2B.G3.o3 names for a third time and for three colours; every use where a card just drawn is discarded)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'Return another creature you control to its owner's hand. If you do, put a +1/+1 counter on this creature' (Mistbreath Elder): on the upkeeps with another creature of yours there, as often as its number counts the creature returned; HIGH where its player keeps it home. 'When you discard a card this way' after a card drawn (Talion's Messenger): every use. The placement itself is the family's own reading.",
+   "decision": "74, 75, 80, 227; G690, G717",
+   "example": "Mistbreath Elder",
+   "mark": "quick pass W5.own_line: a counter placed where its own line has just done something, at the chance of that"
+  },
+  {
+   "id": "W5.handed_tap",
+   "word": "tap_impact.HANDED_ROW",
+   "family": "taps",
+   "formula": "a tap in an ability the card hands to a creature of yours",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the chance and the rate are counted ones the code reads"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'Equipped creature has {3}, {T}: Tap target creature' (Wrench): counted ONCE, on the turn the Equipment comes, whatever the ability costs (.59 of a copy seen at {3}, at {2} and at {1} alike): what an ability on another permanent does later is read by no rate; LOW, it may be used again each round (.63 at the measured use rate, were it freed), HIGH where no creature wears it or the creature would rather attack. 'Whenever this creature attacks, tap target creature an opponent controls', handed for one turn to the creature its counter goes on (Bola Slinger, CR 702.165a): one attack, on the counted share of your turns on which a creature of yours attacks (turn_counts.json); LOW, you may wait a turn for the attack, HIGH where the counter stays on the card itself.",
+   "decision": "67, 74, 75",
+   "example": "Bola Slinger",
+   "mark": "quick pass W5.handed_tap: a tap the card hands to a creature of yours"
+  },
+  {
+   "id": "W5.spare_damage",
+   "word": "made_body_impact.SPARE_ROW",
+   "family": "made body",
+   "formula": "made body by uses, its size the damage to spare of the line's own hit",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "one damage to spare a kill (`how_many.SPARE`)"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "'If excess damage was dealt this way, amass Goblins X, where X is that excess damage' (Bolg of the North), where the hit's own size is no printed number: ONE to spare at every kill. HIGH: a kill with nothing to spare makes no Army, and nobody counted how many of them have some; a large creature given up spares more than one, which is seldom the choice.",
+   "decision": "74, 75, 80, 227; G690, G717",
+   "example": "Bolg of the North"
+  },
+  {
+   "id": "W5.swept",
+   "word": "made_body_impact.SWEPT_ROW",
+   "family": "made body",
+   "formula": "made body by uses, its size the creatures the line has just swept",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none here: the creatures on both boards that turn, read by the code (`how_many.SWEPT`)"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "'Exile all creatures. Incubate X, where X is the number of creatures exiled this way' (Sunfall): the body is worth what one of its size is worth on the AVERAGE board of its turn. LOW: it stands on the board its own spell has just emptied, where nothing blocks it.",
+   "decision": "74, 75, 80, 227; G690, G717",
+   "example": "Sunfall"
   }
  ],
  "beyond": {

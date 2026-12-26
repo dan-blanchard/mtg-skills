@@ -42,7 +42,12 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import asked_puts, legacy, terms
 from mtg_utils._analysis.links.boosts import rule_tokens
-from mtg_utils._analysis.links.choices import Option, option_of, spell_modes
+from mtg_utils._analysis.links.choices import (
+    Option,
+    offered,
+    option_of,
+    spell_modes,
+)
 from mtg_utils._analysis.links.deaths import (
     ATTACHED_EVENT,
     USE_FACTS,
@@ -67,7 +72,7 @@ from mtg_utils._analysis.links.life import (
     _Way,
     granted_roots,
 )
-from mtg_utils._analysis.links.outcomes import Branch
+from mtg_utils._analysis.links.outcomes import Branch, other_arm
 from mtg_utils._analysis.links.supplies import Uses, add_spends, fewer_uses
 from mtg_utils._card_ir.crosswalk.core import namesakes_given
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -754,6 +759,15 @@ def _finder_zones(node: object) -> tuple[str, ...]:
     return filter_named_zones(_finder_filter(node))
 
 
+def _in_its_place(tree: ConceptTree, move: object, put: object) -> bool:
+    """Whether ``put`` happens in the place of ``move`` ("Return target creature card
+    from your graveyard to your hand. If ..., return it to the battlefield instead"):
+    the replaced move never happens (CR 614.6), so the card is still where it was."""
+    sites = [terms.site(tree, node) for node in (move, put)]
+    first, second = (legacy.branches(s) if s else () for s in sites)
+    return any(one.kind == "instead" for one in second) and other_arm(first, second)
+
+
 def _of_the_set_aside(node: object) -> bool:
     """Whether a step only sorts the cards an earlier instruction set aside: another
     player's choice among them, or the put of the chosen ones ("An opponent chooses
@@ -851,7 +865,11 @@ def _found(read: _Read, steps: list[_Step], at: int, node: TypedMirrorNode) -> _
         targeted = etag == "TargetOnly" and effect_targets(
             read.root, earlier.node, read.unit
         )
-        zones = origins or _finder_zones(earlier.node)
+        zones = origins or (
+            zone_change_origins(earlier.node, read.root)
+            if _in_its_place(read.tree, earlier.node, node)
+            else _finder_zones(earlier.node)
+        )
         return _Found("found", zones, efilt, targeted, finder=earlier.node)
     if (
         read.unit.origin == "replacement"
@@ -1610,8 +1628,9 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         itself=found.named_by == "self",
         types=types,
         # "put a creature card from among them onto the battlefield": the leave family
-        # knows no object there, the types it names do; one of EACH player's graveyard
-        # (Breach the Multiverse) is no count of them all, and stays unread
+        # knows no object there, the types it names do; so do those one is chosen by out
+        # of each player's graveyard (Breach the Multiverse: "a creature or
+        # planeswalker card")
         creature=_is_creature(read, node, found)
         or (
             found.named_by == "found"
@@ -1619,6 +1638,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
             and (
                 _zone_whose(read, node, found) == "yours"
                 or set(found.zones) == {"Library"}
+                or _from_each_player(found.finder)
             )
         ),
         narrowed=() if found.named_by == "self" else _narrowed(read, node, found),
@@ -1671,6 +1691,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         delivery="delayed" if step.delayed else read.way.delivery,
         repeatable=repeatable,
         mode=step.mode if step.mode is not None else read.mode,
+        option=offered(read.tree, node),
         **_record_facts(read.tree, node),
     )
 
@@ -1899,7 +1920,7 @@ def _tree_links(tree: ConceptTree) -> tuple[EnterLink, ...]:
                     repeatable=repeatable,
                     ability=key,
                     unit=f"{tree.name}|{index}",
-                    option=option_of(tree, unit, mode=link.mode),
+                    option=link.option or option_of(tree, unit, mode=link.mode),
                     cast=unit.origin == "ability" and unit.kind == "Spell",
                     from_hand=link.from_hand or "|hand:" in key,
                     unpriced=tuple(dict.fromkeys(words)),
