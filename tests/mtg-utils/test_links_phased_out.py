@@ -15,7 +15,7 @@ from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import phased_impact as ph
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import save_impact as si
-from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
 from mtg_utils._analysis.value_readout import card_readout
 from mtg_utils.testkit import test_card
 

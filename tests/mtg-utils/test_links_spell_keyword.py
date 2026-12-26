@@ -13,7 +13,7 @@ from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import families as fa
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links.boosts import card_boost_links
-from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
 from mtg_utils._analysis.value_readout import card_readout
 from mtg_utils.testkit import test_card
 

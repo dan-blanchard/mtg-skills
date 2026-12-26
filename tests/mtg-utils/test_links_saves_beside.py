@@ -14,11 +14,13 @@ from mtg_utils._analysis.links import (
 )
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.families import card_row
-from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.impact import BOARDS, BY_KIND
 from mtg_utils._analysis.value_readout import card_readout
 from mtg_utils.testkit import test_card
 
-LIMITED = BOARDS["limited"]
+LIMITED = BY_KIND["limited"]
+#: The board that reads the card's own cyclings.
+COUNTED = BOARDS["limited"]
 
 
 def _words(card: dict) -> dict[str, str]:
@@ -219,7 +221,7 @@ def test_a_sorcery_s_indestructible_holds_nothing_beside_it():
 )
 def test_a_counter_s_save_holds_the_combat_of_its_turn(card, kills, life):
     """G796 (1): the row counted whole cards, the combat with the counter in it."""
-    got = save_impact.saves(card, LIMITED)
+    got = save_impact.saves(card, COUNTED)
     assert 0.95 * kills < got.kills < 1.05 * kills
     assert 0.95 * life < got.life < 1.05 * life
 
