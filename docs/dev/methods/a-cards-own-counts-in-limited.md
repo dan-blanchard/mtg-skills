@@ -76,7 +76,7 @@ asked (a discard, a sacrifice, life gained, a second draw) stand as the log list
 **What a card hands to its bearer** (`handed`, beside `lines`). "Equipped creature has 'Whenever this creature attacks, you gain
 1 life'": the log writes each use as the equipped creature's, under a number of its own that Arena keeps behind the card that
 hands it out. Counted for 22 Equipment and Auras (`granted-lines/count.py`), in the games whose player's own deck holds
-the card, over the same copies and at the same reach as `lines`, raised by the share of such events the log lists; for a line that
+the card or who held a copy, over the same copies and at the same reach as `lines`, raised by the share of such events the log lists; for a line that
 gives the card up as it is used (Sunfire Torch), `accepted` is how often its "when you do" followed. Of the 21 with an earlier
 count of the same number, every one is that count to the last use. Two triggers handed out by one paragraph are not told apart and not in it, nor is a number whose words no source gives
 (Combat Research). The opponent's list is read for a creature of theirs (Morgul-Knife Wound). A SECOND, BLIND COUNT OF THESE 22 IS

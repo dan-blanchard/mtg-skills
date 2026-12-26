@@ -10,14 +10,15 @@ controller's ability it is (CR 113.8; `how_often.of_its_bearer`, kept on the lin
 made token's own trigger already stood). It comes over the turns the card is on a creature, the very turns
 its boost is read over (`boost_impact.bearer_turns`): an Equipment while it is out and you have a creature
 (CR 301.5c), or on the one it brings while that stays; an Aura with its creature (CR 704.5m). An attack and
-a hit come at the average creature's rate, "deals combat damage" at both (CR 510.1b, 510.1c), a step once
+a hit come at the average creature's rate, "deals combat damage" at both (CR 510.1b to 510.1d), a step once
 each turn of the player who has the creature (CR 500.1), a spell at the row of such casts. On the turn it
 comes the creature that was there before it may attack; one it brings may not (CR 302.6). Which way it
 errs: LOW for an attack or a hit (a player puts it on the creature that gets through, and what the card
 itself does for that is not read: menace, "can't be blocked"), LOW for a spell cast later on the turn it
 comes.
 
-Read so: life, cards, mana, counters and one-turn boosts (`impact.given_fires` is the one place). Red Mage's
+Read so: life, cards, mana, counters and one-turn boosts (`impact.given_fires` is the one place), and the
+prices paid at each use (`life_impact.card_use_turns` read the line without it). Red Mage's
 Rapier's +2/+0 and the counter of Security Bypass's connive had no reading at all.
 
 **Once, as before:** a trigger whose use gives up the thing that hands it out ("you may sacrifice Sunfire

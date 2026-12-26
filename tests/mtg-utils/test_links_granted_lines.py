@@ -44,7 +44,7 @@ def test_the_creature_it_brings_cannot_attack_at_once():
 
 def test_every_combat_damage_of_the_bearer():
     """ "Whenever this creature deals combat damage": to a player or, blocked or
-    blocking, to a creature (CR 510.1b, 510.1c): 1.3 times, 2 life each."""
+    blocking, to a creature (CR 510.1b to 510.1d): 1.3 times, 2 life each."""
     assert 2.4 < _figure("Quintessential Katana", "life", "yours") < 2.95
 
 
