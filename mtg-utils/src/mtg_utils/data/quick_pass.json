@@ -6528,14 +6528,15 @@
    "formula": "the card itself put onto the battlefield where an opponent's effect discards it",
    "lift": null,
    "factor": {
-    "step": "seldom"
+    "value": 0.006,
+    "what": "copies of Loxodon Smiter seen that came out on an opponent's turn, where the player cast none, counted on PIO (46 of 7,970, impact/mend-popular-gaps/c5_discarded.py; someone else's count: 46 of 7,906)"
    },
    "status": "quick pass",
-   "direction": "high",
-   "why": "a spell or ability an opponent controls makes you discard this card (Loxodon Smiter, Wilt-Leaf Liege): how many copies seen go that way is counted by nobody; seldom, like a card discarded this turn (.06), once a copy: HIGH, few decks make a player discard and this is one card of the hand",
+   "direction": "either",
+   "why": "a spell or ability an opponent controls makes you discard this card (Loxodon Smiter, Wilt-Leaf Liege, Obstinate Baloth): .006 of the copies seen in PIO, the one counted set that prints such a card, and .012 with those that came on the player's own turn past his casts, from a graveyard among them; carried to Brawl and Commander, where nobody counted: LOW with three opponents",
    "decision": "74, 75, 80",
    "example": "Loxodon Smiter",
-   "mark": "quick pass R2N.step.c5: discarded by an opponent's effect, seldom"
+   "mark": "quick pass R2N.step.c5: discarded by an opponent's effect, counted"
   },
   {
    "id": "R2N.step.c6",

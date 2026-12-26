@@ -310,12 +310,12 @@ def test_a_copy_is_never_cast_and_used_from_the_hand():
 
 
 # ── an opponent's effect discards the card itself ────────────────────────────────
-def test_a_card_put_out_in_place_of_its_discard_comes_seldom():
-    """One copy in ten, a 4/4 of some fifteen points: 1.5."""
+def test_a_card_put_out_in_place_of_its_discard_comes_as_often_as_counted():
+    """PIO's log: 46 of 7,970 copies seen, each a 4/4 of some seventeen points: .1."""
     ((_link, got),) = fm.link_rows(
-        fm.by_name("enters"), test_card("Loxodon Smiter"), LIMITED
+        fm.by_name("enters"), test_card("Loxodon Smiter"), COUNTED
     )
-    assert 1.0 < got["value"] < 2.2
+    assert 0.05 < got["value"] < 0.2
 
 
 # ── a creature made smaller for the turn ─────────────────────────────────────────

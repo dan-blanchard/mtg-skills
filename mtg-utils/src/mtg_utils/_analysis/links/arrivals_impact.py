@@ -215,7 +215,7 @@ SAME_NAME_ROW = "R2N.step.c6"
 TURNS_OVER = "not counted: the card exiled and back with its other face up"
 BACK_AS_IT_WAS = "unsized: the card exiled and back as it was: no card arrives"
 ITS_DISCARD = "unsized: an opponent's discard of this card (nobody counts it)"
-#: and its quick-pass row: once a copy, seldom.
+#: and its quick-pass row: as often a copy as one set counted it.
 ITS_DISCARD_ROW = "R2N.step.c5"
 #: "All" or "any number of" cards from any graveyard: every graveyard's cards,
 #: which the design's B2 gives no reading for (its count is one graveyard's).
