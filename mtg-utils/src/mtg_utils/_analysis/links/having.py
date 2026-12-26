@@ -623,6 +623,21 @@ def _counted(
     return _at_home(((part, cell[least - 1]) for part, cell in at), joined)
 
 
+def out_at_home(
+    kind: str, joined: tuple[tuple[int, float], ...], turn: int, board: Board
+) -> tuple[tuple[int, float], ...]:
+    """How many of a noncreature ``kind`` you have out at the end of own turn ``turn``
+    in the sets the asking card is played in, as (number, share): the ``joined`` count
+    over all sets for a set the file by set holds none of (:func:`_own`). A set's last
+    number is "so many or more", read as just so many (LOW)."""
+    own: list[tuple[float, list[list[float]]]] = _own("permanent", kind, board)
+    at = [(part, _apart(by_turn[min(turn, len(by_turn)) - 1])) for part, by_turn in own]
+    return tuple(
+        (n, _at_home(((part, dict(row).get(n, 0.0)) for part, row in at), share))
+        for n, share in joined
+    )
+
+
 def tail(n: int, share: float, least: int) -> float:
     """The chance that ``least`` or more of ``n`` creatures are of the kind."""
     return sum(

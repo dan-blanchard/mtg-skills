@@ -134,7 +134,7 @@ def test_the_counts_by_set_are_the_ones_measured() -> None:
     """``impact/judged-mana/by-set/make_out.py``'s output (2026-12-25)."""
     raw = files("mtg_utils").joinpath("data/kinds_in_play_by_set.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "5a87470d9c4eabe584973a081def489ed8e303e35424d5e5145a3fa75772939e"
+        "e0ec4fb246ca78549fcb5d2df0efb50a1f849d414d7c4163880a5f7c2b3d22d0"
     )
 
 

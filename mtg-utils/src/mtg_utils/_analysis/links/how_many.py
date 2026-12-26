@@ -965,6 +965,8 @@ def levels(key: str, board: Board, turn: int, *, out: bool, itself: bool) -> Spr
     if row is None:
         return ()  # a count :func:`amount_on` alone answers
     held = having.or_more(row, turn)
+    if key.startswith(PERMANENT):
+        held = having.out_at_home(key.removeprefix(PERMANENT), held, turn, board)
     if itself:
         held = tuple((n, share) for n, share in held if n)
         whole = sum(share for _n, share in held)

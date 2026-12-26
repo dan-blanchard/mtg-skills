@@ -1971,9 +1971,15 @@ def _placement_link(
     whom = _whom(tree, unit, node, obj, recipient, group=acts_on_a_group(node, unit))
     asks, conditional = _unit_asks(unit, node), _conditional(unit, node)
     if hones and asks is None and not conditional:
-        # the creature the Equipment is on, where you have one
         whom = {"who": "one", "side": "yours"}
-        asks, conditional = (_AN_EQUIPMENT, 1, False), True
+        if tag == "PutCounterAll" and count == 1:
+            # "on each Equipment you control": as many as you have, the creature with
+            # one more each
+            count, how, times = None, "counted", 1
+            counts = f"{how_many.PERMANENT}{_AN_EQUIPMENT}"
+        else:
+            # the creature the Equipment is on, where you have one
+            asks, conditional = (_AN_EQUIPMENT, 1, False), True
     if whom is None:
         leave(NO_CREATURE)
         return

@@ -6,6 +6,8 @@ card's own row of ``data/arrival.json``) times what the test says. A test that a
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from mtg_utils._analysis import value_readout as vr
@@ -14,6 +16,7 @@ from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links import face_down as fd
 from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links import how_many as hm
 from mtg_utils._analysis.links import noncreature_impact as nc
 from mtg_utils._analysis.links import own_casts, own_counts, paid, takes_impact
 from mtg_utils._analysis.links.boosts import card_boost_links
@@ -217,14 +220,31 @@ def test_a_saga_holds_what_it_took_until_its_last_chapter():
 
 # ── a hone counter ───────────────────────────────────────────────────────────────
 def test_a_hone_counter_raises_the_creature_its_equipment_is_on():
-    """+1/+0 on one creature (CR 122.1j), where you have an Equipment: a sixth to a
-    quarter of the turns, so well under the +1/+1 of the same event (Haazda Vigilante,
-    1.9)."""
+    """+1/+0 for each Equipment (CR 122.1j), as often as HOB's log has the line (2.07 a
+    copy), by the Equipment HOB's average deck has out on those turns: .1 on turn 2, .36
+    on turn 5, .47 on turn 7. .75 counters, at 1.4 points of win chance each."""
     dwalin = test_card("Dwalin, Weaponmaster")
     (link,) = card_boost_links(dwalin)
-    assert (link.power, link.toughness, link.asks[0]) == (1, 0, "Subtype:Equipment")
-    assert 0.1 < bi.link_boosted(link, dwalin, LIMITED).value < 0.8
+    assert (link.power, link.toughness, link.asks) == (1, 0, None)
+    assert link.counts == f"{hm.PERMANENT}Subtype:Equipment"
+    assert 0.6 < _printed("Dwalin, Weaponmaster", "boosts", "counters placed") < 0.95
+    assert 0.8 < _printed("Dwalin, Weaponmaster", "boosts", "yours") < 1.4
     assert not _silent("Dwalin, Weaponmaster")
+
+
+def test_how_many_equipment_there_are_is_the_own_sets_count():
+    """The average deck of FIN has .57 Equipment out at the end of turn 6, HOB's .42, all
+    sets' .30; a set nobody counted reads all sets'."""
+
+    def mean(sets: tuple[tuple[str, float], ...]) -> float:
+        board = replace(LIMITED, sets=sets)
+        key = f"{hm.PERMANENT}Subtype:Equipment"
+        return sum(n * p for n, p in hm.levels(key, board, 6, out=False, itself=False))
+
+    assert 0.55 < mean((("FIN", 1.0),)) < 0.60
+    assert 0.40 < mean((("HOB", 1.0),)) < 0.45
+    assert 0.26 < mean(()) < 0.34
+    assert mean((("MKM", 1.0),)) == pytest.approx(mean(()))
 
 
 # ── the pile not taken ───────────────────────────────────────────────────────────

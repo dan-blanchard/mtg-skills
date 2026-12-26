@@ -135,6 +135,7 @@ from mtg_utils._analysis.links import (
     holds,
     how_many,
     how_often,
+    own_counts,
     rare_conditions,
     turn_events,
 )
@@ -1532,7 +1533,7 @@ def _profile(
         _as_life(read), printed_value(card), board, stays_as(card), note=noted.append
     )
     once = not read.repeatable or bool(held_back(_as_life(read), board))
-    return weighed(profile, when), once
+    return weighed(own_counts.level(link, profile), when), once
 
 
 def stock_gain(
@@ -4883,6 +4884,11 @@ def _counted_part(
     if link.conditional and not _asks_its_count(link):
         return _count_while(link, card, board, when)
     link = answered(link)
+    if link.held == COUNTER and link.counts.startswith(how_many.PERMANENT):
+        # one on each permanent of a kind, by how many there are on the turns the line
+        # is used on: as often as its own count says. (No other boost reads its line's
+        # own count yet: ``docs/plans/backlog.md``.)
+        link = own_counts.on(card, link, board)
     if link.who == GROUP and link.counts.startswith(how_many.ATTACHED_IT):
         # what is attached is attached to one creature of the group, not to each
         one_of = at_level(link, 1)
