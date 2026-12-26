@@ -114,6 +114,9 @@ def _figure(name, family, part):
         # its death takes 3, .445 a copy, .95 delivered: face up and turned up have the
         # line both, and one count
         ("Hunted Bonebrute", "life", "theirs", 1.269),
+        # "if this creature has one or more +1/+1 counters on it, you may remove a +1/+1
+        # counter from it. If you do, draw a card": 1.021 upkeeps with a counter, .95
+        ("Ingenious Prodigy", "draw", "yours", 0.970),
     ],
 )
 def test_what_the_count_or_the_card_already_holds(name, family, part, figure):
@@ -127,9 +130,12 @@ def test_what_the_count_or_the_card_already_holds(name, family, part, figure):
         # decks built round it, a ceiling; ours, .808 a copy at .7, stands under it
         ("Avengers Assemble!", "draw", 0.808 * 0.7 * 0.95),
         # "if there are five or more mana values among cards in your graveyard, you may
-        # pay 2 life. If you do, draw a card": ours, .858, comes down to the .551 logged;
-        # .7 of them do, and life and card come equally often
-        ("Sanguine Spy", "life", -2 * 0.551 * 0.7 * 0.95),
+        # pay 2 life. If you do, draw a card": ours, .858 x .7 = .60, comes down to the
+        # .551 logged, which hold the five mana values; an offer of life is no condition
+        # (Raiders' Spoils), and life and card come equally often
+        ("Sanguine Spy", "life", -2 * 0.551 * 0.95),
+        # beside it the surveil of its other ability, .392 a copy x .95 x .25 of a card
+        ("Sanguine Spy", "draw", 0.551 * 0.95 + 0.093),
     ],
 )
 def test_an_if_about_its_players_cards_makes_the_count_a_ceiling(name, family, figure):
@@ -157,6 +163,17 @@ def test_two_counted_lines_of_one_tap_both_happened(name, family, part, figure):
     """Shares of the same copies, so added (G769 (3)); the instructions of one use are
     put together line by line, never one line laid against the other."""
     assert _figure(name, family, part) == pytest.approx(figure, abs=0.005)
+
+
+def test_an_offer_of_mana_is_asked_beside_the_condition_the_count_holds():
+    """Furious Forebear, "Whenever a creature you control dies while this card is in your
+    graveyard, you may pay {1}{W}. If you do, return this card": the log holds that it
+    lay there, not that the mana was paid."""
+    card = testkit.test_card("Furious Forebear")
+    (link,) = (one for one in card_draw_links(card) if one.route == "to_hand")
+    held = oc.on(card, link, COUNTED)
+    assert held.own_use is not None
+    assert not held.own_use.asked
 
 
 # invariant: the draws are not what comes once

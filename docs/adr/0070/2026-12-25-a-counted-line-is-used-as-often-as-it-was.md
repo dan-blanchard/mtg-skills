@@ -16,6 +16,10 @@ the one card Hideaway exiles, come once a card. Still taken off: what is asked a
 "you may" that was taken, on what it buys and on its price alike. An "if you don't" reads the other share (Devouring
 Sugarmaw's tap: 1.229 upkeeps, .177 paid, 1.011 taps).
 
+An offer the numbers take for no condition ("you may pay 2 life. If you do, draw a card") is none here either. Beside the
+line's own condition nothing is asked then that the count does not hold: Sanguine Spy .62 cards and -1.05 life, Ingenious
+Prodigy .97 cards. An offer of mana stays asked (Furious Forebear).
+
 **What stays asked is asked on the count's own turns.** A counted condition ("if you control a Demon" of Unholy Annex) at its
 chance on each of them; one nobody counts at the one condition value, on every use counted: the kind had held such a line
 to one use, since how often it came was unknown. A line that counts its own uses (Savanti Romero, The One Ring) grows by the

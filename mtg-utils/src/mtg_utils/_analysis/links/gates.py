@@ -1119,7 +1119,10 @@ def _asked_as_it_resolves(link: object, card: dict) -> bool:
     condition phase typed nowhere, which nothing says the count holds. Where the share
     of a "you may" that was taken is counted, that share holds its "if you do"; one
     that follows no offer (The Misty Mountains Cold's hangs on four Treasures) stays
-    asked, and no share is counted for it."""
+    asked, and no share is counted for it. An offer no reader takes for a condition
+    ("you may pay 2 life. If you do, draw a card": :func:`_waits_on_another`) is none
+    here either, so beside it the line's own condition is all there was (Sanguine
+    Spy)."""
     one = cast("Any", link)
     at = unit_of(card, link)
     if at is None:
@@ -1133,14 +1136,15 @@ def _asked_as_it_resolves(link: object, card: dict) -> bool:
         return True
     of_the_line = conditions_of_the_line(unit)
     restrictions = list_field(unit.node, "activation_restrictions")
-    taken = one.own_use.accepted is not None and _makes_an_offer(unit.node)
+    offers = _makes_an_offer(unit.node)
+    taken = one.own_use.accepted is not None and offers
     states = any(tag_of(r) in _STATES for r in restrictions)
     if not (of_the_line or offered or taken or states):
         return True
     left = [
         cond
         for cond in _stated(unit.node)
-        if cond not in of_the_line and not (taken and tag_of(cond) in _OF_AN_OFFER)
+        if cond not in of_the_line and not (offers and tag_of(cond) in _OF_AN_OFFER)
     ]
     done = [part for part in iter_typed_nodes(unit.node) if does(link, part)]
     return bool(left) and (
