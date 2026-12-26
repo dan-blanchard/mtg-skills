@@ -9187,9 +9187,15 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   deck, which is what own value means, and LOW for the player who aims at him on purpose (fit's part). The figure does not say so.
 ### Left by `left-numbers-3` (2026-12-25)
 
-- "Activate only if ..." is asked by no family: `gates.conditions_of_the_line` in `gates._way_to`, in place of the trigger's own
-  condition, asks it, and 23 limited cards move (Baxter Building .305 to .205 cards, Rivendell .241 to .124, Minas Tirith .482 to
-  .163, the max-speed Surveyors .294 to .04): HIGH until it is asked and each is read.
+- Max speed reads about half of what the decks that ask for it reach (`gates._at_max_speed`, LOW, row R2E.speed.j2): counted in a
+  quarter of the logged Aetherdrift games, a Leonin Surveyor in play stands beside max speed on .06 .29 .39 .47 .51 of turns 5 to 9
+  as the turn begins and on .32 .44 .52 .56 .59 as it ends; the reader says .01 .05 .13 .19 .25. Missing: the turn of the last rise
+  itself (a second main phase, an end step), the other engines (out first beside .3 to .5 of such cards), and that a deck that dealt
+  damage last turn does so again. Hour of Victory .15 cards (the logs: .47 uses a copy), Starting Column .19, the Surveyors .08 to
+  .11, Slick Imitator .08 (.29), Gas Guzzler .12 (.53 at most), Risen Necroregent .09 (.95). It wants a counted curve, by turn.
+- "Activate only if" on LOW readings: two attackers are every deck's, not those of the decks that play Minas Tirith (.35 for .28 on
+  turn 6 to 8); Lagomos, Hand of Hatred counts five deaths of the average deck's, not its own Elemental each turn; Master's
+  Manufactory enters turned over, an artifact that came this turn, so its first Golem is certain (.05 Golems, the logs say .77).
 - Conditions nobody counts, at the general .7 though the line's other condition is counted: a number of lands that is prime
   (Zimone, All-Questioning) and a Glimmer you control (Glimmer Seeker), each ONE token a game; eight artifacts (Golbez, Crystal
   Collector's life), cards in hand (Bandit's Talent), a counter a permanent had (Leader's Talent). "If it's your main phase" on All-Out Assault's own arrival is always so, LOW. "Dealt

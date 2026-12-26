@@ -123,7 +123,8 @@ class Gate:
     a price beside the cast asks that the card's own cost does not; whether the card
     that asks is a creature of yours that is ``out``, and ``itself`` one of the kind (of
     a card NOT out, its other half: :func:`_its_other_half`, ``mana`` that half's own);
-    the ``first`` link of the line, whose offer a :data:`MISSED` one waits to miss."""
+    the ``first`` link of the line, whose offer a :data:`MISSED` one waits to miss;
+    ``to_use``: without it the ability may not be used at all ("activate only if")."""
 
     kind: str
     least: int = 1
@@ -133,6 +134,7 @@ class Gate:
     out: bool = False
     itself: bool = False
     first: object = None
+    to_use: bool = False
 
 
 @functools.cache
@@ -1134,7 +1136,8 @@ def _way_to(
         return None
     if any(id(one) not in clauses for one in chain.wrappers):
         return None
-    asked: list[object] = []
+    # "activate only if ..." stands before every instruction of its line (CR 602.1b)
+    asked = list(restricting_conditions(unit.node))
     inside = list_field(effect, "static_abilities")
     halves = counters_or_body(unit) or ()
     for owner in (unit.node, *reversed(chain.wrappers), *inside):
@@ -1208,7 +1211,8 @@ def unit_gates(
     the whole line or on one effect of it; of several, the one that gates the others."""
     node = tree.units[index].node
     way = _on_its_way(tree, index, link)
-    stated = way[0] if way else _stated(node)
+    to_use = [] if way else list(restricting_conditions(node))
+    stated = way[0] if way else _stated(node) or to_use
     counted = getattr(link, "own_use", None)
     if counted is not None and counted.holds:
         # the line's own count holds the line's own condition (``own_counts.on``)
@@ -1229,6 +1233,11 @@ def unit_gates(
     if not stated or (len(stated) > 1 and not way):
         return (), False
     found = [_gate(part, card, link) for part in _parts(stated)]
+    first = _parts(list(restricting_conditions(node)))
+    found = [
+        replace(gate, to_use=True) if gate and part in first else gate
+        for part, gate in zip(_parts(stated), found, strict=True)
+    ]
     gates = tuple(dict.fromkeys(g for g in found if g is not None))
     if getattr(link, "verb", "") == _SEARCHED:
         # a card searched for is its player's pick, no card off the top (CR 701.23a)
@@ -1257,6 +1266,24 @@ def conditions_of_the_line(unit: AbilityUnit) -> tuple[object, ...]:
     stated = getattr(unit.node, "condition", None) if unit.origin == "trigger" else None
     asked = [stated] if isinstance(stated, TypedMirrorNode) else []
     return (*asked, *restricting_conditions(unit.node))
+
+
+def asked_to_use(link: object, card: dict) -> bool:
+    """Whether an "activate only if" stands before the ability ``link`` reads."""
+    at = unit_of(card, link)
+    if at is None:
+        return False
+    return any(True for _ in restricting_conditions(at[0].units[at[1]].node))
+
+
+def uncounted_to_use(link: object, card: dict) -> bool:
+    """Whether the ability ``link`` reads asks "activate only if" something no file
+    counts, so the one condition value stands for it."""
+    at = unit_of(card, link)
+    if at is None:
+        return False
+    asked = _parts(list(restricting_conditions(at[0].units[at[1]].node)))
+    return any(_gate(part, card, link) is None for part in asked)
 
 
 def _makes_an_offer(node: object) -> bool:
@@ -1826,6 +1853,13 @@ def waits_each_turn(link: object) -> bool:
     )
 
 
+def waits_to_be_used(link: object, asked: Iterable[Gate]) -> bool:
+    """Whether ``link``, used once, is used on the first turn all it asks is there: a
+    line that waits at a step of each turn, and an ability "activate only if" holds back
+    (CR 602.1b): its player keeps the sacrifice until then."""
+    return waits_each_turn(link) or any(gate.to_use for gate in asked)
+
+
 def _used_once(link: object, *, whole: bool) -> bool:
     """Whether a family counts ``link`` once a copy: it does not repeat, or a word
     holds it to one use; ``whole``: files count all it waits for, so its condition is
@@ -1843,14 +1877,18 @@ def met_first(
     board: Board,
     stays: Stays,
 ) -> Profile:
-    """When a line that waits each turn and is used once is first used, by own turn, of
-    the copies that are out for its first step, on own turn ``came``: the chance that
+    """When a line that waits (:func:`waits_to_be_used`) and is used once is first used,
+    by own turn, of the copies that are out for its first step, or whose mana is there
+    for it, on own turn ``came``: the chance that
     all of ``asked`` is there while the card is still out and was not all there before.
     What happens in a turn is asked anew each turn (at a step of every player's, on each
     of a round's), what stands is there as often as it ever was (LOW: it comes and
-    goes). A creature that came this turn has not attacked (CR 302.6)."""
+    goes). A creature that came this turn has not attacked (CR 302.6). A card used from
+    the graveyard lies there while the game lasts."""
     from mtg_utils._analysis.links.impact import from_turn
 
+    if getattr(_use_facts(link), "graveyard", False):
+        stays = ""
     turns = from_turn(came, board, stays, 0, mana_value)
     if not turns or not turns[0][1]:
         return ()
@@ -1915,7 +1953,7 @@ def _over_its_turns(
     one = cast("Any", link)
     met, later, use = _all_there(asked), 0, _use_facts(one)
     once = _used_once(one, whole=whole)
-    if waits := waits_each_turn(one) and once:
+    if waits := once and waits_to_be_used(one, [gate for gate, _there in asked]):
         met = _ever(asked, one, card, board)
         passed = getattr(use, "step", "") in PASSED_STEPS
         later = int(getattr(use, "sick", False) or passed)
@@ -1990,7 +2028,8 @@ def by_turn[L](link: L, card: dict, board: Board) -> tuple[L, When]:
         told = [(dies, lambda _turn: pumped_share(dies))], True
     asked, whole = told
     met = _all_there(asked)
-    if waits_each_turn(link) and _used_once(link, whole=whole):
+    every = [gate for gate, _there in asked]
+    if waits_to_be_used(link, every) and _used_once(link, whole=whole):
         met = _ever(asked, link, card, board)
     if not whole:
         return link, lambda turn: board.conditional * met(turn)
@@ -2163,7 +2202,7 @@ def cut(
             profile = growing.grown(profile, growth, mana_value, board, stays)
             continue
         there = when(gate, mana_value, board, stays) if once else None
-        if there is not None and waits_each_turn(link):
+        if there is not None and waits_to_be_used(link, (gate,)):
             waits.append((gate, there))
             continue
         profile = held(profile, gate, mana_value, board, stays)

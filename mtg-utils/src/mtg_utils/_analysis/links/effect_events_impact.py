@@ -317,9 +317,12 @@ def _as_it_holds(
     """``uses_of`` at the counted chance ``held`` of the link's condition on each turn;
     of a line that waits each turn and is used ``once``, on the turns it is first there
     (``gates.at_first``)."""
-    if not once or link.asks is None or not gates.waits_each_turn(link):
+    if not once or link.asks is None:
         return tuple((turn, n * held(turn)) for turn, n in uses_of)
-    gate = gates.Gate(link.asks[0], when=gates.moment(link))
+    first = gates.asked_to_use(link, card)
+    gate = gates.Gate(link.asks[0], when=gates.moment(link), to_use=first)
+    if not gates.waits_to_be_used(link, (gate,)):
+        return tuple((turn, n * held(turn)) for turn, n in uses_of)
     copy = printed_value(card), board, stays_as(card)
     return gates.at_first([(gate, held)], uses_of, link, *copy)
 

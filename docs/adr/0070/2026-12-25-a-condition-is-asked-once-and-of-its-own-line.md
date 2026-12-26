@@ -34,6 +34,19 @@ at each such step whose condition files count whole repeats as every other line 
 What a step's line does beside its card's own removal under the same condition is done once (`reads._gone_the_first_time`): Eye of
 Jace's 2 life at seven cards in the graveyard, .90 -> .29 on Brawl.
 
+**"Activate only if ..."** (CR 602.1b) stands before every instruction of its ability, so whichever family reads one asks it, by the
+reader of any other condition (`gates._way_to`, `unit_gates`), once. An ability used again and again is used on the turns its mana
+is there, each at that turn's share: the general .7 held it to one use, on the first of them. One that gives its own card up, or may be
+used only once, waits: its player keeps it until the condition is met while the mana is there (`gates.waits_to_be_used`, a card in
+the graveyard for the rest of the game). In the logged decks that play the three lands, on the turns they lie there with the mana,
+a creature with toughness 4 or greater stands on .38 .44 .49 .51 .54 of turns 5 to 9, a legendary creature on .33 .44 .48 .51 .53 of
+turns 4 to 8, two attack on .18 .30 .35 .37 .38: by hand .22, .17 and .24 cards. Read: Baxter Building .305 -> .205, Rivendell .241
+-> .151, Minas Tirith .482 -> .163 (LOW: every deck's attacks, not those of the decks that play it); Avishkar Raceway .099 -> .025,
+Bonders' Enclave .397 -> .204, the five Surveyors .29 -> .08 to .11, Starting Column .670 -> .188, Hour of Victory .536 -> .150, Gas
+Guzzler .601 -> .123, Cephalid Coliseum .081 -> .118 and Thought Shucker .073 -> .166 cards, Potioner's Trove 1.07 -> 1.59 life,
+Barbarian Ring .169 -> .078 creatures. What no file counts keeps the general value and says HIGH (`errs.TO_USE`: Lilypad Village,
+Blitzball, Bonecache Overseer).
+
 **What rightly keeps both** a counted share and the general value: a payment of mana nobody counts, another player's choice, a
 whole hand given up.
 

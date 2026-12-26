@@ -56,8 +56,11 @@ def _line(name: str, unit: int) -> ac.Ability:
         ("The Gold Saucer", "draw", "yours", 0.08, 0.12),
         # .07 uses x a creature card there .6
         ("Rat King, Verminister", "enters", "creature", 0.034, 0.045),
-        # its price is paid no more often than the spell is copied: max speed counted
-        ("Slick Imitator", "leave", "yours", 0.03, 0.045),
+        # its price is paid no more often than the spell is copied: kept for max speed
+        # (.05 .13 .19 .25 .28 of turns 6 to 10), ever while it is out for .08 of the
+        # copies of turns 2 and 3, .10 of 4 and 5, .17 of 6 and 7, .25 and more later:
+        # .11, with a spell to copy .083 (the logs: .29 a copy)
+        ("Slick Imitator", "leave", "yours", 0.065, 0.105),
     ],
 )
 def test_a_figure_is_the_hand_figure(name, family, part, low, high) -> None:

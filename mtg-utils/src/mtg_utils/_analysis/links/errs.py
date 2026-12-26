@@ -10,7 +10,8 @@ table's order is its row. ``looked``: ``cast`` for a condition looked at as the 
 cast or enters, ``out`` for one looked at later. Of a condition's negation (``not:``)
 the direction turns round; of "this or that" each arm says its own.
 
-One word is no row of the table: :data:`OWN_COLOUR` is built here.
+Two words are no rows of the table: :data:`OWN_COLOUR` and :data:`TO_USE` are built
+here.
 """
 
 from __future__ import annotations
@@ -112,6 +113,16 @@ OWN_COLOUR = Err(
 )
 
 
+#: "Activate only if" something no file counts: the one condition value was measured on
+#: conditions a card's own deck is built to meet.
+TO_USE = Err(
+    "CR 602.1b",
+    HIGH,
+    "an ability that may be activated only if something is so that no file counts, at"
+    " the one condition value",
+)
+
+
 def _asks_its_colour(link: object, card: dict) -> bool:
     """Whether the trigger ``link`` reads is asked of a colour its card is."""
     from mtg_utils._analysis.links.boosts import event_read
@@ -138,6 +149,7 @@ def of_link(link: object, card: dict) -> tuple[Err, ...]:
         at = gates.unit_of(card, link)
         held, whole = gates.unit_gates(card, *at, link) if at else ((), False)
         found += [err for gate in held if whole for err in of_gate(gate)]
+        found += [TO_USE] if not whole and gates.uncounted_to_use(link, card) else []
     unread = getattr(link, "amount", None) is None and not getattr(link, "count", 0)
     if unread and growing.of_line(card, gates.line_of(link)):
         found += _met("conditions", [gates.GROWING], looked=_OUT)
@@ -153,4 +165,4 @@ def said(errs: Iterable[Err]) -> tuple[str, ...]:
     )
 
 
-__all__ = ["ERRS", "WAYS", "Err", "of_event", "of_gate", "of_link", "said"]
+__all__ = ["ERRS", "TO_USE", "WAYS", "Err", "of_event", "of_gate", "of_link", "said"]
