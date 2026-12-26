@@ -31,7 +31,6 @@ from typing import Any
 
 from mtg_utils._analysis.card_reads import part_of
 from mtg_utils._analysis.links import ability_classes as ac
-from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import choices as ch
 from mtg_utils._analysis.links import errs, own_counts
 from mtg_utils._analysis.links import families as fm
@@ -39,7 +38,6 @@ from mtg_utils._analysis.links import fit as ft
 from mtg_utils._analysis.links import paid as pa
 from mtg_utils._analysis.links import prices as pr
 from mtg_utils._analysis.links.answers import said
-from mtg_utils._analysis.links.boosts import COUNTER, BoostLink
 from mtg_utils._analysis.links.face_down import turning
 from mtg_utils._analysis.links.impact import (
     BOARDS,
@@ -197,9 +195,7 @@ def _said(
     read = as_read(card, fam.name)
     links = (link for side in fam.sides for link in fam.built(read, side))
     if not any(
-        errs.of_link(link, read, board)
-        or own_counts.said(read, link, board)
-        or _read_low(read, link, board)
+        errs.of_link(link, read, board) or own_counts.said(read, link, board)
         for link in links
     ):
         return {}
@@ -211,8 +207,6 @@ def _said(
             continue
         words = errs.said(errs.of_link(link, read, board))
         count = own_counts.said(read, link, board)
-        if low := _read_low(read, link, board):
-            words = (*words, low)
         own = [(part, unit) for part, unit, _value in row["parts"]]
         for key in [k for k in own if k in every] or every:
             out.setdefault(key, {}).update(dict.fromkeys(words))
@@ -229,16 +223,6 @@ def _said(
             kind = f"its kind's figure: {beside.get(key, 0.0):.3g}"
             out[key].update(dict.fromkeys((*words, kind)))
     return {key: tuple(words) for key, words in out.items()}
-
-
-def _read_low(card: dict, link: object, board: Board) -> str:
-    """The word of a counter that other cards set off, where the average deck's rate it
-    is read at is below its holders' own (``own_counts.read_low``: the boosts read no
-    count yet)."""
-    counted = board.own_counts and isinstance(link, BoostLink) and link.repeatable
-    if not counted or link.held != COUNTER:
-        return ""
-    return own_counts.read_low(card, link, board, bi.uses_read(link, card, board))
 
 
 def _counts_unread(fam: fm.Family, card: dict, board: Board) -> tuple[str, ...]:

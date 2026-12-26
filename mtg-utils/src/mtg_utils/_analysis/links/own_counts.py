@@ -255,7 +255,7 @@ def _whole(oid: str) -> str:
 
 
 def _enough(entry: Mapping[str, Any]) -> bool:
-    return entry["copies"] >= table()["meta"]["least_copies"]
+    return entry["copies"] >= least_copies()
 
 
 def _casts(entry: Mapping[str, Any] | None) -> Curve:
@@ -288,6 +288,16 @@ def stay(card: dict) -> tuple[Curve, ...] | None:
     if entry is None or not _enough(entry) or "stay" not in entry:
         return None
     return tuple(map(tuple, entry["stay"]))
+
+
+def came_on(card: dict) -> tuple[int, ...]:
+    """By own turn, the copies each row of :func:`stay` stands on."""
+    return tuple((_entry(card) or {}).get("came", ()))
+
+
+def least_copies() -> int:
+    """The copies under which a count says too little."""
+    return table()["meta"]["least_copies"]
 
 
 def use(card: dict, unit: str) -> Use | None:
@@ -812,6 +822,7 @@ def _is_damage_by_a_kind(side: object) -> bool:
 READ_BY = frozenset(
     {
         "BodyLink",
+        "BoostLink",
         "CostLink",
         "CounteringLink",
         "DeathLink",
@@ -921,26 +932,6 @@ def unread(card: dict, link: object, board: Board) -> str:
         return ""
     times = math.fsum(counted.uses)
     return f"LOW: counted {times:.2f} a copy, its count unread: several abilities' key"
-
-
-def read_low(card: dict, link: object, board: Board, uses: float) -> str:
-    """The word of a line that other cards set off, of a family that reads no count
-    (:data:`READ_BY`), where the average deck's ``uses`` of it a game are fewer than its
-    holders' own (Bloodbriar: .51 permanents given up a copy, .14 read); ``""`` else."""
-    if not board.own_counts or type(link).__name__ in READ_BY:
-        return ""
-    if (at := gates.unit_of(card, link)) is None or _is_of_its_bearer(link):
-        return ""
-    counted = use(card, f"{at[0].name}|{at[1]}")
-    if counted is None or counted.set_off != PRINTED_ONLY or counted.mark == SILENT:
-        return ""
-    times = math.fsum(counted.uses) * counted.taken
-    if round(times, 1) <= round(uses, 1):
-        return ""
-    return (
-        f"LOW: counted {times:.2f} a copy in the decks that hold it, read at "
-        f"{uses:.2f}, the average deck's"
-    )
 
 
 def said_paid(card: dict, uses: Curve) -> str:

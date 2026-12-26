@@ -334,10 +334,11 @@ def test_the_army_goes_with_the_creature_that_dies():
 @pytest.mark.parametrize(
     ("name", "counters", "points"),
     [
-        # .8 casts of a one-mana creature, about 2.8 upkeeps out; another creature of
-        # yours there as the turn BEFORE ended (.13 of the second turns, .49, .68, .77):
-        # 1.4 returns, a counter each; 2.2 points a counter on turn 4, 1.4 on turn 8
-        ("Mistbreath Elder", (1.25, 1.5), (2.3, 2.7)),
+        # its upkeep came 2.35 times a copy, as logged; another creature of yours there
+        # as the turn BEFORE ended (.13 of the second turns, .49, .68, .77), over half
+        # of them: 1.25 returns, a counter each; 2.2 points a counter on turn 4, 1.4 on
+        # turn 8
+        ("Mistbreath Elder", (1.15, 1.35), (2.0, 2.4)),
         # a counter each time it attacks and draws (.61), on one of your creatures: 1.8
         ("Talion's Messenger", (0.5, 0.75), (1.1, 1.3)),
         # the third token in one turn, seldom (.1) of half a token's arrival, on each of
@@ -407,11 +408,11 @@ def test_a_nonland_card_discarded_is_not_every_card_discarded():
 
 # invariant: next-57's reading; only the helper above takes a board now
 def test_mana_of_three_colours_on_one_use_is_seldom_there():
-    """Paragon of Modernity: .17 points of its +1/+1 for a turn, and on a tenth of its
-    .3 uses a counter that stays on a 2/2 flier (1.4 points)."""
+    """Paragon of Modernity, used .644 times a copy: .37 points of its +1/+1 for a turn
+    each, and on a tenth of them a counter that stays on a 2/2 flier (2 points)."""
     got = _figures("Paragon of Modernity", "boosts")
-    assert 0.02 < got["counters placed"] < 0.05
-    assert 0.19 < got["yours"] < 0.23
+    assert 0.05 < got["counters placed"] < 0.075
+    assert 0.32 < got["yours"] < 0.41
     assert _silent("Paragon of Modernity") == set()
 
 
@@ -456,14 +457,14 @@ def test_the_tap_a_counters_creature_is_handed_is_one_attack_of_it():
     assert _silent("Bola Slinger") == set()
 
 
-# invariant: next-57's reading; only the helper above takes a board now
+# invariant: next-57's reading, asked of the kinds' board by name
 @pytest.mark.parametrize("name", ["Wrench", "Trusty Boomerang"])
 def test_the_tap_an_equipped_creature_has_is_used_as_an_ability_is(name):
     """A one-mana Equipment out from turn 2 or so for about five turns, an ability with
     a {T} and mana used on about an eighth of them: .5 to .7."""
     (link,) = taps.card_tap_links(test_card(name))
     assert (link.handed, link.use_kind) == (taps.AT_WILL, "mana_tap")
-    assert 0.45 < _figures(name, "taps")["theirs: tapped"] < 0.75
+    assert 0.45 < _figures(name, "taps", KINDS)["theirs: tapped"] < 0.75
 
 
 # invariant: the kinds' reading of next-57, asked of the kinds' board by name
@@ -547,16 +548,18 @@ def test_a_creature_that_untaps_as_it_deals_its_damage_has_vigilance():
         # its own attacks 1.242 as logged; the creature it hands the line to attacks on
         # .555 of its .88 arrivals, another creature's attack: .489; 1.73 of both
         ("Bola Slinger", "taps", "theirs: tapped", 1.68, 1.78),
-        # cast .881 times, as its kind; Wrench .916 times and .4 of a turn sooner: over
-        # .591 x 1.040 = .615
-        ("Trusty Boomerang", "taps", "theirs: tapped", 0.575, 0.605),
-        ("Wrench", "taps", "theirs: tapped", 0.61, 0.66),
+        # cast .881 times, as its kind, and back in its owner's hand after 2.2 turns for
+        # its kind's 3.0: over .591 x .74 = .438; Wrench .916 times, .4 of a turn sooner,
+        # and there for 4.4 turns for 3.4: about .591 x 1.040 x 1.27 = .78
+        ("Trusty Boomerang", "taps", "theirs: tapped", 0.44, 0.50),
+        ("Wrench", "taps", "theirs: tapped", 0.72, 0.82),
         # its arrival .738 a copy, the tap taken .396 of the times: .292
         ("Spider-Man, To the Rescue", "taps", "yours: tapped as a price", 0.28, 0.305),
-        # 2.26 points on .881 casts; the Katana's .946, .8 of a turn sooner: over 2.43;
-        # Wrench's .916, .4 sooner: over 2.35
-        ("Quintessential Katana", "boosts", "yours", 2.43, 2.6),
-        ("Wrench", "boosts", "yours", 2.35, 2.45),
+        # 2.26 points on .881 casts; the Katana's .946, .8 of a turn sooner: over 2.43,
+        # and it stays 5.75 turns for 3.7: over 3.77; Wrench's .916, .4 sooner, 4.4 turns
+        # for 3.4: over 2.98
+        ("Quintessential Katana", "boosts", "yours", 3.77, 4.4),
+        ("Wrench", "boosts", "yours", 2.98, 3.3),
     ],
 )
 def test_a_logged_card_reads_its_own_count(name, family, part, low, high):

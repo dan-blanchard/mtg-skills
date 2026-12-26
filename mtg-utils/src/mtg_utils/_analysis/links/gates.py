@@ -1464,6 +1464,8 @@ def _asked_as_it_resolves(link: object, card: dict) -> bool:
     offers = _makes_an_offer(unit.node)
     taken = one.own_use.accepted is not None and offers
     states = any(tag_of(r) in _STATES for r in restrictions)
+    if _paid_for_what_it_is(unit):
+        return False
     if not (of_the_line or offered or taken or states):
         return True
     left = [
@@ -1481,6 +1483,29 @@ def _asked_as_it_resolves(link: object, card: dict) -> bool:
         )
     )
 
+
+def _paid_for_what_it_is(unit: AbilityUnit) -> bool:
+    """Whether ``unit`` is an ability with a price that does nothing but where its own
+    card is what it asks ("{1}{B}: If this creature is a Cleric, put a deathtouch
+    counter on it ..."): its player sees that before they pay, and nobody pays for
+    nothing, so every logged use met it."""
+    asked = _stated(unit.node)
+    return (
+        unit.kind == "Activated"
+        and bool(asked)
+        and all(tag_of(cond) == _ITS_OWN_CARD for cond in asked)
+        and all(
+            any(
+                getattr(wrapper, "condition", None) in asked
+                for wrapper in gating_wrappers(unit.node, one.node).wrappers
+            )
+            for one in unit.effects
+        )
+    )
+
+
+#: phase's condition on what the ability's own card is as it resolves.
+_ITS_OWN_CARD = "SourceMatchesFilter"
 
 #: What a family's link says of the condition its number counts by itself (several of a
 #: kind, a cast from another zone), as it stands once the line's own count holds it.

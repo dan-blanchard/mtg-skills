@@ -11,6 +11,7 @@ from __future__ import annotations
 import ast
 import inspect
 import pathlib
+from dataclasses import replace
 
 import pytest
 
@@ -169,10 +170,11 @@ def test_a_card_that_keeps_its_counters_is_sized_as_before():
     assert not got.words
 
 
+# invariant: the kinds' reading, no card's own counts
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, 3.3706),
+        (replace(LIMITED, own_counts=False), 3.3706),
         (COMMANDER, 3.000),
     ],  # the step on the same creature, 2026-12-25
 )  # repinned: hold's level (slice H)
@@ -282,8 +284,6 @@ def test_nothing_reads_the_number():
         # who is of a kind, what a card states, the event rates: no number of the file
         "_analysis/links/token_counts.py",
         "_analysis/links/trick_impact.py",
-        # how often a line is read, beside its own count: a word on the sheet
-        "_analysis/value_readout.py",
     ]
 
 

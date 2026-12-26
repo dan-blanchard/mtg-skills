@@ -21,6 +21,7 @@ from mtg_utils._analysis.links import (
     arrivals_impact,
     arriving_bodies,
     body_presence,
+    boost_impact,
     draw_impact,
     effect_events_impact,
     faces,
@@ -742,10 +743,10 @@ def test_a_share_that_is_not_the_lines_own_says_so(name, links, word):
     assert ("carried" in said, "LOW" in said) == (word == "carried", word == "LOW")
 
 
-def test_an_average_decks_rate_below_the_holders_own_says_low():
+def test_an_average_decks_rate_below_the_holders_own_stays_and_the_count_is_said():
     """Bloodbriar, "Whenever you sacrifice another permanent": its line went off .51
-    times a copy in the decks that hold it; the boosts read no count yet, and the
-    average deck gives up .14 permanents while it is out."""
+    times a copy in the decks that hold it, all of them by other cards; the average deck
+    gives up .14 permanents while it is out, and a copy in it grows no more than that."""
     (row,) = (
         one
         for one in value_readout.card_readout(
@@ -753,10 +754,12 @@ def test_an_average_decks_rate_below_the_holders_own_says_low():
         ).families
         if one.family == "boosts"
     )
+    (placed,) = (f for f in row.figures if f.part == "counters placed")
+    assert 0.11 < placed.value < 0.15
     for figure in row.figures:
-        (low,) = (word for word in figure.words if word.startswith("LOW: counted"))
-        assert "counted 0.51 a copy" in low
-        assert "read at 0.14" in low
+        (said,) = (word for word in figure.words if word.startswith("counted: "))
+        assert said.startswith("counted: 0.51 a copy")
+        assert "printed only" in said
 
 
 @pytest.mark.parametrize(
@@ -883,6 +886,9 @@ CARDS = (
     "Reassembling Skeleton",
     "Invasion Submersible",
     "Plate Armor",
+    # counters bought for its own body, and a boost beside a destruction
+    "Disowned Ancestor",
+    "Deconstruction Hammer",
 )
 
 
@@ -944,6 +950,7 @@ NECKS = {
     (arrivals_impact, "_once"): 2,
     (arriving_bodies, "returns"): 3,
     (mana_impact, "used"): 2,
+    (boost_impact, "_profile"): 2,
 }
 
 

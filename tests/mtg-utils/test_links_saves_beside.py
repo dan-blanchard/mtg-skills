@@ -242,8 +242,9 @@ def test_a_counter_s_save_holds_the_combat_of_its_turn(card, kills, life):
         (test_card("Shardmage's Rescue"), 0.92, 1.05),
         # three counters' worth less the ONE saved creature's turn
         (test_card("Duty Beyond Death"), 2.92, 3.23),
-        # it never had the attack of its own turn (a cycling)
-        (test_card("Agonasaur Rex"), 1.79, 1.98),
+        # it never had the attack of its own turn (a cycling); 1.89 at a cast's .744, as
+        # often as the card is cycled: .3125
+        (test_card("Agonasaur Rex"), 0.75, 0.835),
     ],
     ids=lambda v: v["name"] if isinstance(v, dict) else "",
 )

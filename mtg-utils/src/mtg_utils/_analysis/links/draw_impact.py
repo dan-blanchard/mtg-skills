@@ -121,6 +121,7 @@ from mtg_utils._analysis.links.impact import (
     as_it_ends,
     at_chapter,
     bounce_away_input,
+    cast_turns,
     count_once_ceiling,
     counter_input,
     drawn_again,
@@ -1729,6 +1730,15 @@ def cycled_share(card: dict, note: Note = None) -> float:
     if own is not None:
         return own
     return float(_figure("cycled", entry, "value"))
+
+
+def cycled_turns(card: dict, board: Board) -> tuple[tuple[int, float], ...]:
+    """One average copy's cyclings by own turn: its cycled share, on the turns it would
+    be cast on (a card is cycled in place of its cast)."""
+    turns = cast_turns(printed_value(card), board, stays_as(card))
+    total = sum(q for _t, q in turns)
+    share = cycled_share(card)
+    return tuple((t, q * share / total) for t, q in turns) if total else ()
 
 
 def _cycled(link: DrawLink, card: dict, board: Board, note: Note) -> float:

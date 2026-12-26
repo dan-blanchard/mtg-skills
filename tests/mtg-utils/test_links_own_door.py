@@ -15,7 +15,6 @@ from mtg_utils._analysis.links import effect_events_impact as ei
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import own_counts as oc
-from mtg_utils._analysis.links import paid
 from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.graveyard_impact import graveyard_cards_moved
@@ -102,24 +101,20 @@ def test_a_cycled_card_is_drawn_for_as_often_as_it_was_cycled():
     assert got == pytest.approx(0.450, abs=0.01)
 
 
-def test_a_price_is_paid_as_often_as_its_offer_was_taken(monkeypatch):
+def test_a_price_is_paid_as_often_as_its_offer_was_taken():
     """Rubble Rouser's rummage gives up a card for each it draws, neither in the uses
     that were declined: .24 of a card a use. Furyblade Vampire, "you may discard a card.
     If you do, this creature gets +3/+0": 2.573 combats, .198 of them paid: .484 cards
-    delivered, 1.77 where nobody counted it, were a card worth nothing: worth more than
-    that turn of +3/+0, it is not read as paid."""
+    given up, for as many turns of +3/+0 (G793: one number of uses for both)."""
     net = _figures("Rubble Rouser")["card draw", "yours"]
     assert net / 0.723 == pytest.approx(
         _figures("Rubble Rouser", LIMITED)["card draw", "yours"]
         / _used("Rubble Rouser", "draw", 1, LIMITED),
         rel=0.06,  # (.956 of the kind's have a card to discard; the count holds that)
     )
-    lost = "yours: cards given up"
-    assert ("card draw", lost) not in _figures("Furyblade Vampire")
-    monkeypatch.setattr(paid, "_least_price", lambda _card, _unit: None)
-    assert _figures("Furyblade Vampire")["card draw", lost] == pytest.approx(
-        0.484, abs=0.01
-    )
+    got = _figures("Furyblade Vampire")
+    assert got["card draw", "yours: cards given up"] == pytest.approx(0.484, abs=0.01)
+    assert got["boosts", "yours"] > 0
 
 
 def test_what_is_given_up_for_an_offer_is_given_as_often_as_it_was_taken():

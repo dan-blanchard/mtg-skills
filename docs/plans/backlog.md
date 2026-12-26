@@ -42,17 +42,26 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   hexproof-only instants in `protection_saves.json` counts 29,010 copies of Sejiri Shelter // Sejiri Glacier and none of their
   casts: right a cast, 2.2 times too low a copy, so LOW wherever no own casts are read (Brawl, Commander). (c) Duty Beyond Death
   saves at its row's moments, two thirds of its casts are on its own attack: .045 kept, .027 by its own. (d) Temporal
-  Firestorm is kicked by the mana of its turns .125 times a copy, .28 by the mana its casts spent. (e) Olivia, Mobilized for War is
-  paid for .81 times a copy, her count, and gives haste 1.44 times: boosts read no counts yet (G793 (2)); so do Furyblade Vampire,
-  Hardened Academic, Possessed Goat and Lotleth Troll.
+  Firestorm is kicked by the mana of its turns .125 times a copy, .28 by the mana its casts spent.
+
+- **A card's own counts: what the slice `own-uses-boosts` left** (2026-12-26; ADR-0070's amendment "a counted line's boosts, and
+  the stay of what is no body"; tables in `~/mtg/tuner-work/cause-graph/impact/own-uses-boosts/`). (a) Stays not read: a card
+  that turns over (its count ends as it turns, .13 of a card's play a deck) and a Saga (.14), and Vehicles, Spacecraft and battles, which the
+  file does not hold (.38). (b) An offer whose answer nobody counted keeps our reading of its price under the count of its
+  trigger: Civil Servant, Descendant of Storms, Bushy Bodyguard; energy's own count for Conduit Goblin, Smelted Chargebug, Hexgold
+  Slith. (c) A pump that takes as much toughness as it gives power reads 0, "its size the two together", and the mana paid for it is not said
+  (Ingenious Skaab .53 uses, Ravenous Bloodseeker .96, Flowstone Kavu 1.0). (d) Fire Nation Palace's firebending
+  for a turn is unsized, counted or not (.55 uses). (e) Phalanx Tactics .285 creatures killed for a logged .195. (f) A
+  Killer Among Us keeps .7 for "if that token is the chosen type", which its player knows before they pay. (g) A keyword
+  counter's trigger that "triggers only once" is read as the first of many: Acrobatic Cheerleader .33 for .45, that card alone. (h) A line of a
+  card that gives itself up is asked at the end of a turn, when that copy is gone: LOW. (i) A stay is short or long where a card was played in sets
+  whose games go on longer than most: Citizen's Arrest 3.2 turns for 3.5, Suspension Field 3.1 for 3.6, HIGH for the thin Molting Snakeskin (4.1 for 2.6).
 
 - **A card's own counts: what the slice `own-uses-removal` left** (2026-12-25; ADR-0070's amendment "a counted kill had its
   target"; tables in `~/mtg/tuner-work/cause-graph/impact/own-uses-removal/`). (a) HIGH: whom an "any target" line was aimed at,
   and whose creature a line of either side, nobody counted: Everything Pizza's .44 holds the players it was pointed at in its
   chance of an empty board alone. Requiem Monolith's 1.14 kills of theirs are about 0: "that creature's CONTROLLER may have this
-  artifact deal 1 damage to it", so the opponent decides; no reader asks yet whose "may" a line's damage hangs on. (b) Prices
-  whose purchase reads no count stay at the kind's rate until that family reads counts: a creature for a pump or a Role
-  (Embereth Veteran .98 for .36). (d) A loss the controller may decline ("sacrifice it unless you return a land") is held at
+  artifact deal 1 damage to it", so the opponent decides; no reader asks yet whose "may" a line's damage hangs on. (d) A loss the controller may decline ("sacrifice it unless you return a land") is held at
   most at its count, since the refusals are not told apart from the uses. (e) "Up to one
   target" keeps the chance that one was there on the uses counted, and what was named is not known: LOW. (f) A delayed trigger on
   an event of its own whose line is no arrival (Mistway Spy as it is turned up, Summon: Leviathan's second and third chapter)
@@ -9407,8 +9416,6 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **The saddle's price takes back the whole gain** of District Mascot's counters (1.48 for 1.48), a line used .95 times a game: LOW.
 - **The price of permanents tapped is said in "creatures"** where a Gate or an artifact is tapped (Guild Summit): the taps' unit.
 - **A second trigger of a turn is read HIGH** (`having.second_share`): Elrond, Lord of Rivendell .50 for the log's .21 to .46, Sizzling Soloist .29 for .13 to .24.
-- **Boosts read no line's own count** (`own_counts.READ_BY`), but for a counter on each permanent of a kind and a line used from the hand:
-  373 counter links of limited's cards have one. "If aimed at your own" of Norin, Swift Survivalist reads .95 for .43.
 - **What a hone counter on each Equipment adds is on limited alone**: how many Equipment you have is counted nowhere else (Dwalin, Weaponmaster has a word there).
 - **"When you cast or cycle this card"** (Warped Tusker, Drownyard Lurker) makes its token on the casts alone: .47 for .65. LOW.
 - **Progenitor Mimic's token each upkeep** ("create a token that's a copy of this creature", added to a copy) is a body a turn and on no figure: LOW, the line open.
@@ -9427,8 +9434,6 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   Freyalise draws 4.0 a time and reads 2.1, The Gitrog, Ravenous Ride 2.7 for 2.1. The average creature's power is read, and the one chosen is larger.
 - **What a carried share stands on**: Namazu Trader, Rhovanion Rampager, High-Society Hunter, Hei Bai, Comet Crawler and Seraph of New Capenna do
   what no list shows, so theirs is the pooled share of like lines. Mica, Reader of Ruins, Breeches, the Blastmaker and Braids stand at the least it can be.
-- **Boosts read no line's own count** (157 limited cards say so now, "LOW: counted ..., read at ..."): Bloodbriar .51 for .14, Baron Strucker,
-  HYDRA Overlord 1.53 for .41. The figure waits for the slice that lets the boosts read it.
 - **"Whenever a creature enters, destroy it" takes yours too, and counts them as theirs**: Suleiman's Legacy (.20 for .11 on Brawl, where it
   counts as removal by your own Djinns), Aether Flash (1.14 for .66), Lethal Vapors (1.37 for .80). What is done to the permanent that
   entered should read the event as that side brings it. A tried mend lies there as `that-sides-event.patch`; Flame-Kin War Scout, whose

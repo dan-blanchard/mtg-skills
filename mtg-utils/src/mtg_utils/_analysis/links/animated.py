@@ -698,7 +698,7 @@ def _woken(card: dict, how: Becomes, board: Board) -> float:
             continue
         link = cast("LifeLink", bl.unit_use(tree, index, unit, unit.effects[0].node))
         read = lim.reading(link, card, board)
-        for turn, q in lim.uses(read, printed_value(card), board, stays_as(card)):
+        for turn, q in lim.counted_uses(read, card, board):
             used[turn] = used.get(turn, 0.0) + q * lim.chance(link)
     if how.body is not None:
         weights = bp.weights(card, board)

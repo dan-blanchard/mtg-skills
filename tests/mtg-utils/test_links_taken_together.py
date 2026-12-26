@@ -186,13 +186,14 @@ def test_the_readout_says_taken_together(name: str, says: str) -> None:
 def test_the_modes_of_a_counted_line_come_out_of_its_count() -> None:
     """Silent Hallcreeper, "Whenever this creature deals combat damage to a player,
     choose one that hasn't been chosen": 1.316 hits a copy were logged on .916 casts.
-    The first mode is taken once a cast, a second on the .4 hits left. Its counters are
-    a number that reads no count: the kind's uses for both, as with the counts off."""
+    The first mode is taken once a cast, a second on the .4 hits left: the draw and the
+    counters read the same hits (.61 for its kind)."""
     card, counted = test_card("Silent Hallcreeper"), im.BOARDS["limited"]
     (drawn,) = card_draw_links(card)
     assert tt.uses_in_all(drawn, card, counted) == pytest.approx(
         (1.316, 0.916), abs=0.001
     )
     (grown,) = (one for one in card_boost_links(card) if tt.several(one))
-    by_kind = tt.uses_in_all(grown, card, LIMITED)
-    assert tt.uses_in_all(grown, card, counted) == by_kind
+    hits = tt.uses_in_all(grown, card, counted)
+    assert hits == pytest.approx((1.316, 0.916), abs=0.001)
+    assert tt.uses_in_all(grown, card, LIMITED)[0] < 0.7

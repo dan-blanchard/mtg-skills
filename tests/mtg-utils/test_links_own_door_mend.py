@@ -197,9 +197,9 @@ def test_the_draws_of_a_card_that_ends_itself_stay_counted():
         # enters (.890 casts a copy) and at each of .815 upkeeps with delirium
         ("Manic Scribe", "mill", "theirs", 5.115),
         # two cards a card drawn at max speed: 1.4 to 1.8 draws on each own turn its own
-        # copies are out (the draw step, its own line's count), of which .27 begin at max
-        # speed: 1.27 uses, under the 1.761 logged
-        ("Aether Syphon", "mill", "theirs", 2.541),
+        # copies are out (the draw step, its own line's count; 3.2 turns a copy, 2.6 for
+        # its kind), of which .27 begin at max speed: 1.68 uses, under the 1.761 logged
+        ("Aether Syphon", "mill", "theirs", 3.184),
         # a step's price is paid by the first firings, its two {E}: the count cannot
         # tell them apart, so the main phases from the third after its own casts (.528)
         ("Electrozoa", "effect_events", "SetTapState/Tap: yours", 0.371),

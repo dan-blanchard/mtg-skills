@@ -18,12 +18,14 @@ from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import families as fa
 from mtg_utils._analysis.links import paid as paid_for
 from mtg_utils._analysis.links.boosts import card_boost_links
-from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.impact import BOARDS, BY_KIND
 from mtg_utils._analysis.links.protection_impact import ONE_CONDITION
 from mtg_utils._analysis.value_readout import card_readout
 from mtg_utils.testkit import test_card
 
 LIMITED = BOARDS["limited"]
+#: The same board without the cards' own logged counts.
+KINDS = BY_KIND["limited"]
 GIVEN = "theirs, attacks of your creatures it gives haste"
 
 
@@ -54,14 +56,16 @@ def _open(name: str) -> dict[str, str]:
         # an attack of the average arriving creature is .78 life (2.6 power, .43 of them
         # attack, .7 unblocked). By hand: 1.9 turns out x .5 Allies a turn
         ("Wartime Protestors", 0.55, 0.95),
-        # 2.3 turns out x .8 creatures a turn x .7 (a card to discard)
-        ("Olivia, Mobilized for War", 0.75, 1.20),
+        # a card discarded for it .81 times a copy (1.736 creatures came, .465 of the
+        # offers taken, as logged) x .78: .63
+        ("Olivia, Mobilized for War", 0.57, 0.70),
         # used once: .75 of the copies x .7 creatures that turn
         ("Draconautics Engineer", 0.25, 0.60),
         # 1.85 creatures that come while it is out x .78, on the turns with a creature
         # cast that leave a land for the equip (counted: .21 on turn 3, .57 on turn 7):
-        # .84; were the equip always paid 1.44
-        ("Swiftfoot Boots", 0.76, 0.92),
+        # .84. Its own copies stay 4.45 turns for its kind's 3.35, the later ones with
+        # more lands: over 1.12; were the equip always paid 1.91
+        ("Swiftfoot Boots", 1.12, 1.40),
         # a 5/4 flier's own: .80 cast x .238 of them (counted) x 5 x .94 unblocked: .89;
         # as often as another creature is there to give up 2.29
         ("Butcher of the Horde", 0.80, 1.00),
@@ -149,12 +153,14 @@ def test_what_the_other_readers_hold_stands():
     assert GIVEN not in _boosts("Molten Primordial")
 
 
+# invariant: the kinds' reading, no card's own counts
 def test_an_exhaust_gives_haste_once():
     """Audacious Knuckleblade, "Exhaust - {R}: Creatures you control gain haste until
     end of turn": Draconautics Engineer's line, on a creature a mana dearer (its range
-    is the Engineer's, whose hand figure is above; no hand figure of its own)."""
+    is the Engineer's, whose hand figure is above; no hand figure of its own). On the
+    kinds' board: the Engineer's own copies used it .49 times."""
     knuckleblade, engineer = (
-        ab.ability_boosts(test_card(name), LIMITED).life
+        ab.ability_boosts(test_card(name), KINDS).life
         for name in ("Audacious Knuckleblade", "Draconautics Engineer")
     )
     assert 0.15 < knuckleblade < 0.55
@@ -188,11 +194,13 @@ def test_an_equip_s_haste_waits_for_its_condition_and_its_mana():
 def test_a_price_is_charged_on_the_turns_its_ability_can_be_used(monkeypatch):
     """Reaper of Flight Moonsilver: "Activate only if there are four or more card types
     among cards in your graveyard": by hand .36 uses a game, on under half of the turns,
-    were a creature worth nothing: for +2/+1 until end of turn it is not given up."""
+    were a creature worth nothing: for +2/+1 until end of turn it is not given up. (Its
+    own copies did, .17 times at the most: the kinds' board has no such count.)"""
     card = test_card("Reaper of Flight Moonsilver")
-    assert ab.ability_boosts(card, LIMITED).words == (ab.ABOVE_ITS_WORTH,)
+    assert ab.ability_boosts(card, KINDS).words == (ab.ABOVE_ITS_WORTH,)
+    assert ab.ability_boosts(card, LIMITED).words == ()
     monkeypatch.setattr(paid_for, "_least_price", lambda _card, _unit: None)
-    read = card_readout(card, LIMITED)
+    read = card_readout(card, KINDS)
     (paid,) = (
         figure.value
         for family in read.families

@@ -4,6 +4,8 @@ The figures were worked by hand before the code
 (``~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/hand.py``: the raw input
 files, the card's turns out and the bodies' rents alone)."""
 
+from dataclasses import replace
+
 import pytest
 
 from mtg_utils._analysis.links import ability_boost_impact as ab
@@ -14,7 +16,8 @@ from mtg_utils._analysis.links.families import FAMILIES
 from mtg_utils._analysis.links.impact import BOARDS
 from mtg_utils.testkit import test_card
 
-LIMITED, BRAWL = BOARDS["limited"], BOARDS["brawl"]
+# (limited as its kinds are read, no card's own counts: ``test_links_own_uses_boosts``)
+LIMITED, BRAWL = replace(BOARDS["limited"], own_counts=False), BOARDS["brawl"]
 NEAR = 0.003
 
 
@@ -24,6 +27,7 @@ def _rows(parts):
     }
 
 
+# invariant: the kinds' reading, no card's own counts
 @pytest.mark.parametrize(
     ("name", "row", "limited", "brawl"),
     [
@@ -55,6 +59,7 @@ def test_an_ability_reads_its_hand_figure(name, row, limited, brawl):
         assert _rows(got.parts) == {row}
 
 
+# invariant: the kinds' reading, no card's own counts
 def test_haste_given_by_an_activation_is_life_never_points():
     for board, hand in ((LIMITED, 1.2889), (BRAWL, 1.1974)):  # from the code
         got = ab.ability_boosts(test_card("Raccoon Rallier"), board)
@@ -63,6 +68,7 @@ def test_haste_given_by_an_activation_is_life_never_points():
         assert _rows(got.parts) == {"B6b.2"}
 
 
+# invariant: the kinds' reading, no card's own counts
 def test_haste_given_by_a_static_counts_every_creature_that_enters():
     for board, hand in ((LIMITED, 1.8045), (BRAWL, 1.5251)):
         got = bi.boosted(test_card("Fervor"), board)
@@ -79,6 +85,7 @@ def test_haste_given_to_one_type_reaches_its_share_of_them():
     assert 0 < mounts < every / 5
 
 
+# invariant: the kinds' reading, no card's own counts
 def test_the_registry_keeps_haste_given_apart_from_its_own():
     family = next(f for f in FAMILIES if f.name == "boost")
     for name in ("Raccoon Rallier", "Fervor"):
@@ -89,6 +96,7 @@ def test_the_registry_keeps_haste_given_apart_from_its_own():
         assert figures["theirs, its own haste's arrival attack"].value == 0
 
 
+# invariant: the kinds' reading, no card's own counts
 @pytest.mark.parametrize("name", ["Foot Elite", "Rampaging Spiketail"])
 def test_the_boost_half_of_a_line_that_saves_is_read(name):
     got = ab.ability_boosts(test_card(name), LIMITED)
@@ -96,6 +104,7 @@ def test_the_boost_half_of_a_line_that_saves_is_read(name):
     assert _rows(got.parts) == {"B6b.4"}
 
 
+# invariant: the kinds' reading, no card's own counts
 def test_a_spell_that_sets_a_base_reads_the_rise_on_your_average_creature():
     # 5/5 over the average creature's P+T of 4.31 on its cast turns: a rise of 5.69
     got = tr.tricks(test_card("Dreadful as the Storm"), LIMITED)
@@ -105,6 +114,7 @@ def test_a_spell_that_sets_a_base_reads_the_rise_on_your_average_creature():
     assert _rows(got.parts) == {"B6b.5"}
 
 
+# invariant: the kinds' reading, no card's own counts
 def test_the_rise_is_from_the_average_creature_of_its_cast_turns():
     card = test_card("Dreadful as the Storm")
     (link,) = [lk for lk in card_boost_links(card) if lk.base_set]
@@ -120,6 +130,7 @@ def test_a_base_no_larger_than_the_creature_takes_nothing_from_it():
     assert ab._based((4, 4), cell, 5) > 0
 
 
+# invariant: the kinds' reading, no card's own counts
 def test_a_pump_that_also_gives_haste_reads_its_pump():
     got = tr.tricks(test_card("Wild Ride"), LIMITED)
     # +3/+0: no toughness, nobody kept; what it deals is its band's
@@ -154,6 +165,7 @@ def test_a_grant_of_many_keywords_or_a_paid_amount_reads_nothing(name):
     assert ab.ability_boosts(test_card(name), LIMITED).yours == 0
 
 
+# invariant: the kinds' reading, no card's own counts
 @pytest.mark.parametrize(
     "name",
     [
@@ -175,6 +187,7 @@ def test_haste_bought_for_another_with_a_permanent_reads_no_life():
     assert ab.ability_boosts(test_card("Need for Speed"), LIMITED).life == 0
 
 
+# invariant: the kinds' reading, no card's own counts
 def test_a_back_face_reads_no_base_set():
     got = ab.ability_boosts(test_card("Gnottvold Hermit // Chrome Host Hulk"), LIMITED)
     assert got.yours == 0
@@ -182,6 +195,7 @@ def test_a_back_face_reads_no_base_set():
 
 
 # the second pick's -2/-0 is never added to the first's +0/+2, which deals nothing
+# invariant: the kinds' reading, no card's own counts
 def test_a_second_pick_is_not_summed_with_the_first():
     got = tr.tricks(test_card("Rookie Mistake"), LIMITED)
     assert (got.kills, got.kept, got.damage) == pytest.approx(

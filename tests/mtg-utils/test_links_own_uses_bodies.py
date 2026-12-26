@@ -549,9 +549,9 @@ def test_mana_with_nothing_beside_it_that_was_counted_stays():
 def test_a_ceiling_on_another_tap_takes_none_of_the_mana():
     """Potioner's Trove gains life by a second tap, only after an instant or a sorcery:
     1.26 times is a ceiling on that, and says of no turn that the tap was gone. Cast .86
-    times, on turn three at the soonest, it stands 4.2 turns where nothing takes it: 3 to
-    4.2 taps for mana."""
-    assert 3 < _mana("Potioner's Trove")[0] < 4.2
+    times, on turn three at the soonest, its own copies stood 4.32 turns: 3.4 to 4.32 taps
+    for mana, as many as without the count of the other tap."""
+    assert 3.4 < _mana("Potioner's Trove")[0] < 4.32
     assert _mana("Potioner's Trove") == _mana("Potioner's Trove", counted=False)
 
 

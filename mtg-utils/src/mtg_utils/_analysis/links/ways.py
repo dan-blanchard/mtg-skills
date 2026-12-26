@@ -48,6 +48,7 @@ from mtg_utils._analysis.links import (
     how_many,
     own_casts,
     own_counts,
+    own_stay,
 )
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cost_changes import (
@@ -559,7 +560,7 @@ def _counted(card: dict, board: Board) -> Board:
         return both[0] if both else board
     if (face_up := face_down.lines_on(card, board)) is not None:
         return face_up
-    return own_casts.on(card, board, least_mana(card))
+    return own_stay.on(card, own_casts.on(card, board, least_mana(card)))
 
 
 def as_cast(card: dict, board: Board) -> Board:

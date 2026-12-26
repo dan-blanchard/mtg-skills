@@ -77,7 +77,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import body_presence as bp
@@ -89,6 +89,7 @@ from mtg_utils._analysis.links import (
     having,
     how_many,
     how_often,
+    own_counts,
     rare_conditions,
 )
 from mtg_utils._analysis.links import paid as pa
@@ -138,6 +139,7 @@ from mtg_utils._card_ir.crosswalk.reads import PROTECTIVE_KEYWORDS
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Iterable, Mapping
 
+    from mtg_utils._analysis.links.boost_impact import Used
     from mtg_utils._analysis.links.impact import Board
 
 #: The kind of a part this module sizes (``boost_impact.Part.kind``).
@@ -1327,10 +1329,114 @@ def link_ability_boost(
     got = _as_read(
         link, card, board, lifted=lifted, alone=alone, level=level, when=when
     )
-    whole = not lifted and level is None and when is None
-    if whole and got.value and _not_worth_it(link, card, board, got):
+    if lifted or level is not None or when is not None:
+        return got
+    read = own_counts.on(card, link, board)
+    if read.own_use is not None:
+        # (its price is paid as often: a use is chosen where it pays)
+        return _at_its_count(got, read, card, board, alone=alone)
+    if got.value and _not_worth_it(link, card, board, got):
         return bi.Part(ABILITY, link.unit, link.ability, word=ABOVE_ITS_WORTH)
     return got
+
+
+def _uses_for_nothing(
+    link: BoostLink,
+    card: dict,
+    board: Board,
+    read: Callable[[int, bi.When | None], bi.Part],
+    when: bi.When | None,
+) -> tuple[Used, ...]:
+    """The uses of a trigger while what it counts is not there ("gets +1/+1 for each
+    Goblin", with none): each goes off, and is worth nothing. None of an ability with a
+    price: nobody pays it for nothing."""
+    if link.delivery in (_ACTIVATED, _LOYALTY):
+        return ()
+    levels = bi.count_levels(link, card, board, when)
+    some = [n for n in sorted(levels) if n and read(n, None).value]
+    if not some:
+        return ()
+
+    def none_there(turn: int) -> float:
+        there = sum(levels[n].get(turn, 0.0) for n in some)
+        return max(0.0, (1.0 if when is None else when(turn)) - there)
+
+    return tuple((t, n, 0.0, 0.0) for t, n, *_rest in read(some[0], none_there).turns)
+
+
+def _by_own_turn(part: bi.Part) -> dict[int, tuple[float, float, float]]:
+    """``part``'s uses by own turn, with their worth and their mana, each in the share
+    the whole was left at (a price paid, a condition met)."""
+    worth = sum(value for _t, _n, value, _asked in part.turns)
+    share = part.value / worth if worth else 1.0
+    out: dict[int, tuple[float, float, float]] = {}
+    for t, *row in part.turns:
+        had = out.get(t, (0.0, 0.0, 0.0))
+        out[t] = cast(
+            "tuple[float, float, float]",
+            tuple(a + share * b for a, b in zip(had, row, strict=True)),
+        )
+    return {t: row for t, row in sorted(out.items()) if row[0]}
+
+
+def _at_its_count(
+    got: bi.Part, link: BoostLink, card: dict, board: Board, *, alone: bool
+) -> bi.Part:
+    """``got`` as often as its line was used, ``link`` with the count on it
+    (``own_counts.on``): on each own turn the count's uses in the place of ours
+    (``own_counts.level``), each worth and asking what one of ours does then (of the
+    nearest turn with any). What is still asked once the ability was used (a price
+    nobody counted, a condition as it resolves: CR 608.2c) is taken off as before."""
+    ours, counted = _by_own_turn(got), link.own_use
+    if counted is None or not ours:
+        return got
+    read = tuple((t, row[0]) for t, row in ours.items())
+    level = own_counts.level(link, read)
+    if counted.holds and counted.accepted is None and _asks_still(link):
+        whole = _with_nothing_asked(link, card, board, alone=alone)
+        if whole:
+            level = tuple(
+                (t, n * min(1.0, _nearest(ours, t)[0] / _nearest(whole, t)[0]))
+                for t, n in level
+            )
+        else:
+            # what it asks is in our uses alone: no more of them than were logged
+            most = replace(link, own_use=counted._replace(mark=own_counts.CEILING))
+            level = own_counts.level(most, read)
+    used = value = asked = 0.0
+    for turn, n in level:
+        often, worth, mana = _nearest(ours, turn)
+        used += n
+        value += n * worth / often
+        asked += n * mana / often
+    life = got.life * used / sum(n for _t, n in read)
+    return replace(got, value=value, uses=used, asked=asked, life=life, turns=())
+
+
+def _nearest(
+    rows: Mapping[int, tuple[float, float, float]], turn: int
+) -> tuple[float, float, float]:
+    """The row of ``turn``, or of the turn nearest to it that has one."""
+    return rows[min(rows, key=lambda t: (abs(t - turn), t))]
+
+
+def _asks_still(link: BoostLink) -> bool:
+    """Whether ``link``, with its line's own count on it, still waits for something once
+    it was used: the price of an offer, or its own condition as it resolves."""
+    offered = bool(link.price) and link.delivery not in (_ACTIVATED, _LOYALTY)
+    return link.conditional or offered
+
+
+def _with_nothing_asked(
+    link: BoostLink, card: dict, board: Board, *, alone: bool
+) -> dict[int, tuple[float, float, float]]:
+    """``link``'s uses by own turn (:func:`_by_own_turn`) as if its price were paid and
+    its condition met each time; none where nothing reads it so, or it asks energy,
+    whose uses are counted by what its card gives."""
+    if link.energy:
+        return {}
+    free = replace(link, price="", own_use=None)
+    return _by_own_turn(_as_read(free, card, board, lifted=True, alone=alone))
 
 
 def _not_worth_it(link: BoostLink, card: dict, board: Board, got: bi.Part) -> bool:
@@ -1369,7 +1475,7 @@ def _as_read(
     got = _unit_boost(
         link, card, board, lifted=lifted, alone=alone, level=level, when=when
     )
-    hasty = bi.made_haste(link, card, board, ABILITY)
+    hasty = bi.made_haste(bi.at_its_count(link, card, board), card, board, ABILITY)
     if hasty is not None:
         return replace(hasty, asked=got.asked)
     if not lifted and level is None and when is None and tr.rider(link, card):
@@ -1461,17 +1567,19 @@ def _unit_boost(
     if word := bi.uncounted_ask(link, card):
         return bi.Part(ABILITY, link.unit, link.ability, word=word)
     if level is None and (one := _one_count(link, whole(card))):
-        read, sized = bi.by_level(
-            one,
-            card,
-            board,
-            lambda n, on: _unit_boost(
+
+        def at_count(n: int, on: bi.When | None) -> bi.Part:
+            return _unit_boost(
                 link, card, board, lifted=lifted, alone=alone, level=n, when=on
-            ),
-            when,
-        )
+            )
+
+        read, sized = bi.by_level(one, card, board, at_count, when)
         if sized:
-            return bi.levels_joined(replace(one, ability=link.ability), ABILITY, sized)
+            joined = bi.levels_joined(
+                replace(one, ability=link.ability), ABILITY, sized
+            )
+            idle = _uses_for_nothing(one, card, board, at_count, when)
+            return replace(joined, turns=(*joined.turns, *idle))
         likeliest = sorted(read, key=lambda sp: -sp[0])
         word = next((p.word for _s, p in likeliest if p.word), bi.NO_USE)
         return bi.Part(ABILITY, link.unit, link.ability, word=word)
@@ -1485,7 +1593,8 @@ def _unit_boost(
         if got.value:
             return got
     if folded_keywords(link) == {bp.HASTE} and not _pt(link):
-        given = bi.haste_part(link, card, board, ABILITY)
+        counted = bi.at_its_count(link, card, board)
+        given = bi.haste_part(counted, card, board, ABILITY)
         return given or bi.Part(ABILITY, link.unit, link.ability, word=word)
     held = rare_conditions.a_card_to_discard(link) if word == PRICE_WORD else None
     if held is not None:
@@ -1805,22 +1914,52 @@ def _rated(
     # counted
     came = arrival_rows(card, board) if came_as else ()
     arrived = bi.weighed(came, when)
+    on_own = {u: _turn_worth(unit, card, board, u, own) for u, _w in out}
+    on_theirs = (
+        {u: _turn_worth(unit, card, board, u, opp) for u, _w in out} if s_opp else {}
+    )
+    as_it_came = {
+        t: _on_arrival(unit, card, board, t, arr, sick=_sick(card, unit))
+        for t, _a in arrived
+        if cls == ABLE
+    }
     value = sum(
         w
         * c
         * (
-            f[_OWN] * s_own * _turn_worth(unit, card, board, u, own)
-            + (f[_OPP] * s_opp * _turn_worth(unit, card, board, u, opp) if s_opp else 0)
+            f[_OWN] * s_own * on_own[u]
+            + (f[_OPP] * s_opp * on_theirs[u] if s_opp else 0)
         )
         for u, w in out
     )
     if cls == ABLE:
-        value += sum(
-            a * s_arr * _on_arrival(unit, card, board, t, arr, sick=_sick(card, unit))
-            for t, a in arrived
-        )
+        value += sum(a * s_arr * as_it_came[t] for t, a in arrived)
     used = sum(w * (s_own * _kbar(own) + s_opp * _kbar(opp)) for _u, w in out) + sum(
         a * s_arr * _kbar(arr) for _t, a in arrived
+    )
+
+    def by_turn(at: int, often: float, worth: float, u: int) -> Used:
+        return at, often, worth, often * mana_on(u) * tapped_price_on(at, "use")
+
+    # a round is the opponent's turn after own turn ``u``, then your turn ``u + 1``
+    turns = (
+        *(
+            by_turn(
+                u + 1, w * s_own * _kbar(own), w * c * f[_OWN] * s_own * on_own[u], u
+            )
+            for u, w in out
+        ),
+        *(
+            by_turn(
+                u, w * s_opp * _kbar(opp), w * c * f[_OPP] * s_opp * on_theirs[u], u
+            )
+            for u, w in out
+            if s_opp
+        ),
+        *(
+            by_turn(t, a * s_arr * _kbar(arr), a * s_arr * as_it_came.get(t, 0.0), t)
+            for t, a in arrived
+        ),
     )
     asked = 0.0
     if link.delivery == _ACTIVATED and (link.mana_in or unit.base_x):
@@ -1850,6 +1989,7 @@ def _rated(
         marks=marks,
         asked=asked,
         uses=used,
+        turns=turns,
     )
 
 
@@ -1878,6 +2018,7 @@ def _by_rule(
             value=came.value + went.value,
             inputs=tuple(dict.fromkeys((*came.inputs, *went.inputs))),
             marks=tuple(dict.fromkeys((*came.marks, *went.marks))),
+            turns=(*came.turns, *went.turns),
         )
     if rule == ENLIST_ROW:
         attack = _own_attack(link, card)
@@ -1894,9 +2035,11 @@ def _by_rule(
             uses=came.uses + rest.uses,
             inputs=tuple(dict.fromkeys((*came.inputs, *rest.inputs))),
             marks=tuple(dict.fromkeys((*came.marks, *rest.marks))),
+            turns=(*came.turns, *rest.turns),
         )
     f = ability_boost_rates()["read"]["half_round"][link.held]
     used = 0.0
+    by_turn: list[Used] = []
     marks = [CASTS_EACH if rule == PROWESS_RULE else ONE_A_TURN]
     if rule == PROWESS_RULE:
         own, other = (
@@ -1926,9 +2069,14 @@ def _by_rule(
             a * _on_arrival(unit, card, board, t, _ONCE, sick=sick) for t, a in turns
         )
         used = sum(a for _t, a in turns)
+        by_turn = [
+            (t, a, a * _on_arrival(unit, card, board, t, _ONCE, sick=sick), 0.0)
+            for t, a in turns
+        ]
     elif rule in (LOYALTY_RULE, WOKEN_ATTACK):
         marks = [WALKER_USES if rule == LOYALTY_RULE else WOKEN_USES]
-        turns, _once = _profile(link, card, board, [], when)
+        counted = bi.at_its_count(link, card, board)
+        turns, _once = _profile(counted, card, board, [], when)
         # used on your own turn ``u``: its combat ends round ``u - 1``
         # (:func:`_on_arrival`)
         value = sum(
@@ -1992,6 +2140,11 @@ def _by_rule(
             for u, w in bi.weighed(out, when):
                 own, after = uses_on(came, u)
                 value += w * on(came, u, own, after)
+                # a step's round ends with your own turn after it, an event's own uses
+                # are that turn's
+                at = u + 1 if rule in (STEP, ENERGY_RULE) else u
+                by_turn.append((at, w * own, w * on(came, u, own, 0.0), 0.0))
+                by_turn.append((u, w * after, w * on(came, u, 0.0, after), 0.0))
                 if not (idle and u == came):
                     used += w * (own + after)
     here = MEASURED if _measured(board) else CARRIED
@@ -2033,6 +2186,7 @@ def _by_rule(
         inputs=tuple(dict.fromkeys(inputs)),
         marks=tuple(dict.fromkeys(marks)),
         uses=used,
+        turns=tuple(by_turn),
     )
     return qp.marked(part, qp.row(bi.UNLOCK_ROW)) if link.event_row == UNLOCKS else part
 
@@ -2203,6 +2357,7 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
     for spare in sorted(bases, key=lambda k: -once[k][0].value)[1:]:
         del once[spare]
     sized = _events_added([(p.value, lk) for p, lk in once.values()])
+    sized = own_counts.counted_apart(card, sized, board)
     worn = any(lk.who == _BEARER or lk.hosted is not None for _p, lk in once.values())
     brief = tuple(
         part

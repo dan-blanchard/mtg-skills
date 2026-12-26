@@ -83,7 +83,7 @@ from mtg_utils._analysis.links.boosts import (
 )
 from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.deaths import card_leave_links
-from mtg_utils._analysis.links.draw_impact import cycled_share
+from mtg_utils._analysis.links.draw_impact import cycled_turns
 from mtg_utils._analysis.links.impact import (
     LIMITED,
     cast_by,
@@ -505,10 +505,7 @@ def _cycled_turns(link: ProtectionLink, card: dict, board: Board) -> Turns:
     counted = own_counts.use(card, link.unit) if board.own_counts else None
     if counted is not None:
         return tuple(enumerate(counted.uses, start=1))
-    turns = cast_turns(printed_value(card), board, stays_as(card))
-    total = sum(q for _t, q in turns)
-    share = cycled_share(card)
-    return tuple((t, q * share / total) for t, q in turns) if total else ()
+    return cycled_turns(card, board)
 
 
 def _leaves(link: ProtectionLink, card: dict, face: str, *, alone: bool) -> bool:

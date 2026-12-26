@@ -261,14 +261,13 @@ def test_a_token_given_up_for_an_offer_taken_was_there():
     assert 0.44 < parts["yours: paid"] < 0.49
 
 
-# invariant: price and purchase are of the same uses, counted or not
-def test_a_price_of_an_uncounted_purchase_stays_with_it():
-    """Greta, Sweettooth Scourge gives a Food up for a +1/+1 counter, whose number reads
-    no count yet, and for a card, .362 a copy at most, whose number does (G793): the
-    first as often as counters are put, .67."""
+def test_two_prices_of_a_card_are_each_paid_as_often_as_counted():
+    """Greta, Sweettooth Scourge gives a Food up for a +1/+1 counter, .305 a copy at
+    most, and for a card, .362 at most (G793): the first as often as counters are put,
+    .29 with what is delivered in time (.95)."""
     parts = _parts("Greta, Sweettooth Scourge")
     counters = _parts("Greta, Sweettooth Scourge", family="boosts")["counters placed"]
-    assert counters == pytest.approx(0.67, abs=0.01)
+    assert counters == pytest.approx(0.29, abs=0.01)
     assert parts["yours: paid token"] == pytest.approx(counters + 0.362, abs=0.01)
 
 
@@ -314,7 +313,7 @@ def test_a_ceiling_brings_no_price_up():
     use = _use(name, 0)
     assert use.mark == oc.CEILING
     paid = _parts(name)["yours: paid"]
-    assert paid == pytest.approx(1.108, abs=0.005)
+    assert paid == pytest.approx(1.332, abs=0.005)  # (4.2 turns out, 3.5 for its kind)
     assert paid < sum(use.uses)
 
 

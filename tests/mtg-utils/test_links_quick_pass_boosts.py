@@ -26,6 +26,8 @@ from mtg_utils._analysis.links.impact import BOARDS
 from mtg_utils._proof_kit import coverage as cv
 
 BOARD_NAMES = ("limited", "brawl", "commander")
+# (limited as its kinds are read, no card's own counts: ``test_links_own_uses_boosts``)
+KINDS = {**BOARDS, "limited": replace(BOARDS["limited"], own_counts=False)}
 BOOST = next(f for f in fm.FAMILIES if f.name == "boost")
 
 
@@ -131,16 +133,17 @@ def _rows_of(parts) -> set[str]:
 @pytest.mark.parametrize("board", range(3))
 @pytest.mark.parametrize(("name", "row"), list(POINTS))
 def test_a_one_turn_boost_reads_its_uses_by_rule_or_its_thin_cell(name, row, board):
-    got = ab.ability_boosts(testkit.test_card(name), BOARDS[BOARD_NAMES[board]])
+    got = ab.ability_boosts(testkit.test_card(name), KINDS[BOARD_NAMES[board]])
     assert _between(got.yours, POINTS[(name, row)][board])
     assert got.status == qp.QUICK
     assert row in _rows_of(got.parts)
 
 
+# invariant: the kinds' reading, no card's own counts
 @pytest.mark.parametrize("board", range(3))
 @pytest.mark.parametrize(("name", "row"), list(EVENTS))
 def test_a_spells_pump_reads_its_part_alone(name, row, board):
-    got = tr.tricks(testkit.test_card(name), BOARDS[BOARD_NAMES[board]])
+    got = tr.tricks(testkit.test_card(name), KINDS[BOARD_NAMES[board]])
     hand = EVENTS[(name, row)][board]
     for value, expected in zip((got.kills, got.kept, got.damage), hand, strict=True):
         assert _between(value, expected)
@@ -165,7 +168,7 @@ LEFT = [
 @pytest.mark.parametrize(("name", "word"), LEFT)
 def test_a_one_turn_link_no_row_reads_keeps_its_word(name, word):
     card = testkit.test_card(name)
-    board = BOARDS["limited"]
+    board = KINDS["limited"]
     links = [lk for lk in bo.card_boost_links(card) if tr.one_turn(lk)]
     words = [BOOST.why(card, lk, board) for lk in links]
     assert word in words
@@ -184,7 +187,7 @@ def test_an_end_steps_one_turn_boost_meets_no_combat():
     card = testkit.test_card("Gwaihir, Greatest of the Eagles")
     link = next(lk for lk in bo.card_boost_links(card) if lk.step)
     assert ab.ability_word(link, card, lifted=True) == ab.END_STEP
-    got = ab.link_ability_boost(link, card, BOARDS["limited"])
+    got = ab.link_ability_boost(link, card, KINDS["limited"])
     assert got.value == 0.0
     assert got.word == ab.CONDITIONAL
 
@@ -225,17 +228,17 @@ def test_a_q2_reading_is_covered_apart(name):
     assert any(a.cls == cv.A and a.input == qp.QUICK for a in ac.classify(got))
 
 
+# invariant: the kinds' reading, no card's own counts
 def test_a_thin_abilitys_mana_takes_its_status():
     """Wildheart Invoker's {8} is spent at a thin cell's rate: the abilities' mana
     figure is quick pass with the points, never stated."""
-    figures = BOOST.read(
-        testkit.test_card("Wildheart Invoker"), BOARDS["limited"], None
-    )
+    figures = BOOST.read(testkit.test_card("Wildheart Invoker"), KINDS["limited"], None)
     mana = next(f for f in figures if f.part == "abilities' mana")
     assert mana.value < 0
     assert mana.status == qp.QUICK
 
 
+# invariant: the kinds' reading, no card's own counts
 @pytest.mark.parametrize(
     "name",
     ["Elspeth, Storm Slayer", "Garruk, Wrath of the Wilds", "The Wandering Emperor"],
@@ -251,7 +254,7 @@ def test_a_loyalty_abilitys_uses_are_read_by_the_rules_of_its_cost(name):
     )
     assert link.loyalty is not None
     assert not ab.ability_word(link, card)
-    for board in BOARDS.values():
+    for board in KINDS.values():
         got = ab.link_ability_boost(link, card, board)
         assert got.value > 0
         assert (ab.LOYALTY_RULE, qp.QUICK) in got.inputs
@@ -351,43 +354,46 @@ def test_a_progress_toward_a_count_on_its_own_card_is_out():
         got = ab.link_ability_boost(link, card, board)
         assert got.value == 0.0
         assert got.word == ab.CONDITIONAL
-    near = ab.ability_boosts(testkit.test_card("Akoum Hellhound"), BOARDS["limited"])
+    near = ab.ability_boosts(testkit.test_card("Akoum Hellhound"), KINDS["limited"])
     assert _between(
         near.yours, 0.70
     )  # .98 by hand (test_links_own_turns)  ; the step on the same creature, 2026-12-25
     assert ab.EVENT_RULE in _rows_of(near.parts)
 
 
+# invariant: the kinds' reading, no card's own counts
 def test_a_narrowed_trick_pick_is_out_of_the_trick_rows():
     """F4b: "Target Klingon" and "target attacking creature" on a modal pump are a
     narrowed pick the trick rows have no column for; Go Forth's plain pick stays."""
     for name in ("Test of Identity", "Raze the Effigy"):
-        got = tr.tricks(testkit.test_card(name), BOARDS["limited"])
+        got = tr.tricks(testkit.test_card(name), KINDS["limited"])
         assert (got.kills, got.kept, got.damage) == (0.0, 0.0, 0.0)
         assert bi.NARROWED_PICK in got.words
-    near = tr.tricks(testkit.test_card("Go Forth"), BOARDS["limited"])
+    near = tr.tricks(testkit.test_card("Go Forth"), KINDS["limited"])
     assert _between(near.kills, 0.087841)
     assert tr.MODAL_ROW in _rows_of(near.parts)
 
 
+# invariant: the kinds' reading, no card's own counts
 def test_a_trigger_on_the_cards_own_event_off_the_battlefield_is_one_use():
     """F5: "When this card becomes plotted" fires once, from the hand, and no turn out
     reads it: one use at the counted share of casts plotted (row R2B.G10.p2)."""
-    aloe = ab.ability_boosts(testkit.test_card("Aloe Alchemist"), BOARDS["limited"])
+    aloe = ab.ability_boosts(testkit.test_card("Aloe Alchemist"), KINDS["limited"])
     assert 0.174 < aloe.yours < 0.245  # the step on the same creature, 2026-12-25
     assert aloe.parts[0].status == qp.QUICK
 
 
+# invariant: the kinds' reading, no card's own counts
 def test_a_creature_subtype_event_is_the_counted_kind():
     """K1 (G291.6's kind): "another Human you control enters" reads the counted Humans
     entering (slice `boost-narrowings`), never the flat event rate. Ogre Battledriver's "another
     creature" stays read (also in POINTS)."""
     king = ab.ability_boosts(
-        testkit.test_card("Théoden, King of Rohan"), BOARDS["limited"]
+        testkit.test_card("Théoden, King of Rohan"), KINDS["limited"]
     )
     assert 0.55 < king.yours < 0.85
     assert king.parts[0].status == qp.QUICK
-    ogre = ab.ability_boosts(testkit.test_card("Ogre Battledriver"), BOARDS["limited"])
+    ogre = ab.ability_boosts(testkit.test_card("Ogre Battledriver"), KINDS["limited"])
     assert ogre.yours > 0.0
     assert ogre.status == qp.QUICK
     assert ab.EVENT_RULE in _rows_of(ogre.parts)
@@ -403,6 +409,7 @@ def test_a_creature_with_no_printed_body_goes_through_the_entry():
         assert bi.boosted(card, board).yours >= 0.0
 
 
+# invariant: the kinds' reading, no card's own counts
 @pytest.mark.parametrize(
     ("name", "others"), [("Goblin Bushwhacker", False), ("Daybreak Charger", True)]
 )
@@ -411,6 +418,6 @@ def test_a_unit_that_grants_haste_reads_the_card_itself_too(name, others):
     702.10): Goblin Bushwhacker's unit is read on every creature, itself included,
     Daybreak Charger's (no haste) on its other creatures only (CR 302.6)."""
     card = testkit.test_card(name)
-    parts = ab.ability_boosts(card, BOARDS["limited"]).parts
+    parts = ab.ability_boosts(card, KINDS["limited"]).parts
     marks = {m for p in parts if p.status == qp.QUICK for m in p.marks}
     assert (ab.ARRIVAL_OTHERS in marks) is others

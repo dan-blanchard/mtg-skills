@@ -52,6 +52,7 @@ def test_a_land_that_fights_for_a_turn_has_no_body_for_good():
     assert an.becomes(test_card("Mutavault")) is None
 
 
+# invariant: the kinds' reading, no card's own counts
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
     [
@@ -71,7 +72,7 @@ def test_a_land_that_fights_for_a_turn_has_no_body_for_good():
 )
 def test_a_young_hero_role_is_its_first_counter(name, limited, brawl):
     card = test_card(name)
-    for board, hand in ((LIMITED, limited), (BRAWL, brawl)):
+    for board, hand in ((KINDS, limited), (BRAWL, brawl)):
         got = bi.boosted(card, board)
         assert _near(got.yours, hand), (name, got.yours)
         assert got.status == qp.QUICK
@@ -83,6 +84,7 @@ def test_a_cursed_role_on_its_own_card_is_a_loss():
     assert -4.4 < bi.boosted(test_card("Cursed Courtier"), LIMITED).yours < -2.6
 
 
+# invariant: the kinds' reading, no card's own counts
 @pytest.mark.parametrize(
     ("name", "least", "most"),
     [
@@ -103,7 +105,7 @@ def test_a_cursed_role_on_its_own_card_is_a_loss():
     ],
 )
 def test_the_attack_trigger_of_a_land_that_fights(name, least, most):
-    got = ability_boosts(test_card(name), LIMITED)
+    got = ability_boosts(test_card(name), KINDS)
     assert least < got.yours < most, (name, got.yours)
 
 

@@ -119,7 +119,7 @@ import functools
 import json
 import math
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from importlib.resources import files
 from typing import TYPE_CHECKING, Any, cast
 
@@ -218,7 +218,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator, Mapping, Sequence
+    from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 
     from mtg_utils._analysis.links.choices import Option
     from mtg_utils._analysis.links.impact import Board
@@ -230,6 +230,8 @@ UNIT = "points of win chance"
 
 #: The share of an own turn on which a boost is there (:func:`weighed`).
 type When = Callable[[int], float]
+#: Some uses of a one-turn boost: (own turn, how many, their worth, the mana they ask).
+type Used = tuple[int, float, float, float]
 
 # ── the kinds a counter link is read as ────────────────────────────────────────
 ANOTHER = "another"
@@ -833,6 +835,10 @@ class Part:
     #: How many times an ability's boost is used over the game, where its number counts
     #: them (``ability_boost_impact``); 0: it hands over none (``paid.bought``).
     uses: float = 0.0
+    #: Of a one-turn boost by an ability: (own turn, uses, their worth, the mana they
+    #: ask) as its number read them before any share was taken off the whole, by which
+    #: its line's own count is laid in their place (``ability_boost_impact``).
+    turns: tuple[Used, ...] = field(default=(), compare=False, repr=False)
     #: The arrival-turn attack a haste on its own body adds (Q3), in ONE
     #: opponent's life points (``body_presence.ArrivalAttack``), never added.
     life: float = 0.0
@@ -1592,8 +1598,57 @@ def repeats_unread(link: BoostLink, card: dict, board: Board) -> bool:
         # a one-turn boost ends before the next use (CR 514.2); a counter it enters
         # with is placed once
         return False
+    if _is_counted(link):
+        return False
     read = cast("BoostLink", reading(_as_life(link), card, board))
     return bool(read.repeatable and held_back(_as_life(read), board))
+
+
+def _is_counted(link: BoostLink) -> bool:
+    """Whether the uses the number reads of ``link`` are its line's own count, whatever
+    rate its event has or lacks."""
+    return link.own_use is not None and link.own_use.holds
+
+
+def at_its_count(link: BoostLink, card: dict, board: Board) -> BoostLink:
+    """``link`` with its line's own count on it (``own_counts.on``), for a number that
+    takes the chance of its condition off after its uses: a count that only bounds them
+    (a line that asks what else there is, or that other cards set off) is one of the
+    uses the condition left, so it bounds what they are before it at as much more."""
+    if link.own_use is not None:
+        return link
+    read = own_counts.on(card, link, board)
+    counted = read.own_use
+    offered = link.delivery not in ("activated", "loyalty")
+    if counted and counted.holds and counted.accepted is None and offered:
+        if link.energy:
+            # how often its energy was paid is a count of its own (``energy.uses_on``):
+            # no more of those than the line went off
+            most = counted._replace(mark=own_counts.CEILING, asked=False)
+            return replace(link, own_use=most)
+        return read
+    if counted is None or counted.holds or not counted.asked:
+        return read
+    free = replace(answered(read), own_use=None)
+    rows = _profile(free, card, board, [])[0]
+    left = _left_by_its_condition(read, card, board)
+    whole, kept = sum(n for _t, n in rows), sum(n * left(t) for t, n in rows)
+    if not kept:
+        return read
+    before = tuple(n * whole / kept for n in counted.uses)
+    return replace(read, own_use=counted._replace(uses=before, asked=False))
+
+
+def _left_by_its_condition(link: BoostLink, card: dict, board: Board) -> When:
+    """The share of each own turn's uses the number leaves of ``link`` for its
+    condition: the counted chance (:func:`holding`), the one condition value for each
+    thing it asks, or all of them where it is read as growth without one."""
+    if (held := holding(link, card, board)) is not None:
+        return held
+    if _grows(link, card, board):
+        return lambda _turn: 1.0
+    each = qp.factor(qp.row(FURTHER_ROW))
+    return lambda _turn: each ** max(1, things_asked(link))
 
 
 def weighed(
@@ -1621,18 +1676,22 @@ def _profile(
         # an ultimate (``loyalty_wait``): they read it on the cast turns of a card of
         # the walker's mana value plus the wait, too early (backlog: slice `walkers`)
         read = replace(read, delivery="loyalty")
-    profile = uses(
-        _as_life(read), printed_value(card), board, stays_as(card), note=noted.append
-    )
-    once = not read.repeatable or bool(held_back(_as_life(read), board))
-    return weighed(own_counts.level(link, profile), when), once
+    note = own_counts.told(link, noted.append)
+    if link.own_moment and link.delivery == "triggered:cycled":
+        # (draw_impact reads this module's inputs)
+        from mtg_utils._analysis.links.draw_impact import cycled_turns
 
-
-def uses_read(link: BoostLink, card: dict, board: Board) -> float:
-    """How often a game the number reads ``link``'s line, all its turns together: laid
-    beside the line's own count for the sheet (``own_counts.read_low``)."""
-    link = fed.on(gates.beside(link, card), card, board)
-    return math.fsum(n for _turn, n in _profile(link, card, board, [])[0])
+        profile = cycled_turns(card, board)
+    else:
+        profile = uses(
+            _as_life(read), printed_value(card), board, stays_as(card), note=note
+        )
+    unrated = not _is_counted(link) and bool(held_back(_as_life(read), board))
+    level = own_counts.level(link, profile)
+    if link.own_use is not None and link.own_use.accepted is None:
+        # what an offer costs beside the cast: nobody counted how often it was paid
+        level = own_counts.at_its_gates(link, level, card, board)
+    return weighed(level, when), not read.repeatable or unrated
 
 
 def stock_gain(
@@ -1695,13 +1754,12 @@ def _itself(
         return sum(
             q * p * stock_gain(body, t, 0, n, d) for t, q in profile for n, p in lots[t]
         )
-    out = dict(turn_weights(printed_value(card), board, stays_as(card)))
-    rate = {t: q / out[t] for t, q in profile if out.get(t)}
+    rate = _of_the_turns_out(profile, card, board)
     return _walk(
         card,
         board,
         d,
-        lambda _cast, turn, _n: rate.get(turn, 0.0),
+        lambda _cast, turn, _n: rate(turn),
         many,
         _before_you_attack(link, board),
     )[0]
@@ -1714,18 +1772,19 @@ def _walk(
     rate: Callable[[int, int, int], float],
     many: Many | None = None,
     early: float = 0.0,
-) -> tuple[float, float]:
-    """(worth, uses) of a repeating placement of ``d`` = (power, toughness) on the
-    card's own body: from each arrival, turn by turn, the uses already on it kept
-    as a distribution; ``rate(arrived, turn, uses on it)`` new ones a turn, its
-    whole part and one more at its fraction. ``many(turn)``:
-    how many ``d`` one use places there, as (number, share) (a counted amount), in the
-    ONE walk: a level walked alone would start again from the printed body. ``early``:
-    the share of a turn's uses that comes before you attack (on a turn after it
-    arrived: half the round before, :func:`_before_you_attack`)."""
+) -> tuple[float, float, dict[int, float]]:
+    """(worth, placements, uses by own turn) of a repeating placement of ``d`` = (power,
+    toughness) on the card's own body: from each arrival, turn by turn, the uses
+    already on it kept as a distribution; ``rate(arrived, turn, uses on it)`` new ones a
+    turn, its whole part and one more at its fraction. ``many(turn)``: how many ``d``
+    one use places there, as (number, share) (a counted amount), in the ONE walk: a
+    level walked alone would start again from the printed body. ``early``: the share of
+    a turn's uses that comes before you attack (on a turn after it arrived: half the
+    round before, :func:`_before_you_attack`)."""
     body = card_body(card)
     half = ability_boost_rates()["read"]["half_round"][TURN]["own"]
     total = uses_made = 0.0
+    used: dict[int, float] = {}
     for arrived, weights in arrival_profiles(
         printed_value(card), board, stays_as(card)
     ):
@@ -1734,6 +1793,7 @@ def _walk(
             nxt: dict[int, float] = {}
             for j, pj in held.items():
                 p = rate(arrived, turn, j)
+                used[turn] = used.get(turn, 0.0) + weight * pj * p
                 whole, frac = math.floor(p), p - math.floor(p)
                 placed = (
                     (uses_now * each, share_now * there)
@@ -1753,7 +1813,16 @@ def _walk(
                     if pk:
                         nxt[j + k] = nxt.get(j + k, 0.0) + pj * pk
             held = nxt
-    return total, uses_made
+    return total, uses_made, used
+
+
+def _of_the_turns_out(
+    rows: Iterable[tuple[int, float]], card: dict, board: Board
+) -> Callable[[int], float]:
+    """``rows``, a line's uses by own turn, as its rate a turn the card is out."""
+    out = dict(turn_weights(printed_value(card), board, stays_as(card)))
+    rate = {t: q / out[t] for t, q in rows if out.get(t)}
+    return lambda turn: rate.get(turn, 0.0)
 
 
 # ── what grows (batch B4b): a repeating trigger's counters at its event's rate ─────
@@ -1807,7 +1876,9 @@ def _grows(link: BoostLink, card: dict, board: Board) -> Mapping[str, Any] | Non
         conditional=False,
         unpriced=tuple(w for w in link.unpriced if w != "a condition"),
     )
-    walked = isinstance(link.rate_event, how_often.Event)
+    # counters its card also spends are sized by this reading alone, counted or not
+    spent = link.spends_own_counters and _is_counted(link)
+    walked = spent or isinstance(link.rate_event, how_often.Event)
     if not walked and not repeats_unread(plain, card, board):
         return None
     word = UNCOUNTED_GROWTH if uncounted else REPEATS_UNREAD
@@ -1946,6 +2017,31 @@ def _rate_in(
     return rate * (qp.factor(qp.row("Q1.1")) if link.conditional else 1)
 
 
+def _growth_rate(
+    link: BoostLink, card: dict, board: Board
+) -> Callable[[int, int, int], float]:
+    """How often a growth link's event happens on own turn ``turn`` of a copy that
+    arrived on ``arrived`` with ``n`` uses on it (:func:`_happens`); where all a game's
+    are above or below what the line's own count allows (``own_counts.level``), that
+    many, whatever the body has grown to."""
+    count = cast("int", link.count)
+    d = ((link.power or 0) * count, (link.toughness or 0) * count)
+    body = card_body(card)
+
+    def happens(arrived: int, turn: int, n: int) -> float:
+        return _happens(link, board, grown_body(body, n, d), arrived, turn)
+
+    if link.own_use is None:
+        return happens
+    _worth, _placed, by_turn = _walk(card, board, d, happens)
+    ours = tuple(sorted(by_turn.items()))
+    level = own_counts.level(link, ours)
+    if level == ours:
+        return happens
+    each = _of_the_turns_out(level, card, board)
+    return lambda _arrived, turn, _n: each(turn)
+
+
 def _growth_part(
     link: BoostLink,
     card: dict,
@@ -1955,17 +2051,17 @@ def _growth_part(
     many: Many | None = None,
 ) -> Part:
     """A growth link's reading (rows B4.5 and B4.6, QUICK PASS): :func:`_walk` at
-    the rate :func:`_happens` gives the body as it stands."""
+    the rate :func:`_happens` gives the body as it stands, brought to its line's own
+    count where that bounds it (:func:`_growth_rate`)."""
     count = cast("int", link.count)
     d = ((link.power or 0) * count, (link.toughness or 0) * count)
-    body = card_body(card)
     noted: list[str] = []
+    happens = _growth_rate(link, card, board)
 
     def rate(arrived: int, turn: int, n: int) -> float:
-        there = 1.0 if when is None else when(turn)
-        return there * _happens(link, board, grown_body(body, n, d), arrived, turn)
+        return (1.0 if when is None else when(turn)) * happens(arrived, turn, n)
 
-    worth, placed = _walk(card, board, d, rate, many)
+    worth, placed, _used = _walk(card, board, d, rate, many)
     share = chance(_as_life(replace(link, conditional=False)), note=noted.append)
     if not worth:
         word = NO_GAIN if placed else NO_USE
@@ -2245,14 +2341,14 @@ def _bought_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part 
     def pays(turn: int) -> float:
         return _mana_fits(cost, board, turn) if link.mana_in else 1.0
 
-    paid = [(t, w * pays(t)) for t, w in came]
+    paid = own_counts.at_most(link, tuple((t, w * pays(t)) for t, w in came))
     if attack is None or not attack.life or not came:
         return None
     share = sum(w for _t, w in paid) / sum(w for _t, w in came)
     inputs = ((OWN_HASTE, STATED),)
     if given:
         bought = float(haste_given_input()["given_up"]["share"])
-        paid = [(t, w * bought) for t, w in paid]
+        paid = tuple((t, w * bought) for t, w in paid)
         # in place of how often printed haste attacks: the count holds both choices
         share *= bought / attack.attack_rate
         here = "measured" if _measured(board) else "carried"
@@ -2307,7 +2403,7 @@ def _haste_once(
         if copied:
             out = _own_creature(link, card)
             return having.chance(copied, 1, board, turn, out=out, itself=False) or 0.0
-        if puts:
+        if puts or _had_its_target(link, card):
             return 1.0
         came = event_uses(enters, board, turn, stacks=link.who == GROUP)[0]
         return came if link.who == GROUP else min(came, 1.0)
@@ -2497,6 +2593,10 @@ def haste_part(
             life += _hasty_tokens(link, card, board)
     if not life:
         return None
+    if link.own_use is not None and row != GIVEN_ONCE_ROW:
+        read = sum(n for _on, n in used)
+        used = own_counts.level(link, used)
+        life *= sum(n for _on, n in used) / read
     mana = link.mana_in + int(land)
     part = Part(
         kind,
@@ -3157,7 +3257,10 @@ def _first_of_many(
     keyword from the FIRST turn it happens on: a second adds nothing (CR 702.9c). A
     turn's chance is the board's attack share where the trigger asks that the creature
     is tapped, else the one condition value; none on the turn
-    the card arrives."""
+    the card arrives. Where the line's own count is read, the first of its uses."""
+    if _is_counted(link):
+        rows = weighed(_first_landings(link, card, board), when)
+        return _the_first(link, card, board, rows)
     tapped = link.condition == _TAPPED
     q = board.attack_rate if tapped else qp.factor(qp.row("Q1.1"))
     firsts: dict[int, float] = {}
@@ -3167,13 +3270,21 @@ def _first_of_many(
                 first = q * (1 - q) ** (turn - came - 1)
                 firsts[turn] = firsts.get(turn, 0.0) + w * first
     rows = tuple(sorted(firsts.items()))
+    return _the_first(link, card, board, rows)
+
+
+def _the_first(
+    link: BoostLink, card: dict, board: Board, rows: tuple[tuple[int, float], ...]
+) -> Part:
+    """A keyword counter on the card's own body from the turn its first one comes
+    (``rows``)."""
     value = _itself(link, card, board, rows, once=True)
     part = Part(
         ITSELF,
         link.unit,
         link.ability,
         value=value,
-        events=sum(firsts.values()),
+        events=sum(n for _turn, n in rows),
         status=STATED,
         inputs=_inputs(board, ITSELF, rows, [], link, once=True),
         marks=(GROSS,),
@@ -3209,6 +3320,7 @@ def aimed_at(link: BoostLink) -> BoostLink | None:
         narrowed=tuple(kind.removeprefix(having.TARGET).split(_AND)),
         others=link.others or others,
         asks=None,
+        targets=0,  # what the target must be is asked of it, no part of the target
     )
     return aimed if pick_kind(aimed) else None
 
@@ -3382,6 +3494,7 @@ def on_its_turns(whole: Part, held: Part, row: str = HAVING_ROW) -> Part:
         asked=held.asked,
         life=held.life,
         uses=held.uses,
+        turns=held.turns,
     )
     return qp.marked(part, qp.row(row))
 
@@ -3396,16 +3509,17 @@ def _first_landings(
     summoning-sick creature waits for (CR 302.6) is spread over the turns after
     each copy arrives, none of it on the arrival turn."""
     if _grows(link, card, board):
-        body = card_body(card)
+        happens = _growth_rate(link, card, board)
         share = chance(_as_life(replace(link, conditional=False)))
 
         def rate(arrived: int, turn: int) -> float:
-            return _happens(link, board, body, arrived, turn)
+            return happens(arrived, turn, 0)
 
     else:
         profile, once = _profile(link, card, board, [])
         share = chance(_as_life(link))
-        if once:
+        # nobody pays for a keyword their creature has already
+        if once or (_is_counted(link) and link.delivery == "activated"):
             return tuple((t, q * share) for t, q in profile)
         able: dict[int, float] = {}
         for arrived, weights in arrival_profiles(
@@ -3562,6 +3676,35 @@ def _several(
     return n
 
 
+def _had_its_target(link: BoostLink, card: dict) -> bool:
+    """Whether every use the number reads of ``link`` had the creature it must target:
+    its line's own count is read (``own_counts.aimed``)."""
+    return _is_counted(link) and bool(link.targets) and own_counts.aimed(card, link)
+
+
+def _reached_at_least(link: BoostLink, card: dict) -> float:
+    """How many creatures each use of a line read at its own count reached at least:
+    all that it must target (``own_counts.aimed``), and one where a price was paid for
+    them (nobody pays for a counter on no creature); 0 where the count says nothing."""
+    if not _is_counted(link):
+        return 0.0
+    if _had_its_target(link, card):
+        return float(link.each_of)
+    return 1.0 if link.who == GROUP and link.delivery == "activated" else 0.0
+
+
+def _reaching_one(part: Part, link: BoostLink, card: dict) -> Part:
+    """``part``, ``link``'s counters on the share of creatures its narrowing names, for
+    as many creatures as its count says each use reached (:func:`_reached_at_least`)."""
+    uses = sum(n for _t, n in own_counts.level(link, ()))
+    least = uses * _reached_at_least(link, card) * (link.count or 1)
+    least *= chance(_as_life(link))
+    if not part.events or part.events >= least:
+        return part
+    more = least / part.events
+    return replace(part, value=part.value * more, events=least)
+
+
 def _on_others(
     link: BoostLink,
     card: dict,
@@ -3576,8 +3719,10 @@ def _on_others(
     reach = group_reach if link.who == GROUP else pick_reach
     worth = reached = 0.0
     columns = _columns(link)
+    least = _reached_at_least(link, card)
     for turn, q in profile:
         n, cell = reach(link, card, board, turn)
+        n = max(n, least)
         step = (
             cell_gain(
                 cell,
@@ -4526,11 +4671,21 @@ def equips_paid(card: dict, unit: str, board: Board) -> float | None:
         )
         if paid and statics and _attached_kind(one) == EQUIPMENT:
             out, _once = _profile(statics[0], one, on, [])
-            rows = _equips_by_turn(
-                0 if _put_on(one) else 1, dict(arrival_rows(one, on)), out, on
+            rows = _equips_at_count(
+                next(lk for lk in links if lk.unit == unit), one, on, out
             )
             return sum(equips for _turn, equips in rows)
     return None
+
+
+def _equips_at_count(
+    link: BoostLink, card: dict, board: Board, out: tuple[tuple[int, float], ...]
+) -> tuple[tuple[int, float], ...]:
+    """The equips by ``link`` paid for on each turn (:func:`_equips_by_turn`), at the
+    line's own count where ``board`` reads one."""
+    arrived = dict(arrival_rows(card, board))
+    ours = _equips_by_turn(0 if _put_on(card) else 1, arrived, out, board)
+    return own_counts.level(own_counts.on(card, link, board), ours)
 
 
 def _put_on(card: dict) -> bool:
@@ -4556,8 +4711,10 @@ def _asked(
     seam's forced share (decision 24)."""
     if not link.delivery.startswith("activated") or not link.mana_in:
         return 0.0
-    arrived = dict(arrival_rows(card, board))
-    return _equips(link.mana_in, 0 if _put_on(card) else 1, arrived, out, board)
+    return link.mana_in * sum(
+        equips * tapped_price_on(turn, "use")
+        for turn, equips in _equips_at_count(link, card, board, out)
+    )
 
 
 def equip_mana(card: dict, board: Board) -> float:
@@ -4914,14 +5071,27 @@ def count_levels(
     link: BoostLink, card: dict, board: Board, when: When | None = None
 ) -> dict[int, dict[int, float]]:
     """A counted amount's levels, each with its share of every own turn the card can
-    be out (:func:`_levels_on`), times ``when``'s."""
+    be out (:func:`_levels_on`), times ``when``'s. Of an ability read at its own count
+    the turns with something to count alone: nobody pays for nothing, so each use of the
+    count had it."""
     levels: dict[int, dict[int, float]] = {}
     for turn, _w in turn_weights(printed_value(card), board, stays_as(card)):
         there = 1.0 if when is None else when(turn)
         for level, share in _levels_on(link, card, board, turn):
             if share:
                 levels.setdefault(level, {})[turn] = share * there
+    paid_for = _is_counted(link) and link.delivery == "activated"
+    if paid_for and 0 in levels and not _gives_at_none(link):
+        none = {t: q / when(t) if when else q for t, q in levels.pop(0).items() if q}
+        for shares in levels.values():
+            shares.update({t: q / (1 - none.get(t, 0.0)) for t, q in shares.items()})
     return levels
+
+
+def _gives_at_none(link: BoostLink) -> bool:
+    """Whether a counted boost changes something at a count of none too ("+X/+1", a
+    keyword); a counter's own size is not that."""
+    return link.held != COUNTER and bool(link.power or link.toughness or link.keywords)
 
 
 def by_level(
@@ -4936,9 +5106,7 @@ def by_level(
     each level's own turns, the levels that move nothing left out."""
     whole: list[tuple[float, Part]] = []
     held: list[Part] = []
-    # what it changes at a count of none too ("+X/+1", a keyword); a counter's own
-    # size is not that
-    base = link.held != COUNTER and bool(link.power or link.toughness or link.keywords)
+    base = _gives_at_none(link)
     for level, shares in sorted(count_levels(link, card, board, when).items()):
         if not level and not base:
             continue
@@ -4971,6 +5139,8 @@ def on_its_creature(card: dict, board: Board) -> When:
     permanent's, by the card's own arrivals."""
     came = arrival_rows(card, board)
     last = min(len(board.survives_other), len(board.survives_creature)) - 1
+    if board.own_stay:  # its own stay ended with its creature
+        return lambda _turn: 1.0
 
     def there(turn: int) -> float:
         # past the last measured step, the last (stated)
@@ -5074,11 +5244,6 @@ def _counted_part(
     if link.conditional and not _asks_its_count(link):
         return _count_while(link, card, board, when)
     link = answered(link)
-    if link.held == COUNTER and link.counts.startswith(how_many.PERMANENT):
-        # one on each permanent of a kind, by how many there are on the turns the line
-        # is used on: as often as its own count says. (No other boost reads its line's
-        # own count yet: ``docs/plans/backlog.md``.)
-        link = own_counts.on(card, link, board)
     if link.who == GROUP and link.counts.startswith(how_many.ATTACHED_IT):
         # what is attached is attached to one creature of the group, not to each
         one_of = at_level(link, 1)
@@ -5162,6 +5327,7 @@ def levels_joined(link: BoostLink, kind: str, sized: list[Part]) -> Part:
         marks=tuple(dict.fromkeys(m for p in sized for m in p.marks)),
         asked=sum(p.asked for p in sized),
         life=sum(p.life for p in sized),
+        turns=tuple(row for p in sized for row in p.turns),
     )
     if link.counts.endswith(how_many.SOME):
         part = replace(part, marks=(*part.marks, how_many.SOME_IS_ONE))
@@ -5630,7 +5796,7 @@ def link_boosted(
     count a key names at the levels of that count (:func:`_counted_part`); ``when``:
     read on that share of each own turn alone (:func:`weighed`); ``many``: the counters
     one use of a repeating counter on its own body places (:func:`_walk`)."""
-    link = fed.on(gates.beside(link, card), card, board)
+    link = at_its_count(fed.on(gates.beside(link, card), card, board), card, board)
     board = from_the_hand(card, link, board)
     if link.token:
         return _token_part(link, card, board)
@@ -5722,6 +5888,9 @@ def link_boosted(
     kind = _kind_of_link(link, card)
     if link.held == COUNTER and (loose := loose_pick(link, card, board)):
         easy, there, row = loose
+        if _had_its_target(link, card):
+            # the one it asks for was there, or no use was logged
+            return qp.marked(link_boosted(easy, card, board, when), qp.row(row))
         read = link_boosted(easy, card, board, both(when, there))
         if read.value:
             return qp.quick(read, qp.row(row))
@@ -5773,7 +5942,9 @@ def link_boosted(
             read = link_boosted(answered(link), card, board, when)
             if read.word == NO_GAIN:
                 return read
-        if word == REPEATED_KEYWORD and link.delivery == _AT_A_STEP:
+        # (what is still asked as it resolves says when the first one lands: unread)
+        counted = _is_counted(link) and not link.conditional
+        if word == REPEATED_KEYWORD and (link.delivery == _AT_A_STEP or counted):
             read = _first_of_many(link, card, board, when)
             if read.value:
                 return read
@@ -5794,6 +5965,7 @@ def link_boosted(
             read = link_boosted(
                 replace(link, narrowed=()), card, board, both(when, state)
             )
+            read = _reaching_one(read, link, card)
             if read.value:
                 if link.narrowed == _OF_THE_COLOUR:
                     # the share is the colour row's own, already applied
@@ -5818,7 +5990,8 @@ def link_boosted(
                 when,
             )
             if read.value:
-                share = having.turn_counts()["saddled"]
+                there = _reached_at_least(link, card)
+                share = there or having.turn_counts()["saddled"]
                 return having_part(read, share, SADDLED_ROW)
         if word == NO_CELL and link.narrowed == _CHOSEN:
             # the plain reading on the share of your creatures of that type, by turn
@@ -6305,6 +6478,7 @@ def boosted(card: dict, board: Board) -> Boosted:
     shared = {link.ability for _v, link in sized}
     sized += [pair for pair in own if pair[1].ability in shared]
     own = [pair for pair in own if pair[1].ability not in shared]
+    sized = own_counts.counted_apart(card, sized, board)
     return Boosted(
         yours=(sum_by_ability(sized) if sized else 0.0)
         + (sum_by_ability(own) if own else 0.0)

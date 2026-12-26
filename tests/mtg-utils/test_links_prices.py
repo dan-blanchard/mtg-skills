@@ -525,19 +525,18 @@ def test_an_incubation_counter_is_no_step_of_size():
 @pytest.mark.parametrize(
     ("card", "low", "high"),
     [
-        # "Sacrifice another permanent: Attach this Aura to target creature": what the
-        # move is worth reads one use of each of its .815 casts, and so does its price
-        # (.215 artifacts, .106 enchantments, .495 lands). Its own logged uses: .18
-        (test_card("Bound by Moonsilver"), 0.74, 0.88),
-        # "{1}, Sacrifice this creature: Create a Young Hero Role token": the Role's
-        # points read one use of its .978 casts. Its own logged uses: .36
-        (test_card("Embereth Veteran"), 0.9, 1.0),
+        # "Sacrifice another permanent: Attach this Aura to target creature": .18 logged
+        # uses a copy, a permanent each; its .815 casts bought one each before the
+        # boosts read their counts
+        (test_card("Bound by Moonsilver"), 0.17, 0.195),
+        # "{1}, Sacrifice this creature: Create a Young Hero Role token": .36 logged uses
+        # of its .978 casts
+        (test_card("Embereth Veteran"), 0.34, 0.37),
     ],
 )
-# invariant: red once ``prices.bought_by_its_count`` takes the price for a purchase
-def test_what_a_line_is_paid_with_is_no_purchase_that_reads_its_count(card, low, high):
-    """A price reads its line's own count where a number of what it buys does; the
-    price's own number is none of these (G793)."""
+def test_what_a_line_is_paid_with_is_paid_as_often_as_it_bought(card, low, high):
+    """A price reads its line's own count where a number of what it buys does, as a
+    boost's and an attachment's do (G793)."""
     readout = vr.card_readout(card, COUNTED_BOARDS["limited"])
     paid = [
         figure.value or 0

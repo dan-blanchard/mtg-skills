@@ -27,7 +27,9 @@ from mtg_utils._analysis.links import families
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import trick_impact as tr
 
-LIMITED, BRAWL, COMMANDER = (im.BOARDS[b] for b in ("limited", "brawl", "commander"))
+# (limited as its kinds are read, no card's own counts: ``test_links_own_uses_boosts``)
+LIMITED = replace(im.BOARDS["limited"], own_counts=False)
+BRAWL, COMMANDER = im.BOARDS["brawl"], im.BOARDS["commander"]
 BOOST = next(f for f in families.FAMILIES if f.name == "boost")
 
 
@@ -117,6 +119,7 @@ def test_a_one_turn_link_carries_its_units_facts(name, field, value):
 
 
 # ── the rows, by hand ──────────────────────────────────────────────────────────────
+# invariant: the kinds' reading, no card's own counts
 @pytest.mark.parametrize(
     ("name", "board", "hand", "mana"),
     [
@@ -156,6 +159,7 @@ def test_a_self_pump_stacks_its_uses(name, board, hand, mana):
     assert _between(got.asked, mana)
 
 
+# invariant: the kinds' reading, no card's own counts
 @pytest.mark.parametrize(
     ("name", "board", "hand", "mana"),
     [
@@ -209,6 +213,7 @@ def test_an_activated_boost_reads_its_rows_rate(name, board, hand, mana):
     assert got.asked == pytest.approx(mana, rel=0.005, abs=1e-12)
 
 
+# invariant: the kinds' reading, no card's own counts
 @pytest.mark.parametrize(
     ("name", "board", "hand"),
     [
@@ -244,6 +249,7 @@ def test_an_attack_trigger_reads_its_fire_rate(name, board, hand):
     assert got.asked == 0.0
 
 
+# invariant: the kinds' reading, no card's own counts
 def test_a_mill_beside_the_boost_leaves_the_boost_its_figure():
     """Kagha, Shadow Archdruid ("Whenever Kagha attacks, it gains deathtouch until end
     of turn. Mill two cards."): since the count of mills (ADR-0070, "the mill events")
@@ -259,12 +265,14 @@ def test_a_mill_beside_the_boost_leaves_the_boost_its_figure():
         assert got.status == "quick pass"
 
 
+# invariant: the kinds' reading, no card's own counts
 def test_a_group_trigger_is_a_lower_bound():
     """The ruling on KA7b, item 4: T2.group's rate is a floor, marked."""
     assert ab.LOWER_BOUND in _sized("Dauntless Veteran", LIMITED).marks
     assert ab.LOWER_BOUND not in _sized("Purphoros, God of the Forge", LIMITED).marks
 
 
+# invariant: the kinds' reading, no card's own counts
 def test_a_sorcery_speed_ability_reads_no_opponents_turn(monkeypatch):
     """CR 602.5d: a sorcery-speed unit reads ``s_opp`` 0 whatever its cell says (the
     ruling on KA7a): every sorcery cell given its own-turn rate on the opponent's
@@ -281,6 +289,7 @@ def test_a_sorcery_speed_ability_reads_no_opponents_turn(monkeypatch):
     assert ab.SORCERY in _sized("Zookeeper Mechan", LIMITED).marks
 
 
+# invariant: the kinds' reading, no card's own counts
 @pytest.mark.parametrize(
     ("board", "status"),
     [(LIMITED, "measured"), (BRAWL, "carried"), (COMMANDER, "carried")],
@@ -294,6 +303,7 @@ def test_the_rate_is_measured_on_limited_and_carried_elsewhere(board, status):
 
 
 # ── the card and the readout ─────────────────────────────────────────────────────────
+# invariant: the kinds' reading, no card's own counts
 def test_a_units_links_read_one_worth_and_one_mana():
     """Shifting Ceratops ({G}: your choice of reach, trample or haste): two one-turn
     links of one unit read the unit's worth; the card counts it and its mana once."""
@@ -308,6 +318,7 @@ def test_a_units_links_read_one_worth_and_one_mana():
     assert got.asked == pytest.approx(sized[0].asked + hasty.asked, rel=1e-12)
 
 
+# invariant: the kinds' reading, no card's own counts
 def test_the_readout_adds_the_ability_part_to_the_counters_and_keeps_its_mana_apart():
     """Psychic Frog: its +1/+1 counter (B1, 1.383473) and its flying (B5) are
     separate abilities, added; Zookeeper Mechan's abilities' mana is the boost
@@ -327,6 +338,7 @@ def test_the_readout_adds_the_ability_part_to_the_counters_and_keeps_its_mana_ap
     assert _between(had["had a use"], 0.806240)
 
 
+# invariant: the kinds' reading, no card's own counts
 def test_the_registry_counts_an_ability_link_and_says_its_inputs():
     card = testkit.test_card("Knight of Dusk's Shadow")
     (link,) = [lk for lk in bo.card_boost_links(card) if ab.ability_link(lk, card)]
@@ -380,6 +392,7 @@ def test_a_one_turn_ability_link_the_run_left_out_reads_nothing_with_its_word(
     assert _read(name, LIMITED).yours == 0.0
 
 
+# invariant: the kinds' reading, no card's own counts
 def test_mixed_sees_a_leave_link_on_the_pumps_own_unit():
     """Fault 1 of the review: a sacrifice cost on the pump's ability is a leave link
     whose unit the registry reads from its index (``fam.unit``), not from a ``unit``
@@ -393,6 +406,7 @@ def test_mixed_sees_a_leave_link_on_the_pumps_own_unit():
     assert _read("Knight of Dusk's Shadow", LIMITED).yours > 0.0
 
 
+# invariant: the kinds' reading, no card's own counts
 def test_an_ability_that_sets_base_power_is_an_animation():
     """Fault 2 of the review: "has base power 4 and gains trample" (Turtle-Duck) and
     "has base power and toughness 5/3, gains trample" (Werewolf Pack Leader) set a
@@ -411,6 +425,7 @@ def test_an_ability_that_sets_base_power_is_an_animation():
     )  # own-turns
 
 
+# invariant: the kinds' reading, no card's own counts
 @pytest.mark.parametrize(
     ("name", "hand", "mana"),
     [
@@ -446,6 +461,7 @@ def test_activate_only_once_each_turn_reads_one_use_a_turn(name, hand, mana):
 
 
 # ── must not ───────────────────────────────────────────────────────────────────────
+# invariant: the kinds' reading, no card's own counts
 @pytest.mark.parametrize(
     ("own", "opp", "held", "share"),
     [(1.0, 0.0, "turn", 0.5), (1.0, 1.0, "turn", 1.0), (1.0, 1.0, "next turn", 1.0)],
@@ -568,6 +584,7 @@ def test_the_two_attack_pools_are_apart():
     assert (narrowed["use_turns"], narrowed["arrivals"]) == (7899, 29685)
 
 
+# invariant: the kinds' reading, no card's own counts
 @pytest.mark.parametrize(
     ("name", "board", "points"),
     [
@@ -610,6 +627,7 @@ def test_an_attack_trigger_reads_its_pools_arrival_uses(name, board, points):
     assert _between(sum(p.value for p in _read(name, board).parts), points)
 
 
+# invariant: the kinds' reading, no card's own counts
 def test_an_idle_unit_keeps_its_mana_and_says_so():
     part = _sized("Knight of Dusk's Shadow", LIMITED)
     assert ab.ARRIVAL_IDLE in part.marks
@@ -631,6 +649,7 @@ def test_a_link_carries_the_price_its_trigger_asks(name, price):
     assert _one_turn(name)[1].price == price
 
 
+# invariant: the kinds' reading, no card's own counts
 @pytest.mark.parametrize(
     "name",
     [
@@ -644,6 +663,7 @@ def test_a_price_nobody_counted_reads_nothing(name):
     assert [(p.value, p.word) for p in parts] == [(0.0, ab.PRICE_WORD)]
 
 
+# invariant: the kinds' reading, no card's own counts
 def test_a_discard_price_is_paid_on_the_counted_share(monkeypatch):
     paid = _sized("Inti, Seneschal of the Sun", LIMITED)
     assert ab.PRICE_PAID in paid.marks
@@ -659,6 +679,7 @@ def test_a_discard_price_is_paid_on_the_counted_share(monkeypatch):
     )
 
 
+# invariant: the kinds' reading, no card's own counts
 def test_a_class_level_is_not_there_as_the_class_comes():
     # Hunter's Talent enters at level 1 (CR 717.2a): its attack trigger has no use on
     # the turn it comes; by hand 0.510 / 0.369, the rounds out alone, at .7: the counted

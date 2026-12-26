@@ -29,7 +29,7 @@ from mtg_utils._analysis.links import noncreature_impact as ni
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
-from mtg_utils._analysis.links.impact import BOARDS, LIMITED, _figure
+from mtg_utils._analysis.links.impact import BOARDS, BY_KIND, LIMITED, _figure
 from mtg_utils._card_ir.crosswalk import reads
 from mtg_utils._card_ir.mirror.runtime import MISSING, TypedMirrorNode
 from mtg_utils._proof_kit import coverage as cv
@@ -142,9 +142,10 @@ def _rows() -> list[str]:
 @pytest.mark.parametrize(("row", "board"), sorted(HAND))
 def test_a_rows_example_reads_the_lifted_reading_times_the_condition_value(row, board):
     """The row's example card: the hand value within 5%, both sides (a condition a file
-    counts at its count in place of the one value: Q1.5); its status quick pass."""
+    counts at its count in place of the one value: Q1.5); its status quick pass. Of the
+    kinds' board: a card's own count holds its condition already."""
     hand = HAND[(row, board)]
-    value, status = _entry(row, (EXAMPLES | OWN_EXAMPLES)[row], BOARDS[board])
+    value, status = _entry(row, (EXAMPLES | OWN_EXAMPLES)[row], BY_KIND[board])
     lo, hi = sorted((hand * 0.95, hand * 1.05))
     assert lo < value < hi, (row, board, value, hand)
     assert status == qp.QUICK

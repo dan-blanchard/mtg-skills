@@ -937,6 +937,9 @@ def _arrival_of(board: str, name: str) -> Arrival:
 #: A stay by cast turn: a key to, by own cast turn from 1, the share still in
 #: play k = 0, 1, ... own turns later (``None`` where too few were measured).
 StayTable = tuple[tuple[str, tuple[tuple[float | None, ...], ...]], ...]
+#: One card's own stay: by the own turn a copy came on (index 0 unused), the share still
+#: out at that turn's end and at each later one's (``own_stay``).
+StayRows = tuple[tuple[float, ...], ...]
 
 
 def _by_cast_turn(table: dict) -> StayTable:
@@ -1445,6 +1448,10 @@ class Board:
     #: for the board :data:`BOARDS` hands out for limited alone, off for
     #: :data:`LIMITED`, which other boards and the inner readings carry over.
     own_counts: bool = field(default=False, kw_only=True)
+    #: How long the card's own copies stayed (``own_stay.on``), of a card that is no
+    #: body: read in the place of its kind's wherever its mana value is given (a token
+    #: it makes has none); empty for every other.
+    own_stay: StayRows = field(default=(), kw_only=True, repr=False)
     #: The lines whose own count an earlier reading of the same copy took
     #: (``own_counts.once``): read a second time, they are used no more.
     read_before: frozenset[str] = field(default=frozenset(), kw_only=True)
@@ -4209,6 +4216,10 @@ def stays_as(card: dict) -> Stays:
     return "other"
 
 
+#: What a card is on the battlefield (:func:`stays_as`) that is no body, nor a land.
+NO_BODY = frozenset({"other", "class", "rock"})
+
+
 def _cast_turn_cell(table: StayTable, key: str, later: int, cast: int) -> float | None:
     """A stay table's share for ``key`` cast on own turn ``cast``, ``later``
     turns on; ``None`` where the table has no such cell."""
@@ -4251,6 +4262,9 @@ def _own_stay(
     last step each turn."""
     if not stays or stays == "adventure":
         return 1.0
+    own = board.own_stay[cast] if cast < len(board.own_stay) else ()
+    if mana_value is not None and stays in NO_BODY and 0 <= later < len(own):
+        return own[later]
     if stays in ("removal_spell", "sweep_spell"):
         stays = "spell"
     if stays == "class":

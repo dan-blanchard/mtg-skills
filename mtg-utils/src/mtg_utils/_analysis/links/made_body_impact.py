@@ -396,7 +396,8 @@ def _of_its_kind(
     if gates.reads_all(link, card, board):
         # files count all it waits for: no word for want of a count holds it to one use
         used = qp.lifted(used)
-    read = reading(cast("LifeLink", used), card, board)
+    # as the average deck uses its kind: :func:`use_profile` lays the own count on it
+    read = reading(cast("LifeLink", used), card, replace(board, own_counts=False))
     profile = uses(read, printed_value(card), board, stays_as(card))
     if link.class_level:
         # the one reading of a level: the turns the Class stands at it (``gates``)

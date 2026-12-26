@@ -14,7 +14,13 @@ from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import boost_impact as bi
-from mtg_utils._analysis.links import deaths, energy, face_down, token_learned
+from mtg_utils._analysis.links import (
+    deaths,
+    energy,
+    face_down,
+    own_counts,
+    token_learned,
+)
 from mtg_utils._analysis.links import effect_events_impact as ei
 from mtg_utils._analysis.links import faces as fc
 from mtg_utils._analysis.links import families as fm
@@ -69,7 +75,9 @@ def _boost_uses(card: dict, board: Board, a: ac.Ability, kind: str) -> float:
         if ac.NO_VALUE_LINKS.get(got["why"]) != kind:
             continue
         read = reading(cast("LifeLink", link), card, board)
-        each = uses(read, printed_value(card), board, stays_as(card))
+        each = own_counts.level(
+            read, uses(read, printed_value(card), board, stays_as(card))
+        )
         total = max(total, sum(count for _turn, count in each))
     return total
 
