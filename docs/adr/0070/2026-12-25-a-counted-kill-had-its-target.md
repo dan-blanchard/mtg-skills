@@ -10,8 +10,9 @@ kill is worth its uses times its level by the turn it comes, .915: Elektra, Daug
 Damage and -N/-N keep the share of creatures they are enough for (Blazing Bomb .329 uses, .141 creatures). What is named by
 kinds adds up to one permanent a use, shared as the board holds them (Cathar Commando .197). It stays asked where the use may
 have been for something else: "up to one target", one option of a choice, and "any target", which a player answers too (CR
-115.4; HIGH: how often a player was meant nobody counted). Nor does the count say whose creature a line was aimed at: Requiem
-Monolith's 1.14 creatures of the opponent's hold the uses its player aims at their own (HIGH).
+115.4; HIGH: how often a player was meant nobody counted). Nor does the count say whose creature a line was aimed at, or who
+decides: Requiem Monolith reads 1.14 of the opponent's creatures, far too HIGH: "that creature's controller may have this artifact
+deal 1 damage to it", so of theirs the opponent decides, and it is about 0.
 
 **A price is paid as often as its line was used**, whatever the use then found: Curious Farm Animals gives itself up .363
 times a copy and destroys .231 permanents. The condition of G793 stands: the count is read for the price only where a number
@@ -32,6 +33,22 @@ the share that found a token or a mana price, the other option's half of "enters
 
 An Aura that gives its creature up holds it for longer where that comes less often than its kind's rate: Path to
 Redemption's lock .57 for .16 of a creature beside .237 exiled for .612.
+
+**A key that stands for several abilities** (all an Aura does to its creature, the abilities paid with the tap or with the card
+itself, a planeswalker's) named none of them, and 43 cards' lines read no count without a word. The link's own place on the key's
+face says which it is (`gates.unit_of`): Cooped Up exiles .268 for .743, Ominous Parcel kills .347 for .595.
+
+**Two events of one paragraph each hold a share of its count, and together all of it.** "When enchanted creature becomes tapped or
+is dealt damage, destroy it" is one line of the log and two units of the tree under one key, of which only the better was taken:
+Cryoshatter .411 of its .449 uses. On limited one other card: Syr Vondam, Sunstar Exemplar ("dies or is put into exile").
+
+**A delayed trigger on an event of its own** (CR 603.7a) is logged under the line that sets it up. Where that is the card's
+arrival, the casts are the arrival's part and the delayed trigger has what they leave: Long River Lurker blinks .229, not 1.056.
+One that waits for a step comes each time and keeps the count (the creature Swift Warkite puts out and takes back, .612).
+
+**A ceiling holds that the price was there**, as it holds the target: a reading comes down to it and nothing is taken off below
+(High Market .883, its count). Off the card's own leaving nothing is taken, so nothing is added for it either (Servant of the
+Stinger .239 for .342).
 
 With the counts off no figure moves, on limited or any other board.
 
