@@ -6842,24 +6842,17 @@ def _with_its_count(card: dict, link: DeathLink, board: Board) -> DeathLink:
     (``own_counts.on``), and whether each use had what it takes (``Use.there``). What a
     line is PAID with is read at the count only where a number of what it buys reads it
     too: a price and its purchase stand at one number of uses (G793)."""
-    from mtg_utils._analysis.links import own_counts, paid, prices
+    from mtg_utils._analysis.links import own_counts, prices
 
     if not board.own_counts or link.own_use is not None:
         return link
-    unit = unit_named_by(card, link) if paid.is_payment(link) else ""
-    if unit and not prices.bought_by_its_count(card, unit, board):
+    if prices.paid_at_its_kinds_rate(card, link, board):
         return link
     link = own_counts.on(card, link, board)
     if (own := link.own_use) is None:
         return link
     there = own_counts.had_its_object(card, link)
     return replace(link, own_use=own._replace(there=there))
-
-
-def unit_named_by(card: dict, link: DeathLink) -> str:
-    """The unit ``link`` reads as ``<face>|<index>``, ``""`` where none is known."""
-    at = gates.unit_of(card, link)
-    return "" if at is None else f"{at[0].name}|{at[1]}"
 
 
 def is_counted(link: DeathLink) -> bool:
