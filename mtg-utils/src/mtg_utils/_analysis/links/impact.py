@@ -6985,6 +6985,11 @@ def drawn_again(card: dict, link: DeathLink, board: Board) -> float:
     return total / cast if cast else 0.0
 
 
+#: Where a permanent phased out goes (``phased_impact``): nowhere, for one round.
+PHASED_OUT = "phased out"
+_ONE_ROUND: Sequence[float] = (1.0,)
+
+
 def kept_away(
     card: dict, link: DeathLink, board: Board, *, creature: bool = True
 ) -> float:
@@ -7001,7 +7006,9 @@ def kept_away(
     draw it costs its owner is the draw number's, ``draw_impact.theirs_not_drawn``); at
     a place nobody counted it is read as gone for good. A return the card's own static
     keeps from being cast again (:attr:`DeathLink.bar`) reads as an exile until the card
-    leaves; one a parked clause bars until your next turn is read whole. ``creature``
+    leaves; one a parked clause bars until your next turn is read whole. What is phased
+    out (:data:`PHASED_OUT`) is away for one round, until its controller's next untap
+    step (CR 502.1, 702.26b). ``creature``
     false: of a permanent that is none, the same rounds over its own stay
     (``Board.survives_other``; asked for a library alone, ``noncreature_impact``)."""
     if link.bar == BAR_NEXT_TURN:
@@ -7013,7 +7020,9 @@ def kept_away(
     kept = cast = 0.0
     for turn, share in cast_turns(printed_value(card), board, stays_as(card)):
         still = (
-            until
+            _ONE_ROUND
+            if link.to == PHASED_OUT
+            else until
             if lasts
             else _away_until_drawn_again(card, link, turn)
             if tucked

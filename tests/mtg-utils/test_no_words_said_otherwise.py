@@ -147,12 +147,12 @@ def test_the_open_lines_only_shrink():
 #: figures and closed lists, never a card's sentence with what to make of it.
 HOLDS: dict[str, str] = {
     "counted or measured figures, each with where it comes from": """
-        ability_boost_rates aimed_casts arrival back_faces board_counts board_length
+        ability_boost_rates aimed_casts answers_by_type arrival back_faces board_counts board_length
         body_presence boost_inputs bounce_away casts_by_set cheaper_casts class_levels
         combat_targets connive counter_lift countered_share counterspell_inputs
         enduring_story energy_uses evasion event_rates exile_until fit_average_deck
         fit_shape fit_worths flash_ambush general_inputs graveyard_counts
-        graveyard_levels graveyard_supply haste_arrival kinds_beside kinds_by_set
+        graveyard_levels graveyard_supply haste_arrival haste_given kinds_beside kinds_by_set
         kinds_held kinds_in_decks kinds_in_play_by_set kinds_of_land kinds_played land_lead land_uses
         life_at_most lock_auras loyalty_in_decks loyalty_uses mana_use_share
         narrowing_presence noncreature_supply own_cast_rates own_counts

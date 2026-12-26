@@ -48,9 +48,9 @@ def test_a_kind_hardly_any_answer_is_stops_none_and_says_quick():
 
 # invariant: a quality no row holds keeps its word, and plain hexproof its own number
 def test_the_other_qualities_and_plain_hexproof_stand():
-    # the colours of the creature it exiled: neither printed nor named in answer
-    ruler = pi.protected(testkit.test_card("Éowyn, Fearless Knight"), BOARDS["limited"])
-    assert (ruler.yours, ruler.words) == (0.0, (pi.QUALITY,))
+    # a printed colour, for a turn, to one creature: neither lasting nor named in answer
+    wizard = pi.protected(testkit.test_card("Goblin Wizard"), BOARDS["limited"])
+    assert (wizard.yours, wizard.words) == (0.0, (pi.QUALITY,))
     tyrant = pi.protected(testkit.test_card("Carnage Tyrant"), BOARDS["limited"])
     assert _near(tyrant.yours, 2.499)  # from the code  ; the curve by size, 2026-12-24
     assert tyrant.status == "measured"

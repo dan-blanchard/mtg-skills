@@ -168,6 +168,8 @@ from mtg_utils._analysis.links.impact import (
 )
 from mtg_utils._analysis.links.life_impact import chance, input_status
 from mtg_utils._analysis.links.protection import ProtectionLink
+from mtg_utils._analysis.signal_base import _singularize
+from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.trees import trees_for
 
 #: The number's units (``families.WIN_POINTS``, ``families.ANSWERS_STOPPED``).
@@ -319,6 +321,8 @@ _GRANTED_ROW = "a granted ward"
 _READ_HERE: frozenset[str] = frozenset({"lifted", _WARD_ROW, _SHIELD_ROW, _GRANTED_ROW})
 #: Protection or hexproof from a quality the row's ``share_of`` holds (row S2.1).
 _QUALITY_ROW = "a quality's share of the answers"
+#: The row that counts those shares, by id: a group's for a turn (:func:`group_share`).
+QUALITY_ROW = "S2.1"
 _READ_HERE |= {_QUALITY_ROW}
 #: A grant to a narrowed group no cell holds, at the share it names (row R2P.G4).
 _READ_HERE |= {"the share the narrowing names"}
@@ -644,16 +648,66 @@ def _by_share(link: ProtectionLink) -> bool:
 ONE_CONDITION = float(_figure("condition", "value"))
 
 
+@functools.cache
+def answers_by_type_input() -> Mapping[str, Any]:
+    """The share of limited's aimed answers that have each card type
+    (``data/answers_by_type.json``: this repo's removal figures by play)."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/answers_by_type.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+#: A quality that is a card type or a creature type, and the one a fight is made of.
+_OF_A_TYPE, _OF_CREATURES = "CardType:", "CardType:creatures"
+
+
+def _answers_with(quality: str, row: Mapping[str, Any]) -> float | None:
+    """The share of the opponents' aimed answers that have ``quality`` (CR 702.16a,
+    702.11d): stated by ``row``, S2.1 (a colour), counted for a card type
+    (:func:`answers_by_type_input`), 0 for a creature type, which hardly any answer has;
+    ``None`` where nothing says it."""
+    stated = row["share_of"].get(quality)
+    share = answers_by_type_input()["share"].get(quality) if stated is None else stated
+    if share is not None:
+        return float(share)
+    kind = quality.removeprefix(_OF_A_TYPE)
+    return 0.0 if kind != quality and _singularize(kind) in CREATURE_TYPES else None
+
+
 def _quality_share(links: Sequence[ProtectionLink], row: Mapping[str, Any]) -> float:
-    """The share of the answers that have one of the links' qualities (CR 702.16a,
-    702.11d), each quality once, never above all of them (every other row: all); a
-    quality the row counts no share for (instants, a creature type) at the one
-    condition value."""
+    """The share of the answers that have one of the links' qualities, each quality
+    once (:func:`_answers_with`), never above all of them (every other row: all); one
+    nothing says a share for at the one condition value, and so protection from
+    creatures on the card's own body: that reading holds its fights too, which the
+    aimed answers say nothing of."""
     if row["formula"] != _QUALITY_ROW:
         return 1.0
-    of, unread = row["share_of"], ONE_CONDITION
-    found = {link.quality.removeprefix(_SHARED) for link in links}
-    return min(1.0, sum(float(of.get(q, unread)) for q in found))
+    found: dict[str, float] = {}
+    for link in links:
+        quality = link.quality.removeprefix(_SHARED)
+        fights = link.protects == "self" and quality == _OF_CREATURES
+        share = None if fights else _answers_with(quality, row)
+        found[quality] = ONE_CONDITION if share is None else share
+    return min(1.0, sum(found.values()))
+
+
+def _given_quality(link: ProtectionLink) -> ProtectionLink:
+    """``link``, a protection or hexproof from a quality given to another creature, as
+    its share of the answers is read: what is aimed alone, as a plain hexproof there
+    (CR 702.11b, 702.16b); a block, a sweep's damage and a death in combat that a
+    protection stops too are unread (LOW: G765 (2))."""
+    aimed = tuple(kind for kind in link.stops if kind in pr.AIMED)
+    return replace(link, quality=f"{_SHARED}{link.quality}", stops=aimed)
+
+
+def group_share(link: ProtectionLink) -> float | None:
+    """The share of the answers a printed quality has that an ability gives your group
+    for a turn; ``None`` for one nothing counts a share for."""
+    if link.protects != _GROUP_WHO or not link.quality:
+        return None
+    return _answers_with(link.quality, qp.row(QUALITY_ROW))
 
 
 #: The row of a quality its controller chooses in answer to the spell (:func:`chosen`).
@@ -701,7 +755,7 @@ def grant_word(link: ProtectionLink, card: dict, *, lifted: bool = False) -> str
         return BACK_FACE
     if link.verb in _WARDS and (not lifted or ward_word(link)):
         return GRANTED_WARD
-    if link.quality or link.verb == "protection":
+    if (link.quality or link.verb == "protection") and not _by_share(link):
         return QUALITY
     if not _sizes(link) or (link.once and not _armor(link)):
         return GRANT_NOT_READ
@@ -1049,10 +1103,16 @@ def _equips_asked(
 
 
 def _grant(
-    links: Sequence[ProtectionLink], card: dict, board: Board, *, lifted: bool = False
+    links: Sequence[ProtectionLink],
+    card: dict,
+    board: Board,
+    *,
+    lifted: bool = False,
+    of: float = 1.0,
 ) -> _Grant:
     """One sized grant unit's :class:`_Grant` on ``board`` (the module's grant
-    formulas); with ``lifted``, its static's condition lifted (the quick pass)."""
+    formulas); with ``lifted``, its static's condition lifted (the quick pass);
+    ``of``: the share of the answers it stops (:func:`_quality_share`)."""
     b = _paired(links[0], card, lifted=lifted)
     if b is None:  # never: a sized grant has its static (:func:`grant_word`)
         return _Grant(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, (), ())
@@ -1130,7 +1190,7 @@ def _grant(
             (POOLED_STEPS, STATED),
             (FIRST_ORDER, STATED),
         ]
-    share = chance(_as_life(b), note=noted.append)
+    share = of * chance(_as_life(b), note=noted.append)
     if any(link.verb == _INDESTRUCTIBLE for link in links):
         marks.append(COMBAT_READ)
     if any(link.verb == _SHROUD for link in links):
@@ -1227,6 +1287,8 @@ def _as_the_row_reads(link: ProtectionLink, row: Mapping[str, Any]) -> Protectio
     if row["formula"] == _SHIELD_ROW:
         return replace(link, once=False)
     if row["formula"] == _QUALITY_ROW:
+        if _granted(link):
+            return _given_quality(link)
         return replace(link, quality=f"{_SHARED}{link.quality}")
     lifted = qp.lifted(link)
     if lifted.verb in _WARDS and ward_word(lifted) == WARD_ABOVE:
@@ -1246,9 +1308,8 @@ def _lifted_part(
     if word:
         return Part(link.unit, link.ability, link.verb, word=word)
     if granted:
-        got = _grant(
-            _quick_units(card)[link.mirrors or link.unit], card, board, lifted=True
-        )
+        unit = _quick_units(card)[link.mirrors or link.unit]
+        got = _grant(unit, card, board, lifted=True, of=share)
         return Part(link.unit, link.ability, link.verb, value=got.yours, status=STATED)
     got = _self_reading(card, board, (link,), share)
     return Part(link.unit, link.ability, link.verb, value=got.yours, status=STATED)
@@ -1260,7 +1321,11 @@ def _quick_read(link: ProtectionLink, card: dict, board: Board) -> Part | None:
     row = _quick_row(link, card)
     if row is None:
         return None
-    read, share = _as_the_row_reads(link, row), _quality_share((link,), row)
+    read = _as_the_row_reads(link, row)
+    # a grant's figure is its unit's: "protection from red and from blue" together
+    given = _granted(link) and row["formula"] == _QUALITY_ROW
+    unit = _quick_units(card).get(link.mirrors or link.unit) if given else None
+    share = _quality_share(unit or (link,), row)
     if not share and not unsized_word(read, card):
         return Part(link.unit, link.ability, link.verb, word=NO_SUCH_ANSWER)
     got = _lifted_part(read, card, board, share)
@@ -1380,8 +1445,9 @@ def _quick_grants(card: dict, board: Board) -> dict[str, _Grant]:
         out[f"{qp.QUICK}|self|{row_id}{apart}"] = _scaled(got, read[0][1], card, held)
     rows = {link.unit: (row, _held(link, row, card, board)) for link, row in pairs}
     for unit, unit_links in _quick_units(card).items():
-        got = _grant(unit_links, card, board, lifted=True)
         row, held = rows[unit]
+        of = _quality_share(unit_links, row)
+        got = _grant(unit_links, card, board, lifted=True, of=of)
         out[f"{qp.QUICK}|{unit}"] = _scaled(got, row, card, held)
     return out
 

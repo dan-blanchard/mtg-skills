@@ -8,9 +8,7 @@ import pytest
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import (
     answers,
-    boost_impact,
     fight_impact,
-    protection_impact,
     trick_impact,
 )
 from mtg_utils._analysis.links import noncreature_impact as nc
@@ -59,18 +57,6 @@ def test_a_word_alone_leaves_the_effect_silent(card, silent):
         (test_card("Calamitous Cave-In"), "DamageAll", nc.LOYALTY),
         # a counter with its figure, then +1/+1 for the turn
         (test_card("Ent's Fury"), "Pump", trick_impact.NOT_ALONE),
-        # hexproof has its figure, haste does not; power and toughness have theirs,
-        # protection from two colors does not
-        (
-            test_card("Swiftfoot Boots"),
-            "GenericEffect/AddKeyword",
-            boost_impact.HASTE_GRANT,
-        ),
-        (
-            test_card("Sword of Fire and Ice"),
-            "GenericEffect/AddKeyword",
-            protection_impact.QUALITY,
-        ),
     ],
     ids=lambda v: v.get("name") if isinstance(v, dict) else "",
 )
@@ -169,6 +155,12 @@ ALLOWED = {
     ("draw_impact", "PRICE_ONLY", answers.CARDS_GIVEN),
     ("boost_impact", "NO_USE", answers.SECOND_CASTS),
     ("boost_impact", "CONDITIONAL", answers.YARD_HALVES),
+    # G765 (1): the save's figure was counted on whole cards, this effect in it
+    ("trick_impact", "NOT_ALONE", answers.A_COUNTED_SAVE),
+    ("trick_impact", "KEYWORD_ONLY", answers.A_COUNTED_SAVE),
+    ("trick_impact", "PROTECTIVE_RIDER", answers.A_COUNTED_SAVE),
+    ("trick_impact", "MODAL", answers.A_COUNTED_SAVE),
+    ("ability_boost_impact", "EVENT", answers.A_COUNTED_SAVE),
 }
 
 
@@ -190,8 +182,9 @@ def test_each_word_needs_its_carrier(module, constant, carrier):
         for (m, c, _), w in zip(answers.CLOSED, answers.closed_words(), strict=True)
         if (m, c) == (module, constant)
     )
-    link = _link("life", "unsized", word)
+    link = _link("life", "unsized", word) | {answers.ON_THE_SAVED: True}
     carried = {
+        answers.A_COUNTED_SAVE: answers.Standing([_link("protection", "sized", "")]),
         answers.A_REMOVAL: answers.Standing([_link("leave", "sized", "")]),
         answers.AN_ARRIVAL: answers.Standing([_link("enters", "sized", "")]),
         answers.SECOND_CASTS: answers.Standing(figured={f"{carrier}:life"}),

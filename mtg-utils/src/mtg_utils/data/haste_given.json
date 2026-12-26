@@ -1,0 +1,224 @@
+{
+ "meta": {
+  "what": "how often haste is given to a creature on the turn it comes, where that has a price: counted on limited's recorded games, no result of a game read",
+  "boards": {
+   "limited": "measured",
+   "brawl": "carried",
+   "commander": "carried"
+  },
+  "script": "~/mtg/tuner-work/cause-graph/impact/mend-words-7/count.py, write_haste_given.py",
+  "sources": [
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/mend-words-7/counts/FDN.json",
+    "sha256": "69da55953c288c073d344e7b0247cdba0b8e55dd5df42baf27ed878b1cc46d98"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/mend-words-7/counts/MOM.json",
+    "sha256": "553a8c3a0e0ef07200cfe339d98dc1f3ff297e4ff233b325b15fc449fcc176a4"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/mend-words-7/counts/OTJ.json",
+    "sha256": "9bd23228327cdd0d220e3c45ad87d8fc2355c9d394cd0801ccc756f924893e05"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/mend-words-7/counts/DSK.json",
+    "sha256": "fac3b5cbd29df7e5780f10771310faa65ed787619e070e0ee1e74355c395939f"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/mend-words-7/counts/AFR.json",
+    "sha256": "e60c475d1ed6b9db7fbf73fbbc2eb4d9df6fbec793dfe00ff29b4f9feba75e87"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/mend-words-7/counts/BLB.json",
+    "sha256": "250d086adb922cd72e9171cae845eac8d9c139d7af538e54dc67193d02fc3a6e"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/mend-words-7/counts/HOB.json",
+    "sha256": "2c758d2de9b749e37b0e26cc646ea903eac3b8c18c9e46f0e548de4d7be737c4"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/mend-words-7/counts/TLA.json",
+    "sha256": "31342caf6c3bbbe3ab79f801248963f4515b122a9c2b76a2bbb07bd6a7b0dbdf"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/mend-words-7/counts/SIR.json",
+    "sha256": "1d50f7603940ead8eb82af6ce618b176ee9e1ed71df036c96a0a4ce4833ce26a"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/mend-words-7/counts/EOE.json",
+    "sha256": "03508e1a5959135c9b7de31a0915d14a19963cb6afee514ec56ddbb39ad6f40f"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/mend-words-7/counts/WOE.json",
+    "sha256": "691570bd8b06b3d2b8a215ee82a8e5f2cee88998d595f799163efc37fc573373"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/mend-words-7/counts/SOS.json",
+    "sha256": "ec4fa53554cd9bb53e0e0a73b9efa004f674f2048850f8351ec5e063dc1344d9"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/mend-words-7/counts/TMT.json",
+    "sha256": "436229eeb13d239f286bf40531f42375581e99f0db8bc2cad360efa485f9d7b6"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/mend-words-7/counts/KTK.json",
+    "sha256": "4edff14b152a1e39526f620dfdbd74cf7dc4525b9435617bb6021e39c6afb36f"
+   }
+  ]
+ },
+ "given_up": {
+  "what": "a creature that may give itself haste by giving up another creature of yours: of the turns it is cast on, those on which it attacks that very turn (each with the ability used)",
+  "sets": [
+   "KTK"
+  ],
+  "casts": 3824,
+  "attacked": 910,
+  "share": 0.237971
+ },
+ "left": {
+  "what": "your own turns with a creature cast: the share that leaves so many lands or more unspent (the lands in play at its end less the mana spent), by the lands left, then by own turn; past the last turn, that turn's",
+  "sets": [
+   "FDN",
+   "MOM",
+   "OTJ",
+   "DSK",
+   "AFR",
+   "BLB",
+   "HOB",
+   "TLA",
+   "SIR",
+   "EOE",
+   "WOE",
+   "SOS",
+   "TMT"
+  ],
+  "turns": {
+   "1": 1282197,
+   "2": 5168386,
+   "3": 5325632,
+   "4": 5305449,
+   "5": 5236940,
+   "6": 4861593,
+   "7": 4156008,
+   "8": 3239528,
+   "9": 2338410,
+   "10": 1589056,
+   "11": 1031721,
+   "12": 649318,
+   "13": 401142,
+   "14": 245382,
+   "15": 149138,
+   "16": 91346
+  },
+  "share": {
+   "1": {
+    "1": 0.000434,
+    "2": 0.032643,
+    "3": 0.211144,
+    "4": 0.350284,
+    "5": 0.436873,
+    "6": 0.509621,
+    "7": 0.572714,
+    "8": 0.626185,
+    "9": 0.671474,
+    "10": 0.713494,
+    "11": 0.750326,
+    "12": 0.783899,
+    "13": 0.81278,
+    "14": 0.838061,
+    "15": 0.861155,
+    "16": 0.878232
+   },
+   "2": {
+    "1": 0.0,
+    "2": 0.000131,
+    "3": 0.01897,
+    "4": 0.115258,
+    "5": 0.198923,
+    "6": 0.266904,
+    "7": 0.339643,
+    "8": 0.407775,
+    "9": 0.469095,
+    "10": 0.528481,
+    "11": 0.582169,
+    "12": 0.631751,
+    "13": 0.678024,
+    "14": 0.719067,
+    "15": 0.756427,
+    "16": 0.784796
+   },
+   "3": {
+    "1": 0.0,
+    "2": 0.0,
+    "3": 0.000663,
+    "4": 0.013699,
+    "5": 0.068951,
+    "6": 0.122896,
+    "7": 0.182286,
+    "8": 0.245219,
+    "9": 0.307901,
+    "10": 0.369877,
+    "11": 0.429432,
+    "12": 0.487758,
+    "13": 0.543117,
+    "14": 0.593491,
+    "15": 0.642237,
+    "16": 0.683708
+   },
+   "4": {
+    "1": 0.0,
+    "2": 0.0,
+    "3": 1e-06,
+    "4": 0.001533,
+    "5": 0.01231,
+    "6": 0.04352,
+    "7": 0.086118,
+    "8": 0.134487,
+    "9": 0.187567,
+    "10": 0.24332,
+    "11": 0.30086,
+    "12": 0.359202,
+    "13": 0.417615,
+    "14": 0.47283,
+    "15": 0.528598,
+    "16": 0.577453
+   },
+   "5": {
+    "1": 0.0,
+    "2": 0.0,
+    "3": 0.0,
+    "4": 1.6e-05,
+    "5": 0.00322,
+    "6": 0.008416,
+    "7": 0.029664,
+    "8": 0.060814,
+    "9": 0.098071,
+    "10": 0.141763,
+    "11": 0.190181,
+    "12": 0.241988,
+    "13": 0.297234,
+    "14": 0.35243,
+    "15": 0.40889,
+    "16": 0.463293
+   },
+   "6": {
+    "1": 0.0,
+    "2": 0.0,
+    "3": 0.0,
+    "4": 0.0,
+    "5": 8.9e-05,
+    "6": 0.001846,
+    "7": 0.006755,
+    "8": 0.021148,
+    "9": 0.042789,
+    "10": 0.071094,
+    "11": 0.105638,
+    "12": 0.145998,
+    "13": 0.191832,
+    "14": 0.241118,
+    "15": 0.294955,
+    "16": 0.345718
+   }
+  }
+ }
+}

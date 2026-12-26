@@ -143,7 +143,7 @@ def test_creatures_kept_by_a_save_show_their_status(name, status):
 # the readings beside this batch's (the curve by size, 2026-12-24)
 def test_sisters_do_not_move():
     for name, value in (
-        ("Snakeskin Veil", 0.384386),
+        ("Snakeskin Veil", 0.536272),
         ("Slippery Bogle", 1.284547),
     ):  # from the code
         assert pi.protected(test_card(name), LIMITED).yours == pytest.approx(

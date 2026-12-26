@@ -38,16 +38,22 @@ removal and no attack (``read.by_group``) from the verb group's row pooled over 
 sub-rows, the frames with no removal (``read.by_sub_row``) from the sub-row's row
 pooled over the verb groups; a frame the run pools over a whose-turn reads that
 frame, one it leaves unread or prints without reading reads 0 (the run's own rule).
-A lasting rider (``ctr``) reads your creatures kept alone, from its no-attack frames:
-its combat is the boost number's (G249.6). A card whose face holds a life link reads
-no life kept (its own gain is inside the figure: G249.8). ``V-bar`` is the average
-over the card's cast turns ``a(t)`` (``impact.cast_turns``) of ``V(t)``
+A lasting rider (``ctr``) reads every one of its frames, the combat too: the row
+counted whole cards on the turn they were cast, and the boost number of the counter
+begins the turn after (G796, :func:`saves_turn`). A card whose face holds a life link
+reads no life kept (its own gain is inside the figure: G249.8). ``V-bar`` is the
+average over the card's cast turns ``a(t)`` (``impact.cast_turns``) of ``V(t)``
 (``protection_impact.kept_worth``): the board's average creature at its kind's stock
 from the next own turn (P2's first order). On Brawl and Commander (decision 73):
 limited's per-cast events and frame mix CARRIED, times the board's own casts of a
 seen copy over limited's (``impact.cast_by``, the card's class and mana value), the
 kept creature at ``V-bar`` on the board's own cast turns and game length. Every part
 is STATED (decision 25). This module holds no number but 0 and 1.
+
+READ AT THE ROW, NOT COUNTED IN IT (quick pass): a mode, a group, a face behind the
+front, a cast that gives something up (:func:`_alone_row`), and a save the card brings
+as it is cycled, by its cyclings (:func:`_cycled_cell`). WHAT STANDS BESIDE THE SAVE on
+the same creature for the turn is in the row (:func:`holds_beside`).
 """
 
 from __future__ import annotations
@@ -61,7 +67,7 @@ from mtg_utils._analysis.card_reads import part_of
 from mtg_utils._analysis.links import ability_boost_impact as abi
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
-from mtg_utils._analysis.links import how_often
+from mtg_utils._analysis.links import how_many, how_often, own_counts
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
@@ -69,6 +75,7 @@ from mtg_utils._analysis.links.ability_boost_impact import _ENDING
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows
 from mtg_utils._analysis.links.boost_impact import _narrow_cells
 from mtg_utils._analysis.links.boosts import (
+    ATTACHED,
     ONE_TURN,
     BoostLink,
     card_boost_links,
@@ -76,10 +83,12 @@ from mtg_utils._analysis.links.boosts import (
 )
 from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._analysis.links.draw_impact import cycled_share
 from mtg_utils._analysis.links.impact import (
     LIMITED,
     cast_by,
     cast_turns,
+    impact,
     printed_value,
     stays_as,
     turn_weights,
@@ -92,12 +101,16 @@ from mtg_utils._analysis.links.protection_impact import (
 )
 from mtg_utils._analysis.links.trick_impact import face_types, other_families
 from mtg_utils._card_ir.crosswalk.reads import COND_KEYWORD
+from mtg_utils._card_ir.paid_costs import KICKS, picks_of, split_id
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable, Mapping, Sequence
 
+    from mtg_utils._analysis.links.deaths import DeathLink
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.protection import ProtectionLink
+
+type Turns = tuple[tuple[int, float], ...]
 
 #: The units (``families.WIN_POINTS``; beside it ``families.CREATURES_KEPT``,
 #: ``families.CREATURES_REMOVED``, ``families.LIFE_POINTS``).
@@ -210,7 +223,8 @@ SELECTED = (
 )
 POOLED = "a frame pooled over the whose-turn (M-P3's rule)"
 RIDER_INFO = (
-    "a lasting rider's combat: the boost number's; kills and life INFO (G249.6)"
+    "a lasting rider's combat on the turn it is cast: the row's; the boost number"
+    " begins the turn after (G796)"
 )
 LIFE_INFO = "a life link of its own: its gain is inside life kept, read 0 (G249.8)"
 KICKED_OR_X = "a kicked or X part: read by the row's facts, the one-creature figure"
@@ -237,8 +251,11 @@ PAID_BESIDE = (
 )
 SOMETHING_TO_GIVE = "something to give up: another creature by the spread, else 0.7"
 ONCE_GONE = "its source is what it gives up: one use a copy"
-#: a mode's, a group's and an adventure's save read the one-creature instant's cell
-_ALONE_ROWS: frozenset[str] = frozenset({MODAL, GROUP, BACK_FACE})
+#: a mode's, a group's and an adventure's save read the one-creature instant's cell, and
+#: one whose cast gives something up
+_ALONE_ROWS: frozenset[str] = frozenset({MODAL, GROUP, BACK_FACE, WITH_LEAVE, PHASE})
+#: how a leave link says a cost, and a permanent that becomes a copy of another
+_COST, _COPIED = "cost", "BecomeCopy"
 _LANDS = "lands"
 #: the save verbs a use is read for: those the cause shares hold.
 _USE_VERBS: frozenset[str] = frozenset(
@@ -266,6 +283,13 @@ _TURN = "turn"
 
 #: An Aura with flash that protects its bearer for the turn it enters.
 LANDING_ROW = "R2P.flash.o4"
+#: The cast's own sweep it takes some of yours out of (:func:`from_its_sweep`).
+SWEEP_ROW = "W7.sweep"
+NOT_KICKED = "cast for its own mana alone it takes none of yours out of its sweep"
+#: A save the card brings by being cycled (:func:`_cycled_cell`).
+CYCLED_ROW = "W7.cycled"
+_CYCLED = "triggered:cycled"
+_WHOLE = "all"
 _ONE = "ONE"
 _ALL = "ALL"
 _CTR = "ctr"
@@ -273,6 +297,8 @@ _PT = "pt"
 _KW = "kw"
 _AIMED = "aimed"
 _DESTROY = "destroy"
+#: A frame's cast on the opponent's turn ("C|oppo_attack").
+_THEIR_TURN = "oppo_"
 _KEPT = "kept"
 _KILLS = "kills"
 _LIFE = "life_kept"
@@ -282,6 +308,9 @@ _ACTIVATED = "activated"
 _TRIGGERED = "triggered"
 _LOYALTY = "loyalty"
 _SELF = "self"
+_CHOSEN = "chosen"
+#: how a boost link says one creature it names
+_ONE_CREATURE = "one"
 _GROUP = "group"
 _LEAVE = "leave"
 _LIFE_FAMILY = "life"
@@ -353,9 +382,13 @@ def _activated_word(link: ProtectionLink) -> str:
 
 
 def _sub_row(face: str, card: dict) -> str:
-    """``ctr`` (a boost of the face held past the turn), ``pt`` (a one-turn boost
-    raising power or toughness), else ``kw``."""
-    boosts = [b for b in card_boost_links(card) if b.card == face]
+    """:func:`_sub_row_of` the boosts of the face ``face``."""
+    return _sub_row_of([b for b in card_boost_links(card) if b.card == face])
+
+
+def _sub_row_of(boosts: Sequence[BoostLink]) -> str:
+    """``ctr`` (a boost held past the turn), ``pt`` (a one-turn boost raising power or
+    toughness), else ``kw``."""
     if any(b.held not in ONE_TURN for b in boosts):
         return _CTR
     if any((b.power or 0) > 0 or (b.toughness or 0) > 0 for b in boosts):
@@ -397,39 +430,142 @@ def save_row(
     if _leaves(link, card, face, alone=alone):
         return "", WITH_LEAVE
     verbs = {lk.verb for lk in saves}
-    if not verbs & set(pop["save_verbs"]):
+    phased = alone and verbs & set(pop["phase_verbs"])
+    if not verbs & set(pop["save_verbs"]) and not phased:
         if verbs <= set(pop["fog_verbs"]):
             return "", FOG
         return "", PHASE if verbs & set(pop["phase_verbs"]) else NO_SAVE_VERB
-    if all(lk.conditional for lk in saves if lk.verb in pop["save_verbs"]):
+    kinds = {*pop["save_verbs"], *(pop["phase_verbs"] if phased else ())}
+    if all(lk.conditional for lk in saves if lk.verb in kinds):
         return "", CONDITIONAL
     who = {lk.protects for lk in saves}
     if not who <= set(pop["protects"]) and not (alone and _GROUP in who):
         return "", GROUP if _GROUP in who else NOT_ONE
-    group = _AIMED if verbs & set(pop["aimed_verbs"]) else _DESTROY
+    # out of play is out of reach of an aimed answer and of any other (CR 702.26b)
+    group = _AIMED if phased or verbs & set(pop["aimed_verbs"]) else _DESTROY
     # a mode's own boosts alone say what comes with its save
     mode = part_of(card, link.option) if alone and link.option else card
     return f"{_ONE}|{_sub_row(face, mode)}|{group}", ""
 
 
+def _cycled_cell(link: ProtectionLink, card: dict) -> str:
+    """The cell a save reads that the card brings by being cycled ("When you cycle this
+    card, ... it gains trample and indestructible until end of turn"): cycling is an
+    ability of the card in hand (CR 702.29a), used when its player chooses, so the save
+    comes in answer as an instant's does. Its own ability's links say the sub-row and
+    the verb group; ``""`` where the row would leave such an instant out."""
+    if link.delivery != _CYCLED or link.protects != _CHOSEN or link.conditional:
+        return ""
+    pop = save_inputs()["population"]
+    beside = [b for b in card_boost_links(card) if b.unit == link.unit]
+    verbs = {lk.verb for lk in pr.card_protection_links(card) if lk.unit == link.unit}
+    if any(b.parked for b in beside) or not verbs & set(pop["save_verbs"]):
+        return ""
+    group = _AIMED if verbs & set(pop["aimed_verbs"]) else _DESTROY
+    return f"{_ONE}|{_sub_row_of(beside)}|{group}"
+
+
+def _cell_read(
+    link: ProtectionLink, card: dict
+) -> tuple[str, str, Mapping[str, Any] | None]:
+    """(the cell a save reads, else its word, the quick pass's row it is read at)."""
+    if link.as_it_lands:
+        # cast in answer, as an instant that leaves its boost on the creature
+        return f"{_ONE}|{_CTR}|{_AIMED}", "", qp.row(LANDING_ROW)
+    if cycled := _cycled_cell(link, card):
+        return cycled, "", qp.row(CYCLED_ROW)
+    row = _alone_row(link, card)
+    cell, word = save_row(link, card, alone=row is not None)
+    return cell, word, row
+
+
+def saves_turn(b: BoostLink, card: dict) -> float | None:
+    """Whether a save's row holds what ``b``, a boost that STAYS on the creature the
+    save protects, does on the turn it is cast (G796 (2): the row counted whole cards,
+    the counter's combat too), and on what share of the casts that is the opponent's
+    turn (the cell's own frames); ``None`` where no save holds it."""
+    if b.held in ONE_TURN:
+        return None
+    for lk in pr.card_protection_links(card):
+        same = (lk.unit, lk.option) == (b.unit, b.option) or (
+            lk.as_it_lands and b.held == ATTACHED
+        )
+        once = lk.lasting == _ONE_SHOT or lk.delivery == _CYCLED or lk.as_it_lands
+        cell = _cell_read(lk, card)[0] if same and once else ""
+        if cell and cell.split("|")[1] == _CTR:
+            share = save_inputs()["cells"][cell]["share"]
+            theirs = sum(q for frame, q in share.items() if f"|{_THEIR_TURN}" in frame)
+            return theirs / sum(share.values())
+    return None
+
+
+def _cycled_turns(link: ProtectionLink, card: dict, board: Board) -> Turns:
+    """One average copy's cyclings by own turn: the line's own count where ``board``
+    reads own counts and it has one, else the cycled share on the card's cast turns."""
+    counted = own_counts.use(card, link.unit) if board.own_counts else None
+    if counted is not None:
+        return tuple(enumerate(counted.uses, start=1))
+    turns = cast_turns(printed_value(card), board, stays_as(card))
+    total = sum(q for _t, q in turns)
+    share = cycled_share(card)
+    return tuple((t, q * share / total) for t, q in turns) if total else ()
+
+
 def _leaves(link: ProtectionLink, card: dict, face: str, *, alone: bool) -> bool:
     """Whether the save's face also makes a permanent leave; read ``alone``, its own
-    mode (``card_reads.part_of``)."""
-    if not alone or link.option is None:
+    mode (``card_reads.part_of``), and past what is given up for the cast."""
+    if not alone:
         return _LEAVE in other_families(card, frozenset({face}))
-    held = card_leave_links(part_of(card, link.option))
-    return any(lk.card == face for lk in held)
+    held = card_leave_links(part_of(card, link.option) if link.option else card)
+    return any(lk.card == face and not _is_the_price(lk) for lk in held)
+
+
+def _is_the_price(link: DeathLink) -> bool:
+    """Whether what leaves is no removal but what the save's own cast gives up ("As an
+    additional cost to cast this spell, sacrifice a creature"), or your own legendary
+    permanent copied (CR 704.5j; your choice): each stands apart, and the save is the
+    save it is."""
+    return link.whose == _YOURS and (link.role == _COST or link.verb == _COPIED)
 
 
 def _alone_row(link: ProtectionLink, card: dict) -> Mapping[str, Any] | None:
-    """The quick-pass row that reads a one-shot save left out as a mode, a group or a
-    face behind the front, where its own part alone has a cell; ``None`` otherwise."""
+    """The quick-pass row that reads a one-shot save left out as a mode, a group, a
+    face behind the front or one whose cast gives something up, where its own part
+    alone has a cell; ``None`` otherwise."""
     word = save_row(link, card)[1]
     if word not in _ALONE_ROWS or not save_row(link, card, alone=True)[0]:
         return None
     if link.protects == _GROUP and _group_of_a_kind(link, card):
         return None
     return qp.row_for(qp.PROTECTION, word, link)
+
+
+def holds_beside(b: BoostLink, card: dict) -> bool:
+    """Whether a save's row holds what ``b`` gives for the turn beside it (G765 (1)):
+    the row counted whole cards, the creatures they killed, the creatures and the life
+    they kept, so a raise or a keyword on the creature the save protects is in it, and
+    a save the row is read for (a mode: :func:`_alone_row`) is read with it. Its
+    own ability's, on the one creature it names: another creature's, a group's and a
+    boost that stays are none of the save's."""
+    return (
+        b.held in ONE_TURN
+        and b.who == _ONE_CREATURE
+        and any(
+            (lk.unit, lk.option) == (b.unit, b.option)
+            and lk.protects == _CHOSEN
+            and (lk.verb in folded_keywords(b) or (b.targeted and b.targets == 1))
+            and _reads_the_row(lk, card)
+            for lk in pr.card_protection_links(card)
+        )
+    )
+
+
+def _reads_the_row(link: ProtectionLink, card: dict) -> bool:
+    """Whether a save has a cell of the instants' row: as one of them, by
+    :func:`_alone_row`, or by a cycling."""
+    if link.lasting != _ONE_SHOT:
+        return bool(_cycled_cell(link, card))
+    return bool(save_row(link, card)[0]) or _alone_row(link, card) is not None
 
 
 def _group_of_a_kind(link: ProtectionLink, card: dict) -> bool:
@@ -519,12 +655,14 @@ def _while_source(link: ProtectionLink, card: dict) -> bool:
 def use_word(link: ProtectionLink, card: dict) -> str:
     """Why a save an ability brings (activated, triggered) is not read (``""``: it
     is, by its row of ``data/quick_pass.json``)."""
+    if _cycled_cell(link, card):
+        return ""
     word = _word_of(link)
     if word == LOYALTY:
         return ITS_OWN_BODY if link.protects == _SELF else word
     if link.back_face:
         return BACK_FACE
-    picked = pi.chosen(link) is not None
+    picked = _of_the_answers(link) is not None
     if (link.quality or link.verb == "protection") and not picked:
         return pi.QUALITY
     gone = link.verb in save_inputs()["population"]["phase_verbs"]
@@ -564,11 +702,61 @@ def use_word(link: ProtectionLink, card: dict) -> str:
 
 def save_word(link: ProtectionLink, card: dict) -> str:
     """Why a save for a turn reads 0 (``""``: M-P3's row or a use reads it)."""
-    if link.as_it_lands:
+    if link.as_it_lands or from_its_sweep(link, card):
         return ""
     if link.lasting in (_ACTIVATED, _TRIGGERED):
         return use_word(link, card)
     return "" if _alone_row(link, card) else save_row(link, card)[1]
+
+
+def _of_the_answers(link: ProtectionLink) -> float | None:
+    """The share of the answers a save from a quality stops: one named in answer, or one
+    a group of yours gets for the turn; ``None`` for a save from every answer and for a
+    quality no share is counted for."""
+    of = pi.chosen(link)
+    return pi.group_share(link) if of is None else of
+
+
+def from_its_sweep(link: ProtectionLink, card: dict) -> bool:
+    """Whether a spell takes some of yours out of play before its own sweep comes
+    ("Choose up to X creatures ... you control, where X is the number of times this
+    spell was kicked. Those permanents phase out. ~ deals 5 damage to each creature"):
+    CR 702.26b, a creature phased out can't be affected by anything else."""
+    return (
+        link.lasting == _ONE_SHOT
+        and link.protects == _CHOSEN
+        and link.most == how_many.KICKED
+        and link.verb in save_inputs()["population"]["phase_verbs"]
+        and any(
+            lk.card == link.card and lk.reach == _WHOLE and lk.whose != _THEIRS
+            for lk in card_leave_links(card)
+        )
+    )
+
+
+def _out_of_its_sweep(link: ProtectionLink, card: dict, board: Board) -> Save:
+    """What of yours lives through the card's own sweep on the way it is cast: one for
+    each time that way kicks it, as many as are there, never more than the sweep takes
+    of yours (``impact``), each at its own worth from the next turn."""
+    kind, kicks = picks_of(split_id(str(card.get("oracle_id") or ""))[1])
+    if kind != KICKS or not kicks:
+        return Save("", link.unit, link.ability, word=NOT_KICKED)
+    turns = cast_turns(printed_value(card), board, stays_as(card))
+    each = [
+        (t, q * sum(board.at_least(_YOURS, n + 1, t) for n in range(len(kicks))))
+        for t, q in turns
+    ]
+    kept = min(sum(q for _t, q in each), impact(card, board, _YOURS)[0])
+    got = Save(
+        SWEEP_ROW,
+        link.unit,
+        link.ability,
+        points=kept * _worth_on(tuple(each), board),
+        kept=kept,
+        status=STATED,
+        inputs=((CASTS, STATED), (WORTH, STATED)),
+    )
+    return qp.marked(got, qp.row(SWEEP_ROW))
 
 
 def _narrow_pick(b: BoostLink) -> bool:
@@ -719,7 +907,8 @@ def _by_use(link: ProtectionLink, card: dict, board: Board) -> Save:
     )
     first, later, lag = _covers(link, b, board)
     # a colour or a card type named in answer: the share of the answers that have one
-    of = pi.chosen(link)
+    of = _of_the_answers(link)
+    share_row = pi.QUALITY_ROW if pi.chosen(link) is None else pi.CHOSEN_ROW
     marks = [PUMP_UNREAD] if b is not None else []
     if b is not None and _PUT_OR_REMOVE in b.unit_effects:
         marks.append(SPENT_BY_NEXT)
@@ -795,7 +984,7 @@ def _by_use(link: ProtectionLink, card: dict, board: Board) -> Save:
             (HALF_ROUND, STATED),
             (HELD_MANA if link.lasting == _ACTIVATED else RULE_USES, STATED),
             *([(SOMETHING_TO_GIVE, STATED)] if link.gives_up else []),
-            *([(pi.CHOSEN_ROW, qp.QUICK)] if of is not None else []),
+            *([(share_row, qp.QUICK)] if of is not None else []),
             (STOCKS, here),
         ),
         marks=tuple(marks),
@@ -835,9 +1024,7 @@ def per_seen(cell: str, event: str) -> tuple[float, bool]:
     for frame, share in data["cells"][cell]["share"].items():
         if frame in read["by_group"]:
             row = f"{_ONE}|{_ALL}|{group}"
-        elif frame in read["by_sub_row"] and not (
-            sub == _CTR and frame in read["attack"]
-        ):
+        elif frame in read["by_sub_row"]:
             row = f"{_ONE}|{sub}|{_ALL}"
         else:
             continue
@@ -852,10 +1039,15 @@ def _worth(card: dict, board: Board) -> tuple[float, float]:
     ``board``, the board's casts of a seen copy over limited's)."""
     mv, stays = printed_value(card), stays_as(card)
     turns = cast_turns(mv, board, stays)
-    here = sum(q for _t, q in turns)
     there = cast_by(mv, LIMITED, stays)
-    worth = sum(q * kept_worth(board, t) for t, q in turns) / here if here else 0.0
-    return worth, (here / there if there else 0.0)
+    here = sum(q for _t, q in turns)
+    return _worth_on(turns, board), (here / there if there else 0.0)
+
+
+def _worth_on(turns: Turns, board: Board) -> float:
+    """A kept creature's worth averaged over ``turns``, each by its share."""
+    here = sum(q for _t, q in turns)
+    return sum(q * kept_worth(board, t) for t, q in turns) / here if here else 0.0
 
 
 def _marks(link: ProtectionLink, card: dict, sub: str, board: Board) -> list[str]:
@@ -878,24 +1070,24 @@ def link_save(link: ProtectionLink, card: dict, board: Board) -> Save:
     """One one-shot protection link's :class:`Save` on ``board``: 0 with its word
     where the run's row leaves it out (:func:`save_row`); a save an ability brings
     by its uses (:func:`_by_use`)."""
-    if link.lasting in (_ACTIVATED, _TRIGGERED):
+    if from_its_sweep(link, card):
+        return _out_of_its_sweep(link, card, board)
+    cycled = _cycled_cell(link, card)
+    if link.lasting in (_ACTIVATED, _TRIGGERED) and not cycled:
         word = use_word(link, card)
         if word:
             return Save("", link.unit, link.ability, word=word)
         return _by_use(link, card, board)
-    row = _alone_row(link, card)
-    if link.as_it_lands:
-        # cast in answer, as an instant that leaves its boost on the creature
-        cell, word, row = f"{_ONE}|{_CTR}|{_AIMED}", "", qp.row(LANDING_ROW)
-    else:
-        cell, word = save_row(link, card, alone=row is not None)
+    cell, word, row = _cell_read(link, card)
     if not cell:
         return Save("", link.unit, link.ability, word=word)
     sub = cell.split("|")[1]
     marks = _marks(link, card, sub, board)
     kept, pooled = per_seen(cell, _KEPT)
     kills = life = damage = 0.0
-    if sub != _CTR:
+    # what is phased out leaves the fight and kills nothing in it (CR 702.26b)
+    gone = link.verb in save_inputs()["population"]["phase_verbs"]
+    if not gone:
         kills, p_kills = per_seen(cell, _KILLS)
         damage, p_damage = per_seen(cell, _DAMAGE)
         pooled = pooled or p_kills or p_damage
@@ -906,7 +1098,13 @@ def link_save(link: ProtectionLink, card: dict, board: Board) -> Save:
             pooled = pooled or p_life
     if pooled:
         marks.append(POOLED)
-    worth, ratio = _worth(card, board)
+    if cycled:
+        # as often as the card is cycled, over the casts the cell's copies had
+        turns = _cycled_turns(link, card, board)
+        casts = save_inputs()["cells"][cell]["cast_per_seen"]
+        worth, ratio = _worth_on(turns, board), sum(q for _t, q in turns) / casts
+    else:
+        worth, ratio = _worth(card, board)
     measured = _measured(board)
     # 1 on limited for a card cast once, one way: a second cast and each way to cast
     # have casts of their own
@@ -990,10 +1188,12 @@ __all__ = [
     "WORDS",
     "Save",
     "Saves",
+    "holds_beside",
     "link_save",
     "per_seen",
     "save_inputs",
     "save_row",
     "save_word",
     "saves",
+    "saves_turn",
 ]

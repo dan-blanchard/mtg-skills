@@ -372,6 +372,18 @@ _READ_WITHOUT_A_LINK = frozenset(
         # a creature card back for one turn: read by the enter link's own facts, and what
         # it waits for is the reading (``arrivals_impact.one_turn_return``)
         *("W8.1", "W8.2"),
+        # a save brought by a cycling: its condition asked first, by id
+        # (``save_impact._cycled_cell``)
+        "W7.cycled",
+        # yours out of the spell's own sweep: read by its kicks, by id
+        # (``save_impact.from_its_sweep``)
+        "W7.sweep",
+        # haste as a creature arrives: its condition answered before the row is asked
+        # (``boost_impact.haste_part``), a static's by its own word
+        *("W7.enters", "W7.worn", "W7.given_up"),
+        # a sorcery's keyword beside its counter: its condition asked first, by id
+        # (``ability_boost_impact.spell_keyword``)
+        "W7.keyword",
     },
 )
 

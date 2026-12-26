@@ -480,14 +480,17 @@ def test_each_family_declares_its_units():
 
 def test_a_protection_grant_reads_its_figures_by_part():
     """Slice P2 sizes a grant to an Equipment's creature: Swiftfoot Boots' points
-    (stated), its second order and its equips' mana that had a use (INFO), no word
-    left."""
-    fam = _family(_read("Swiftfoot Boots", LIMITED), "protection")
+    (stated), its second order, no word left; its equips' mana that had a use (INFO) is
+    one price, beside the haste the same equip gives (a boost's), never in both."""
+    boots = _read("Swiftfoot Boots", LIMITED)
+    fam = _family(boots, "protection")
     parts = _parts(fam)
     assert fam.left == ()
     assert 1.5944 * 0.99 < parts["yours"].value < 1.5944 * 1.01
     assert parts["yours"].status == "stated"
-    assert -0.6087 * 1.01 < parts["equips"].value < -0.6087 * 0.99
+    assert "equips" not in parts
+    equips = _parts(_family(boots, "boosts"))["equips"]
+    assert -0.6087 * 1.01 < equips.value < -0.6087 * 0.99
 
 
 def test_an_indestructible_creature_reads_its_kept_stay_by_part():

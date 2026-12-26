@@ -178,7 +178,7 @@ def test_an_equip_reads_its_statics_never_its_own_copy_of_them():
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Swiftfoot Boots", "HASTE_GRANT"),
+        ("Dragon Breath", "HASTE_GRANT"),
         ("Dead Weight", "SHRINK_WORD"),
         ("Stasis Field", "SHRINK_WORD"),
         ("Skullclamp", "LOWERS"),

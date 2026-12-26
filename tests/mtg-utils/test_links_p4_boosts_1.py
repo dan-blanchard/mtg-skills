@@ -34,8 +34,9 @@ def _figures(name: str, family: str) -> dict[str, float]:
         ("Three Tree Scribe", "boosts", "counters placed", 0.19, 0.29),
         # two 1/1s a seen copy, each attacking on its first able turn and not blocked .36
         ("Mardu Monument", "boosts", HASTE, 0.6, 0.85),
-        # .044 creatures kept a seen copy x about ten points each
-        ("Shardmage's Rescue", "protection", "yours", 0.38, 0.52),
+        # .062 creatures kept a seen copy, the turn's combat with them, x about ten
+        # points each
+        ("Shardmage's Rescue", "protection", "yours", 0.54, 0.70),
         # half of +1/+1 on each of your creatures x the ladder's .3
         ("Secret Plans", "boosts", "yours", 0.95, 1.5),
     ],

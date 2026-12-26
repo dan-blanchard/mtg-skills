@@ -877,6 +877,8 @@ def test_the_link_families_read_the_record():
             "arriving_bodies",
             # how often a hideaway's card is played, asked by the free cast's saving
             "effect_events_impact",
+            # the turn a save is cast on, asked by the counter beside it
+            "save_impact",
             # an Aura's other arm, a lock, asked by the boost it gives way to: the
             # links and their number, whose record reads are the tap number's
             "locks",

@@ -58,7 +58,9 @@ def _not_read(name: str, board=LIMITED) -> bool:
     ("name", "hand", "by"),
     [
         ("Monstrous Rage", 2.901, 0.02),  # +1/+1 and trample from its cast
-        ("Royal Treatment", 1.696, 0.02),  # +1/+1; its ward {1} is read by nothing
+        # +1/+1 from the turn after: its save holds the cast's own turn; its ward {1} is
+        # read by nothing
+        ("Royal Treatment", 1.28, 0.02),
         # their creature is 1/1 for as long as it stays: the hand takes one kind's stay
         ("Vantress Transmuter // Croaking Curse", 1.315, 0.12),
     ],

@@ -169,17 +169,16 @@ def test_a_destroy_shield_reads_its_verb_groups_removal_frame(board, hand):
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, (0.384386, 0.043815, 0.0, 0.0, 0.0)),
-        (BRAWL, (0.321609, 0.036387, 0.0, 0.0, 0.0)),
-        (COMMANDER, (0.365461, 0.040793, 0.0, 0.0, 0.0)),
+        (LIMITED, (0.536272, 0.061128, 0.056113, 0.287042, -0.006561)),
+        (BRAWL, (0.448689, 0.050765, 0.046600, 0.238379, -0.005449)),
+        (COMMANDER, (0.509869, 0.056912, 0.052243, 0.267244, -0.006108)),
     ],
 )
 @pytest.mark.parametrize("name", ["Snakeskin Veil", "Royal Treatment"])
-def test_a_lasting_rider_reads_kept_alone(name, board, hand):
+def test_a_lasting_rider_reads_its_row_whole(name, board, hand):
     """Snakeskin Veil (a +1/+1 counter) and Royal Treatment (a Role token), ONE|ctr|
-    aimed: kept from the no-attack frames only, kills, life and damage INFO (the
-    counter's combat is the boost number's: G249.6). Excludes the attack frames read
-    (kept 0.061128)."""
+    aimed: the combat of the turn it is cast too, counted with the counter there
+    (G796). Excludes the no-attack frames alone (kept 0.043815, killed 0)."""
     got = _read(name, board)
     _check(got, hand)
     assert si.RIDER_INFO in got.marks
@@ -208,9 +207,8 @@ def test_a_life_link_of_its_own_reads_no_life_kept():
         ("Gideon, Ally of Zendikar", si.ITS_OWN_BODY),
         ("Basri, Tomorrow's Champion", si.WHEN),
         ("Blizzard Brawl", si.NOT_INSTANT),
-        ("Flare of Fortitude", si.WITH_LEAVE),
+        ("Legolas's Quick Reflexes", si.WITH_LEAVE),
         ("Fog", si.FOG),
-        ("Clever Concealment", si.PHASE),
         ("Crumb and Get It", si.CONDITIONAL),
     ],
 )
@@ -294,6 +292,8 @@ def test_nothing_reads_the_number():
     assert readers == [
         # its word of a save the body it saves already counts
         "_analysis/links/ability_classes.py",
+        # a counter beside a counted save begins the turn after it (G796)
+        "_analysis/links/boost_impact.py",
         "_analysis/links/families.py",
         "_analysis/links/paid.py",  # its word of a save nothing is seen to ask for
         "_analysis/links/protection_impact.py",

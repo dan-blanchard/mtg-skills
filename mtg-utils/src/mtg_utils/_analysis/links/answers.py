@@ -57,12 +57,24 @@ SECOND_CASTS = "the second cast's figure"
 #: A half that asks whether the card was cast from a graveyard, on a card whose
 #: second cast, which meets it, has a figure of the link's family.
 YARD_HALVES = "the second cast's figure of its from-the-graveyard half"
+#: A save counted on whole cards ("Target creature you control gets +1/+0 and gains
+#: indestructible until end of turn"): what those cards did on the turn they were cast
+#: holds the raise or the keyword the SAME creature gets beside it
+#: (the saves' own number says which; G765 (1)).
+A_COUNTED_SAVE = "the save's figure, counted with all its card does that turn"
 #: The carriers a card's figures show, not its links (``families.card_row``).
 FIGURED = frozenset({PRICE_PAID, CARDS_GIVEN, SECOND_CASTS, YARD_HALVES})
-_CARRIER_LINKS = {A_REMOVAL: "leave", AN_ARRIVAL: "enters"}
+_CARRIER_LINKS = {
+    A_REMOVAL: "leave",
+    AN_ARRIVAL: "enters",
+    A_COUNTED_SAVE: "protection",
+}
+#: What a boost's row shows where such a save holds it.
+ON_THE_SAVED = "on_the_saved"
 #: THE CLOSED LIST (G745): the only words that answer for an effect, each by the module
 #: and the constant that writes it, with the carrier that must stand on the card. It may
-#: only shrink (``test_links_word_answers.py`` pins it).
+#: only shrink (``test_links_word_answers.py`` pins it); the last five came with G765,
+#: whose carrier was counted with their effect in it.
 CLOSED = (
     ("families", "LAND_DROP", NOTHING_MORE),
     ("ability_classes", "ITS_OWN_END", NOTHING_MORE),
@@ -73,6 +85,11 @@ CLOSED = (
     ("draw_impact", "PRICE_ONLY", CARDS_GIVEN),
     ("boost_impact", "NO_USE", SECOND_CASTS),
     ("boost_impact", "CONDITIONAL", YARD_HALVES),
+    ("trick_impact", "NOT_ALONE", A_COUNTED_SAVE),
+    ("trick_impact", "KEYWORD_ONLY", A_COUNTED_SAVE),
+    ("trick_impact", "PROTECTIVE_RIDER", A_COUNTED_SAVE),
+    ("trick_impact", "MODAL", A_COUNTED_SAVE),
+    ("ability_boost_impact", "EVENT", A_COUNTED_SAVE),
 )
 #: The Equipment or Aura that hands a creature the ability ("sacrifice <this>").
 _HANDED_BY = "GrantingObject"
@@ -126,9 +143,10 @@ NOUGHT = "0"
 #: may only shrink (``test_links_word_carriers.py`` pins it).
 _REMOVES = ("Pump", "PumpAll", "AddToughness")
 #: What a link row shows of its link, beside its word (``families.link_rows``): it
-#: lowers a creature, it gives no keyword but a save, it says a size.
+#: lowers a creature, it gives no keyword but a save, it says a size, a counted save
+#: holds it.
 LOWERS_A_CREATURE, SAVES_ONLY, SIZES = "lowers", "saves_only", "sizes"
-SHOWS = (LOWERS_A_CREATURE, SAVES_ONLY, SIZES)
+SHOWS = (LOWERS_A_CREATURE, SAVES_ONLY, SIZES, ON_THE_SAVED)
 _MANA = "Mana"
 _HASTE = ("boosts", "HASTE_WORD")
 _LAND_PUT = ("arrivals_impact", "LAND_PUT")
@@ -158,10 +176,10 @@ CARRIES = (
         (),
         (),
         "boost",
-        (("boosts", "PROTECTION_WORD"), ("trick_impact", "PROTECTIVE_RIDER")),
+        (("boosts", "PROTECTION_WORD"),),
         (),
         (SAVES_ONLY,),
-        "a hexproof or the like beside a pump: the protection number reads it",
+        "a line that gives a save alone is the protection number's: its figure there",
     ),
     (
         "enters",
@@ -481,9 +499,13 @@ class Standing:
     links: Sequence[Mapping[str, Any]] = ()
     figured: Collection[str] = ()
 
-    def holds(self, carrier: str, family: str) -> bool:
+    def holds(self, carrier: str, link: Mapping[str, Any]) -> bool:
+        """Whether ``carrier`` stands on the card for the word of ``link``."""
+        family = link["family"]
         if carrier == NOTHING_MORE:
             return True
+        if carrier == A_COUNTED_SAVE and not link.get(ON_THE_SAVED):
+            return False
         if carrier in _CARRIER_LINKS:
             return any(
                 lk["family"] == _CARRIER_LINKS[carrier] and lk["state"] == "sized"
@@ -503,7 +525,7 @@ def _says(link: Mapping[str, Any], standing: Standing) -> bool:
     if link["state"] == "unsized" and why in _zeros():
         return True
     carrier = closed_words().get(why)
-    return carrier is not None and standing.holds(carrier, link["family"])
+    return carrier is not None and standing.holds(carrier, link)
 
 
 def _names(name: str, link: Mapping[str, Any]) -> bool:
@@ -716,6 +738,7 @@ def beside_learned(
 
 __all__ = [
     "AN_ARRIVAL",
+    "A_COUNTED_SAVE",
     "A_REMOVAL",
     "BESIDE_ITS_OWN",
     "CARDS_GIVEN",
@@ -729,6 +752,7 @@ __all__ = [
     "NO_QUANTITY",
     "NO_ROW",
     "NO_SIZE",
+    "ON_THE_SAVED",
     "PRICE_PAID",
     "SECOND_CASTS",
     "SPENT",
