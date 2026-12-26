@@ -289,9 +289,9 @@ def test_a_counted_body_beside_what_it_counts(name, least, most):
     ("name", "row", "way"),
     [
         # one damage to spare at EVERY kill: many a kill leaves none
-        ("Bolg of the North", mb.SPARE_ROW, "high"),
+        ("Bolg of the North", "W5.spare_damage", "high"),
         # its body stands on the board its spell has just emptied, not on an average one
-        ("Sunfall", mb.SWEPT_ROW, "low"),
+        ("Sunfall", "W5.swept", "low"),
     ],
 )
 def test_a_counted_bodys_figure_says_which_way_it_errs(name, row, way):
