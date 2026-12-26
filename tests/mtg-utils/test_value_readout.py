@@ -247,9 +247,11 @@ def test_an_ability_no_number_sizes_is_listed():
         ("Sunshot Militia", ()),
         # "{2}{W}, Remove two +1/+1 counters from among creatures you control: ..."
         ("Hopeful Initiate", ()),
-        # "Remove two +1/+1 counters from this creature: Regenerate it."
+        # "Remove two +1/+1 counters from this creature: Regenerate it.": a figure too
+        ("Experiment One", ()),
+        # "{1}{G}, Remove two +1/+1 counters from this creature: Destroy target artifact."
         (
-            "Experiment One",
+            "District Mascot",
             (f"2 of its own counters removed ({OPEN})",),
         ),
         # a near miss: a mana price and the card's own tap are in the figures

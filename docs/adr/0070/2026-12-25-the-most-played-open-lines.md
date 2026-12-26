@@ -8,7 +8,7 @@ it errs.
 **1. An Equipment "attached to that creature" goes with the creature the line names** (`noncreature_impact`): the removals of the
 line, each at the counted chance that an opponent has an Equipment at all. Light of Judgment .06, Fiery Annihilation .06.
 
-**2. "For each Gate tapped this way" is the Gates you have** (`how_many.tapped_this_way`); what is tapped for it is the price. Guild
+**2. "For each Gate tapped this way" is the Gates you have** (`how_many.tapped_this_way`); what is tapped for it is the price (Yotia Declares War's too). Guild
 Summit .20 cards beside its .84.
 
 **3. What a replacement lets go on is no gain of its line** (CR 614.6). "If a creature you control would explore, instead you scry 1,
@@ -30,7 +30,7 @@ Civil War .61.
 **8. A hone counter is +1/+0** on the creature its Equipment is attached to (CR 122.1j): Dwalin, Weaponmaster .54.
 
 **9. The pile you do not get is your graveyard's** (CR 700.3): the smaller half of the cards comes to your hand, the larger half
-is milled. Curator of Destinies 1.15 cards and 1.82 milled; Atris, Oracle of Half-Truths and Sauron's Ransom.
+is milled. Curator of Destinies 1.15 cards and 1.82 milled; Atris, Oracle of Half-Truths, Sauron's Ransom and Riddles in the Dark.
 
 **10. A creature card discarded for a boost is the trick an instant is** (bloodrush, an ability word: CR 207.2c), at its own cost and as
 often: Ghor-Clan Rampager 1.89, as Larger Than Life for the same two mana.
@@ -51,17 +51,17 @@ cast, it adds 0 and says so: Trickster's Elk.
 
 **16. Two lines that name one set of cards.** Cards exiled until a nonland one, for another line of the card to cast, are that line's
 (Krang & Shredder). "And all other cards with the same name" is a second copy of the card returned, at its counted chance (row
-`R2N.step.c6`): Rat King, Verminister .01.
+`R2N.step.c6`): Rat King, Verminister .01. The three Rats are given once for the return, never again for the second copy.
 
-**17. A loss of power that counts the graveyard of the creature's controller** is read by the levels of an opponent's graveyard, turn by
-turn: Disturbing Conversion 1.38 points, under the 1.68 of Fresh Start's -5/-0.
+**17. A loss of power that counts the graveyard of the creature's controller** is a counted change like the one that counts yours
+(Spontaneous Mutation): a creature you lower is an opponent's, so the levels are of an opponent's graveyard. Disturbing Conversion 1.38 points, under the 1.68 of Fresh Start's -5/-0.
 
 **18. Tokens sized by counters put on every creature of their kind.** "Create X 0/0 Fractal creature tokens, then put X +1/+1 counters on
 each Fractal you control": the counters are the tokens' size and no second figure, and stay counted as counters placed. Oracle's Gift (Jadzi,
 Steward of Fate) 13.4 points for the tokens; the 3.3 that stood on the counters is gone.
 
 **19. Learned kinds.** The kind "one more counter" (`replacement:AddCounter`) also takes a trigger handed out that adds one each time
-(Cursed Wombat). The kind for a text handed out also takes a trigger a copy hands itself (Copycrook). The kind "another cast" also takes a card that is
+(Cursed Wombat). The kind for a text handed out also takes a trigger a copy hands itself (Copycrook, Progenitor Mimic). The kind "another cast" also takes a card that is
 no creature, cast face down (CR 702.37a; disguise and megamorph with it): Concealed Weapon, Gift of Doom, Zoetic Cavern. No kind is new.
 
 ## BEFORE ANYTHING READS THIS NUMBER
