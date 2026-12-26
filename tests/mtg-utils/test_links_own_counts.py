@@ -16,6 +16,8 @@ import pytest
 from mtg_utils import testkit
 from mtg_utils._analysis import links as links_package
 from mtg_utils._analysis.links import (
+    arrivals_impact,
+    arriving_bodies,
     body_presence,
     draw_impact,
     effect_events_impact,
@@ -26,6 +28,8 @@ from mtg_utils._analysis.links import (
     how_often,
     impact,
     life_impact,
+    made_body_impact,
+    mana_impact,
     mill_impact,
     paid,
     tap_impact,
@@ -739,7 +743,8 @@ def test_limited_is_handed_out_with_the_counts_on():
 
 
 #: A spell, a creature with a {T} ability, a card that discards; one that taps, one that
-#: mills, one with an event of no number of its own, one that empties graveyards.
+#: mills, one with an event of no number of its own, one that empties graveyards, one
+#: that comes back, one that pays to be a creature, one whose ability costs less.
 CARDS = (
     "Snakeskin Veil",
     "Krenko, Mob Boss",
@@ -748,6 +753,9 @@ CARDS = (
     "Syr Konrad, the Grim",
     "Lyev Skyknight",
     "Restless Cottage",
+    "Reassembling Skeleton",
+    "Invasion Submersible",
+    "Plate Armor",
 )
 
 
@@ -804,6 +812,11 @@ NECKS = {
     (tap_impact, "_profile"): 2,
     (mill_impact, "_profile"): 2,
     (effect_events_impact, "_uses"): 2,
+    (impact, "body_use_turns"): 2,
+    (made_body_impact, "use_profile"): 2,
+    (arrivals_impact, "_once"): 2,
+    (arriving_bodies, "returns"): 3,
+    (mana_impact, "used"): 2,
 }
 
 
@@ -813,7 +826,11 @@ def _lowered(real, at):
     def read(*args, **more):
         got = real(*args, **more)
         board = args[at] if len(args) > at else more["board"]
-        return tuple((t, n * 0.7) for t, n in got) if board.own_counts else got
+        if not board.own_counts:
+            return got
+        if got and isinstance(got[-1], bool):  # uses, and whether once a copy
+            return tuple((t, n * 0.7) for t, n in got[0]), *got[1:]
+        return tuple((t, n * 0.7) for t, n in got)
 
     return read
 
