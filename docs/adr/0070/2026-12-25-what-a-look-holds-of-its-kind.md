@@ -63,7 +63,9 @@ counter (`draw_impact._as_it_counters`): as often as the counter number has it s
 Suspicions .98 for 1.34. A counter narrowed by what that spell targets itself ("that targets you or a permanent you control") reads
 the ladder's `even`: the counter number holds a part of such spells alone, and the card is drawn where the spell cannot be
 countered. Hindering Light and Keep Safe .74 to .37 (.394 casts a copy in the logs, each with its target: CR 601.2c). HIGH for
-Teferi's Response, which waits for a spell or ability aimed at a LAND.
+Teferi's Response, which waits for a spell or ability aimed at a LAND. Where a card's own logged casts are read, each of them had
+its spell and neither share is taken off (`counter_impact.each_had_its_spell`): Hindering Light .37 by its count, Refute .15 for
+.13, Confirm Suspicions 1.06 for .98, the Treasures An Offer You Can't Refuse hands out .58 for .49.
 Left out: a counter "unless its controller pays", for what stands beside it
 comes when they pay as well; a counter no number sizes (Remand's, a delay), whose draw stays as it was; and another line or mode
 of the spell. "If that card is a Hero card", asked of the card a line shows off the top, is a deck's share of the kind

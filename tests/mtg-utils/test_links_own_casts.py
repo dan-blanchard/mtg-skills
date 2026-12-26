@@ -517,6 +517,23 @@ def test_a_counter_on_its_groups_curve_stops_as_often_as_it_is_cast():
     assert stopped("Essence Scatter", COUNTED) == stopped("Essence Scatter", LIMITED)
 
 
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # .394 casts a copy, a card each, drawn where the spell can't be countered too
+        ("Hindering Light", 0.36, 0.40),
+        # .535 casts, three Clues each, two in three of them cracked
+        ("Confirm Suspicions", 1.02, 1.15),
+    ],
+)
+def test_what_a_counterspell_brings_besides_comes_with_every_logged_cast(
+    name, low, high
+):
+    """Each of its casts had a spell to counter (CR 601.2c): the count holds that, and
+    neither the ladder's half nor the counter number's share is taken off it again."""
+    assert low < _figure(testkit.test_card(name), ("card draw", "yours")) < high
+
+
 # ── A count, or a share of one by a rule ─────────────────────────────────────
 
 

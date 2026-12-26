@@ -1857,12 +1857,15 @@ def _as_it_counters(link: DrawLink, card: dict, board: Board, note: Note) -> flo
     counter narrowed by what that spell targets itself ("that targets you or a permanent
     you control": Hindering Light) reads the ladder's middle step: it is cast at each
     such spell, one that can't be countered among them, and the counter number holds a
-    part of those alone. 1 for any other link; for another line or mode of the spell
-    (Bind to Secrecy's conjured card); beside a counter "unless its controller pays":
+    part of those alone. 1 for any other link; for the card's own logged casts, each
+    made at such a spell (``counter_impact.each_had_its_spell``); for another line or
+    mode of the spell (Bind to Secrecy's conjured card); beside a counter "unless its
+    controller pays":
     what else that one does comes when they pay as well, and the counter number holds no
     such cast; and beside a counter that number does not size (Remand's, a delay):
     nothing says how often it is cast, and the draw is made all the same."""
     from mtg_utils._analysis.links.counter_impact import (
+        each_had_its_spell,
         names_its_target,
         share_of_its_casts,
     )
@@ -1873,7 +1876,7 @@ def _as_it_counters(link: DrawLink, card: dict, board: Board, note: Note) -> flo
         for one in card_countering_links(card)
         if (one.unit, one.option) == (link.unit, link.option) and not one.unless_cost
     ]
-    if link.delivery != "spell" or not beside:
+    if link.delivery != "spell" or not beside or each_had_its_spell(beside, board):
         return 1.0
     if all(map(names_its_target, beside)):
         _note(note, WITH_WHAT_IT_GUARDS)

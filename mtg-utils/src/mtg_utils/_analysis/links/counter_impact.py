@@ -88,6 +88,7 @@ from ``data/counterspell_inputs.json`` (:func:`impact.counter_input`),
 from __future__ import annotations
 
 import functools
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
@@ -1063,15 +1064,25 @@ def share_that_counters(card: dict, unit: str, board: Board) -> float:
     return min(1.0, stops / came) if came else 0.0
 
 
+def each_had_its_spell(counters: Iterable[CounteringLink], board: Board) -> bool:
+    """Whether the casts read on ``board`` are the card's own logged ones, each of them
+    made at a spell that ``counters``, what the card counters as it resolves, take: none
+    is cast without its target (CR 601.2c), so what else it does comes with every one.
+    Not of one mode of several, for the others ask no spell."""
+    return own_casts.are_read(board) and all(one.option is None for one in counters)
+
+
 def share_of_its_casts(card: dict, ability: str, board: Board) -> float:
     """:func:`share_that_counters` of a spell: the share of its casts the counter
     number has stop a spell, for what else the spell (``ability``) gives that spell's
     controller ("Its controller creates two Treasure tokens"); 1 where it counters
-    nothing."""
-    if not any(
-        link.ability == ability and link.delivery == "spell"
+    nothing, and of logged casts (:func:`each_had_its_spell`)."""
+    counters = [
+        link
         for link in card_countering_links(card)
-    ):
+        if link.ability == ability and link.delivery == "spell"
+    ]
+    if not counters or each_had_its_spell(counters, board):
         return 1.0
     got = spells_stopped(card, board)
     stops = got.measured.value + got.inferred.value + got.stated.value
