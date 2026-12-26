@@ -48,7 +48,9 @@ from mtg_utils._analysis.links.cost_impact import (
     placed,
 )
 from mtg_utils._analysis.links.impact import (
-    BOARDS,
+    BY_KIND as BOARDS,
+)
+from mtg_utils._analysis.links.impact import (
     _figure,
     cast_again,
     cast_turns,

@@ -7,26 +7,53 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 ## Open
 
 - **A card's own counts: what the slice `own-key` left** (2026-12-24; ADR-0070's amendment "a card's own counts"; tables in
-  `~/mtg/tuner-work/cause-graph/impact/own-key/`). FIRST: the families' calls (the counts are in `data/own_counts.json`);
-  `own_counts.on` and `level` have no caller. (a) The key finds no unit for lines phase builds without words: ward, crew, saddle, station, prowess, a
+  `~/mtg/tuner-work/cause-graph/impact/own-key/`). (a) The key finds no unit for lines phase builds without words: ward, crew, saddle, station, prowess, a
   keyword in a printed list, "to solve"; and none for the text of a "when you do", which the log keeps as a line of its own.
   (b) "If it's a creature" (Phyrexian Totem) and "if it is monstrous" (Polis Crusher) are typed nowhere on their lines, so the
   condition stays asked though the count holds it. Three marks were left as they are: Bebop & Rocksteady's "attack or block" is
   `printed only`, since phase leaves the plural "block" an `Unknown` event (it is its own block, so `own`: for our parser);
   "if you've completed a dungeon" (Eccentric Apprentice) is `own`; a price the card's own token pays (Skullport Merchant's
   Treasure, Faunsbane Troll's Role) is a ceiling, where energy of its own is not.
-  (c) On the counted board `trick_impact._read`, `ambush_impact._on_board` and `save_impact` divide this board's
-  casts by `LIMITED`'s: once the casts read own counts, that ratio is the card's own casts over its class's. It is what the row
-  wants (events a cast, times the card's casts), but whoever wires the casts must look at it. (d) The split of a two-event
+  (c) shipped with the slice `own-casts`. (d) The split of a two-event
   paragraph beyond its casts is in equal parts, stated. (e) Two marks lean to the careful side: "untap each
   other artifact creature you control" (Lita, Mechanical Engineer) is read as a target of a kind, so a ceiling; counters put on the
-  card itself (Basking Broodscale, Evolution Witness) are `printed only`, though its own adapt puts some of them. (f) A card
-  read on its WAYS to be cast (`ways.card_ways`: kicked or not): 82 units of 41 cards of limited (.80% of nonland play: Rooftop
-  Nuisance, Vineshaper Prodigy, Ghitu Amplifier) answer no count there, since a settled trigger has lost its words and with them
-  its key; the other lines answer the WHOLE count on each way, so a number that adds the ways up would count them twice.
-  Whoever wires the first reader must settle both. So would a token copy's own lines (`copy_again`: 10 cards) and a second
-  cast (`families._second_cast_read`: 15 cards), as two ways of casting do (16 cards). Phyrexian Ironworks and Bespoke
+  card itself (Basking Broodscale, Evolution Witness) are `printed only`, though its own adapt puts some of them. (f) 82 units of 41 cards read
+  on their WAYS to be cast (Rooftop Nuisance, Vineshaper Prodigy, Ghitu Amplifier) answer no count there, since a settled
+  trigger has lost its words and with them its key: they keep their kind's reading. Phyrexian Ironworks and Bespoke
   Battlewagon stay ceilings though their own lines bring the energy again each turn: LOW.
+- **A counted card's own casts: what the slice `own-casts` left** (2026-12-25; ADR-0070's amendment "a counted card is cast as its
+  own copies were"; tables in `~/mtg/tuner-work/cause-graph/impact/own-casts/`). (a) The file counts a whole copy, so the halves of
+  an adventurer or an Omen, a Room's doors and a face-down cast share the count by a stated rule (4.2% of limited's nonland play):
+  a count by face would replace it (`own_casts.halves`, `faces._own_doors`, `face_down.castings`). (b) A spell with a land on its
+  other side (30 cards, .28% of play): the file holds the spell's casts and not the land's plays, so the land's side is read as
+  before; the copies played as a land by own turn are in the log. (c) Warp's second cast, from exile, is in no count: an estimate
+  over the own first casts. (d) A card with two kickers (Wastescape Battlemage, Archangel of Wrath) keeps the share by lands: each
+  line's count is one kicker's. (e) A removal spell's own casts hold "a target is there" (CR 601.2c), yet the removal number still
+  takes the chance of one off (Broken Wings, Kill Shot): with the rest of removal's counts. (f) The ambush rows are over the casts
+  of the cards each was counted on (`flash_ambush.json`, `own_casts`): a rerun of the flash measurement must write them again
+  (`impact/mend-own-casts/ambush_own_casts.py`). (g) A count of permanents and an X are read at the mana value
+  (`Arrival.read_turn`), not at the card's own mean turn. (h) The turn a planeswalker or a face that waits first acts, in games
+  that reach it, is its kind's. (i) Not yet following the count: `land_uses`, `five_colours`, a creature's own counter
+  ability (Diversion Unit), and a land that gains 1 life, which the log has gaining 1.00 each time it is played and we read
+  at .95 (5% low on 25 lands).
+- **A card's own counts: what the slice `own-door` left** (2026-12-25; ADR-0070's amendment "a counted line is used as often as it
+  was"; tables in `~/mtg/tuner-work/cause-graph/impact/own-door/`). Removal, bodies, tokens, mana, boosts and counters do not read
+  the counts yet: each adds its link to `own_counts.READ_BY` and reads `on` and `level`. Until then a price and what it buys
+  can stand on two counts where they are two families' (Haunted Fengraf's land beside its return; the pump of Furyblade
+  Vampire beside its discard).
+  (a) The families that read no counts still take the better of a use that repeats and one that ends the card, though both
+  were counted. (b) A misread of what ONE use does, and a condition nobody counts, weigh more now that the uses are right. The
+  conditions read at .7 on counted uses, all HIGH: Tannuk, Memorial Ensign (the second landfall of a turn: 1.53 cards),
+  Sparring Dummy (a Lesson milled), Haliya, Guided by Light (3 life in a turn), Viv Vision, Teen Synthezoid (power 4 of a
+  2/2), Kellan, Daring Traveler (a creature of mana value 3 or less on top), Y'shtola Rhul (the first of two end steps),
+  Fevered Visions, Beorn, Unholy Annex (a Demon), and Inferno of the Star Mounts, whose "when its power becomes 20" takes
+  fourteen activations in one turn and is read as .7 of every one (G791 (4): no general .7 for a threshold the card's own
+  uses must reach within one turn, until a shape counts them). Sab-Sunen, Luxa Embodied's odd number is not read. (c) A condition asked as the ability resolves is taken off a use that was paid for, though nobody pays where it
+  fails (Evolved Sleeper's last step; the copy of a spell "when you next cast" one, Cursed Recording): LOW. A meld's other
+  half is not. (d) Offers whose taken share nobody counted read as always taken, or at the condition's value where an "if
+  you do" follows (Frenzied Goblin). (e) A step's own price is paid by the first firings, which the count cannot tell from
+  the rest, so such a line keeps its kind's uses (Electrozoa). (f) A line both ways to cast a card hold is read at the plain
+  way's worth alone.
 - **A card's own counts: what the slice `mend-own-data` left** (2026-12-25; tables in
   `~/mtg/tuner-work/cause-graph/impact/mend-own-data/`). (a) Kinds of trigger nobody laid beside their events, which the older
   sets surely list short too: a draw, becoming tapped or the target, a sacrifice, life gained, leaving, a block, counters put, a
@@ -204,6 +231,12 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 - **Clauses our parser has no rule for yet**: the plan `drafts/plan-own-parser.md` beside the measurements (43 rules by phase's
   source files; `impact/own-parser/rules.tsv` sorts every line), and `data/open_lines.json` here, which may only shrink.
+- **An "if" behind the event that stays on the instruction** (2026-12-25, `oracle_trigger.type_the_if_behind_the_event`): 14 triggers of 11
+  cards. Phase's trigger has no form with the same fields for what two objects share (Plane-Merge Elf; Cemetery Protector and Cemetery
+  Gatekeeper, two triggers each) or for what is asked of a target (Momentum Rumbler, two; Endless Evil; Magnanimous Magistrate; Samut,
+  Vizier of Naktamun: its near forms ask the card itself or the event's object, for a rule of their own); "its mana value" is of the object
+  the instruction is done to (Obscura Ascendancy: the event's, on a trigger); of three conditions in a list one is typed (Happily Ever
+  After); two are phase's misreads, on cards legal nowhere.
 - **What a typed clause shows the families** (2026-12-22): a restriction of three kinds reads less mana with a use than two of them (Volshe Tideturner 0.10, Vodalian Arcanist 0.19, LOW);
   mana added at the next main phase is "not in the table" (Conduit of Storms).
 - **Glimpse the Impossible reads one Spawn a cast** (2026-12-22, LOW): the count of cards put into the graveyard is unread (0.76; about 1.14 by hand).

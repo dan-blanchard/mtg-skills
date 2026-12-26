@@ -497,6 +497,27 @@ CHANGED = (
     "Wild Mammoth",
     "Windwright Mage",
     "Zenith Flare",
+    # the "if" behind an event, and what you attacked with
+    "All-Out Assault",
+    "Avengers Assemble!",
+    "Bloodstone Goblin",
+    "Deepway Navigator",
+    "ED-E, Lonesome Eyebot",
+    "Frantic Scapegoat",
+    "Graven Archfiend",
+    "Hallar, the Firefletcher",
+    "Impending Disaster",
+    "Kyoshi Warrior Exemplars",
+    "March of the Canonized",
+    "Moraug, Fury of Akoum",
+    "Planar Collapse",
+    "Portcullis",
+    "Sanguine Spy",
+    "Scrapshooter",
+    "Skizzik",
+    "Spotlight Falcon",
+    "Starforged Sword",
+    "Vitu-Ghazi Inspector",
 )
 
 

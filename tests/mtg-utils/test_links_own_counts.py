@@ -18,13 +18,17 @@ from mtg_utils._analysis import links as links_package
 from mtg_utils._analysis.links import (
     body_presence,
     draw_impact,
+    effect_events_impact,
     faces,
     families,
     fed,
     gates,
     how_often,
     impact,
+    life_impact,
+    mill_impact,
     paid,
+    tap_impact,
     trick_impact,
 )
 from mtg_utils._analysis.links import own_counts as oc
@@ -151,9 +155,11 @@ def test_a_line_hidden_on_another_way_keeps_its_key(counted):
         ("Political Triumph", ("|nth front", "|nth back")),
     ],
 )
+# invariant: only the file's second threshold is new here
 def test_a_card_read_by_its_faces_keeps_its_counts(counted, name, views):
     """The families read such a card one face at a time, each a card of its own id."""
     (entry,) = counted(name).values()
+    oc.table()["meta"]["own_curve_copies"] = entry["copies"]
     for n, line in enumerate(entry["lines"].values(), start=1):
         line["uses"] = [0.0, n / 10, n / 20, 0.0]
     card = testkit.test_card(name)
@@ -175,9 +181,11 @@ def test_a_card_read_by_its_faces_keeps_its_counts(counted, name, views):
     assert [oc.of(view) for view in seen] == [oc.of(card)] * 2
 
 
+# invariant: only the file's second threshold is new here
 def test_a_face_with_a_count_carries_it(counted):
     """Bilbo Baggins, Burglar's draw, read on the card and on its permanent alone."""
-    counted("Bilbo Baggins, Burglar // Take a Glance")
+    (entry,) = counted("Bilbo Baggins, Burglar // Take a Glance").values()
+    oc.table()["meta"]["own_curve_copies"] = entry["copies"]
     card = testkit.test_card("Bilbo Baggins, Burglar // Take a Glance")
     front = faces.reads(card, COUNTED)[0].card
     on_the_card, on_the_face = (
@@ -228,6 +236,11 @@ _WHOLE = {
         ("Hedge Whisperer|0", oc.CEILING),
         ("Loan Shark|1", oc.CEILING),
         ("Kotori, Pilot Prodigy|0", oc.CEILING),
+        # the same behind the event, where phase wrote it on the instruction
+        ("Sanguine Spy|1", oc.CEILING),
+        ("Avengers Assemble!|0", oc.CEILING),
+        # "if it's your main phase" asks for no card
+        ("All-Out Assault|0", oc.OWN),
         # what it is aimed at stands in every deck
         ("Perilous Snare|0", oc.OWN),
         # a price paid as it was cast: a creature, a kind of permanent; mana is its own
@@ -535,14 +548,28 @@ def test_a_count_says_what_the_log_left_out(counted, more, word):
     assert _read(card, link).own_use.word == word
 
 
-@pytest.mark.parametrize("mark", [oc.PRINTED_ONLY, oc.SILENT])
-def test_a_line_that_is_only_printed_changes_nothing(counted, mark):
-    counted("Archmage of Runes", mark=mark)
+# invariant: a line nothing was logged of keeps its kind's reading, as before
+def test_a_silent_line_changes_nothing(counted):
+    counted("Archmage of Runes", mark=oc.SILENT)
     card, link = _one("Archmage of Runes", card_draw_links)
     profile = ((3, 2.0),)
     read = _read(card, link)
     assert read == fed.on(gates.on(link, card), card, COUNTED)
     assert oc.level(read, profile) is profile
+
+
+@pytest.mark.parametrize(("times", "most"), [(1, 1.2), (1.5, 1.8)])
+def test_a_line_other_cards_set_off_comes_down_and_never_up(counted, times, most):
+    """Archmage of Runes, "Whenever you cast an instant or sorcery spell, draw a card":
+    the decks that hold it are built round it, so no average deck does more; what they
+    add is its fit, so ours is not raised to them."""
+    counted("Archmage of Runes", ceiling_times=times)
+    card, link = _one("Archmage of Runes", card_draw_links)
+    read = _read(card, link)
+    assert (read.own_use.mark, read.waits_for) == (oc.PRINTED_ONLY, link.waits_for)
+    low, high = ((3, 0.4),), ((3, 1.0), (5, 2.0))
+    assert oc.level(read, low) is low
+    assert _all(oc.level(read, high)) == pytest.approx(most)
 
 
 def _links_of_the_package():
@@ -564,7 +591,7 @@ def test_every_familys_link_can_carry_its_count():
 # ── The file ─────────────────────────────────────────────────────────────────
 
 #: sha256 of data/own_counts.json, written by ``impact/counts-file-3/by-deck/attach.py``
-FILE_SHA256 = "4e869b992395f6eff4d1f2962931cb2128ebf77f4f2b68da88d920059a9df1da"
+FILE_SHA256 = "06f50bae7ce1da3c19c9c5eb83477ff8f573995e33838332ff7e8c6fc6192016"
 
 
 def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():
@@ -711,8 +738,17 @@ def test_limited_is_handed_out_with_the_counts_on():
     assert body_presence.measured_board() is LIMITED
 
 
-#: A spell, a creature with a {T} ability, a card that discards.
-THREE = ("Snakeskin Veil", "Krenko, Mob Boss", "Rubble Rouser")
+#: A spell, a creature with a {T} ability, a card that discards; one that taps, one that
+#: mills, one with an event of no number of its own, one that empties graveyards.
+CARDS = (
+    "Snakeskin Veil",
+    "Krenko, Mob Boss",
+    "Rubble Rouser",
+    "Floodpits Drowner",
+    "Syr Konrad, the Grim",
+    "Lyev Skyknight",
+    "Restless Cottage",
+)
 
 
 def _forget():
@@ -728,7 +764,7 @@ def _figures(board):
     _forget()
     return {
         (name, family.name, figure.part, n): figure.value
-        for name in THREE
+        for name in CARDS
         for family in (*families.FAMILIES, *families.CARD_FAMILIES)
         if family.read is not None
         for n, figure in enumerate(
@@ -742,8 +778,8 @@ def test_no_own_count_reaches_another_board(counted):
     boards = (BRAWL, COMMANDER, LIMITED)
     before = [_figures(board) for board in boards]
     assert all(before)
-    counted(*THREE, mark=oc.OWN)
-    for name in THREE:
+    counted(*CARDS, mark=oc.OWN)
+    for name in CARDS:
         card = testkit.test_card(name)
         assert oc.of(card) is not None
         for link in card_draw_links(card):
@@ -762,6 +798,12 @@ NECKS = {
     (impact, "use_turns"): 2,
     (trick_impact, "uses"): 2,
     (draw_impact, "card_use_turns"): 2,
+    # the families that read the counts themselves
+    (life_impact, "counted_uses"): 2,
+    (life_impact, "card_use_turns"): 2,
+    (tap_impact, "_profile"): 2,
+    (mill_impact, "_profile"): 2,
+    (effect_events_impact, "_uses"): 2,
 }
 
 

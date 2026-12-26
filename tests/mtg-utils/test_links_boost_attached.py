@@ -18,7 +18,7 @@ from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import quick_pass as qp
-from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
 
 LIMITED, BRAWL, COMMANDER = BOARDS["limited"], BOARDS["brawl"], BOARDS["commander"]
 

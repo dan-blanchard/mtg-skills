@@ -164,9 +164,13 @@ def a_card_to_discard(link: object) -> float | None:
     """Of the times a line of yours lets you discard a card for what follows, the
     counted share with a card in hand to discard, by what brings the line; ``None``
     for a line that asks for none, or one no kind of line was counted for (an activated
-    ability, a step of another player's turn). That you may refuse is no condition."""
+    ability, a step of another player's turn), or whose own count holds the share that
+    was taken. That you may refuse is no condition."""
     from mtg_utils._analysis.links.impact import inputs
 
+    counted = getattr(link, "own_use", None)
+    if counted is not None and counted.holds and counted.accepted is not None:
+        return None
     delivery = getattr(link, "delivery", "")
     event = delivery == "loyalty" or delivery.startswith("triggered:")
     asks = getattr(link, "card_first", False) or getattr(link, "price", "") == "card"

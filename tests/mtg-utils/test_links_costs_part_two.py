@@ -27,9 +27,15 @@ import pytest
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
-from mtg_utils._analysis.links.impact import BOARDS, impact
+from mtg_utils._analysis.links.impact import BOARDS as ALL_BOARDS
+from mtg_utils._analysis.links.impact import LIMITED, impact
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils.testkit import test_card
+
+#: The limited board as it reads a KIND of card (its counts of single cards off): the
+#: figures here are worked by hand from the kinds; a card's own count is
+#: ``test_links_own_door.py``'s.
+BOARDS = {**ALL_BOARDS, "limited": LIMITED}
 
 
 @pytest.mark.parametrize(
@@ -241,6 +247,7 @@ def _value(name: str, value: str, board: str) -> float:
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+# invariant: the kinds' reading, which no card's own count moves
 def test_item_3_an_optional_give_up_of_the_card_itself(name, value, hand, board):
     assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
         hand[board], rel=WITHIN
@@ -348,6 +355,7 @@ def test_item_3_its_use_ends_the_cards_stay():
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+# invariant: the kinds' reading, which no card's own count moves
 def test_item_4_a_discard_priced_by_spare_cards(name, value, hand, board):
     assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
         hand[board], rel=WITHIN
@@ -427,6 +435,7 @@ def test_item_4_a_resolving_discard_carries_its_supply():
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+# invariant: the kinds' reading, which no card's own count moves
 def test_item_4_life_priced_above_the_quartile(name, value, hand, board):
     assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
         hand[board], rel=WITHIN
@@ -479,6 +488,7 @@ def test_item_4_life_priced_above_the_quartile(name, value, hand, board):
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+# invariant: the kinds' reading, which no card's own count moves
 def test_item_4_a_land_priced_by_the_lands_past_those_kept(name, value, hand, board):
     assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
         hand[board], rel=WITHIN
@@ -507,6 +517,7 @@ def test_item_4_forage_keeps_its_condition():
 
 
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+# invariant: the kinds' reading, which no card's own count moves
 def test_item_4_untapped_creatures_tapped_priced_by_the_turns_you_have_them(board):
     """Raff, Weatherlight Stalwart: "Whenever you cast an instant or sorcery
     spell, you may tap two untapped creatures you control. If you do, draw a
@@ -578,6 +589,7 @@ def test_item_4_untapped_creatures_tapped_priced_by_the_turns_you_have_them(boar
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+# invariant: the kinds' reading, which no card's own count moves
 def test_item_4_the_cards_own_counters(name, value, hand, board):
     assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
         hand[board], rel=WITHIN

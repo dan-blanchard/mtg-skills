@@ -414,6 +414,21 @@ def _lands_played(read: list) -> Compare | None:
     return Compare(qty, "EQ" if denied else "GE", 0 if denied else least)
 
 
+def _attacked(ctx: ParseContext) -> comb.Parser[Condition]:
+    """``you attacked with <how many> <kind> this turn``. Of any creature phase names no
+    kind."""
+
+    def so_many(read: list) -> Compare:
+        _you, many, of, _turn = read
+        qty: dict = {"type": "AttackedThisTurn", "scope": "Controller"}
+        if of != Filter(("Creature",)):
+            qty["filter"] = of.node()
+        return Compare(qty, *_compared(*many))
+
+    said = say(lit("you attacked with"), _HOW_MANY, one_kind(ctx), lit("this turn"))
+    return said.map(so_many)
+
+
 #: ``you played <how many> lands this turn``.
 _LANDS_PLAYED = map_opt(
     say(
@@ -823,6 +838,7 @@ KINDS: tuple[Callable[[ParseContext], comb.Parser[Any]], ...] = (
     _cast_for,
     _spells_cast,
     lambda _ctx: _LANDS_PLAYED,
+    _attacked,
     _happened,
     _controls,
     _most,
@@ -1088,6 +1104,62 @@ def lower(read: Condition, layer: Layer, ctx: ParseContext) -> dict | None:
             return _by_an_instruction(read)
         case CountersOn():
             return _on_the_card(read)
+
+
+# ── An instruction's condition as a trigger's own ────────────────────────────
+
+#: Phase's name of one condition on an instruction, and on a trigger, with the very same
+#: fields.
+_ON_A_TRIGGER = {
+    "QuantityCheck": "QuantityComparison",
+    "AdditionalCostPaid": "AdditionalCostPaid",
+    "CurrentPhaseIs": "CurrentPhaseIs",
+    "SourceMatchesFilter": "SourceMatchesFilter",
+}
+
+
+def _of_the_resolution(node: object) -> bool:
+    """Whether ``node`` asks of an object only a resolving ability has (its target, what
+    it does something to): phase's ``ObjectScope``, but for the ability's own card."""
+    if isinstance(node, list):
+        return any(map(_of_the_resolution, node))
+    if not isinstance(node, dict):
+        return False
+    asked = (node.get(name) for name in ("scope", "subject"))
+    theirs = any(isinstance(o, dict) and o.get("type") != "Source" for o in asked)
+    return theirs or any(map(_of_the_resolution, node.values()))
+
+
+def _than_the_events(node: object) -> object:
+    """``node`` with "other" said of the event's object, as phase's trigger says it (its
+    ``substitute_another_in_filter``): on an instruction it is other than the card."""
+    if isinstance(node, list):
+        return [_than_the_events(held) for held in node]
+    if not isinstance(node, dict):
+        return node
+    if node.get("type") == "Another":
+        return {"type": "OtherThanTriggerObject"}
+    return {name: _than_the_events(held) for name, held in node.items()}
+
+
+def for_a_trigger(asked: dict) -> dict | None:
+    """``asked``, the condition phase wrote on an instruction, as its trigger's own slot
+    says the same one (phase: ``AbilityCondition``, ``TriggerCondition``; its bridge
+    ``static_condition_to_trigger_condition``); ``None`` where that slot has no form
+    with the same fields."""
+    kind = asked["type"]
+    if kind in ("And", "Or"):
+        parts = [for_a_trigger(one) for one in asked["conditions"]]
+        return None if None in parts else {**asked, "conditions": parts}
+    if kind == "Not":
+        denied = for_a_trigger(asked["condition"])
+        return denied and {**asked, "condition": denied}
+    if kind == "IsYourTurn":
+        return _turn(YourTurn(), "trigger")
+    if kind not in _ON_A_TRIGGER or _of_the_resolution(asked):
+        return None
+    held = {name: _than_the_events(node) for name, node in asked.items()}
+    return {**held, "type": _ON_A_TRIGGER[kind]}
 
 
 # ── A static ability's condition that phase left as text ─────────────────────

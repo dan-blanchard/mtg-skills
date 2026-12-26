@@ -1086,7 +1086,7 @@ def _of_its_sentence(node: object, link: object) -> object | None:
         return None
     found = []
     for effect in iter_typed_nodes(node):
-        if _does(link, effect):
+        if does(link, effect):
             chain = gating_wrappers(node, effect)
             conds = [getattr(one, "condition", None) for one in chain.wrappers]
             found.append([c for c in conds if isinstance(c, TypedMirrorNode)])
@@ -1094,7 +1094,7 @@ def _of_its_sentence(node: object, link: object) -> object | None:
     return found[0][0] if alone else None
 
 
-def _does(link: object, effect: object) -> bool:
+def does(link: object, effect: object) -> bool:
     """Whether ``effect`` is the instruction ``link`` reads, by its verb and, of a
     token, by whether it is a creature."""
     from mtg_utils._analysis.links.bodies import BodyLink, MadeBodyLink
@@ -1187,7 +1187,10 @@ def _asked_as_it_resolves(link: object, card: dict) -> bool:
     condition phase typed nowhere, which nothing says the count holds. Where the share
     of a "you may" that was taken is counted, that share holds its "if you do"; one
     that follows no offer (The Misty Mountains Cold's hangs on four Treasures) stays
-    asked, and no share is counted for it."""
+    asked, and no share is counted for it. An offer no reader takes for a condition
+    ("you may pay 2 life. If you do, draw a card": :func:`_waits_on_another`) is none
+    here either, so beside it the line's own condition is all there was (Sanguine
+    Spy)."""
     one = cast("Any", link)
     at = unit_of(card, link)
     if at is None:
@@ -1201,16 +1204,17 @@ def _asked_as_it_resolves(link: object, card: dict) -> bool:
         return True
     of_the_line = conditions_of_the_line(unit)
     restrictions = list_field(unit.node, "activation_restrictions")
-    taken = one.own_use.accepted is not None and _makes_an_offer(unit.node)
+    offers = _makes_an_offer(unit.node)
+    taken = one.own_use.accepted is not None and offers
     states = any(tag_of(r) in _STATES for r in restrictions)
     if not (of_the_line or offered or taken or states):
         return True
     left = [
         cond
         for cond in _stated(unit.node)
-        if cond not in of_the_line and not (taken and tag_of(cond) in _OF_AN_OFFER)
+        if cond not in of_the_line and not (offers and tag_of(cond) in _OF_AN_OFFER)
     ]
-    done = [part for part in iter_typed_nodes(unit.node) if _does(link, part)]
+    done = [part for part in iter_typed_nodes(unit.node) if does(link, part)]
     return bool(left) and (
         not done
         or any(
@@ -1219,6 +1223,18 @@ def _asked_as_it_resolves(link: object, card: dict) -> bool:
             for wrapper in gating_wrappers(unit.node, part).wrappers
         )
     )
+
+
+#: What a family's link says of the condition its number counts by itself (several of a
+#: kind, a cast from another zone), as it stands once the line's own count holds it.
+_MET = {"threshold": None, "cast_elsewhere": False}
+
+
+def asks_before_its_use(link: object, card: dict) -> bool:
+    """Whether the condition on ``link``, one with its line's own count on it, is the
+    line's own, without which it is never used and logged."""
+    one = cast("Any", link)
+    return bool(one.conditional) and not _asked_as_it_resolves(link, card)
 
 
 def held_by_its_count[L](link: L, card: dict) -> L:
@@ -1239,7 +1255,8 @@ def held_by_its_count[L](link: L, card: dict) -> L:
         one = replace(one, waits_for=())
     if _asked_as_it_resolves(one, card):
         return on(replace(one, conditional=True), card)
-    return _past(one)
+    met = {name: value for name, value in _MET.items() if name in names}
+    return replace(_past(one), **met)
 
 
 def unit_of(card: dict, link: object) -> tuple[ConceptTree, int] | None:

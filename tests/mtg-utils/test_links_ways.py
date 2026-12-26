@@ -137,7 +137,7 @@ def test_never_later_than_the_printed_card():
         card = {"Treasure Cruise": test_card("Treasure Cruise")}.get(
             name, test_card("Frogmite")
         )
-        for board in im.BOARDS.values():
+        for board in im.BY_KIND.values():
             cut = ways.as_cast(card, board).arrival
             assert isinstance(cut, ways.AsCast)
             mine = dict(cut.turns(card["cmc"], board.reaches, cls))
@@ -160,7 +160,7 @@ def test_a_count_of_none_is_the_printed_row():
 
 
 def test_a_plain_card_keeps_its_board_and_a_read_one_is_not_read_again():
-    for board in im.BOARDS.values():
+    for board in im.BY_KIND.values():
         # in the sets the card is played in, where the board's kinds were counted
         plain = test_card("Lightning Strike")
         assert ways.as_cast(plain, board) is card_kinds.at_home(plain, board)

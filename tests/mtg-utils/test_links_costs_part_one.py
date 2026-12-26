@@ -21,10 +21,16 @@ import pytest
 from test_links_count_once_ceiling import to_give
 
 from mtg_utils._analysis.links.draw_impact import cards_gained
-from mtg_utils._analysis.links.impact import BOARDS, cast_turns, impact
+from mtg_utils._analysis.links.impact import BOARDS as ALL_BOARDS
+from mtg_utils._analysis.links.impact import LIMITED, cast_turns, impact
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils._analysis.value_readout import card_readout
 from mtg_utils.testkit import test_card
+
+#: The limited board as it reads a KIND of card (its counts of single cards off): the
+#: figures here are worked by hand from the kinds; a card's own count is
+#: ``test_links_own_door.py``'s.
+BOARDS = {**ALL_BOARDS, "limited": LIMITED}
 
 BOARD_NAMES = ("limited", "brawl", "commander")
 #: Narrower than every move here (each is 1/0.70, +43%).
@@ -262,6 +268,7 @@ def _value(name: str, value: str, board: str) -> float:
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+# invariant: the kinds' reading, which no card's own count moves
 def test_item_2_an_optional_creature_cost_on_any_unit(name, value, hand, board):
     """Each value of a use, on the turns a creature is there to give (:func:`_there`)."""
     there = _there(name, BOARD_NAMES[board])
@@ -341,6 +348,7 @@ def test_item_2_an_optional_creature_cost_on_any_unit(name, value, hand, board):
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+# invariant: the kinds' reading, which no card's own count moves
 def test_item_3_a_mandatory_cost_priced_by_its_supply(name, value, hand, board):
     assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
         hand[board], rel=WITHIN
@@ -425,6 +433,7 @@ def test_item_3_the_record_errors_another_players_choice():
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+# invariant: the kinds' reading, which no card's own count moves
 def test_item_4_an_option_the_board_cannot_price(name, value, hand, board):
     assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
         hand[board], rel=WITHIN
@@ -458,6 +467,7 @@ def test_item_4_a_mandatory_creature_before_when_you_do_is_carried():
         ("Redcap Gutter-Dweller", 1.1854 * 0.837, 1),  # from the code
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_what_if_you_do_buys_and_its_creature_are_counted_alike(name, uses, a_use):
     """The creature given up IS the "if you do": no condition value beside its counted
     chance, on what it buys as on what it costs."""
@@ -471,6 +481,7 @@ def test_what_if_you_do_buys_and_its_creature_are_counted_alike(name, uses, a_us
     assert rows["boosts", "counters placed"] == pytest.approx(placed, rel=WITHIN)
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_line_at_the_one_condition_value_keeps_it_alone():
     """Tiger-Tribe Hunter: "Whenever this creature attacks, if you attacked with creatures
     with total power 6 or greater this combat, you may sacrifice another creature. When

@@ -26,23 +26,31 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from mtg_utils._analysis.card_reads import part_of
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import choices as ch
-from mtg_utils._analysis.links import errs
+from mtg_utils._analysis.links import errs, own_counts
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import fit as ft
 from mtg_utils._analysis.links import paid as pa
 from mtg_utils._analysis.links import prices as pr
 from mtg_utils._analysis.links.answers import said
 from mtg_utils._analysis.links.face_down import turning
-from mtg_utils._analysis.links.impact import BOARDS, Board
+from mtg_utils._analysis.links.impact import (
+    BOARDS,
+    Board,
+    cast_by,
+    printed_value,
+    stays_as,
+)
 from mtg_utils._analysis.links.opened import as_read
+from mtg_utils._analysis.links.own_counts import FROM_HAND
 from mtg_utils._analysis.links.taken_together import how_taken
 from mtg_utils._analysis.links.ways import (
+    as_cast,
     card_casts,
     card_ways,
     cast_on,
@@ -111,6 +119,25 @@ class CardReadout:
     gift: str = ""
     #: The prices it asks that no figure holds (``prices.no_figure_says``).
     prices: tuple[str, ...] = ()
+    #: How often its own copies were cast, beside its kind (:func:`casts_said`).
+    casts: str = ""
+
+
+def casts_said(card: dict, board: Board) -> str:
+    """How often a seen copy of ``card`` was cast where ``board`` reads own counts
+    (``own_casts``), with the copies and sets counted, and beside it how often a card of
+    its kind is; "" where the kind's casts are read."""
+    counted = own_counts.of(card) if board.own_counts else None
+    if counted is None:
+        return ""
+    of_its_kind = as_cast(card, replace(board, own_counts=False))
+    kind = cast_by(printed_value(card), of_its_kind, stays_as(card))
+    which = "" if counted.cast_from == FROM_HAND else f", {counted.cast_from}"
+    when = "" if counted.by_turn else ", on its kind's turns"
+    return (
+        f"counted: {sum(counted.casts):.2f} a copy, {counted.copies:,} copies, "
+        f"{' '.join(counted.sets)}{which}{when} (its kind: {kind:.2f})"
+    )
 
 
 def _label(fam: fm.Family | fm.CardFamily) -> str:
@@ -152,26 +179,47 @@ def _figures(
 
 
 def _said(
-    fam: fm.Family, card: dict, board: Board, figures: Sequence[fm.Figure]
+    fam: fm.Family,
+    card: dict,
+    board: Board,
+    figures: Sequence[fm.Figure],
+    deck: Sequence[dict] | None,
 ) -> Said:
     """Which way the counted readings behind each figure err (``links.errs``), by the
     part and unit its sized links have a share of; every figure of the family where a
-    link names no part of them."""
+    link names no part of them. And the card's own counts behind it, beside the figure
+    of its kind (``own_counts.said``)."""
     if fam.name in ONE_VALUE or not figures:
         return {}
     read = as_read(card, fam.name)
     links = (link for side in fam.sides for link in fam.built(read, side))
-    if not any(errs.of_link(link, read) for link in links):
+    if not any(
+        errs.of_link(link, read) or own_counts.said(read, link, board) for link in links
+    ):
         return {}
     every = [(f.part, f.unit) for f in figures]
     out: dict[tuple[str, str], dict[str, None]] = {}
+    counted: dict[tuple[str, str], dict[str, None]] = {}
     for link, row in fm.rows_by_way(fam, card_ways(card, board), parts=True)[0]:
         if row["state"] != "sized":
             continue
         words = errs.said(errs.of_link(link, read))
+        count = own_counts.said(read, link, board)
         own = [(part, unit) for part, unit, _value in row["parts"]]
         for key in [k for k in own if k in every] or every:
             out.setdefault(key, {}).update(dict.fromkeys(words))
+            if count:
+                counted.setdefault(key, {})[count] = None
+    if counted:
+        kinds = replace(board, own_counts=False)
+        beside = {
+            (f.part, f.unit): f.value
+            for f in fm.figures_of(fam, card, kinds, deck)
+            if (f.part, f.unit) in counted
+        }
+        for key, words in counted.items():
+            kind = f"its kind's figure: {beside.get(key, 0.0):.3g}"
+            out[key].update(dict.fromkeys((*words, kind)))
     return {key: tuple(words) for key, words in out.items()}
 
 
@@ -196,6 +244,7 @@ def card_readout(
     deck's own lands, in this slice)."""
     errors: list[str] = []
     try:
+        casts_line = casts_said(card, board)
         ways = card_ways(card, board)
         # a card read as another card (an arm of mana's, a cost every cast pays) is
         # read on that way by the registry itself: its board alone is not enough
@@ -225,7 +274,7 @@ def card_readout(
             continue
         try:
             read = fm.figures_of(fam, card, board, deck)
-            figures = _figures(read, rows, read_on, _said(fam, card, board, read))
+            figures = _figures(read, rows, read_on, _said(fam, card, board, read, deck))
         except Exception as exc:  # noqa: BLE001
             errors.append(f"{fam.name}: ERR {type(exc).__name__}: {str(exc)[:160]}")
             continue
@@ -250,6 +299,7 @@ def card_readout(
         tuple(errors),
         gift=fm.gift_word(card),
         prices=pr.no_figure_says(card, board),
+        casts=casts_line,
     )
 
 
@@ -520,6 +570,7 @@ def readout_json(r: CardReadout) -> dict:
         "errors": list(r.errors),
         "gift": r.gift,
         "prices": list(r.prices),
+        **({"casts": r.casts} if r.casts else {}),
     }
 
 
@@ -577,14 +628,16 @@ def render_markdown(block: dict) -> str:
     }
     fits: dict[str, ft.CardFit] = block.get("_fits") or {}
     fit_head = " fit |" if fits else ""
+    counted = any(r.casts for r in readouts)
     lines = [
         head,
         "",
         "| card | "
+        + ("cast | " if counted else "")
         + " | ".join(f"{fam}: {unit}" for fam, unit in cols)
         + " | not read |"
         + fit_head,
-        "|---|" + "---|" * len(cols) + "---|" + ("---|" if fits else ""),
+        "|---|" + "---|" * (len(cols) + counted) + "---|" + ("---|" if fits else ""),
     ]
     for r in readouts:
         cells = []
@@ -599,7 +652,11 @@ def render_markdown(block: dict) -> str:
             cells.append(_cell(figs, parted=parted[c]))
         fit = f" {fit_cell(fits.get(r.name))} |" if fits else ""
         lines.append(
-            f"| {r.name} | " + " | ".join(cells) + f" | {len(r.not_read)} |" + fit
+            f"| {r.name} | "
+            + (f"{r.casts} | " if counted else "")
+            + " | ".join(cells)
+            + f" | {len(r.not_read)} |"
+            + fit
         )
     lines += ["", *[f"- {line}" for line in LEGEND], "", block["deck_line"]]
     if block.get("fit"):

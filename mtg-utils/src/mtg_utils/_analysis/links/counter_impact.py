@@ -93,6 +93,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.links import cost_impact as ci
+from mtg_utils._analysis.links import own_casts
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cast_turn import cost_feature, mode_cost
 from mtg_utils._analysis.links.countering import (
@@ -485,6 +486,36 @@ def lift_curve(
     )
 
 
+def _own_level(link: CounteringLink, board: Board) -> float | None:
+    """How often a seen copy brings ``link``'s counter by the card's own casts
+    (``own_casts``); ``None`` where they are not read, or it is no cast's."""
+    return own_casts.in_all(board) if link.delivery in _BY_ITS_CAST else None
+
+
+def curve_here(
+    card: dict,
+    link: CounteringLink,
+    group: str,
+    board: Board,
+    value: int,
+    *,
+    own: bool = True,
+) -> Curve:
+    """The curve a counted link reads on ``board``: the rule's (:func:`curve_of`),
+    lifted (:func:`lift_curve`); where it is other cards' and the card's own casts
+    were counted, as often as those, on the turns of theirs."""
+    curve = curve_of(card, group, value, own_curve=own)
+    level = _own_level(link, board)
+    if level is not None and curve.kind != _OWN:
+        times = level / (sum(curve.opp.values()) + sum(curve.own.values()))
+        curve = replace(
+            curve,
+            opp={turn: n * times for turn, n in curve.opp.items()},
+            own={turn: n * times for turn, n in curve.own.items()},
+        )
+    return lift_curve(card, link, group, curve, board)
+
+
 def _turns() -> range:
     """The own turns the curves run over (``meta.turns``)."""
     turns = counter_input()["meta"]["turns"]
@@ -698,6 +729,8 @@ def _chance(
 
 #: The curve kind of a card's own measured curve.
 _OWN = "own"
+#: A counter each cast brings: the spell's own, or its permanent's as it enters.
+_BY_ITS_CAST = ("spell", "triggered:enters")
 
 
 def link_parts(
@@ -902,6 +935,17 @@ def held_stops(card: dict, link: CounteringLink, board: Board) -> float | None:
     return 0.0 if got is None else got[0].value + got[1].value
 
 
+def _of_each_cast(
+    shares: tuple[float, float], measured: float, inferred: float
+) -> tuple[float, float]:
+    """``shares`` of a plain counter's (``measured``, ``inferred``) stops, of a card
+    whose own casts are read: it is cast at a spell it takes, so what it cannot take is
+    in its casts, and each of them stops as many as a plain counter's."""
+    taken = shares[0] * measured + shares[1] * inferred
+    times = (measured + inferred) / taken if taken else 0
+    return shares[0] * times, shares[1] * times
+
+
 def plain_parts(
     card: dict, link: CounteringLink, board: Board, word: str
 ) -> tuple[Part, Part, Curve] | None:
@@ -940,9 +984,10 @@ def plain_parts(
         # a card of its cast plus its use, soft where a payment lets the spell go
         group = SOFT if link.unless_cost else HARD
         value += link.mana_in
-    curve = curve_of(card, group, value, own_curve=False)
-    curve = lift_curve(card, link, group, curve, board)
+    curve = curve_here(card, link, group, board, value, own=False)
     measured, inferred = link_parts(link, curve, group, board)
+    if _own_level(link, board) is not None:
+        shares = _of_each_cast(shares, measured.value, inferred.value)
     beside = (RETURNS_BESIDE,) if word == RETURNING else ()
     beside += (AIMED_ROW,) if aimed else ()
     beside += (TOKEN_ROW,) if link.delivery == _ON_A_TOKEN else ()
@@ -981,8 +1026,7 @@ def spells_stopped(card: dict, board: Board) -> CounterStopped:
                 continue
             measured, inferred, curve = quick
         else:
-            curve = curve_of(card, group, face_value(card, link))
-            curve = lift_curve(card, link, group, curve, board)
+            curve = curve_here(card, link, group, board, face_value(card, link))
             measured, inferred = link_parts(link, curve, group, board)
         if best is None or measured.value > best[0].value:
             best = (measured, inferred, curve)
@@ -1043,10 +1087,8 @@ def link_measured(card: dict, link: CounteringLink, board: Board) -> Part:
     if word:
         quick = plain_parts(card, link, board, word)
         return Part(why=(word,)) if quick is None else quick[0]
-    curve = curve_of(card, group, face_value(card, link))
-    return link_parts(link, lift_curve(card, link, group, curve, board), group, board)[
-        0
-    ]
+    curve = curve_here(card, link, group, board, face_value(card, link))
+    return link_parts(link, curve, group, board)[0]
 
 
 def link_inferred(card: dict, link: CounteringLink, board: Board) -> Part:
@@ -1091,6 +1133,7 @@ __all__ = [
     "counter_cost",
     "counter_group",
     "counters_creature_spells",
+    "curve_here",
     "curve_of",
     "face_value",
     "group_of_links",

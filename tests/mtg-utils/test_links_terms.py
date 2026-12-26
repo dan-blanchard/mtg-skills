@@ -885,6 +885,9 @@ def test_the_link_families_read_the_record():
             "lock_impact",
             # every price a line asks, a family of the registry (prices-1)
             "prices",
+            # how a counted card's casts are shared out between its two castings,
+            # asked by the board every number is handed (``ways``)
+            "face_down",
         )
     }
 

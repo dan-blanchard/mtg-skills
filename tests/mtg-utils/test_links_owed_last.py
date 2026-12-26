@@ -98,11 +98,12 @@ def test_a_colourless_kicker_exiles_a_land_on_some_casts_alone():
     assert 0.35 < _figure("Sowing Mycospawn", "leave", "theirs: land") < 0.47
 
 
+# invariant: the kind's reading, which the own casts leave alone
 @pytest.mark.parametrize("name", ["Sowing Mycospawn", "Voidpouncer"])
 def test_a_colourless_kicker_reads_its_own_count(name):
     # counted: of the casts of the {C} kickers on own turns 2, 4 and 6, the share
     # kicked was 0, .37 and .61
-    shares = ways.paid_shares(test_card(name), im.BOARDS["limited"])
+    shares = ways.paid_shares(test_card(name), im.LIMITED)
     assert (shares[2], shares[4], shares[6]) == pytest.approx(
         (0.0, 0.37, 0.61), abs=0.005
     )

@@ -6,7 +6,8 @@ import pytest
 
 from mtg_utils._analysis.links import families as fam
 from mtg_utils._analysis.links.deaths import card_leave_links
-from mtg_utils._analysis.links.impact import BOARDS, LIMITED, impact, side_share
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
+from mtg_utils._analysis.links.impact import LIMITED, impact, side_share
 from mtg_utils._analysis.links.token_body_impact import token_bodies
 from mtg_utils._analysis.links.ways import colourless_share
 from mtg_utils.testkit import test_card, test_card_ir
@@ -16,8 +17,12 @@ assert test_card_ir  # the snapshot keeps each card's phase records
 PLAIN_KILL, BITE = 0.722, 0.96
 
 
+# (the kinds' reading; a card's own count is ``test_links_own_door.py``'s)
+KINDS = {**BOARDS, "limited": LIMITED}
+
+
 def _parts(card: dict, family: str, board: str = "limited") -> dict[str, float]:
-    figures = fam.figures_of(fam.by_name(family), card, BOARDS[board], None)
+    figures = fam.figures_of(fam.by_name(family), card, KINDS[board], None)
     return {figure.part: figure.value for figure in figures if figure.value}
 
 
@@ -48,6 +53,7 @@ def _parts(card: dict, family: str, board: str = "limited") -> dict[str, float]:
         ("Boromir, Warden of the Tower", "countering", "measured", 2.3 * 0.0165),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_hand_figures(name: str, family: str, part: str, hand: float):
     got = _parts(test_card(name), family)[part]
     assert 0.9 * hand <= got <= 1.1 * hand
@@ -63,6 +69,7 @@ def test_hand_figures(name: str, family: str, part: str, hand: float):
         ("Run Away Together", fam.AIMED_AT_YOUR_OWN),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_no_loss_of_yours_that_the_card_cannot_make(name: str, gone: str):
     parts = _parts(test_card(name), "leave")
     assert gone not in parts
@@ -99,6 +106,7 @@ def test_copied_tokens(name: str, least: float, most: float, row: str):
     assert row in got.rows
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_an_attacking_copy_of_the_turned_card():
     parts = _parts(
         test_card("Sun-Blessed Guardian // Furnace-Blessed Conqueror"), "token body"
@@ -135,6 +143,7 @@ def test_the_tuners_number_moves_by_the_bite_alone(board: str):
     assert kick > bite
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_paid_few_of_the_tapped_kept_down():
     # .674 cast x .95 x ONE of them x .7 that there is energy to pay
     parts = _parts(test_card("Suppression Ray // Orderly Plaza"), "taps")
@@ -170,6 +179,7 @@ def test_a_token_you_may_not_have_is_no_certain_loss():
     assert 0.9 * 0.237 <= theirs <= 1.1 * 0.237
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_what_a_price_paid_as_it_resolves_buys_is_read_beside_it():
     # .91 casts while she is out in SOS (.35 to .57 instants and sorceries a turn, 1.8
     # times the pooled .513) x an artifact to give on .7 of their turns
@@ -177,6 +187,7 @@ def test_what_a_price_paid_as_it_resolves_buys_is_read_beside_it():
     assert [0.9 * 0.64 <= value <= 1.1 * 0.64 for value in parts.values()] == [True]
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_trick_beside_a_food_given_up_is_the_plain_trick():
     parts = _parts(test_card("Pippin's Bravery"), "boost")
     assert 0 < parts["theirs, killed by a trick"] < 0.12

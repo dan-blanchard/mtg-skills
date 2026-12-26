@@ -27,6 +27,8 @@
    }
   },
   "K|ALL": {
+   "own_casts": 0.6760702646356636,
+   "own_casts_cards": 20,
    "per_seen": {
     "kills": 0.2064642654023153,
     "life_kept": 0.35525992859823224,
@@ -212,6 +214,7 @@
    "life_kept": 0.3,
    "saved": 0.05
   },
+  "own_casts": "per row, the casts a seen copy of its cards in the limited pool were logged with, weighted by copies; added by impact/mend-own-casts/ambush_own_casts.py",
   "population": "flash AND tab_cls C, not a token, joined to card_groups 0f7abcd6r2; row MAIN: removal_links = 0 (no removal figure > 0 with a part starting 'theirs' on limited: the check printed EQUAL) and no countering link (check change 5: row C); bands by printed power + toughness; the run's ids held no star or X body",
   "sets": [
    "AFR",
@@ -256,6 +259,11 @@
     "name": "rederive",
     "path": "~/mtg/tuner-work/cause-graph/impact/rederive-flash-ambush/answer.txt",
     "sha256": "0e7107fd3bccf39dab8c6ce5207cc1482c923821856be68d579a2a3b780d749c"
+   },
+   {
+    "name": "own_counts",
+    "path": "mtg-utils/src/mtg_utils/data/own_counts.json",
+    "sha256": "06f50bae7ce1da3c19c9c5eb83477ff8f573995e33838332ff7e8c6fc6192016"
    }
   ],
   "statuses": {
@@ -276,6 +284,8 @@
  },
  "rows": {
   "MAIN|ALL": {
+   "own_casts": 0.6948756781543256,
+   "own_casts_cards": 109,
    "per_seen": {
     "kills": 0.10647271173067291,
     "life_kept": 0.30950391729004,
@@ -320,6 +330,8 @@
    }
   },
   "MAIN|large": {
+   "own_casts": 0.5708325493958408,
+   "own_casts_cards": 16,
    "per_seen": {
     "kills": 0.11629521943450473,
     "life_kept": 0.351499131977496,
@@ -364,6 +376,8 @@
    }
   },
   "MAIN|medium": {
+   "own_casts": 0.6558543627216787,
+   "own_casts_cards": 46,
    "per_seen": {
     "kills": 0.11299971313677155,
     "life_kept": 0.2916572096102697,
@@ -408,6 +422,8 @@
    }
   },
   "MAIN|small": {
+   "own_casts": 0.7356056548365676,
+   "own_casts_cards": 47,
    "per_seen": {
     "kills": 0.10138479438078532,
     "life_kept": 0.3129064128585107,

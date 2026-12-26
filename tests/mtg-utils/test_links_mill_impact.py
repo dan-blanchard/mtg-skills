@@ -24,7 +24,8 @@ from mtg_utils._analysis.links import mill as ml
 from mtg_utils._analysis.links import mill_impact as mm
 from mtg_utils.testkit import test_card
 
-LIMITED = im.BOARDS["limited"]
+# (the kinds' reading; a card's own count is ``test_links_own_door.py``'s)
+LIMITED = im.LIMITED
 BRAWL = im.BOARDS["brawl"]
 COMMANDER = im.BOARDS["commander"]
 BOARDS = (LIMITED, BRAWL, COMMANDER)
@@ -114,6 +115,7 @@ def test_each_player_s_mill_keeps_both_sides_apart(name, hand):
         assert _between(got.theirs, theirs)
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_mill_s_status_is_its_worst_input():
     """Measured on limited where no input is stated (Breach the Multiverse: the
     measured cast shares); stated on Brawl and Commander, and for a stated reading
@@ -200,6 +202,7 @@ def test_a_targeted_spell_s_controller_mills_as_theirs(name):
         assert mm.EVENT_PLAYER not in {w for w, _side in got.left}
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_target_player_s_stated_word_is_printed_with_the_theirs_figure():
     """B1: a card with no "yours" part carries the number's stated words on its
     "theirs" figure through the registry's public read."""
@@ -211,6 +214,7 @@ def test_a_target_player_s_stated_word_is_printed_with_the_theirs_figure():
     assert mm.TARGET_PLAYER in figures["theirs"].words
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_the_kicked_half_a_library_is_left_with_its_word():
     got = _milled("Maddening Cacophony", LIMITED)
     assert mm.HALF_LIBRARY in {w for w, _side in got.left}
