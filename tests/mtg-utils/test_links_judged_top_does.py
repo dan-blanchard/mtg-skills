@@ -328,11 +328,14 @@ def test_your_own_off_turn_spells_nobody_counted_are_said(board):
 
 
 def test_a_warped_cards_static_stands_its_one_turn():
-    """Drix Fatemaker (CR 702.185a): the +1/+1 counter stays, .77 placed x about 2
-    points; the trample it lends is gone that turn, so next to nothing beside it."""
+    """Drix Fatemaker (CR 702.185a): its counter trigger is logged 1.44 times a copy, the
+    warped arrivals among them, so the first figure holds every counter; the second cast
+    has the trample alone, which is gone that turn: next to nothing, not a whole stay."""
+    placed = value("Drix Fatemaker", "boosts", "counters placed")
+    assert 1.25 < placed < 1.443
     got = figures("Drix Fatemaker", "second cast")
     (warped,) = [f for p, f in got.items() if p.endswith("boosts: yours")]
-    assert 1.4 < warped.value < 1.75
+    assert 0 < warped.value < 0.2
 
 
 def test_your_side_of_an_or_keeps_what_it_asks():
