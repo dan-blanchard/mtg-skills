@@ -10,12 +10,13 @@ from mtg_utils.testkit import test_card
 # ── an offer under a condition of its own ────────────────────────────────────────
 def test_if_you_do_after_your_own_offer_is_no_second_condition():
     """ "If you control a Raccoon, you may discard a card. If you do, draw a card": two
-    mana, cast .743 of the copies seen, a Raccoon there .19 of the time, a card to give
-    up .94 of it: .132 cards drawn, each at a loot's quarter: .033 (.025 with the
-    general .7 on top). A creature with power 4 or more, .26: .192 loots, .048."""
+    mana, .782 of the copies seen used, a Raccoon there .217 of the time in its own set's
+    decks (.13 on turn 2 to .24), a card to give up .95 of it: .161 cards drawn, each at
+    a loot's quarter less a little: .038 (.027 with the general .7 on top). A creature
+    with power 4 or more, .385 in its own set's (.22 on turn 3, .46 on turn 6): .071."""
     trash, away = test_card("Take Out the Trash"), test_card("Force Away")
-    assert 0.029 < _figure(trash, "card draw", "yours") < 0.036
-    assert 0.043 < _figure(away, "card draw", "yours") < 0.053
+    assert 0.034 < _figure(trash, "card draw", "yours") < 0.042
+    assert 0.063 < _figure(away, "card draw", "yours") < 0.078
 
 
 # ── what a later sentence asks ───────────────────────────────────────────────────
@@ -63,8 +64,9 @@ def test_a_line_that_sends_its_card_away_goes_off_once():
     """Fblthp draws two cards as an opponent is dealt combat damage on your turn and is
     shuffled away: one copy draws two at most, on .83 of seen copies 1.66 (2.38 if the
     line came again, 1.16 with a general .7 for "during your turn"). Tellah, Great Sage
-    draws at four mana and is sacrificed at eight: that draw comes again."""
+    draws two at four mana and is sacrificed at eight: that draw comes again, .695
+    noncreature spells at .37 to .42 with four mana spent (its own set's): .55."""
     fblthp = test_card("Fblthp, Impossibly Lost")
     assert 1.5 < _figure(fblthp, "card draw", "yours") < 1.85
     tellah = test_card("Tellah, Great Sage")
-    assert 0.3 < _figure(tellah, "card draw", "yours") < 0.5
+    assert 0.48 < _figure(tellah, "card draw", "yours") < 0.62
