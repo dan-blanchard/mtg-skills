@@ -10,7 +10,8 @@ card's own colours hold (`kinds_beside.json`, a card of one colour or none), els
 the card's colours; for another type (a Gate, a Cave) what the decks of its sets hold. Koth of the Homestead .141 to .354 (by
 hand .36), Dread Presence .113 to .255 cards (.25), Guild Summit .967 to 1.003, Gate Colossus .070 to .075, Bat Colony's
 counters .192 to .088, Valakut, the Molten Pinnacle .115 to .277: its "at least five other Mountains" stays at the one
-condition value, HIGH.
+condition value, HIGH. What the tuner reads: both Dread Presence and Valakut now count as removal on all three boards, for
+the damage of their land line (.18 and .28 creatures a game on limited, .34 and .53 on Commander).
 
 **2. Cards exiled from your library feed the line that asks for them** (`fed._off_your_top`). Laelia, the Blade Reforged
 exiles the top card as she attacks, and her second line counts it: once an instruction, however many cards (CR 603.2c).
