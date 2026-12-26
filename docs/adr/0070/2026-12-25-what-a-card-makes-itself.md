@@ -78,8 +78,9 @@ beside 3.55 in the logs: the ruled reading, LOW for a card that is all loop.
 
 ## Before anything reads this number
 
-- LOW outside limited for a deck built round the type: Brawl and Commander read the played cards' share of it (a Goblin
-  deck's Goblins are far more than one creature in thirty). LOW: a type's attackers with haste; an incubated token's
+- Outside limited an EVENT that waits for a type of yours reads half of your creatures since the same evening
+  (`2026-12-25-an-event-that-waits-for-a-type-of-yours.md`); a group a boost reaches keeps the played cards' share of
+  the type, LOW for a deck built round it. LOW: a type's attackers with haste; an incubated token's
   other face (Gift of Compleation).
 - HIGH: "another Elf dies" keeps the card's own death among the counted share where it is an Elf; two types are added
   though one creature may be both; a "nontoken" one is counted with the tokens.

@@ -424,11 +424,11 @@ def test_fix_7_an_or_of_the_abilitys_own_zones_is_no_condition():
     ("board", "attacks"),
     [
         # a Knight's own attack on .42 of the turns after it came (.43 to .48 over its
-        # stay), and a Knight among the others' attackers (.10 on limited, .03 of the
-        # played creatures elsewhere) (G781)
+        # stay), and a Knight among the others' attackers (.10 on limited, half of them
+        # elsewhere, on .09 of the turns more) (G781, G800)
         ("limited", 0.523),
-        ("brawl", 0.503),
-        ("commander", 0.514),
+        ("brawl", 0.604),
+        ("commander", 0.615),
     ],
 )
 def test_fix_7_an_eminence_trigger_reads_no_zone_condition(board, attacks):

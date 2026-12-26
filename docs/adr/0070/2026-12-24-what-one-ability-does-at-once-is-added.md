@@ -29,7 +29,11 @@ place that adds.
 - Two sweeps by damage or -N/-N over the same creatures take what dies to either: the second adds
   the creatures the two together kill and the first did not (Glistening Deluge .48 to .80, Wildfire
   Howl .95 to 1.10). Two sweeps of different creatures add whole (Fight to the Death: the blocking
-  and the blocked).
+  and the blocked), and against ONE opponent a combat has their blockers or their blocked attackers,
+  never both (CR 506.2, 509.1): the larger (Brawl .59 to .42, and no board wipe there: the wipe line
+  reads what a use takes as the number does, `labels.sweeps_for_a_row`; Commander 2.39 as it was).
+  Limited has one opponent too and still adds them, .89: HIGH, at no play there, left by the bounds of
+  the change that mended Brawl.
 
 **A second creature the same instruction reaches** (`BoostLink.each_of`, now on pumps and grants
 too). "Up to two target creatures each get +1/+0": a second one where a second attacks, .40 of the

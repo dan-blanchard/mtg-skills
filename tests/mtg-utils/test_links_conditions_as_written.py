@@ -276,10 +276,11 @@ def test_a_reflexive_choice_gates_both_of_its_modes(board):
     choose one — • Draw a card. • Create a Treasure token." Each mode is the
     reflexive's: counted once (a gated trigger), and never more than the hits of
     a Goblin or an Orc: its own body's, an Orc's, and of the others' counted hits
-    the kind's share: .688, .605 and .534. The card is 0.95 x 0.70 of them, the
-    Treasure's mana 0.70 x 1."""
+    the kind's share: .688 on limited. Off it half of the others' (G800): on Commander
+    .515 of all 1.030 hits and half of its own .513, .772; on Brawl .875, but once a copy
+    cast: .753. The card is 0.95 x 0.70 of them, the Treasure's mana 0.70 x 1."""
     card = test_card("Gorbag of Minas Morgul")
-    hits = {"limited": 0.6877, "brawl": 0.6052, "commander": 0.5343}[board.name]
+    hits = {"limited": 0.6877, "brawl": 0.7530, "commander": 0.7720}[board.name]
     assert cards_gained(card, board) == pytest.approx(
         DELIVERED * COND * hits, rel=WITHIN
     )

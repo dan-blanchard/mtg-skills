@@ -676,6 +676,8 @@ class BoostLink:
     #: The kind of creature the event is asked of, its share of your creatures counted
     #: (``how_often.Event.of``): the row is read at that share, never as narrowed.
     event_of: str = ""
+    #: No token brings it (``how_often.Event.nontoken``).
+    event_nontoken: bool = False
     # ── the use facts (slice B1): what the shared use machinery reads of the
     # ability (``life_impact.uses`` / ``reading``, ``impact.use_turns`` /
     # ``paced``), by name, as the enter and graveyard links carry them: the
@@ -3444,6 +3446,7 @@ def event_read(tree: ConceptTree, unit: AbilityUnit) -> tuple[dict[str, Any], bo
         "event_once": once,
         "event_narrowed": narrowed,
         "event_of": of or "",
+        "event_nontoken": bool(waits) or "NonToken" in kinds_named,
         "event_after": limit == "OnlyDuringOpponentsTurn"
         or whose == holds.NOT + holds.YOUR_TURN,
     }

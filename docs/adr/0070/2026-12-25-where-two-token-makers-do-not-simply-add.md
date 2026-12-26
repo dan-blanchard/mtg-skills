@@ -50,8 +50,9 @@ The tokens given up are the buying line's own uses: Skeletal Vampire 1.44 to 1.3
   once for each such token the card makes, by an older rule: a deck that runs the card runs its tribe
   (`deaths._watched_tokens`). 57 triggers of the pool, .080% of limited's play. The two rules say
   different things of one question.
-- A creature type's share is the average deck's, never that of a deck built round the type: LOW there,
-  most on Brawl (Invasion Tactics' Allies .32 to .01 cards; the older rule above avoids just this).
+- A creature type's share is the average deck's, never that of a deck built round the type: LOW there on
+  limited. On Brawl and Commander an event that waits for a type of yours reads half of your creatures since the
+  same evening (`2026-12-25-an-event-that-waits-for-a-type-of-yours.md`), as the older rule above did.
 - An attack by a kind ("whenever you attack with one or more Elves") is read at the rate of attacks,
   whatever the kind.
 - A colour the card itself is takes the condition value, and the sheet says so: HIGH. Beside a creature

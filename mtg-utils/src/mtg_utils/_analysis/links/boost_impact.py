@@ -1841,15 +1841,12 @@ def _rate_in(
         kinds = ci.own_cast_rates_input()["meta"]["kinds"]
         bands = [k for k in kinds if k.startswith("mv") and "_" not in k]
         return sum(cast_of(k) for k in bands[max(min(p, t) + 1, 0) :])
-    own, after = how_often.sides(
-        link.event_row, board, turn, once=link.event_once, colours=link.event_colours
-    )
-    narrow = how_often.narrowed_by(link, turn, board)
+    own, after = how_often.asked_sides(how_often.event_on(link), board, turn)
     # what the card's own lines bring beside the row's comes on your own turn
-    own = own * narrow + how_often.brought(link)
+    own += how_often.brought(link)
     if link.event_once:
         own = min(own, 1.0)  # a turn, and so on each opponent's (``sides``)
-    each = ((_OWN_TURN, own), (_AFTER, after * narrow))
+    each = ((_OWN_TURN, own), (_AFTER, after))
     rate = sum(n for part, n in each if part in parts)
     return rate * (qp.factor(qp.row("Q1.1")) if link.conditional else 1)
 

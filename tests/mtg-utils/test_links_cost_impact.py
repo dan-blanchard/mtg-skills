@@ -151,7 +151,8 @@ def _stand_in(name, letter, board, saves=None):
         # creature spells have one; a creature of power 4 has two)
         # (on limited the Goblins of MKM, .83 of every set's)
         ("Goblin Warchief", "limited", "enters:Subtype:Goblin", 0.0562),
-        ("Goblin Warchief", "commander", "enters:Subtype:Goblin", 0.063),
+        # half of your creature spells (G800): .444 over its stay x .92
+        ("Goblin Warchief", "commander", "enters:Subtype:Goblin", 0.408),
         ("Goreclaw, Terror of Qal Sisma", "limited", "enters:Power:GE:4", 0.42),
         # Auras are no counted kind: the ladder's "seldom", 1.939 later turns x .1 x .87
         ("Hero of Iroas", "limited", "enters, one kind", 0.169),
@@ -432,8 +433,8 @@ _HAND = [
         COMMANDER,
         0.2867,
     ),  # the turns with a second spell (event_rates.json; ruling G731)
-    # Goblins entering (turn_counts.json; ruling G731)
-    ("Goblin Warchief", "yours", COMMANDER, 0.0621),
+    # Goblins cast (ruling G731), half of your creature spells (G800)
+    ("Goblin Warchief", "yours", COMMANDER, 0.4082),
     (
         "Helm of Awakening",
         "yours",
@@ -814,7 +815,7 @@ _RED = ("Lightning Bolt", "Shock", "Opt", "Mountain")
         ("Goblin Electromancer", None, "yours", BRAWL, 0.171511),
         # a creature type: as often as one enters (join-readers/hand.py --spent)
         ("Goblin Warchief", None, "yours", LIMITED, 0.0174),  # from the code
-        ("Goblin Warchief", None, "yours", BRAWL, 0.0216),
+        ("Goblin Warchief", None, "yours", BRAWL, 0.1383),  # half of them (G800)
         # its own cut by a count (greatest power), the count's mana held that turn
         ("The Great Henge", None, "own_arrival", LIMITED, 0.036676),  # from the code
         ("The Great Henge", None, "own_arrival", BRAWL, 0.060722),

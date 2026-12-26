@@ -10,8 +10,9 @@ table's order is its row. ``looked``: ``cast`` for a condition looked at as the 
 cast or enters, ``out`` for one looked at later. Of a condition's negation (``not:``)
 the direction turns round; of "this or that" each arm says its own.
 
-Three words come otherwise: :data:`OWN_COLOUR` and :data:`TO_USE` are built here, and a
-draw of two to the X cards says both directions of its own row
+Four words come otherwise: :data:`OWN_COLOUR`, :data:`HALF_OF_A_TYPE` and
+:data:`TO_USE` are built here, and a draw of two to the X cards says both directions of
+its own row
 (``how_many.TWO_TO_X_ROW``, ``says``).
 """
 
@@ -143,6 +144,26 @@ def _asks_its_colour(link: object, card: dict) -> bool:
     return event_read(at[0], at[0].units[at[1]])[1]
 
 
+#: An event that waits for a creature type of yours on a board that counts none
+#: (``how_often.half_of``; the coordinator's G800).
+HALF_OF_A_TYPE = Err("G800", EITHER, "half your creatures, stated")
+#: What the average deck's own count of a kind says, where that count is not read.
+_AVERAGE_DECKS = frozenset({"R2E.kind.j2", "R2E.kind_cast.j2"})
+
+
+def _counted_by(link: object) -> how_often.Event | None:
+    """The event a number reads ``link`` by; ``None`` for a boost of one turn on an
+    attack, read by the uses of its delivery alone."""
+    from mtg_utils._analysis.links.ability_boost_impact import EVENT_RULE, use_rule
+    from mtg_utils._analysis.links.boosts import COUNTER, BoostLink
+
+    if not isinstance(link, BoostLink):
+        event = getattr(link, "rate_event", None)
+        return event if isinstance(event, how_often.Event) else None
+    counted = link.held == COUNTER or use_rule(link) == EVENT_RULE
+    return how_often.event_on(link) if counted else None
+
+
 def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     """Every row a link of ``card`` meets on ``board``: its event's, and that of each
     part of its condition the reader answers, beside a part nobody counts too."""
@@ -154,6 +175,9 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
         narrowed = bool(getattr(link, "event_narrowed", False))
     own = bool(row) and narrowed and _asks_its_colour(link, card)
     found = [*of_event(row, board, narrowed=narrowed and not own)]
+    by = _counted_by(link)
+    if by is not None and how_often.reads_half(by, board):
+        found = [HALF_OF_A_TYPE, *(e for e in found if e.row not in _AVERAGE_DECKS)]
     found += [OWN_COLOUR] if own else []
     if getattr(link, "conditional", False) or gates.in_an_arm(link):
         at = gates.unit_of(card, link)
@@ -179,4 +203,14 @@ def said(errs: Iterable[Err]) -> tuple[str, ...]:
     )
 
 
-__all__ = ["ERRS", "TO_USE", "WAYS", "Err", "of_event", "of_gate", "of_link", "said"]
+__all__ = [
+    "ERRS",
+    "HALF_OF_A_TYPE",
+    "TO_USE",
+    "WAYS",
+    "Err",
+    "of_event",
+    "of_gate",
+    "of_link",
+    "said",
+]

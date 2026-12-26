@@ -10,6 +10,7 @@ import pytest
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._analysis.links.labels import sweeps_for_a_row
 from mtg_utils._analysis.value_readout import card_readout
 from mtg_utils.testkit import test_card
 
@@ -71,6 +72,18 @@ def test_what_one_use_does_is_added(
     name: str, family: str, part: str, low: float, high: float
 ) -> None:
     assert low <= _figure(name, family, part) <= high
+
+
+def test_a_combat_against_one_opponent_has_their_blockers_or_their_blocked() -> None:
+    """Fight to the Death on Brawl: .68 blocked or .29 blocking a use, .61 uses: .42,
+    under the wipe line of .75. Of three opponents one blocks while another's attackers
+    are blocked: 2.46 and 1.03 there, added, and a wipe. (Limited, one opponent too, still
+    adds them above: HIGH.)"""
+    fight = test_card("Fight to the Death")
+    assert 0.39 <= im.impact(fight, im.BRAWL, "theirs")[0] <= 0.45
+    assert 2.25 <= im.impact(fight, im.COMMANDER, "theirs")[0] <= 2.50
+    assert not sweeps_for_a_row(fight, im.BRAWL)
+    assert sweeps_for_a_row(fight, im.COMMANDER)
 
 
 def test_one_use_takes_several_kinds() -> None:

@@ -182,8 +182,9 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Dreamcatcher",
             "gained",
-            # a Spirit where a file counts it, an Arcane spell at the ladder's step
-            (0.2575, 0.2303, 0.1976),
+            # a Spirit where a file counts it, elsewhere half of your creature spells
+            # (.71 and .59 over its stay; G800), an Arcane spell at the ladder's step
+            (0.2575, 0.4304, 0.3784),
         ),  # repinned: both arms of the "or"
         # Pitchstone Wall: "Whenever you discard a card, you may sacrifice this
         # creature. If you do, return the discarded card from your graveyard to
@@ -208,9 +209,9 @@ def _value(name: str, value: str, board: str) -> float:
             "gained",
             (
                 0.05354,  # from the code
-                0.1159,
-                0.1288,
-            ),  # event counted (worked: Yuma, Savra, Blood Speaker)
+                0.2337,
+                0.3570,
+            ),  # a Demon that enters brings it back: half of your creatures (G800)
         ),  # read-tenth-A (SL.1)
         # Sanctum of Ugin: "Whenever you cast a colorless spell with mana value 7
         # or greater, you may sacrifice this land. If you do, search ..." main:

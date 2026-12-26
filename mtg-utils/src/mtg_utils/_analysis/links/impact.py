@@ -8190,9 +8190,11 @@ def taken_beside(card: dict, side: Side) -> Beside:
     given up, as a cost or for certain on your side, and what the removal beside it
     could be aimed at are two readings, the better one: a price is one price (Grist, the
     Hunger Tide; Necrotic Sliver). A sweep of "each other" creature beside its target,
-    or of another part of the combat (Fight to the Death), is added whole. Every other
-    pair that may take the same creatures, and "all others with the same name", whose
-    share nobody counted, stay the better one: LOW."""
+    or of another part of the combat (Fight to the Death), is added whole; but against
+    ONE opponent a combat has their blockers or their blocked attackers, never both (CR
+    506.2, 509.1): the larger, on Brawl; limited, one opponent too, still adds them
+    (HIGH). Every other pair that may take the same creatures, and "all others with the
+    same name", whose share nobody counted, stay the better one: LOW."""
 
     def read(link: DeathLink, on: Board) -> float:
         return card_per_use(card, link, on, side)
@@ -8242,11 +8244,17 @@ def _with_a_sweep(
 ) -> list[tuple[float, Any]]:
     """``had`` (what the instructions before it take) with a sweep of the same use
     (:func:`taken_beside`)."""
+    from mtg_utils._analysis.links import having
+
     got, link = sweep
     out = list(had)
     same: list[int] = []
     for at, (was, first) in enumerate(had):
         if _apart(first, link):
+            continue
+        if _across_a_combat(first, link):
+            if board.opponents == 1 and not having.counted_on(board):
+                same.append(at)
             continue
         if not _whittles(first, link):
             same.append(at)
@@ -8274,15 +8282,18 @@ def _with_a_sweep(
 
 def _apart(first: DeathLink, sweep: DeathLink) -> bool:
     """Whether a sweep's creatures are none of those ``first`` takes: "each other
-    creature" than the target, a blocking creature beside an attacking or a blocked
-    one, another kind of permanent, another arm of an outcome."""
+    creature" than the target, another kind of permanent, another arm of an outcome."""
     others = DISTINCT_FROM_PREDICATE in sweep.narrowed
     if others and SAME_NAME_PREDICATE not in sweep.narrowed and first.reach != "all":
         return True
     if _arms(first) or _arms(sweep) or not (first.creature and sweep.creature):
         return True
-    if first.reach == "all" and _none_in_both(first.narrowed, sweep.narrowed):
-        return True
+    return first.reach == "all" and _none_in_both(first.narrowed, sweep.narrowed)
+
+
+def _across_a_combat(first: DeathLink, sweep: DeathLink) -> bool:
+    """Whether one of two links takes blocking creatures and the other attacking or
+    blocked ones: no creature is both."""
     fighting = [set(link.narrowed) & _SIDES_OF_COMBAT for link in (first, sweep)]
     return all(fighting) and (_BLOCKS in fighting[0]) != (_BLOCKS in fighting[1])
 

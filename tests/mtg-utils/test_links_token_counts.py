@@ -392,9 +392,9 @@ def test_a_later_event_no_file_counts_is_a_condition():
         # by one of her end steps: .5 on each, her own lifelink among it
         ("Tivash, Gloom Summoner", (0.36, 0.38), (0.265, 0.282)),
         ("Fathom Fleet Captain", (0.40, 0.43), (0.38, 0.41)),
-        # a Wizard entering (turn_counts) .058 / .059 x .7 for its {1}
-        # (on limited FIN's Wizards: .083 x .7)
-        ("Inalla, Archmage Ritualist", (0.057, 0.060), (0.040, 0.043)),
+        # a Wizard entering x .7 for its {1}: FIN's .083 on limited; on Brawl half of
+        # your nontoken creatures that enter, .327 (G800)
+        ("Inalla, Archmage Ritualist", (0.057, 0.060), (0.215, 0.24)),
     ],
 )
 def test_a_price_beside_a_condition_is_one_firing(name, limited, brawl):

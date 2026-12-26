@@ -224,6 +224,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/draw_impact.py",
         # the counted chance of what an event's condition asks (``holding``)
         "_analysis/links/effect_events_impact.py",
+        # which rule sizes a boost, for the word the sheet says of its event: no figure
+        "_analysis/links/errs.py",
         # how often a prepared spell's second-of-an-event line goes off (row PS.1)
         "_analysis/links/faces.py",
         "_analysis/links/families.py",

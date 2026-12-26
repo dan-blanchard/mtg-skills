@@ -6,6 +6,9 @@ Our own parser reads these patterns now, each in phase's own form. Eleven cards 
 - **A suspended card.** "Permanent or suspended card" is a permanent in play or a card in exile with suspend and a time counter (CR 702.62b): Venser's Diffusion, Jhoira's Timebug, Shivan Sand-Mage, Timebender. The mark our overlay put on Venser's Diffusion is gone; the lane reads the typed filter.
 - **Two kinds, each with its own word.** "Another creature or a token" (Old Man Willow).
 - **What holds an Aura or Equipment.** "Attached to it" (Shackles of Treachery); three ledger rows are gone.
+  Shackles is in the label and in no row: a line the card gives a creature, which takes only what that creature
+  wears, answers no noncreature permanent (`labels._takes_noncreature`, G800). It alone moves of the 56 cards that
+  say "attached to" and count as interaction on Commander.
 - **A pick that is no target.** "Choose a creature [with the least toughness among ...]" is picked as the ability resolves (CR 608.2d): Penregon Besieged, Azra Oddsmaker.
   What is picked from a group is one of that group, so it carries whose the group is: the creature of Penregon Besieged is an opponent's. For a
   TARGET phase leaves that inside the group alone, and so do we.

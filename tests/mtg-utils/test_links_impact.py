@@ -809,7 +809,7 @@ def test_false_wipes_are_no_wipes():
 
 def test_a_tribe_the_card_makes_dies_as_its_tokens_do_and_itself_once():
     """Omnath, Locus of Rage, "or another Elemental": its own death once and its
-    tokens', beside a one-in-twenty share of the others' (G781)."""
+    tokens', beside half of all your creatures' (G781, G800)."""
     from mtg_utils._analysis.links.impact import bodies
 
     card = test_card("Omnath, Locus of Rage")
@@ -817,9 +817,10 @@ def test_a_tribe_the_card_makes_dies_as_its_tokens_do_and_itself_once():
     # its seven-mana cast (Dan's decision, 2026-11-30): fewer than one a game
     made = bodies(card, COMMANDER)
     assert 0.5 < made < 1
-    # by hand: it dies on half of its copies, a third of what it makes dies while it
-    # is out (.23), and .05 Elementals of the rest of the deck: .78 aims of 3 damage
-    aims = 0.5 + made / 3 + 0.05
+    # by hand: it dies on half of its copies, half of that among your creatures' deaths;
+    # a third of what it makes dies while it is out (.23); of your other creatures' 1.2
+    # deaths over its 2.6 turns half are Elementals': 1.08 aims of 3 damage
+    aims = 0.5 * 0.5 + made / 3 + 0.6
     assert 0.9 * aims < _theirs("Omnath, Locus of Rage", dies=False) < aims
 
 

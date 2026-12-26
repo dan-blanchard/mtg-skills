@@ -338,3 +338,21 @@ def test_a_mana_link_of_a_card_that_doesnt_untap_does_not_repeat():
     assert all(link.repeatable for link in card_mana_links(test_card("Sol Ring")))
     for name in ("Toxicrene", "Gauntlet of Might"):
         assert {link.whose for link in card_mana_links(test_card(name))} == {"each"}
+
+
+def test_what_a_borrowed_creature_wears_is_no_answer_to_a_noncreature_permanent():
+    """Shackles of Treachery's own line gives a creature "Whenever this creature deals
+    damage, destroy target Equipment attached to it": an Equipment on the one creature
+    borrowed. Turn to Slag takes what its target wears itself, Disenchant any."""
+    from mtg_utils._analysis.links.impact import BRAWL, COMMANDER
+    from mtg_utils._analysis.links.labels import takes_another_permanent
+    from mtg_utils._analysis.roles import is_interaction
+
+    shackles = test_card("Shackles of Treachery")
+    assert is_removal(shackles)  # the label stands: it can
+    for board in (COMMANDER, BRAWL):
+        assert not takes_another_permanent(shackles, opponents=board.opponents)
+        assert not is_interaction(shackles, board=board)
+    for name in ("Turn to Slag", "Disenchant"):
+        assert takes_another_permanent(test_card(name))
+        assert is_interaction(test_card(name), board=COMMANDER)

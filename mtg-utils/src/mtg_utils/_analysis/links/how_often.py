@@ -200,6 +200,7 @@ ITS_OWN_ALONE = "its own alone"
 BESIDE_ITS_OWN = ", beside its own"
 _BROUGHT_BY_THE_ASKING = frozenset({"collectevidence", "playerperformedaction"})
 _SUBTYPE = "Subtype:"
+_NONTOKEN = "NonToken"
 #: A change of a player's life total -> the rows that count it for you.
 _LIFE = {"lifechanged": ("gained", "you_lose_life"), "life_lost": ("you_lose_life",)}
 
@@ -229,6 +230,10 @@ class Event:
     #: times that kind's counted share (G764, G777 (4)). A hit of the card's own kind
     #: comes by ``beside`` for its own body, by the share for the others.
     of: str = ""
+    #: A card of the type alone brings it, no token ("another nontoken Elf", a spell of
+    #: the type cast), which a row that counts the type by itself cannot tell apart
+    #: (HIGH there): read where the type is half of your creatures (:func:`half_of`).
+    nontoken: bool = False
 
 
 #: A creature with a counter, an Aura of yours or an Equipment on it (CR 700.9).
@@ -257,6 +262,71 @@ def _has_a_share(kind: str) -> bool:
     return stated or having.share_counted(kind)
 
 
+def of_a_type(event: Event, board: Board) -> bool:
+    """Whether ``event`` waits for a creature type of YOURS on a board that counts none
+    (Brawl, Commander): there it is read as half of your creatures' (:func:`half_of`).
+    An opponent's creature of the type stays at the counted share."""
+    if having.counted_on(board):
+        return False
+    theirs = all(_is_an_opponents(row) for row in _each_side(event.row))
+    named = having.names_a_type(event.of) and not theirs
+    return named or any(map(_type_entering, parts(event.row)))
+
+
+def half_of(event: Event, turn: int, board: Board) -> float | None:
+    """What share of your creatures' deaths, attacks or arrivals are of the creature
+    type ``event`` waits for, on a board that counts none (the owner's "half your
+    creatures for a tribe", ``mana_impact.TRIBE_SHARE``, and the coordinator's G800): a
+    card that waits for a type is played in that type's deck. What else it asks takes
+    its own share beside it ("nontoken": but of what you cast, no token), and where the
+    average deck holds more of the type, that. ``None`` for any other event."""
+    from mtg_utils._analysis.links.mana_impact import TRIBE_SHARE
+
+    if not of_a_type(event, board):
+        return None
+    beside = [t for t in event.of.split(having.AND) if not having.names_a_type(t)]
+    cast_ones = event.row.startswith(f"{_YOUR_CAST}:")
+    if event.nontoken and not cast_ones and _NONTOKEN not in beside:
+        beside.append(_NONTOKEN)
+    share = TRIBE_SHARE * math.prod(hitters(one, turn, board) for one in beside)
+    return max(share, having.hitter_share(event.of, turn, board) or 0.0)
+
+
+def reads_half(event: Event, board: Board) -> bool:
+    """Whether the half (:func:`half_of`) is what ``event`` is read at on ``board``, its
+    turns taken together: not where the average deck has more of the type."""
+    if not of_a_type(event, board):
+        return False
+    turns = range(1, len(board.reaches))
+    if types := [row for row in _each_side(event.row) if _type_entering(row)]:
+        half, counted = (
+            math.fsum(sum(_at_its_share(one, board, turn)) for turn in turns)
+            for one in _half_or_counted(event, types)
+        )
+    else:
+        half = math.fsum(half_of(event, turn, board) or 0.0 for turn in turns)
+        shares = (having.hitter_share(event.of, turn, board) for turn in turns)
+        counted = math.fsum(share or 0.0 for share in shares)
+    return half > counted
+
+
+def _type_entering(row: str) -> str:
+    """The creature type whose entering under your control, or whose spells you cast,
+    ``row`` counts by itself; ``""`` for any other row."""
+    kind = row.removeprefix(having.ENTERS)
+    return kind if kind != row and having.names_a_type(kind) else ""
+
+
+def _each_side(row: str) -> list[str]:
+    """The rows ``row`` adds, "any player's" as yours and the opponents'."""
+    each = []
+    for one in parts(row):
+        who, _, kind = one.partition(":")
+        both = [f"{_YOUR_CAST}:{kind}", f"{_OPPONENTS}:{kind}"]
+        each += both if who == _ANYONES else [one]
+    return each
+
+
 def hitters(kind: str, turn: int, board: Board) -> float:
     """The share of the OTHER creatures' hits that a trigger waiting for a ``kind``'s
     hit reads on own turn ``turn``: the kind's counted share; for a kind no file counts
@@ -275,12 +345,15 @@ def narrow_share(event: Event, turn: int, board: Board) -> float:
     a narrowing no file counts, once where that is the kind itself. A line on "one or
     more" of a kind asks one among the several that come together: those a turn with
     any brings, each with the kind's share (stated: independent, HIGH in a deck round
-    the kind that brings two at once)."""
+    the kind that brings two at once). Of a creature type of yours on a board that
+    counts none, half (:func:`half_of`)."""
     from mtg_utils._analysis.links import quick_pass as qp
 
     kind = event.of
-    share = hitters(kind, turn, board) if kind else 1
-    if kind and having.hitter_share(kind, turn, board) is not None:
+    half = half_of(event, turn, board) if kind else None
+    share = 1.0 if not kind else hitters(kind, turn, board) if half is None else half
+    counted = half is not None or having.hitter_share(kind, turn, board) is not None
+    if kind and counted:
         if event.row == YOU_ATTACK:
             share = having.one_attacks(share, turn)
         else:
@@ -299,15 +372,18 @@ def _together(event: Event, board: Board, turn: int) -> float:
     return sides(event.row, board, turn)[0] / turns if turns else 1
 
 
-def narrowed_by(link: BoostLink, turn: int, board: Board) -> float:
-    """:func:`narrow_share` of a boost ``link``'s own event, the kind the one a number
-    has read (``fed.on``) where it has one."""
+def event_on(link: BoostLink) -> Event:
+    """The event a boost ``link`` waits for, by its own fields, the kind the one a
+    number has read (``fed.on``) where it has one."""
     event = link.rate_event
-    of = event.of if isinstance(event, Event) else link.event_of
-    asked = Event(
-        link.event_row, once=link.event_once, narrowed=link.event_narrowed, of=of
+    return Event(
+        link.event_row,
+        once=link.event_once,
+        narrowed=link.event_narrowed,
+        colours=link.event_colours,
+        of=event.of if isinstance(event, Event) else link.event_of,
+        nontoken=link.event_nontoken,
     )
-    return narrow_share(asked, turn, board)
 
 
 def asked_kind(row: str, kinds: Iterable[str]) -> str | None:
@@ -349,6 +425,7 @@ def event_of(tree: ConceptTree, unit: AbilityUnit) -> Event | None:
         once=facts["event_once"],
         narrowed=facts["event_narrowed"],
         of=facts["event_of"],
+        nontoken=facts["event_nontoken"],
         colours=facts["event_colours"],
         own=facts["event_own"],
         after=facts["event_after"],
@@ -961,7 +1038,7 @@ def casts_of(types: Iterable[str], narrowed: Iterable[str], nth: int = 0) -> Eve
         many = nth_spell("yours", kind, nth) if alone else ""
         row = "second_spell" if many and (kind, nth) == ("all", _SECOND) else many
         row, part, colours = row or NO_ROW, False, 0
-    return Event(row, once=nth > 0, narrowed=part, colours=colours)
+    return Event(row, once=nth > 0, narrowed=part, colours=colours, nontoken=True)
 
 
 def kind_and_value(narrowed: Iterable[str]) -> str:
@@ -1239,14 +1316,7 @@ def _sides(row: str, board: Board, turn: int, *, once: bool, colours: int) -> Si
             sides(one, board, turn, once=once, colours=colours)
             for one in _counted_together(row, board)
         ]
-        own, after = (sum(side) for side in zip(*each, strict=True))
-        if not once:
-            return own, after
-        # one or more of several: the turns that bring none of them out
-        most = _turns_of_others(row, board)
-        mine = math.prod(1 - min(n, 1.0) for n, _after in each)
-        others = math.prod(1 - min(n / most, 1.0) for _own, n in each)
-        return 1 - mine, most * (1 - others)
+        return _together_or_added(each, row, board, once=once)
     if row == ITS_OWN_ALONE:
         counted = 0.0, 0.0
     elif row == UNLOCKS:
@@ -1386,13 +1456,63 @@ def _key(turn: int) -> str:
 def on_turn(event: Event, board: Board, turn: int) -> Sides:
     """How often ``event`` comes on your own turn ``turn`` and on the opponent's after
     it; a narrowing no file counts at the one condition value (row Q1.1)."""
+    own, after = asked_sides(event, board, turn)
+    mine = 0.0 if event.after else own + event.beside
+    return min(mine, 1.0) if event.once else mine, 0.0 if event.own else after
+
+
+def asked_sides(event: Event, board: Board, turn: int) -> Sides:
+    """:func:`sides` of ``event``'s row, at the share of what it is asked of
+    (:func:`narrow_share`): where that is half of YOUR creatures, each side's row at its
+    own share (:func:`half_of`)."""
+    if not of_a_type(event, board):
+        return _at_its_share(event, board, turn)
+    rows = _each_side(event.row)
+    types = [row for row in rows if _type_entering(row)]
+    others = [replace(event, row=row) for row in rows if row not in types]
+    each = [_at_its_share(one, board, turn) for one in others]
+    if types:
+        each.append(_types_entering(event, types, board, turn))
+    return _together_or_added(each, event.row, board, once=event.once)
+
+
+def _types_entering(event: Event, rows: list[str], board: Board, turn: int) -> Sides:
+    """How often a creature of the types whose entering ``rows`` count enters under your
+    control, or is cast, on a board that counts none: half of your creatures that enter,
+    or what the average deck that asks for them has, where that is more."""
+    each = _half_or_counted(event, rows)
+    return max((_at_its_share(one, board, turn) for one in each), key=sum)
+
+
+def _half_or_counted(event: Event, rows: list[str]) -> tuple[Event, Event]:
+    """``event`` as half of your creatures that enter (:func:`half_of`), all the types
+    ``rows`` count as one kind, and as the rows count it."""
+    kinds = [_type_entering(row) for row in rows]
+    kind = kinds[0] if len(kinds) == 1 else "Either:" + "|".join(kinds)
+    return (
+        replace(event, row="enters_creature", of=kind),
+        replace(event, row=_JOINED.join(rows), of=""),
+    )
+
+
+def _at_its_share(event: Event, board: Board, turn: int) -> Sides:
     own, after = sides(event.row, board, turn, once=event.once, colours=event.colours)
     share = narrow_share(event, turn, board)
-    mine = 0.0 if event.after else own * share + event.beside
-    return (
-        min(mine, 1.0) if event.once else mine,
-        0.0 if event.own else after * share,
-    )
+    return own * share, after * share
+
+
+def _together_or_added(
+    each: Collection[Sides], row: str, board: Board, *, once: bool
+) -> Sides:
+    """What several events of one ``row`` bring in all; ``once``: the turns that bring
+    none of them out."""
+    if not once:
+        own, after = (sum(side) for side in zip(*each, strict=True))
+        return own, after
+    most = _turns_of_others(row, board)
+    mine = math.prod(1 - min(n, 1.0) for n, _after in each)
+    others = math.prod(1 - min(n / most, 1.0) for _own, n in each)
+    return 1 - mine, most * (1 - others)
 
 
 def deaths_among_leavings(board: Board, turn: int) -> float:

@@ -109,6 +109,7 @@ from mtg_utils._analysis.links.impact import (
     plain_kill,
     side_share,
     sum_key,
+    taken_beside,
     use_value,
     weighed_outcomes,
 )
@@ -204,10 +205,16 @@ def _takes_noncreature(link: DeathLink) -> bool:
     ("Destroy target permanent" — Vindicate; Beast Within), as one that cannot
     does (Disenchant). Damage to a planeswalker or a battle is no sure removal
     of one, and a link the read cannot type (an "it" — Kudzu's land, Animate
-    Dead's sacrifice) is no evidence of a noncreature permanent."""
+    Dead's sacrifice) is no evidence of a noncreature permanent. Nor is a line
+    the card gives a creature that takes only what that creature wears
+    (Shackles of Treachery's "Whenever this creature deals damage, destroy
+    target Equipment attached to it"; the coordinator's G800): it answers an
+    Equipment on the one creature borrowed, where that creature deals damage."""
+    worn = link.rider == "attached" and link.delivery.startswith("granted")
     return (
         bool(set(link.types) - _COUNTED_OR_LEFT_OUT)
         and link.route not in _DAMAGE_TO_ANOTHER_PERMANENT
+        and not worn
     )
 
 
@@ -330,6 +337,7 @@ def sweeps_for_a_row(card: dict, board: Board) -> bool:
             use_value(
                 [(card_per_use(card, link, board, "theirs"), link) for link in items],
                 board,
+                beside=taken_beside(card, "theirs"),
                 card=card,
             ),
             2,

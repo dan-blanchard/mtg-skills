@@ -226,7 +226,7 @@ def of_a_land_type(kind: str, colours: str, turn: int, board: Board) -> float | 
     from mtg_utils._analysis.links.mana_impact import BASIC_LAND_SHARE
 
     if not is_basic(kind):
-        counted = _counts(board) and lands_counted(kind)
+        counted = counted_on(board) and lands_counted(kind)
         return of_your_lands(kind, turn) if counted else None
     held = own_basics(BASIC + kind, colours, turn, board)
     if not held:
@@ -272,7 +272,7 @@ def _or_more(kind: str, turn: int, board: Board | None = None) -> list[float] | 
         if whose == EVERY:
             return _in_both(cards, turn)
         rows = graveyard_levels()[whose].get(cards)
-    elif board is not None and not _counts(board):
+    elif board is not None and not counted_on(board):
         return None
     else:
         rows = kinds_of_land()["lands"].get(kind)
@@ -380,7 +380,7 @@ def life_at_most(most: int, board: Board, turn: int) -> float | None:
     starts (``data/life_at_most.json``, the coordinator's G709.6); ``None`` off limited,
     whose starting life is another, and past the table."""
     row = cast("list[float]", _on(_lives()["at_most"], turn))
-    return row[most - 1] if _counts(board) and 0 < most <= len(row) else None
+    return row[most - 1] if counted_on(board) and 0 < most <= len(row) else None
 
 
 def enters(row: str) -> Mapping[str, Any] | None:
@@ -536,7 +536,7 @@ def creature_share(kind: str, turn: int, board: Board | None = None) -> float | 
         if not is_creature_type(kind):
             return None
         named = ("type", kind.removeprefix(_SUBTYPE))
-    if board is not None and not _counts(board):
+    if board is not None and not counted_on(board):
         return kinds_played()[board.name]["share"].get(kind, 0.0)
     group, name = named
     row = boost_inputs()["narrow"][group].get(name)
@@ -580,7 +580,7 @@ def hitter_share(kind: str, turn: int, board: Board) -> float | None:
     file counts as one, each type's own added (HIGH by a creature of both); ``None``
     where no file counts the kind."""
     row = kinds_beside()["share"].get(kind)
-    if row and _counts(board):
+    if row and counted_on(board):
         return _share_at_home(kind, _on(row, turn) or 0.0, turn, board)
     if arms := type_arms(kind):
         return min(1.0, sum(hitter_share(arm, turn, board) or 0.0 for arm in arms))
@@ -606,11 +606,11 @@ def group_share(kind: str, pooled: float, turn: int, board: Board) -> float:
     but "legendary" is read on Brawl and Commander among that board's played creature
     cards, like a type. On limited every kind is read in the asking card's own sets
     where the file by set holds it (:func:`_share_at_home`)."""
-    if not _counts(board) and _LEGENDARY in kind.split(AND):
+    if not counted_on(board) and _LEGENDARY in kind.split(AND):
         return kinds_played()[board.name]["share"].get(kind, pooled)
     if not names_a_type(kind):
         return _share_at_home(kind, pooled, turn, board)
-    if not _counts(board):
+    if not counted_on(board):
         if TOKEN in kind.split(AND):
             return pooled  # that file reads the cards played, no tokens
         return kinds_played()[board.name]["share"].get(kind, pooled)
@@ -626,7 +626,7 @@ def line_part(kind: str, line: str, pooled: float, turn: int, board: Board) -> f
     of any of them, once. Elsewhere one composition is read and the arms add as they
     are."""
     share = group_share(kind, pooled, turn, board)
-    if not _counts(board):
+    if not counted_on(board):
         return share
     arms = line.removeprefix("Either:").split("|")
     apart = sum(group_share(a, pooled if a == kind else 0.0, turn, board) for a in arms)
@@ -644,7 +644,7 @@ def own_basics(
     own = [_BASIC_OF[colour] for colour in identity if colour in _BASIC_OF]
     named = key.removeprefix(BASIC)
     typed = key.startswith(BASIC) and named in _BASIC_OF.values()
-    if not _counts(board) or not typed or own not in ([], [named]):
+    if not counted_on(board) or not typed or own not in ([], [named]):
         return ()
     row = cast("list[float]", _on(kinds_beside()["basics"], turn))
     held = [1.0, *row]
@@ -688,7 +688,7 @@ def _supplied(kind: str, least: int, board: Board, turn: int) -> float:
     return 1.0 - math.exp(-mean) * fewer
 
 
-def _counts(board: Board) -> bool:
+def counted_on(board: Board) -> bool:
     """Whether the kinds were counted on ``board``."""
     return kinds_held()["meta"]["boards"].get(board.name) == MEASURED
 
@@ -711,7 +711,7 @@ def creatures(
         return None
     if needed <= 0:
         return 1.0
-    if kind != CREATURE and _counts(board):
+    if kind != CREATURE and counted_on(board):
         view = "beside" if out else "held"
         if arms := type_arms(kind):
             # the types apart from each other; two or more of one type (LOW)
@@ -791,7 +791,7 @@ def chance(
         needed = least - itself
         if needed <= 0:
             return 1.0
-        if _counts(board):
+        if counted_on(board):
             view = "beside_permanent" if out else "permanent"
             return _counted(view, kind, needed, turn, board)
         return _supplied(kind, needed, board, turn)

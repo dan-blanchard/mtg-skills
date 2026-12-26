@@ -316,6 +316,7 @@ MINIMUM = "unsized: a floor on a cost: the touched spells' costs unread"
 #: as a trigger's on them, a kind of creature as often as one enters, a narrowing
 #: nobody counts at a step (``how_often.casts_of``, ruling G731).
 AVERAGE_DECK = "stated: your casts of its kind as a trigger on them reads them"
+HALF_OF_A_TYPE = "stated: half your creatures are of the type it names"
 
 #: Why a reduction of coloured mana alone is unsized (``CostLink.coloured_only``):
 #: it saves at most the coloured mana each touched spell asks, which no input
@@ -445,11 +446,13 @@ _SPELLS = frozenset({"Instant", "Sorcery"})
 HIDEAWAY = "HideawayConceal"
 
 
-def _words(link: CostLink, event: how_often.Event) -> tuple[str, ...]:
+def _words(link: CostLink, event: how_often.Event, board: Board) -> tuple[str, ...]:
     """A sized part's reason words: the row that counts its casts, that it is the
-    average deck's, and for a reduction the ceiling (CR 118.7a; a raise applies in
-    full)."""
+    average deck's (or half of your creatures, ``how_often.half_of``), and for a
+    reduction the ceiling (CR 118.7a; a raise applies in full)."""
     words = (f"casts/{event.row}", AVERAGE_DECK)
+    if how_often.reads_half(event, board):
+        words = (*words, HALF_OF_A_TYPE)
     return (*words, CEILING) if link.direction == "reduce" else words
 
 
@@ -503,7 +506,7 @@ def _static_value(
     return Part(
         value=saved,
         status=_weakest((held_status, "stated")),
-        why=(*_words(link, event), *((word,) if word == ASKED_COUNTED else ())),
+        why=(*_words(link, event, board), *((word,) if word == ASKED_COUNTED else ())),
     )
 
 
@@ -1073,7 +1076,9 @@ def _one_shot_value(
     _past, met = gates.lifted(link, card, board)
     read = replace(read, conditional=read.conditional and _past.conditional)
     return Part(
-        value=used * met * chance(read), status="stated", why=_words(link, event)
+        value=used * met * chance(read),
+        status="stated",
+        why=_words(link, event, board),
     )
 
 
