@@ -25,6 +25,7 @@ from mtg_utils._analysis.links.boosts import (
     _fixed,
     boost_links,
 )
+from mtg_utils._analysis.links.choices import as_often
 from mtg_utils._analysis.links.creature_body import CreatureBody, body_of
 from mtg_utils._analysis.links.deaths import (
     ability_key,
@@ -45,6 +46,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_controller,
     filter_inzone_zones,
     filter_predicates,
+    filter_subtypes,
     fixed_count,
     has_fixed_count,
     list_field,
@@ -91,6 +93,10 @@ class TokenBodyLink(bl.BodyLink):
     body: CreatureBody = _NO_BODY
     #: Its types and subtypes, as printed on it.
     kinds: tuple[str, ...] = ()
+    #: Its colours, phase's words ("White"); none for a colourless one.
+    colours: tuple[str, ...] = ()
+    #: The name of a legendary token: its controller keeps one of that name (CR 704.5j).
+    one_of_a_name: str = ""
     #: The boosts of the token's own abilities.
     boosts: tuple[BoostLink, ...] = ()
     #: The same ability puts counters on it (``BoostLink.on_made``), which the boost
@@ -125,6 +131,12 @@ class TokenBodyLink(bl.BodyLink):
     #: a +1/+1 counter on that token for each +1/+1 counter on this creature"): the copy
     #: is the card as it stands, which every reading takes with none (LOW).
     own_counters: bool = False
+    #: The spell makes it attacking if its SNEAK cost was paid (CR 702.190a, 508.4):
+    #: the blockers are declared by then, so it deals its damage unblocked.
+    sneaked: bool = False
+    #: Read by another count of the card's as one of its tokens (``token_counts.
+    #: own_tokens``): its own number then leaves the card's own tokens out (G756).
+    followed: bool = False
 
 
 #: The kinds of :attr:`TokenBodyLink.needs`.
@@ -257,7 +269,7 @@ def _needs(tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode) -> str:
     if any("Graveyard" in filter_inzone_zones(arm) for arm in arms):
         # a copy the count reads keeps the count's own terms
         return "" if makes_creature_tokens(tree, unit, node) else A_CARD
-    if not any(
+    if not bl.copies_its_own_token(tree, unit, node) and not any(
         "Token" in filter_predicates(arm) and not list_field(arm, "type_filters")
         for arm in arms
     ):
@@ -325,7 +337,8 @@ def _laid(
 ) -> tuple[str, int, bool]:
     """(what counts, how many each, whether it is read) of the +1/+1 counters the same
     ability puts on the token it makes, after it is made: "Put six +1/+1 counters on
-    it", "put this creature's counters on that token". A printed number is ``("",
+    it", "put this creature's counters on that token", or on every creature of its kind
+    (:func:`_names_its_kind`). A printed number is ``("",
     number, True)``, none ``("", 0, False)``. ``stated``: what the boost link says the
     number counts."""
     nodes = [one for _cnode, one in instructions(unit.effects)]
@@ -333,7 +346,8 @@ def _laid(
     for i, other in enumerate(nodes[at:], at):
         tag, target = tag_of(other), getattr(other, "target", None)
         on_it = tag_of(target) == "LastCreated"
-        if tag not in ("PutCounter", "MoveCounters") or not on_it:
+        every = tag == "PutCounterAll" and _names_its_kind(node, target)
+        if not every and (tag not in ("PutCounter", "MoveCounters") or not on_it):
             continue
         if tag == "MoveCounters":
             return how_many.SOME, 1, True
@@ -352,6 +366,19 @@ def _laid(
         least = getattr(count, "offset", 0) if tag_of(count) == "Offset" else 0
         return "", max(least, 1), False
     return "", 0, False
+
+
+def _names_its_kind(node: TypedMirrorNode, target: object) -> bool:
+    """Whether a group is every creature of yours of a type the token ``node`` has, and
+    nothing else ("create X 0/0 Fractal creature tokens, then put X +1/+1 counters on
+    each Fractal you control"): the tokens just made are of it."""
+    asked = filter_subtypes(target)
+    return (
+        filter_controller(target) == "You"
+        and not filter_predicates(target)
+        and len(asked) == len(list_field(target, "type_filters")) > 0
+        and set(asked) <= set(map(str, list_field(node, "types")))
+    )
 
 
 def _of_this_line(nodes: list[TypedMirrorNode], at: int) -> str:
@@ -435,6 +462,17 @@ def _may_be_a_creature(
     )
 
 
+def _sneaked(unit: AbilityUnit, node: object) -> bool:
+    """Whether ``node`` is a spell's token that enters attacking where its sneak cost
+    was paid (:attr:`TokenBodyLink.sneaked`)."""
+    paid = getattr(unit.node, "condition", None)
+    return (
+        getattr(node, "enters_attacking", False) is True
+        and tag_of(paid) == "CastVariantPaid"
+        and getattr(paid, "variant", None) == "Sneak"
+    )
+
+
 def _is_the_card(unit: AbilityUnit) -> bool:
     """Whether a trigger's one condition is that the card itself is no token ("when this
     creature enters, if it isn't a token"): the card always meets it."""
@@ -502,6 +540,10 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
                 source=source,
                 body=body,
                 kinds=tuple(str(name) for name in list_field(node, "types")),
+                colours=tuple(str(name) for name in list_field(node, "colors")),
+                one_of_a_name=str(getattr(node, "name", ""))
+                if "Legendary" in list_field(node, "supertypes")
+                else "",
                 boosts=boosts,
                 countered=unit in grown or (by_count and not laid),
                 sized_by=key,
@@ -516,6 +558,7 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
                 one_turn=ability_key(tree, index, tree.units[index]) in cleaned,
                 tapped=getattr(node, "tapped", False) is True
                 and getattr(node, "enters_attacking", False) is not True,
+                sneaked=_sneaked(tree.units[index], node),
             )
         )
     return tuple(out)
@@ -524,6 +567,5 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
 @card_read("token_body_links")
 def card_token_body_links(card: dict) -> tuple[TokenBodyLink, ...]:
     """Every creature token the card makes for you, with what it is."""
-    return tuple(
-        link for tree in trees_for(dict(card)) for link in token_links(card, tree)
-    )
+    links = (link for tree in trees_for(dict(card)) for link in token_links(card, tree))
+    return as_often(links, "count")

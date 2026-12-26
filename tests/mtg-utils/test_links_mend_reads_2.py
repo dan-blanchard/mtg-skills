@@ -4,7 +4,7 @@ code was asked."""
 
 import pytest
 
-from mtg_utils._analysis.links import boosts, draws, gates, how_many
+from mtg_utils._analysis.links import boosts, draws, gates, how_many, how_often
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links.cost_impact import mana_saved
 from mtg_utils._analysis.value_readout import card_readout
@@ -68,8 +68,10 @@ def test_the_card_is_one_of_them_only_where_it_can_be_the_target(name, low, high
         # (.9 + .33) / (.9 + .5), the Human beside it for the Human you have
         ("Elder Cathar", "boosts", "counters placed", 0.61, 0.74),
         # turned over on turn 7 or later, another legendary creature beside it on .26 .28
-        # .29 of those turns: .25 cards x .3, never a card each time by naming itself
-        ("Venat, Heart of Hydaelyn", "card draw", "turned over", 0.065, 0.09),
+        # .29 of those turns: .37 cards x .3, never a card each time by naming itself (its
+        # own share of turning over, .51 and .73 for the .30 and .46 of its kind); in FIN
+        # on .34 .37 .40 of them
+        ("Venat, Heart of Hydaelyn", "card draw", "turned over", 0.13, 0.165),
     ],
 )
 def test_what_a_dead_or_unnamed_card_brings(name, family, part, low, high):
@@ -102,10 +104,11 @@ def test_another_artifact_is_one_beside_the_card_that_asks():
         # your own turns and the instants of the turns after them
         ("Gran-Gran", "yours", 0.076, 0.125),
         # a legendary creature beside it on .234 .28 .304 of turns 6, 8 and 10, over
-        # .18 uses of {2}
-        ("Esquire of the King", "abilities", 0.09, 0.115),
+        # .18 uses of {2}; in LTR on .27 to .34
+        ("Esquire of the King", "abilities", 0.11, 0.135),
         # a Class's level 2 on .235 .523 .697 of turns 3, 5 and 7
-        ("Artist's Talent", "yours", 0.80, 1.0),
+        # (BLB casts .83 of the average deck's noncreature spells from turn 5)
+        ("Artist's Talent", "yours", 0.67, 0.82),
     ],
 )
 def test_a_cut_asks_the_one_reader(name, part, low, high):
@@ -132,14 +135,16 @@ def test_a_card_that_dies_is_one_of_the_deaths_it_counts():
 @pytest.mark.parametrize(("turn", "part"), [(5, 0.282), (7, 0.338), (9, 0.366)])
 def test_your_creatures_die_on_your_own_turn_less_than_half_the_time(turn, part):
     """Jenova, Ancient Calamity, "whenever a Mutant you control dies during your turn":
-    of your creatures that leave in a round, those that leave on your own turn."""
+    of your creatures that leave in a round, those that leave on your own turn: the
+    event's own half (G781), asked by no gate a second time."""
     card = test_card("Jenova, Ancient Calamity")
     (link,) = draws.card_draw_links(card)
-    ((tree, at),) = [gates.unit_of(card, link)]
-    ((gate,), whole) = gates.unit_gates(card, tree, at, link)
-    assert whole
-    there = gates.when(gate, 4.0, im.LIMITED, im.stays_as(card))
-    assert there(turn) == pytest.approx(part, abs=0.002)
+    event = link.rate_event
+    assert (event.of, event.own) == ("Subtype:Mutant", True)
+    yours, theirs = how_often.sides(event.row, im.LIMITED, turn)
+    assert yours / (yours + theirs) == pytest.approx(part, abs=0.002)
+    assert how_often.on_turn(event, im.LIMITED, turn)[1] == 0
+    assert gates.share(link, card, im.LIMITED) in (None, 1.0)
 
 
 @pytest.mark.parametrize(
@@ -150,8 +155,9 @@ def test_your_creatures_die_on_your_own_turn_less_than_half_the_time(turn, part)
         ("Council of Echoes", 0.040, 0.048),
         # seven cards in your graveyard as a three drop is cast, .102
         ("Tidecaller Mentor", 0.023, 0.029),
-        # you descended this turn, .29 of the turns it is out
-        ("Zoyowa Lava-Tongue", 0.035, 0.042),
+        # you descended this turn, .29 of each of the 3.6 end steps it is out (.039 of an
+        # artifact a time)
+        ("Zoyowa Lava-Tongue", 0.13, 0.153),
     ],
 )
 def test_both_counts_of_a_line_read_one_chance(name, low, high):
@@ -173,8 +179,9 @@ def test_a_stun_counter_on_your_own_turn_asks_whose_turn_it_is():
     ("name", "family", "low", "high"),
     [
         # hexproof during your turn stops what would take your Mounts on your own turn:
-        # .28 .34 .37 of a round's leavings (turns 5, 7 and 9), .16 points
-        ("Miriam, Herd Whisperer", "protection", 0.14, 0.19),
+        # .28 .34 .37 of a round's leavings (turns 5, 7 and 9), on the .18 Mounts beside
+        # her on turn 6 (she is a Human) and her set's .02 Vehicles, .08 points
+        ("Miriam, Herd Whisperer", "protection", 0.07, 0.10),
         # ... indestructible, on its own body: 1.35 points (at the one value 2.78)
         ("Zurgo Helmsmasher", "protection", 1.2, 1.5),
         # two creatures of yours dead this turn, .008 .019 .024 of turns 5, 7 and 9
@@ -183,13 +190,10 @@ def test_a_stun_counter_on_your_own_turn_asks_whose_turn_it_is():
         ("Druid Class", "mana", 0.38, 0.44),
         # void, .55 as a four drop is cast
         ("Roving Actuator", "graveyard", 0.36, 0.44),
-        # an attacker is still tapped in the second main phase, .42 of turns
-        (
-            "Defiant Survivor",
-            "bodies made (no token)",
-            2.25,
-            2.60,
-        ),  # the curve by size, 2026-12-24
+        # an attacker is still tapped in the second main phase, .42 of turns, and each
+        # such turn brings one: 1.48 turns after the one it came x .42 x .95 = .59 (the
+        # logs: .59 a copy), each a 2/2 at 10.7
+        ("Defiant Survivor", "bodies made (no token)", 5.7, 7.0),
     ],
 )
 def test_every_family_asks_the_one_reader(name, family, low, high):
@@ -200,7 +204,8 @@ def test_every_family_asks_the_one_reader(name, family, low, high):
 def test_a_spell_of_eight_mana_is_rarer_than_the_condition_value_says():
     """Ultros, "if at least eight mana was spent to cast it": casts of six mana or more
     are .083 of your casts on turn 7, .43 of those of five or more; that fall twice more
-    is .015 (.040 at .70 a mana), and eight counters are worth .08 points."""
+    is .015 (.040 at .70 a mana). In FIN, its own set, six mana or more are .10 of the casts
+    for .09 and the fall to it .53 for .45: eight counters are worth .22 points."""
     seven = gates.when(gates.Gate(gates.holds.SPENT_ON_IT, 8), 2.0, im.LIMITED, "")
     assert seven(7) == pytest.approx(0.015, abs=0.002)
-    assert 0.06 < figure("Ultros, Obnoxious Octopus", "boosts", "yours") < 0.10
+    assert 0.20 < figure("Ultros, Obnoxious Octopus", "boosts", "yours") < 0.25

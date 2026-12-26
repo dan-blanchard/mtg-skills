@@ -29,12 +29,15 @@ MANA_HAND = {
     ("Goldhound", "limited"): 0.648340,
     ("Goldhound", "brawl"): 0.607643,
     ("Goldhound", "commander"): 0.622545,
-    # a Saga's chapter (CR 715.2b); its firebending keeps the combat word
-    ("The Legend of Roku // Avatar Roku", "limited"): 0.643316,
-    ("The Legend of Roku // Avatar Roku", "brawl"): 0.542408,
-    ("The Legend of Roku // Avatar Roku", "commander"): 0.601794,
+    # a Saga's chapter (CR 715.2b), on the turn that chapter comes (CR 715.3c); its
+    # firebending keeps the combat word
+    # (limited: .753 counted chapters a copy, of which .931 had a use)
+    ("The Legend of Roku // Avatar Roku", "limited"): 0.701,
+    ("The Legend of Roku // Avatar Roku", "brawl"): 0.461779,
+    ("The Legend of Roku // Avatar Roku", "commander"): 0.545277,
     # a beginning-of-phase trigger, each mode once
-    ("Zuko, Conflicted", "limited"): 0.619245,
+    # (limited: its steps were logged on .892 copies cast, .936 of them of use)
+    ("Zuko, Conflicted", "limited"): 0.835,
     ("Zuko, Conflicted", "brawl"): 0.536006,
     ("Zuko, Conflicted", "commander"): 0.559972,
     # returned to its owner's hand: net 2
@@ -235,5 +238,9 @@ def test_nothing_the_tuner_reads_reads_mana_that_had_a_use():
         "_analysis/links/cost_impact.py",
         # the learned lines' amounts (the refit's export alone calls it)
         "_analysis/links/learned.py",
+        # a life paid for mana some spells alone take is paid where it is spent
+        "_analysis/links/life_impact.py",
+        # a payment for mana is paid as often as the mana had a use (the readout's)
+        "_analysis/links/paid.py",
         "_slice_kit/prereview.py",
     }, readers

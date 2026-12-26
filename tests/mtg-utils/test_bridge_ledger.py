@@ -611,11 +611,12 @@ def test_no_bridge_fires_where_a_structural_read_already_serves(monkeypatch):
     assert not served, "structural reads already serve: " + "; ".join(served)
 
 
-def test_a_parked_choice_grants_only_the_keyword_its_typed_grant_names():
-    """Sigarda's Vanguard and Sigardian Zealot park the same "choose any number
-    of creatures with different powers"; Vanguard's chosen creatures gain double
-    strike, Zealot's vigilance. Row ``chosen_creatures_double_strike_parked``
-    reads the keyword off the typed grant, so only Vanguard is served it."""
+# invariant: the row it was read by before gave the same keyword
+def test_a_chosen_set_is_granted_the_keyword_its_typed_grant_names():
+    """Sigarda's Vanguard and Sigardian Zealot: "choose any number of creatures with
+    different powers", read by our own parser as a choice of a set. The Vanguard's
+    chosen creatures gain double strike, the Zealot's vigilance, each by its own typed
+    grant and with no row of this ledger."""
 
     def grants(name: str) -> set[str]:
         return {s.subject for s in test_signals(name) if s.key == "team_boost_or_grant"}

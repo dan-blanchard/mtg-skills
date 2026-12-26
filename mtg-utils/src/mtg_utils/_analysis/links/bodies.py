@@ -16,20 +16,29 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.card_reads import card_read, of_part
-from mtg_utils._analysis.links import boosts, gates, holds, how_many, legacy, terms
+from mtg_utils._analysis.links import (
+    boosts,
+    gates,
+    having,
+    holds,
+    how_many,
+    legacy,
+    terms,
+)
 from mtg_utils._analysis.links.choices import (
     Option,
+    aimed_at_yours,
+    as_often,
     counters_or_body,
     is_given_up,
     option_of,
+    whose_target,
 )
-from mtg_utils._analysis.links.countering import EFFECT_READS as COUNTER_EFFECTS
 from mtg_utils._analysis.links.deaths import (
-    EFFECT_ROUTES,
     EXERTED,
-    LEAVE_ROUTES,
     TOKEN_MAKERS,
     AbilityCost,
+    _event_blockers,
     ability_cost,
     ability_key,
     ability_mana,
@@ -47,7 +56,7 @@ from mtg_utils._analysis.links.deaths import (
     x_needed_of,
 )
 from mtg_utils._analysis.links.draws import both_ends
-from mtg_utils._analysis.links.how_often import Event
+from mtg_utils._analysis.links.how_often import Event, row_holds
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.supplies import add_spends, fewer_uses
 from mtg_utils._analysis.links.token_counts import (
@@ -68,9 +77,12 @@ from mtg_utils._card_ir.crosswalk.reads import (
     earthbend_effects,
     effect_is_delayed,
     effect_wrapper_field,
+    entered_this_turn,
     filter_controller,
     filter_core_types,
+    filter_inzone_zones,
     filter_named_zones,
+    filter_owned_controller,
     filter_predicates,
     filter_subtypes,
     fixed_count,
@@ -83,6 +95,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     replacement_event_tag,
     revealed_card_types,
     scope_of,
+    since_your_last_turn,
     tag_of,
     token_creator_side,
     trigger_constraint_tag,
@@ -97,6 +110,7 @@ from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.outcomes import Branch, GroupKey
+    from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._analysis.links.supplies import Uses
     from mtg_utils._card_ir.crosswalk import AbilityUnit, ConceptTree
     from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
@@ -235,6 +249,10 @@ class BodyLink:
     #: The ability unit it is built from (``<face>|<index>``), for the gates that read a
     #: line's own condition (``gates.unit_named``); no part of what makes two the same.
     line: str = field(default="", compare=False)
+    #: Which ability of the card it counts under (``deaths.ability_key``, the key a
+    #: ``DeathLink`` carries): the makers of separate abilities that both happen are
+    #: added (``impact.makers_added``).
+    ability: str = field(default="", compare=False)
     #: Its own death fires it too, whatever the others have to be ("this creature or
     #: another creature you control with mana value 4 or greater dies").
     itself_too: bool = False
@@ -332,9 +350,16 @@ class BodyLink:
     #: condition (an event the board has no rate for, the card's own limits, a
     #: delivery with no rate) are not read: the owner's ruling of 2026-12-08.
     unpriced: tuple[str, ...] = ()
+    #: Why no file counts the event of a trigger, as the other links say it
+    #: (``deaths._event_blockers``, "the event transforms"): it goes off at the stated
+    #: rate where it is the card's only maker, and is no addend beside another
+    #: (``impact.sum_key``: the card's alternative; G777 (2)).
+    uncounted_event: tuple[str, ...] = ()
     #: What a trigger with a price waits for, where a file counts that event
     #: (:func:`_priced_event`): read at its count, never at the stated event rate.
     priced_event: PricedEvent | None = None
+    #: Its line's own count, on a board that reads them (``own_counts.on``).
+    own_use: Use | None = None
 
 
 def _record_facts(
@@ -556,7 +581,8 @@ def card_body_links(card: dict) -> tuple[BodyLink, ...]:
     control (``deaths.makes_creature_tokens``: a ``Token`` with ``Creature``
     among its types, or a token copy that is a creature whatever it copies),
     with no other owner."""
-    return tuple(link for tree in trees_for(dict(card)) for link in body_links(tree))
+    links = (link for tree in trees_for(dict(card)) for link in body_links(tree))
+    return as_often(links, "count")
 
 
 def token_makers(
@@ -575,26 +601,41 @@ def token_makers(
         node
         for _cnode, node in instructions(unit.effects)
         if makes_creature_tokens(tree, unit, node)
-        or _copies_its_own_token(tree, unit, node)
+        or copies_its_own_token(tree, unit, node)
     )
 
 
-def _copies_its_own_token(
+def copies_its_own_token(
     tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode
 ) -> bool:
     """Whether a Saga's chapter copies "target token you control" after an earlier one
-    made a creature token (Three Blind Mice): that token is there to copy."""
+    made a creature token (Three Blind Mice), or an ability a token of the kind it makes
+    itself (:func:`copies_what_it_makes`): that token is there to copy."""
     target = getattr(node, "target", None)
-    return (
-        tag_of(node) == "CopyTokenOf"
-        and "Saga" in tree.card_subtypes
-        and filter_predicates(target) == ("Token",)
-        and not filter_core_types(target)
-        and any(
-            other is not unit and makes_creature_tokens(tree, other, one)
-            for other in tree.units[: tree.units.index(unit)]
-            for _cnode, one in instructions(other.effects)
-        )
+    if tag_of(node) != "CopyTokenOf" or filter_predicates(target) != ("Token",):
+        return False
+    if filter_core_types(target):
+        return copies_what_it_makes(unit, node)
+    return "Saga" in tree.card_subtypes and any(
+        other is not unit and makes_creature_tokens(tree, other, one)
+        for other in tree.units[: tree.units.index(unit)]
+        for _cnode, one in instructions(other.effects)
+    )
+
+
+def copies_what_it_makes(unit: AbilityUnit, node: object) -> bool:
+    """Whether an ability copies a token you control of card types that another of its
+    instructions gives a creature token ("Create a 1/1 colorless Gnome artifact creature
+    token", or "a token that's a copy of target artifact token you control": Oltec
+    Matterweaver)."""
+    target = getattr(node, "target", None)
+    kinds = set(filter_core_types(target))
+    if not kinds or filter_predicates(target) != ("Token",):
+        return False
+    return any(
+        tag_of(one) == "Token"
+        and {"Creature", *kinds} <= set(map(str, list_field(one, "types")))
+        for _cnode, one in instructions(unit.effects)
     )
 
 
@@ -670,10 +711,10 @@ def links_of(
                 "each",
                 "opponents",
             ) and _held_once_a_round(tree, unit, node, count_asks)
-            fixed = has_fixed_count(node, "count")
-            counts, times = ("", 1) if fixed else number_by(node, tree.name)
+            count, counts, times = _how_many(unit, node, tree.name)
             conditional = bool(facts["conditional"])
             price = boosts.price_of(unit, node) if conditional else ""
+            priced = _priced_event(tree, unit) if price and not later else None
             gated, on_turns = (
                 _timing_words(tree, unit, node, price) if conditional else (False, "")
             )
@@ -682,11 +723,7 @@ def links_of(
             link = BodyLink(
                 made_in=f"{tree.name}|{index}",
                 card=tree.name,
-                count=(
-                    amount_factor(node, "count")
-                    if has_fixed_count(node, "count")
-                    else None
-                ),
+                count=count,
                 delivery=delivery,
                 # a use that ends the card goes off once, as a removal
                 # link of the same instruction does
@@ -725,10 +762,10 @@ def links_of(
                 puts_counters=puts_counters,
                 last_act=last_act,
                 line=f"{tree.name}|{index}",
+                ability=ability_key(tree, index, unit),
                 itself_too=bool(event.get("rate_event") and event.get("watched"))
                 and _watches_itself(unit),
-                saddled="IsSaddled"
-                in filter_predicates(getattr(unit.node, "valid_card", None)),
+                saddled=_asks_saddled(unit),
                 comes_and_goes=index in both,
                 chapter=cast("int", event.get("chapter", 0)),
                 count_asks=count_asks,
@@ -741,7 +778,11 @@ def links_of(
                 later_event=later,
                 gated=gated,
                 on_turns=on_turns,
-                priced_event=_priced_event(tree, unit) if price and not later else None,
+                priced_event=priced,
+                # one line on its coming and its going is one maker, twice
+                uncounted_event=()
+                if row_holds(later) or priced or index in both
+                else _uncounted_event(tree, index, unit, event),
                 **facts,
             )
             out.append((index, node, link))
@@ -803,6 +844,35 @@ def _asked_arms(
     )
 
 
+def _asks_saddled(unit: AbilityUnit) -> bool:
+    return "IsSaddled" in filter_predicates(getattr(unit.node, "valid_card", None))
+
+
+def _uncounted_event(
+    tree: ConceptTree, index: int, unit: AbilityUnit, event: Mapping[str, object]
+) -> tuple[str, ...]:
+    """:attr:`BodyLink.uncounted_event` of ``unit``, whose facts are ``event``'s. None
+    for what a copy brings by the way it goes: its own cast, and its own discard or
+    cycling, which the count holds against the cast (``hand:``, ``impact.sum_key``). Nor
+    for its attack while saddled, whose share of its attacks is counted
+    (:attr:`BodyLink.saddled`), nor for the back's "when this transforms into" itself:
+    the turning ``faces.reads`` counts, where a front's is a return nobody counted. A
+    back has no mana cost (CR 202.1b)."""
+    if unit.origin != "trigger" or _asks_saddled(unit):
+        return ()
+    if unit.trigger_event == "transformed" and not tree.has_printed_cost:
+        return ()
+    if unit.trigger_event == "cast_spell" and event.get("own_moment"):
+        return ()
+    if ability_key(tree, index, unit).partition("|")[2].startswith("hand:"):
+        return ()
+    comes = event.get("rate_event")
+    if isinstance(comes, Event) and not row_holds(comes.row):
+        # "whenever you cast a spell from your graveyard": a stated rate, no count
+        return (f"the event {unit.trigger_event}",)
+    return _event_blockers(tree, unit)
+
+
 def _priced_event(tree: ConceptTree, unit: AbilityUnit) -> PricedEvent | None:
     """The counted event a trigger waits for: your discards, or an artifact put into a
     graveyard from the battlefield, any player's too; ``None`` for any other."""
@@ -834,11 +904,51 @@ def _own_copies(qty: object, name: str) -> bool:
     )
 
 
-def number_by(node: object, name: str) -> tuple[str, int]:
+def _how_many(
+    unit: AbilityUnit, node: TypedMirrorNode, name: str
+) -> tuple[int | None, str, int]:
+    """(how many tokens one use of a maker makes, ``None`` for a number no text
+    prints; what that number counts; how many times each). "For each creature you
+    control, create a token" makes its printed number for each of a group
+    (:func:`_for_each`); a counted number for each of one is nobody's count."""
+    printed = amount_factor(node, "count") if has_fixed_count(node, "count") else None
+    each = _for_each(unit, node, name)
+    if each is None:
+        return (None, *number_by(node, name)) if printed is None else (printed, "", 1)
+    (key, times), repeat = each
+    if printed is None:
+        return None, "", 1
+    fixed = _fixed_repeat(repeat)
+    return (None, key, times * printed) if fixed is None else (printed * fixed, "", 1)
+
+
+def _for_each(
+    unit: AbilityUnit, node: TypedMirrorNode, name: str
+) -> tuple[tuple[str, int], object] | None:
+    """What a maker is done once for each of, as :func:`number_by` says it, with the
+    number itself: the count phase sets beside the instruction (``repeat_for``), or the
+    group a copy with no target copies every one of (``source_filter``: "for each
+    nontoken creature you control, create a token that's a copy of that creature").
+    ``None`` for an instruction done once."""
+    repeat = effect_wrapper_field(unit.node, node, "repeat_for")
+    if repeat is not None:
+        return number_by(node, name, repeat), repeat
+    group = getattr(node, "source_filter", None)
+    if tag_of(getattr(node, "target", None)) != "None" or tag_of(group) is None:
+        return None
+    cards = filter_core_types(group), filter_inzone_zones(group)
+    if cards == (("Creature",), ("Graveyard",)):
+        mine = filter_owned_controller(group) == "You"
+        return (having.BURIED if mine else "", 1), None
+    return (boosts.kind_key(group), 1), None
+
+
+def number_by(node: object, name: str, number: object = None) -> tuple[str, int]:
     """(what a maker's counted number counts, how many times each): an ``{X}`` its
     cost asks (CR 107.3), each opponent, a deed no file counts, or what
-    ``boosts._count_key`` names."""
-    amount, times = getattr(node, "count", None), 1
+    ``boosts._count_key`` names. ``number``: the count to read, else the node's own."""
+    amount, times = number or getattr(node, "count", None), 1
+    whole = amount
     if tag_of(amount) == "Quantity":
         amount = getattr(amount, "value", None)
     if tag_of(amount) == "Multiply":
@@ -854,7 +964,8 @@ def number_by(node: object, name: str) -> tuple[str, int]:
         return OWN_COPIES, times
     if tag_of(qty) == "PlayerActionsThisTurn":
         return how_many.DEEDS, times
-    return _counted_by(node)
+    key, times = boosts._count_key(whole)  # noqa: SLF001
+    return (key, times) if key else ("", 1)
 
 
 def _names(players: object) -> bool:
@@ -863,17 +974,22 @@ def _names(players: object) -> bool:
 
 
 def _gate_asks(unit: AbilityUnit, node: object) -> tuple[str, int, bool] | None:
-    """What the condition of ``node`` asks (:attr:`BodyLink.asks`), by the one reader
-    (``holds.turn_asks``); what it names nothing for, of the counts a file holds by turn
-    (:func:`_event_asked`: cards discarded, cards in your hand)."""
+    """What the condition of ``node`` asks (:attr:`BodyLink.asks`)."""
     for cond in (*boosts._conditions(unit, node), *_limits(unit)):  # noqa: SLF001
         if cond is None or cond is MISSING:
             continue
         if terms.condition_leaf(cond) in boosts.PAID_THEN:
             # "you may pay {1}. If you do": what the line before it waits for
             continue
-        return holds.turn_asks(cond) or _event_asked(cond)
+        return what_is_asked(cond)
     return None
+
+
+def what_is_asked(cond: object) -> tuple[str, int, bool] | None:
+    """What a condition asks (:attr:`BodyLink.asks`), by the one reader
+    (``holds.turn_asks``); what it names nothing for, of the counts a file holds by turn
+    (:func:`_event_asked`: cards discarded, cards in your hand)."""
+    return holds.turn_asks(cond) or _event_asked(cond)
 
 
 def _limits(unit: AbilityUnit) -> tuple[object, ...]:
@@ -899,7 +1015,8 @@ def _event_asked(cond: object) -> tuple[str, int, bool] | None:
         return None
     lhs = getattr(leaves[0], "lhs", None)
     qty, least = getattr(lhs, "qty", None), fixed_count(getattr(leaves[0], "rhs", None))
-    if not least or tag_of(leaves[0]) != terms.condition_leaf(cond).split("[")[0]:
+    known = tag_of(leaves[0]) == terms.condition_leaf(cond).split("[")[0]
+    if not least or not known or since_your_last_turn(qty):
         return None
     key, times = boosts._count_key(lhs)  # noqa: SLF001
     if times == 1 and key in COUNTED_AT_THE_END:
@@ -925,7 +1042,7 @@ def _event_asked(cond: object) -> tuple[str, int, bool] | None:
     if tag_of(qty) == "AttackedThisTurn":
         return ATTACKED, 1, False
     words = list_field(filt, "type_filters") if not filter_predicates(filt) else []
-    if tag_of(qty) == "BattlefieldEntriesThisTurn" and len(words) == 1:
+    if entered_this_turn(qty) and len(words) == 1:
         row = ENTERED.get(str(words[0]))
         return (row, 1, False) if row else None
     if tag_of(qty) != "ZoneChangeCountThisTurn" or filter_controller(filt) != "You":
@@ -960,8 +1077,17 @@ FACE_DOWN = "face down"
 AMASS = "amass"
 INCUBATE = "incubate"
 PLAYER_TOKEN = "a target player's token"
-#: phase's tags of the two keyword actions.
-COUNTED_BODY_TAGS: dict[str, str] = {"Amass": AMASS, "Incubate": INCUBATE}
+#: An ENDURE's Spirit (CR 701.63a: "creates an N/N white Spirit creature token unless
+#: they put N +1/+1 counters on that permanent"): the one option, the counters (a boost
+#: link's) the other (``choices.option_of``).
+ENDURE = "endure"
+#: phase's tags of the three keyword actions, and the field each counts its N in.
+COUNTED_BODY_TAGS: dict[str, str] = {
+    "Amass": AMASS,
+    "Incubate": INCUBATE,
+    "Endure": ENDURE,
+}
+_N_FIELD: dict[str, str] = {"Endure": "amount"}
 #: The flying class of a body as the body file's kinds name it (``FLIES``), read off a
 #: token's printed keywords; a body whose maker prints none is "neither".
 FLIES: tuple[str, ...] = ("flying", "reach")
@@ -970,26 +1096,8 @@ NEITHER = "neither"
 #: phase's effect tags that put a face-down 2/2 onto the battlefield.
 FACE_DOWN_TAGS: frozenset[str] = frozenset({"Manifest", "ManifestDread", "Cloak"})
 
-#: The effect tags that remove a permanent (destroy, sacrifice, exile or another move
-#: off the battlefield, a bounce or tuck) or counter a spell: the removal links' own
-#: routes (``deaths.EFFECT_ROUTES``, ``deaths.LEAVE_ROUTES``) and the countering
-#: link's (``countering.EFFECT_READS``), never a list of this module's own. A
-#: face-down body made in a unit that holds one may be the other player's:
-#: phase writes "its controller manifests dread" with no recipient.
-REMOVES_OR_COUNTERS: frozenset[str] = frozenset(
-    {
-        tag
-        for tag, (route, _reach) in EFFECT_ROUTES.items()
-        if route in ("destroy", "sacrifice", "move")
-    }
-    | set(LEAVE_ROUTES)
-    | set(COUNTER_EFFECTS)
-)
-
 #: The delivery of a trigger on a permanent entering the battlefield.
 ENTERS = "triggered:enters"
-#: The delivery of a trigger on a permanent leaving the battlefield.
-_LEAVES = "triggered:leaves"
 
 #: phase's effect that fills a tracked set with permanents the player chooses
 #: (a filter no zone names is the battlefield's).
@@ -1058,12 +1166,6 @@ class MadeBodyLink:
     #: The same ability transforms the Incubator it makes: a body at once, its {2} not
     #: asked.
     turned: bool = False
-    #: A face-down body made in a unit that also counters a spell or removes a
-    #: permanent, with no recipient on the tree ("Its controller manifests dread"):
-    #: whose it is is not read (:data:`REMOVES_OR_COUNTERS`); so too one made as the
-    #: card leaves the battlefield where another of its units removes a permanent
-    #: ("the exiled card's owner manifests dread").
-    recipient_unread: bool = False
     #: The face-down cards are permanents already on the battlefield (a tracked set
     #: of chosen permanents no zone filters): no new body is gained.
     from_battlefield: bool = False
@@ -1124,6 +1226,8 @@ class MadeBodyLink:
     makes_artifact: bool = False
     #: What its whole line waits for, by own turn (``gates``).
     waits_for: tuple[gates.Gate, ...] = ()
+    #: Its line's own count, on a board that reads them (``own_counts.on``).
+    own_use: Use | None = None
 
 
 def card_made_body_links(card: dict) -> tuple[MadeBodyLink, ...]:
@@ -1165,19 +1269,6 @@ def made_body_links(
         if not found:
             continue
         event = event_facts(tree, unit)
-        removes = any(
-            tag_of(other) in REMOVES_OR_COUNTERS
-            for _c, other in instructions(unit.effects)
-        )
-        # "When this leaves the battlefield, the exiled card's owner manifests dread"
-        # (Unidentified Hovership): no recipient on the tree, and the card another
-        # unit removed is an opponent's
-        removes_elsewhere = any(
-            tag_of(other) in REMOVES_OR_COUNTERS
-            for held in tree.units
-            if held is not unit
-            for _c, other in instructions(held.effects)
-        )
         chosen = [
             other
             for _c, other in instructions(unit.effects)
@@ -1257,10 +1348,6 @@ def made_body_links(
                     delayed=_later(unit, node),
                     other_player=whose == ELSEWHERE,
                     theirs=whose == THEIRS,
-                    recipient_unread=kind == FACE_DOWN
-                    and whose == YOURS
-                    and (removes or (delivery == _LEAVES and removes_elsewhere))
-                    and getattr(node, "target", None) is None,
                     from_battlefield=kind == FACE_DOWN
                     and tag_of(getattr(node, "object_source", None)) == "TrackedSet"
                     and any(
@@ -1315,6 +1402,8 @@ def _keyword_whose(tree: ConceptTree, unit: AbilityUnit, node: object) -> str:
     if opponents_carry_out(tree, unit, node):
         return THEIRS
     player = tag_of(getattr(node, "player", None))
+    if player in _REMOVED_ONES:
+        return THEIRS  # the killed creature's controller: you aim at theirs
     return YOURS if player in (None, "Controller") else ELSEWHERE
 
 
@@ -1416,11 +1505,14 @@ def _is_x(amount: object) -> bool:
     )
 
 
-def _counters_by(node: object) -> tuple[str, int]:
-    """(what an amass's or incubate's counted N counts, how many times each): an
-    ``{X}`` paid, the mana value of the spell its trigger names, "that many" of an
-    event (one, a floor), or what :func:`number_by` names."""
-    amount = getattr(node, "count", None)
+def _counters_by(
+    node: object, field: str = "count", before: Sequence[object] = ()
+) -> tuple[str, int]:
+    """(what an amass's, incubate's or endure's counted N counts, how many times each):
+    an ``{X}`` paid, the mana value of the spell its trigger names, "that many" of an
+    event (one, a floor), what the instructions ``before`` it have just done
+    (``how_many.just_done``), or what :func:`number_by` names."""
+    amount = getattr(node, field, None)
     qty = getattr(amount, "qty", None)
     if _is_x(amount):
         return how_many.PAID_X, 1
@@ -1431,7 +1523,9 @@ def _counters_by(node: object) -> tuple[str, int]:
         and tag_of(getattr(qty, "scope", None)) == "EventSource"
     ):
         return how_many.VALUE + how_many.SPELL, 1
-    return _counted_by(node)
+    if done := how_many.just_done(qty, before):
+        return done, 1
+    return _counted_by(node, field)
 
 
 def _watches_itself(unit: AbilityUnit) -> bool:
@@ -1461,10 +1555,10 @@ def _fixed_repeat(repeat: object) -> int | None:
     return value if tag_of(repeat) == "Fixed" and isinstance(value, int) else None
 
 
-def _counted_by(put: object) -> tuple[str, int]:
-    """(what an instruction's counted ``count`` counts, how many times each):
+def _counted_by(put: object, field: str = "count") -> tuple[str, int]:
+    """(what an instruction's counted ``field`` counts, how many times each):
     ``boosts._count_key``, ``""`` where nothing names it."""
-    key, times = boosts._count_key(getattr(put, "count", None))  # noqa: SLF001
+    key, times = boosts._count_key(getattr(put, field, None))  # noqa: SLF001
     return (key, times) if key else ("", 1)
 
 
@@ -1556,12 +1650,12 @@ def _lands_fly(tree: ConceptTree) -> bool:
     )
 
 
-def _animated_bodies(
-    tree: ConceptTree, index: int, unit: AbilityUnit, *, back_face: bool
-) -> list[MadeBodyLink]:
-    """The permanents of yours the unit makes creatures of a printed size
-    (:data:`ANIMATED`): a land, an artifact, by an effect ("target land you control
-    becomes a 3/3"), or the artifact an Aura of yours is on while it stays there."""
+def made_into(
+    tree: ConceptTree, unit: AbilityUnit
+) -> tuple[list[tuple[TypedMirrorNode, object, str, object]], list]:
+    """The lines of ``unit`` that turn a permanent of yours into something else, a
+    creature among them: ``(instruction, static, how long it lasts, what it is laid
+    on)`` each; and those of them that turn the card itself."""
     found: list[tuple[TypedMirrorNode, object, str, object]] = []
     if unit.origin == "static":
         on = getattr(unit.node, "affected", None)
@@ -1594,6 +1688,17 @@ def _animated_bodies(
         ]
     itself = _animates_itself(tree, unit)
     found += [(node, static, FOR_A_TURN, None) for node, static in itself]
+    return found, itself
+
+
+def _animated_bodies(
+    tree: ConceptTree, index: int, unit: AbilityUnit, *, back_face: bool
+) -> list[MadeBodyLink]:
+    """The permanents of yours the unit makes creatures of a printed size
+    (:data:`ANIMATED`): a land, an artifact, by an effect ("target land you control
+    becomes a 3/3"), or the artifact an Aura of yours is on while it stays there."""
+    found, itself = made_into(tree, unit)
+    either = counters_or_body(unit)
     out: list[MadeBodyLink] = []
     for node, static, lasts, target in found:
         mods = list_field(static, "modifications")
@@ -1854,13 +1959,15 @@ def _token_it_brings(mods: Sequence[object]) -> int:
 def _counted_bodies(
     tree: ConceptTree, index: int, unit: AbilityUnit, *, back_face: bool
 ) -> list[MadeBodyLink]:
-    """The unit's amasses, incubates and creature tokens a player other than "you"
-    creates (:data:`AMASS`, :data:`INCUBATE`, :data:`PLAYER_TOKEN`). A token the token
+    """The unit's amasses, incubates, endures and creature tokens a player other than
+    "you" creates (:data:`AMASS`, :data:`INCUBATE`, :data:`ENDURE`,
+    :data:`PLAYER_TOKEN`). A token the token
     count reads (``makes_creature_tokens``: yours) is never read here: one body, one
     family."""
     out: list[MadeBodyLink] = []
     event: Mapping[str, Any] = {}
-    for _cnode, node in instructions(unit.effects):
+    nodes = [node for _cnode, node in instructions(unit.effects)]
+    for at, node in enumerate(nodes):
         tag = tag_of(node) or ""
         token = (
             tag == "Token"
@@ -1874,14 +1981,15 @@ def _counted_bodies(
             continue
         event = event or event_facts(tree, unit)
         facts = _record_facts(tree, unit, node)
-        fixed = amount_factor(node, "count") if has_fixed_count(node, "count") else None
+        field = _N_FIELD.get(tag, "count")
+        fixed = amount_factor(node, field) if has_fixed_count(node, field) else None
         size = (_printed(node, "power"), _printed(node, "toughness")) if token else ()
         words = {str(k).lower() for k in list_field(node, "keywords")} if token else ()
         # "Incubate 2 twice" is two bodies; "3 X times" a counted number
         repeat = effect_wrapper_field(unit.node, node, "repeat_for")
         incubators = 1 if repeat is None or tag != "Incubate" else _fixed_repeat(repeat)
         counted = not token and fixed is None
-        counts, times = _counters_by(node) if counted else ("", 1)
+        counts, times = _counters_by(node, field, nodes[:at]) if counted else ("", 1)
         use = _use(tree, index, unit, facts, back_face=back_face)
         found = _died_first(unit, node, use)
         # "unless they pay. If they do": one choice of theirs, no condition
@@ -1892,39 +2000,45 @@ def _counted_bodies(
         if token and base is None and _sum_of_values(getattr(node, "power", None)):
             # an X/X of the exiled card's mana value: a spell's mean one
             base, counts = 0, how_many.VALUE + how_many.SPELL
-        out.append(
-            MadeBodyLink(
-                card=tree.name,
-                unit=f"{tree.name}|{index}",
-                option=option_of(tree, unit, node=node),
-                counts=counts,
-                count_times=times,
-                number_by=how_many.PAID_X if _is_x(named) else "",
-                itself_too=_watches_itself(unit)
-                and (use.delivery == ENTERS or bool(use.watched and use.rate_event)),
-                kind=PLAYER_TOKEN if token else COUNTED_BODY_TAGS[tag],
-                count=fixed if token else incubators,
-                counters=None if token and counts else 0 if token else fixed,
-                base=base,
-                delivery=unit_delivery(unit, tree),
-                own_moment=bool(event.get("own_moment", False)),
-                graveyard=bool(event.get("graveyard", False)),
-                own_death=bool(event.get("own_death", False)),
-                back_face=back_face,
-                delayed=_later(unit, node),
-                other_player=whose == ELSEWHERE,
-                theirs=whose == THEIRS,
-                each=scope_of(unit, node) in ("Opponent", _EACH_PLAYER),
-                turned=tag == "Incubate" and _turns_it(tree, unit, node),
-                own_power=not token and _own_power(node),
-                fly=next((f for f in FLIES if f in words), NEITHER),
-                conditional=bool(facts["conditional"]) and not (found or in_place),
-                in_place=in_place,
-                waits_for=found,
-                cast_elsewhere=bool(facts["cast_elsewhere"]),
-                opponent_decides=bool(facts["opponent_decides"]),
-                branch=tuple(facts["branch"]),
-                use=use,
-            )
+        maker = tag_of(getattr(node, "owner" if token else "player", None))
+        aimed = option_of(tree, unit, node=node, body=True)
+        either = maker in _REMOVED_ONES and aimed is None
+        link = MadeBodyLink(
+            card=tree.name,
+            unit=f"{tree.name}|{index}",
+            option=aimed,
+            counts=counts,
+            count_times=times,
+            number_by=how_many.PAID_X if _is_x(named) else "",
+            itself_too=_watches_itself(unit)
+            and (use.delivery == ENTERS or bool(use.watched and use.rate_event)),
+            kind=PLAYER_TOKEN if token else COUNTED_BODY_TAGS[tag],
+            count=fixed if token else incubators,
+            counters=None if token and counts else 0 if token else fixed,
+            base=base,
+            delivery=unit_delivery(unit, tree),
+            own_moment=bool(event.get("own_moment", False)),
+            graveyard=bool(event.get("graveyard", False)),
+            own_death=bool(event.get("own_death", False)),
+            back_face=back_face,
+            delayed=_later(unit, node),
+            other_player=whose == ELSEWHERE,
+            theirs=whose == THEIRS,
+            each=scope_of(unit, node) in ("Opponent", _EACH_PLAYER),
+            turned=tag == "Incubate" and _turns_it(tree, unit, node),
+            own_power=not token and _own_power(node),
+            fly=next((f for f in FLIES if f in words), NEITHER),
+            conditional=bool(facts["conditional"]) and not (found or in_place),
+            in_place=in_place,
+            waits_for=found,
+            cast_elsewhere=bool(facts["cast_elsewhere"]),
+            opponent_decides=bool(facts["opponent_decides"]),
+            branch=tuple(facts["branch"]),
+            use=use,
         )
+        # "its controller amasses": theirs where theirs is aimed at, else yours
+        out += [
+            replace(link, option=one, theirs=not aimed_at_yours(one))
+            for one in (whose_target(tree, index) if either else ())
+        ] or [link]
     return out

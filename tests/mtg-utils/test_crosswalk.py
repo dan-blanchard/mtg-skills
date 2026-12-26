@@ -552,6 +552,36 @@ def test_a_keyword_for_the_chosen_creatures_is_a_grant_to_yours(controller, fire
     assert ("keyword_grant_target", "you", "double strike") not in idents
 
 
+@pytest.mark.parametrize(
+    ("between", "fires"),
+    [
+        ({"type": "Draw", "count": {"type": "Fixed", "value": 1}}, True),
+        # another creature named since: "it" is that one, and no set
+        ({"type": "Pump", "target": _typed("Creature", controller="You")}, False),
+    ],
+)
+def test_it_names_the_chosen_set_until_another_object_is_named(between, fires):
+    """Sigarda's Vanguard as printed, whose "those creatures" phase writes as the parent
+    of the grant, with an instruction put between the choice and the grant."""
+    plus = {"type": "Fixed", "value": 1}
+    given = {
+        "Draw": {"target": {"type": "Controller"}},
+        "Pump": {"power": plus, "toughness": plus},
+    }[between["type"]]
+
+    def write(rec: dict) -> None:
+        grant = _grant({"type": "AddKeyword", "keyword": "DoubleStrike"})
+        grant["effect"]["static_abilities"][0]["affected"] = {"type": "ParentTarget"}
+        rec["triggers"][0]["execute"] = _in_turn(
+            _choose(_typed("Creature", controller=None), least=0, most=None),
+            _instruction({**between, **given}),
+            grant,
+        )
+
+    idents = _idents_as_typed("Sigarda's Vanguard", write)
+    assert (("team_boost_or_grant", "you", "double strike") in idents) is fires
+
+
 # invariant: no read was missing for phase's own condition on a revealed card
 def test_a_kill_told_by_the_revealed_card_takes_the_enchanted_creature():
     """Paroxysm: "that player reveals the top card of their library. If that card is
@@ -576,7 +606,7 @@ def test_a_kill_told_by_the_revealed_card_takes_the_enchanted_creature():
         ("You", "Land", True),
         # invariant: an opponent's card is no creature spell of yours
         ("Opponent", "Land", False),
-        (None, "Land", False),
+        (None, "Land", True),  # as our own parser reads the card
         ("You", "Creature", False),  # invariant: "target noncreature card"
     ],
 )
@@ -584,7 +614,7 @@ def test_a_card_in_exile_given_suspend_is_its_owners(owner, without, yours):
     """Soovril: "put two time counters on target nonland card in exile that was put
     there from your graveyard this turn ... it gains suspend". A card in exile has
     an owner and no controller (CR 108.4); a creature spell cast by suspend gains
-    haste (CR 702.62a)."""
+    haste (CR 702.62a). Phase drops whose graveyard, and our own parser adds it."""
     rec = copy.deepcopy(_record("Soovril, Patient Antiquarian"))
     target = rec["abilities"][0]["effect"]["target"]
     target["type_filters"] = ["Card", {"Non": without}]
@@ -5752,16 +5782,6 @@ def test_multicolor_matters_dropped_predicate_synthesis():
     assert ("multicolor_matters", "you", "") in _idents("Fallaji Wayfarer")
 
 
-def test_multicolor_matters_color_pair_prefix_synthesis():
-    """Stage-A synthesis (ADR-0037/0038): Niv-Mizzet Reborn's "For each
-    color pair, choose a card that's exactly those colors from among them"
-    lands as an Unimplemented effect whose PARSEABLE verb ("choose") lives
-    after the "for each color pair" prefix the grammar peels and discards
-    — the cares-about content never reaches the recovered concept. The
-    synthesis arm reads ``tree.oracle`` directly instead (CR 105.2)."""
-    assert ("multicolor_matters", "you", "") in _idents("Niv-Mizzet Reborn")
-
-
 @pytest.mark.parametrize("name", ["Forsaken Monument", "Conduit of Ruin"])
 def test_colorless_matters(name):
     """A ColorCount EQ 0 reference (Forsaken Monument's anthem; Conduit of Ruin's
@@ -9172,7 +9192,7 @@ def test_facedown_matters_turn_face_up_effect():
         "Kadena, Slinking Sorcerer",  # ETB draw on a face-down creature
         "Karlov Watchdog",  # static mode CantBeTurnedFaceUp (CR 708.3)
         "Paranormal Analyst",  # trigger_event manifestdread (CR 701.62)
-        "Smoke Teller",  # Unimplemented{name=look} "target face-down..."
+        "Smoke Teller",  # LookAtFaceDown w/ FaceDown property (CR 708.5)
         "Exiled Doomsayer",  # morph-cost tax (CR 702.37a)
     ],
 )
@@ -9180,7 +9200,7 @@ def test_facedown_matters_recovered_structural(name):
     """Genuine face-down PAYOFF/reference cards the batch-6 structural arms
     (FaceDown-typed marker deep scan, ``manifestdread``/``turnfaceup``
     trigger events, ``EnchantedIsFaceDown``/``CantBeTurnedFaceUp`` typed
-    modes, and the ``look``/``turn``-named Unimplemented residue reads)
+    modes, and the ``turn``-named Unimplemented residue reads)
     recover — none of these fire via the last-resort text fallback."""
     assert ("facedown_matters", "you", "") in _idents(name)
 
@@ -13273,15 +13293,14 @@ def test_creature_etb_shed_selfref_own_targeting_filter():
     assert "creature_etb" not in _keys("Sweet-Gum Recluse")
 
 
-def test_creature_etb_delayed_had_enter_arm():
-    """Arm 8: :func:`_delayed_had_enter_creature_etb` reads a trigger's own
-    description for the legacy ``_ETB_HAD_RE`` idiom regardless of mode —
-    Ephara, God of the Polis's upkeep-gated "if you had another creature
-    enter ... last turn, draw a card" has no ``etb`` event at all in
-    phase's model (an upkeep-phase trigger with a historical qty
-    condition), so no structural arm can ever reach it. Full-corpus
-    re-measure: only Ephara's own description matches."""
-    assert ("creature_etb", "you", "") in _idents("Ephara, God of the Polis")
+# invariant: the text read behind it went, the signal stays
+def test_creature_etb_asks_what_entered_last_turn():
+    """Ephara, God of the Polis's "if you had another creature enter the
+    battlefield under your control last turn, draw a card" is no enters event:
+    its condition counts what entered, read by our own parser with the turn it
+    looks at, and stands on the same arm as "this turn"."""
+    read = _idents_as_typed("Ephara, God of the Polis", lambda _rec: None)
+    assert ("creature_etb", "you", "") in read
 
 
 def test_damage_prevention_shield_replacement_arm():

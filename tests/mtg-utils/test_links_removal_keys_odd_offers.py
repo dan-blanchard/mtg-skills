@@ -213,28 +213,22 @@ def test_paroxysm_destroys_the_creature_it_enchants():
 
 
 @pytest.mark.parametrize(
-    ("board", "uses"),
-    [
-        # Paroxysm ({1}{R} Aura): one take (an Aura goes with the creature it
-        # takes), in the share of seen copies of a 2-mana permanent cast
-        # (0.8300 / 0.8533 / 0.8773 (before the hold's level; repinned after slice H), Yoke of the Damned's), at the timed kill
-        # level 0.915 on their side, times the one condition value 0.70 (the
-        # owner's ruling ONE-VALUE: "If that card is a land card"). Was 0 on
-        # both sides; it now counts toward the removal row on every board.
-        (LIMITED, 0.8300),
-        (
-            BRAWL,
-            0.7828,
-        ),  # repinned: Brawl length 8.225 (slice L)  # repinned: hold's level (slice H)
-        (COMMANDER, 0.817),  # repinned: hold's level (slice H)
-    ],
+    ("board", "cast"),
+    [(LIMITED, 0.8300), (BRAWL, 0.7828), (COMMANDER, 0.817)],
     ids=_id,
 )
-def test_fix_3_paroxysm(board, uses):
+def test_fix_3_paroxysm(board, cast):
+    # An {1}{R} Aura: one take, for it goes with the creature it takes, by ``cast`` of
+    # the seen copies, at the timed kill level 0.915 on their side. "If that card is a
+    # land card" is asked again at each upkeep of that creature's controller while the
+    # Aura is there, 17 lands of 40 cards each time: a land in two upkeeps on .67 of the
+    # Auras, in four on .89. It was asked once (.425), and before that nobody knew (.70).
     card = test_card("Paroxysm")
     theirs = impact(card, board, "theirs")[0]
-    assert theirs == pytest.approx(uses * 0.915 * 0.70, abs=WITHIN)
-    assert impact(card, board, "yours")[0] == pytest.approx(uses * 0.70, abs=WITHIN)
+    once = 17 / 40
+    two, four = 1 - (1 - once) ** 2, 1 - (1 - once) ** 4
+    assert cast * 0.915 * two < theirs < cast * 0.915 * four
+    assert cast * two < impact(card, board, "yours")[0] < cast * four
     assert removes_for_a_row(card, board)
     assert removals_a_game(card, board) == pytest.approx(theirs)
 

@@ -66,7 +66,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links import own_limits, terms
+from mtg_utils._analysis.links import how_many, own_limits, terms
 from mtg_utils._analysis.links.boost_impact import _moves_on
 from mtg_utils._analysis.links.boosts import boost_links
 from mtg_utils._analysis.links.choices import (
@@ -116,6 +116,7 @@ from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
+    from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 # ── the kinds of answer a protection stops (the design's causes) ──────────────────
@@ -329,6 +330,9 @@ class ProtectionLink:
     gives_up: bool = False
     #: whether what it gives up is its own card ("Sacrifice this creature": one use)
     gives_itself: bool = False
+    #: whether all it gives up is counters off its own card ("Remove two +1/+1 counters
+    #: from this creature: Regenerate it")
+    gives_counters: bool = False
     #: the tax the OPPONENT pays to aim at it: ward's or a becomes-target
     #: counter's "unless" (phase's cost tag: ``Mana``, ``PayLife``, ...), its mana
     tax: str = ""
@@ -369,6 +373,11 @@ class ProtectionLink:
     #: ``NotDuringYourTurn``, ``DuringCombat``); ``""`` for any other link
     locks: str = ""
     window: str = ""
+    #: Its line's own count, on a board that reads them (``own_counts.on``).
+    own_use: Use | None = None
+    #: How many it names at most where a count says it, by its key (``how_many``: "up to
+    #: X creatures you control, where X is the number of times this spell was kicked").
+    most: str = ""
 
 
 # ── the facts one site gives ───────────────────────────────────────────────────
@@ -467,6 +476,20 @@ def _stops(verb: str, protects: str) -> tuple[str, ...]:
     return on_you if protects == "you" else on_permanent
 
 
+def _counters_alone(unit: AbilityUnit) -> bool:
+    """Whether all an ability's cost gives up is counters off its own card, beside its
+    mana and {T}."""
+    leaves = {
+        id(leaf): leaf for cost in unit.costs for leaf in iter_cost_leaves(cost.node)
+    }
+    given = [leaf for leaf in leaves.values() if tag_of(leaf) not in ("Mana", "Tap")]
+    return bool(given) and all(
+        tag_of(leaf) == "RemoveCounter"
+        and tag_of(getattr(leaf, "target", None)) in (None, "SelfRef")
+        for leaf in given
+    )
+
+
 def _base(
     tree: ConceptTree, index: int, unit: AbilityUnit, node: object
 ) -> dict[str, Any]:
@@ -498,6 +521,7 @@ def _base(
             mana=cost.mana,
             tap=cost.tap,
             gives_itself=cost.spends_itself,
+            gives_counters=_counters_alone(unit),
             gives_up=cost.spends_itself
             or cost.needs_other
             or any(tag_of(leaf) in _PAID_LIFE for leaf in iter_cost_leaves(paid)),
@@ -661,6 +685,8 @@ def _save_links(tree: ConceptTree) -> list[ProtectionLink]:
         link = _link(
             site.kind, protects, _whose(site.filt, protects), quality="", **facts
         )
+        if protects == "chosen":
+            link = replace(link, most=_most(site.unit, site.node))
         out.append(_combat_only(_shielded(link, site), site.node))
         if protects == "group" and untargeted_prevention(site.node):
             # a Fog shields every player too: its damage-to-you part, apart
@@ -668,6 +694,19 @@ def _save_links(tree: ConceptTree) -> list[ProtectionLink]:
             you = _link(site.kind, "you", "everyone", quality="", **facts)
             out.append(_combat_only(you, site.node))
     return out
+
+
+def _most(unit: AbilityUnit, node: object) -> str:
+    """The key of the count that says how many a save names at most: the instruction's
+    own ``multi_target``, or that of the choice it takes them from ("Choose up to X
+    creatures ... Those permanents phase out"); ``""`` for a number or none."""
+    multi = effect_wrapper_field(unit.node, node, "multi_target")
+    if multi in (None, MISSING):
+        multi = getattr(unit.node, "multi_target", None)
+    bound = getattr(multi, "max", None)
+    if bound in (None, MISSING) or tag_of(bound) == "Fixed":
+        return ""
+    return how_many.amount_key(bound, (), "")[0]
 
 
 #: the answers each scope of a whole shield stops (``whole_shield``)

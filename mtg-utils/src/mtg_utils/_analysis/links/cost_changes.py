@@ -77,6 +77,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     memo_on,
     modify_cost_mode,
     names_attached_object,
+    since_your_last_turn,
     spells_cast_this_turn,
     static_mode_field,
     static_mode_tag,
@@ -86,6 +87,7 @@ from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.trees import phase_records_for, trees_for
 
 if TYPE_CHECKING:
+    from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
     from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
 
@@ -335,6 +337,7 @@ NO_COST_EFFECTS: frozenset[str] = frozenset(
         "Intensify",
         "Investigate",
         "Learn",
+        "LookAtFaceDown",
         "LoseAllPlayerCounters",
         "LoseLife",
         "LoseTheGame",
@@ -719,7 +722,7 @@ def _theirs_asked(condition: object) -> tuple[str, int] | None:
     mine = tag_of(getattr(qty, "player", None)) == "Controller"
     if tag_of(qty) == "LifeTotal" and compared == "LE" and least and mine:
         return YOUR_LIFE, least
-    if compared != "GE" or not least:
+    if compared != "GE" or not least or since_your_last_turn(qty):
         return None
     if tag_of(qty) == "SpellsCast" and getattr(qty, "scope", None) == "Opponents":
         return THEIR_SPELLS, least
@@ -861,6 +864,8 @@ class CostLink:
     #: Whose card it is, by the target's controller (``""`` not said); its types
     #: stand in :attr:`types`.
     cast_of: str = ""
+    #: Its line's own count, on a board that reads them (``own_counts.on``).
+    own_use: Use | None = None
 
 
 #: ``CostLink.what`` and ``amount_kind`` of a card cast without paying its mana cost.

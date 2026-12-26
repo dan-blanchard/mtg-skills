@@ -67,16 +67,17 @@ def figure(name: str, family: str, part: str) -> float:
             "Herbology Instructor // Malady Invoker",
             "removal",
             "turned over: theirs",
-            0.118,
-            0.143,
+            0.14,  # its own share of turning over: .611 turns for the pooled .513
+            0.172,
         ),
-        # fourteen Treasures as Smaug dies: .44 Smaugs, .78 of them gone in time
-        ("There and Back Again", "mana", "made", 4.3, 5.3),
+        # fourteen Treasures as Smaug dies: .44 Smaugs, .78 of them gone in time; and the
+        # land of chapter II, a turn after the Saga comes
+        ("There and Back Again", "mana", "made", 3.8, 4.55),
         # A CREATURE WITH A DEATH TRIGGER leaves more often than its cost's others: a
         # one-drop's .184 x 1.145 (counted: .657 against .574 a cast)
         ("Shambling Ghast", "removal", "theirs", 0.20, 0.24),
         # and the stock of them as it is used up, from the turn Smaug has died
-        ("There and Back Again", "mana", "had a use", 1.04, 1.27),
+        ("There and Back Again", "mana", "had a use", 0.9, 1.1),
     ],
 )
 def test_reads_the_hand_figure(
@@ -99,11 +100,12 @@ def test_each_half_of_an_adventurer_has_its_own_cost_and_casts() -> None:
 
 
 def test_the_shares_by_set_are_the_ones_measured() -> None:
-    """``impact/shapes-5/kinds_by_set.py``'s output, over the sets of
-    ``card_kinds.json``."""
+    """``impact/judged-mana/by-set/kinds_by_set.py``'s output, over the sets of
+    ``card_kinds.json``: ``impact/shapes-5/kinds_by_set.py``'s, for every card, with the
+    double-faced share of ``impact/own-slots-1/double_faced_by_set.py`` in each set."""
     raw = resources.files("mtg_utils.data").joinpath("kinds_by_set.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "e1dabc47a38e5a01a0b4b22621b6fb38db8800581c4cf9149e16ea3beba00c85"
+        "1dbab9daf8144e704d55f2d6aa7c6e5f717d908fef0d5a11379b496c7be91f68"
     )
     raw = (
         resources.files("mtg_utils.data").joinpath("own_death_leaves.json").read_bytes()

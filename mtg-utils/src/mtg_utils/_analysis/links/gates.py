@@ -3,7 +3,7 @@ family asks. What a condition asks is named by ``holds``; :func:`when` is the ch
 each of its keys: what died this turn (``board_counts.json``, by when it is looked at),
 a CLASS's level (``class_levels.json``: a level is bought, one at a time, as a sorcery,
 CR 717.2a), what a turn brings (``turn_events``), a kind of permanent of yours
-(``having``), whose turn it is, max speed, an enduring story.
+(``having``), whose turn it is, max speed (``max_speed.json``), an enduring story.
 
 A :class:`Gate` is a fact read off the tree (:func:`unit_gates`); :func:`when` is its
 chance on each own turn of a card that is out; :func:`gained` the turns a Class becomes
@@ -32,15 +32,19 @@ from mtg_utils._analysis.links import (
     terms,
     turn_events,
 )
+from mtg_utils._analysis.links.choices import counters_or_body
 from mtg_utils._card_ir.crosswalk import tag_of
 from mtg_utils._card_ir.crosswalk.boosts import named_object
 from mtg_utils._card_ir.crosswalk.reads import (
     cost_mana_asked,
     filter_controller,
     filter_predicates,
+    fixed_count,
     gating_wrappers,
     iter_typed_nodes,
     list_field,
+    restricting_conditions,
+    since_your_last_turn,
     waits_on_the_named_death,
 )
 from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
@@ -57,6 +61,8 @@ if TYPE_CHECKING:
 
     type When = Callable[[int], float]
     type Profile = tuple[tuple[int, float], ...]
+    #: Each thing a line waits for, with its chance by own turn.
+    type Asked = Sequence[tuple[Gate, When]]
 
 #: The kind of a gate on a Class's level, and the condition's own leaf.
 LEVEL, LEVEL_LEAF = holds.LEVEL, holds.LEVEL_LEAF
@@ -66,7 +72,8 @@ DIED = (how_many.DIED, how_many.DIED_ANY)
 #: may be used on any; at each player's end step; on both, for what stands on both.
 OWN_TURN, AS_CAST, EITHER_TURN, EACH_TURN = "own", "cast", "either", "each"
 BOTH = "both"
-#: At the start of your own turn, in its combat, by its end (a completed dungeon).
+#: At the start of your own turn (an upkeep, a draw step: what stands there is what the
+#: turn BEFORE left), in its combat, by its end.
 AT_THE_START, IN_COMBAT, AT_THE_END = "start", "combat", "end"
 _DUNGEONS = (holds.DUNGEON, holds.OWN_DUNGEON)
 _VENTURES = frozenset({"VentureIntoDungeon"})
@@ -76,11 +83,19 @@ _STEPS = {"Upkeep": AT_THE_START, "Draw": AT_THE_START, "End": AT_THE_END}
 ITS_EVENT = "the event's"
 #: ... as the card itself dies, one of the creatures that died this turn.
 AS_IT_DIES = "its death"
+#: ... while the card lies in its graveyard, by the end of a turn of yours.
+IN_ITS_GRAVE = "its graveyard"
 #: ... as a creature of yours leaves, on either player's turn.
 AS_YOURS_LEAVES = "a creature of yours leaves"
 _A_CONDITION = "a condition"
-#: The end of the key a removal link gives what an attachment does to its creature.
-ON_HOST = "|host"
+#: The verb of a link whose card is one its player searched for.
+_SEARCHED = "SearchLibrary"
+#: The word of a condition over more turns than one ("if you haven't been dealt combat
+#: damage since your last turn"): every figure of a condition is of one turn, so none
+#: stands for it (ruling G795 (4)).
+SINCE_YOUR_LAST = (
+    "unsized: a condition on what came since your last turn, which no file holds"
+)
 _EXPLOIT = ":exploited"
 
 
@@ -96,8 +111,24 @@ PUMPED_DIES = "the creature it pumps dies"
 #: The kind of what a line that counts its own uses counts (:mod:`growing`): its first
 #: use's number as ``least``, each later one's more as ``mana``.
 GROWING = "its uses so far"
+#: The kind of a gate on what the same line offered first and did not give ("If you
+#: can't, create a Treasure token": :func:`missed`), and the conditions that ask it.
+MISSED = "what the same line offered first did not come"
+_IF_MISSED = frozenset(
+    {"Not(ZoneChangedThisWay)", "Not(EffectOutcome[OptionalEffectPerformed])"}
+)
 #: The quick pass's row of such a price in a colour its card does not ask.
 OTHER_COLOUR_ROW = "R2K.G9.e7"
+
+
+#: What the one card a line shows off the top of a library is, before its kind
+#: (:func:`on_top`); the instructions that show it; and the kind's tokens in the words
+#: of ``draws``' arms.
+ON_TOP = "on_top:"
+_FROM_THE_TOP = frozenset({"Dig", "ExileTop", "RevealTop"})
+_DECK_WORDS = {"Subtype": "kinds:", "Type": "types:"}
+#: The key a spell half's own card (``faces``) holds its permanent half under.
+OTHER_HALF = "other_half"
 
 
 @dataclass(frozen=True)
@@ -105,7 +136,11 @@ class Gate:
     """One thing a line waits for: its ``kind`` (a key of ``holds``), how many (or which
     level), the ``mana`` that level asks, and ``when`` it is looked at; the ``colours``
     a price beside the cast asks that the card's own cost does not; whether the card
-    that asks is a creature of yours that is ``out``, and ``itself`` one of the kind."""
+    that asks is a creature of yours that is ``out``, and ``itself`` one of the kind (of
+    a card NOT out, its other half: :func:`_its_other_half`, ``mana`` that half's own);
+    the ``first`` link of the line, whose offer a :data:`MISSED` one waits to miss; the
+    ``asker``, in whose sets' decks the card :data:`ON_TOP` is one of the kind;
+    ``to_use``: without it the ability may not be used at all ("activate only if")."""
 
     kind: str
     least: int = 1
@@ -114,6 +149,9 @@ class Gate:
     colours: tuple[str, ...] = ()
     out: bool = False
     itself: bool = False
+    first: object = None
+    asker: str = ""
+    to_use: bool = False
 
 
 @functools.cache
@@ -309,6 +347,10 @@ def _in_the_turn(event: str, gate: Gate, turn: int) -> float:
         waited = turn_events.as_cast(event, gate.least, turn)
         if waited is not None:
             return waited
+    if gate.when == AT_THE_START and event in _STANDS:
+        turn -= 1
+        if not turn:
+            return 0.0
     own = turn_events.at_least(event, gate.least, turn)
     after = turn_events.at_least(event, gate.least, turn, after=True)
     stands = event in _STANDS and gate.when == EITHER_TURN
@@ -425,6 +467,8 @@ def when(gate: Gate, mana_value: float, board: Board, stays: Stays) -> When | No
         return lambda _turn: 1.0
     if kind == PUMPED_DIES:
         return lambda _turn: pumped_share(gate)
+    if kind == MISSED:
+        return _left_over(gate.first, mana_value, board, stays)
     if kind == BESIDE:
         return lambda turn: beside_share(gate, mana_value, board, turn)
     if kind.startswith(holds.NOT):
@@ -439,6 +483,28 @@ def when(gate: Gate, mana_value: float, board: Board, stays: Stays) -> When | No
         if None in arms:
             return None
         return lambda turn: 1 - math.prod(1 - cast("When", arm)(turn) for arm in arms)
+    if kind.startswith(holds.LAST_TURN):
+        # asked at each upkeep, the turn before it: every turn of a round is looked
+        # at once, your own and one for each opponent. An asker of one player's
+        # upkeeps alone has no card and is not read
+        event = kind.removeprefix(holds.LAST_TURN)
+        if gate.when != EACH_TURN or having.this_turn(event, 1) is None:
+            return None
+
+        def last(turn: int) -> float:
+            mean = cast("float", having.this_turn(event, turn))
+            own = cast("float", having.this_turn(event, turn, own=True))
+            theirs = 2 * mean - own
+            return (own + board.opponents * theirs) / (1 + board.opponents)
+
+        return last
+    if kind.startswith(holds.PAID_COST):
+        from mtg_utils._analysis.links.cost_impact import cheaper_casts_input
+
+        # the share of casts paid that way, counted on limited, carried elsewhere
+        keyword = kind.removeprefix(holds.PAID_COST)
+        paid = cheaper_casts_input()["keyword"][keyword]["share"]
+        return lambda _turn: paid
     if kind in DIED:
         return lambda turn: died(kind, least, turn, gate.when)
     if kind == LEVEL:
@@ -464,7 +530,7 @@ def when(gate: Gate, mana_value: float, board: Board, stays: Stays) -> When | No
         event = kind.removeprefix(holds.YOUR_ATTACK)
         return lambda turn: _of_your_attacks(event, least, turn)
     if kind == holds.MAX_SPEED:
-        return _at_max_speed(mana_value, board, stays, least)
+        return _at_max_speed(gate.when, mana_value, board, stays)
     if kind in rare_conditions.KEYS:
         return rare_conditions.chance(kind, least, board)
     if kind == holds.STORIED:
@@ -473,6 +539,9 @@ def when(gate: Gate, mana_value: float, board: Board, stays: Stays) -> When | No
         return lambda turn: dungeon_completed(kind, gate.when, turn)
     if kind == how_many.ON_IT:
         return lambda _turn: board.with_counter
+    if kind.startswith(ON_TOP):
+        top = on_top(kind, gate.asker)
+        return None if top is None else lambda _turn: top
     if kind.startswith(having.TARGET):
         named = tuple(kind.removeprefix(having.TARGET).split(having.AND))
         tokens = tuple(one for one in named if one != having.CREATURE)
@@ -493,12 +562,23 @@ def when(gate: Gate, mana_value: float, board: Board, stays: Stays) -> When | No
         marked = board.with_counter
         return lambda turn: 1 - board.none_named("yours", marked, turn=turn)
     if kind == holds.CAST_THIS_TURN:
-        casts = _own_casts()["own"]["instant_sorcery"]["mean"]
-        return lambda turn: min(casts[min(turn, len(casts)) - 1], 1)
+        from mtg_utils._analysis.links.cost_impact import own_casts
+
+        return lambda turn: min(own_casts("instant_sorcery", turn, board), 1)
     if kind == holds.SPENT_ON_IT:
         from mtg_utils._analysis.links.cost_impact import spent_share
 
-        return spent_share(least)
+        return spent_share(least, board)
+    if gate.itself and not gate.out:
+        from mtg_utils._analysis.links.impact import both_halves
+
+        others = _you_have(replace(gate, itself=False), board)
+        later = both_halves(gate.mana, mana_value)
+        if others is None or later is None:
+            return others
+        # cast after its Adventure, and still there for the turn after
+        its_own = later * board.survives_creature[1]
+        return lambda turn: 1 - (1 - others(turn)) * (1 - its_own)
     return _you_have(gate, board)
 
 
@@ -511,14 +591,31 @@ def _of_your_attacks(event: str, least: int, turn: int) -> float:
 
 def _you_have(gate: Gate, board: Board) -> When | None:
     """The chance that you have so many of a kind (``having``, ``how_many``), or that
-    one entered or you gained life this turn; ``None`` where no file holds it."""
+    one entered or you gained life this turn; ``None`` where no file holds it. The
+    files count a turn's END: an upkeep of yours (:data:`AT_THE_START`) finds what the
+    turn before left (CR 503.1a), and nothing on the first."""
     kind, least = gate.kind, gate.least
+    of_the_turn = kind in (having.GAINED, how_many.THEIR_LOSS)
+    if gate.when == AT_THE_START and not (
+        of_the_turn or kind.startswith(having.ENTERS)
+    ):
+        left = _you_have(replace(gate, when=OWN_TURN), board)
+        return None if left is None else lambda n: left(n - 1) if n > 1 else 0.0
     if kind == having.GAINED or kind.startswith(having.ENTERS):
         if gate.when == AS_CAST and kind == having.GAINED:
             return lambda turn: turn_events.as_cast("gained", least, turn) or 0.0
         mine = gate.when != BOTH
+        if gate.itself:
+            # the average deck's turns with a gain, and those its own attack brings one
+            return lambda turn: (
+                1
+                - (1 - (having.this_turn(kind, turn, own=True, board=board) or 0.0))
+                * (1 - board.attack_rate)
+            )
         if least == 1 and having.this_turn(kind, 1, own=mine) is not None:
-            return lambda turn: having.this_turn(kind, turn, own=mine) or 0.0
+            return lambda turn: (
+                having.this_turn(kind, turn, own=mine, board=board) or 0.0
+            )
         event = _ENTERED.get(kind.removeprefix(having.ENTERS))
         return None if event is None else lambda turn: _in_the_turn(event, gate, turn)
     if kind == how_many.THEIR_LOSS or kind.startswith(how_many.PERMANENT):
@@ -612,33 +709,74 @@ def asked_by(kind: str, card: dict) -> str:
     return holds.OWN_DUNGEON if does & _VENTURES else kind
 
 
-def _at_max_speed(mana_value: float, board: Board, stays: Stays, rises: int) -> When:
-    """The share of the turns the card is out on which your speed has risen
-    ``rises`` times since it arrived (CR 702.179d): one rise on a turn of yours an
-    opponent loses life, at the counted share of such turns
-    (``how_many.THEIR_LOSS``). Another card's engines are not counted (low)."""
-    from mtg_utils._analysis.links.impact import arrival_profiles
+@functools.cache
+def max_speed() -> Mapping[str, Any]:
+    """The pinned counts (``data/max_speed.json``)."""
+    path = files("mtg_utils").joinpath("data/max_speed.json")
+    return json.loads(path.read_text(encoding="utf-8"))
 
-    @functools.cache
-    def there(arrived: int, turn: int) -> float:
-        chances = [1.0] + [0.0] * rises
-        for u in range(arrived, turn):
-            p = how_many.their_loss(1, board, u)
-            for k in reversed(range(rises)):
-                chances[k + 1] += chances[k] * p
-                chances[k] *= 1 - p
-        return chances[rises]
 
-    def at(turn: int) -> float:
-        held = all_of = 0.0
-        for arrived, weights in arrival_profiles(mana_value, board, stays):
-            for out_on, weight in weights:
-                if out_on == turn:
-                    all_of += weight
-                    held += weight * there(arrived, turn) if turn > arrived else 0
-        return held / all_of if all_of else 0.0
+#: The kinds of ``max_speed.json``, by what the card is while out.
+_ENGINES = {"creature": "creature", "mana_creature": "creature", "other_land": "land"}
 
-    return at
+
+def _finds_your_speed(link: object, delivery: str) -> str:
+    """When a line finds your speed, which rises once in a turn of yours, as a rule in
+    its combat (CR 702.179d): what stands does on both turns of a round, and what dies
+    does on either; a draw, a step before the end step and an attack find what the turn
+    before left; the end step and what a player picks the moment of, an ability or a
+    cast, this turn's rise too."""
+    if getattr(link, "graveyard", False):
+        return IN_ITS_GRAVE
+    if delivery == "triggered:phase":
+        yours = getattr(link, "turns", "") in ("", "one")
+        step = _STEPS.get(str(getattr(link, "step", "")), IN_COMBAT)
+        return step if yours else AT_THE_END
+    if delivery in ("replacement", "triggered:drawn"):
+        return AT_THE_START  # the draw step's own card, most of what is drawn
+    if delivery.startswith("triggered:attacks"):
+        return IN_COMBAT
+    picked = ("triggered:enters", "triggered:cast_spell", "spell", TURNED_UP)
+    if delivery in picked or delivery.startswith("activated"):
+        return AT_THE_END
+    return BOTH
+
+
+def _at_max_speed(looked: str, mana_value: float, board: Board, stays: Stays) -> When:
+    """The share of the turns the card is out on which your speed is 4 (CR 702.179e),
+    counted on the decks that hold such cards, by the turn each copy came: each of them
+    starts your engines itself, and an engine that came before it counts too. As the
+    turn begins, or as it ends (``looked``: :func:`_finds_your_speed`; your own turn
+    alone, an attack, is asked as it begins). Of a card that lies in its graveyard the
+    copies that left are asked. Limited's counts, carried elsewhere."""
+    from mtg_utils._analysis.links.impact import arrival_class, from_turn
+
+    buried = looked == IN_ITS_GRAVE
+    counts = max_speed()["gone" if buried else _ENGINES.get(stays, "other")]
+    sides = {
+        **dict.fromkeys((OWN_TURN, AT_THE_START, IN_COMBAT), ("begins",)),
+        **dict.fromkeys((BOTH, EACH_TURN), ("begins", "ends")),
+    }.get(looked, ("ends",))
+    last_row, last_turn = len(counts["ends"]), len(counts["ends"][0])
+
+    def there(came: int, turn: int) -> float:
+        row, at = min(came, last_row) - 1, min(turn, last_turn) - 1
+        return sum(counts[side][row][at] for side in sides) / len(sides)
+
+    if stays in ("spell", ""):
+        return lambda turn: there(turn, turn)  # cast on the very turn that asks
+    held: dict[int, float] = {}
+    every: dict[int, float] = {}
+    for came, share in board.arrival.turns(
+        mana_value, board.reaches, arrival_class(stays)
+    ):
+        out = dict(from_turn(came, board, stays, 0, mana_value, share))
+        lies = dict(from_turn(came, board, "", 0, mana_value, share)) if buried else {}
+        for turn, weight in (lies or out).items():
+            asked = weight - out.get(turn, 0.0) if buried else weight
+            every[turn] = every.get(turn, 0.0) + asked
+            held[turn] = held.get(turn, 0.0) + asked * there(came, turn)
+    return lambda turn: held[turn] / every[turn] if every.get(turn, 0.0) > 0 else 0.0
 
 
 def price(card: dict, level: int) -> int:
@@ -732,6 +870,8 @@ def looked_at(link: object, kind: str) -> str:
     delivery = str(getattr(link, "delivery", ""))
     if kind in _DUNGEONS and delivery != "static":
         return _STEPS.get(str(getattr(link, "step", "")), IN_COMBAT)
+    if kind.removeprefix(holds.NOT) == holds.MAX_SPEED:
+        return _finds_your_speed(link, delivery)
     if kind.removeprefix(holds.NOT) == holds.YOUR_TURN and hasattr(link, "stops"):
         # a protection stops what would take your creature, as often as that comes then
         return AS_YOURS_LEAVES
@@ -746,6 +886,11 @@ def looked_at(link: object, kind: str) -> str:
         # "whenever ... during your turn": an event of either turn, but an attack, a
         # step of yours and an entering are your own turn's
         return OWN_TURN if delivery in _OWN_TURNS else BOTH
+    if delivery == "triggered:phase" and looked == OWN_TURN:
+        # an opponent's upkeep comes right after your turn and finds what it left
+        yours = getattr(link, "turns", "") != "opponents"
+        starts = _STEPS.get(str(getattr(link, "step", ""))) == AT_THE_START
+        return AT_THE_START if yours and starts else looked
     return looked
 
 
@@ -819,6 +964,46 @@ def _your_pick(target: object, card: dict, link: object) -> bool:
     )
 
 
+def _shows_the_top(card: dict, link: object) -> bool:
+    """Whether a line looks at, reveals or exiles the one card on top of a library, so
+    that "that card" is no target ("exile the top card of your library. If that card is
+    a Hero card, …": Daredevil, Man Without Fear)."""
+    at = unit_of(card, link)
+    return at is not None and any(
+        tag_of(one.node) in _FROM_THE_TOP
+        and fixed_count(getattr(one.node, "count", None)) == 1
+        for one in at[0].units[at[1]].effects
+    )
+
+
+def of_the_top(kind: str, card: dict, link: object) -> str:
+    """``kind``, what "that card" must be (:data:`having.TARGET`), as what the card on
+    top of your library is where the line names no target and shows that one."""
+    if not kind.startswith(having.TARGET) or not _shows_the_top(card, link):
+        return kind
+    if _target_asked(kind, card, link) is not None:
+        return kind
+    return ON_TOP + kind.removeprefix(having.TARGET)
+
+
+def on_top(kind: str, asker: str) -> float | None:
+    """How often the card on top of your library is of ``kind`` (:data:`ON_TOP`): its
+    share of a deck of the sets that play ``asker`` (``draw_impact._arm_share``);
+    ``None`` for a kind no file counts in a deck."""
+    from mtg_utils._analysis.links.draw_impact import _arm_share
+
+    words = []
+    for one in kind.removeprefix(ON_TOP).split(having.AND):
+        head, _, name = one.partition(":")
+        if one == having.CREATURE:
+            words.append("creature")
+        elif head in _DECK_WORDS and name:
+            words.append(_DECK_WORDS[head] + name)
+        else:
+            return None
+    return _arm_share(tuple(words), asker)
+
+
 def _of_the_target(kind: str, card: dict, link: object) -> str:
     """What a condition on a link's TARGET asks: where that target
     (:func:`_target_asked`) is a creature of yours, that you have one of the kind (you
@@ -828,6 +1013,8 @@ def _of_the_target(kind: str, card: dict, link: object) -> str:
     named = kind.removeprefix(having.TARGET)
     if _arm(link) is not None and "HasColor:" in named:
         return ""
+    if (top := of_the_top(kind, card, link)) != kind:
+        return top
     if not _your_pick(_target_asked(kind, card, link), card, link):
         return kind
     creature = having.CREATURE in named.split(having.AND)
@@ -869,9 +1056,38 @@ def brings_its_own(kind: str, card: dict, link: object) -> bool:
     if named in holds.GIVEN:
         return fed.gives_its_own(card)
     subtypes = [t for t in named.split(having.AND) if t.startswith("Subtype:")]
+    # an outlaw is any of five types (CR 700.12)
     return moment(link) != AS_CAST and any(
-        gives_kind(card, one.removeprefix("Subtype:")) for one in subtypes
+        gives_kind(card, arm)
+        for one in subtypes
+        for arm in one.removeprefix("Subtype:").split("|")
     )
+
+
+def _drinks(card: dict, link: object) -> bool:
+    """Whether ``link`` asks on its player's own turn, of a creature whose
+    lifelink gains some life at each attack (CR 702.15b)."""
+    at = unit_of(card, link)
+    return at is not None and moment(link) == OWN_TURN and fed.gains_as_it_hits(at[0])
+
+
+def _its_other_half(tokens: tuple[str, ...], card: dict, link: object) -> int | None:
+    """The mana value of the creature on the other half of an Adventure (``faces``), if
+    what the Adventure lets its player do LATER ("for as long as they remain exiled, you
+    may play them if you control a Wizard") asks for what that creature is, cast from
+    exile after it (CR 716.3d); ``None`` for any other line."""
+    from mtg_utils._analysis.links.deaths import card_meets_narrowing
+    from mtg_utils._analysis.links.impact import printed_value, stays_as
+
+    creature = card.get(OTHER_HALF)
+    later = getattr(link, "window", "") in ("none", "next_turn", "untyped")
+    if not (tokens and later and creature) or stays_as(creature) != "creature":
+        return None
+    is_one = any(
+        card_meets_narrowing(tree, tokens, None, types=True)
+        for tree in trees_for(creature)
+    )
+    return round(printed_value(creature)) if is_one else None
 
 
 def _gate(cond: object, card: dict, link: object) -> Gate | None:
@@ -908,6 +1124,8 @@ def _gate(cond: object, card: dict, link: object) -> Gate | None:
     tokens = tuple(t for t in named.split(having.AND) if t != having.CREATURE)
     its_own = out and is_named(tokens, cast("Any", link), card)
     itself = may_be_it and out and (not tokens or its_own)
+    if kind == having.GAINED:
+        itself = out and least == 1 and _drinks(card, link)
     kind = standing(kind, least, others=others, itself=its_own)
     kind, least = whose_attack(kind, least, link, card)
     asked_at = looked_at(link, kind)
@@ -915,7 +1133,16 @@ def _gate(cond: object, card: dict, link: object) -> Gate | None:
         asked_at = AS_YOURS_LEAVES
     if asked_at == AS_IT_DIES and others:
         least += 1
-    gate = Gate(kind, least, when=asked_at, out=out, itself=itself)
+    half = None if itself else _its_other_half(tokens, card, link)
+    gate = Gate(
+        kind,
+        least,
+        mana=half or 0,
+        when=asked_at,
+        out=out,
+        itself=itself or half is not None,
+        asker=str(card.get("name") or "") if kind.startswith(ON_TOP) else "",
+    )
     if named == holds.THEIR_OWN_TURN and gate.when != ITS_EVENT:
         return None  # whose it is only the event's own rate says
     read = when(gate, printed_value(card), LIMITED, stays)
@@ -924,7 +1151,9 @@ def _gate(cond: object, card: dict, link: object) -> Gate | None:
 
 def _stated(node: object) -> list[object]:
     """Every condition typed on ``node`` or on an effect inside it, each once; one
-    inside another is that one's own."""
+    inside another is that one's own, and one of a repeat ("Then if an opponent controls
+    more lands than you, repeat this process once": Claim Jumper) gates the next pass
+    alone."""
     found: list[object] = []
 
     def walk(one: object) -> None:
@@ -937,7 +1166,7 @@ def _stated(node: object) -> list[object]:
                 if name == "condition" and isinstance(value, TypedMirrorNode):
                     if value not in found:
                         found.append(value)
-                else:
+                elif name != "repeat_until":
                     walk(value)
 
     walk(node)
@@ -954,92 +1183,345 @@ def _over_all(node: object, count: int) -> object | None:
     return None
 
 
-#: A condition that asks about what the line did before it, or joins another's.
-_OF_THE_ONE_BEFORE = frozenset(
-    {"EffectOutcome", "WhenYouDo", "PreviousEffectAmount", "ZoneChangedThisWay"}
-    | {"Not", "And"}
-)
+#: What a sentence asks of an offer made before it: "if you do", followed as printed
+#: (CR 608.2c), and "when you do", a reflexive trigger (CR 603.12).
+_OF_AN_OFFER = frozenset({"EffectOutcome", "WhenYouDo"})
+_PLAYER_DID = "ScopedPlayerMatches"
 
 
-def _of_its_sentence(node: object, link: object) -> object | None:
-    """The condition of the sentence ``link``'s instruction is in, where several of the
-    line's sentences state one each ("create a Treasure token if an opponent controls
-    more lands than you. You gain 4 life if an opponent has more life than you"): each
-    waits on its own (``reads.gating_wrappers``; CR 608.2c). ``None`` where a condition
-    is on the whole trigger (CR 603.4), where one asks about what another did, or where
-    more than one sentence could be the link's."""
-    stated = _stated(node)
-    if isinstance(getattr(node, "condition", None), TypedMirrorNode) or any(
-        tag_of(cond) in _OF_THE_ONE_BEFORE for cond in stated
-    ):
-        return None
-    found = []
-    for effect in iter_typed_nodes(node):
-        if _does(link, effect):
-            chain = gating_wrappers(node, effect)
-            conds = [getattr(one, "condition", None) for one in chain.wrappers]
-            found.append([c for c in conds if isinstance(c, TypedMirrorNode)])
-    alone = len(found) == 1 and len(found[0]) == 1
-    return found[0][0] if alone else None
+def _of_an_offer(cond: object) -> bool:
+    """Whether a condition asks only whether an offer before it was taken up
+    (:data:`_OF_AN_OFFER`), or whether its player did as the line told them ("If you
+    search your library this way, shuffle")."""
+    done = getattr(cond, "filter", None) if tag_of(cond) == _PLAYER_DID else None
+    return tag_of(cond) in _OF_AN_OFFER or tag_of(done) == "PerformedActionThisWay"
 
 
-def _does(link: object, effect: object) -> bool:
+def does(link: object, effect: object) -> bool:
     """Whether ``effect`` is the instruction ``link`` reads, by its verb and, of a
-    token, by whether it is a creature."""
+    token, by its name (a Treasure's mana) or whether it is a creature."""
     from mtg_utils._analysis.links.bodies import BodyLink, MadeBodyLink
 
-    if tag_of(effect) != getattr(link, "verb", "Token"):
-        return False
-    if tag_of(effect) != "Token":
-        return True
+    made = next(iter(getattr(link, "body_effects", ())), "Token")
+    verb = str(getattr(link, "verb", made)).partition("/")[0]
+    if tag_of(effect) != "Token" or verb != "Token":
+        named = tag_of(effect) == "Token" and getattr(effect, "name", None) == verb
+        return named or (tag_of(effect) == verb and _puts_it_there(link, effect))
     creature = "Creature" in map(str, list_field(effect, "types"))
     return creature == isinstance(link, (BodyLink, MadeBodyLink))
+
+
+def _puts_it_there(link: object, effect: object) -> bool:
+    """Whether a card moved goes where ``link`` counts it: a card drawn to the hand, a
+    permanent that enters to the battlefield."""
+    from mtg_utils._analysis.links.draws import DrawLink
+    from mtg_utils._analysis.links.enters import EnterLink
+
+    if tag_of(effect) != "ChangeZone":
+        return True
+    to = str(getattr(effect, "destination", ""))
+    if isinstance(link, DrawLink):
+        return to == "Hand"
+    return to == "Battlefield" if isinstance(link, EnterLink) else True
+
+
+def _of_the_clauses(node: object) -> frozenset[int]:
+    """The clauses of a line's own text (ids): its first, each later one, each mode and
+    each other arm; not those of an ability it gives or of one it sets up for later."""
+    found: set[int] = set()
+    left = [getattr(node, "execute", None) or node]
+    while left:
+        one = left.pop()
+        if isinstance(one, TypedMirrorNode) and id(one) not in found:
+            found.add(id(one))
+            left += [
+                getattr(one, name, None) for name in ("sub_ability", "else_ability")
+            ]
+            left += list_field(one, "mode_abilities")
+    return frozenset(found)
+
+
+def _on_its_way(
+    tree: ConceptTree, index: int, link: object
+) -> tuple[list[object], bool] | None:
+    """(the typed conditions between a line's event and the instruction ``link`` reads,
+    whether they are all it waits on): the line's own, those of its own sentence, and
+    those of the offer an "if you do" asks about. What a LATER sentence asks is none of
+    them ("draw a card if you control a creature with a counter on it. If you don't draw
+    a card this way, ...": the draw asks the counter alone). ``None`` where no one
+    instruction is the link's, where nothing stands before it (it waits on its arm, or
+    on a word no condition types), or it sits in an arm its outcome record weighs."""
+    unit = tree.units[index]
+    clauses = _of_the_clauses(unit.node)
+    ways = [
+        _way_to(tree, unit, effect, clauses)
+        for effect in iter_typed_nodes(unit.node)
+        if does(link, effect)
+    ]
+    if not ways or None in ways or any(way != ways[0] for way in ways):
+        return None
+    return ways[0] if ways[0] and ways[0][0] else None
+
+
+def _way_to(
+    tree: ConceptTree, unit: AbilityUnit, effect: object, clauses: frozenset[int]
+) -> tuple[list[object], bool] | None:
+    """:func:`_on_its_way` of one instruction of a line."""
+    chain = gating_wrappers(unit.node, effect)
+    site = terms.site(tree, effect)
+    if site is None or not chain.wrappers:
+        return None
+    if any(id(one) not in clauses for one in chain.wrappers):
+        return None
+    # "activate only if ..." stands before every instruction of its line (CR 602.1b)
+    asked = list(restricting_conditions(unit.node))
+    inside = list_field(effect, "static_abilities")
+    halves = counters_or_body(unit) or ()
+    for owner in (unit.node, *reversed(chain.wrappers), *inside):
+        cond = getattr(owner, "condition", None)
+        if not isinstance(cond, TypedMirrorNode) or _of_an_offer(cond):
+            continue
+        if effect in halves and getattr(owner, "effect", None) is effect:
+            continue  # which of the two halves happens is the choice of the target
+        if tag_of(cond) == "Not" and _of_an_offer(getattr(cond, "condition", None)):
+            return None
+        asked.append(cond)
+    alone = not any(c.leaf == terms.UNREAD_CONDITION for c in site.record.conditions)
+    if terms.after_is_condition(site):
+        offer = _offer_free_but_for_its_condition(tree, unit, site.record.after)
+        before = None if offer is None else _way_to(tree, unit, offer, clauses)
+        if before is None:
+            alone = False
+        else:
+            asked += before[0]
+            alone = alone and before[1]
+    return [cond for n, cond in enumerate(asked) if cond not in asked[:n]], alone
+
+
+def _offer_free_but_for_its_condition(
+    tree: ConceptTree, unit: AbilityUnit, after: terms.After | None
+) -> object | None:
+    """The instruction an "if you do" asks about, where that instruction stands under a
+    typed condition and asks nothing beside it: your own "you may" (a free choice, the
+    owner's ruling G62) or no offer at all, what it gives up priced as a cost ("If you
+    control a Raccoon, you may discard a card. If you do, draw a card"; CR 118.12)."""
+    if after is None or after.on is None or after.waits_on != "conditional_option":
+        return None
+    if after.relation not in ("did", "when_did"):
+        return None
+    told = terms.terms(tree)
+    if not terms.option_deciders(told.get(after.on)) <= {"you"}:
+        return None
+    every = [n for n in iter_typed_nodes(unit.node) if told.key_of(n) == after.on]
+    given = told.given_with.get(after.on, ())
+    if any(tag_of(one) == "Reveal" for one in every):
+        # showing a card looked at gives nothing up, nor does the mana it brings
+        given = [
+            p
+            for p in given
+            if p.what != "reveal_behold"
+            and (p.what != "mana" or p.surface != "mandatory")
+        ]
+    return every[0] if every and all(map(terms.priced_on_resolution, given)) else None
 
 
 def _waits_on_another(tree: ConceptTree, index: int) -> bool:
     """Whether an instruction of the unit waits on a payment, another's choice or a
     clause nobody typed: a condition beside the typed ones."""
-    told = terms.terms(tree)
+    told, unit = terms.terms(tree), tree.units[index]
     return any(
         terms.after_is_condition(terms.site_of(tree, key))
         or any(c.leaf == terms.UNREAD_CONDITION for c in record.conditions)
         for key, record in told.items()
-        if key.unit == index and key.origin not in ("keyword", "rule", "card")
+        if (key.origin, key.unit) == (unit.origin, unit.index)
     )
 
 
 def unit_gates(
     card: dict, tree: ConceptTree, index: int, link: object
 ) -> tuple[tuple[Gate, ...], bool]:
-    """(the gates in what a line's link waits for, whether they are all it asks): the
-    one condition its unit states, on the whole line or on one effect of it, its parts
-    all asked together; of several, the one that gates the others."""
+    """(the gates in what a line's link waits for, whether they are all it asks): what
+    stands on the way to its own instruction (:func:`_on_its_way`), its parts all asked
+    together. Where no one instruction is found, the one condition the unit states, on
+    the whole line or on one effect of it; of several, the one that gates the others."""
     node = tree.units[index].node
-    stated = _stated(node)
-    alone = not _waits_on_another(tree, index)
-    if len(stated) > 1 and (own := _of_its_sentence(node, link)) is not None:
-        stated = [own]
-    elif len(stated) > 1 and (over := _over_all(node, len(stated))) is not None:
+    way = _on_its_way(tree, index, link)
+    to_use = [] if way else list(restricting_conditions(node))
+    stated = way[0] if way else _stated(node) or to_use
+    counted = getattr(link, "own_use", None)
+    if counted is not None and counted.holds:
+        # the line's own count holds the line's own condition (``own_counts.on``)
+        of_the_line = conditions_of_the_line(tree.units[index])
+        stated = [cond for cond in stated if cond not in of_the_line]
+    offered = counted is not None and counted.accepted is not None
+    alone = offered or (way[1] if way else not _waits_on_another(tree, index))
+    if (
+        not way
+        and len(stated) > 1
+        and (over := _over_all(node, len(stated))) is not None
+    ):
         # one that gates every other: what waits on a later one waits on it too, and an
         # "if you do" among them is a condition only where :func:`_waits_on_another`
         # (what a line used again gives up each time is ``paid``'s: one chance, once)
-        alone = alone and all(
-            c is over or tag_of(c) in ("EffectOutcome", "WhenYouDo") for c in stated
-        )
+        alone = alone and all(c is over or _of_an_offer(c) for c in stated)
         stated = [over]
-    if len(stated) != 1:
+    if not stated or (len(stated) > 1 and not way):
         return (), False
-    asked = holds.unwrapped(stated[0])
-    said = list_field(asked, "conditions") if tag_of(asked) == "And" else [asked]
-    parts = [part for n, part in enumerate(said) if part not in said[:n]]
-    found = [_gate(part, card, link) for part in parts]
+    found = [_gate(part, card, link) for part in _parts(stated)]
+    first = _parts(list(restricting_conditions(node)))
+    found = [
+        replace(gate, to_use=True) if gate and part in first else gate
+        for part, gate in zip(_parts(stated), found, strict=True)
+    ]
     gates = tuple(dict.fromkeys(g for g in found if g is not None))
+    if getattr(link, "verb", "") == _SEARCHED:
+        # a card searched for is its player's pick, no card off the top (CR 701.23a)
+        gates = tuple(g for g in gates if g.kind != holds.LAND_REVEALED)
     return gates, alone and None not in found
+
+
+def _parts(stated: Sequence[object]) -> list[object]:
+    """Every single thing ``stated`` asks, once: an "and" part by part, less a mode
+    picked as the permanent entered (a free choice, ``terms.MODE_AS_ENTERED``) and less
+    that there is a target at all, beside what the target must be."""
+    said: list[object] = []
+    for cond in stated:
+        asked = holds.unwrapped(cond)
+        every = list_field(asked, "conditions") if tag_of(asked) == "And" else [asked]
+        said += [part for part in every if part not in said]
+    if any(tag_of(part) == "TargetMatchesFilter" for part in said):
+        said = [part for part in said if tag_of(part) != "HasObjectTarget"]
+    return [part for part in said if tag_of(part) not in terms.MODE_AS_ENTERED]
+
+
+def conditions_of_the_line(unit: AbilityUnit) -> tuple[object, ...]:
+    """The conditions without which the whole ability is never used, so never logged:
+    the "if" right after a trigger's event (CR 603.4), an "activate only if"
+    (CR 602.5). What an effect asks as it resolves is not among them."""
+    stated = getattr(unit.node, "condition", None) if unit.origin == "trigger" else None
+    asked = [stated] if isinstance(stated, TypedMirrorNode) else []
+    return (*asked, *restricting_conditions(unit.node))
+
+
+def asked_to_use(link: object, card: dict) -> bool:
+    """Whether an "activate only if" stands before the ability ``link`` reads."""
+    at = unit_of(card, link)
+    if at is None:
+        return False
+    return any(True for _ in restricting_conditions(at[0].units[at[1]].node))
+
+
+def uncounted_to_use(link: object, card: dict) -> bool:
+    """Whether the ability ``link`` reads asks "activate only if" something no file
+    counts, so the one condition value stands for it."""
+    at = unit_of(card, link)
+    if at is None:
+        return False
+    asked = _parts(list(restricting_conditions(at[0].units[at[1]].node)))
+    return any(_gate(part, card, link) is None for part in asked)
+
+
+def _makes_an_offer(node: object) -> bool:
+    """Whether something ``node`` does is a player's to take or leave ("you may"; of a
+    card in a hand shown, "you may choose")."""
+    return any(
+        getattr(one, name, None) is True
+        for one in iter_typed_nodes(node)
+        for name in ("optional", "choice_optional")
+    )
+
+
+#: The activation restrictions that name a state its permanent is in: a level
+#: (CR 717.2a, 711.2a), counters enough (CR 722.2a), a solved Case (CR 702.169d).
+_STATES = frozenset(
+    {"ClassLevelIs", "CounterThreshold", "IsSolved", "LevelCounterRange"}
+)
+
+
+def _asked_as_it_resolves(link: object, card: dict) -> bool:
+    """Whether what ``link`` reads still waits on something once its ability was used
+    and logged: a condition of its own sentence, an offer nobody counted, or a
+    condition phase typed nowhere, which nothing says the count holds. Where the share
+    of a "you may" that was taken is counted, that share holds its "if you do"; one
+    that follows no offer (The Misty Mountains Cold's hangs on four Treasures) stays
+    asked, and no share is counted for it. An offer no reader takes for a condition
+    ("you may pay 2 life. If you do, draw a card": :func:`_waits_on_another`) is none
+    here either, so beside it the line's own condition is all there was (Sanguine
+    Spy)."""
+    one = cast("Any", link)
+    at = unit_of(card, link)
+    if at is None:
+        return True
+    if one.delivery == "triggered:classlevelgained":
+        return False
+    tree, index = at
+    unit = tree.units[index]
+    offered = _waits_on_another(tree, index)
+    if offered and one.own_use.accepted is None:
+        return True
+    of_the_line = conditions_of_the_line(unit)
+    restrictions = list_field(unit.node, "activation_restrictions")
+    offers = _makes_an_offer(unit.node)
+    taken = one.own_use.accepted is not None and offers
+    states = any(tag_of(r) in _STATES for r in restrictions)
+    if not (of_the_line or offered or taken or states):
+        return True
+    left = [
+        cond
+        for cond in _stated(unit.node)
+        if cond not in of_the_line and not (offers and tag_of(cond) in _OF_AN_OFFER)
+    ]
+    done = [part for part in iter_typed_nodes(unit.node) if does(link, part)]
+    return bool(left) and (
+        not done
+        or any(
+            getattr(wrapper, "condition", None) in left
+            for part in done
+            for wrapper in gating_wrappers(unit.node, part).wrappers
+        )
+    )
+
+
+#: What a family's link says of the condition its number counts by itself (several of a
+#: kind, a cast from another zone), as it stands once the line's own count holds it.
+_MET = {"threshold": None, "cast_elsewhere": False}
+
+
+def asks_before_its_use(link: object, card: dict) -> bool:
+    """Whether the condition on ``link``, one with its line's own count on it, is the
+    line's own, without which it is never used and logged."""
+    one = cast("Any", link)
+    return bool(one.conditional) and not _asked_as_it_resolves(link, card)
+
+
+def held_by_its_count[L](link: L, card: dict) -> L:
+    """``link``, with its line's own count on it (``own_use``), read past what the count
+    holds: the row of its event, the line's own condition and the gates that answer it.
+    What its effect asks as it resolves is asked again by itself; a growth by its own
+    uses (:func:`by_its_uses`) and the arm an "instead" picks stay."""
+    one = cast("Any", link)
+    names = {f.name for f in fields(one)}
+    if "rate_event" in names:
+        one = replace(one, rate_event="")
+    waits = getattr(one, "waits_for", ())
+    if any(arm.kind in ("instead", "otherwise") for arm in getattr(one, "branch", ())):
+        return one
+    if not (one.conditional or waits) or any(g.kind == GROWING for g in waits):
+        return one
+    if "waits_for" in names:
+        one = replace(one, waits_for=())
+    if _asked_as_it_resolves(one, card):
+        return on(replace(one, conditional=True), card)
+    met = {name: value for name, value in _MET.items() if name in names}
+    return replace(_past(one), **met)
 
 
 def unit_of(card: dict, link: object) -> tuple[ConceptTree, int] | None:
     """The tree and the index of the one unit ``link`` reads: its ``unit`` (a token
-    link's ``made_in``), or, for a removal link, the one its ``ability`` key names."""
+    link's ``made_in``), or, for a removal link, the one its ``ability`` key names.
+    Where several share the key (all an Aura does to its creature, the abilities paid
+    with the tap or with the card itself), the link's own place on the key's face says
+    which."""
     from mtg_utils._analysis.links.deaths import ability_key
 
     trees = trees_for(dict(card))
@@ -1058,9 +1540,8 @@ def unit_of(card: dict, link: object) -> tuple[ConceptTree, int] | None:
         if key and ability_key(tree, n, unit) == key
     ]
     at = getattr(link, "unit_index", -1)
-    if at >= 0 and key.endswith(ON_HOST) and cast("Any", link).delivery == "static":
-        # what an attachment does to its creature: its statics share the one key
-        face = key.removesuffix(ON_HOST)
+    if len(found) != 1 and key and at >= 0:
+        face = key.partition("|")[0]
         found = [(t, at) for t in trees if t.name == face and at < len(t.units)]
     return found[0] if len(found) == 1 else None
 
@@ -1150,6 +1631,94 @@ def pumped_share(gate: Gate) -> float:
     return float(having.turn_counts()["pumped_dies"][gate.when])
 
 
+def missed(link: object, card: dict) -> Gate | None:
+    """What ``link`` waits for where it is the second of two arms of one instruction and
+    ANOTHER family counts the first ("put a land card from among the milled cards into
+    your hand. If you can't, create a Treasure token"): that the first did not come, one
+    less its share (ruling G722 (1); CR 608.2c). ``None`` for any other link, and where
+    the first is certain or its player's free choice: the two are options then, each at
+    its full number (the owner's decisions 122 and 125)."""
+    from mtg_utils._analysis.links.draw_impact import looks_for, may_miss
+    from mtg_utils._analysis.links.draws import card_draw_links
+    from mtg_utils._analysis.links.mana import card_mana_links
+
+    arm = _declined_arm(link)
+    second = arm.arm == "taken" if arm else getattr(link, "condition", "") in _IF_MISSED
+    if not second:
+        return None
+    at = unit_of(card, link)
+    for one in (*card_draw_links(card), *card_mana_links(card)):
+        other = _declined_arm(one)
+        if other is None:
+            # what the line looked for, where the record sets it in no arm
+            before = looks_for(one)
+        else:
+            before = arm and (other.group, other.arm) == (arm.group, "rest")
+        if type(one) is type(link) or not before or unit_of(card, one) != at:
+            continue
+        first = cast("Any", on(one, card))
+        if getattr(first, "if_it_is_one", False) or may_miss(first):
+            # what the whole line asks stands before both arms, :func:`_whole_line`'s
+            asked, _whole = _whole_line(link, card)
+            waits = tuple(gate for gate in first.waits_for if gate not in asked)
+            return Gate(MISSED, first=replace(first, waits_for=waits))
+    return None
+
+
+def _whole_line(link: object, card: dict) -> tuple[tuple[Gate, ...], bool]:
+    """(the gates in what the whole line of a :func:`missed` arm asks before either arm:
+    a trigger's own "if", CR 603.4; whether they are all of it)."""
+    at = unit_of(card, link)
+    asked = getattr(at[0].units[at[1]].node, "condition", None) if at else None
+    if not isinstance(asked, TypedMirrorNode):
+        return (), True
+    asked = holds.unwrapped(asked)
+    parts = list_field(asked, "conditions") if tag_of(asked) == "And" else [asked]
+    found = [_gate(part, card, link) for part in parts]
+    return tuple(g for g in found if g is not None), None not in found
+
+
+def drawn_first(card: dict) -> frozenset[object]:
+    """The groups of ``card``'s "if you don't" whose first arm is a card that may not
+    come (``draw_impact.may_miss``), counted by the card number."""
+    from mtg_utils._analysis.links.draw_impact import may_miss
+    from mtg_utils._analysis.links.draws import card_draw_links
+
+    arms = ((one, _declined_arm(one)) for one in card_draw_links(card))
+    return frozenset(
+        arm.group for one, arm in arms if arm and arm.arm == "rest" and may_miss(one)
+    )
+
+
+def _declined_arm(link: object) -> Branch | None:
+    """The arm of an "if you don't" ``link`` sits in, the innermost."""
+    arms = [b for b in getattr(link, "branch", ()) if b.kind == "if_not"]
+    return arms[-1] if arms else None
+
+
+def _left_over(
+    first: object, mana_value: float, board: Board, stays: Stays
+) -> When | None:
+    """What a line's ``first`` offer leaves to the arm after it, by own turn: one less
+    how often it came (``draw_impact.comes``; a land card on top at a deck's share)."""
+    from mtg_utils._analysis.links.card_kinds import LAND, off_the_top
+    from mtg_utils._analysis.links.draw_impact import comes
+
+    read = [when(g, mana_value, board, stays) for g in cast("Any", first).waits_for]
+    if None in read:
+        return None
+    waits = cast("list[When]", read)
+
+    def left(turn: int) -> float:
+        if getattr(first, "if_it_is_one", False):
+            came = off_the_top((LAND,))
+        else:
+            came = comes(cast("Any", first), board, turn)
+        return 1 - came * math.prod(there(turn) for there in waits)
+
+    return left
+
+
 def counted_condition(link: object, card: dict) -> Gate | None:
     """The gate that answers ``link``'s own condition past its line's, if one does."""
     return beside_the_cast(link, card) or pumped_dies(link, card)
@@ -1176,6 +1745,41 @@ def beside[L](link: L, card: dict) -> L:
     return replace(one, beside_cast=asked, conditional=False, unpriced=unpriced)
 
 
+#: The words an attack counted by its attackers answers.
+_COUNTED_ATTACK = (_A_CONDITION, "a watched object the rate does not read")
+
+
+def _attack_row(unit: AbilityUnit, link: object) -> str:
+    """The counted row of an attack trigger that asks how many attack, where the line
+    asks nothing else: "a creature you control attacks alone" (CR 506.5) and "a player
+    attacks with five or more creatures". ``""`` for any other line."""
+    from mtg_utils._analysis.links import how_often
+
+    if getattr(link, "delivery", "") != "triggered:attacks":
+        return ""
+    if unit.origin != "trigger" or not hasattr(link, "rate_event"):
+        return ""
+    node = cast("Any", unit.node)
+    if getattr(getattr(node, "execute", None), "condition", None) is not None:
+        return ""
+    asks = cast("Any", getattr(node, "condition", None))
+    watched = getattr(node, "valid_card", None)
+    if tag_of(asks) == "Not":
+        alone = cast("Any", getattr(asks, "condition", None))
+        yours = getattr(watched, "controller", None) == "You"
+        if tag_of(alone) == "MinCoAttackers" and alone.minimum == 1 and yours:
+            return how_often.LONE_ATTACK
+        return ""
+    if tag_of(asks) != "EventTime":
+        return ""
+    asks = asks.condition
+    if tag_of(asks) != "AttackersDeclaredCount" or asks.comparator != "GE":
+        return ""
+    if getattr(asks.subject, "scope", None) != "TriggeringPlayer":
+        return ""
+    return f"{how_often.ANY_ATTACK}{asks.count}"
+
+
 def by_its_uses[L](link: L, card: dict) -> L:
     """``link`` with the growth of a line that counts its own uses on it (a gate of the
     kind :data:`GROWING`), one a use for the family to multiply."""
@@ -1194,6 +1798,17 @@ def by_its_uses[L](link: L, card: dict) -> L:
     )
 
 
+def since_word(link: object, card: dict) -> str:
+    """:data:`SINCE_YOUR_LAST` for a link whose ability waits for that, else ``""``."""
+    at = unit_of(card, link) if getattr(link, "conditional", False) else None
+    if at is None:
+        return ""
+    tree, index = at
+    asked = getattr(tree.units[index].node, "condition", None)
+    since = any(since_your_last_turn(n) for n in iter_typed_nodes(cast("Any", asked)))
+    return SINCE_YOUR_LAST if since else ""
+
+
 def on[L](link: L, card: dict) -> L:
     """``link`` read past the condition its gates (its family's ``waits_for`` field)
     answer, the gates on it: what else the line asks stays the link's condition. The arm
@@ -1204,6 +1819,10 @@ def on[L](link: L, card: dict) -> L:
         return link
     if (grows := by_its_uses(link, card)) is not link:
         return grows
+    if (left := missed(link, card)) is not None:
+        found, whole = _whole_line(link, card)
+        both = replace(_past_its_arm(one), waits_for=(left, *found))
+        return _past(both) if whole else both
     at = unit_of(card, one)
     if at is None:
         return link
@@ -1216,9 +1835,16 @@ def on[L](link: L, card: dict) -> L:
     given = arm is not None and arm.arm == "taken"
     if not (one.conditional or arm):
         return link
+    if row := _attack_row(tree.units[index], one):
+        from mtg_utils._analysis.links import how_often
+
+        unpriced = tuple(w for w in one.unpriced if w not in _COUNTED_ATTACK)
+        event = how_often.Event(row)
+        return replace(one, rate_event=event, conditional=False, unpriced=unpriced)
     found, whole = unit_gates(card, tree, index, one)
-    if getattr(one, "top_is", ()):
-        # what the card on top is, the draw's own number reads (``DrawLink.top_is``)
+    if getattr(one, "top_is", ()) or getattr(one, "if_it_is_one", False):
+        # what the card on top is, the family's own number reads (``DrawLink.top_is``,
+        # ``ManaLink.if_it_is_one``)
         found = tuple(gate for gate in found if gate.kind != holds.LAND_REVEALED)
     several = getattr(one, "threshold", None)
     if several and not whole:
@@ -1235,15 +1861,13 @@ def on[L](link: L, card: dict) -> L:
     if not found or (given and not whole):
         return link
     left = () if whole else (_A_CONDITION,)
-    unpriced = tuple(w for w in one.unpriced if w != _A_CONDITION) + left
-    branch = tuple(b._replace(held=True) if b is arm else b for b in one.branch)
-    past = replace(
-        one,
-        waits_for=found,
-        conditional=not whole,
-        unpriced=unpriced,
-        branch=branch if given else one.branch,
-    )
+    past = replace(one, waits_for=found, conditional=not whole)
+    if hasattr(one, "unpriced"):
+        words = tuple(w for w in one.unpriced if w != _A_CONDITION) + left
+        past = replace(past, unpriced=words)
+    if given:
+        branch = tuple(b._replace(held=True) if b is arm else b for b in one.branch)
+        past = replace(past, branch=branch)
     return replace(past, threshold=None) if several else past
 
 
@@ -1270,55 +1894,260 @@ def weighs_its_arm(card: dict) -> Callable[[object], bool]:
     return carried
 
 
-def _whens(link: object, card: dict, board: Board) -> list[When] | None:
-    """The chance by own turn of each thing ``link`` waits for; ``None`` where a part of
-    it is not read."""
+def _whens(link: object, card: dict, board: Board) -> tuple[Asked, bool] | None:
+    """(each thing ``link`` waits for that a file counts, with its chance by own turn,
+    whether that is all it waits for); ``None`` where nobody counts any of it, and for
+    an arm of an outcome that is not read whole."""
     from mtg_utils._analysis.links.impact import printed_value, stays_as
 
     one = cast("Any", link)
-    if not (one.conditional or _arm(one)) or getattr(one, "pays_beside", 0):
+    if (left := missed(link, card)) is not None:
+        found, whole = _whole_line(link, card)
+        found = (left, *found)
+    elif (
+        not (one.conditional or _arm(one))
+        or getattr(one, "pays_beside", 0)
+        or (at := unit_of(card, one)) is None
+    ):
         return None
-    if (at := unit_of(card, one)) is None:
-        return None
-    found, whole = unit_gates(card, *at, one)
-    if not found or not whole:
+    else:
+        found, whole = unit_gates(card, *at, one)
+    if not found or not (whole or (left is None and _arm(one) is None)):
         return None
     read = [when(g, printed_value(card), board, stays_as(card)) for g in found]
-    return None if None in read else cast("list[When]", read)
+    if None in read:
+        return None
+    return list(zip(found, cast("list[When]", read), strict=True)), whole
 
 
 def share(link: object, card: dict, board: Board) -> float | None:
     """How often everything ``link`` waits for is there, over the turns its card is cast
     (over those it is out, for a line used again and a static): the one share a family
     reads in place of the one condition value; for the arm an "instead" does not give,
-    the share of the arm it does. ``None`` where a part of it is not read."""
+    the share of the arm it does. What nobody counts beside a counted part takes the one
+    condition value on top. ``None`` where nobody counts any of it."""
+    counted = _counted(link, card, board)
+    if counted is None:
+        return None
+    return counted[0] if counted[1] else counted[0] * board.conditional
+
+
+def _counted(link: object, card: dict, board: Board) -> tuple[float, bool] | None:
+    """(the counted share of what ``link`` waits for, whether that is all of it)."""
+    told = _whens(link, card, board)
+    if told is None:
+        return None
+    asked, whole = told
+    held = _over_its_turns(asked, link, card, board, whole=whole)
+    return None if held is None else (held, whole)
+
+
+def share_asked(cond: object, link: object, card: dict, board: Board) -> float | None:
+    """How often ``cond`` holds, a condition of the card's text that stands on no line
+    of its own (how many modes one cast may take), over the turns ``link`` is used;
+    ``None`` where a part of it is not counted."""
+    from mtg_utils._analysis.links.impact import printed_value, stays_as
+
+    asked = holds.unwrapped(cond)
+    parts = list_field(asked, "conditions") if tag_of(asked) == "And" else [asked]
+    found = [_gate(part, card, link) for part in parts]
+    chances = [
+        (gate, when(gate, printed_value(card), board, stays_as(card)))
+        for gate in found
+        if gate is not None
+    ]
+    if None in found or any(there is None for _gate, there in chances):
+        return None
+    return _over_its_turns(cast("Asked", chances), link, card, board, whole=True)
+
+
+def _all_there(asked: Asked) -> When:
+    """The chance, by own turn, of everything ``asked`` at once."""
+    return lambda turn: math.prod(there(turn) for _gate, there in asked)
+
+
+#: What a line may wait for that happens anew each turn, or is looked at anew each time.
+#: Anything else stands from one turn to the next.
+_ANEW = frozenset(
+    {
+        *DIED,
+        having.GAINED,
+        holds.ITS_TAPPED,
+        holds.CAST_THIS_TURN,
+        holds.NONLAND_DISCARDED,
+        holds.LAND_REVEALED,
+        rare_conditions.COLOURED,
+        rare_conditions.THIRD_TIME,
+        rare_conditions.THREE_COLOURS,
+        rare_conditions.DONE,
+        MISSED,
+        _BESIDE_ITS_ATTACK,
+    }
+)
+_ANEW_KINDS = (
+    holds.EVENT,
+    holds.ROW,
+    holds.ITS_ATTACK,
+    holds.YOUR_ATTACK,
+    holds.LAST_TURN,
+    having.ENTERS,
+    having.TARGET,
+    ON_TOP,
+)
+
+
+def comes_anew(kind: str) -> bool:
+    """Whether a gate's ``kind`` happens or not each turn whatever the last one brought
+    (a death, a gain of life), not what stands (a permanent, a graveyard, a level)."""
+    named = kind.removeprefix(holds.NOT)
+    if named.startswith(holds.ANY_OF):
+        return all(comes_anew(arm) for arm, _least in holds.arms_of(named))
+    if named == _BEHIND or named.removeprefix(holds.EVENT) in _STANDS:
+        return False
+    return named in _ANEW or named.startswith(_ANEW_KINDS)
+
+
+def _use_facts(link: object) -> Any:  # noqa: ANN401 - any family's link
+    """What says when and how often ``link`` is used: itself, or a made body's
+    ``use``."""
+    return getattr(link, "use", None) or link
+
+
+def waits_each_turn(link: object) -> bool:
+    """Whether ``link``'s line waits at a step of each turn its card is out ("at the
+    beginning of your end step, if ..."): not used on one turn, it may be on a later."""
+    away = ("graveyard", "from_hand", "own_death", "delayed", "back_face")
+    return getattr(link, "delivery", "") == "triggered:phase" and not any(
+        getattr(link, one, False) for one in away
+    )
+
+
+def waits_to_be_used(link: object, asked: Iterable[Gate]) -> bool:
+    """Whether ``link``, used once, is used on the first turn all it asks is there: a
+    line that waits at a step of each turn, and an ability "activate only if" holds back
+    (CR 602.1b): its player keeps the sacrifice until then."""
+    return waits_each_turn(link) or any(gate.to_use for gate in asked)
+
+
+def _used_once(link: object, *, whole: bool) -> bool:
+    """Whether a family counts ``link`` once a copy: it does not repeat, or a word
+    holds it to one use; ``whole``: files count all it waits for, so its condition is
+    no such word."""
+    use = _use_facts(link)
+    words = set(getattr(use, "unpriced", ())) - ({_A_CONDITION} if whole else set())
+    return not getattr(use, "repeatable", False) or bool(words)
+
+
+def met_first(
+    asked: Asked,
+    came: int,
+    link: object,
+    mana_value: float,
+    board: Board,
+    stays: Stays,
+) -> Profile:
+    """When a line that waits (:func:`waits_to_be_used`) and is used once is first used,
+    by own turn, of the copies that are out for its first step, or whose mana is there
+    for it, on own turn ``came``: the chance that
+    all of ``asked`` is there while the card is still out and was not all there before.
+    What happens in a turn is asked anew each turn (at a step of every player's, on each
+    of a round's), what stands is there as often as it ever was (LOW: it comes and
+    goes). A creature that came this turn has not attacked (CR 302.6). A card used from
+    the graveyard lies there while the game lasts."""
+    from mtg_utils._analysis.links.impact import from_turn
+
+    if getattr(_use_facts(link), "graveyard", False):
+        stays = ""
+    turns = from_turn(came, board, stays, 0, mana_value)
+    if not turns or not turns[0][1]:
+        return ()
+    stand = _all_there([one for one in asked if not comes_anew(one[0].kind)])
+    anew = _all_there([one for one in asked if comes_anew(one[0].kind)])
+    looks = 1 + any(gate.when == EACH_TURN for gate, _there in asked) * board.opponents
+    attacked = any(gate.kind == holds.ITS_TAPPED for gate, _there in asked)
+    first = came + int(attacked and not getattr(_use_facts(link), "sick", False))
+    before = most = 0.0
+    out = []
+    for turn, weight in turns:
+        if turn < first:
+            continue
+        most = max(most, stand(turn))
+        now = before + (most - before) * (1 - (1 - anew(turn)) ** looks)
+        out.append((turn, weight / turns[0][1] * (now - before)))
+        before = now
+    return tuple(out)
+
+
+def at_first(
+    asked: Asked,
+    profile: Profile,
+    link: object,
+    mana_value: float,
+    board: Board,
+    stays: Stays,
+) -> Profile:
+    """``profile``, the one use of a line that waits each turn on the turn its first
+    step comes, on the turns ``asked`` is first there (:func:`met_first`)."""
+    out: dict[int, float] = {}
+    for came, uses in profile:
+        for turn, met in met_first(asked, came, link, mana_value, board, stays):
+            out[turn] = out.get(turn, 0.0) + uses * met
+    return tuple(sorted(out.items()))
+
+
+def _ever(asked: Asked, link: object, card: dict, board: Board) -> When:
+    """The chance that a line that waits each turn and is used once is ever used, by the
+    own turn of its card's first step (:func:`met_first`)."""
+
+    from mtg_utils._analysis.links.impact import printed_value, stays_as
+
+    copy = printed_value(card), board, stays_as(card)
+    return lambda came: sum(met for _, met in met_first(asked, came, link, *copy))
+
+
+def _over_its_turns(
+    asked: Asked, link: object, card: dict, board: Board, *, whole: bool
+) -> float | None:
+    """The chance that everything ``asked`` is there, over the turns ``link`` is used;
+    of a line that waits each turn and is used once, that it ever is. ``whole``: files
+    count all the line waits for."""
     from mtg_utils._analysis.links.impact import (
+        PASSED_STEPS,
         cast_turns,
         printed_value,
         stays_as,
         turn_weights,
     )
 
-    chances = _whens(link, card, board)
-    if chances is None:
-        return None
     one = cast("Any", link)
-    used_again = getattr(one, "repeatable", False) or one.delivery == "static"
-    weights = (turn_weights if used_again else cast_turns)(
+    met, later, use = _all_there(asked), 0, _use_facts(one)
+    once = _used_once(one, whole=whole)
+    if waits := once and waits_to_be_used(one, [gate for gate, _there in asked]):
+        met = _ever(asked, one, card, board)
+        passed = getattr(use, "step", "") in PASSED_STEPS
+        later = int(getattr(use, "sick", False) or passed)
+    again = getattr(one, "repeatable", False) or not once
+    used_again = again or one.delivery == "static"
+    weights = (turn_weights if used_again and not waits else cast_turns)(
         printed_value(card), board, stays_as(card)
     )
     every = sum(w for _turn, w in weights)
     if not every:
         return None
-    held = sum(w * math.prod(c(round(turn)) for c in chances) for turn, w in weights)
+    last = len(board.reaches) - 1
+    held = sum(w * met(min(round(turn) + later, last)) for turn, w in weights)
     return held / every
 
 
 def _past[L](link: L) -> L:
     """``link`` read past its own condition: the word that holds a line to one use for
-    want of it goes too."""
-    one = cast("Any", link)
+    want of it goes too, and the "instead" arm that very condition gives is settled
+    (``outcomes.taken`` would ask it a second time)."""
+    one, arm = cast("Any", link), _arm(link)
     past = replace(one, conditional=False)
+    if arm is not None and (arm.kind, arm.arm) == ("instead", "taken"):
+        arms = tuple(b._replace(held=True) if b is arm else b for b in one.branch)
+        past = replace(past, branch=arms)
     if hasattr(one, "unpriced"):
         past = replace(
             past, unpriced=tuple(w for w in one.unpriced if w != _A_CONDITION)
@@ -1326,36 +2155,79 @@ def _past[L](link: L) -> L:
     return past
 
 
+def _past_its_arm[L](link: L) -> L:
+    """``link`` with the "if you don't" it sits in settled: its share is read."""
+    arm = _declined_arm(link)
+    if arm is None:
+        return link
+    one = cast("Any", link)
+    return replace(
+        one, branch=tuple(b._replace(held=True) if b is arm else b for b in one.branch)
+    )
+
+
+def reads_all(link: object, card: dict, board: Board) -> bool:
+    """Whether files count everything ``link`` waits for."""
+    told = _counted(link, card, board)
+    return told is not None and told[1]
+
+
 def lifted[L](link: L, card: dict, board: Board) -> tuple[L, float]:
     """(``link`` read past its own condition, the counted share of it), for a family
     that weighs a use by the one condition value: ``link`` as it is and 1 where it has
-    no condition or no file answers it."""
-    if not cast("Any", link).conditional:
+    no condition or no file answers it; still conditional, beside the counted share of
+    the rest, where a part of what it asks is counted by nobody."""
+    if (left := missed(link, card)) is None and not cast("Any", link).conditional:
         return link, 1.0
-    counted = share(link, card, board)
-    return (link, 1.0) if counted is None else (_past(link), counted)
+    if (told := _counted(link, card, board)) is None:
+        return link, 1.0
+    counted, whole = told
+    if not whole:
+        return link, counted
+    return _past(link if left is None else _past_its_arm(link)), counted
 
 
 def by_turn[L](link: L, card: dict, board: Board) -> tuple[L, When]:
     """(``link`` read past its own condition, the counted chance of it by own turn): the
-    one condition value on each turn where nobody counts it, 1 for a link with none."""
-    if not cast("Any", link).conditional:
+    one condition value on each turn where nobody counts it, on top of the counted rest
+    where nobody counts a part, 1 for a link with none."""
+    left = missed(link, card)
+    if left is None and not cast("Any", link).conditional:
         return link, lambda _turn: 1.0
-    chances = _whens(link, card, board)
-    if chances is None:
+    told = _whens(link, card, board)
+    if told is None:
         if (dies := pumped_dies(link, card)) is None:
             return link, lambda _turn: board.conditional
-        chances = [lambda _turn: pumped_share(dies)]
-    return _past(link), lambda turn: math.prod(c(turn) for c in chances)
+        told = [(dies, lambda _turn: pumped_share(dies))], True
+    asked, whole = told
+    met = _all_there(asked)
+    every = [gate for gate, _there in asked]
+    if waits_to_be_used(link, every) and _used_once(link, whole=whole):
+        met = _ever(asked, link, card, board)
+    if not whole:
+        return link, lambda turn: board.conditional * met(turn)
+    if left is not None:
+        link = _past_its_arm(link)
+    return _past(link), met
 
 
 def settled[L](link: L, card: dict, board: Board) -> L:
     """``link`` with the counted share of what gates it (``held_share``) and of the
     condition that picks its arm (``Branch.counted``): what the removal and token
-    numbers read in place of the one condition value."""
+    numbers read in place of the one condition value. Where files count all of it, no
+    word for want of a count holds a repeating line to one use as well; one that gives
+    up a creature of yours, or pays with permanents as it resolves ("you may sacrifice
+    ... If you do", CR 118.12), stays held: nothing counts how often you do."""
     if (counted := share(link, card, board)) is None:
         return link
     one, arm = cast("Any", link), _arm(link)
+    priced = bool(
+        getattr(one, "sacrifices", 0) or getattr(one, "paid_on_resolution", False)
+    )
+    if one.conditional and arm is None and not priced and reads_all(link, card, board):
+        one = replace(_past(one), conditional=True)
+    if missed(link, card) is not None:
+        one, arm = _past(one), _declined_arm(link)
     return replace(
         one,
         held_share=counted if one.conditional else None,
@@ -1494,7 +2366,15 @@ def cut(
     once: bool,
 ) -> Profile:
     """``profile`` at the chance of the link's gates on each of its turns; what a level
-    brings ``once`` comes on the turn the Class becomes it."""
+    brings ``once`` comes on the turn the Class becomes it, and what waits at a step of
+    each turn the first time all of it is there (:func:`met_first`). An "activate only
+    if" waits for its condition though the ability repeats: its player picks a turn that
+    allows it (CR 602.5); what makes mana (a Treasure too) is taken turn by turn."""
+    from mtg_utils._analysis.links.labels import makes_mana
+    from mtg_utils._analysis.links.mana import ManaLink
+
+    waits: list[tuple[Gate, When]] = []
+    mana = isinstance(link, ManaLink) and makes_mana(link)
     for gate in _asked_of(link):
         if gate.kind == LEVEL and once:
             profile = gained(gate, mana_value, board, stays)
@@ -1503,8 +2383,15 @@ def cut(
             growth = growing.Growth(gate.least, gate.mana)
             profile = growing.grown(profile, growth, mana_value, board, stays)
             continue
+        waiting = once or (gate.to_use and not mana)
+        there = when(gate, mana_value, board, stays) if waiting else None
+        if there is not None and waits_to_be_used(link, (gate,)):
+            waits.append((gate, there))
+            continue
         profile = held(profile, gate, mana_value, board, stays)
-    return profile
+    if not waits:
+        return profile
+    return at_first(waits, profile, link, mana_value, board, stays)
 
 
 def gated(

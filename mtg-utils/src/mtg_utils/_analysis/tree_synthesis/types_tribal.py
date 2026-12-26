@@ -40,8 +40,10 @@ from mtg_utils._card_ir.crosswalk import (
     ConceptNode,
     ConceptTree,
     change_zone_dirs,
+    chooses_from_your_library,
     color_change_kinds,
     color_count_preds,
+    count_distinct_operand_filter,
     count_operand_filter,
     effect_filter,
     filter_controller,
@@ -506,12 +508,12 @@ def _arm_keyword_tribe_any(tree: ConceptTree) -> ConceptNode | None:
     )
 
 
-def _has_multicolor_count_pred(filt: object) -> bool:
+def _has_multicolor_count_pred(filt: object, *, yours: bool = False) -> bool:
     """Whether ``filt`` carries a ``ColorCount`` ``GE``/``EQ`` >= 2
-    predicate, controller You (CR 105.2) — the shared discriminant both
-    :func:`has_structural_multicolor_matters` and the
+    predicate, controller You (CR 105.2) or ``yours`` by where the cards are — the
+    shared discriminant both :func:`has_structural_multicolor_matters` and the
     ``_predicate_build_around`` lane's multicolor arm apply."""
-    if filter_controller(filt) != "You":
+    if not yours and filter_controller(filt) != "You":
         return False
     return any(
         (cmp_ == "GE" and cnt >= 2) or (cmp_ == "EQ" and cnt >= 2)
@@ -532,8 +534,13 @@ def has_structural_multicolor_matters(tree: ConceptTree) -> bool:
             continue
         if mana_restricted_to_multicolored(c.node):
             return True
-        for filt in (effect_filter(c.node), count_operand_filter(c.node)):
-            if filt is not None and _has_multicolor_count_pred(filt):
+        for filt in (
+            effect_filter(c.node),
+            count_operand_filter(c.node),
+            count_distinct_operand_filter(c.node),
+        ):
+            yours = chooses_from_your_library(c.node)
+            if filt is not None and _has_multicolor_count_pred(filt, yours=yours):
                 return True
     for unit in tree.units:
         if unit.statics:
@@ -558,17 +565,13 @@ def has_structural_multicolor_matters(tree: ConceptTree) -> bool:
 # multicolor cares-about REFERENCE idiom phase drops the "multicolored"
 # qualifier from entirely (Fallaji Wayfarer's granted-keyword affected filter
 # carries no ColorCount predicate at all — the word survives only in the
-# static's description) or parks on an Unimplemented node whose PARSEABLE
-# verb ("choose") discards the "for each color pair" prefix that carries the
-# actual cares-about content (Niv-Mizzet Reborn). Mirrors the deleted
-# _signals_ir word-mirror's "for each color pair" / "exactly those colors" /
-# "multicolored (creature/permanent/spell)s? you" alternatives verbatim (the
+# static's description). Mirrors the deleted _signals_ir word-mirror's
+# "multicolored (creature/permanent/spell)s? you" alternative verbatim (the
 # "cast a multicolored" alternative is intentionally OMITTED — that idiom is
 # now covered STRUCTURALLY by has_structural_multicolor_matters's Mana-
 # restriction arm, so the synthesis fallback never needs it). CR 105.2.
 _MULTICOLOR_REFERENCE_RE = re.compile(
-    r"for each color pair|exactly those colors"
-    r"|multicolored (?:creature|permanent|spell)s? you",
+    r"multicolored (?:creature|permanent|spell)s? you",
     re.IGNORECASE,
 )
 
@@ -576,7 +579,7 @@ _MULTICOLOR_REFERENCE_RE = re.compile(
 def _arm_multicolor_matters(tree: ConceptTree) -> ConceptNode | None:
     """Synthesize a multicolor_matters REFERENCE node for the cares-about
     idiom phase leaves unstructured (Fallaji Wayfarer's dropped-predicate
-    grant, Niv-Mizzet Reborn's discarded "for each color pair" prefix).
+    grant).
     Gap-gated on :func:`has_structural_multicolor_matters` so a card the
     typed read already covers never doubles. Emits the REAL
     "multicolor_matters" concept directly (ADR-0038 retired the ``synth_*``

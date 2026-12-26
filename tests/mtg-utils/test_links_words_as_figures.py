@@ -10,7 +10,6 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils import testkit
-from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import counter_impact as cn
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import mana_use as mu
@@ -18,7 +17,8 @@ from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.choices import card_options, is_given_up
 from mtg_utils._analysis.links.deaths import card_leave_links
-from mtg_utils._analysis.links.impact import BOARDS, bodies, impact, side_share
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
+from mtg_utils._analysis.links.impact import bodies, impact, side_share
 from mtg_utils._analysis.links.mana import card_mana_links
 
 LIMITED, BRAWL = BOARDS["limited"], BOARDS["brawl"]
@@ -40,12 +40,16 @@ def _family(name: str) -> fm.Family:
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
     [
-        ("Clear Shot", 0.6624, 0.5167),  # +1/+1: the band of 2
+        ("Clear Shot", 0.1761, 0.1374),  # +1/+1: half the counted two
         ("Bite Down on Crime", 0.6624, 0.4696),  # +2/+0
         ("Savage Smash", 0.3523, 0.2748),  # +2/+2: the band of 3 and 4
         ("Savage Punch", 0.0907, 0.0780),  # with a creature of power 4: .257 of casts
-        ("Throw from the Saddle", 0.5443, 0.5109),  # unless it is a Mount: .822
-        ("Temur Charm", 0.2208, 0.1722),  # one mode of three
+        ("Throw from the Saddle", 0.1447, 0.1358),  # unless it is a Mount: .822
+        ("Temur Charm", 0.1761, 0.1374),  # +1/+1, one mode of three at its full number
+        # +1/+0, in no band of the run: the cell stated for one power, as +1/+1's
+        ("Diplomatic Relations", 0.1761, 0.1374),
+        ("Rabid Gnaw", 0.1761, 0.1381),
+        ("Swift Kick", 0.1761, 0.1249),
     ],
 )
 def test_a_pump_before_a_bite_reads_its_life_part_alone(name, limited, brawl):
@@ -62,19 +66,21 @@ def test_the_removal_of_a_bite_with_a_pump_does_not_move():
     assert _near(impact(card("Clear Shot"), LIMITED, "theirs")[0], 0.696)
 
 
-# invariant: neither card holds a pump on the creature that bites
+# neither card holds a pump on the creature that bites
 def test_a_bite_with_no_pump_and_a_pump_in_another_mode_stay():
     assert tr.tricks(card("Bite Down"), LIMITED).damage == 0
     got = tr.tricks(card("Epic Fight"), LIMITED)
-    assert _near(got.kills, 0.0465)
-    assert _near(got.kept, 0.1007)
-    assert _near(got.damage, 0.3312)
+    assert _near(got.kills, 0.0930)
+    assert _near(got.kept, 0.0546)  # a sorcery: what the counted ones kept
+    assert _near(got.damage, 0.6624)
 
 
-def test_a_raise_under_the_runs_bands_is_its_zero():
-    got = tr.tricks(card("Rabid Gnaw"), LIMITED)  # +1/+0
-    assert (got.kills, got.kept, got.damage) == (0, 0, 0)
-    assert got.words == (bi.NO_CROSSING,)
+def test_one_power_under_a_condition_is_less_than_one_power():
+    """Burrog Barrage: +1/+0 only "if you've cast another instant or sorcery spell this
+    turn", which nobody counts for a card: the one condition value of the .176."""
+    got = tr.tricks(card("Burrog Barrage"), LIMITED)
+    assert 0 < got.damage < 0.1761 * 0.75
+    assert got.kills == got.kept == 0
 
 
 # invariant: phase gives the pump the counter's condition, and whose it is is unread
@@ -176,7 +182,7 @@ def test_a_mode_that_makes_one_keeps_its_own_mark():
 def test_the_mark_moves_no_figure_of_the_tokens_own_anthem():
     # her own tokens at the counted casts of noncreature spells, as on the readers' line
     figures = _family("boost").read(card("Vraska, Soul of Stone"), LIMITED, None)
-    assert [_near(f.value, 1.0471) for f in figures if f.part == "yours"] == [True]
+    assert [_near(f.value, 0.6122) for f in figures if f.part == "yours"] == [True]
 
 
 # ── the mana an opponent gets ────────────────────────────────────────────────────

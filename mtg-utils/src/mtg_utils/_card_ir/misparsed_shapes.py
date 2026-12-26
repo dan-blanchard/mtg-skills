@@ -336,18 +336,15 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   written as Juvenile Mist Dragon's one target per opponent
   (``clause_grammar.per_opponent_head``). ``test_parked_per_opponent_head_
   canary`` fails once phase types it.
-* **Three Alchemy "it"s and a draw trigger.** Penregon Besieged's parked
-  "choose a creature with the least toughness among creatures your opponents
-  control" (``clause_grammar.chosen_creature``) is typed as Crush Underfoot's
-  ``TargetOnly`` choice made on resolution, so its "It perpetually gets -1/-1"
-  lands on that creature; Territorial Strike's "If a Dragon creature was beheld, it
-  perpetually gets +2/+2", written on the destroyed permanent, is written on
-  phase's ``CostPaidObject`` (the beheld Dragon, CR 701.4a); Scour the Scene's
+* **Two Alchemy "it"s and a draw trigger.** Territorial Strike's "If a
+  Dragon creature was beheld, it perpetually gets +2/+2", written on the
+  destroyed permanent, is written on phase's ``CostPaidObject`` (the beheld
+  Dragon, CR 701.4a); Scour the Scene's
   "choose a creature card in your hand or a creature you control", a choice
   from the hand alone, gets the battlefield as phase's ``additional_zones``;
   Darigaaz's Whelp's ``Unknown`` "Whenever you draw a Dragon card" is phase's
   ``Drawn`` mode with the subtype on ``valid_card``
-  (``clause_grammar.drawn_card_subtype``). ``test_parked_choice_canary``,
+  (``clause_grammar.drawn_card_subtype``).
   ``test_beheld_it_canary``, ``test_hand_or_battlefield_choice_canary`` and
   ``test_parked_draw_trigger_canary`` fail once phase types them.
 * **A starting-player "enters tapped" with its condition dropped.** "If you were
@@ -402,16 +399,6 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   battlefield, against Hermit Druid's hand): no structure tells them apart,
   and it is not rewritten. ``test_moved_reveal_canary`` fails once phase
   types the destination.
-
-* **A search by the players a ``TargetOnly`` chose, with no searcher.**
-  "Choose two target players. Each of them searches their library for a card,
-  then shuffles and puts that card on top" (Scheming Symmetry) types the
-  players on a heading ``TargetOnly`` and the ``SearchLibrary`` after it with
-  no ``target_player``, so every read takes the search as yours. The search's
-  ``target_player`` is written as the back-reference phase types for a later
-  instruction of the players a clause declared (``DeclaredPlayer{group}`` —
-  Sign in Blood's "loses 2 life"). ``test_targeted_searcher_canary`` fails
-  once phase types the searchers.
 
 * **A bite's "instead" written on the creature dealing it.** "Target creature
   you control deals damage equal to its power to target creature an opponent
@@ -480,29 +467,6 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   "escapes with" faces, the only one with a linked trigger:
   ``impact/small-fixes-1/probe/census-escape.txt``).
   ``test_parked_escape_trigger_canary`` fails once phase types the pair.
-
-* **"That player controls" under "for each opponent", written as yours,
-  before "its controller may".** "For each opponent, choose up to one target
-  artifact or enchantment that player controls. For each permanent chosen
-  this way, its controller may exile it." (Disorienting Choice): phase types
-  the choice as a ``TargetOnly`` repeated for each opponent (``repeat_for``
-  of a ``PlayerCount`` of opponents) over filters it writes ``controller:
-  You``, and the next clause as done by the chosen object's controller
-  (``ParentTargetController``), who cannot be the controller where the
-  object is theirs (then the text says "you may"). The filters are written
-  ``controller: Opponent`` (each object one opponent's), so the record
-  names that opponent the exile's decider (``terms._Builder.
-  _object_controller``). Census at v0.133.0 (``impact/record-fixes-4/
-  probe/each_opp_census.txt``, every clause of the bulk repeated for each
-  opponent): one card has the three together. Three more type "for each
-  opponent, choose up to one target creature that player (or they)
-  controls" as a ``TargetOnly`` of ``controller: You`` with no "its
-  controller" clause after it (Mega Flare, Shellshock, Tolarian Contempt:
-  the same misparse) and one is right (Nihiloor's "tap up to one untapped
-  creature you control" is a ``SetTapState``, no ``TargetOnly``): the
-  three are left to a row of their own, which moves their removal numbers
-  (the backlog). ``test_each_opponents_object_written_as_yours_canary``
-  fails once phase writes the filter.
 
 * **A mass verb's "instead" typed as its one-object form.** "Creatures target
   player controls get -1/-1 until end of turn. If this spell was kicked, those
@@ -879,19 +843,6 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   card at v0.133.0. ``test_card_zone_recipient_canary`` fails once phase
   types the target.
 
-* **The target player's board written as yours.** "Creatures target player
-  controls can't block this turn. ~ deals 1 damage to each white and/or blue
-  creature that player controls." (Ember Gale): phase writes the first
-  filter ``controller: TargetPlayer`` and the damage's ``controller: You``.
-  Where an effect after one naming ``TargetPlayer`` writes ``You`` and the
-  ability's text names permanents "that player controls" and none "you
-  control" (the shared clause grammar, :func:`~mtg_utils._card_ir.
-  clause_grammar.names_that_players_not_yours`), the later filters are
-  written ``TargetPlayer``. The structure alone also holds Nature's Will
-  ("tap all lands that player controls and untap all lands you control"),
-  which the grammar keeps; one card at v0.133.0.
-  ``test_target_players_board_as_yours_canary`` fails once phase writes it.
-
 * **The permanents tapped to pay for the card's abilities, written as every
   one.** "When ~ dies, destroy all Merfolk tapped this turn to pay for its
   abilities." (Vodalian War Machine): phase drops "tapped … to pay" and
@@ -919,7 +870,6 @@ from typing import NamedTuple, cast
 
 from mtg_utils._card_ir.clause_grammar import (
     CardGroup,
-    ChosenCreature,
     EscapeTrigger,
     ParkedPump,
     PerpetualSubject,
@@ -932,7 +882,6 @@ from mtg_utils._card_ir.clause_grammar import (
     binding_sentence,
     casts_one_from_among,
     chooses_without_target,
-    chosen_creature,
     conjures_a_duplicate_to_hand,
     copies_each_chosen,
     die_result_counters,
@@ -941,7 +890,6 @@ from mtg_utils._card_ir.clause_grammar import (
     escape_trigger,
     lead_object,
     names_a_player,
-    names_that_players_not_yours,
     opens_with_choice,
     parked_mana,
     parked_perpetual_change,
@@ -2295,53 +2243,6 @@ def _spell_sources_damaged(rec: dict) -> list[dict]:
     ]
 
 
-def _typed_controllers(node: object) -> Iterator[str]:
-    """The ``controller`` of each ``Typed`` filter in ``node``, its own
-    ``sub_ability`` and ``else_ability`` left out."""
-    if isinstance(node, dict):
-        if node.get("type") == "Typed" and isinstance(node.get("controller"), str):
-            yield node["controller"]
-        for key, value in node.items():
-            if key not in ("sub_ability", "else_ability"):
-                yield from _typed_controllers(value)
-    elif isinstance(node, list):
-        for value in node:
-            yield from _typed_controllers(value)
-
-
-def _target_arms(effect: dict) -> list[dict]:
-    """An effect's ``target`` as its ``Typed`` arms (one, or an ``Or``'s)."""
-    target = _as_dict(effect.get("target"))
-    arms = target.get("filters") if target.get("type") == "Or" else [target]
-    return [arm for arm in arms or () if isinstance(arm, dict)]
-
-
-def _target_players_boards_as_yours(rec: dict) -> list[dict]:
-    """The ``Typed`` arms phase writes ``controller: You`` in an effect after
-    one whose filter names the target player's permanents (``controller:
-    TargetPlayer``), where the ability's text names permanents "that player
-    controls" and none "you control" (the shared clause grammar,
-    :func:`~mtg_utils._card_ir.clause_grammar.names_that_players_not_yours`):
-    "Creatures target player controls can't block this turn. ~ deals 1 damage
-    to each white and/or blue creature that player controls." (Ember Gale; the
-    one at v0.133.0)."""
-    out: list[dict] = []
-    for head, description in _described_heads(rec):
-        if not names_that_players_not_yours(description):
-            continue
-        named = False
-        for body in _chain(head):
-            effect = _as_dict(body.get("effect"))
-            if named:
-                out.extend(
-                    arm
-                    for arm in _target_arms(effect)
-                    if arm.get("type") == "Typed" and arm.get("controller") == "You"
-                )
-            named = named or "TargetPlayer" in _typed_controllers(effect)
-    return out
-
-
 def _paid_tap_controllers(rec: dict) -> dict[str, str]:
     """The controller of the creatures each of the card's own activated
     abilities taps as its cost (phase's ``TapCreatures``), by the filter's
@@ -2625,80 +2526,6 @@ def _card_zone_recipients(rec: dict) -> list[tuple[dict, PowerDamageTarget]]:
     return out
 
 
-def _least_or_most(chosen: ChosenCreature) -> list[dict]:
-    """The ``PtComparison`` phase writes for "a creature with the least toughness
-    among creatures your opponents control" (Olórin's Searing Light's "the
-    greatest power among creatures that player controls")."""
-    if chosen.extreme is None:
-        return []
-    function, stat = chosen.extreme
-    return [
-        {
-            "type": "PtComparison",
-            "stat": stat,
-            "scope": "Current",
-            "comparator": "EQ",
-            "value": {
-                "type": "Ref",
-                "qty": {
-                    "type": "PropertyAggregate",
-                    "function": function,
-                    "property": stat,
-                    "source": {
-                        "type": "Objects",
-                        "filter": {
-                            "type": "Typed",
-                            "type_filters": ["Creature"],
-                            "controller": chosen.controller,
-                            "properties": [],
-                        },
-                    },
-                },
-            },
-        }
-    ]
-
-
-def _parked_choices(rec: dict) -> list[tuple[dict, dict]]:
-    """``(body, effect)`` for each parked "choose a creature …" an
-    ``ApplyPerpetual`` of its ``ParentTarget`` follows (Penregon Besieged's
-    "choose a creature with the least toughness among creatures your opponents
-    control. It perpetually gets -1/-1"; 1 card at v0.133.0): the choice is
-    typed as phase types "Choose a Giant creature you control" (Crush
-    Underfoot's ``TargetOnly``), chosen as it resolves, not targeted (CR
-    115.10a: ``target_choice_timing: Resolution``, phase's mark on Daily
-    Regimen), so the change lands on the chosen creature."""
-    out: list[tuple[dict, dict]] = []
-    for body in _ability_bodies(rec):
-        effect = body.get("effect") or {}
-        nxt = (body.get("sub_ability") or {}).get("effect") or {}
-        if not (
-            effect.get("type") == "Unimplemented"
-            and effect.get("name") == "unparsed_verb_arguments"
-            and nxt.get("type") == "ApplyPerpetual"
-            and (nxt.get("target") or {}).get("type") == "ParentTarget"
-        ):
-            continue
-        chosen = chosen_creature(str(effect.get("description") or ""))
-        if chosen is None:
-            continue
-        out.append(
-            (
-                body,
-                {
-                    "type": "TargetOnly",
-                    "target": {
-                        "type": "Typed",
-                        "type_filters": ["Creature"],
-                        "controller": chosen.controller,
-                        "properties": _least_or_most(chosen),
-                    },
-                },
-            )
-        )
-    return out
-
-
 def _untargeted_choices(rec: dict) -> list[dict]:
     """The bodies phase types as a ``TargetOnly`` for a choice that names no
     target. Two shapes: a heading "choose a …" whose clause names no target
@@ -2804,45 +2631,6 @@ def _as_dict(value: object) -> dict:
     """``value`` where it is a mapping of the raw records, else an empty one
     (phase writes some fields a bare string: an ``actor`` of ``"Controller"``)."""
     return value if isinstance(value, dict) else {}
-
-
-def _each_opponents_choice_as_yours(rec: dict) -> list[dict]:
-    """The ``TargetOnly`` filters (each ``Typed`` arm) of an ability body
-    repeated for each opponent (``repeat_for`` a ``PlayerCount`` of
-    ``Opponent``) that phase writes ``controller: You``, where the next
-    clause is done by the chosen object's controller (an ``actor`` of
-    ``ParentTargetController``): "For each opponent, choose up to one target
-    artifact or enchantment that player controls. For each permanent chosen
-    this way, its controller may exile it." (Disorienting Choice; the only
-    such body at v0.133.0)."""
-    out: list[dict] = []
-    for raw in rec.get("abilities") or ():
-        body = _as_dict(raw)
-        effect = _as_dict(body.get("effect"))
-        count = _as_dict(_as_dict(body.get("repeat_for")).get("qty"))
-        if (
-            effect.get("type") != "TargetOnly"
-            or count.get("type") != "PlayerCount"
-            or _as_dict(count.get("filter")).get("type") != "Opponent"
-        ):
-            continue
-        sub = _as_dict(_as_dict(body.get("sub_ability")).get("effect"))
-        actor = _as_dict(_as_dict(sub.get("actor")).get("Player"))
-        target = _as_dict(effect.get("target"))
-        arms = target.get("filters") if target.get("type") == "Or" else [target]
-        if (
-            _as_dict(actor.get("player")).get("type") == "ParentTargetController"
-            and isinstance(arms, list)
-            and arms
-            and all(
-                isinstance(arm, dict)
-                and arm.get("type") == "Typed"
-                and arm.get("controller") == "You"
-                for arm in arms
-            )
-        ):
-            out.extend(arms)
-    return out
 
 
 def _parked_per_opponent_heads(rec: dict) -> list[dict]:
@@ -3136,29 +2924,6 @@ def _moved_reveals(rec: dict) -> list[tuple[dict, str]]:
                     if isinstance(zone, str) and zone != "Hand":
                         out.append((effect, zone))
                     break
-    return out
-
-
-def _targeted_searchers(rec: dict) -> list[tuple[dict, int]]:
-    """``(SearchLibrary effect, group)`` for each search with no
-    ``target_player`` after a heading ``TargetOnly`` of players that declares a
-    chosen group."""
-    out: list[tuple[dict, int]] = []
-    for head in rec.get("abilities") or ():
-        if not isinstance(head, dict):
-            continue
-        first = head.get("effect") or {}
-        group = head.get("declares_chosen_group")
-        if (
-            first.get("type") != "TargetOnly"
-            or (first.get("target") or {}).get("type") != "Player"
-            or not isinstance(group, int)
-        ):
-            continue
-        for body in _chain(head.get("sub_ability")):
-            effect = body.get("effect") or {}
-            if effect.get("type") == "SearchLibrary" and "target_player" not in effect:
-                out.append((effect, group))
     return out
 
 
@@ -3987,7 +3752,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     aura_removals = _aura_revealed_removals(rec)
     moved_its = _moved_away_its(rec)
     bites = _bite_recipients(rec)
-    choices = _parked_choices(rec)
     beheld = _beheld_its(rec)
     two_zone_choices = _hand_or_battlefield_choices(rec)
     draw_triggers = _parked_draw_triggers(rec)
@@ -3996,13 +3760,11 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     die_counters = _die_result_counters(rec)
     typed_adds = _parked_typed_adds(rec)
     per_opponent = _parked_per_opponent_heads(rec)
-    each_opponents = _each_opponents_choice_as_yours(rec)
     starting_taps = _starting_player_taps(rec)
     double_teams = _double_team_bodies(rec)
     aims = _uncontrolled_aims(rec)
     conjures = _parked_conjures(rec)
     moved_reveals = _moved_reveals(rec)
-    searchers = _targeted_searchers(rec)
     reissues = _kicked_reissues(rec)
     restated_bites = _restated_bites(rec)
     mass_insteads = _mass_insteads(rec)
@@ -4027,7 +3789,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     zone_recipients = _card_zone_recipients(rec)
     basic_type_choices = _parked_basic_type_choices(rec)
     enchanted_watches = _untyped_enchanted_triggers(rec)
-    target_players = _target_players_boards_as_yours(rec)
     paid_taps = _paid_taps_destroyed(rec)
     group_lines = _group_uncounterable_lines(rec)
     parity_sources = _sourceless_parity_damage(rec)
@@ -4036,7 +3797,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         parity_sources,
         opponent_blocks,
         group_lines,
-        target_players,
         paid_taps,
         zone_recipients,
         basic_type_choices,
@@ -4063,7 +3823,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         name_splits,
         reissues,
         moved_reveals,
-        searchers,
         split_flips,
         chosen_types,
         manifests,
@@ -4080,13 +3839,11 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         aura_removals,
         moved_its,
         bites,
-        choices,
         beheld,
         two_zone_choices,
         draw_triggers,
         untargeted,
         per_opponent,
-        each_opponents,
         starting_taps,
         double_teams,
         aims,
@@ -4116,10 +3873,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(static)]
         assert isinstance(target, dict)
         target["affected"] = group
-    for arm in target_players:
-        target = memo[id(arm)]
-        assert isinstance(target, dict)
-        target["controller"] = "TargetPlayer"
     for filt, whose in paid_taps:
         target = memo[id(filt)]
         assert isinstance(target, dict)
@@ -4333,11 +4086,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target["effect"]["damage_source"] = "Target"
         if read.up_to and not target.get("multi_target"):
             target["multi_target"] = {"min": 0, "max": {"type": "Fixed", "value": 1}}
-    for body, typed in choices:
-        target = memo[id(body)]
-        assert isinstance(target, dict)
-        target["effect"] = typed
-        target["target_choice_timing"] = "Resolution"
     for body in untargeted:
         target = memo[id(body)]
         assert isinstance(target, dict)
@@ -4350,10 +4098,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target["effect"]["target"]["controller"] = "TargetPlayer"
         target["sub_ability"] = sub.get("sub_ability")
         target["multi_target"] = copy.deepcopy(_UP_TO_ONE_PER_OPPONENT)
-    for arm in each_opponents:
-        target = memo[id(arm)]
-        assert isinstance(target, dict)
-        target["controller"] = "Opponent"
     for effect in beheld:
         target = memo[id(effect)]
         assert isinstance(target, dict)
@@ -4405,10 +4149,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(effect)]
         assert isinstance(target, dict)
         target["kept_destination"] = zone
-    for effect, group in searchers:
-        target = memo[id(effect)]
-        assert isinstance(target, dict)
-        target["target_player"] = {"type": "DeclaredPlayer", "group": group}
     for bodies_ in reissues:
         head, before, reissue = (memo[id(b)] for b in bodies_)
         assert isinstance(head, dict)

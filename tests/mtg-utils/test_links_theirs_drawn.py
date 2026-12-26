@@ -22,21 +22,28 @@ def _between(got, by_hand):
 @pytest.mark.parametrize(
     ("name", "by_hand"),
     [
-        # one card, at the mode's full figure
-        ("Season of the Burrow", 0.674 * 0.95),
+        # one card for each permanent, and {P}{P} twice for five {P}
+        ("Season of the Burrow", 2 * 0.674 * 0.95),
         # two modes, each with a card for them: one is chosen, never both added
         ("Ertai Resurrected", 0.789 * 0.95),
-        # one Clue, cracked .698 of the time
-        ("Declaration in Stone", 0.782 * 0.95 * 0.698),
-        # as many as leave their hand: ONE
-        ("The End", 0.738 * 0.95),
     ],
 )
+# invariant: the rows that print their number stay as they were
 def test_the_controller_of_what_it_takes_draws(name, by_hand):
     card = test_card(name)
     assert _between(di.theirs_gained(card, LIMITED), by_hand)
     # never netted: nothing of it is yours
     assert di.cards_gained(card, LIMITED) == 0
+
+
+@pytest.mark.parametrize("name", ["Declaration in Stone", "The End"])
+def test_as_many_as_left_can_be_none_and_has_no_number(name):
+    """ "For each nontoken creature exiled this way": a token's owner investigates not at
+    all; "for each card exiled from their hand this way" (G795 (4))."""
+    card = test_card(name)
+    (theirs,) = [one for one in card_draw_links(card) if di.theirs_alone(one)]
+    assert di.unread_word(theirs, card, LIMITED) == di.MAY_BE_NONE
+    assert di.theirs_gained(card, LIMITED) == 0
 
 
 def test_two_maps_for_them_are_less_than_a_card():
@@ -62,19 +69,22 @@ def test_a_promised_card_is_no_draw_of_theirs():  # invariant: pins the gift's c
 
 @pytest.mark.parametrize("board", list(BOARDS.values()), ids=list(BOARDS))
 def test_one_opponent_draws_on_every_board(board):
-    # one permanent's controller, however many opponents there are
+    # one permanent's controller, however many opponents there are, for each of the two
+    # the mode takes at most
     got = di.theirs_gained(test_card("Season of the Burrow"), board)
-    assert 0.3 <= got <= 0.95
+    assert 2 * 0.3 <= got <= 2 * 0.95
 
 
+# invariant: a reader's own choice of lines holds with a printed number
 def test_only_the_lines_a_reader_asks_for_are_theirs():
-    name = test_card("Declaration in Stone")
+    name = test_card("Season of the Burrow")
     assert di.theirs_gained(name, LIMITED, accepts=lambda _link: True) > 0.4
     assert di.theirs_gained(name, LIMITED, accepts=lambda _link: False) == 0
 
 
+# invariant: a printed number of theirs stays read, and says whose it is
 def test_the_readout_says_whose_cards_they_are():
-    read = card_readout(test_card("Declaration in Stone"), LIMITED)
+    read = card_readout(test_card("Season of the Burrow"), LIMITED)
     cards = next(f for f in read.families if f.family == "card draw")
     (theirs,) = [g for g in cards.figures if g.value]
     assert theirs.part != "yours"

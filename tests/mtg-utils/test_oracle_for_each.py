@@ -161,3 +161,21 @@ def test_the_objects_of_an_instruction_are_several():
     assert several(one).several is None
     two = {**one, "multi_target": {"min": 2, "max": {"type": "Fixed", "value": 2}}}
     assert several(two).several.node == PARENT
+
+
+ONE = "~ deals 1 damage to target creature"
+
+
+# invariant: it was refused already, and no test told when the refusal was taken out
+@pytest.mark.parametrize(
+    ("hits", "read"),
+    [
+        (ONE, True),
+        # of two bodies the number would stand on the first alone
+        (f"{ONE} and each other creature that shares a color with it", False),
+    ],
+)
+def test_a_pair_is_not_multiplied(hits, read):
+    said = sequence.sentence(ParseContext(), f"{hits} for each card in your hand.")
+    assert (said is not None) == read
+    assert sequence.sentence(ParseContext(), f"{hits}.") is not None

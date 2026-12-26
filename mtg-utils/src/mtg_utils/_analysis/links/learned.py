@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import boost_impact as bi
-from mtg_utils._analysis.links import deaths, energy, token_learned
+from mtg_utils._analysis.links import deaths, energy, face_down, token_learned
 from mtg_utils._analysis.links import effect_events_impact as ei
 from mtg_utils._analysis.links import faces as fc
 from mtg_utils._analysis.links import families as fm
@@ -23,6 +23,7 @@ from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.boosts import _unit_asks
+from mtg_utils._analysis.links.creature_body import body_of
 from mtg_utils._analysis.links.impact import (
     Board,
     printed_value,
@@ -31,7 +32,7 @@ from mtg_utils._analysis.links.impact import (
 from mtg_utils._analysis.links.life_impact import reading, uses
 from mtg_utils._analysis.links.ways import as_cast, at_its_casts, counted_ask
 from mtg_utils._card_ir.crosswalk.core import tag_of
-from mtg_utils._card_ir.crosswalk.reads import iter_cost_leaves
+from mtg_utils._card_ir.crosswalk.reads import iter_cost_leaves, static_mode_tag
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -45,6 +46,8 @@ if TYPE_CHECKING:
 #: phase's property of the creature an Aura enchants.
 _HOST = "EnchantedBy"
 BACK_NO_CREATURE = "back-no-creature"
+#: The kind of a restriction on the card itself.
+_OWN_BAR = "N1"
 
 
 @dataclass(frozen=True)
@@ -118,8 +121,13 @@ def _events(
         if lk.get("worth") is not False:
             continue
         for name, unit, amount in lk["learned"]:
-            if events.get(name) == kind:
-                apart[unit] = apart.get(unit, 0.0) + amount
+            if events.get(name) != kind:
+                continue
+            held = apart.get(unit, 0.0)
+            # what one effect confers is one event, however many links say it ("lose
+            # first strike and double strike"), as the family counts it
+            conferred = str(lk["verb"]).startswith(ei.CONFERS)
+            apart[unit] = max(held, amount) if conferred else held + amount
     if not apart and a.cls == ac.W:
         # filed by a boost link's word: its uses
         return (_boost_uses(card, board, a, kind),)
@@ -220,6 +228,20 @@ def _on_its_host(row: dict, a: ac.Ability) -> bool:
     )
 
 
+def _weighed_by_the_body(card: dict, row: dict, a: ac.Ability, key: str) -> bool:
+    """Whether the line is the bar on the card's own attack ("can't attack unless ...",
+    ``creature_body.Unless``) that the body's number, where it has one, weighs each
+    turn by: one bar is counted once, there."""
+    body = row.get("body") or {}
+    if key != _OWN_BAR or a.unit < 0 or not body.get("value"):
+        return False
+    if body["face"] != a.face:
+        return False
+    tree = next(t for t in trees_for(dict(card)) if t.name == a.face)
+    bar = body_of(card, tree).unless
+    return bar is not None and static_mode_tag(tree.units[a.unit].node) == bar.mode
+
+
 def _permission_said_twice(
     row: dict, read: Sequence[ac.Ability], a: ac.Ability, key: str
 ) -> bool:
@@ -246,10 +268,11 @@ def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
     board = as_cast(card, board)
     row = fm.card_row(card, board)
     # a card that turns over: each line on its own face's turns (``faces.reads``)
-    faces = {
+    faces: dict[tuple[str, object], tuple[dict, Board]] = {
         (face.name, face.line): (face.card, face.board)
         for face in fc.reads(card, board)
     }
+    faces |= face_down.unit_reads(card, board)
     out = []
     read = ac.classify(row)
     for a in read:
@@ -259,6 +282,8 @@ def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
         in_force = row["in_force_by_face"].get(a.face, row["in_force"])
         for key in a.kinds:
             if _permission_said_twice(row, read, a, key):
+                continue
+            if _weighed_by_the_body(its_card, row, a, key):
                 continue
             kind = ac.LEARNED[key]
             if key == ac.ENERGY_LEFT:

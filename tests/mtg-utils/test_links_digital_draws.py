@@ -42,6 +42,10 @@ DELIVERED = inputs()["delivered_share"]["value"]
 QUARTER = inputs()["stated"]["filtered_card"]["value"]
 IMPULSE = inputs()["stated"]["impulse_this_turn"]["value"]
 DIGITAL = ("Seek", "Conjure", "DraftFromSpellbook")
+#: The share of a two-mana spell's casts at max speed (CR 702.179e): .03 of those on own
+#: turn four, .12 .21 .28 .35 .39 on turns five to nine, the turns an engine came on
+#: that found your speed at 4 by its end (``max_speed.json``)
+SPED = {"limited": 0.203, "brawl": 0.179, "commander": 0.225}
 
 
 def _cast(mana_value: float, board, stays: str) -> float:
@@ -140,9 +144,12 @@ def test_a_discard_then_a_seek_is_a_rummage():
         ("Ominous Traveler", lambda b: DELIVERED * _cast(2, b, "creature")),
         # 1 x 0.95 x cast(3, other): 0.7654 on limited
         ("Adherent's Heirloom", lambda b: DELIVERED * _cast(3, b, "other")),
-        # the better of two one-seek modes: 0.7431 on limited (both added
-        # 1.4862 is outside)
-        ("Surge of Acclaim", lambda b: DELIVERED * _cast(2, b, "spell")),
+        # one of two one-seek modes, 0.7431 on limited, and both at max speed (both on
+        # every cast, 1.4862, is outside)
+        (
+            "Surge of Acclaim",
+            lambda b: DELIVERED * _cast(2, b, "spell") * (1 + SPED[b.name]),
+        ),
         # "If you have no land cards in your hand, seek a land card and a
         # nonland card. Otherwise, seek two nonland cards.": two cards in
         # either arm, 2 x 0.95 x cast(3, spell) = 1.4492 on limited (one arm

@@ -2,6 +2,8 @@
 protection or hexproof from a quality, and a counter held in play. Every value was worked
 by hand before the code (the amendment names the scripts)."""
 
+import dataclasses
+
 import pytest
 
 from mtg_utils import testkit
@@ -48,26 +50,33 @@ def test_a_kind_hardly_any_answer_is_stops_none_and_says_quick():
 
 # invariant: a quality no row holds keeps its word, and plain hexproof its own number
 def test_the_other_qualities_and_plain_hexproof_stand():
-    # the colours of the creature it exiled: neither printed nor named in answer
-    ruler = pi.protected(testkit.test_card("Éowyn, Fearless Knight"), BOARDS["limited"])
-    assert (ruler.yours, ruler.words) == (0.0, (pi.QUALITY,))
+    # a printed colour, for a turn, to one creature: neither lasting nor named in answer
+    wizard = pi.protected(testkit.test_card("Goblin Wizard"), BOARDS["limited"])
+    assert (wizard.yours, wizard.words) == (0.0, (pi.QUALITY,))
     tyrant = pi.protected(testkit.test_card("Carnage Tyrant"), BOARDS["limited"])
     assert _near(tyrant.yours, 2.499)  # from the code  ; the curve by size, 2026-12-24
     assert tyrant.status == "measured"
 
 
+def _by_kind(board: str):
+    """A board that reads no card's own counts."""
+    return dataclasses.replace(BOARDS[board], own_counts=False)
+
+
 def _given_up(card: dict, board: str) -> float:
     """What the card's payment gives up, as the readout counts it."""
-    b, leave = BOARDS[board], fa.by_name("leave")
+    b, leave = _by_kind(board), fa.by_name("leave")
     (link,) = [k for k in paid._payments(card) if paid.is_payment(k)]
     own = leave.value(card, link, "yours", b, lambda _status: None)
     return paid.counted(card, b)(link, own)
 
 
 @pytest.mark.parametrize(("board", "hand"), [("limited", 0.1008), ("brawl", 0.0934)])
+# invariant: its kind's rate, asked of the board without the counts since they are read
 def test_a_counter_held_in_play_stops_and_costs_as_often(board, hand):
-    card = testkit.test_card("Diversion Unit")
-    got = ci.spells_stopped(card, BOARDS[board])
+    """By its kind's rate; its own count is ``test_links_own_uses_removal``'s."""
+    card, kinds = testkit.test_card("Diversion Unit"), _by_kind(board)
+    got = ci.spells_stopped(card, kinds)
     assert got.measured.value == 0  # it counters no permanent spell
     # close: a counter of mana value 2 stops .1000, one of 2 + 1 (its use) .1008
     assert abs(got.inferred.value - hand) <= 0.0004
@@ -78,6 +87,7 @@ def test_a_counter_held_in_play_stops_and_costs_as_often(board, hand):
 @pytest.mark.parametrize(
     ("name", "word"), [("Unyaro Griffin", "LATER"), ("Ouphe Vandals", "ABILITIES")]
 )
+# invariant: the helper reads the board without the counts
 def test_a_counter_no_stop_is_counted_for_gives_nothing_up(name, word):
     card = testkit.test_card(name)
     got = ci.spells_stopped(card, BOARDS["limited"])

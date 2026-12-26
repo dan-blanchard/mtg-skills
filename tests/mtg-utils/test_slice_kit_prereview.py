@@ -1,4 +1,4 @@
-"""``slice-kit pre-review`` (ADR-0074): the three hard findings that send a slice back, each
+"""``slice-kit pre-review`` (ADR-0074): the hard findings that send a slice back, each
 with its own test, and the exemptions that keep them honest.
 
 Each scenario is a tiny fake repo made here: a base commit with a source module and a test,
@@ -10,8 +10,10 @@ answer in the tests of finding (b).
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -19,7 +21,14 @@ from pathlib import Path
 import pytest
 
 from mtg_utils._guards import state
-from mtg_utils._slice_kit import declaration, duckrun, isolation, prereview
+from mtg_utils._slice_kit import (
+    declaration,
+    duckrun,
+    headchecks,
+    isolation,
+    prereview,
+)
+from mtg_utils._slice_kit.roots import KitError
 
 SRC = "mtg-utils/src/fakepkg.py"
 TEST = "tests/mtg-utils/test_fake.py"
@@ -30,9 +39,33 @@ BASE_TEST = (
 )
 
 
+def says(text: str, code: int) -> list[str]:
+    """A program that prints ``text`` and ends with ``code``, whatever it is asked."""
+    return [sys.executable, "-c", f"import sys; print({text!r}); sys.exit({code})"]
+
+
+def says_of_the_head(text: str, code: int) -> list[str]:
+    """``says``, where ``fakepkg.py`` is a slice's; on the base it finds nothing."""
+    program = (
+        "import sys, pathlib\n"
+        "if 'None' not in pathlib.Path('src/fakepkg.py').read_text(): sys.exit(0)\n"
+        f"print({text!r}); sys.exit({code})"
+    )
+    return [sys.executable, "-c", program]
+
+
+REAL_TY = headchecks.TY
+REAL_RUFF = getattr(headchecks, "RUFF", None)  # none on a base without the lint
+
+
 @pytest.fixture(autouse=True)
-def _own_pytest(monkeypatch):
+def _own_tools(monkeypatch):
     monkeypatch.setattr(isolation, "PYTEST_OVERRIDE", [sys.executable, "-m", "pytest"])
+    monkeypatch.setattr(headchecks, "TY", says("All checks passed!", 0))
+    # the fake repos are not written to be lint-clean
+    monkeypatch.setattr(
+        headchecks, "RUFF", says("All checks passed!", 0), raising=False
+    )
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -257,9 +290,7 @@ def census_answer(rows):
 def with_a_census(monkeypatch, tmp_path, rows):
     pool = tmp_path / "pool.csv"
     pool.write_text("name,play_weight\nFictional Card,0.1\n")
-    monkeypatch.setattr(
-        prereview, "values_parquet", lambda _root, _rev, _pool: tmp_path / "v.parquet"
-    )
+    monkeypatch.setattr(prereview, "values_parquet", lambda *_a: tmp_path / "v.parquet")
 
     def fake(script, _args, *, capture=False):  # noqa: ARG001
         out = (
@@ -283,6 +314,7 @@ MOVED = [
 ]
 
 
+# invariant: what the census finds is as before; only its stand-in takes one more argument
 def test_finding_b_a_family_that_moved_and_is_not_declared_sends_the_slice_back(
     tmp_path, monkeypatch
 ):
@@ -297,6 +329,7 @@ def test_finding_b_a_family_that_moved_and_is_not_declared_sends_the_slice_back(
     )
 
 
+# invariant: what the census finds is as before; only its stand-in takes one more argument
 def test_finding_b_declared_families_and_boards_pass_and_an_empty_declaration_means_none(
     tmp_path, monkeypatch
 ):
@@ -326,6 +359,7 @@ def test_finding_b_declared_families_and_boards_pass_and_an_empty_declaration_me
     assert "boosts" not in first.split("not declared:")[1]
 
 
+# invariant: what the census finds is as before; only its stand-in takes one more argument
 def test_finding_b_a_census_that_moved_nothing_is_not_a_finding(tmp_path, monkeypatch):
     pool = with_a_census(monkeypatch, tmp_path, [])
     code, _first, report, _ = scenario(tmp_path, SLICE_FILES, pool=pool)
@@ -333,6 +367,7 @@ def test_finding_b_a_census_that_moved_nothing_is_not_a_finding(tmp_path, monkey
     assert "no cell moved" in report
 
 
+# invariant: what the census finds is as before; only its stand-in takes one more argument
 def test_a_census_that_fails_ends_the_pre_review_with_2_not_0(tmp_path, monkeypatch):
     pool = with_a_census(monkeypatch, tmp_path, [])
 
@@ -341,7 +376,7 @@ def test_a_census_that_fails_ends_the_pre_review_with_2_not_0(tmp_path, monkeypa
 
     monkeypatch.setattr(duckrun, "run", broken)
     code, _first, report, _ = scenario(tmp_path, SLICE_FILES, pool=pool)
-    assert code == prereview.CENSUS_FAILED_CODE == 2
+    assert code == prereview.BROKEN_CODE == 2
     assert "NOT CHECKED: (b) the census" in report
 
 
@@ -411,7 +446,10 @@ def test_a_missing_declaration_or_too_little_disk_is_refused(tmp_path):
 # ------------------------------------------------ finding d: files git does not track
 IGNORE = {".gitignore": "*.json\n.claude/\n__pycache__/\n"}
 BASE_WITH_IGNORE = {SRC: BASE_SRC, TEST: BASE_TEST, **IGNORE}
-TOUCH_TEST = {TEST: BASE_TEST + "\n\ndef test_none():\n    assert double(None) == 0\n"}
+TOUCH_TEST = {
+    SRC: "def double(x):\n    return 0 if x is None else x + x\n",
+    TEST: BASE_TEST + "\n\ndef test_none():\n    assert double(None) == 0\n",
+}
 
 
 def untracked_scenario(tmp_path, head_files=None, **kw):
@@ -424,6 +462,7 @@ def untracked_scenario(tmp_path, head_files=None, **kw):
     )
 
 
+# invariant: what git does not track is found as before
 def test_finding_d_an_ignored_file_under_a_touched_directory_sends_the_slice_back(
     tmp_path,
 ):
@@ -437,6 +476,7 @@ def test_finding_d_an_ignored_file_under_a_touched_directory_sends_the_slice_bac
     assert "tests/mtg-utils/case.json (under a touched directory)" in report
 
 
+# invariant: what git does not track is found as before
 def test_finding_d_a_tracked_file_is_not_a_finding(tmp_path):
     code, first, report, _ = untracked_scenario(
         tmp_path, disk={"tests/mtg-utils/case.json": "{}\n"}, track_disk=True
@@ -446,6 +486,7 @@ def test_finding_d_a_tracked_file_is_not_a_finding(tmp_path):
     assert "PASS: nothing the slice reads is untracked" in report
 
 
+# invariant: what git does not track is found as before
 def test_finding_d_a_file_an_added_line_names_is_read_even_outside_a_touched_directory(
     tmp_path,
 ):
@@ -461,6 +502,7 @@ def test_finding_d_a_file_an_added_line_names_is_read_even_outside_a_touched_dir
     assert "data/other.json" not in report  # not under a touched dir, named by nobody
 
 
+# invariant: what git does not track is found as before
 def test_finding_d_a_checksum_line_names_its_file(tmp_path):
     sums = {"SHA256SUMS": f"{'ab' * 32}  data/q.json\n"}
     code, _first, report, _ = untracked_scenario(
@@ -470,6 +512,7 @@ def test_finding_d_a_checksum_line_names_its_file(tmp_path):
     assert "data/q.json (named in SHA256SUMS)" in report
 
 
+# invariant: what git does not track is found as before
 def test_finding_d_build_artefacts_are_not_a_finding(tmp_path):
     code, _first, report, _ = untracked_scenario(
         tmp_path,
@@ -485,6 +528,7 @@ def test_finding_d_build_artefacts_are_not_a_finding(tmp_path):
     assert "none: every file" in report
 
 
+# invariant: what git does not track is found as before
 def test_finding_d_a_head_given_as_a_commit_says_not_checked(tmp_path):
     code, first, report, _ = untracked_scenario(
         tmp_path, disk={"tests/mtg-utils/case.json": "{}\n"}, worktree=False
@@ -495,6 +539,7 @@ def test_finding_d_a_head_given_as_a_commit_says_not_checked(tmp_path):
     assert not first.startswith("SEND BACK")
 
 
+# invariant: what git does not track is found as before
 def test_finding_c_lock_pkl_and_pyc_files_beside_a_touched_file_are_artefacts(tmp_path):
     code, _first, report, _ = untracked_scenario(
         tmp_path,
@@ -508,6 +553,7 @@ def test_finding_c_lock_pkl_and_pyc_files_beside_a_touched_file_are_artefacts(tm
     assert "none: every file" in report
 
 
+# invariant: what git does not track is found as before
 def test_finding_c_only_files_directly_in_a_touched_directory_are_scanned(tmp_path):
     code, _first, report, _ = untracked_scenario(
         tmp_path, disk={"tests/mtg-utils/deeper/case.json": "{}\n"}
@@ -516,6 +562,7 @@ def test_finding_c_only_files_directly_in_a_touched_directory_are_scanned(tmp_pa
     assert "none: every file" in report
 
 
+# invariant: what git does not track is found as before
 def test_finding_c_an_old_leftover_in_a_touched_directory_is_a_look_not_hard(tmp_path):
     # aged past the base commit's date by the scenario's hook
     code, first, report, _ = untracked_scenario(
@@ -530,6 +577,7 @@ def test_finding_c_an_old_leftover_in_a_touched_directory_is_a_look_not_hard(tmp
     assert "LOOK" in report
 
 
+# invariant: what git does not track is found as before
 def test_finding_c_a_path_a_new_test_names_is_hard_even_when_old(tmp_path):
     named = {
         TEST: BASE_TEST
@@ -545,12 +593,298 @@ def test_finding_c_a_path_a_new_test_names_is_hard_even_when_old(tmp_path):
     assert "data/z.json (named in tests/mtg-utils/test_fake.py)" in report
 
 
-# ── what the hand-back guard reads ───────────────────────────────────────────
+def not_checked(report: str) -> str:
+    """The header's line of what could not be asked."""
+    (line,) = [ln for ln in report.splitlines()[:8] if ln.startswith("NOT CHECKED: ")]
+    return line
 
+
+# ---- finding (e): a type error on the head
 FAILS_ON_BASE = {
     SRC: "def double(x):\n    return 0 if x is None else x + x\n",
     TEST: BASE_TEST + "\n\ndef test_none():\n    assert double(None) == 0\n",
 }
+WRONG_RETURN = FAILS_ON_BASE | {
+    SRC: FAILS_ON_BASE[SRC] + "\n\ndef name(x: int) -> str:\n    return x\n"
+}
+
+
+def ty_is_here() -> bool:
+    try:
+        r = subprocess.run([*REAL_TY, "--version"], capture_output=True, check=False)
+    except OSError:
+        return False
+    return r.returncode == 0
+
+
+@pytest.mark.skipif(not ty_is_here(), reason="uv's cache holds no ty")
+def test_finding_e_a_wrong_return_type_sends_the_slice_back(tmp_path, monkeypatch):
+    monkeypatch.setattr(headchecks, "TY", REAL_TY)
+    code, first, _report, _ = scenario(tmp_path / "wrong", WRONG_RETURN)
+    assert code == 3
+    assert first.startswith("SEND BACK: (e) 1 type error(s): src/fakepkg.py:6:12")
+    code, _first, report, _ = scenario(tmp_path / "right", FAILS_ON_BASE)
+    assert code == 0
+    assert "All checks passed!" in report
+
+
+# invariant: a checker that broke was no pass before; the fake now speaks of the head alone
+@pytest.mark.parametrize(
+    ("said", "ended", "code", "first"),
+    [
+        (
+            "src/a.py:1:1: error[x] no\nFound 1 diagnostic",
+            1,
+            3,
+            "SEND BACK: (e) 1 type",
+        ),
+        ("src/a.py:1:1: warning[x] hm\nFound 1 diagnostic", 0, 0, "# pre-review"),
+        ("error: no such package in the cache", 1, 2, "# pre-review"),
+        ("a panic", 101, 2, "# pre-review"),
+    ],
+)
+def test_finding_e_a_checker_that_could_not_run_is_no_pass(
+    tmp_path, monkeypatch, said, ended, code, first
+):
+    monkeypatch.setattr(headchecks, "TY", says_of_the_head(said, ended))
+    got, line, report, _ = scenario(tmp_path, FAILS_ON_BASE)
+    assert got == code
+    assert line.startswith(first)
+    assert ("(e) `" in not_checked(report)) == (code == 2)
+    left = tmp_path / "root" / "scratch"
+    assert list(left.iterdir()) == []  # the checkout is gone
+
+
+def test_a_section_that_crashes_is_no_pass(tmp_path, monkeypatch):
+    monkeypatch.setattr(headchecks, "TY", ["/no/such/program"])
+    code, _first, report, _ = scenario(tmp_path, FAILS_ON_BASE)
+    assert code == prereview.BROKEN_CODE
+    assert "section 8 crashed: FileNotFoundError" in not_checked(report)
+
+
+# ---- finding (f): the tests that read the whole source
+WHO = "tests/mtg-utils/test_who.py"
+LOOKS = """from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _naming(word):
+    return sorted(f.name for f in ROOT.glob("{where}") if word in f.read_text())
+
+
+def test_who_names_it():
+    assert _naming("a " + "module") == []
+
+
+def test_of_something_else():
+    assert ROOT.name == "not looked at"
+"""
+NAMES_IT = "# this names a module\n"
+
+
+@pytest.mark.parametrize(
+    ("where", "new"),
+    [
+        ("mtg-utils/src/*.py", "mtg-utils/src/other.py"),
+        ("tests/*/*.py", "tests/mtg-utils/test_new.py"),
+    ],
+)
+def test_finding_f_a_test_the_slice_never_touched_is_run_when_it_reads_the_source(
+    tmp_path, where, new
+):
+    base = {SRC: BASE_SRC, TEST: BASE_TEST, WHO: LOOKS.format(where=where)}
+    code, first, report, _ = scenario(
+        tmp_path / "red", {new: NAMES_IT}, base_files=base
+    )
+    assert code == 3
+    assert first.startswith(
+        "SEND BACK: (f) 1 test(s) fail on the head: test_who.py::test_who_names_it"
+    )
+    said = (tmp_path / "red" / "out" / "whole-source-tests.txt").read_text()
+    assert "1 failed" in said
+    code, _first, report, _ = scenario(tmp_path / "ok", FAILS_ON_BASE, base_files=base)
+    assert code == 0
+    assert "1 test(s) ran in 1 file(s) (whole-source-tests.txt)" in report
+
+
+def test_finding_f_documents_alone_ask_for_no_such_test(tmp_path):
+    base = {SRC: BASE_SRC, WHO: LOOKS.format(where="mtg-utils/src/*.py")}
+    code, _first, report, _ = scenario(tmp_path, {"docs/a.md": "x\n"}, base_files=base)
+    assert code == 0
+    assert "0 test(s) ran in 0 file(s) (whole-source-tests.txt)" in report
+
+
+def test_finding_f_tests_that_did_not_run_are_no_pass(tmp_path, monkeypatch):
+    monkeypatch.setattr(isolation, "PYTEST_OVERRIDE", says("no tests ran", 0))
+    code, _first, report, _ = scenario(
+        tmp_path,
+        FAILS_ON_BASE,
+        base_files={SRC: BASE_SRC, WHO: LOOKS.format(where="mtg-utils/src/*.py")},
+    )
+    assert code == prereview.BROKEN_CODE
+    assert "(f) test_who.py: exit 0, no tests ran" in not_checked(report)
+
+
+def test_the_tests_that_read_the_source_are_found_by_what_they_do(tmp_path):
+    (tmp_path / "test_a.py").write_text(
+        "from pathlib import Path\n\n\n"
+        'def files():\n    return Path().rglob(\n        "src/*.py"\n    )\n\n\n'
+        "def names():\n    return [f.name for f in files()]\n\n\n"
+        "def test_far():\n    assert names()\n\n\n"
+        "def test_near():\n    assert not list(Path().glob('*/*.py'))\n\n\n"
+        "def test_not():\n    assert Path('a.py')  # .glob('*.py')\n\n\n"
+        "class TestIt:\n    def test_in(self):\n        assert files()\n"
+    )
+    (tmp_path / "test_b.py").write_text("def test_b(:\n")
+    assert headchecks.walkers(tmp_path) == [
+        "test_a.py::test_far",
+        "test_a.py::test_near",
+        "test_a.py::TestIt::test_in",
+        "test_b.py",
+    ]
+
+
+def test_the_finder_sees_the_repos_own_tests():
+    here = Path(__file__).parent
+    found = headchecks.walkers(here)
+    assert len(found) > 50
+    bare = "test_a_file_that_empties_the_trees_memos_puts_them_back"
+    assert f"test_ci_parts.py::{bare}" in found
+    assert not [f for f in found if f.startswith("test_links_boosts.py")]
+    assert any(f.startswith("test_links_class_guards.py::") for f in found)
+    whole = "test_nothing_in_this_repo_breaks_a_rule"
+    assert f"test_guards_files.py::{whole}" in found
+
+
+# invariant: the head's tests import the head's package, not the kit's own checkout
+def test_finding_f_a_whole_source_test_reads_the_heads_package(tmp_path):
+    looks = (
+        "from pathlib import Path\n\nimport fakepkg\n\n\n"
+        "def test_who_names_it():\n"
+        "    held = Path(fakepkg.__file__).parent.glob('*.py')\n"
+        "    assert [f.name for f in held if 'a ' + 'module' in f.read_text()] == []\n"
+    )
+    base = {SRC: BASE_SRC, TEST: BASE_TEST, WHO: looks}
+    head = {"mtg-utils/src/other.py": NAMES_IT}
+    code, first, _report, _ = scenario(tmp_path, head, base_files=base)
+    assert code == 3
+    assert "test_who.py::test_who_names_it" in first
+
+
+# ---- finding (g): the guides
+GUIDE = ".claude/skills/a/SKILL.md"
+GUIDES = "tests/mtg-utils/test_guides_are_true.py"
+GUIDED = {
+    SRC: BASE_SRC,
+    TEST: BASE_TEST,
+    GUIDE: "call `double`\n",
+    GUIDES: "import re\nfrom pathlib import Path\n\nROOT = Path(__file__).parents[2]\n\n\n"
+    "def test_names():\n"
+    f"    said = re.findall('`(.*?)`', (ROOT / '{GUIDE}').read_text())\n"
+    f"    held = (ROOT / '{SRC}').read_text()\n"
+    "    assert [w for w in said if f'def {w}(' not in held] == []\n",
+}
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        {GUIDE: "call `triple`\n"},  # documents alone
+        {SRC: "def twofold(x):\n    return x + x\n"},  # the module under the guide
+    ],
+)
+def test_finding_g_a_guide_that_names_what_is_not_there_sends_the_slice_back(
+    tmp_path, files
+):
+    code, first, report, _ = scenario(tmp_path, files, base_files=GUIDED)
+    assert code == 3
+    assert re.search(r"::test_names - .*(triple|double)'\] == \[\]", report)  # and why
+    assert first == (
+        "SEND BACK: (g) 1 test(s) fail on the head: test_guides_are_true.py::test_names"
+    )
+
+
+def test_finding_g_a_guide_that_is_true_passes(tmp_path):
+    files = {GUIDE: "call `double` on a number\n"}
+    code, _first, report, _ = scenario(tmp_path, files, base_files=GUIDED)
+    assert code == 0
+    assert "1 test(s) ran in 1 file(s) (page-tests.txt)" in report
+
+
+# invariant: what the three are is held by their names, not by the list itself
+def test_the_page_tests_are_there():
+    assert headchecks.PAGES == (
+        "test_guides_are_true.py",
+        "test_dev_map.py",
+        "test_skills_are_true.py",
+    )
+    here = Path(__file__).parent
+    assert headchecks.page_tests(here) == list(headchecks.PAGES)
+
+
+# ---- finding (h): one name bound twice
+def test_finding_h_a_second_helper_of_one_name_sends_the_slice_back(tmp_path):
+    """Two joined slices each brought one; the first is used in between, so ruff is silent."""
+    joined = "def _of(x):\n    return x\n\n\nFIRST = _of(1)\n\n\ndef _of(x):\n    return -x\n"
+    files = FAILS_ON_BASE | {"mtg-utils/src/joined.py": joined}
+    code, first, _report, _ = scenario(tmp_path, files)
+    assert code == 3
+    assert first == (
+        "SEND BACK: (h) 1 name(s) bound twice in one module: joined.py: _of (lines 1 and 8)"
+    )
+
+
+def test_finding_h_a_file_that_is_no_python_sends_the_slice_back(tmp_path):
+    files = FAILS_ON_BASE | {"tests/deck-forge/test_x.py": "def f(:\n"}
+    code, first, _report, _ = scenario(tmp_path, files)
+    assert code == 3
+    assert "test_x.py: line 1 cannot be read as Python" in first
+
+
+TWICE = """
+from typing import overload
+A = 1
+def f(x): return g(x)
+def g(x): return x
+def f(x): return g(x) + 1
+@overload
+def h(x: int) -> int: ...
+@overload
+def h(x: str) -> str: ...
+def h(x): return x
+@h.register(int)
+def _(x): return x
+@h.register
+def _(x: str): return x
+A = 2
+B = ()
+SAME = f(3)
+SAME = f(3)
+B = (*B, 1)
+class K:
+    def m(self): return 1
+    @property
+    def p(self): return 1
+    @p.setter
+    def p(self, v): pass
+    def m(self): return 2
+if A:
+    def late(): return 1
+else:
+    def late(): return 2
+"""
+
+
+def test_what_is_bound_twice_and_what_is_so_by_design():
+    assert headchecks.bound_twice(TWICE) == [
+        "f (lines 4 and 6)",
+        "A (lines 3 and 16)",
+        "K.m (lines 22 and 27)",
+    ]
+
+
+# ── what the hand-back guard reads ───────────────────────────────────────────
 
 
 def written(tmp_path) -> list[tuple[int, bool]]:
@@ -597,3 +931,399 @@ def test_a_state_that_cannot_be_written_is_a_line_and_no_failure(tmp_path, monke
     assert code == 0
     (line,) = [line for line in said if "WARNING" in line]
     assert "the guards' state was not written" in line
+
+
+# ---- finding (i): lint
+@pytest.mark.parametrize(
+    ("extra", "said"),
+    [
+        ("import os\n", "F401"),
+        ("x = [ 1 ]\n", "src/untidy.py:1:6: unformatted"),
+    ],
+)
+def test_finding_i_a_lint_or_format_error_sends_the_slice_back(
+    tmp_path, monkeypatch, extra, said
+):
+    monkeypatch.setattr(headchecks, "RUFF", REAL_RUFF)
+    files = {"mtg-utils/src/untidy.py": extra}
+    base = {"mtg-utils/src/clean.py": "X = 1\n"}
+    code, first, _report, _ = scenario(tmp_path, files, base_files=base)
+    assert code == 3
+    assert first.startswith("SEND BACK: (i) 1 lint finding(s): ")
+    assert said in first
+    assert "uv run ruff check --fix src/ ../tests/" in first
+    assert "uv run ruff format src/ ../tests/" in first
+
+
+def test_finding_i_a_finding_under_tests_names_the_file_in_the_repo(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(headchecks, "RUFF", REAL_RUFF)
+    files = {"tests/mtg-utils/test_untidy.py": "import os\n"}
+    base = {"mtg-utils/src/clean.py": "X = 1\n"}
+    code, first, report, _ = scenario(tmp_path, files, base_files=base)
+    assert code == 3
+    assert "(i) 1 lint finding(s): tests/mtg-utils/test_untidy.py:1:8: F401" in first
+    assert str(tmp_path) not in report.split("## 12.")[1].split("## ")[0]
+
+
+def test_a_line_is_flushed_as_it_is_said(monkeypatch):
+    """The census line comes before minutes of work, into a pipe or a file."""
+    flushed: list[str] = []
+
+    class Held:
+        text = ""
+
+        def write(self, more):
+            self.text += more
+
+        def flush(self):
+            flushed.append(self.text)
+
+    monkeypatch.setattr(sys, "stdout", Held())
+    inspect.signature(prereview.run).parameters["say"].default("about five minutes")
+    assert flushed == ["about five minutes\n"]
+
+
+def test_finding_i_a_linter_that_could_not_run_is_no_pass(tmp_path, monkeypatch):
+    monkeypatch.setattr(headchecks, "RUFF", says("a panic", 2))
+    code, _first, report, _ = scenario(tmp_path, FAILS_ON_BASE)
+    assert code == prereview.BROKEN_CODE
+    assert "(i) `ruff check` exit 2" in not_checked(report)
+
+
+# ---- finding (j): a card our parser changes and the list lacks
+PARSED_DATA = [
+    {"name": "Fictional Listed"},
+    {"name": "Fictional Unlisted"},
+    {"name": "Fictional Untouched"},
+]
+FAKE_PARSER = {
+    "mtg-utils/src/mtg_utils/__init__.py": "",
+    "mtg-utils/src/mtg_utils/_phase.py": """import os
+from pathlib import Path
+
+PHASE_TAG = "v1"
+
+
+def _card_data_path():
+    cache = os.environ["MTG_SKILLS_CACHE_DIR"]
+    return Path(cache, "phase/card-data/card-data-v1.json")
+""",
+    "mtg-utils/src/mtg_utils/_card_ir/__init__.py": "",
+    "mtg-utils/src/mtg_utils/_card_ir/oracle/__init__.py": """def read_own_words(rec):
+    if rec["name"] == "Fictional Untouched":
+        return rec
+    return rec | {"read": True}
+""",
+    "mtg-utils/src/mtg_utils/_card_ir/trees.py": """def corrected_record(rec):
+    from mtg_utils._card_ir.oracle import read_own_words
+
+    return read_own_words(rec)
+""",
+}
+
+
+def rules_list(*cards):
+    rule = "; ".join(cards)
+    text = (
+        "id\tours\tcards\n"
+        f"a\t_card_ir/oracle/x.py:f\t{rule}\n"
+        "b\t_card_ir/recovery.py:g\tFictional Unlisted\n"
+    )
+    return {"docs/plans/phase-upstream-issues/our-parser-rules.tsv": text}
+
+
+@pytest.fixture
+def card_data(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    real = tmp_path / "home/.cache/mtg-skills/phase"
+    for rel, text in (
+        ("card-data/card-data-v1.json", json.dumps(PARSED_DATA)),
+        ("known-tokens/known-tokens-v1.toml", ""),
+    ):
+        (real / rel).parent.mkdir(parents=True)
+        (real / rel).write_text(text)
+
+
+@pytest.mark.usefixtures("card_data")
+@pytest.mark.parametrize(
+    ("listed", "code"),
+    [
+        (("Fictional Listed",), 3),
+        (("Fictional Listed", "Fictional Unlisted"), 0),
+    ],
+)
+def test_finding_j_a_card_our_parser_changes_stands_in_a_row(tmp_path, listed, code):
+    base = {SRC: BASE_SRC, TEST: BASE_TEST, **FAKE_PARSER, **rules_list(*listed)}
+    head = {"mtg-utils/src/mtg_utils/_card_ir/new.py": "X = 1\n"}
+    got, first, report, _ = scenario(tmp_path / "s", head, base_files=base)
+    assert got == code
+    assert "3 card record(s) asked; our parser changes 2" in report
+    if code:
+        assert first == (
+            "SEND BACK: (j) 1 card(s) our parser changes are in no row of "
+            "docs/plans/phase-upstream-issues/our-parser-rules.tsv: Fictional Unlisted"
+        )
+
+
+def test_finding_j_a_head_without_the_list_says_it_was_not_asked(tmp_path):
+    head = {"mtg-utils/src/mtg_utils/_card_ir/new.py": "X = 1\n"}
+    base = {SRC: BASE_SRC, TEST: BASE_TEST}
+    code, _first, report, _ = scenario(tmp_path, head, base_files=base)
+    assert code == 0
+    assert "## 13. THE PARSER'S LIST" in report
+    assert "(j) docs/plans/phase-upstream-issues/our-parser-rules.tsv is not in" in (
+        not_checked(report)
+    )
+
+
+# invariant: a run of the pool that answers nothing is never a pass
+@pytest.mark.usefixtures("card_data")
+@pytest.mark.parametrize(
+    ("fault", "cards", "said"),
+    [
+        ('    raise ValueError("no such word")\n', PARSED_DATA, "exit 1"),
+        ("", [], "looked at no card"),
+    ],
+)
+def test_finding_j_a_pool_run_that_says_nothing_is_no_pass(
+    tmp_path, fault, cards, said
+):
+    data = tmp_path / "home/.cache/mtg-skills/phase/card-data/card-data-v1.json"
+    data.write_text(json.dumps(cards))
+    parser = "mtg-utils/src/mtg_utils/_card_ir/oracle/__init__.py"
+    head_line = "def read_own_words(rec):\n"
+    base = {SRC: BASE_SRC, TEST: BASE_TEST, **FAKE_PARSER, **rules_list()}
+    base[parser] = base[parser].replace(head_line, head_line + fault)
+    head = {"mtg-utils/src/mtg_utils/_card_ir/new.py": "X = 1\n"}
+    code, _first, report, _ = scenario(tmp_path / "s", head, base_files=base)
+    assert code == prereview.BROKEN_CODE
+    assert f"(j) parser_changes_probe {said}" in not_checked(report)
+
+
+# invariant: nothing is asked of a slice that leaves the corrections alone
+def test_finding_j_is_not_asked_of_a_slice_outside_card_ir(tmp_path):
+    base = {SRC: BASE_SRC, TEST: BASE_TEST, **rules_list()}
+    code, _first, report, _ = scenario(
+        tmp_path, {SRC: BASE_SRC + "\n"}, base_files=base
+    )
+    assert code == 0
+    assert "THE PARSER'S LIST" not in report
+
+
+def test_a_census_table_to_be_built_is_said_before_with_its_command(
+    tmp_path, monkeypatch
+):
+    pool_csv = tmp_path / "pool.csv"
+    pool_csv.write_text("name,play_weight\nFictional Card,0.5\n")
+    told: list[int] = []
+
+    def no_probe(*_args, **_kwargs):
+        told.append(len(said_so_far))
+        raise KitError("no card data")
+
+    said_so_far: list[str] = []
+    monkeypatch.setattr(isolation, "run_probe", no_probe)
+    real_run = prereview.run
+
+    def run(*args, **kwargs):
+        say = kwargs["say"]
+        kwargs["say"] = lambda m: (said_so_far.append(m), say(m))
+        return real_run(*args, **kwargs)
+
+    monkeypatch.setattr(prereview, "run", run)
+    head = {SRC: BASE_SRC + "\n"}
+    _code, _first, _report, said = scenario(tmp_path / "s", head, pool=pool_csv)
+    lines = [m for m in said if m.startswith("the census table of ")]
+    assert (
+        len(lines) == 1
+    )  # the base's; its build failed, so the head's was never begun
+    assert "slice-kit values " in lines[0]
+    assert str(pool_csv) in lines[0]
+    assert told[0] >= 1  # said before the probe ran
+
+
+def test_a_page_test_that_reads_the_source_is_run_once(tmp_path):
+    base = GUIDED | {GUIDES: GUIDED[GUIDES] + "\n\n# ROOT.glob('*.py')\n"}
+    base[GUIDES] += (
+        "\n\ndef test_walks():\n    assert list(ROOT.glob('mtg-utils/src/*.py'))\n"
+    )
+    head = {SRC: BASE_SRC + "\n"}
+    code, _first, report, _ = scenario(tmp_path, head, base_files=base)
+    assert code == 0
+    assert "0 test(s) ran in 0 file(s) (whole-source-tests.txt)" in report
+    assert "2 test(s) ran in 1 file(s) (page-tests.txt)" in report
+
+
+@pytest.mark.usefixtures("card_data")
+def test_finding_j_is_asked_of_a_slice_that_only_takes_a_card_out_of_the_list(tmp_path):
+    both = rules_list("Fictional Listed", "Fictional Unlisted")
+    base = {SRC: BASE_SRC, TEST: BASE_TEST, **FAKE_PARSER, **both}
+    head = rules_list("Fictional Listed")
+    code, first, _report, _ = scenario(tmp_path / "s", head, base_files=base)
+    assert code == 3
+    assert first.endswith("our-parser-rules.tsv: Fictional Unlisted")
+
+
+def test_a_test_that_is_red_on_the_base_as_well_is_said_so(tmp_path):
+    who = WHO.replace("test_who", "test_old")
+    looks = LOOKS.format(where="mtg-utils/src/*.py")
+    base = {SRC: BASE_SRC, TEST: BASE_TEST, who: looks, "mtg-utils/src/o.py": NAMES_IT}
+    head = {SRC: BASE_SRC + "\n"}
+    code, first, report, _ = scenario(tmp_path / "old", head, base_files=base)
+    assert code == 0
+    assert not first.startswith("SEND BACK")
+    assert "red on the base as well: test_old.py::test_who_names_it" in report
+    assert "s9 LOOK: red on the base as well" in report
+    # one the head broke beside it still sends the slice back, and it alone
+    new = {who: looks, WHO: looks.replace('"a " + "module"', '"new" + "word"')}
+    head = {"mtg-utils/src/n.py": "# newword\n"}
+    code, first, report, _ = scenario(tmp_path / "new", head, base_files=base | new)
+    assert code == 3
+    assert first == (
+        "SEND BACK: (f) 1 test(s) fail on the head: test_who.py::test_who_names_it"
+    )
+    assert "red on the base as well: test_old.py::test_who_names_it" in report
+
+
+def test_a_page_test_that_is_red_on_the_base_as_well_is_said_so(tmp_path):
+    base = GUIDED | {GUIDE: "call `triple`\n"}
+    code, _first, report, _ = scenario(
+        tmp_path, {SRC: BASE_SRC + "\n"}, base_files=base
+    )
+    assert code == 0
+    assert "red on the base as well: test_guides_are_true.py::test_names" in report
+
+
+@pytest.mark.skipif(not ty_is_here(), reason="uv's cache holds no ty")
+def test_a_type_error_of_the_base_is_said_so(tmp_path, monkeypatch):
+    monkeypatch.setattr(headchecks, "TY", REAL_TY)
+    base = {**WRONG_RETURN}
+    moved = {SRC: "\n" + WRONG_RETURN[SRC]}
+    code, _first, report, _ = scenario(tmp_path / "old", moved, base_files=base)
+    assert code == 0
+    assert "red on the base as well: src/fakepkg.py:" in report
+    added = "\n\ndef other(x: int) -> str:\n    return x\n"
+    worse = {SRC: WRONG_RETURN[SRC] + added}
+    code, first, report, _ = scenario(tmp_path / "new", worse, base_files=base)
+    assert code == 3
+    assert first.startswith("SEND BACK: (e) 1 type error(s): ")
+
+
+@pytest.mark.parametrize(
+    ("head", "heads"),
+    [
+        pytest.param({"mtg-utils/src/n.py": NAMES_IT}, True, id="a second fault"),
+        pytest.param(
+            {"mtg-utils/src/o.py": "", "mtg-utils/src/n.py": NAMES_IT},
+            True,
+            id="the base's mended, another put in",
+        ),
+        pytest.param(
+            {"mtg-utils/src/o.py": "# one\n" + NAMES_IT}, False, id="only moved"
+        ),
+    ],
+)
+def test_a_red_is_the_bases_only_where_it_says_the_same_there(tmp_path, head, heads):
+    looks = LOOKS.format(where="mtg-utils/src/*.py")
+    base = {SRC: BASE_SRC, TEST: BASE_TEST, WHO: looks, "mtg-utils/src/o.py": NAMES_IT}
+    code, first, report, _ = scenario(tmp_path, head, base_files=base)
+    assert ("it says something else there" in report) == heads
+    assert code == (3 if heads else 0)
+    if heads:
+        assert first.endswith(f"test_who_names_it ({headchecks.OTHERWISE})")
+
+
+BY_NAME = """from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.mark.parametrize("m", ["read - a.py", "read - b.py"])
+def test_each(m):
+    assert list(ROOT.glob("mtg-utils/src/*.py"))
+    assert "BAD" not in (ROOT / "mtg-utils/src" / m.split(" - ")[1]).read_text()
+"""
+
+
+def test_a_parameters_name_is_read_whole(tmp_path):
+    test = "tests/mtg-utils/test_each.py"
+    base = {SRC: BASE_SRC, TEST: BASE_TEST, test: BY_NAME}
+    base |= {"mtg-utils/src/a.py": "BAD = 1\n", "mtg-utils/src/b.py": ""}
+    head = {"mtg-utils/src/a.py": "", "mtg-utils/src/b.py": "BAD = 1\n"}
+    code, first, _report, _ = scenario(tmp_path, head, base_files=base)
+    assert code == 3
+    assert first.endswith("test_each.py::test_each[read - b.py]")
+
+
+def test_finding_k_a_changed_test_that_is_red_on_the_head_sends_the_slice_back(
+    tmp_path,
+):
+    red = BASE_TEST + "\n\ndef test_none():\n    assert double(2) == 27\n"
+    code, first, report, _ = scenario(tmp_path, {TEST: red})
+    assert code == 3
+    assert first == "SEND BACK: (k) 1 test(s) fail on the head: test_fake.py::test_none"
+    assert "## 14. THE CHANGED TEST FILES" in report
+    assert "- test_fake.py::test_none - assert 4 == 27" in report
+
+
+def test_finding_k_a_changed_files_red_that_the_base_has_too_is_said_so(tmp_path):
+    old = BASE_TEST + "\n\ndef test_old():\n    assert double(2) == 27\n"
+    head = {TEST: old + "\n\n# more\n"}
+    code, _first, report, _ = scenario(
+        tmp_path, head, base_files={SRC: BASE_SRC, TEST: old}
+    )
+    assert code == 0
+    assert "red on the base as well: test_fake.py::test_old" in report
+
+
+def test_finding_a_a_page_is_in_the_copy_that_runs_on_the_bases_code(tmp_path):
+    pages = ["AGENTS.md", "CLAUDE.md", "docs/p.md", ".claude/skills/a/p.md"]
+    reads = f"""
+
+def test_pages_name_what_is_there():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    for page in {pages}:
+        said = (root / page).read_text().strip()
+        assert said in (root / "mtg-utils/src/fakepkg.py").read_text()
+"""
+    head = {SRC: BASE_SRC + "\n\ndef triple(x):\n    return 3 * x\n"}
+    head |= {TEST: BASE_TEST + reads} | dict.fromkeys(pages, "triple\n")
+    code, _first, report, _ = scenario(tmp_path, head)
+    assert code == 0
+    assert "FAILED 1  |  PASSED 0" in report
+    assert "FileNotFoundError" not in report
+
+
+@pytest.mark.parametrize("moved", [False, True], ids=["deleted", "moved"])
+def test_finding_j_a_head_that_takes_the_list_away_is_sent_back(tmp_path, moved):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    listed = rules_list("Fictional Listed")
+    base = commit(repo, {SRC: BASE_SRC, TEST: BASE_TEST, **listed}, "base")
+    old = next(iter(listed))
+    if moved:
+        git(repo, "mv", old, "docs/elsewhere.tsv")
+    else:
+        git(repo, "rm", "-q", old)
+    git(repo, "commit", "-q", "-m", "slice")
+    head = git(repo, "rev-parse", "HEAD")
+    code = prereview.run(
+        repo,
+        tmp_path / "root",
+        head,
+        base,
+        declaration.Declaration(name="fictional", base=base),
+        out=str(tmp_path / "out"),
+        min_free_gb=0,
+        say=lambda _line: None,
+    )
+    first = (tmp_path / "out" / "pre-review.md").read_text().splitlines()[0]
+    assert code == 3
+    assert first.startswith(f"SEND BACK: (j) {old} is in the base and not in this head")

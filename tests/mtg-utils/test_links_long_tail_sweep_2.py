@@ -59,10 +59,10 @@ def test_a_line_no_number_holds_is_learned(
 
 def test_a_pump_before_its_own_spells_fight_reads_its_attack() -> None:
     """A pump that raises power has the figure of its attack (row W1.bite: Savage
-    Punch's, with a creature of power 4); one of toughness alone deals nobody more (CR
+    Punch's, with a creature of power 4, .32 to .49 of KTK's turns); one of toughness alone deals nobody more (CR
     510.1a) and keeps its zero."""
     numbers = [a.number for a in _classed("Savage Punch") if not a.sub.startswith("Z")]
-    assert [0.085 < n < 0.097 for n in numbers].count(True) == 1
+    assert [0.1 < n < 0.114 for n in numbers].count(True) == 1
     assert not [a for a in _classed("Savage Punch") if a.sub.startswith(ac.ZERO)]
     toughness = tr.tricks(testkit.test_card("Chelonian Tackle"), LIMITED)
     assert (toughness.damage, toughness.words) == (0, (tr.FIGHTS,))

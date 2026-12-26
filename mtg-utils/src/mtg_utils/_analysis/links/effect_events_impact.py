@@ -13,7 +13,8 @@ ONE LINK's uses over a game ``q(t)`` by own turn are the shared machinery's
 cast turns, an activated ability's turns out at the board's use rate, a loyalty
 ability's own route, a trigger at its event's rate or, on an event no board reads,
 once (:data:`COUNTED_ONCE`), each board on its own timing (decision 14). ``N`` is
-the effect's typed count a use (1 where none is typed; a group read as one,
+the effect's typed count a use (1 where none is typed; an untap of all your creatures
+the ones that attacked, :func:`_untapped`; another group read as one,
 :data:`GROUP_AS_ONE`), ``c`` the one condition value (``Board.conditional``) for a
 condition the ability states, read on the link with its condition LIFTED
 (``quick_pass.lifted``) only where ``quick_pass.admits`` takes the condition in,
@@ -37,14 +38,22 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, NamedTuple, cast
 
-from mtg_utils._analysis.links import fed, gates, having, how_many, token_counts
+from mtg_utils._analysis.links import (
+    fed,
+    gates,
+    having,
+    how_many,
+    own_counts,
+    token_counts,
+    turn_events,
+)
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.answers import NO_CONDITION
 from mtg_utils._analysis.links.boost_impact import holding
 from mtg_utils._analysis.links.boosts import PAID_THEN, BoostLink
-from mtg_utils._analysis.links.cost_impact import own_cast_rates_input
+from mtg_utils._analysis.links.cost_impact import own_casts
 from mtg_utils._analysis.links.draw_impact import (
     IN_YOUR_HAND,
     UNREAD_FILTER,
@@ -52,11 +61,11 @@ from mtg_utils._analysis.links.draw_impact import (
     takes_share,
 )
 from mtg_utils._analysis.links.effect_events import (
-    AIMED_RARELY,
     ANY_OF,
     GROUP,
     LOSES,
     OF_A_KIND,
+    OTHERS,
     X_AMOUNT,
     EffectEventLink,
     card_effect_event_links,
@@ -66,6 +75,7 @@ from mtg_utils._analysis.links.how_many import PERMANENT, answered, board_counts
 from mtg_utils._analysis.links.impact import (
     arrival_profiles,
     cast_by,
+    outcomes_weighed,
     printed_value,
     rated_by_its_stay,
     stays_as,
@@ -74,7 +84,13 @@ from mtg_utils._analysis.links.impact import (
 from mtg_utils._analysis.links.life_impact import as_it_ends, reading, uses
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._analysis.links.outcomes import arm_chance, arm_value, taken
+from mtg_utils._analysis.links.supplies import (
+    cost_spend,
+    others_tapped,
+    tapped_beside,
+)
 from mtg_utils._analysis.links.token_counts import face_x
+from mtg_utils._card_ir.crosswalk.reads import tag_of
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -82,6 +98,7 @@ if TYPE_CHECKING:
 
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
+    from mtg_utils._card_ir.trees import ConceptTree
 
 # ── words: unsized (a link counted 0) ─────────────────────────────────────────────
 UNREAD_SIDE = "unsized: whose player the effect reaches is not read"
@@ -93,6 +110,10 @@ GRANTED = "unsized: an effect in an ability the card grants (its uses are not re
 # ── words: stated readings a sized link carries ───────────────────────────────────
 TARGET_PLAYER = "stated: a target player read as an opponent (one player)"
 GROUP_AS_ONE = "stated: an effect on a group read as one event"
+GROUP_TAPPED = (
+    "counted: your attackers of that turn, the creatures an untap of all finds tapped"
+    " (LOW: a creature tapped for mana or by an opponent; HIGH: vigilance)"
+)
 COUNTED_ONCE = "stated: counted once"
 PAID_EACH_TIME = (
     "stated: an optional payment read as paid at the condition value (HIGH)"
@@ -125,6 +146,7 @@ WORDS: tuple[str, ...] = (
     COUNTERPART,
     TARGET_PLAYER,
     GROUP_AS_ONE,
+    GROUP_TAPPED,
     COUNTED_ONCE,
     PAID_EACH_TIME,
     OWN_X,
@@ -158,7 +180,7 @@ class LinkEvents:
 
 
 def _admitted(link: EffectEventLink) -> bool:
-    return not link.conditional or qp.admits(link)
+    return not link.conditional or bool(link.second_of) or qp.admits(link)
 
 
 def _own_x(card: dict, link: EffectEventLink) -> tuple[int, float]:
@@ -172,10 +194,42 @@ def _own_x(card: dict, link: EffectEventLink) -> tuple[int, float]:
     return face_x(card, link.card) if paid else (0, 0.0)
 
 
+#: What an untap's group says of its creatures that the count of attackers holds
+#: already.
+_THAT_ATTACK = frozenset({"Attacking", "AttackedThisTurn"})
+#: The triggers of a card that attacks itself (a creature is exerted as it does).
+_IT_ATTACKS = frozenset({"triggered:attacks", "triggered:exerted"})
+
+
+def _untapped(link: EffectEventLink, board: Board, turn: int) -> float | None:
+    """The creatures one untap of a group untaps on own turn ``turn``. Only a tapped
+    permanent can be untapped (CR 701.26b) and yours are tapped by attacking (CR
+    508.1f): the attackers of that turn, of a turn with an attack where the untap's
+    player picks it or its line attacks (an opponent's are the mirror of yours, ruling
+    G724.2), times the share of your creatures that are of its kind; ``None`` for a
+    creature type (its share is its own set's, another file's), where no file holds the
+    kind, and for any other effect."""
+    if link.group is None or any("Subtype:" in kind for kind in link.group):
+        return None
+    there = turn_events.attackers(turn, board, together=link.chosen)
+    if OTHERS in link.group and link.delivery in _IT_ATTACKS:
+        there -= 1  # the card itself is one of them
+    for kind in set(link.group) - _THAT_ATTACK - {OTHERS}:
+        share = having.creature_share(kind, turn, board)
+        if share is None:
+            return None
+        there *= share
+    return there
+
+
 def _each(card: dict, link: EffectEventLink, board: Board, turn: int) -> float:
-    """The events of one use on own turn ``turn``: its printed number, or the X that
-    turn's lands leave mana for (``how_many.x_paid``)."""
+    """The events of one use on own turn ``turn``: its printed number, the creatures an
+    untap of all of them finds tapped (:func:`_untapped`), or the X that turn's lands
+    leave mana for (``how_many.x_paid``)."""
     if link.count is not None:
+        tapped = _untapped(link, board, turn)
+        if tapped is not None:
+            return link.count * tapped
         return link.count
     symbols, other = _own_x(card, link)
     return sum(n * share for n, share in how_many.x_paid(other, symbols, board, turn))
@@ -201,13 +255,14 @@ def zero_word(card: dict, link: EffectEventLink, _board: Board) -> str:
     return ""
 
 
-def link_words(link: EffectEventLink) -> frozenset[str]:
-    """The stated readings a sized link carries."""
+def link_words(link: EffectEventLink, board: Board) -> frozenset[str]:
+    """The stated readings a sized link carries on ``board``."""
     out: set[str] = set()
     if link.side == "target_player":
         out.add(TARGET_PLAYER)
     if link.how_many == GROUP:
-        out.add(GROUP_AS_ONE)
+        sized = _untapped(link, board, 1) is not None
+        out.add(GROUP_TAPPED if sized else GROUP_AS_ONE)
     if link.pays:
         out.add(PAID_EACH_TIME)
     if link.waits:
@@ -251,6 +306,32 @@ def _held_chance(
     return holding(asker, card, board)
 
 
+def _at_first(
+    link: EffectEventLink,
+    uses_of: tuple[tuple[int, float], ...],
+    held: Callable[[int], float] | None,
+    card: dict,
+    board: Board,
+    *,
+    once: bool,
+) -> tuple[tuple[int, float], ...] | None:
+    """``uses_of`` of a line that waits each turn and is used ``once``, on the turns
+    what its condition asks is first there, by its counted chance ``held``
+    (``gates.at_first``). ``None`` for any other line, whose uses take the chance of
+    their own turn, and for uses that are the line's own count: that holds the turns it
+    waited."""
+    if not once or held is None or link.asks is None:
+        return None
+    if link.own_use is not None and link.own_use.holds:
+        return None
+    first = gates.asked_to_use(link, card)
+    gate = gates.Gate(link.asks[0], when=gates.moment(link), to_use=first)
+    if not gates.waits_to_be_used(link, (gate,)):
+        return None
+    copy = printed_value(card), board, stays_as(card)
+    return gates.at_first([(gate, held)], uses_of, link, *copy)
+
+
 def _later_event(
     card: dict, link: EffectEventLink, board: Board
 ) -> Callable[[int], float] | None:
@@ -281,13 +362,26 @@ def _some_there(key: str, turn: int) -> float:
     return sum(share for n, share in having.counted(key, turn) if n)
 
 
+class _Share(NamedTuple):
+    """One thing a use waits for."""
+
+    #: Its chance on an own turn, or the same on every turn.
+    on: Callable[[int], float] | float
+    #: Whether the line's own count holds it: without it no use is logged.
+    counted: bool
+
+
 def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
     """``(turn, q)`` of the link's uses (its condition lifted where it states one),
     with the one condition value for that condition; none for a use gated on a cast
-    from another zone than the hand."""
+    from another zone than the hand. Where ``board`` reads the line's own count, the
+    uses are the count's, and only what it does not hold is taken off them."""
+    link = own_counts.on(card, gates.beside(link, card), board)
     if link.cast_elsewhere:
         return ()
-    link = gates.beside(link, card)
+    if link.paid_first is not None:
+        # (the log counts every firing, the paid ones too)
+        link = replace(link, own_use=None)
     read = qp.lifted(link) if link.conditional else link
     # "at your second main phase, if this creature is tapped" (survival): it attacked,
     # so never on the turn it arrives (CR 302.6), as a boost of the kind is read
@@ -299,55 +393,106 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
         # once a turn out at most, as an end step's trigger is, on the counted share of
         # them (``token_counts.since_it_came``: the turn it arrives is held to it there)
         read = replace(read, delivery=_A_STEP, step=_END, unpriced=())
-    got = uses(
-        reading(cast("LifeLink", read), card, board),
-        printed_value(card),
-        as_it_ends(card, cast("LifeLink", link), board),
-        stays_as(card),
-    )
+    life = reading(cast("LifeLink", read), card, board)
+    ends = as_it_ends(card, cast("LifeLink", link), board)
+    got = uses(life, printed_value(card), ends, stays_as(card))
     if link.paid_first is not None:
         got = _once_unpaid(card, link.paid_first, board)
-    f = board.conditional if link.conditional else 1.0
     held = _held_chance(link, card, board) if link.conditional else None
-    if held is not None:
-        # what the condition asks is counted by turn: that share, not the one value
-        got, f = tuple((t, n * held(t)) for t, n in got), 1.0
+    first = _at_first(link, got, held, card, board, once=not life.repeatable)
+    if first is not None:
+        # those uses are net of the condition, which is not asked again below
+        got, held = first, _always
+    shares = _waits_for(link, card, board, held, survived=survived, later=later)
+    if link.own_use is not None:
+        counted = [share for share in shares if share.counted]
+        got = own_counts.level(link, got, lambda turn: _all_of(counted, turn))
+        if link.own_use.holds:
+            shares = [share for share in shares if not share.counted]
     if link.verb == MELD:
-        # its condition is the other card itself, seen as seldom as a second copy of a
-        # card; and the two become one once, not on every turn
-        f = board.second_copy_seen * (board.conditional if link.pays else 1)
+        # the two become one once, not on every turn
         times = sum(n for _t, n in got)
         most = cast_by(printed_value(card), board, stays_as(card))
         got = tuple((t, n * min(1, most / times)) for t, n in got) if times else got
-    if survived and held is None:
-        f = board.attack_rate
-    if link.condition in PAID_THEN and "tapped" in dict(link.spends):
-        # "you may tap three untapped creatures. If you do": the uses above are the
-        # turns you have them, and tapping them costs no more
-        f = 1.0
+    return tuple((turn, count * _all_of(shares, turn)) for turn, count in got)
+
+
+def _all_of(shares: Sequence[_Share], turn: int) -> float:
+    return math.prod(
+        one.on if isinstance(one.on, (int, float)) else one.on(turn) for one in shares
+    )
+
+
+def _always(_turn: int) -> float:
+    return 1.0
+
+
+def _waits_for(
+    link: EffectEventLink,
+    card: dict,
+    board: Board,
+    held: Callable[[int], float] | None,
+    *,
+    survived: bool,
+    later: Callable[[int], float] | None,
+) -> list[_Share]:
+    """All a use of ``link`` waits for beside its event and its price; ``held``: the
+    counted chance of its condition (:func:`_held_chance`)."""
+    counted = link.own_use
+    offered = counted is not None and counted.accepted is not None
+    asked = counted is not None and counted.asked
+    aimed = own_counts.aimed(card, link)
+    out: list[_Share] = []
+    if link.verb == MELD:
+        # its condition is the other card itself, seen as seldom as a second copy of a
+        # card: asked before the line triggers (CR 603.4), and nobody pays for the
+        # ability of one half alone
+        out.append(_Share(board.second_copy_seen, counted=True))
+        if link.pays:
+            out.append(_Share(board.conditional, offered))
+    elif link.second_of:
+        # "if this is the second time this ability has resolved this turn": the share of
+        # its uses that are not the turn's first, as a boost under it is read
+        out.append(
+            _Share(lambda t: having.second_share(link.second_of, t), counted=False)
+        )
+    elif held is not None:
+        # what the condition asks is counted by turn: that share, not the one value
+        out.append(_Share(held, asked))
+    elif survived:
+        out.append(_Share(board.attack_rate, counted=True))
+    elif link.condition in PAID_THEN and "tapped" in dict(link.spends):
+        # "you may tap three untapped creatures. If you do": the uses are the turns you
+        # have them, and tapping them costs no more
+        pass
+    elif link.conditional:
+        # a part a file counts beside one nobody does keeps its share (``gates.share``)
+        part = gates.share(link, card, board)
+        out.append(_Share(board.conditional if part is None else part, asked))
     if not link.conditional and (arm := taken(link.branch)) is not None:
         # the arm an "instead" or an "if you don't" gives: the condition's value, once
-        f = arm_value(arm, board.conditional)
+        out.append(_Share(arm_value(arm, board.conditional), counted=False))
     if link.takes:
-        got = tuple((t, n * in_your_hand(link.takes, t, link.delivery)) for t, n in got)
+        out.append(
+            _Share(lambda t: in_your_hand(link.takes, t, link.delivery), offered)
+        )
     if link.picked_from:
-        got = tuple((t, n * _some_there(link.picked_from, t)) for t, n in got)
-    elif link.picks == AIMED_RARELY:
-        # its neighbour on the ladder: a card of yours discarded this turn, .06
-        f *= qp.step("seldom")
+        out.append(_Share(lambda t: _some_there(link.picked_from, t), aimed))
     elif link.picks and _held(link, card, board, 1) is not None:
-        got = tuple((t, n * cast("float", _held(link, card, board, t))) for t, n in got)
+        out.append(_Share(lambda t: cast("float", _held(link, card, board, t)), aimed))
     elif link.picky:
-        f *= board.conditional
+        out.append(_Share(board.conditional, aimed))
     if later is not None:
-        got = tuple((t, n * later(t)) for t, n in got)
+        out.append(_Share(later, counted=True))
     if link.variant == LOSES:
         # the turn it is given is one attack: "when it deals combat damage to a player"
-        f *= board.combat_rate("damage_player")
+        out.append(_Share(board.combat_rate("damage_player"), counted=False))
     if link.waits:
-        casts = own_cast_rates_input()["yours"]["own"]["instant_sorcery"]["mean"]
-        got = tuple((t, n * casts[min(t, len(casts)) - 1]) for t, n in got)
-    return tuple((turn, count * f) for turn, count in got)
+        # "when you next cast an instant or sorcery spell this turn", in the card's sets
+        out.append(
+            _Share(lambda t: own_casts("instant_sorcery", t, board), counted=False)
+        )
+    return out
 
 
 def _one_of(picks: str, board: Board, turn: int) -> float | None:
@@ -436,18 +581,39 @@ def unit_use_turns(
     said: object = None,
     *,
     unfed: bool = False,
+    again: bool = False,
 ) -> tuple[tuple[int, float], ...]:
     """When one ability is used, ``(turn, count)`` per seen copy, read off the ability
     alone, or how often it does ``said``, one of its instructions
     (``effect_events.plain_use``); ``unfed``: what the card's other lines bring of its
-    event left out."""
+    event left out; ``again``: with the uses after its first one, of an ability whose
+    modes are each taken once in a game."""
     return tuple(
-        used
+        (turn, used * _payers(tree, index, link, board, turn))
         for tree in trees_for(dict(card))
         if tree.name == face
-        for link in (plain_use(tree, index, said),)
-        for used in _uses(fed.unfed(link) if unfed else link, card, board)
+        for plain in (plain_use(tree, index, said),)
+        for link in (replace(plain, repeatable=True) if again else plain,)
+        for turn, used in _uses(fed.unfed(link) if unfed else link, card, board)
     )
+
+
+def _payers(
+    tree: ConceptTree, index: int, link: EffectEventLink, board: Board, turn: int
+) -> float:
+    """The share of own turn ``turn`` the creatures a payment made as the line
+    resolves taps are there ("you may tap two untapped creatures you control"); 1
+    where the link's own spends hold them already (an activation's cost)."""
+    if any(kind == "tapped" for kind, _each in link.spends):
+        return 1.0
+    share = 1.0
+    for node in tree.units[index].iter_typed():
+        if tag_of(node) != "TapCreatures":
+            continue
+        spent = others_tapped(tree, node, cost_spend(node))
+        for _kind, each in (spent,) if spent else tapped_beside(tree, node):
+            share = min(share, board.untapped_others(each, turn))
+    return share
 
 
 def _bought(card: dict, link: EffectEventLink, board: Board) -> float | None:
@@ -486,7 +652,7 @@ def link_events(card: dict, link: EffectEventLink, board: Board) -> LinkEvents:
     return LinkEvents(
         yours=each if link.side in _YOURS else 0.0,
         theirs=each * players if link.side in _THEIRS else 0.0,
-        words=link_words(link),
+        words=link_words(link, board),
     )
 
 
@@ -503,6 +669,13 @@ class Events:
     left: tuple[tuple[str, str], ...] = ()
     #: the mana the payments ask (:func:`link_asked`), each unit's once
     asked: float = 0.0
+
+
+#: phase's tags for an effect that confers a static, for a while or for good: it types
+#: one sentence as several ("becomes a 3/2 creature. It can't be blocked"; "the same is
+#: true for first strike, double strike, ...": Mutable Pupa; "can't cast instant or
+#: sorcery spells, and can't activate abilities": Abeyance), so two in one use are one.
+CONFERS = ("GenericEffect", "ApplyPerpetual", "AddRestriction")
 
 
 def events(
@@ -531,7 +704,10 @@ def events(
             for link, got in read
             if link.verb == verb and getattr(got, side)
         ]
-        parts.append(((verb, side), sum_by_ability(sized, event_rate=board.event_rate)))
+        apart = own_counts.counted_apart(card, sized, board)
+        if not verb.startswith(CONFERS):
+            apart = outcomes_weighed(apart, board, frozenset(), card=card)
+        parts.append(((verb, side), sum_by_ability(apart, event_rate=board.event_rate)))
     asked: dict[str, float] = {}
     for link, _got in read:
         # one payment a unit, however many effects it buys
@@ -582,6 +758,7 @@ __all__ = [
     "COUNTERPART",
     "GRANTED",
     "GROUP_AS_ONE",
+    "GROUP_TAPPED",
     "OPPONENT_DECIDES",
     "PAID_EACH_TIME",
     "QUICK",

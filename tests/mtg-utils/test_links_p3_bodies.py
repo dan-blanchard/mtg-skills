@@ -12,7 +12,7 @@ import pytest
 
 from mtg_utils import testkit
 from mtg_utils._analysis.links import animated as an
-from mtg_utils._analysis.links import answers, copy_again, learned
+from mtg_utils._analysis.links import answers, card_kinds, copy_again, learned
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import impact as im
@@ -96,9 +96,9 @@ def _again(name: str) -> dict[str, float]:
 @pytest.mark.parametrize(
     ("name", "part", "hand"),
     [
-        # .47 cast for four with its offspring x .95 x a small body made a medium one
-        # (1.9 a round over 2.1 rounds) x .7 for a forage and .7 again for the second
-        ("Bushy Bodyguard", "boosts: yours", 0.88),
+        # .47 cast for four with its offspring x .95 x two counters for good (1.6 each)
+        # x .7 for a forage and .7 again for the second
+        ("Bushy Bodyguard", "boosts: yours", 0.706),
         # .40 embalmed copies a card, each its own sacrifice and damage at the .72 kills
         # a cast of the card brings, on the .82 of the turns a six-mana embalm is paid that
         # another creature is there to give
@@ -179,7 +179,7 @@ def test_a_cast_only_on_a_turn_a_creature_died_waits_for_one() -> None:
     assert 12.0 < got.value < 14.8
     # a flash creature with no such line waits for nothing
     plain = testkit.test_card("Brineborn Cutthroat")
-    assert as_cast(plain, LIMITED) is LIMITED
+    assert as_cast(plain, LIMITED) is card_kinds.at_home(plain, LIMITED)
 
 
 def test_counters_on_an_artifact_or_a_creature_are_two_options() -> None:
@@ -190,7 +190,12 @@ def test_counters_on_an_artifact_or_a_creature_are_two_options() -> None:
     assert laid.option is not None
     assert made.option.choice == laid.option.choice
     assert (laid.option.option, made.option.option) == (0, 1)
-    # a 0/0 with three counters, once: .789 cast x .95 x .7 x a 3/3's 12
+    # a 0/0 with three counters, once, at the first of his end steps that finds a
+    # permanent of yours gone (which half it is, is the choice of the target): cast on
+    # turn 5 he is out for 1, .62, .41, .24, .14 of the next, which find one .21, .26,
+    # .30, .31, .32 of the time: .21 + .13 + .07 + .03 + .01 = .46 (.44 to .47 cast on
+    # another), of .744 cast .33 makings x .95 x a 3/3's 14 = 4.5 (2.52 on the turn of
+    # the cast alone); the logs list the trigger 1.10 times a copy
     assert made.base == 6
-    low, high = _around(6.3)
+    low, high = _around(4.5)
     assert low < mb.made_bodies(card, LIMITED).value < high

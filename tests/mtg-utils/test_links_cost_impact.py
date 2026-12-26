@@ -48,7 +48,9 @@ from mtg_utils._analysis.links.cost_impact import (
     placed,
 )
 from mtg_utils._analysis.links.impact import (
-    BOARDS,
+    BY_KIND as BOARDS,
+)
+from mtg_utils._analysis.links.impact import (
     _figure,
     cast_again,
     cast_turns,
@@ -147,8 +149,10 @@ def _stand_in(name, letter, board, saves=None):
         # later turn's own mean and every turn's "after", x the {1} or {2}, no more than
         # the generic mana such a spell has (own_cast_rates' save over its mean: .87 of
         # creature spells have one; a creature of power 4 has two)
-        ("Goblin Warchief", "limited", "enters:Subtype:Goblin", 0.068),
-        ("Goblin Warchief", "commander", "enters:Subtype:Goblin", 0.063),
+        # (on limited the Goblins of MKM, .83 of every set's)
+        ("Goblin Warchief", "limited", "enters:Subtype:Goblin", 0.0562),
+        # half of your creature spells (G800): .444 over its stay x .92
+        ("Goblin Warchief", "commander", "enters:Subtype:Goblin", 0.408),
         ("Goreclaw, Terror of Qal Sisma", "limited", "enters:Power:GE:4", 0.42),
         # Auras are no counted kind: the ladder's "seldom", 1.939 later turns x .1 x .87
         ("Hero of Iroas", "limited", "enters, one kind", 0.169),
@@ -409,7 +413,8 @@ _HAND = [
         COMMANDER,
         -0.837,
     ),  # repinned: hold's level (slice H)
-    ("Thalia, Guardian of Thraben", "tax_yours", LIMITED, -1.0042),
+    # in MOM's decks: .16 to .33 noncreature spells a turn for .24 to .44
+    ("Thalia, Guardian of Thraben", "tax_yours", LIMITED, -0.8646),
     (
         "Sphere of Resistance",
         "tax_yours",
@@ -428,8 +433,8 @@ _HAND = [
         COMMANDER,
         0.2867,
     ),  # the turns with a second spell (event_rates.json; ruling G731)
-    # Goblins entering (turn_counts.json; ruling G731)
-    ("Goblin Warchief", "yours", COMMANDER, 0.0621),
+    # Goblins cast (ruling G731), half of your creature spells (G800)
+    ("Goblin Warchief", "yours", COMMANDER, 0.4082),
     (
         "Helm of Awakening",
         "yours",
@@ -460,9 +465,10 @@ _HAND = [
         COMMANDER,
         1.010,
     ),  # repinned: hold's level (slice H)
-    # max speed on .034 .153 .280 .386 of own turns 7, 9, 11 and 13 (at the one
-    # condition value it was 1.12)
-    ("Racers' Scoreboard", "yours", LIMITED, 0.2105),
+    # 1.6 on every turn it is out (1.12 at the one condition value of .7); max speed on
+    # .07 .20 .31 .40 .46 .52 of own turns 5 to 10, half as each begins and half as it
+    # ends, .36 of its turns
+    ("Racers' Scoreboard", "yours", LIMITED, 0.5803),
 ]
 
 
@@ -809,8 +815,8 @@ _RED = ("Lightning Bolt", "Shock", "Opt", "Mountain")
         ("Goblin Electromancer", None, "yours", LIMITED, 0.183105),  # from the code
         ("Goblin Electromancer", None, "yours", BRAWL, 0.171511),
         # a creature type: as often as one enters (join-readers/hand.py --spent)
-        ("Goblin Warchief", None, "yours", LIMITED, 0.0213),  # from the code
-        ("Goblin Warchief", None, "yours", BRAWL, 0.0216),
+        ("Goblin Warchief", None, "yours", LIMITED, 0.0174),  # from the code
+        ("Goblin Warchief", None, "yours", BRAWL, 0.1383),  # half of them (G800)
         # its own cut by a count (greatest power), the count's mana held that turn
         ("The Great Henge", None, "own_arrival", LIMITED, 0.036676),  # from the code
         ("The Great Henge", None, "own_arrival", BRAWL, 0.060722),
@@ -845,12 +851,12 @@ def test_a_saving_with_a_use_is_stated_and_says_why():
 
 def test_a_tax_keeps_its_gross_mana_alone():
     """A tax on you or on the opponents is no extra mana for you: no part with a
-    use; its gross parts as before (the hand values above: -1.0042 and 1.1753)."""
+    use; its gross parts as the hand values above, by the decks of its own set (MOM)."""
     got = mana_saved(test_card("Thalia, Guardian of Thraben"), LIMITED)
     assert got.yours_used == Part()
     assert got.own_arrival_used == Part()
-    assert -1.0099 < got.tax_yours.value < -1.0058  # from the code
-    assert 1.1767 < got.tax_theirs.value < 1.1815  # from the code
+    assert -0.868 < got.tax_yours.value < -0.861  # from the code
+    assert 0.923 < got.tax_theirs.value < 0.931  # from the code
 
 
 # invariant: decision 114 reads the rocks' share and never changes it: a rock's mana

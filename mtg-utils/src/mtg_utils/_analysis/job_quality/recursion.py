@@ -180,9 +180,19 @@ _PERMANENT_TYPES = frozenset(
 _CAP_PREDICATES = frozenset({"Cmc", "PtComparison"})
 #: Filter predicates that say where the card is or whose it is.
 #: ``OtherThanTriggerObject`` is "another", said of the card that triggered it
-#: (Puca's Covenant's "another target permanent card").
+#: (Puca's Covenant's "another target permanent card"). ``SharesQuality`` compares the
+#: cards chosen with one another ("with different mana values", Long Rest): any one of
+#: them may be any card.
 _PLACE_PREDICATES = frozenset(
-    {"InZone", "Owned", "Another", "Other", "OtherThanTriggerObject", "NonToken"}
+    {
+        "InZone",
+        "Owned",
+        "Another",
+        "Other",
+        "OtherThanTriggerObject",
+        "NonToken",
+        "SharesQuality",
+    }
 )
 #: A filter naming an object an earlier clause produced, or none (``Any``).
 _BACK_REFS = frozenset({"ParentTarget", "TrackedSet", "TrackedSetFiltered", "Any"})

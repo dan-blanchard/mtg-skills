@@ -218,12 +218,13 @@ def _attrs(obj: object, prefix: str, seen: set[int]) -> set[str]:
     )
 
 
-@pytest.mark.parametrize("name", ["Osseous Sticktwister", "Shackles of Treachery"])
+# invariant: the store's own law; the card that shows it was changed
+@pytest.mark.parametrize("name", ["Osseous Sticktwister", "Requiem Monolith"])
 def test_a_stored_tree_leaves_the_reads_memos_behind(name, monkeypatch):
     """A read's memo on a node is dropped from the stored copy (Osseous
     Sticktwister's owner index is keyed by the ids of the nodes it indexes, which
     a loaded copy doesn't share), while the recovery stage's granted bodies
-    (Shackles of Treachery's, data outside the memo prefix) are kept: the loaded
+    (Requiem Monolith's, data outside the memo prefix) are kept: the loaded
     copy reads the same signals."""
     card = test_card(name)
     test_signals(name)
@@ -234,7 +235,39 @@ def test_a_stored_tree_leaves_the_reads_memos_behind(name, monkeypatch):
     assert not _attrs(loaded, MEMO_ATTR_PREFIX, set())
     granted = _attrs(built, GRANTED_RECOVERY_ATTR, set())
     assert granted == _attrs(loaded, GRANTED_RECOVERY_ATTR, set())
-    assert granted or name != "Shackles of Treachery"
+    assert granted or name != "Requiem Monolith"
 
     monkeypatch.setitem(trees._TREES_MEMO, card["oracle_id"], loaded)
     assert sorted(map(repr, extract_signals(card))) == live
+
+
+def _keys_past_the_limit(path) -> list[int]:
+    """The store's size after each key's write, one key past ``KEEP_KEYS``."""
+    sizes = []
+    for i in range(tree_store.KEEP_KEYS + 1):
+        store = tree_store.TreeStore(path, f"key{i}")
+        for n in range(20 if i else 400):  # the first key, dropped last, is the big one
+            store.put(f"oid{n}", frozenset(), ("x" * 2000,))
+        store.flush()
+        con = sqlite3.connect(path)
+        con.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
+        con.close()
+        sizes.append(path.stat().st_size)
+    return sizes
+
+
+def test_a_store_that_drops_a_key_gets_smaller(tmp_path):
+    sizes = _keys_past_the_limit(tmp_path / "store.sqlite")
+    assert sizes[-1] < sizes[-2] / 2
+
+
+# invariant: an existing store is never rewritten to give it auto_vacuum
+def test_a_store_made_without_auto_vacuum_is_left_as_it_was(tmp_path):
+    path = tmp_path / "store.sqlite"
+    con = sqlite3.connect(path)
+    con.execute("CREATE TABLE older (x)")
+    con.close()
+    _keys_past_the_limit(path)
+    con = sqlite3.connect(path)
+    assert con.execute("PRAGMA auto_vacuum").fetchone() == (0,)
+    con.close()

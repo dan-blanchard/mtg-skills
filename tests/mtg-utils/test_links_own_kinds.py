@@ -9,10 +9,14 @@ import pytest
 
 import mtg_utils
 from mtg_utils import testkit
+from mtg_utils._analysis import value_readout
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
-from mtg_utils._analysis.links import having
+from mtg_utils._analysis.links import having, how_many
+from mtg_utils._analysis.links.card_kinds import at_home
+from mtg_utils._analysis.links.draw_impact import cards_gained
+from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED
 
 BESIDE = Path(mtg_utils.__file__).parent / "data/kinds_beside.json"
@@ -57,12 +61,36 @@ def test_the_decks_built_round_a_kind_are_not_read():
 @pytest.mark.parametrize(
     ("name", "board", "hand"),
     [
-        ("Elvish Archdruid", LIMITED, 0.2041),  # own-turns and own-kinds
-        ("Elvish Archdruid", BRAWL, 0.2260),  # own-turns and own-kinds
-        ("Goblin King", LIMITED, 0.2428),  # own-turns and own-kinds
-        ("Goblin King", BRAWL, 0.1429),  # own-turns and own-kinds
-        ("Merfolk Mistbinder", LIMITED, 0.2429),  # own-turns and own-kinds
-        ("Merfolk Mistbinder", BRAWL, 0.0881),  # own-turns and own-kinds
+        (
+            "Elvish Archdruid",
+            LIMITED,
+            0.1411,
+        ),  # own-turns and own-kinds  ; the step on the same creature, 2026-12-25
+        (
+            "Elvish Archdruid",
+            BRAWL,
+            0.1539,
+        ),  # own-turns and own-kinds  ; the step on the same creature, 2026-12-25
+        (
+            "Goblin King",
+            LIMITED,
+            0.1442,
+        ),  # own-turns and own-kinds  ; the step on the same creature, 2026-12-25
+        (
+            "Goblin King",
+            BRAWL,
+            0.0835,
+        ),  # own-turns and own-kinds  ; the step on the same creature, 2026-12-25
+        (
+            "Merfolk Mistbinder",
+            LIMITED,
+            0.1122,
+        ),  # own-turns and own-kinds  ; the step on the same creature, 2026-12-25
+        (
+            "Merfolk Mistbinder",
+            BRAWL,
+            0.04073,
+        ),  # own-turns and own-kinds  ; the step on the same creature, 2026-12-25
     ],
 )
 def test_a_lord_reads_its_kind_where_it_is_played(name, board, hand):
@@ -113,17 +141,24 @@ def test_a_creature_with_a_counter_is_one_of_yours_at_the_boards_share():
 
 
 def test_a_haste_to_a_kind_reads_the_kinds_own_share():
-    """Goblin Warchief: the arrival turn's attack by hand 0.063 of an opponent's life
-    (0.0263 at the 24 sets' share, times 2.39 as Goblin King's 0.2039 / 0.0852)."""
-    warchief = bi.boosted(testkit.test_card("Goblin Warchief"), LIMITED)
-    assert warchief.life == pytest.approx(0.063, rel=0.01)
+    """Goblin Warchief: the arrival turn's attack of later Goblins by hand 0.063 of an
+    opponent's life (0.0263 at the 24 sets' share, times 2.39 as Goblin King's 0.2039 /
+    0.0852), beside its own as it comes, a Goblin too (``own_haste``: 0.891)."""
+    warchief = testkit.test_card("Goblin Warchief")
+    (haste,) = (lk for lk in bi.card_boost_links(warchief) if lk.keywords)
+    later, _uses = bi.given_haste(haste, warchief, LIMITED)
+    assert later == pytest.approx(0.063, rel=0.01)
+    own, _status = bi.own_haste(haste, warchief, LIMITED)
+    assert bi.boosted(warchief, LIMITED).life == pytest.approx(later + own)
 
 
 def test_an_arriving_creatures_counters_read_the_kinds_own_share():
     """Giada, Font of Hope: your Angels' share in the sets that play them (the code's
     figure, not by hand; 0.046 at the 24 sets' share)."""
     giada = bi.boosted(testkit.test_card("Giada, Font of Hope"), LIMITED)
-    assert giada.yours == pytest.approx(0.2219, rel=0.01)
+    assert giada.yours == pytest.approx(
+        0.1332, rel=0.01
+    )  # the step on the same creature, 2026-12-25
 
 
 def test_a_line_of_several_kinds_is_one_kind():
@@ -133,7 +168,7 @@ def test_a_line_of_several_kinds_is_one_kind():
     shares = having.kinds_beside()["share"]
     assert all(0 <= v <= 1 for row in shares.values() for v in row.values())
     lines = [
-        k for k in shares if k.startswith("Either:Subtype:") and having._names_a_type(k)
+        k for k in shares if k.startswith("Either:Subtype:") and having.names_a_type(k)
     ]
     ham = next(k for k in lines if "Boar" in k)
     for line in lines:
@@ -150,7 +185,8 @@ def test_a_line_of_several_kinds_is_one_kind():
     )
     card = testkit.test_card("Spider-Ham, Peter Porker")
     assert bi.boosted(card, LIMITED).yours == pytest.approx(
-        1.424, rel=0.01
+        1.012,
+        rel=0.01,  # the step on the same creature, 2026-12-25
     )  # own-turns and own-kinds
 
 
@@ -161,4 +197,36 @@ def test_a_colourless_card_reads_the_counted_lands_of_its_type():
     assert not having.own_basics("basic:Swamp", ["W"], 5, LIMITED)
     assert not having.own_basics("basic:Swamp", [], 5, BRAWL)
     lash = bi.boosted(testkit.test_card("Nightmare Lash"), LIMITED)
-    assert lash.yours == pytest.approx(4.331, rel=0.01)
+    assert lash.yours == pytest.approx(
+        2.829, rel=0.01
+    )  # the step on the same creature, 2026-12-25
+
+
+def test_a_count_of_outlaws_is_the_five_types_as_one_kind():
+    """Laughing Jasper Flint, an outlaw himself, exiles a card for each outlaw you
+    control: he and about .9 more beside him in his set's decks, never one card alone
+    (.405 cards at one)."""
+    flint = testkit.test_card("Laughing Jasper Flint")
+    (link,) = card_draw_links(flint)
+    assert link.amount_at == (
+        f"{having.YOURS}Subtype:Assassin|Mercenary|Pirate|Rogue|Warlock",
+        1,
+    )
+    here = at_home(flint, LIMITED)
+    named = how_many.one_use(link.amount_at, link, flint, here, 6)
+    assert 1.6 <= named <= 2.1
+    assert 0.6 <= cards_gained(flint, here) <= 0.8
+
+
+def test_a_size_of_two_kinds_counts_its_own_card():
+    """The Mycotyrant, a Fungus, is as big as your Fungi and Saprolings: himself, one
+    at least (7.484 points), and the few beside him in his set's decks (.03 to .04 of
+    your creatures)."""
+    card = testkit.test_card("The Mycotyrant")
+    (body,) = (
+        figure.value
+        for family in value_readout.card_readout(card, LIMITED).families
+        if family.family == "creature body"
+        for figure in family.figures
+    )
+    assert 7.55 <= body <= 8.0

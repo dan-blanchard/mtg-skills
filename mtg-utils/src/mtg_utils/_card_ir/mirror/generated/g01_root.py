@@ -4,8 +4,8 @@ Codegen'd from ``tests/fixtures/phase_mirror_schema.json`` by
 ``mtg_utils._card_ir.mirror.codegen`` (run via ``build-card-ir-substrate``).
 
 Part of the generated typed-mirror package (see this directory's
-``__init__.py``). This module holds content keys ``<root>`` .. ``Keyword`` (72
-keys).
+``__init__.py``). This module holds content keys ``<root>`` ..
+``ImposeAdditionalCost`` (72 keys).
 
 Class naming: ``S_<ckey>`` for a struct shape, ``T_<ckey>__<tag>`` for a tagged
 shape, ``U_<ckey>`` for the union of all tagged shapes at one content_key.
@@ -23,7 +23,7 @@ from mtg_utils._card_ir.mirror.runtime import (
 )
 
 if TYPE_CHECKING:
-    from mtg_utils._card_ir.mirror.generated.g02_keywordabilityactiva import (
+    from mtg_utils._card_ir.mirror.generated.g02_keyword import (
         S_abilities,
     )
     from mtg_utils._card_ir.mirror.generated.g03_activation_restricti import (
@@ -393,12 +393,6 @@ class S_ImposeAdditionalCost(TypedMirrorNode):
     spell_filter: U_spell_filter
 
 
-@dataclass(frozen=True)
-class S_Keyword(TypedMirrorNode):
-    count: int
-    options: list[MirrorVariant]
-
-
 # --- tagged shapes (discriminated enum nodes) ---
 
 
@@ -416,6 +410,14 @@ class T_ActivateTagged__PowerUp(TypedMirrorNode):
 class T_Announces__Typed(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Typed"
     controller: str | None
+    properties: list[U_properties]
+    type_filters: list[MirrorVariant]
+
+
+@dataclass(frozen=True)
+class T_AnyMatching__Typed(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Typed"
+    controller: None
     properties: list[U_properties]
     type_filters: list[MirrorVariant]
 
@@ -905,6 +907,7 @@ class T_HexproofFrom__Quality(TypedMirrorNode):
 
 type U_ActivateTagged = T_ActivateTagged__Equip | T_ActivateTagged__PowerUp
 type U_Announces = T_Announces__Typed
+type U_AnyMatching = T_AnyMatching__Typed
 type U_Bestow = T_Bestow__Mana | T_Bestow__NonMana
 type U_Blitz = T_Blitz__Mana | T_Blitz__NonMana
 type U_Bloodthirst = T_Bloodthirst__Fixed | T_Bloodthirst__X

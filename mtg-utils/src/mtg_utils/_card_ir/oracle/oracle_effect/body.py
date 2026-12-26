@@ -35,8 +35,11 @@ class Body:
     object of a bare "choose target ...". ``also``: the
     same verb on a second object, a body of its own at phase ("target creature and each
     other creature that shares a color with it"). ``repeat_for``: it is done once for
-    each of so many. ``onset``: phase's word for a base size that is there from the
-    moment the object is."""
+    each of so many. ``resolves``: what it acts on is no target, and is picked as the
+    instruction is followed. ``onset``: phase's word for a base size that is there from
+    the moment the object is. ``listed``: it is one more of the targets a sentence
+    lists, with one verb or for each color, which are all chosen together (CR 601.2c:
+    "untap target creature and target land")."""
 
     effect: dict
     duration: str | None = None
@@ -50,6 +53,8 @@ class Body:
     also: Body | None = None
     repeat_for: dict | None = None
     onset: str | None = None
+    resolves: bool = False
+    listed: bool = False
 
     def fields(self) -> dict:
         """The fields it writes on phase's body, those at rest left out."""
@@ -63,6 +68,8 @@ class Body:
             "repeat_for": self.repeat_for,
             "repeat_timing": "SimultaneousInstances" if self.repeat_for else None,
             "entry_onset": self.onset,
+            "target_choice_timing": "Resolution" if self.resolves else None,
+            "instruction_join": "ListSlot" if self.listed else None,
         }
         return {name: value for name, value in said.items() if value is not None}
 

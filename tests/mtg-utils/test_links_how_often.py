@@ -219,15 +219,17 @@ def test_the_fourth_noncreature_spell_of_a_turn_hardly_ever_comes():
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
-def test_a_sacrifice_at_the_nth_counter_is_no_repeat_and_has_no_number(board):
+def test_a_sacrifice_at_the_nth_counter_is_no_repeat(board):
     """Robot Domination: "When the third plan counter is put on this
     enchantment, sacrifice it and create three 2/2 colorless Robot Villain
     artifact creature tokens." The sacrifice still makes the trigger go off
-    once; the tokens wait for the third counter, which nothing counts."""
+    once; the tokens wait for the third counter, on the turns ``nth_event`` counts it:
+    four mana on seven copies in ten, three turns with a creature card to the graveyard
+    in one or two games of ten, three Robots each: .2 to .4."""
     (tree,) = trees_for(test_card("Robot Domination"))
     (unit,) = [u for u in tree.units if u.trigger_event == "counter_added"]
     assert not unit_repeats(unit, tree)
-    assert bodies(test_card("Robot Domination"), board) == 0
+    assert 0.2 < bodies(test_card("Robot Domination"), board) < 0.45
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)

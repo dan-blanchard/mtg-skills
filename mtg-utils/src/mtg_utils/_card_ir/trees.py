@@ -205,6 +205,25 @@ _BULK_FACES_MEMO: dict[str, bool] = {}
 _FACE_NAMES: dict[str, frozenset[str]] = {}
 
 
+# memos of what a reader derived from these trees (:func:`derived_memo`)
+_DERIVED_MEMOS: list[dict] = []
+
+
+def derived_memo() -> dict:
+    """A new memo of something read from a card's trees: emptied with them. Not
+    ``signal_trees.derived_memo``, whose answers are read off the signal trees and go
+    with its own ``clear_caches``; neither empties the other's."""
+    memo: dict = {}
+    _DERIVED_MEMOS.append(memo)
+    return memo
+
+
+def forget_derived() -> None:
+    """Empty the memos of what was derived from the trees, and keep the trees."""
+    for memo in _DERIVED_MEMOS:
+        memo.clear()
+
+
 def memos() -> tuple[dict, ...]:
     """Every memo of a card's trees and records, as :func:`clear_caches` empties them (a
     test that empties them puts them back: ``tests/conftest.py``, ``no_trees``)."""
@@ -215,6 +234,7 @@ def memos() -> tuple[dict, ...]:
         _BULK_TREES_MEMO,
         _BULK_FACES_MEMO,
         _FACE_NAMES,
+        *_DERIVED_MEMOS,
     )
 
 

@@ -12,8 +12,11 @@ import dataclasses
 
 import pytest
 
+from mtg_utils._analysis.links import ability_classes as ac
+from mtg_utils._analysis.links import blink_impact as bk
 from mtg_utils._analysis.links import impact, labels
 from mtg_utils._analysis.links.deaths import card_leave_links, kept_by_you
+from mtg_utils._analysis.links.families import card_row
 from mtg_utils.testkit import snapshot_records, test_card, test_signals
 
 # "Exile target creature. ... At the beginning of your next end step, put it
@@ -73,6 +76,28 @@ def test_your_own_creature_returned_under_your_control_is_a_blink():
     card = test_card("Housemeld")
     assert impact.impact(card, impact.COMMANDER, "yours")[0] == 0
     assert impact.impact(card, impact.COMMANDER, "yours", blinks=True)[0] > 0
+
+
+def test_an_exile_that_returns_only_what_was_yours_removes_an_opponents():
+    # "exile another target nonland permanent. If you controlled it, return it ...
+    # Otherwise, its controller creates a 2/2": .873 turn-ups a copy seen, with an
+    # opponent's creature to aim at on .915 of them = .80; aimed at your own it is the
+    # blink it was, .873 re-entries
+    card = test_card("Unyielding Gatekeeper")
+    assert labels.is_removal(card)
+    got, link = impact.impact(card, impact.LIMITED, "theirs")
+    assert 0.76 < got < 0.84
+    assert link is not None
+    assert kept_by_you(link)
+    assert 0.85 < bk.permanents_reentered(card, impact.LIMITED).aimed < 0.9
+    # the exile is a removal on their side and the learned event on yours alone
+    row = card_row(card, impact.LIMITED)
+    leave = [lk for u in row["units"] for lk in u["links"] if lk["family"] == "leave"]
+    assert [(lk["side"], "learned" in lk) for lk in leave] == [
+        ("theirs", False),
+        ("yours", True),
+    ]
+    assert not [line for line in ac.classify(row) if line.silent or line.owed]
 
 
 @pytest.mark.parametrize("name", ["Flickerwisp", "Mystifying Maze"])

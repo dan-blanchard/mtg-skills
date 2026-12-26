@@ -765,10 +765,8 @@ gain read in each arm, ``draws._in_each_arm``), and one whose escape is a
 check of the cost's own pick as met (``recovery.escaped_discard``): L2d
 narrowed to three cards. Its fix round 2 (G110 as revised) reads an escape
 that is the controller's own payment as it resolves as declined, the discard
-in full (the owner's G58: ``reads.UNLESS_DECLINED``), and holds a
-condition's escape on a repeating ability at main's reading, card draw having
-no path for the owner's G57 (:func:`drawn_escaped_discard`): L2d back to four
-cards.
+in full (the owner's G58: ``reads.UNLESS_DECLINED``); a state of this turn is no
+parked escape since our parser reads it (Oblivious Bookworm).
 The blocked rows of the token table (ADR-0070's amendment "the blocked rows
 of the token table: the record fixes that release them"): a spell's or an
 activated ability's first-clause "unless" is carried down its own sentence
@@ -845,10 +843,9 @@ from mtg_utils._card_ir.crosswalk.reads import (
     tag_of,
     trigger_def_event,
     trigger_watched,
-    unit_repeats,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant
-from mtg_utils._card_ir.recovery import EscapeRead, escaped_discard, parked_discard
+from mtg_utils._card_ir.recovery import escaped_discard, parked_discard
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.draws import DrawLink
@@ -1181,6 +1178,26 @@ def _event_as_intervening(rec: tm.Terms, d: Read) -> tm.Terms:
     )
 
 
+#: The marks of a trigger's event no counted event of its own reads: a "while" or a
+#: number of attackers beside it, never which draw or choice it watches (those rows
+#: count it: ``their_second_draw``).
+_BESIDE_THE_EVENT = ("EventTime", "MinCoAttackers", "Not")
+
+
+def beside_the_event(site: tm.Site, root: object, node: object) -> tm.Site:
+    """``site`` of the instruction ``node`` with what its trigger ``root`` writes beside
+    its event ("Whenever you attack while you control a creature with power 4 or
+    greater, you draw a card and lose 1 life") read as a condition of it, as the card,
+    removal, mana and token families' L48 reads it (ruling G48): for a family with no
+    table of departures."""
+    d = DeathRead(site=site, via=VIA_INSTRUCTION, root=root, node=node)
+    cond = _event_condition(d)
+    if cond is MISSING or tag_of(cond) not in _BESIDE_THE_EVENT:
+        return site
+    record = _event_as_intervening(site.record, d)
+    return dataclasses.replace(site, record=record)
+
+
 def _held_delayed_wait(d: Read) -> bool:
     """The instruction is in a delayed trigger's body and waits on the
     "if you do" of the clause that creates it (:attr:`terms.After.delayed`),
@@ -1384,44 +1401,25 @@ def _returns_from(zone: str) -> Callable[[DrawRead], bool]:
     return test
 
 
+def _returns_an_uncounted_kind(d: DrawRead) -> bool:
+    """W1: a return from a graveyard of another kind of card than a creature card: a
+    graveyard's creature cards are counted, and bound the uses of such a return
+    (``draw_impact._left_of_the_stock``)."""
+    return _returns_from("Graveyard")(d) and _link_of(d).grave_kind != "creature"
+
+
 def _found_in_library(d: DrawRead) -> bool:
     """W3: a search or reveal of a library for a named kind, put into a hand
-    (a typed dig keeps its own reading: read as found)."""
+    (a typed dig keeps its own reading: read as found). The card on top, whatever it is
+    (Stronghold Arena), is no named kind, and there is always one."""
     link = _link_of(d)
+    top = link.verb == "ChangeZone" and not link.takes
     return (
-        link.route == "to_hand" and link.from_zone == "Library" and link.verb != "Dig"
+        link.route == "to_hand"
+        and link.from_zone == "Library"
+        and link.verb != "Dig"
+        and not top
     )
-
-
-def drawn_escaped_discard(
-    tree: ConceptTree, unit: AbilityUnit, node: object
-) -> tuple[int, EscapeRead] | None:
-    """Card draw's read of a discard phase parked under an "unless"
-    (``recovery.escaped_discard``), except one whose escape is a condition in
-    an ability that repeats (``reads.unit_repeats``), which card draw does not
-    read: ``None``, so W4 (:func:`_parked_in_its_unit`) holds the ability and
-    DRAW L2d its optional trigger to one use, main's reading (Oblivious
-    Bookworm: "At the beginning of your end step, you may draw a card. If you
-    do, discard a card unless a permanent entered the battlefield face down
-    under your control this turn or you turned a permanent face up this
-    turn.", 0.873 cards on Commander). The owner's G57 reads such an ability
-    "the plain part in full, the ceiling on what the upgrade adds. A card
-    never reads below what it does with no condition met" (the coordinator's
-    G110 as revised (2)), and card draw has no path that gives it: the
-    shared one, ``impact.upgrade_worths``, is the removal, mana and token
-    numbers' and weighs an "instead", not an "otherwise". Read in each arm
-    under the count-once ceiling, the escape's twin links fell below the loot
-    the card is with the escape never met (record fixes, part seven, fix
-    round 2). So the twins :func:`draws._in_each_arm` builds are only ever
-    on a one-shot."""
-    read = escaped_discard(unit, node)
-    if (
-        read is not None
-        and read[1] == "condition"
-        and unit_repeats(unit, tree, attacks_again=True)
-    ):
-        return None
-    return read
 
 
 def _parked_in_its_unit(d: DrawRead) -> bool:
@@ -1429,14 +1427,14 @@ def _parked_in_its_unit(d: DrawRead) -> bool:
     card draw does not read: not a discard of a count the clause states alone
     (``recovery.parked_discard``, which the link's discards carry since record
     fixes, part seven, fix 1), nor one under an "unless" whose escape the
-    rulings read (:func:`drawn_escaped_discard`, since its fix round 1: a
-    condition on a one-shot, the discard in the arm it does not give;
+    rulings read (``recovery.escaped_discard``, since its fix round 1: a
+    condition, the discard in the arm it does not give;
     declined, the discard in full; or met)."""
     unit = d.unit
     return unit is not None and any(
         tag_of(n) == "Unimplemented"
         and parked_discard(unit, n) is None
-        and drawn_escaped_discard(d.site.tree, unit, n) is None
+        and escaped_discard(unit, n) is None
         for n in iter_typed_nodes(unit.node)
     )
 
@@ -1561,7 +1559,7 @@ _SUPPLY_NOT_MEASURED = (
 #: draw reads the shared ``reads.once_with_its_removal``; W9, a noncreature's
 #: trigger on its own combat, with L2i: the link carries the card's own
 #: animation, ``deaths.animated_by``, and repeats at its use rate).
-_W1 = _returns_from("Graveyard")
+_W1 = _returns_an_uncounted_kind
 _W2 = _returns_from("Exile")
 _W3 = _found_in_library
 _W4 = _parked_in_its_unit
@@ -1588,19 +1586,18 @@ DRAW_HOLDS: tuple[Departure, ...] = (
     Departure(
         "L2a",
         ("unpriced",),
-        "an optional repeating trigger returning a card from a graveyard ('At"
-        " the beginning of your upkeep, you may return target creature card"
-        " from your graveyard to your hand.' — Ravos, Soultender) is held to"
-        " one use",
-        # 21 since four more cards' events have a counted rate (Glissa, the Traitor,
-        # Overlord of the Balemurk, Paleoloth, Veinwitch Coven): until then the word
-        # of an event without one stood on them and hid this row's
-        21,
+        "an optional repeating trigger returning a card of another kind than a"
+        " creature card from a graveyard ('Whenever a creature an opponent"
+        " controls dies, you may return target artifact card from your graveyard"
+        " to your hand.' — Glissa, the Traitor) is held to one use",
+        # 21 until a return of creature cards was bound by the counted stock of them
+        8,
         _held_optional(_W1),
         words=_r6,
         blocked_by=_SUPPLY_NOT_MEASURED
-        + "the count of cards of the named kind in your graveyard by turn (the"
-        " board's graveyard_per_turn is a flow of every card, no stock by kind)",
+        + "the count of cards of the named kind in your graveyard by turn (creature"
+        " cards have one, ``graveyard_supply.json``; the board's graveyard_per_turn"
+        " is a flow of every card)",
     ),
     Departure(
         "L2b",
@@ -1622,10 +1619,8 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         "an optional repeating trigger searching or revealing a library for a"
         " named kind ('you may search your library for a Rat card' —"
         " Ratcatcher) is held to one use",
-        # 14 since four more cards' events have a counted rate (Growth-Chamber
-        # Guardian, Pantlaza, Sun-Favored, Stronghold Arena, Trail of Mystery), as in
-        # L2a
-        14,
+        # 14 until the card on top of the library was no named kind (Stronghold Arena)
+        13,
         _held_optional(_W3, _W1, _W2),
         words=_r6,
         blocked_by=_SUPPLY_NOT_MEASURED
@@ -1639,19 +1634,18 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         "an optional repeating trigger whose ability holds a clause phase"
         " parked ('If you do, you skip your draw step this turn.' — Elfhame"
         " Sanctuary) is held to one use",
-        # 3 in record fixes, part seven, fix round 1, which read Oblivious
-        # Bookworm's "discard a card unless"; 4 again since its fix round 2
-        # (drawn_escaped_discard: no G57 path in card draw); 7 since the quick
-        # pass's draws batch reads a discard as a link of this family: three
-        # optional repeating discards whose ability holds a parked clause
-        # (Amber Gristle O'Maul, Azula, Ruthless Firebender, Mog, Moogle Warrior);
-        # 6 while the bound on Shanna, Purifying Blade's X was said in other words
-        # by hand; 7 since it is not, a card exiled from your own hand is a link of
-        # this family (The Eleventh Doctor) and phase v0.148.0 reads Mog, Moogle
-        # Warrior's draw. An opened line keeps its links: Shanna's and Oblivious
-        # Bookworm's give no number; 9 since the events of Miss Highwater and Rayne,
-        # Academy Chancellor have a counted rate, as in L2a
-        9,
+        # 3 in record fixes, part seven, fix round 1; 7 since the quick pass's
+        # draws batch reads a discard as a link of this family: three optional
+        # repeating discards whose ability holds a parked clause (Amber Gristle
+        # O'Maul, Azula, Ruthless Firebender, Mog, Moogle Warrior); 6 while the
+        # bound on Shanna, Purifying Blade's X was said in other words by hand; 7
+        # since it is not, a card exiled from your own hand is a link of this
+        # family (The Eleventh Doctor) and phase v0.148.0 reads Mog, Moogle
+        # Warrior's draw. An opened line keeps its links: Shanna's give no number;
+        # 9 since the events of Miss Highwater and Rayne, Academy Chancellor have a
+        # counted rate, as in L2a; 7 since our parser reads Rayne's additional card
+        # and types Oblivious Bookworm's line
+        7,
         _held_optional(_W4, _W1, _W2, _W3),
         words=_r6,
         blocked_by="the parked clause read (phase, or the recovery grammar)."
@@ -1659,15 +1653,9 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         " (record fixes, part seven, fix 1: recovery.parked_discard) and one"
         " under an 'unless' whose escape the coordinator's G110 as revised"
         " reads (its fix rounds 1 and 2: recovery.escaped_discard, an"
-        " additional cost paid or a state of this turn a condition, mana the"
+        " additional cost paid a condition, mana the"
         " controller pays as it resolves declined by the owner's G58, a check"
-        " of the cost's own pick met). HELD: Oblivious Bookworm's 'If you do,"
-        " discard a card unless a permanent entered the battlefield face down"
-        " under your control this turn or you turned a permanent face up this"
-        " turn', a condition's escape on a repeating trigger, which the owner's"
-        " G57 reads as the loot in full and the ceiling on what the escape adds"
-        " (about 1.330 on Commander) and card draw has no path for"
-        " (drawn_escaped_discard: 0.873 held; the loot alone 0.676); Academy"
+        " of the cost's own pick met). HELD: Academy"
         " Loremaster's 'If they do, spells they cast this turn cost {2} more to"
         " cast', a tax no ruling prices"
         " (0.610 to 1.829 with the row deleted); Intet, the Dreamer's parked"

@@ -128,8 +128,7 @@ def test_the_edict_walk_and_the_key_agree_on_every_snapshot_card():
     card it gives an answer exactly where the key is served, by the label or by
     a ledger row. The walk promotes the sacrifice a ledger row names where phase
     typed one (Variable Solutions, Choice of Damnations, Malik, Grim
-    Manipulator); it reads none where phase parked the clause, Desolation's
-    ledger-kept key alone."""
+    Manipulator)."""
     ledger = [bridge.bridge_id for bridge in bridges_for("edict_makers")]
     differ = set()
     for card in snapshot_records():
@@ -141,4 +140,4 @@ def test_the_edict_walk_and_the_key_agree_on_every_snapshot_card():
         key = kept or bool(card_edict_links(card))
         if bool(removal_edict_answers(card, "edict")) != key:
             differ.add(card["name"])
-    assert differ == {"Desolation"}
+    assert differ == set()

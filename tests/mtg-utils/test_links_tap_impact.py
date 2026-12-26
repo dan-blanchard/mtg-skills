@@ -25,7 +25,8 @@ from mtg_utils._analysis.links import tap_impact as ta
 from mtg_utils._analysis.links import taps as tp
 from mtg_utils.testkit import test_card
 
-LIMITED = im.BOARDS["limited"]
+# (the kinds' reading; a card's own count is ``test_links_own_door.py``'s)
+LIMITED = im.LIMITED
 BRAWL = im.BOARDS["brawl"]
 COMMANDER = im.BOARDS["commander"]
 BOARDS = (LIMITED, BRAWL, COMMANDER)
@@ -90,6 +91,7 @@ def test_a_group_tap_counts_the_opposing_creatures_there(name, hand):
         ("Icy Manipulator", (0.5572, 0.3747, 0.8185), "stated", (ta.CREATURES_ALONE,)),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_repeating_tapper_counts_each_turn_a_creature_is_there(
     name, hand, limited_status, words
 ):
@@ -160,6 +162,7 @@ def test_an_aura_lock_counts_its_own_turns_out():
         ("Thalia, Heretic Cathar", (1.2718, 1.5028, 6.8277), "stated"),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_opposing_creatures_made_to_enter_tapped(name, hand, limited_status):
     """Every opponent's creature arrivals (``Board.arrivals``, per player) over the
     card's own turns out; measured on limited for creatures alone, stated for a
@@ -177,7 +180,7 @@ def test_opposing_creatures_made_to_enter_tapped(name, hand, limited_status):
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Yotia Declares War", ta.OWN_TAP),
+        ("Dread Cacodemon", ta.OWN_TAP),
         ("Nature's Will", ta.NONCREATURE_TAP),
         ("Tractor Beam", ta.STOLEN),
         ("Reservoir Kraken", ta.UNREAD_SIDE),
@@ -188,6 +191,7 @@ def test_opposing_creatures_made_to_enter_tapped(name, hand, limited_status):
         ("Web-Shooters", ta.GRANTED),
     ],
 )
+# invariant: the words' cards; the one that taps artifacts as a price left them
 def test_an_unsized_link_reads_nothing_with_its_word(name, word):
     """Each word holds for its card: every part 0 on every board, the word left."""
     for board in BOARDS:
@@ -215,12 +219,14 @@ def test_a_symmetric_entry_keeps_your_part_apart():
         assert ta.OWN_ENTRY_TAPPED in _left(got)
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_either_sides_tap_is_counted_on_theirs_and_yours_is_apart():
     """Dispatch's "target creature": sized on the opponents' side, your own
     creature's tap left with :data:`ta.OWN_TAP` (offer 3 (a))."""
     assert ta.OWN_TAP in _left(_parts("Dispatch", LIMITED))
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_narrowing_the_board_does_not_read_is_unsized():
     """Machinery: Dispatch's link with a narrowing no board has a share for."""
     card = test_card("Dispatch")
@@ -242,6 +248,7 @@ def test_a_narrowing_the_board_does_not_read_is_unsized():
         ("Ray of Frost", 0.7, 2.080),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_lock_that_taps_under_a_condition_keeps_down_the_share_it_taps(
     name, always, hand
 ):
@@ -253,7 +260,28 @@ def test_a_lock_that_taps_under_a_condition_keeps_down_the_share_it_taps(
     assert _between(_parts(name, LIMITED).kept, hand)
 
 
+def test_a_lock_and_its_tap_read_one_condition_at_one_chance():
+    """ "If there are five or more cards in your graveyard, tap enchanted creature": the
+    tap .166 a copy (.2 of the casts), so .2 + .8 x .65 (a creature that is tapped
+    already) = .72 of the locks hold, 1.66 steps, where the condition value held 2.08."""
+    got = _parts("Locked in the Cemetery", LIMITED)
+    assert _between(got.tapped, 0.166)
+    assert _between(got.kept, 1.66)
+
+
+def test_a_locks_tap_that_is_counted_is_read_at_its_count():
+    """Ray of Frost's tap went off .254 times a copy that was cast .735 times: a red
+    creature on .35 of its casts, so 1.29 steps where .7 held 1.50."""
+    counted = dataclasses.replace(LIMITED, own_counts=True)
+    card = test_card("Ray of Frost")
+    (keeps,) = [k for k in tp.card_tap_links(card) if k.verb == tp.KEEPS_DOWN]
+    by_count = ta.bearer_tapped(card, keeps, counted)
+    assert 0.7 < by_count < 0.8
+    assert by_count < 0.9 * ta.bearer_tapped(card, keeps, LIMITED)
+
+
 # ── the registry and the readout ─────────────────────────────────────────────────
+# invariant: a sized tap and an own one that is no price, whichever card shows it
 def test_the_taps_row_sizes_a_tap_and_words_the_rest():
     """The coverage rows (Brawl board): a sized tap at this number's value, input
     stated; an own tap unsized with :data:`ta.OWN_TAP`."""
@@ -263,7 +291,7 @@ def test_the_taps_row_sizes_a_tap_and_words_the_rest():
     ((_link, row),) = fm.link_rows(taps, test_card("Dispatch"))
     assert (row["state"], row["input"]) == ("sized", "stated")
     assert _between(row["value"], 0.6484)
-    ((_link, row),) = fm.link_rows(taps, test_card("Yotia Declares War"))
+    ((_link, row),) = fm.link_rows(taps, test_card("Dread Cacodemon"))
     assert (row["state"], row["why"]) == ("unsized", ta.OWN_TAP)
 
 
@@ -338,6 +366,7 @@ def test_nothing_reads_the_number():
     ]
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_tap_of_an_object_the_tree_does_not_name_reads_nothing():
     """The word's one real card, Snaremaster Sprite, has its target typed since
     p2-effects-1; the mechanics stand on its link with the object taken away."""

@@ -57,11 +57,10 @@ def test_an_amount_of_life_nobody_holds_is_one(
     assert _near(got, hand) if amount else got == 0
 
 
-def test_an_attacks_count_of_its_own_counters_is_one_each_attack() -> None:
-    # about .45 attacks a seen copy at mana value 5, ONE life each, delivered .95
+def test_an_attacks_count_that_can_be_none_has_no_size() -> None:
+    # creatures with counters: there may be none (G795 (4))
     got = life_moved(test_card("Dai Li Agents"), LIMITED)
-    assert 0.3 <= got.yours <= 0.5
-    assert got.yours == pytest.approx(got.theirs)
+    assert (got.yours, got.theirs, got.aimed) == (0, 0, 0)
 
 
 def test_mana_an_entering_creature_adds_under_a_condition() -> None:
@@ -131,10 +130,18 @@ def test_an_own_cut_the_words_rows_now_read(name: str, hand: tuple) -> None:
     assert _near(got.value, saved * _arrives(card, mv) * chance)
 
 
-def test_damage_the_card_counts_itself_is_one_each_attack() -> None:
-    # .42 attacks a turn out x 1.93 turns (mana value 4, haste) x ONE x .95
+def test_damage_for_each_treasure_the_card_made_itself() -> None:
+    # .42 attacks a turn out x .95; by its age 0 to 5 it is out .76 .47 .30 .18 .10 .06
+    # turns with .1, 1.05, 2, 2.9, 3.8 and 4.6 Treasures: 2.35
     got = life_moved(test_card("Smaug the Magnificent"), LIMITED)
-    assert _near(got.aimed, 0.42 * 1.93 * DELIVERED)
+    assert 0.42 * 2.05 * DELIVERED < got.aimed < 0.42 * 2.65 * DELIVERED
+
+
+# invariant: an intensity starts at one, so its floor stays
+def test_damage_the_card_counts_itself_is_one_each_attack() -> None:
+    # its intensity starts at 1: .62 attacks a seen copy at mana value 3, .95
+    got = life_moved(test_card("Bellowsbreath Ogre"), LIMITED)
+    assert _near(got.aimed, 0.62 * DELIVERED)
 
 
 @pytest.mark.parametrize(

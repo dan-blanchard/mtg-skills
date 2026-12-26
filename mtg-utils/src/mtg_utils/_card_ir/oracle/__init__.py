@@ -21,7 +21,8 @@ are named as phase's:
 To add a sentence: an arm in the table of the file it belongs to (``KINDS`` in
 ``oracle_condition``, a file's ``ARMS`` in ``oracle_effect``), or a rule of its own in a
 file's ``RULES``. Where phase parks nothing and one field of its node is missing or
-wrong, the arm has a line in ``assembly.WRITES_OVER`` as well.
+wrong, or the few that say one thing together are, the arm has a line in
+``assembly.WRITES_OVER`` as well.
 """
 
 from __future__ import annotations
@@ -46,8 +47,8 @@ def type_parked_sentences(rec: dict) -> bool:
 
 
 def write_over_phase(rec: dict) -> bool:
-    """The one field a rule of ``assembly.WRITES_OVER`` may write, in every sentence
-    phase typed and typed wrongly there."""
+    """What a rule of ``assembly.WRITES_OVER`` may write, in every sentence phase typed
+    and typed wrongly there."""
     rules = _over(rec)
     if not rules:
         return False
@@ -76,11 +77,13 @@ RULES: tuple[Callable[[dict], bool], ...] = (
 
 
 def _worth_reading(rec: dict) -> bool:
-    """Whether a rule can have work in ``rec``: something parked, a turn said, a
-    condition left as text, or the words of a rule that writes over phase."""
+    """Whether a rule can have work in ``rec``: something parked, a turn said, an "if"
+    behind an event, a condition left as text, or the words of a rule that writes over
+    phase."""
     if _over(rec) or oracle_condition.leaves_a_condition(rec):
         return True
-    if any(oracle_trigger.says_a_turn(trig) for trig in rec.get("triggers") or ()):
+    said = (oracle_trigger.says_a_turn, oracle_trigger.asks_first)
+    if any(says(trig) for trig in rec.get("triggers") or () for says in said):
         return True
     return any(parked(body) for place in places(rec) for body in links(place.head))
 

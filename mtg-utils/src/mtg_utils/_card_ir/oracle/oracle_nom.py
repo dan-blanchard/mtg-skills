@@ -97,6 +97,10 @@ def map_opt[T, U](parser: comb.Parser[T], f: Callable[[T], U | None]) -> comb.Pa
     return comb.Parser(go)
 
 
+#: What stands between the words any one of which will do: "blue or red".
+ANY_OF = (" or ", " and/or ")
+
+
 def separated[T](
     parser: comb.Parser[T], *joints: str
 ) -> comb.Parser[tuple[list[T], list[str]]]:

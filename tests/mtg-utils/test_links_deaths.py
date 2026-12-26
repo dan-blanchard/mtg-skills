@@ -23,6 +23,7 @@ from mtg_utils._analysis.links.deaths import (
 )
 from mtg_utils._analysis.links.supplies import Refill
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
+from mtg_utils._card_ir.oracle.slots import OUR_EFFECTS
 from mtg_utils.testkit import test_card, test_phase_records
 
 
@@ -62,7 +63,7 @@ def test_every_phase_effect_is_classified():
     assert not routes & quiet
     assert not routes & unread
     assert not quiet & unread
-    assert routes | quiet | unread == set(EFFECT_VARIANTS)
+    assert routes | quiet | unread == {*EFFECT_VARIANTS, *OUR_EFFECTS}
 
 
 def test_every_effect_that_kills_nothing_is_classified_for_leaving():
@@ -84,7 +85,7 @@ def test_every_effect_that_kills_nothing_is_classified_for_leaving():
     for i, one in enumerate(names):
         for other in names[i + 1 :]:
             assert not tables[one] & tables[other], (one, other)
-    assert set().union(*tables.values()) == set(EFFECT_VARIANTS)
+    assert set().union(*tables.values()) == {*EFFECT_VARIANTS, *OUR_EFFECTS}
 
 
 # invariant: the table is whole on either side
@@ -1762,7 +1763,11 @@ def test_dromar_choice_off_the_filter_canary():
         # a combat step: what it reaches is combat's
         ("Heat Stroke", "destroy", "the step EndCombat"),
         # a watched creature narrower than "a creature" that no token says
-        ("Noxious Ghoul", "shrink", "a watched object the rate does not read"),
+        (
+            "Storm, Queen of Wakanda",
+            "damage",
+            "a watched object the rate does not read",
+        ),
         # the amount counted off the board
         # a token's own ability, or one granted to others
         (
@@ -2227,17 +2232,17 @@ def test_whose_permanent_it_takes(name, whose):
     assert all(link.whose == whose for link in links if link.whose != "self")
 
 
-def test_a_watched_creature_type_the_card_makes_is_read():
-    """Omnath, Locus of Rage makes the Elementals it waits for; a creature
-    type the card makes none of is no board share and counts once."""
+def test_a_watched_creature_type_is_its_events_kind():
+    """Omnath, Locus of Rage waits for an Elemental to die: your creatures'
+    deaths at that type's counted share, its own tokens beside (G781)."""
     (omnath,) = [
         link
         for link in _creature_links("Omnath, Locus of Rage")
         if link.delivery == "triggered:dies"
     ]
-    assert omnath.watched_made
+    assert not omnath.watched_made
     assert not omnath.unpriced
-    assert not any(t.startswith("Subtype:") for t in omnath.watched)
+    assert (omnath.rate_event.of, omnath.rate_event.fed) == ("Subtype:Elemental", True)
 
 
 def test_a_cost_riders_condition_and_a_cast_condition_hold():

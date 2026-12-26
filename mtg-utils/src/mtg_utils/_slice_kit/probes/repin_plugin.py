@@ -104,6 +104,10 @@ def _fmt(new, old_txt, tol=None, sig_min=3):
     return repr(new)
 
 
+#: How the reason of a test marked ``xfail`` begins (``repin`` names these apart).
+EXPECTED = "expected to fail"
+
+
 class Unread(Exception):
     pass
 
@@ -913,13 +917,19 @@ def _analyse_form(item, call):
     raise Unread("comparison form not read: " + ast.unparse(t)[:70])
 
 
-@pytest.hookimpl(hookwrapper=True)
+@pytest.hookimpl(
+    hookwrapper=True, tryfirst=True
+)  # outside pytest's own, which reads xfail
 def pytest_runtest_makereport(item, call):
-    yield
+    report = (yield).get_result()
     if call.when != "call" or call.excinfo is None:
         return
     rec = dict(nodeid=item.nodeid)
     try:
+        if hasattr(
+            report, "wasxfail"
+        ):  # a known fault: today's value is not the right one
+            raise Unread(f"{EXPECTED}: {report.wasxfail or 'no reason given'}")
         if not call.excinfo.errisinstance(AssertionError):
             raise Unread(f"not an assertion: {call.excinfo.typename}")
         form, st, edits, path, lines, fnode, actual = _analyse(item, call)

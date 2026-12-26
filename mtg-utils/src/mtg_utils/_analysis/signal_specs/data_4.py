@@ -311,8 +311,7 @@ SPECS_4: dict[tuple[str, str], SignalSpec] = {
     ("land_destruction", "you"): _spec(
         "Land destruction",
         "blow up lands repeatedly — the Armageddon/Numot stax-LD plan",
-        # Serves every land-destruction kind (destroy, sacrifice, exile, bounce); the
-        # remainder is two symmetric sacrifice-on-tap and damage cards.
+        # Serves every land-destruction kind (destroy, sacrifice, exile, bounce).
         None,
         serve_idents=frozenset(
             {

@@ -23,7 +23,7 @@ from mtg_utils._card_ir.mirror.runtime import (
 )
 
 if TYPE_CHECKING:
-    from mtg_utils._card_ir.mirror.generated.g02_keywordabilityactiva import (
+    from mtg_utils._card_ir.mirror.generated.g02_keyword import (
         S_abilities,
     )
     from mtg_utils._card_ir.mirror.generated.g03_activation_restricti import (
@@ -239,6 +239,13 @@ class T_attr__LifeLost(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_attr__LifeTotal(TypedMirrorNode):
     _tag: ClassVar[str | None] = "LifeTotal"
+    player: U_player
+
+
+@dataclass(frozen=True)
+class T_attr__PlayerActionsThisTurn(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "PlayerActionsThisTurn"
+    action: str
     player: U_player
 
 
@@ -621,6 +628,7 @@ type U_attr = (
     | T_attr__HandSize
     | T_attr__LifeLost
     | T_attr__LifeTotal
+    | T_attr__PlayerActionsThisTurn
     | T_attr__PlayerChosenNumber
     | T_attr__PlayerCounter
     | T_attr__SpellsCast

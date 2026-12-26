@@ -83,7 +83,14 @@ from typing import TYPE_CHECKING, Any, cast
 from mtg_utils._analysis.costs import SELF_PAYING_KEYWORDS
 from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import cost_changes as cc
-from mtg_utils._analysis.links import counted_cuts, gates, having, how_many, how_often
+from mtg_utils._analysis.links import (
+    counted_cuts,
+    gates,
+    having,
+    how_many,
+    how_often,
+    own_counts,
+)
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cast_turn import second_cast
 from mtg_utils._analysis.links.cost_changes import (
@@ -126,7 +133,7 @@ from mtg_utils._analysis.links.labels import (
     taxes_opponents,
     taxes_you,
 )
-from mtg_utils._analysis.links.life_impact import chance, reading, uses
+from mtg_utils._analysis.links.life_impact import chance, counted_uses, reading
 from mtg_utils._analysis.links.mana_impact import count_on
 from mtg_utils._card_ir.crosswalk.reads import COND_OPPONENT, ability_cost
 from mtg_utils._card_ir.trees import trees_for
@@ -149,18 +156,22 @@ def own_cast_rates_input() -> Mapping[str, Any]:
     return json.loads(raw)
 
 
-def spent_share(least: int) -> Callable[[int], float] | None:
+def spent_share(least: int, board: Board) -> Callable[[int], float] | None:
     """The share of your casts of a turn whose mana value is ``least`` or more ("if five
     or more mana was spent to cast that spell"); past the highest counted, its own fall
     from the one before it once more for each mana more (HIGH: the falls grow). ``None``
-    where no count answers."""
+    where no count answers. Read in the asking card's own sets (``board``)."""
     rates = own_cast_rates_input()["yours"]["own"]
     counted = [n for n in range(least, 0, -1) if f"mv_ge{n}" in rates]
     if not counted:
         return None
     top = counted[0]
-    some, every = rates[f"mv_ge{top}"]["mean"], rates["all"]["mean"]
-    before = rates[f"mv_ge{top - 1}"]["mean"] if least > top else some
+
+    def read(kind: str) -> list[float]:
+        return casts_by_turn("yours", "own", kind, board)
+
+    some, every = read(f"mv_ge{top}"), read("all")
+    before = read(f"mv_ge{top - 1}") if least > top else some
 
     def at(turn: int) -> float:
         row = min(turn, len(every)) - 1
@@ -312,6 +323,7 @@ MINIMUM = "unsized: a floor on a cost: the touched spells' costs unread"
 #: as a trigger's on them, a kind of creature as often as one enters, a narrowing
 #: nobody counts at a step (``how_often.casts_of``, ruling G731).
 AVERAGE_DECK = "stated: your casts of its kind as a trigger on them reads them"
+HALF_OF_A_TYPE = "stated: half your creatures are of the type it names"
 
 #: Why a reduction of coloured mana alone is unsized (``CostLink.coloured_only``):
 #: it saves at most the coloured mana each touched spell asks, which no input
@@ -441,11 +453,13 @@ _SPELLS = frozenset({"Instant", "Sorcery"})
 HIDEAWAY = "HideawayConceal"
 
 
-def _words(link: CostLink, event: how_often.Event) -> tuple[str, ...]:
+def _words(link: CostLink, event: how_often.Event, board: Board) -> tuple[str, ...]:
     """A sized part's reason words: the row that counts its casts, that it is the
-    average deck's, and for a reduction the ceiling (CR 118.7a; a raise applies in
-    full)."""
+    average deck's (or half of your creatures, ``how_often.half_of``), and for a
+    reduction the ceiling (CR 118.7a; a raise applies in full)."""
     words = (f"casts/{event.row}", AVERAGE_DECK)
+    if how_often.reads_half(event, board):
+        words = (*words, HALF_OF_A_TYPE)
     return (*words, CEILING) if link.direction == "reduce" else words
 
 
@@ -499,7 +513,7 @@ def _static_value(
     return Part(
         value=saved,
         status=_weakest((held_status, "stated")),
-        why=(*_words(link, event), *((word,) if word == ASKED_COUNTED else ())),
+        why=(*_words(link, event, board), *((word,) if word == ASKED_COUNTED else ())),
     )
 
 
@@ -663,20 +677,30 @@ def least_kind(types: Iterable[str], narrowed: Iterable[str]) -> str:
 _BY_ITS_COLOURS = frozenset({"colourless", "multicoloured"})
 
 
-def _series(side: str, whose: str, which: str, field: str, on: str = "") -> list[float]:
+def _series(
+    side: str,
+    whose: str,
+    which: str,
+    field: str,
+    on: str = "",
+    board: Board | None = None,
+) -> list[float]:
     """One kind's per-turn series (``mean`` or ``save:<a>``) from the file, pooled
     or, with ``on``, the user on the ``play`` or the ``draw``; a ``non:<kind>``
     as every spell less that kind, turn by turn; a kind by its number of colours at the
-    size of the true count (:data:`_BY_ITS_COLOURS`)."""
+    size of the true count (:data:`_BY_ITS_COLOURS`), and with a ``board`` in the asking
+    card's own sets every kind at the size of theirs (``how_often.casts_in``)."""
     rows = own_cast_rates_input()[side][whose]
 
     def read(name: str) -> list[float]:
         node = rows[name][on] if on else rows[name]
         head, _, a = field.partition(":")
         found = list(node["save"][a]) if head == "save" else list(node["mean"])
-        if name not in _BY_ITS_COLOURS:
+        asked = how_often.casts_in(board, side, whose, name)
+        if asked is None and name in _BY_ITS_COLOURS:
+            asked = how_often.casts_by_set()["kinds"][name][side][whose]
+        if asked is None:
             return found
-        asked = how_often.casts_by_set()["kinds"][name][side][whose]
         pooled = rows[name]["mean"]
         return [
             one * (true / every if every else 0.0)
@@ -689,10 +713,12 @@ def _series(side: str, whose: str, which: str, field: str, on: str = "") -> list
     return read(which)
 
 
-def casts_by_turn(side: str, whose: str, which: str) -> list[float]:
+def casts_by_turn(
+    side: str, whose: str, which: str, board: Board | None = None
+) -> list[float]:
     """``side``'s (``yours``, ``theirs``) mean casts of kind ``which`` on turns 1 to 20,
     their ``own`` or the ``other`` player's (:func:`_series`)."""
-    return _series(side, whose, which, "mean")
+    return _series(side, whose, which, "mean", board=board)
 
 
 def _at(series: list[float], turn: int) -> float:
@@ -703,17 +729,22 @@ def _at(series: list[float], turn: int) -> float:
     return series[min(turn, len(series)) - 1]
 
 
-def own_casts(which: str, turn: int) -> float:
+def own_casts(which: str, turn: int, board: Board | None = None) -> float:
     """Your mean casts of kind ``which`` (a :func:`kind_of` row, ``non:<kind>``
     every spell less it) on your own turn ``turn``, pooled play and draw
-    (``yours/own``), measured on limited; past the file's last turn its last."""
-    return _at(_series("yours", "own", which, "mean"), turn)
+    (``yours/own``), measured on limited; past the file's last turn its last. With a
+    ``board`` in the asking card's own sets (``Board.sets``), theirs."""
+    return _at(_series("yours", "own", which, "mean", board=board), turn)
 
 
-def casts_on(side: str, whose: str, which: str, turn: int) -> float:
+def casts_on(
+    side: str, whose: str, which: str, turn: int, board: Board | None = None
+) -> float:
     """``side``'s (``yours``, ``theirs``) mean casts of kind ``which`` on their
-    ``own`` turn or the ``other`` player's, by your own turn ``turn``."""
-    return _at(_series(side, whose, which, "mean"), turn)
+    ``own`` turn or the ``other`` player's, by your own turn ``turn``; with a ``board``,
+    of a narrowed kind in the asking card's own sets."""
+    at = None if which == "all" else board
+    return _at(_series(side, whose, which, "mean", board=at), turn)
 
 
 def their_casts(which: str, turn: int) -> float:
@@ -774,9 +805,11 @@ def _measured(
     opponent's turn after it, which the use share's turn covers) read as mana that had
     a use."""
     mine, after = ("own", "other") if side == "yours" else ("other", "own")
-    on_yours = _series(side, mine, which, field)
-    on_play = _series(side, after, which, field, "play")
-    on_draw = _series(side, after, which, field, "draw")
+    # spells of any kind are every set's
+    at = None if which == "all" else board
+    on_yours = _series(side, mine, which, field, board=at)
+    on_play = _series(side, after, which, field, "play", at)
+    on_draw = _series(side, after, which, field, "draw", at)
     share = list(own_cast_rates_input()["meta"]["play_share"])
     out, arrived = (
         {turn: weight * held(turn) for turn, weight in turns.items()}
@@ -1020,6 +1053,7 @@ def _vehicle(card: dict, link: CostLink) -> GraveyardLink:
         branch=link.branch,
         ability=link.ability,
         unpriced=tuple(dict.fromkeys(words)),
+        own_use=link.own_use,
         **facts,
     )
 
@@ -1030,7 +1064,9 @@ def _one_shot_value(
     """A one-shot reduction at the uses its delivery gives: the next spell's
     amount once a use (at most one matching cast that turn), a reduction that
     lasts the turn at your own turn's matching casts; with ``spent``, each use's
-    saving read as mana that had a use on its turn."""
+    saving read as mana that had a use on its turn. Where its line has a count
+    (``own_counts``), the uses are the count's, with what it holds lifted."""
+    link = own_counts.on(card, link, board)
     amount = _amount(link)
     if amount is None:
         return Part(status="unsized", why=(COUNTED if link.counts else NO_AMOUNT,))
@@ -1041,7 +1077,7 @@ def _one_shot_value(
         event = replace(event, once=True)
     life = cast("LifeLink", _vehicle(card, link))
     read = reading(life, card, board)
-    profile = uses(read, printed_value(card), board, stays_as(card))
+    profile = counted_uses(read, card, board)
     used = 0.0
     for turn, count in profile:
         each = how_often.on_turn(event, board, round(turn))[0]
@@ -1050,7 +1086,9 @@ def _one_shot_value(
     _past, met = gates.lifted(link, card, board)
     read = replace(read, conditional=read.conditional and _past.conditional)
     return Part(
-        value=used * met * chance(read), status="stated", why=_words(link, event)
+        value=used * met * chance(read),
+        status="stated",
+        why=_words(link, event, board),
     )
 
 
@@ -1067,14 +1105,19 @@ def _ability_cut(
 ) -> Part:
     """What the card's own ability costs less ("This ability costs {1} less to activate
     for each creature card in your graveyard"): the cut on each turn it is used, at the
-    uses its printed mana gives (low: the cheaper ability is used more). A cut by the
-    card's own mana cost on the turn it entered: its cost, on the casts whose lands
-    pay card and ability on that turn. With ``spent``, that saving as mana that had a
-    use."""
+    ability's own count (``own_counts``; high, for some of those uses came of the lower
+    price and are in the ability's own number), else at the uses its printed mana gives
+    (low: the cheaper ability is used more). A cut by the card's own mana cost on the
+    turn it entered: its cost, on the casts whose lands pay card and ability on that
+    turn, and on no more of them than the ability was used at all, that turn or later.
+    With ``spent``, that saving as mana that had a use."""
     word = _abilities_word(link)
     if word:
         return Part(status="unsized", why=(word,))
-    unit = cast("LifeLink", _vehicle(card, replace(link, conditional=False)))
+    # (what the count of its uses holds is no condition of the cut)
+    counted = own_counts.on(card, link, board).own_use
+    used_so = replace(link, conditional=False, own_use=counted)
+    unit = cast("LifeLink", _vehicle(card, used_so))
     if link.counts == _ITS_MANA_COST:
         from mtg_utils._analysis.links.ways import lands_at_least
 
@@ -1083,10 +1126,10 @@ def _ability_cut(
             (turn, share * lands_at_least(asked, board, turn))
             for turn, share in cast_turns(printed_value(card), board, stays_as(card))
         )
+        profile = own_counts.at_most(unit, profile)
         cut, status = (lambda _turn: printed_value(card)), "stated"
     else:
-        read = reading(unit, card, board)
-        profile = uses(read, printed_value(card), board, stays_as(card))
+        profile = counted_uses(reading(unit, card, board), card, board)
         cut, status = _cut_a_use(card, link, board)
     value = sum(
         count * (cut(turn) if spent is None else spent(turn, cut(turn)))
@@ -1195,7 +1238,7 @@ def _paid_share(link: CostLink) -> tuple[float, Mapping[str, Any] | None]:
     return 1.0, None
 
 
-def deck_count(count: str, turn: int) -> float | None:
+def deck_count(count: str, turn: int, board: Board | None = None) -> float | None:
     """A count of the average deck's play on own turn ``turn``
     (``cost_changes._deck_count``; G434 (7): strength is the average deck's worth),
     ``None`` for any other: your graveyard's creature cards at the turn's start
@@ -1208,7 +1251,7 @@ def deck_count(count: str, turn: int) -> float | None:
         return float(rows[str(min(turn, len(rows)))]["mean"])
     if count == GRAVEYARD_SPELLS:
         return sum(
-            _at(_series("yours", whose, "instant_sorcery", "mean"), before)
+            _at(_series("yours", whose, "instant_sorcery", "mean", board=board), before)
             for before in range(1, turn)
             for whose in ("own", "other")
         )
@@ -1218,7 +1261,7 @@ def deck_count(count: str, turn: int) -> float | None:
 def own_count(count: str, board: Board, turn: int, card: dict) -> float:
     """A cut's count on the cast turn: the average deck's play
     (:func:`deck_count`), else the board's own (``mana_impact.count_on``)."""
-    found = deck_count(count, turn)
+    found = deck_count(count, turn, board)
     if count.startswith((how_many.NEW, having.YOURS)):
         spread = how_many.levels_of(count, card, board, turn, out=False, itself=False)
         found = sum(n * share for n, share in spread)

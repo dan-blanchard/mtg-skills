@@ -63,7 +63,15 @@ from typing import Any, NamedTuple, cast
 
 from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import cost_impact as ci
-from mtg_utils._analysis.links import fed, gates, having, holds, how_many, how_often
+from mtg_utils._analysis.links import (
+    fed,
+    gates,
+    having,
+    holds,
+    how_many,
+    how_often,
+    own_counts,
+)
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.choices import own_choice
@@ -127,6 +135,9 @@ FOURTH = "unmeasured: the fourth extra mana and beyond"
 #: nothing (G196): the run counts out the lands that arrived that turn, so the table
 #: has no cell for it (Nature's Lore).
 ARRIVAL = "unmeasured: an untapped land's mana on the turn it arrives"
+#: A land the card made a creature is tapped only while that creature stands, at a made
+#: creature's own stay (``mana_impact.standing_land``).
+MADE_LAND = "stated: a land made a creature taps while that creature stands"
 #: A part of a sized link: mana tokens that spend themselves (a Treasure, Gold)
 #: and a permanent with a Treasure's own ability (Lotus Petal, G200), read as a
 #: stock held from turn to turn (the design's 2.4), one stock a cast with a use's
@@ -534,11 +545,15 @@ def played_kinds(link: ManaLink) -> tuple[str, ...]:
     return tuple(dict.fromkeys(out))
 
 
-def board_word(word: str, link: ManaLink, board: Board) -> str:
-    """``word`` of ``link`` as ``board`` says it: :data:`NO_COUNT` for a
-    :data:`NO_ROW` link naming a kind no count of ``board``'s decks holds."""
+def board_word(word: str, link: ManaLink, card: dict, board: Board) -> str:
+    """``word`` of ``card``'s ``link`` as ``board`` says it: :data:`NO_COUNT` for a
+    :data:`NO_ROW` link naming a kind no count of ``board``'s decks holds;
+    :data:`ABOVE_ITS_PRICE` for a Lander read as made, and on no turn worth what its
+    use asks."""
     if word == NO_ROW and played_kinds(link) and not ck.stands(board):
         return NO_COUNT
+    if word == LANDER and not getattr(link, "parked", False):
+        return _as_a_land_put(fed.on(link, card, board), card, board, None)[1] or word
     return word
 
 
@@ -568,13 +583,14 @@ def _as_a_land_put(
 ) -> tuple[float, str]:
     """Row B7.3's reading of a Lander token: a basic land put tapped by the token's
     own use (``mana_impact._lander_put``), made as often as the card makes the token
-    (a repeating trigger at its event's rate); ``(0, LANDER)`` where it reads
-    nothing."""
+    (a repeating trigger at its event's rate); ``(0, LANDER)`` where none is read as
+    made, ``(0, ABOVE_ITS_PRICE)`` where each is made too late to be worth its use."""
     if link.repeatable:
         link = replace(link, unpriced=())
     got = mi.link_mana(link, card, board, share=_Shares(board))
     if not got:
-        return 0.0, LANDER
+        made = mi.link_mana(link, card, board, gross=True)
+        return 0.0, ABOVE_ITS_PRICE if made else LANDER
     if note is not None:
         note(qp.QUICK)
     return got, ""
@@ -589,13 +605,13 @@ def _beside_plain_mana(link: ManaLink, links: Iterable[ManaLink]) -> bool:
     )
 
 
-def kind_share(kinds: Sequence[str], turn: int) -> float:
+def kind_share(kinds: Sequence[str], turn: int, board: Board | None = None) -> float:
     """The share of your casts on own turn ``turn`` that restricted mana for
     ``kinds`` may pay for: ``min(1, c_kind(t) / c_all(t))``, the larger kind's for
     several (``cost_impact.own_casts``: your mean casts a turn, measured on
-    limited); a :data:`_PLAYED` kind its share of the nonland cards a deck plays, on
-    every turn."""
-    every = ci.own_casts(_EVERY, turn)
+    limited, on a ``board`` in the asking card's own sets theirs); a :data:`_PLAYED`
+    kind its share of the nonland cards a deck plays, on every turn."""
+    every = ci.own_casts(_EVERY, turn, board)
     if every <= 0:
         return 0.0
 
@@ -603,7 +619,7 @@ def kind_share(kinds: Sequence[str], turn: int) -> float:
         if one.startswith(_PLAYED):
             name, _, asker = one.removeprefix(_PLAYED).partition(_ASKED_BY)
             return ck.settled(lambda at: ck.spell_share(name, at) or 0.0, asker)
-        return ci.own_casts(one, turn) / every
+        return ci.own_casts(one, turn, board) / every
 
     return min(1.0, max(share(one) for one in kinds))
 
@@ -625,6 +641,7 @@ class _Shares:
             for cells in self.table.values()
             for cell in cells.values()
         )
+        self.at = board
         self.board = str(data["meta"]["boards"][board.name])
         self.reaches = board.reaches
         self.statuses: set[str] = set()
@@ -734,6 +751,7 @@ class _RitualShares:
             "rituals"
         ]["cells"]
         self.turns = sorted(int(t) for t in self.cells)
+        self.at = board
         self.board = str(data["meta"]["boards"][board.name])
         self.statuses: set[str] = set()
         #: the net the share was measured on (G202): a ritual's net past it reads
@@ -763,7 +781,7 @@ def _allowed(shares: _Shares | _RitualShares, turn: int, got: float) -> float:
     if not shares.kinds:
         return got
     shares.statuses.add(STATED)
-    return got * kind_share(shares.kinds, turn)
+    return got * kind_share(shares.kinds, turn, shares.at)
 
 
 def is_ritual(link: ManaLink) -> bool:
@@ -1004,7 +1022,7 @@ def _by_word(
     )
     if no_row or paid_by_a_land or turned_up or uncounted:
         return 0.0, word
-    comes = 1.0
+    comes, factor = 1.0, qp.factor(row)
     shares: Callable[[int, float], float] = _Shares(board, kinds)
     if word == SYMMETRIC:
         link = replace(link, whose="yours")
@@ -1019,7 +1037,8 @@ def _by_word(
                 arrival_profiles(mi.printed_value(card), board, mi.stays_as(card)),
             )
         there = _mean_chance(link, card, board)
-        comes *= 1.0 if there is None else there / qp.factor(row)
+        comes *= 1.0 if there is None else there / factor
+        counted = own_counts.on(card, link, board).own_use
         link = replace(
             link,
             kind="land_play",
@@ -1031,6 +1050,15 @@ def _by_word(
             conditional=False,
             unpriced=(),
         )
+        if counted is not None and counted.holds:
+            # the event, the condition and the price are in the line's own count
+            comes = factor = 1.0
+        elif counted is not None:
+            board = replace(board, own_counts=False)
+            ours = sum(n for _turn, n in mi.card_use_turns(link, card, board))
+            ours *= comes * factor
+            capped = own_counts.level(replace(link, own_use=counted), ((1, ours),))
+            comes *= capped[0][1] / ours if ours else 1.0
     elif own_attack and link.amount:
         got = (
             link.amount
@@ -1061,7 +1089,7 @@ def _by_word(
         link = replace(link, unpriced=())
     held = shares.held if isinstance(shares, _Shares) else None
     got = mi.link_mana(link, card, board, share=shares, held=held)
-    got *= qp.factor(row) * comes
+    got *= factor * comes
     if got <= 0:
         return 0.0, word
     if note is not None:
@@ -1117,6 +1145,9 @@ def link_used(
     (row Q5.4) the ritual's reading (:func:`_as_a_ritual`)."""
     link = fed.on(link, card, board)
     word = card_link_word(link, card)
+    if word == RITUAL_CONDITION and not (met := gates.on(link, card)).conditional:
+        # a condition a file counts by turn (Dark Petition's spell mastery)
+        return link_used(met, card, board, note)
     if word:
         if word in _BY_WORD:
             if word == ONE_SHOT and qp.admits(link):
@@ -1173,6 +1204,19 @@ def link_used(
     if got and _arrives_untapped(link):
         return got, ARRIVAL
     return got, ""
+
+
+def counted_too_late(link: ManaLink, card: dict, board: Board) -> bool:
+    """Whether ``link`` puts lands on the turns its line was used, each too late to give
+    what its use asks (:data:`ABOVE_ITS_PRICE`; Thrasios, Triton Hero). Not said of a
+    number of lands nobody read ("all land cards from your graveyard"), which the mana
+    here counts as one."""
+    if link.counted and link.amount is None:
+        return False
+    return (
+        own_counts.on(card, link, board).own_use is not None
+        and mi.link_mana(link, card, board, gross=True) > 0
+    )
 
 
 def for_them(link: ManaLink) -> bool:
@@ -1258,7 +1302,7 @@ def mana_with_a_use(
             else:
                 quick += got
         elif word:
-            left.append((board_word(word, link, board), link.verb))
+            left.append((board_word(word, link, card, board), link.verb))
             unsized.append(link)
         else:
             read.append(link)
@@ -1293,6 +1337,7 @@ def mana_with_a_use(
                 link, card, board, deck=deck, share=share(link), held=held(link)
             ),
             board,
+            card,
         )
         yours = max(0.0, total)
     if quick:
@@ -1322,6 +1367,9 @@ def mana_with_a_use(
             left.append((CREATURE_TOKEN, ""))
         if any(_arrives_untapped(link) for link in read):
             left.append((ARRIVAL, ""))
+        if any(mi.taps_a_made_land(link, card) for link in read):
+            statuses.add(STATED)
+            left.append((MADE_LAND, ""))
         left += [(word, "") for word in _spend_words(read)]
     return ManaUsed(
         yours=yours,

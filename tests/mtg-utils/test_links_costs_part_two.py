@@ -27,9 +27,15 @@ import pytest
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
-from mtg_utils._analysis.links.impact import BOARDS, impact
+from mtg_utils._analysis.links.impact import BOARDS as ALL_BOARDS
+from mtg_utils._analysis.links.impact import LIMITED, impact
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils.testkit import test_card
+
+#: The limited board as it reads a KIND of card (its counts of single cards off): the
+#: figures here are worked by hand from the kinds; a card's own count is
+#: ``test_links_own_door.py``'s.
+BOARDS = {**ALL_BOARDS, "limited": LIMITED}
 
 
 @pytest.mark.parametrize(
@@ -176,8 +182,10 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Dreamcatcher",
             "gained",
-            (0.1026, 0.0904, 0.0773),
-        ),  # repinned: hold's level (slice H)
+            # a Spirit where a file counts it, elsewhere half of your creature spells
+            # (.71 and .59 over its stay; G800), an Arcane spell at the ladder's step
+            (0.2575, 0.4304, 0.3784),
+        ),  # repinned: both arms of the "or"
         # Pitchstone Wall: "Whenever you discard a card, you may sacrifice this
         # creature. If you do, return the discarded card from your graveyard to
         # your hand." main: 0.5568, 0.5825, 0.5993
@@ -201,9 +209,9 @@ def _value(name: str, value: str, board: str) -> float:
             "gained",
             (
                 0.05354,  # from the code
-                0.1159,
-                0.1288,
-            ),  # event counted (worked: Yuma, Savra, Blood Speaker)
+                0.2337,
+                0.3570,
+            ),  # a Demon that enters brings it back: half of your creatures (G800)
         ),  # read-tenth-A (SL.1)
         # Sanctum of Ugin: "Whenever you cast a colorless spell with mana value 7
         # or greater, you may sacrifice this land. If you do, search ..." main:
@@ -240,6 +248,7 @@ def _value(name: str, value: str, board: str) -> float:
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+# invariant: the kinds' reading, which no card's own count moves
 def test_item_3_an_optional_give_up_of_the_card_itself(name, value, hand, board):
     assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
         hand[board], rel=WITHIN
@@ -347,6 +356,7 @@ def test_item_3_its_use_ends_the_cards_stay():
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+# invariant: the kinds' reading, which no card's own count moves
 def test_item_4_a_discard_priced_by_spare_cards(name, value, hand, board):
     assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
         hand[board], rel=WITHIN
@@ -414,14 +424,19 @@ def test_item_4_a_resolving_discard_carries_its_supply():
             "Savra, Queen of the Golgari",
             "theirs",
             (
-                0.04020,  # from the code
-                0.02946,
-                0.1120,
-            ),  # repinned: hold's level (slice H)  ; event counted (worked: Yuma, Savra, Blood Speaker)
+                # Savra is black herself, so the black share of every deck is
+                # not her deck's: the .7 condition value on the creatures you
+                # sacrifice, over the .7 such a line is read at: .0402, .0295,
+                # .112
+                0.0402,
+                0.0295,
+                0.112,
+            ),
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+# invariant: the kinds' reading, which no card's own count moves
 def test_item_4_life_priced_above_the_quartile(name, value, hand, board):
     assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
         hand[board], rel=WITHIN
@@ -474,6 +489,7 @@ def test_item_4_life_priced_above_the_quartile(name, value, hand, board):
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+# invariant: the kinds' reading, which no card's own count moves
 def test_item_4_a_land_priced_by_the_lands_past_those_kept(name, value, hand, board):
     assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
         hand[board], rel=WITHIN
@@ -502,6 +518,7 @@ def test_item_4_forage_keeps_its_condition():
 
 
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+# invariant: the kinds' reading, which no card's own count moves
 def test_item_4_untapped_creatures_tapped_priced_by_the_turns_you_have_them(board):
     """Raff, Weatherlight Stalwart: "Whenever you cast an instant or sorcery
     spell, you may tap two untapped creatures you control. If you do, draw a
@@ -573,6 +590,7 @@ def test_item_4_untapped_creatures_tapped_priced_by_the_turns_you_have_them(boar
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+# invariant: the kinds' reading, which no card's own count moves
 def test_item_4_the_cards_own_counters(name, value, hand, board):
     assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
         hand[board], rel=WITHIN

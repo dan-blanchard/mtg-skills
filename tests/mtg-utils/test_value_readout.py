@@ -21,12 +21,14 @@ from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import noncreature_impact as nc
+from mtg_utils._analysis.links import paid
+from mtg_utils._analysis.links.impact import LIMITED
 from mtg_utils._analysis.links.mana import TAPPED_ENTRY
+from mtg_utils._analysis.links.prices import OPEN
 from mtg_utils._tuner import TuneParams, tune
 from mtg_utils.hydrated_deck import HydratedDeck
 
 COMMANDER = im.BOARDS["commander"]
-LIMITED = im.BOARDS["limited"]
 
 
 def _read(name: str, board: im.Board = COMMANDER) -> vr.CardReadout:
@@ -242,15 +244,25 @@ def test_an_ability_no_number_sizes_is_listed():
 @pytest.mark.parametrize(
     ("name", "said"),
     [
-        # "Tap two untapped artifacts and/or creatures you control: ..."
-        ("Sunshot Militia", ("2 other permanents of yours tapped",)),
+        # "Tap two untapped artifacts and/or creatures you control: ...": a figure
+        ("Sunshot Militia", ()),
         # "{2}{W}, Remove two +1/+1 counters from among creatures you control: ..."
-        ("Hopeful Initiate", ("2 counters removed from permanents of yours",)),
-        # "Remove two +1/+1 counters from this creature: Regenerate it."
-        ("Experiment One", ("2 of its own counters removed",)),
+        ("Hopeful Initiate", ()),
+        # "Remove two +1/+1 counters from this creature: Regenerate it.": a figure too
+        ("Experiment One", ()),
+        # "{1}{G}, Remove two +1/+1 counters from this creature: Destroy target artifact."
+        (
+            "District Mascot",
+            (f"2 of its own counters removed ({OPEN})",),
+        ),
         # a near miss: a mana price and the card's own tap are in the figures
         ("Prodigal Pyromancer", ()),
-        ("Sepulcher Ghoul", ()),
+        # an artifact given up for +2/+2: in the figures; a creature: never paid
+        ("Atog", ()),
+        (
+            "Sepulcher Ghoul",
+            (f"a creature of yours given up ({paid.NOTHING_BOUGHT})",),
+        ),
     ],
 )
 def test_a_price_no_figure_holds_is_said(name, said):
@@ -324,9 +336,9 @@ def test_a_counter_maker_reads_points_stated_and_counters_placed_beside(board):
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
-        (LIMITED, (0.093017, 0.201409, 0.662425)),
+        (LIMITED, (0.093017, 0.223461, 0.662425)),
         # recomputed: hold's level (the plan's hand script on the new arrival.json)
-        (COMMANDER, (0.086550, 0.187407, 0.616372)),
+        (COMMANDER, (0.086550, 0.207926, 0.616372)),
     ],
 )
 def test_a_trick_reads_kills_kept_and_damage_apart(board, hand):
@@ -476,14 +488,17 @@ def test_each_family_declares_its_units():
 
 def test_a_protection_grant_reads_its_figures_by_part():
     """Slice P2 sizes a grant to an Equipment's creature: Swiftfoot Boots' points
-    (stated), its second order and its equips' mana that had a use (INFO), no word
-    left."""
-    fam = _family(_read("Swiftfoot Boots", LIMITED), "protection")
+    (stated), its second order, no word left; its equips' mana that had a use (INFO) is
+    one price, beside the haste the same equip gives (a boost's), never in both."""
+    boots = _read("Swiftfoot Boots", LIMITED)
+    fam = _family(boots, "protection")
     parts = _parts(fam)
     assert fam.left == ()
     assert 1.5944 * 0.99 < parts["yours"].value < 1.5944 * 1.01
     assert parts["yours"].status == "stated"
-    assert -0.6087 * 1.01 < parts["equips"].value < -0.6087 * 0.99
+    assert "equips" not in parts
+    equips = _parts(_family(boots, "boosts"))["equips"]
+    assert -0.6087 * 1.01 < equips.value < -0.6087 * 0.99
 
 
 def test_an_indestructible_creature_reads_its_kept_stay_by_part():
@@ -589,7 +604,7 @@ def test_the_records_hold_no_field_that_sums():
     ]  # fmt: skip
     assert [f.name for f in dataclasses.fields(vr.CardReadout)] == [
         "name", "board", "families", "coverage", "not_read", "errors", "gift",
-        "prices",
+        "prices", "casts",
     ]  # fmt: skip
 
 

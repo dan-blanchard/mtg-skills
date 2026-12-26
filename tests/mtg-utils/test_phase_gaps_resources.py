@@ -474,13 +474,11 @@ def test_resource_clause_still_parked_canary(name, residue, token, tag, workarou
 # ── Phase v0.133.0's block: the where-X leftovers ──────────────────────────────
 
 
+# invariant: a canary on phase's own record; one card left it
 @pytest.mark.retirement_canary
 @pytest.mark.parametrize(
     ("name", "tokens", "idents"),
     [
-        # "When ~ enters or is turned face up, it deals X damage to target
-        # opponent": phase types both triggers, the face-up one ``TurnFaceUp``
-        ("Concert Kaboomist", {"damage": 2}, {"direct_damage|you|"}),
         # "Shuffle your library, then exile the top X cards … you may play lands
         # and cast spells from among cards exiled this way": impulse draw
         ("Magus of the Mind", {"exile": 1}, {"impulse_top_play|you|"}),
@@ -488,8 +486,7 @@ def test_resource_clause_still_parked_canary(name, residue, token, tag, workarou
 )
 def test_where_x_leftover_canary(name, tokens, idents):
     """The where-X recovery reads the effect of a typed trigger without its
-    condition ("deals combat damage", "is turned face up" are no part of the
-    effect), the ``n``-th of a binding's residues as the ``n``-th instruction
+    condition ("deals combat damage" is no part of the effect), the ``n``-th of a binding's residues as the ``n``-th instruction
     naming X, and "the top X cards" after an instruction on your library as
     your library's top. Fails once phase types the verbs: then delete the
     case."""

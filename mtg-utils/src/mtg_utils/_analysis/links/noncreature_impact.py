@@ -10,8 +10,9 @@ SIBLING of the removal number (``impact.impact``), over the same leave links
 
 THE LINKS it reads (:func:`reads_link`): a leave link that is an effect, can take
 a permanent another player controls (``whose`` ``theirs`` or ``either``; on your
-own side ``either`` alone: a sacrifice of your own artifact is a payment, the
-design's slice A4), is no blink (an exile the same ability returns under your
+own side ``either``, and your own alone returned to your hand, "return up to one
+other target artifact you control": a sacrifice of your own artifact is a payment,
+the design's slice A4), is no blink (an exile the same ability returns under your
 control is: ``deaths.kept_by_you``), no cleanup of the card's own tokens and not
 the card itself, and names a noncreature kind (its ``types``: ``Artifact``,
 ``Enchantment``, ``Planeswalker``, ``Battle``, ``Land``, or ``Permanent`` for
@@ -92,7 +93,7 @@ HOW OFTEN AND WHEN, and the chance a use happens, are the removal number's
 the count-once ceiling (``impact._at_its_rate``: counting once is a ceiling on
 the repeating reading), the one condition value and the weighed outcomes
 (``impact._chance``), the weighing of an ability's exclusive outcomes
-(``impact.outcomes_weighed``) and the summing over abilities and faces
+(``impact.use_value``) and the summing over abilities and faces
 (``impact.best_by_ability``). A repeating use takes no more of a kind than the
 board holds at its last turn of use (stated). The removal number's measured
 level of a timed kill (``Board.kill_level``) is a creature kill's and is not
@@ -119,11 +120,13 @@ sweep that hits both counts it beside the creatures. DAMAGE TO A BATTLE reads 0 
 either side (:data:`NO_LOSS`).
 
 NOT READ (a link counted 0, with its word, :attr:`NoncreatureRemoved.left`):
-damage of an X its player pays or of a count nobody counts; a link of no type; a
+damage of an X paid in cards or of a count nobody counts; a link of no type; a
 narrowing the supply cannot read (a mana value, a land type, a same-name rider); a
-rider on one object; the kinds of an ``Or`` arm whose own narrowing the leave links
-drop (``DeathLink.arms_dropped``: Boseiju, Who Endures's "nonbasic land"). A land
-removed is an event here; its WORTH in mana is a later decision (the design's A.2);
+rider on one object but an Equipment's on a creature, in the sets that were counted
+(:data:`RIDES_ALONG`, :data:`ALONG_ELSEWHERE`); the kinds
+of an ``Or`` arm whose own narrowing the leave links drop
+(``DeathLink.arms_dropped``: Boseiju, Who Endures's "nonbasic land"). A land removed is
+an event here; its WORTH in mana is a later decision (the design's A.2);
 every kind's worth is stated later and counted apart (the owner's decision).
 
 Nothing reads this number yet but the proof kit's coverage row.
@@ -135,12 +138,12 @@ import functools
 import math
 import operator
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import card_kinds as ck
-from mtg_utils._analysis.links import fed, gates, how_many
+from mtg_utils._analysis.links import how_many, taken_together
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.body_presence import split_levels
 from mtg_utils._analysis.links.deaths import (
@@ -160,16 +163,25 @@ from mtg_utils._analysis.links.impact import (
     _turn_known,
     arms_held,
     as_chosen,
+    as_cycled,
     as_it_ends,
+    at_its_count,
     best_by_ability,
+    best_use,
     bodies,
     cast_as,
     cast_value,
-    outcomes_weighed,
+    done_together,
+    had_its_object,
+    is_counted,
+    kept_away,
+    library_row,
+    one_each,
     own_stay,
     per_use,
     side_share,
     spell_class,
+    sum_key,
     timed,
     uses_by_turn,
     wait_routes,
@@ -177,7 +189,9 @@ from mtg_utils._analysis.links.impact import (
 from mtg_utils._analysis.links.impact import (
     counted_links as removal_counted_links,
 )
+from mtg_utils._analysis.links.token_counts import face_x
 from mtg_utils._card_ir.crosswalk.reads import (
+    RIDER_ATTACHED,
     filter_core_types,
     list_field,
     or_arms,
@@ -294,6 +308,19 @@ LOYALTY = "unsized: damage of a size nobody knows to a planeswalker"
 NO_LOSS = "0: damage to a battle takes nothing from its controller (CR 310.12b)"
 UNREAD = "unsized: a narrowing the supply cannot read"
 RIDER = "unsized: a rider on one object"
+#: "Destroy up to one Equipment attached to that creature" (Light of Judgment): the
+#: creature is the line's own choice and the Equipment comes with it (CR 301.5), so
+#: nobody waits for one. How often it does is counted in the sets that play such a card
+#: (``attached``, :func:`_taken_along`); your own Equipment, aimed at your own creature,
+#: reads the same, stated.
+RIDES_ALONG = (
+    "an Equipment on the creature the same line names: as often as such a removal takes"
+    " one in the sets the card is played in"
+)
+ALONG_ELSEWHERE = (
+    "unsized: an Equipment on the creature the same line names, counted in no set that"
+    " plays the card"
+)
 #: "All permanents attached to creatures": of this number's kinds an Equipment's
 #: (CR 301.5) and an Aura's alone can be, every other being unattached at once
 #: (CR 704.5p); the supply counts no attached one apart.
@@ -342,7 +369,38 @@ BY_DAMAGE = (
     "stated: the share of the played planeswalkers whose printed loyalty is the damage"
     " or less"
 )
+#: Beside it, how a size that is no printed number was read.
+BY_AN_X = (
+    "stated: an X at a planeswalker is all that turn's lands leave for it, or all the"
+    " loyalty it was printed with (HIGH)"
+)
+BY_A_MEAN = (
+    "stated: damage of a card's mana value reads the whole numbers round its mean, for"
+    " no file holds its levels (LOW)"
+)
+#: What a permanent that is no creature reads when it is put into its owner's library
+#: (the digest's G782): the draw that brings it back.
+LIBRARY_DRAWN = (
+    "stated: a permanent that is no creature put into its owner's library reads what"
+    " was counted for a creature put there: the place decides the wait for the draw"
+    " that brings it back, whatever its kind (a draw takes the top card, CR 121.1)"
+)
+#: And the turns it is away: a land drawn again is played without mana.
+LIBRARY_STATED = f"{LIBRARY_DRAWN}; HIGH for a land"
+#: Beside it, where the owner chooses the place.
+LIBRARY_CHOICE = (
+    "stated: where its owner chooses the top or the bottom, that count holds a choice"
+    " made for creatures"
+)
+#: What a move to a place in a library reads that nobody counted.
+LIBRARY_UNCOUNTED = (
+    "stated: put into its owner's library at a place nobody counted, read as gone for"
+    " good, HIGH"
+)
+_CHOSEN_PLACES = frozenset({"top_or_bottom", "second_or_bottom"})
 LAND_WORTH = "land: its worth in mana is a later decision (the design's A.2)"
+#: A permanent of yours taken back (:func:`_brought_back`).
+BACK_TO_HAND = "HIGH as a loss: it comes back to your hand and can be played again"
 
 #: The quick pass's status (the owner's decisions 74 and 75): ranked worst of all.
 QUICK = "quick pass"
@@ -511,9 +569,9 @@ def _narrowed(take: _Take, got: Admitted, link: DeathLink, board: Board) -> _Tak
 def admitted(link: DeathLink) -> Admitted | str:
     """The kinds ``link`` admits and their supply columns, or the word why the
     supply cannot read it (:data:`NO_TYPE`, :data:`UNREAD`, :data:`RIDER`,
-    :data:`ARM_DROPPED`). An ``Or`` arm whose own narrowing the link drops
-    (``DeathLink.arms_dropped``: Boseiju, Who Endures's "nonbasic land") is no
-    kind the number reads (the owner's rule: a figure only for the kind it was
+    :data:`ALONG_ELSEWHERE`, :data:`ARM_DROPPED`). An ``Or`` arm whose own narrowing the
+    link drops (``DeathLink.arms_dropped``: Boseiju, Who Endures's "nonbasic land") is
+    no kind the number reads (the owner's rule: a figure only for the kind it was
     measured on): its kinds are left out (:attr:`Admitted.dropped`), the other
     arms' kept where the link names the dropped arm's core types; an arm of no
     core type, or one of every type, leaves the whole link unread; a creature
@@ -521,8 +579,10 @@ def admitted(link: DeathLink) -> Admitted | str:
     :data:`NO_LOSS`."""
     if link.route == _TO_A_BATTLE:
         return NO_LOSS
-    if link.rider:
+    if link.rider and not _rides_along(link):
         return RIDER
+    if link.rider and not _sets_of_it(link):
+        return ALONG_ELSEWHERE
     kinds: list[str] = []
     for one in link.types:
         kinds.extend(k for k in _TYPE_KINDS.get(one, ()) if k not in kinds)
@@ -588,13 +648,60 @@ def admitted(link: DeathLink) -> Admitted | str:
     )
 
 
+def _brought_back(link: DeathLink) -> bool:
+    """Whether ``link`` returns a permanent of yours alone to your hand, as no price
+    (``paid.is_payment``): counted as one aimed at your own is."""
+    return link.whose == "yours" and link.to == "hand" and not link.paid_on_resolution
+
+
+def _land_for_its_own(card: dict, link: DeathLink) -> bool:
+    """Whether ``link`` is the land a LAND returns to hand as it enters (a bounce land):
+    it makes the mana of both and the draw number counts the card back, so nothing is
+    gone (``mana.LandCost.returned``)."""
+    from mtg_utils._analysis.links.mana import card_land_costs
+
+    return _brought_back(link) and any(c.returned for c in card_land_costs(card))
+
+
+def _rides_along(link: DeathLink) -> bool:
+    """Whether ``link`` takes the Equipment attached to one creature."""
+    return link.rider == RIDER_ATTACHED and "Subtype:Equipment" in link.narrowed
+
+
+def _sets_of_it(link: DeathLink) -> tuple[tuple[Mapping[str, Any], float], ...]:
+    """The counted sets that play the card of ``link``, each with the share of its
+    copies there, where an Equipment taken with a creature was counted in every one."""
+    counted, sets = supply()["attached"]["sets"], ck.sets_of(link.card)
+    if not all(at in counted for at, _part in sets):
+        return ()
+    return tuple((counted[at], part) for at, part in sets)
+
+
+def _taken_along(link: DeathLink, turn: float | None) -> float:
+    """How many Equipment one use on your own turn ``turn`` (``None``: any) takes with
+    the creature ``link`` names: the share of the turns with one there, in the card's
+    own sets, times the share of those a removal like it takes."""
+
+    def there(row: Mapping[str, Any]) -> float:
+        states, share = row["states"], row["there"]
+        if turn is None:
+            return sum(states[t] * share[t] for t in share) / sum(states.values())
+        last = len(share)
+        low = min(max(math.floor(turn), 1), last)
+        part = min(max(turn, 1), last) - low
+        after = str(min(low + 1, last))
+        return share[str(low)] * (1 - part) + share[after] * part
+
+    return sum(part * row["taken"] * there(row) for row, part in _sets_of_it(link))
+
+
 def reads_link(link: DeathLink, side: Side) -> bool:
     """Whether ``link`` is one this number reads on ``side`` (the module's
     "THE LINKS"), whatever its narrowing."""
     whose = ("theirs", "either") if side == "theirs" else ("either",)
     return (
         link.role == "effect"
-        and link.whose in whose
+        and (link.whose in whose or (side == "yours" and _brought_back(link)))
         and (link.back != "blink" or kept_by_you(link))
         and not link.tokens_only
         and any(t in _TYPE_KINDS for t in link.types)
@@ -632,17 +739,21 @@ def counted_links(card: dict, side: Side) -> list[DeathLink]:
     built = [
         link
         for link in card_leave_links(card, side_share(side))
-        if not link.creature and reads_link(link, side)
+        if not link.creature
+        and reads_link(link, side)
+        and not _land_for_its_own(card, link)
     ]
     held = arms_held(built, leave_arms_read(card))
     return [link for link in held if not link_word(link)]
 
 
 def _of_a_size(link: DeathLink) -> bool:
-    """Whether damage has a size the number can read: a fixed one, a bite's power, a
-    count; not an X its player pays, nor "that much" of what nobody counts (read as ONE
-    elsewhere, which would remove no planeswalker: a 0 nobody measured)."""
-    counted = link.amount_at is not None and link.amount_at[0] != how_many.SOME
+    """Whether damage has a size the number can read (:func:`_dealt_on`): a fixed one, a
+    bite's power, a count, an X paid in mana or loyalty. Not an X paid otherwise, nor
+    "that much" of what nobody counts: read as ONE elsewhere, it would remove no
+    planeswalker, a 0 nobody measured."""
+    unknown = (how_many.SOME, how_many.DEVOURED_KIND)
+    counted = link.amount_at is not None and link.amount_at[0] not in unknown
     return link.amount is not None or link.bite or counted
 
 
@@ -651,15 +762,43 @@ def _dealt_on(
 ) -> tuple[tuple[int, float], ...]:
     """How much damage one use deals on your own turn ``turn``, as (damage, share): the
     fixed amount; for a bite your greatest power, for its player picks the creature (a
-    turn with none unread, HIGH; a pump before it unread, LOW); a count at that turn
-    (``how_many.one_use``), ONE where no file answers it."""
+    turn with none unread, HIGH; a pump before it unread, LOW); a count at its levels of
+    that turn (``how_many.use_levels``), where no file answers it ONE or, for one that
+    can be none (:attr:`DeathLink.amount_least`), nothing; an X at what that turn's
+    lands leave for it past the cost's other mana (``how_many.x_paid``: HIGH where other
+    spells want it); the number printed beside a count or an X added."""
     if link.amount is not None:
         return ((link.amount * link.mode_times, 1.0),)
     on = max(1, round(turn))
     if link.bite:
         return split_levels(board.on_turn(board.your_greatest_power, on))
-    size = how_many.one_use(link.amount_at or ("", 1), link, card, board, on)
-    return split_levels(1.0 if size is None else size)
+    more, key = _size_key(link)
+    times = link.amount_at[1] if link.amount_at else 1
+    if key == how_many.PAID_X:
+        used = link.delivery == "activated"
+        symbols, other = (link.x, link.mana or 0) if used else face_x(card, link.card)
+        levels = how_many.x_paid(other, symbols, board, on)
+    else:
+        least = int(link.amount_least > more * times)
+        levels = how_many.use_levels(key, link, card, board, on, least=least)
+    return tuple(((more + n) * times, share) for n, share in levels)
+
+
+def _size_key(link: DeathLink) -> tuple[int, str]:
+    """The number printed beside a counted size, and the key of what is counted."""
+    key = link.amount_at[0] if link.amount_at else ""
+    if not key.startswith(how_many.PLUS):
+        return 0, key
+    beside, _, rest = key.removeprefix(how_many.PLUS).partition(":")
+    return int(beside), rest
+
+
+def _size_words(link: DeathLink) -> frozenset[str]:
+    """Which way the size of the damage at a planeswalker errs."""
+    _more, key = _size_key(link)
+    if key in (how_many.PAID_X, how_many.OWN_LOYALTY):
+        return frozenset({BY_AN_X})
+    return frozenset({BY_A_MEAN} if key.startswith(how_many.VALUE) else ())
 
 
 def _small_enough(
@@ -703,14 +842,13 @@ def zero_word(link: DeathLink, board: Board) -> str:
     alone where battles carry nothing (:data:`NO_BATTLE`), else ``""`` (the
     coverage row's word for a 0)."""
     got = admitted(link)
-    if (
-        isinstance(got, Admitted)
-        and (got.mana_value or got.uncounted)
-        and not ck.stands(board)
-    ):
-        return UNREAD
+    if isinstance(got, Admitted) and not ck.stands(board):
+        if got.mana_value or got.uncounted:
+            return UNREAD
+        if _rides_along(link):
+            return ALONG_ELSEWHERE
     if isinstance(got, Admitted) and _board_status(board) != "measured":
-        if link.reach == "all":
+        if link.reach == "all" and not link.rider:
             return SWEEP_UNSIZED
         if {k for k, _c in got.kinds} == {"battle"} and not got.creatures:
             return NO_BATTLE
@@ -814,6 +952,15 @@ def one_board(
         words.add(NO_BATTLE)
     if carried:
         words.add(FLOOR)
+    if _rides_along(link):
+        # one goes with the creature on either wording ("up to one", "all")
+        if not ck.stands(board):
+            return _Take(Kinds(), Kinds(), "", frozenset({ALONG_ELSEWHERE}))
+        words.add(RIDES_ALONG)
+        if side != "theirs":
+            status = _worse(status, "stated")
+        along = Kinds(artifact=_taken_along(link, turn))
+        return _Take(along, Kinds(), status, frozenset(words))
     if link.reach == "all":
         # a sweep: the mean count of each kind, limited's alone: the counts do
         # not carry (the run's carry marks), so on Brawl and Commander it is
@@ -978,7 +1125,7 @@ def _players(link: DeathLink, side: str, board: Board) -> int:
     if side == "yours":
         return 1
     every = (
-        (link.reach == "all" and not link.one_player)
+        (link.reach == "all" and not link.one_player and not link.rider)
         or link.each_player
         or link.per_opponent
     )
@@ -989,7 +1136,12 @@ def _boards(link: DeathLink, side: str, board: Board) -> int:
     """The opponents' boards one target its controller aims is chosen among:
     every opponent's for a use that takes one permanent of one of them (a
     target, an edict of one target player's), else one."""
-    if side == "yours" or link.reach == "all" or _players(link, side, board) > 1:
+    if (
+        side == "yours"
+        or link.reach == "all"
+        or link.rider
+        or _players(link, side, board) > 1
+    ):
         return 1
     return board.opponents
 
@@ -1001,7 +1153,7 @@ def _uses(
     over your turns, the reading, and whether its turn is known
     (``impact._turn_known``), as ``impact._card_link_impact`` reads them."""
     card = whole(card)  # a part's link reads the whole card's facts (``as_chosen``)
-    link = fed.on(link, card, board)
+    link = at_its_count(card, link, board)
     board = as_it_ends(card, link, own_stay(card, board))
     made = bodies(card, board) if link.watched_made else None
     value, stays = cast_as(card, link)
@@ -1029,7 +1181,7 @@ def card_use_turns(
     use reads the same chance on every turn (its player holds it for a target:
     ``Board.timed_takes``). ``None`` where the turn a use falls on is not known
     (``impact._turn_known``) and for a link that takes no creature."""
-    link = gates.settled(as_chosen(card, link), card, board)
+    link = at_its_count(card, as_chosen(card, link, board), board)
     _count, by_turn, read, known = _uses(card, link, board, side)[0]
     if not read.creature or not known:
         return tuple((turn, used, None) for turn, used in by_turn)
@@ -1245,8 +1397,9 @@ def _reading(
             take = _Take(Kinds(), Kinds(), "", frozenset())
         elif known and by_turn:
             moment = "instant" if _at_instant_speed(card, read) else "start"
-            held = hold and _levelled(read, board)
-
+            # nobody waits with a card for a permanent of yours to take back
+            held = hold and not read.rider and not _brought_back(read)
+            held = held and _levelled(read, board)
             parts = [
                 (
                     used,
@@ -1279,7 +1432,7 @@ def _reading(
             take = _capped(take, got, side, by_turn, board, players, boards)
         if (
             timed(read, board)
-            and not take.words & HELD_WORDS
+            and not take.words & (HELD_WORDS | {RIDES_ALONG})
             and take.kinds.total + take.creatures.total
         ):
             # a one-shot its player times that the held reading does not read
@@ -1296,7 +1449,7 @@ def _reading(
             take = take._replace(
                 kinds=take.kinds.times(small),
                 status=_worse(take.status, "stated"),
-                words=take.words | {BY_DAMAGE},
+                words=take.words | {BY_DAMAGE} | _size_words(read),
                 kstatus="",
                 cstatus="",
             )
@@ -1356,7 +1509,7 @@ def link_removed(card: dict, link: DeathLink, board: Board, side: Side) -> _Take
     is never held for a target (G195), it keeps the single-turn reading at
     its cast turn, so the held share cannot switch the ceiling over. What the line
     waits for is read at the chance its creature part reads (``gates.settled``)."""
-    link = gates.settled(link, card, board)
+    link = at_its_count(card, link, board)
     kinds, creatures = Kinds(), Kinds()
     status, words = "", frozenset[str]()
     kstatus = cstatus = ""
@@ -1385,15 +1538,80 @@ def link_removed(card: dict, link: DeathLink, board: Board, side: Side) -> _Take
         words |= {ATTACHED_ONLY}
     if kinds.land:
         words |= {LAND_WORTH}
-    if link.delivery == "triggered:cycled":
+    if _brought_back(link):
+        words |= {BACK_TO_HAND}
+    if link.delivery == "triggered:cycled" and not is_counted(link):
         # "When you cycle this card" (Webstrike Elite): a copy that is cast is not
         # cycled, so the counted cycled share of the copies seen
-        from mtg_utils._analysis.links.draw_impact import cycled_share
-
-        share = cycled_share(card)
+        share = as_cycled(card, link, board)
         kinds, creatures = kinds.times(share), creatures.times(share)
     take = _Take(kinds, creatures, status, words, kstatus, cstatus)
-    return _narrowed(take, got, link, board) if isinstance(got, Admitted) else take
+    if isinstance(got, Admitted):
+        take = _narrowed(take, got, link, board)
+    return _one_a_use(take, card, link, board, side)
+
+
+def _one_a_use(
+    take: _Take, card: dict, link: DeathLink, board: Board, side: Side
+) -> _Take:
+    """``take`` of a line whose count holds that what it was aimed at was there
+    (``impact.had_its_object``): one permanent for each target of a use, in the shares
+    ``take`` has of the kinds. A line that may take a creature as well keeps its chance
+    of the other kinds."""
+    took = take.kinds.total + take.creatures.total
+    if not took or link.creature or not had_its_object(link, side):
+        return take
+    used = sum(
+        weight * _uses(card, read, board, side)[0][0]
+        for weight, read in wait_routes(link, board, link.skip_wait)
+    )
+    more = used * link.targets * _chance(link, board) / took
+    return take._replace(
+        kinds=take.kinds.times(more), creatures=take.creatures.times(more)
+    )
+
+
+def in_a_library(card: dict, link: DeathLink, board: Board, side: Side) -> float:
+    """The share of its turns a permanent that is no creature is away when ``link``
+    puts it into its owner's library (``impact.kept_away``: the rounds counted for a
+    creature, carried, over this permanent's own stay); 1 for any other link: one
+    returned to hand is still counted whole (HIGH, ``docs/plans/backlog.md``)."""
+    if side != "theirs" or link.to != "library":
+        return 1.0
+    return kept_away(card, link, board, creature=False)
+
+
+def library_words(link: DeathLink, *, drawn: bool = False) -> frozenset[str]:
+    """The words of a reading carried from creatures to a permanent that is none, put
+    into its owner's library by ``link``: of its turns away, or (``drawn``) of the draw
+    it costs its owner, where a land is as any card and two targets are read as one."""
+    chosen = {LIBRARY_CHOICE} if link.place in _CHOSEN_PLACES else set()
+    if not drawn:
+        return frozenset({LIBRARY_STATED} | chosen)
+    several = {AS_ONE} if link.targets * link.mode_times > 1 else set()
+    return frozenset({LIBRARY_DRAWN} | chosen | several)
+
+
+def link_taken(card: dict, link: DeathLink, board: Board, side: Side) -> _Take:
+    """:func:`link_removed`, for the share of its turns what it takes is away
+    (:func:`in_a_library`), stated (:func:`library_words`) where that is less than
+    all; at a place nobody counted it is whole, and says so."""
+    take = link_removed(card, link, board, side)
+    share = in_a_library(card, link, board, side)
+    if share < 1:
+        words = library_words(link)
+    elif side == "theirs" and link.to == "library" and not library_row(card, link):
+        words = frozenset({LIBRARY_UNCOUNTED})
+    else:
+        return take
+    return take._replace(
+        kinds=take.kinds.times(share),
+        creatures=take.creatures.times(share),
+        status=_worse(take.status, "stated"),
+        kstatus=_worse(_kst(take), "stated"),
+        cstatus=_worse(_cst(take), "stated"),
+        words=take.words | words,
+    )
 
 
 def link_events(card: dict, link: DeathLink, board: Board, side: Side) -> float:
@@ -1426,30 +1644,66 @@ class _Both(NamedTuple):
         return (*self.kinds, *self.creatures)
 
 
-def _summed(scored: list[tuple[_Both, DeathLink]], board: Board) -> _Both:
+def _of_a_kind(
+    parts: list[tuple[float, DeathLink]], board: Board
+) -> list[tuple[float, DeathLink]]:
+    """One use's instructions on permanents of one kind, as on one permanent."""
+    one = "one permanent"
+    return one_each([(got, replace(link, acts_on=one)) for got, link in parts], board)
+
+
+def _one_use(items: list[tuple[_Both, DeathLink]], board: Board, card: dict) -> _Both:
+    """What one use of one ability takes: the use that takes the most and the best
+    reading of each of its instructions (``impact.best_use``, by what a link takes in
+    all), then each kind over those links (``impact.done_together``: "destroy up to one
+    target artifact, up to one target creature" does both, and so do two modes ``card``
+    lets one use take). A second permanent of ONE
+    kind ("and up to one other target artifact or enchantment": Relic Crush) is read as
+    no more than the first, as a link on several targets is: a floor."""
+    if len(items) == 1:
+        return items[0][0]
+    figures = {id(link): got.flat() for got, link in items}
+    width = len(KINDS)
+    out = _Both()
+    totals = [(got.total, link) for got, link in items]
+    for share, links in best_use(totals, board, card=card):
+        each = [
+            done_together(
+                [(figures[id(link)][i] * much, link) for much, link in links],
+                board,
+                beside=_of_a_kind,
+            )
+            for i in range(width + width)
+        ]
+        out += _Both(Kinds(*each[:width]), Kinds(*each[width:])).times(share)
+    return out
+
+
+def _all_swept(links: Iterable[DeathLink], card: dict, board: Board) -> float:
+    """The share of the uses that take every creature by a mode beside the others
+    ("choose one or more: exile all artifacts, all creatures, ...": Farewell): an
+    artifact creature is taken once, and the removal number counts it."""
+    return max(
+        (
+            taken_together.always_taken(link, card, board)
+            for link in links
+            if link.creature and link.reach == "all" and not link.narrowed
+        ),
+        default=0.0,
+    )
+
+
+def _summed(scored: list[tuple[_Both, DeathLink]], board: Board, card: dict) -> _Both:
     """A card's links summed as the removal number sums them: each ability's
-    weighed exclusive outcomes taken together (``impact.outcomes_weighed``,
-    part by part: it groups by the links alone, so every part is grouped
-    alike), then separate abilities added, the best within one (a mode
-    whole, its creatures with its kinds), the best face
+    instructions and weighed outcomes taken together as one use of it
+    (:func:`_one_use`), then separate abilities added, the best face
     (``impact.best_by_ability``)."""
     if not scored:
         return _Both()
-    width = len(KINDS)
-    columns = [
-        outcomes_weighed([(got.flat()[i], link) for got, link in scored], board)
-        for i in range(width + width)
-    ]
-    weighed = [
-        (
-            _Both(
-                Kinds(*(column[j][0] for column in columns[:width])),
-                Kinds(*(column[j][0] for column in columns[width:])),
-            ),
-            columns[0][j][1],
-        )
-        for j in range(len(columns[0]))
-    ]
+    by_key: dict[tuple[str, str], list[tuple[_Both, DeathLink]]] = {}
+    for got, link in scored:
+        by_key.setdefault(sum_key(link), []).append((got, link))
+    weighed = [(_one_use(items, board, card), items[0][1]) for items in by_key.values()]
     return best_by_ability(
         weighed,
         board.event_rate,
@@ -1533,21 +1787,26 @@ def _side(
         if word:
             left.append((word, link.verb))
     for one in counted_links(card, side):
-        link = gates.settled(one, card, board)
+        link = at_its_count(card, one, board)
         if accepts is None or accepts(link):
             into = alternative if _beside_a_kill(card, link, built) else mine
-            into.append((link_removed(card, link, board, side), link))
+            into.append((link_taken(card, link, board, side), link))
     for one in counted_links_of_the_removal_number(card, side):
-        link = gates.settled(one, card, board)
+        link = at_its_count(card, one, board)
         if accepts is not None and not accepts(link):
             continue
-        got = link_removed(card, link, board, side)
+        got = link_taken(card, link, board, side)
         # one instruction that takes them all takes these BESIDE the creatures;
         # one aimed at a single permanent takes a creature or one of these
         into = mine if link.reach == "all" else alternative
         into.append((got._replace(creatures=Kinds()), link))
-    own = _summed([(_Both(t.kinds, t.creatures), link) for t, link in mine], board)
-    other = _summed([(_Both(t.kinds), link) for t, link in alternative], board)
+    left_over = 1 - _all_swept(built, card, board)
+    own = _summed(
+        [(_Both(t.kinds, t.creatures.times(left_over)), lk) for t, lk in mine],
+        board,
+        card,
+    )
+    other = _summed([(_Both(t.kinds), link) for t, link in alternative], board, card)
     return (
         Removed(
             kinds=own.kinds,
@@ -1602,8 +1861,10 @@ __all__ = [
     "Removed",
     "admitted",
     "counted_links",
+    "in_a_library",
     "link_events",
     "link_removed",
+    "link_taken",
     "link_word",
     "one_board",
     "permanents_removed",

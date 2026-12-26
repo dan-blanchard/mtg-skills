@@ -22,6 +22,8 @@ creature out 2.7708 of your turns from its cast (1.9390 from the turn after).
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from mtg_utils._analysis.links import mana_impact
@@ -173,17 +175,17 @@ def test_a_gated_dig_at_the_use_rate(board):
     """Vivien's Grizzly ({2}{G}): "{3}{G}: Look at the top card of your
     library. If it's a creature or planeswalker card, you may reveal it and
     put it into your hand. If you don't put the card into your hand, put it
-    on the bottom of your library." The look is a filtered card each use
-    (0.95 x 0.25 x U, U the uses at the four-mana use rate, 0.2738 on
-    limited); the move to hand is gated and was counted once at the cast
-    (0.8372): it reads the share of a deck's cards that are creatures or
-    planeswalkers (row R2D.G2.c1: .345), not the condition value, and the rest of
-    its own "if you don't" no more: 0.0650 + 0.95 x 0.345 x 0.2738 = 0.155."""
+    on the bottom of your library." The move to hand is gated and was counted once
+    at the cast (0.8372): it reads the share of a deck's cards that are creatures or
+    planeswalkers (row R2D.G2.c1: .345), not the condition value, each use (U, the
+    uses at the four-mana use rate, 0.2738 on limited). The look is a filtered card
+    (0.95 x 0.25 x U) where the card is not taken, .655 of them: one card is taken or
+    left, never both. 0.0426 + 0.95 x 0.345 x 0.2738 = 0.133."""
     used = _used(3, board, 4, "mana")
     once = cast_by(3, board, "creature")
     assert used < once
     top = off_the_top(("Creature", "Planeswalker"))
-    hand = DELIVERED * QUARTER * used + DELIVERED * top * used
+    hand = DELIVERED * QUARTER * (1 - top) * used + DELIVERED * top * used
     got = cards_gained(test_card("Vivien's Grizzly"), board)
     assert got == pytest.approx(hand, rel=WITHIN)
 
@@ -263,8 +265,9 @@ def test_a_link_that_loses_cards_takes_the_fewer_uses(board):
     """Narset, Jeskai Waymaster ({U}{R}{W}): "At the beginning of your end
     step, you may discard your hand. If you do, draw cards equal to the
     number of spells you've cast this turn." Held back (a condition, an
-    optional trigger, a counted amount read as one card), each use gains one
-    card and gives up a whole hand, so its worth is below 0. Once: 0.95 x
+    optional trigger), and set here to one card a use (what she counts can be none:
+    no number of her own, G795 (4)), each use gains one card and gives up a whole hand,
+    so its worth is below 0. Once: 0.95 x
     0.70 x cast_by(3) = 0.95 x 0.70 x 0.8372 = 0.5568 uses (its end step
     comes the turn it is cast). Repeating each end step: 0.95 x 0.70 x
     2.2711 = 1.5103 uses, the more negative worth (-4.861 on limited against
@@ -272,6 +275,8 @@ def test_a_link_that_loses_cards_takes_the_fewer_uses(board):
     uses for a worse worth. The card totals 0 either way (the floor)."""
     card = test_card("Narset, Jeskai Waymaster")
     (link,) = draw_links(card)
+    assert link_draws(link, card, board).gained == 0
+    link = replace(link, amount=1, amount_kind="fixed", counts="")
     once = DELIVERED * COND * cast_by(3, board, "creature")
     rep = DELIVERED * COND * _out(3, board, "creature")
     assert rep > 2 * once
@@ -314,13 +319,13 @@ def test_a_gated_step_trigger_whose_rate_is_above_once(board):
 def test_any_creatures_death_is_read_at_both_sides_count(board):
     """Harvester of Souls ({4}{B}{B}): "Whenever another nontoken creature dies, you may
     draw a card." Both sides' creatures leaving are counted since 2026-12-23, so it reads
-    no more once: 1.277 of them over its stay, .76 of them dead, x .7 for the nontoken
-    ones x .95 on limited (worked by hand)."""
+    no more once: 1.277 of them over its stay, .76 of them dead, x .80 of your creatures
+    nontoken x .95 on limited: .738 (worked by hand)."""
     (link,) = draw_links(test_card("Harvester of Souls"))
     assert not any("no measured rate" in word for word in link.unpriced)
     got = cards_gained(test_card("Harvester of Souls"), board)
     if board.name == "limited":
-        assert 0.60 < got < 0.70
+        assert 0.70 < got < 0.78
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)

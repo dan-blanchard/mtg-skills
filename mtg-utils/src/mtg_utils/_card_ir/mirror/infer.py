@@ -38,7 +38,7 @@ def infer_schema(
 ) -> MirrorSchema:
     """Infer the typed-mirror schema from the emitted card-data records, and from
     ``ours``: the nodes our own parser writes that no record shows, each with the field
-    it stands under (``oracle.shapes``)."""
+    it stands under (``build.our_nodes``)."""
     schema = MirrorSchema(phase_tag=phase_tag)
 
     def note(grp: GroupSchema, name: str, val: object) -> None:

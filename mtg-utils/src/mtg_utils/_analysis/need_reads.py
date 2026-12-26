@@ -16,7 +16,13 @@ from mtg_utils._analysis.links.deaths import (
     card_leave_links,
     feeds,
 )
-from mtg_utils._analysis.links.impact import COMMANDER, Board, impact, side_share
+from mtg_utils._analysis.links.impact import (
+    COMMANDER,
+    Board,
+    as_a_label,
+    impact,
+    side_share,
+)
 from mtg_utils._analysis.links.impact import bodies as made_bodies
 from mtg_utils._analysis.links.labels import card_own_edict_links
 from mtg_utils._analysis.signal_base import Ident, ident_key
@@ -223,6 +229,7 @@ def death_impact(
     is a body for the need (``bodies``, the need's token keys): each is one
     more creature of yours that can die."""
     best = 0.0
+    board = as_a_label(board)
     for wait in waits:
         side = _wait_side(wait)
         best = max(
@@ -259,8 +266,8 @@ def kills_gained(under: Board, card: dict, *, board: Board = COMMANDER) -> float
     sweep kills a quarter of a board, and every creature once Maha, Its
     Feathers Night has set their toughness to 1."""
     return (
-        impact(card, under, "theirs", dies=True)[0]
-        - impact(card, board, "theirs", dies=True)[0]
+        impact(card, as_a_label(under), "theirs", dies=True)[0]
+        - impact(card, as_a_label(board), "theirs", dies=True)[0]
     )
 
 

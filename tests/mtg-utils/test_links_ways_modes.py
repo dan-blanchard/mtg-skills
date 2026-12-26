@@ -86,14 +86,13 @@ def test_the_ways_share_out_each_turns_casts() -> None:
 
 def test_a_cost_paid_n_times_is_counted_n_by_the_mana_there() -> None:
     """Counters on Joraga Warcaller: N by the lands of the turn it is cast on, one mana
-    first and two a payment. One counter leaves a 1/1 in its own band (the boost number
-    reads no worth and counts none), so by hand: two on the casts with five lands, one
-    more with seven, nine and eleven."""
+    first and two a payment: one on the casts with three lands, one more with five,
+    seven, nine and eleven."""
     for board in (im.LIMITED, im.BRAWL):
         by_hand = sum(
             cast * board.reaches[turn] * more * ways.lands_at_least(lands, board, turn)
             for turn, cast in board.arrival.turns(1, board.reaches, "creature")
-            for lands, more in ((5, 2), (7, 1), (9, 1), (11, 1))
+            for lands, more in ((3, 1), (5, 1), (7, 1), (9, 1), (11, 1))
         )
         got = _figure("Joraga Warcaller", "boosts", "counters placed", board)
         assert got == pytest.approx(by_hand, rel=0.03)
@@ -249,7 +248,8 @@ def test_no_payment_made_makes_nothing() -> None:
 
 def test_a_chosen_modes_pump_is_read_at_no_share_of_the_casts() -> None:
     got = _figure("Tifa's Limit Break", "boosts", "yours, kept by a trick")
-    assert got == pytest.approx(0.190, abs=2e-3)
+    # +2/+2 keeps .2140, a doubled or tripled size .2235, taken on .41 of the casts
+    assert got == pytest.approx(0.218, abs=2e-3)
 
 
 @pytest.mark.parametrize(

@@ -14,11 +14,12 @@ import pytest
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import body_presence as bp
-from mtg_utils._analysis.links import families
-from mtg_utils._analysis.links.impact import BRAWL, LIMITED
+from mtg_utils._analysis.links import faces, families
+from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links.impact import BRAWL, LIMITED, printed_value
 from mtg_utils.testkit import test_card
 
-DIGEST = "25781de28b1c979a46080b6a7992c6aa66045b33671d237daff97c55cc2f2745"
+DIGEST = "a340a210605e358f999633f8f1e220745ea0bf767f3c218d585981d306b0ede7"
 
 KINDS = [
     ("Blightreaper Thallid", bf.PAID),
@@ -49,24 +50,21 @@ def test_each_card_reads_its_own_kind_of_turning(name, kind):
 @pytest.mark.parametrize(
     ("name", "board", "low", "high"),
     [
-        ("Blightreaper Thallid", LIMITED, 12.7, 13.5),  # the curve by size, 2026-12-24
-        ("Blightreaper Thallid", BRAWL, 11.2, 11.9),  # the curve by size, 2026-12-24
-        ("Invasion of Mercadia", LIMITED, 6.30, 6.70),  # the curve by size, 2026-12-24
-        ("Invasion of Mercadia", BRAWL, 6.71, 7.12),  # the curve by size, 2026-12-24
-        ("The Legend of Roku", LIMITED, 4.28, 4.83),  # the curve by size, 2026-12-24
-        ("Aetherblade Agent", LIMITED, 12.58, 12.8),  # the curve by size, 2026-12-24
-        ("Aetherblade Agent", BRAWL, 11.2, 11.44),  # the curve by size, 2026-12-24
+        # each at the card's own counted share of its kind's turning (hand_backs.py):
+        # the turns turned over, own beside pooled, are in the right-hand words
+        ("Blightreaper Thallid", LIMITED, 13.51, 13.6),  # .456 for .299 a turn on
+        ("Blightreaper Thallid", BRAWL, 11.91, 12.0),
+        ("Invasion of Mercadia", LIMITED, 6.85, 7.0),  # 1.12 for 1.06 turns
+        ("Invasion of Mercadia", BRAWL, 7.3, 7.45),  # .88 for .82
+        ("The Legend of Roku", LIMITED, 4.1, 4.5),  # .72 for .76
+        ("Aetherblade Agent", LIMITED, 12.1, 12.3),  # .234 for .299 a turn on
+        ("Aetherblade Agent", BRAWL, 10.75, 10.95),
         # a night card and a card with its own trigger, close enough that a curve
         # moved one turn on leaves the range
-        ("Hinterland Logger", LIMITED, 11.30, 11.45),  # the curve by size, 2026-12-24
-        ("Hinterland Logger", BRAWL, 9.98, 10.11),  # the curve by size, 2026-12-24
-        (
-            "Voldaren Pariah",
-            LIMITED,
-            11.89,
-            12.03,
-        ),  # from the code  ; the curve by size, 2026-12-24
-        ("Voldaren Pariah", BRAWL, 8.54, 8.66),  # the curve by size, 2026-12-24
+        ("Hinterland Logger", LIMITED, 11.18, 11.29),  # .57 for .64
+        ("Hinterland Logger", BRAWL, 9.87, 9.97),  # .54 for .60
+        ("Voldaren Pariah", LIMITED, 13.2, 13.36),  # .65 for .29
+        ("Voldaren Pariah", BRAWL, 9.54, 9.67),  # .61 for .30
     ],
 )
 def test_the_figure_stands_beside_the_one_worked_by_hand(name, board, low, high):
@@ -94,6 +92,50 @@ def test_the_counted_shares_hold_the_copies_that_turned_at_once():
     assert 0.11 < kinds["siege"]["share"][0] < 0.14
 
 
+def test_a_cards_own_counted_share_comes_before_its_kinds():
+    # "if this is the fourth time this ability has resolved this turn, transform": own
+    # copies .05, .07 and .10 turned over one, two and three turns on, .16 to .33 of all
+    # the cards that turn by a trigger of their own
+    how = bf.way(test_card("Sephiroth, Fabled SOLDIER"))
+    assert how is not None
+    assert how.kind == bf.OWN
+    own = [bf.turned(how, LIMITED, 3, 3 + later, 3.0) for later in (1, 2, 3)]
+    assert own == pytest.approx([0.0509, 0.0697, 0.0946], abs=0.002)
+    pooled = bf.turned(bf.Turning(bf.OWN), LIMITED, 3, 4, 3.0)
+    assert pooled == pytest.approx(0.157, abs=0.002)
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "comes", "body"),
+    [
+        # by hand (hand_craft.py): cast .83 of the copies seen, its own .4995 returns a
+        # game with a cast; from each the rents of a 6/6 (3.45 on the pooled curve
+        # times an artifact there)
+        ("Inverted Iceberg", LIMITED, 0.415, 6.26),
+        ("Inverted Iceberg", BRAWL, 0.399, 6.63),
+        ("Oteclan Landmark", LIMITED, 0.518, 7.41),
+        ("Oteclan Landmark", BRAWL, 0.498, 7.50),
+        ("Unstable Glyphbridge", LIMITED, 0.452, 6.71),
+    ],
+)
+def test_a_crafted_card_reads_its_own_returns(name, board, comes, body):
+    card = test_card(name)
+    how = bf.way(card)
+    assert how is not None
+    # what it exiles is in the count: nothing asks for it a second time
+    assert (how.kind, how.crafted, how.material) == (bf.CRAFT, True, None)
+    assert bf.presence(card, board).value == pytest.approx(body, abs=0.02)
+    enters = next(f for f in families.FAMILIES if f.name == "enters")
+    figures = families.read_by_face(enters, card, board, None)
+    came = [f.value for f in figures if f.unit == "arrivals" and f.value]
+    assert came == pytest.approx([comes], abs=0.002)
+    # the lines of the back come as often as the back does
+    _front, back = faces.reads(card, board)
+    casts = back.board.arrival.turns(printed_value(card), board.reaches)
+    shares = sum(share * board.reaches[turn] for turn, share in casts)
+    assert shares == pytest.approx(comes, abs=0.002)
+
+
 def test_a_cost_with_tap_waits_a_turn():
     # CR 302.6: the turn it is cast a {T} cost cannot be paid
     plain, taps = bf.Turning(bf.PAID, 3), bf.Turning(bf.PAID, 3, taps=True)
@@ -116,7 +158,7 @@ def test_the_turnings_mana_is_a_negative_figure_of_its_own():
     figures = families._presence_read(test_card("Blightreaper Thallid"), LIMITED, None)
     by_unit = {f.unit: f for f in figures}
     mana = by_unit[families.MANA_WITH_A_USE]
-    assert -0.65 < mana.value < -0.50
+    assert -0.8 < mana.value < -0.7  # one {3} for each of its own .46 a turn on
     assert mana.status == "quick pass"
     assert by_unit[families.LIFE_POINTS].value < 0
 
@@ -141,9 +183,12 @@ def test_the_turn_it_is_cast_pays_for_the_card_first():
     assert beside < bf.turned(how, LIMITED, 5, 5, 0.0)
 
 
+# invariant: the way it turns is the base's; the test names its fields since a card's own
+# count stands beside them
 def test_a_phyrexian_symbol_is_paid_in_life():
     how = bf.turning(test_card("Blightreaper Thallid"))  # {3}{G/P}, CR 107.4f
-    assert how == bf.Turning(bf.PAID, 3, life=1, chosen=True)
+    assert how is not None
+    assert (how.kind, how.mana, how.life, how.chosen) == (bf.PAID, 3, 1, True)
 
 
 def test_a_saga_on_the_back_is_read_as_one():
@@ -177,6 +222,49 @@ def test_a_creature_that_turns_over_owes_nothing():
         assert (body.get("back") or body)["face"] == test_card(name)["name"].split(
             " // "
         )[1]
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "family", "part", "low", "high"),
+    [
+        # "create a Wizard. Then if you control four or more Wizards, transform Kuja": a
+        # Wizard at each end step Kuja's front saw begin, the one that turns it too:
+        # arrivals x the share not yet turned the turn before = 1.391 (by the share
+        # turned that turn 1.024; logged 1.40 a copy)
+        ("Kuja, Genome Sorcerer", LIMITED, "body", "yours", 1.36, 1.42),
+        ("Kuja, Genome Sorcerer", BRAWL, "body", "yours", 1.13, 1.20),
+        # one Wizard a spell, few of its casts have turned: .381 before
+        (
+            "Docent of Perfection // Final Iteration",
+            LIMITED,
+            "body",
+            "yours",
+            0.39,
+            0.41,
+        ),
+    ],
+)
+def test_the_line_that_turns_a_card_over_does_its_work_first(
+    name, board, family, part, low, high
+):
+    """CR 608.2c: its instructions in the order written (G778 (4))."""
+    row = families.by_name(family)
+    figures = families.read_by_face(row, test_card(name), board, None)
+    (got,) = (f.value for f in figures if f.part == part)
+    assert low <= got <= high
+
+
+def test_the_other_lines_of_a_front_that_turns_keep_its_stay():
+    # Kuja's body and any line that does not turn it read the front as each turn ends
+    front, _back = faces.reads(test_card("Kuja, Genome Sorcerer"), LIMITED)
+    face = front.board.face
+    assert face.lines == ("Kuja, Genome Sorcerer|0",)
+    elsewhere = type("Link", (), {"unit": "Kuja, Genome Sorcerer|1"})()
+    assert im.as_it_turns(elsewhere, front.board) is front.board
+    turning = type("Link", (), {"unit": "Kuja, Genome Sorcerer|0"})()
+    held = im.as_it_turns(turning, front.board).face
+    # cast on own turn 4: the use of the turn it turns over on finds the front up
+    assert held.stay(1.0, 4, 2) == face.used(1.0, 4, 2) > face.stay(1.0, 4, 2)
 
 
 def test_the_module_holds_no_input_number_of_its_own():

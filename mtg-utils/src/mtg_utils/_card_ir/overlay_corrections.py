@@ -81,7 +81,6 @@ from mtg_utils._card_ir._substrate_purity import (
 )
 from mtg_utils._card_ir.crosswalk import (
     ANAPHORIC,
-    SUSPENDED_CARD,
     AbilityUnit,
     ConceptNode,
     ConceptTree,
@@ -398,10 +397,9 @@ def _arm_blink_returns_to_unit(
 
 # ── (b) field and decoration arms over one unit ───────────────────────────────
 # A wrong field on an effect is that effect's ConceptNode decoration: a ``scope``
-# or a ``subject`` mark (``anaphoric_pump``, ``graveyard_owner``,
-# ``suspended_card_target``). A wrong field on a node with no ConceptNode of its
-# own — a static def, a trigger def, a target filter — is a
-# :class:`FieldCorrection` on the unit (``AbilityUnit.corrections``), read through
+# or a ``subject`` mark (``anaphoric_pump``, ``graveyard_owner``). A wrong field on a
+# node with no ConceptNode of its own — a static def, a trigger def, a target filter —
+# is a :class:`FieldCorrection` on the unit (``AbilityUnit.corrections``), read through
 # the shared reads that take the unit (``filter_controller(filt, unit)``,
 # ``static_affected(sdef, unit)``). Each arm names the one shape it re-reads and
 # carries a ``retirement_canary`` in tests/mtg-utils/test_phase_gaps_fields.py
@@ -759,21 +757,6 @@ def _arm_graveyard_owner(
     return None if cnode.scope == owner else replace(cnode, scope=owner)
 
 
-# "Return target nonland permanent or suspended card to its owner's hand"
-# (Venser's Diffusion): phase keeps the permanent and drops the "or suspended
-# card" alternative (CR 702.62b: a card in exile with suspend and a time
-# counter). Clockspinning's same alternative carries its time-counter predicate.
-# The decoration is the :data:`SUSPENDED_CARD` subject mark.
-def _arm_suspended_card_target(
-    tree: ConceptTree, unit: AbilityUnit, cnode: ConceptNode
-) -> ConceptNode | None:
-    if tag_of(cnode.node) != "Bounce" or SUSPENDED_CARD in cnode.subject:
-        return None
-    if "or suspended card" not in _clause_text(tree, unit, cnode.node):
-        return None
-    return replace(cnode, subject=(*cnode.subject, SUSPENDED_CARD))
-
-
 def _decorate_effects(tree: ConceptTree, unit: AbilityUnit) -> AbilityUnit:
     """The effect decoration arms over one unit (identity when none fires)."""
     pumps = _anaphoric_pumps(tree, unit)
@@ -784,7 +767,6 @@ def _decorate_effects(tree: ConceptTree, unit: AbilityUnit) -> AbilityUnit:
         for corrected in (
             _arm_anaphoric_pump(cur, pumps),
             _arm_graveyard_owner(tree, unit, cur),
-            _arm_suspended_card_target(tree, unit, cur),
             _arm_fresh_tap_target(unit, cur),
         ):
             if corrected is not None:

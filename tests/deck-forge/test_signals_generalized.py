@@ -354,9 +354,8 @@ def test_land_denial_opens_on_phasing_lands():
 
 def test_multicolor_matters_opens_on_color_pair_payoff():
     # Niv-Mizzet Reborn draws cards by exact color pair, so it's a gold-cards deck that
-    # wants the multicolored payoffs. Real oracle. ADR-0027: multicolor_matters migrated
-    # to the Card IR (the "for each color pair" / "exactly those colors" kept word
-    # mirror), so it comes through the hybrid path, not pure regex.
+    # wants the multicolored payoffs. Real oracle: read off the typed choice for each
+    # color pair.
     assert ("multicolor_matters", "you") in _ks_real("Niv-Mizzet Reborn")
 
 

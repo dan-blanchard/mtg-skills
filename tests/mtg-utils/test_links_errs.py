@@ -19,7 +19,9 @@ EXAMPLES = {
     "R2E.void_out.j2": testkit.test_card("Interceptor Mechan"),
     "R2E.lands.j2": testkit.test_card("Sunstar Expansionist"),
     "R2E.pack.j2": testkit.test_card("Gnoll Hunter"),
+    "R2E.looked_at.j2": testkit.test_card("Omnath, Locus of All"),
     "R2E.buried.j2": testkit.test_card("Council of Echoes"),
+    "R2E.lost.j2": testkit.test_card("Lunar Convocation"),
     "R2E.speed.j2": testkit.test_card("Gastal Raider"),
     "R2E.raid.j2": testkit.test_card("Dawnstrike Vanguard"),
     "R2E.tapped.j2": testkit.test_card("Acrobatic Cheerleader"),
@@ -29,14 +31,16 @@ EXAMPLES = {
     "R2E.revealed.j2": testkit.test_card("Bruse Tarl, Roving Rancher"),
     "R2E.kind.j2": testkit.test_card("Dwarfhold Champion"),
     "R2E.kind_cast.j2": testkit.test_card("Runescale Stormbrood // Chilling Screech"),
+    "R2E.two_arms.j2": testkit.test_card("HYDRA Assault Robot"),
     "R2E.mirrored.j2": testkit.test_card("Entropic Battlecruiser"),
     "R2E.grows.j2": testkit.test_card("The One Ring"),
     "R2E.narrowed.j2": testkit.test_card("Anim Pakal, Thousandth Moon"),
+    "R2E.large_creature.j2": testkit.test_card("Baxter Building"),
 }
 
 
-def _words(card: dict) -> set[str]:
-    read = vr.card_readout(card, im.LIMITED)
+def _words(card: dict, board: im.Board = im.LIMITED) -> set[str]:
+    read = vr.card_readout(card, board)
     assert not read.errors
     return {w for fam in read.families for f in fam.figures for w in f.words}
 
@@ -51,7 +55,11 @@ def test_every_row_has_its_example_here():
 @pytest.mark.parametrize("row", sorted(ROWS))
 def test_the_readout_says_the_rows_direction(row):
     said = f"{SAYS[ROWS[row]['direction']]} ({row}): "
-    assert any(w.startswith(said) for w in _words(EXAMPLES[row]))
+    # counted on limited's own decks: its word is for the formats it is carried to
+    carried = row == "R2E.speed.j2"
+    board = im.BOARDS["brawl"] if carried else im.LIMITED
+    assert any(w.startswith(said) for w in _words(EXAMPLES[row], board))
+    assert not carried or not any(row in w for w in _words(EXAMPLES[row]))
 
 
 def test_a_negated_condition_errs_the_other_way():
@@ -61,6 +69,7 @@ def test_a_negated_condition_errs_the_other_way():
     assert [e.way for e in errs.of_gate(turned)] == ["high"]
 
 
+# invariant: the row limited's board leaves out (max speed) was never on such a card
 def test_a_card_that_waits_for_nothing_says_nothing():
     assert not [w for w in _words(testkit.test_card("Murder")) if ".j2)" in w]
 
@@ -74,3 +83,11 @@ def test_the_decks_table_shows_the_direction_beside_the_figure():
         if line.startswith("| Dwarfhold Champion")
     )
     assert "q LOW" in row
+
+
+# invariant: red once every ``.j2`` row is left out on limited, not max speed's alone
+def test_a_counted_part_says_its_word_beside_a_part_nobody_counts():
+    """Glimmer Seeker, "if this creature is tapped, ... if you control a Glimmer": the
+    tapped part is counted and says LOW, though who controls a Glimmer is not."""
+    said = _words(testkit.test_card("Glimmer Seeker"))
+    assert any(w.startswith("LOW (R2E.tapped.j2): ") for w in said)

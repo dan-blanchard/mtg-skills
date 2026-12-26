@@ -30,8 +30,8 @@ def _classes(name):
 @pytest.mark.parametrize(
     ("name", "family", "part", "low", "high"),
     [
-        # .92 turns out, .30 instants and sorceries a turn, 1.8 saved each
-        ("Zaffai and the Tempests", "cost", "yours", 0.45, 0.55),
+        # .92 turns out, .55 instants and sorceries a turn in SOS, 1.8 saved each
+        ("Zaffai and the Tempests", "cost", "yours", 0.83, 1.01),
         # .789 entries x .915 for a target found and not answered; the body gone is an
         # average one of power 2 or less, for the share of its turns the Rangers stay
         # x .83: one of mana value 3 or less is there (shapes-7, br)
@@ -139,13 +139,9 @@ def test_a_copied_card_is_a_card_once():
         assert _classes(name)[name, 0].cls == ac.D
 
 
-def test_a_size_set_that_only_a_word_answers_is_open():
-    """Water Wings: the protection number reads the hexproof, the size it sets has the
-    boost family's word and no figure (a word is no answer, G745), and the flying
-    beside the hexproof is no save for it to hold."""
+def test_a_size_set_beside_a_counted_save_is_in_the_save_s_figure():
+    """Water Wings: the instants' row counted it whole (G765 (1)), the size it sets and
+    the flying beside its hexproof included: the save's figure answers for them, though
+    the boost family has a word alone."""
     silent = {name for a in _classes("Water Wings").values() for name in a.silent}
-    assert silent == {
-        "GenericEffect/AddKeyword",
-        "GenericEffect/SetPower",
-        "GenericEffect/SetToughness",
-    }
+    assert silent == set()

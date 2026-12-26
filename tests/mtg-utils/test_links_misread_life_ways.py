@@ -23,8 +23,9 @@ from mtg_utils.testkit import test_card
         ("Witch's Mark", 0.44),  # from the code
         # the same Role two turns later (chapter III)
         ("The Witch's Vanity", 0.36),  # from the code
-        # -2 life x .83 casts x .95 delivered: the bearer's controller gains it
-        ("Compulsory Rest", -1.58),
+        # -2 life x .83 casts x .95 delivered x .1: the bearer's controller seldom
+        # gives the creature up for it (row LA.3)
+        ("Compulsory Rest", -0.158),
         # -3 life x .81 x .95
         ("Sugar Coat", -2.30),
         # 4 damage x .09 of their casts on your turn x 1.48 turns out x .95 (G709.3)

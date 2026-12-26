@@ -20,7 +20,8 @@ from mtg_utils._analysis.links import locks as lk
 from mtg_utils._analysis.links import made_body_impact as mb
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import tap_impact as ta
-from mtg_utils._analysis.links.impact import BOARDS, impact
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
+from mtg_utils._analysis.links.impact import LIMITED, impact
 
 LOCK_AURAS_SHA256 = "e6d7b61b66ddc5c8d79146b4f155f5de47d56a4cbd71a3cf438e72cb6b6d7136"
 
@@ -44,8 +45,16 @@ def _near(value: float, hand: float) -> bool:
         ("Ichor Drinker", "limited", 3.183490),  # the curve by size, 2026-12-24
         ("Ichor Drinker", "brawl", 3.296019),  # the curve by size, 2026-12-24
         # repeating: one amass each upkeep, the same Army growing
-        ("Dreadhorde Invasion", "limited", 7.697562),  # the curve by size, 2026-12-24
-        ("Dreadhorde Invasion", "brawl", 7.669177),  # the curve by size, 2026-12-24
+        (
+            "Dreadhorde Invasion",
+            "limited",
+            7.258430,
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Dreadhorde Invasion",
+            "brawl",
+            7.235617,
+        ),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_a_made_body_by_hand(name, board, hand):
@@ -122,13 +131,14 @@ def test_a_target_opponents_token_is_no_body_of_yours():
 
 
 def test_a_later_amass_grows_the_army_and_makes_no_second_body():
-    """Orcish Bowmasters: the amass of a later draw is worth less than a new 1/1."""
+    """Orcish Bowmasters: the amass of a later draw is one counter on the Army, 1.2 to
+    2.2 points by the file, never a new 1/1's."""
     card, board = testkit.test_card("Orcish Bowmasters"), BOARDS["limited"]
     enters, drawn = bl.card_made_body_links(card)
     profile, _once = mb.use_profile(card, drawn, board)
-    alone = sum(q * mb.stock("neither small", turn) for turn, q in profile)
-    assert mb.link_value(card, enters, board) > 0
-    assert 0 < mb.link_value(card, drawn, board) < alone * 0.6
+    times = sum(q for _turn, q in profile)
+    assert mb.link_value(card, enters, board) > 5
+    assert 1.0 < mb.link_value(card, drawn, board) / times < 2.2
 
 
 def test_an_incubators_mana_stands_beside_and_is_never_added():
@@ -210,10 +220,11 @@ def test_a_static_beside_a_lock_is_one_event_with_it():
     assert all(a.cls in ("A", "N") for a in row), [(a.cls, a.group) for a in row]
 
 
+# invariant: the kinds' reading (a card's own count is ``test_links_own_door.py``'s)
 def test_an_aura_that_taps_nothing_holds_a_creature_already_tapped():
     """Watery Grasp: the chance its player finds a tapped creature; Cryogen Relic's stun
     counter the same; an Equipment that keeps its bearer tapped is on your own."""
-    board = BOARDS["limited"]
+    board = LIMITED
     grasp = ta.permanents_tapped(testkit.test_card("Watery Grasp"), board)
     river = ta.permanents_tapped(testkit.test_card("Enchanted River's Grasp"), board)
     assert 0 < grasp.kept < river.kept
@@ -222,10 +233,11 @@ def test_an_aura_that_taps_nothing_holds_a_creature_already_tapped():
     assert relic.tapped == 0
 
 
+# invariant: a field nothing reads any more is gone from the assertion, no more
 def test_the_exiled_cards_owners_body_is_not_yours():
     (link,) = bl.card_made_body_links(testkit.test_card("Unidentified Hovership"))
     # repinned (packet bodies-2): the tree says whose, the exiled card's owner
-    assert (link.theirs, link.recipient_unread) == (True, False)
+    assert link.theirs
 
 
 #: ``impact/bodies-made-locked/counts/lock_cards.txt``: the played lock Auras.

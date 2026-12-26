@@ -160,6 +160,11 @@ def test_no_blink_view_is_removal():
     for card in snapshot_records():
         for link in card_leave_links(card):
             if any(test(link) for test in _VIEWS.values()):
+                if link.back_if_yours:
+                    # it gives back only what was yours: a blink of yours, and an
+                    # opponent's is gone (Unyielding Gatekeeper)
+                    assert labels.removes(link), card["name"]
+                    continue
                 assert not labels.removes(link), card["name"]
                 assert not any(view(link) for view in labels.KEY_VIEWS.values()), card[
                     "name"

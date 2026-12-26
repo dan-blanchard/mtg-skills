@@ -16,14 +16,15 @@ from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.oracle.context import (
     PARENT,
     SELF,
+    TRIGGERING,
     UNTOLD,
     Named,
     ParseContext,
     kinds_of,
-    whose,
 )
 from mtg_utils._card_ir.oracle.oracle_nom import (
     ANY_COUNTER_NOUN,
+    ANY_OF,
     ARTICLE,
     BOUND,
     CARDS,
@@ -36,6 +37,7 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     SPELL_TYPES,
     SUBTYPE,
     TOKENS,
+    X,
     fixed,
     lit,
     map_opt,
@@ -101,6 +103,8 @@ def _prop(kind: str, /, **held: object) -> dict:
 
 _NON_TYPES = {f"non{t.lower()}": {"Non": t} for t in (*PERMANENT_TYPES, *SPELL_TYPES)}
 _NON_COLORS = {f"non{c.lower()}": _prop("NotColor", color=c) for c in COLORS}
+#: An object with its face down (CR 708.2).
+FACE_DOWN = _prop("FaceDown")
 #: The adjectives one object is said to be ("if it's tapped"), with the property each
 #: adds, phase's ``FilterProp``.
 STATES_OF_ONE = {
@@ -123,14 +127,28 @@ _STATES = {
     "nonlegendary": _prop("NotSupertype", value="Legendary"),
     "basic": _prop("HasSupertype", value="Basic"),
     "nonbasic": _prop("NotSupertype", value="Basic"),
+    # a slot of ours: any card with two faces, whichever is up (CR 712.1)
+    "double-faced": _prop("DoubleFaced"),
+    "face-down": FACE_DOWN,
     **_NON_COLORS,
 }
 _ADJECTIVE = comb.alt(
     one_of(_STATES),
     COLOR.map(lambda color: _prop("HasColor", color=color)),
 )
-#: "tapped", "attacking or blocking", "blue or red": any one of the values.
-_EITHER = separated(_ADJECTIVE, " or ").map(lambda read: read[0])
+
+
+def _any_one(read: tuple[list[dict], list[str]]) -> list[dict] | None:
+    """The adjectives of a list of which any one is enough: a list by commas alone is
+    said of the object as a whole."""
+    states, joints = read
+    listed = ", " in joints or ", or " in joints
+    return None if listed and joints[-1] != ", or " else states
+
+
+#: "tapped", "attacking or blocking", "white and/or blue", "attacking, blocking, or
+#: tapped": any one of the values.
+_EITHER = map_opt(separated(_ADJECTIVE, ", or ", ", ", *ANY_OF), _any_one)
 #: "noncreature permanent"; "noncreature, nonland", "nonblack, nonland permanent".
 _NON = separated(one_of({**_NON_TYPES, **_NON_COLORS}), ", ")
 _NON_TYPE = one_of(_NON_TYPES).map(lambda one: [one])
@@ -163,9 +181,10 @@ def _noun(read: list) -> tuple[tuple, tuple, bool] | None:
     token", "artifact creature", "creature card", "Goblin", "card"."""
     subtype, first, second, token, card = read
     held = tuple(kind for kind in (first, second, subtype) if kind)
-    if not held and not card:
+    if not held and not card and not token:
         return None
-    return held or ("Card",), (_prop("Token"),) if token else (), bool(card)
+    bare = ("Card",) if card else ()  # "a token" says no type
+    return held or bare, (_prop("Token"),) if token else (), bool(card)
 
 
 NOUN = map_opt(
@@ -183,6 +202,29 @@ def _card(read: tuple[tuple, tuple, bool]) -> tuple | None:
 CARD_OF = map_opt(NOUN, _card)
 _NOUNS = separated(NOUN, ", and/or ", ", or ", ", ", " and/or ", " or ", " and ")
 
+
+def _cards(read: tuple[list[list], list[str]]) -> dict | None:
+    """The kinds of a card taken out of others, any one of them. An adjective in front
+    of the first of several does not tell whether it is said of the others too."""
+    said, _joints = read
+    states = [state for state, _noun_said in said]
+    nouns = [noun for _state, noun in said]
+    held = [card or token for _types, token, card in nouns]
+    if any(states[:-1]) or any(held[:-1]) or not nouns[-1][2] or nouns[-1][1]:
+        return None
+    kinds = [types for types, _token, _card in _of_the_last(nouns) or ()]
+    props = [(state,) if state else () for state in states]
+    found = [Filter(k, None, p) for k, p in zip(kinds, props, strict=False)]
+    return joined(found) if found else None
+
+
+#: "creature card", "land or double-faced card": the kinds a card is one of, in front of
+#: "from among them".
+KINDS_OF_CARD = map_opt(
+    separated(say(comb.opt(_ADJECTIVE), NOUN), ", and/or ", ", or ", ", ", *ANY_OF),
+    _cards,
+)
+
 # ── The words after the noun ─────────────────────────────────────────────────
 
 #: Whose, by phase's ``ControllerRef``. "You don't control" is an opponent's, as phase
@@ -198,11 +240,11 @@ _WHOSE: comb.Parser[str | dict] = one_of(
 
 
 def _controller(ctx: ParseContext) -> comb.Parser[str | dict]:
-    """Whose, "that player controls" among them where the event names a player."""
-    if ctx.player is None:
+    """Whose, "that player controls" among them where one player was named before."""
+    owner = ctx.that_players()
+    if owner is None:
         return _WHOSE
-    theirs = lit("that player controls")
-    return comb.alt(_WHOSE, comb.value(whose(ctx.player), theirs))
+    return comb.alt(_WHOSE, comb.value(owner, lit("that player controls")))
 
 
 def _sized(read: list) -> dict:
@@ -214,9 +256,8 @@ def _sized(read: list) -> dict:
 
 
 #: "with power 4 or greater", "with flying", "with a +1/+1 counter on it".
-_SIZE = say(
-    one_of({"power": "Power", "toughness": "Toughness", "mana value": "Cmc"}), BOUND
-).map(_sized)
+_SIZES = {"power": "Power", "toughness": "Toughness", "mana value": "Cmc"}
+_SIZE = say(one_of(_SIZES), BOUND).map(_sized)
 ON_THEM = comb.alt(*(say("on", w) for w in ("it", "them", "him", "her")))
 
 
@@ -241,43 +282,295 @@ WITH = comb.alt(
 )
 
 
-_IN_ZONE = _prop("InZone", zone="Graveyard")
-_YARD = comb.preceded(
-    comb.alt(comb.tag("from "), comb.tag("in ")),
-    one_of({"your graveyard": "You", "a graveyard": None}),
+#: Where a card lies and whose that place is.
+_LIES = comb.alt(
+    comb.preceded(
+        comb.alt(comb.tag("from "), comb.tag("in ")),
+        one_of(
+            {
+                "your graveyard": ("Graveyard", "You"),
+                "a graveyard": ("Graveyard", None),
+                "an opponent's graveyard": ("Graveyard", "Opponent"),
+                "all graveyards": ("Graveyard", None),
+                "your opponents' graveyards": ("Graveyard", "Opponent"),
+            }
+        ),
+    ),
+    comb.value(("Exile", None), lit("in exile")),
+)
+#: Where it was put there from, and whose that place was: nothing of either where the
+#: words name none.
+_FROM = comb.preceded(
+    comb.tag("from "),
+    one_of(
+        {
+            "anywhere": (None, None),
+            "the battlefield": ("Battlefield", None),
+            "a library": ("Library", None),
+            "your library": ("Library", "You"),
+            "their library": ("Library", "Opponent"),
+            "a graveyard": ("Graveyard", None),
+            "your graveyard": ("Graveyard", "You"),
+        }
+    ),
+)
+_PUT_THERE = say(
+    "that",
+    comb.alt(lit("was"), lit("were")),
+    "put there",
+    comb.opt(_FROM),
+    "this turn",
+).map(lambda read: read[1] or (None, None))
+
+
+def _lying_there(s: str) -> tuple[tuple[str | None, list[dict]], str] | None:
+    """ "in your graveyard", "from an opponent's graveyard that was put there from their
+    library this turn": whose the card is where it is yours, and what is said of it. A
+    card lies in its owner's graveyard and was in its owner's hand or library (CR
+    400.3): of another place it is said by its owner."""
+    read = _LIES.run(s)
+    if read is None:
+        return None
+    (zone, whose), rest = read
+    here = _prop("InZone", zone=zone)
+    owned = [_prop("Owned", controller="Opponent")] if whose == "Opponent" else []
+    put = comb.preceded(comb.tag(" "), _PUT_THERE).run(rest)
+    yours = whose if whose == "You" else None
+    if put is None:
+        return (yours, [*owned, here]), rest
+    (origin, of), rest = put
+    if origin == zone or (of == "Opponent" and whose != of):
+        return None  # "their library": of a player nobody named
+    if of == "You" and whose != "You":
+        if whose is not None:
+            return None
+        owned = [_prop("Owned", controller="You")]
+    came = {"from": origin, "to": zone} if origin else {"to": zone}
+    return (yours, [*owned, here, _prop("ZoneChangedThisTurn", **came)]), rest
+
+
+def _lying_there_apart(s: str) -> tuple[list[dict], str] | None:
+    """The place of cards no two of which are alike: whose they are phase says behind
+    such a limit by their owner ("from your graveyard" - Agadeem's Awakening)."""
+    read = _lying_there(s)
+    if read is None:
+        return None
+    (owner, there), rest = read
+    owned = [_prop("Owned", controller=owner)] if owner is not None else []
+    return [*there, *owned], rest
+
+
+#: What no two objects of a choice may have in common.
+_NO_TWO_ALIKE = say(
+    "with different",
+    one_of(
+        {
+            "powers": "Power",
+            "names": "Name",
+            "mana values": "ManaValue",
+        }
+    ),
+).map(
+    lambda read: _prop(
+        "SharesQuality", quality=read[0], reference=None, relation="DoesNotShare"
+    )
+)
+
+#: What two objects may have in common, by phase's ``SharesQuality``.
+_QUALITY = one_of(
+    {"a color": "Color", "a creature type": "CreatureType", "a card type": "CardType"}
 )
 
 
-#: What two objects may have in common, by phase's ``SharesQuality``.
-_QUALITY = one_of({"a color": "Color", "a creature type": "CreatureType"})
-
-
 def _sharing(ctx: ParseContext) -> comb.Parser[dict]:
-    """ "that shares a color with it": with the target chosen just before."""
+    """ "that shares a color with it": with the target chosen just before, or with the
+    object of the trigger's event."""
     named = ctx.it()
-    if named is None or named.node != PARENT:
+    if named is None or named.node not in (PARENT, TRIGGERING):
         return comb.alt()
     return say("that shares", _QUALITY, "with it").map(
-        lambda read: _prop("SharesQuality", quality=read[0], reference=PARENT)
+        lambda read: _prop("SharesQuality", quality=read[0], reference=named.node)
+    )
+
+
+def _attached(ctx: ParseContext) -> comb.Parser[dict]:
+    """ "attached to it", "attached to that creature", "attached to a creature": what
+    holds the Aura or the Equipment is this card, the object chosen before, or any of a
+    kind."""
+
+    def held_by(read: list) -> dict | None:
+        if read[0].node == SELF:
+            return _prop("AttachedTo", to={"type": "Source"})
+        if read[0].node != PARENT:
+            return None
+        return _prop("AttachedTo", to={"type": "Host", "filter": PARENT})
+
+    def of_a_kind(s: str) -> tuple[dict, str] | None:
+        read = say("attached to", so_many(ctx)).run(s)
+        if read is None:
+            return None
+        ((count, thing),), rest = read
+        if count != 1 or thing.node["type"] != "Typed":
+            return None  # "a creature or land": phase has no such holder
+        return _prop("AttachedTo", to={"type": "Host", "filter": thing.node}), rest
+
+    before = map_opt(say("attached to", already_named(ctx)), held_by)
+    return comb.alt(before, comb.Parser(of_a_kind))
+
+
+#: A size one object has beside another's, by phase's ``Comparator``.
+_BESIDE = say(
+    one_of({"less": "L", "greater": "G"}), "than", comb.opt(lit("or equal to"))
+).map(lambda read: read[0] + ("T" if read[1] is None else "E"))
+_STAT = one_of({word: size for word, size in _SIZES.items() if size != "Cmc"})
+
+
+def _than_its_own(read: list) -> dict:
+    stat, comparator, measure = read
+    own: dict = {"type": "Ref", "qty": {"type": measure, "scope": {"type": "Source"}}}
+    if comparator == "LT":  # phase has "less than" as one less, or fewer
+        comparator, own = "LE", {"type": "Offset", "inner": own, "offset": -1}
+    held = {"stat": stat, "scope": "Current", "comparator": comparator}
+    return _prop("PtComparison", **held, value=own)
+
+
+#: "with power less than ~'s power".
+_THAN_ITS_OWN = say("with", _STAT, _BESIDE, "~'s", _STAT).map(_than_its_own)
+#: "with an odd mana value".
+_PARITY = say("with", one_of({"an odd": "Odd", "an even": "Even"}), "mana value").map(
+    lambda read: _prop("ManaValueParity", parity={"type": "Fixed", "value": read[0]})
+)
+_MOST = say(
+    "with the",
+    one_of({"greatest": "Max", "least": "Min"}),
+    one_of(_SIZES),
+    "among",
+)
+
+
+def _of_the_group(ctx: ParseContext, s: str) -> tuple[dict, str] | None:
+    """ "with the greatest power among creatures you control": as much of it as the one
+    of the group that has the most, or the least."""
+    read = _MOST.run(s)
+    found = read and read[1][:1] == " " and filters(ctx).run(read[1][1:])
+    if not read or not found:
+        return None
+    (function, measure), ((kinds, _joints), rest) = read[0], found
+    source = {"type": "Objects", "filter": joined(kinds)}
+    counted = "ManaValue" if measure == "Cmc" else measure
+    aggregate = {"function": function, "property": counted, "source": source}
+    value = {"type": "Ref", "qty": {"type": "PropertyAggregate", **aggregate}}
+    if measure == "Cmc":
+        return _prop("Cmc", comparator="EQ", value=value), rest
+    held = {"stat": measure, "scope": "Current", "comparator": "EQ"}
+    return _prop("PtComparison", **held, value=value), rest
+
+
+#: Which of the two blocked: phase's direction, from the creature spoken of.
+_WAS = comb.alt(lit("was"), lit("were"))
+_BLOCKED = comb.alt(
+    comb.value("Either", say("that blocked or", _WAS, "blocked by")),
+    comb.value("SubjectIsBlocker", say("that", _WAS, "blocked by")),
+    comb.value("CandidateIsBlocker", lit("that blocked")),
+)
+_IN_WHICH = one_of({"this turn": "ThisTurn", "this combat": "ThisCombat"})
+
+
+def _in_a_block(ctx: ParseContext) -> comb.Parser[dict]:
+    """ "that blocked or was blocked by a Zombie this turn": a creature by its partner
+    in a block: this card, or any creature of a kind, a slot of ours. The partner is
+    asked as it was when it blocked, whatever became of it since."""
+    kind = comb.Parser(lambda s: one_kind(ctx).run(s))  # a kind holds this parser
+    any_of = say(ARTICLE, kind).map(lambda read: {"AnyMatching": read[1].node()})
+    whom = comb.alt(comb.value("Source", lit("~")), any_of)
+
+    def paired(read: list) -> dict:
+        direction, subject, scope = read
+        pairing = {"direction": direction, "scope": scope}
+        relation = {"BlockPairing": pairing}
+        return _prop("CombatRelation", relation=relation, subject=subject)
+
+    return say(_BLOCKED, whom, _IN_WHICH).map(paired)
+
+
+#: "Permanents that are exactly two colors" (CR 105.2).
+_OF_SO_MANY_COLORS = say(
+    comb.alt(lit("that's"), lit("that are")), "exactly", NUMBER, "colors"
+).map(lambda read: _prop("ColorCount", comparator="EQ", count=read[1]))
+
+
+def _beside_the_noun(ctx: ParseContext) -> comb.Parser[dict]:
+    """What a kind of object is said to have, or to be to another object."""
+    among = comb.Parser(lambda s: _of_the_group(ctx, s))
+    itself = comb.alt(_THAN_ITS_OWN, _PARITY, _OF_SO_MANY_COLORS, among)
+    told = lit("of that color").map(lambda _: _prop("HasColor", color=ctx.color))
+    in_turn = told if ctx.color else comb.alt()
+    return comb.alt(
+        WITH, itself, _sharing(ctx), _attached(ctx), _in_a_block(ctx), in_turn
     )
 
 
 def _after_noun(
-    ctx: ParseContext, s: str
+    ctx: ParseContext, s: str, *, several: bool = False
 ) -> tuple[str | dict | None, list[dict], bool, str]:
     """Whose, the properties, whether a zone was said, and what is left."""
     owner, props, zoned = None, [], False
-    beside = comb.alt(WITH, _sharing(ctx))
+    beside = _beside_the_noun(ctx)
+    if several and (read := comb.preceded(comb.tag(" "), _NO_TWO_ALIKE).run(s)):
+        limit, s = read
+        lies = comb.preceded(comb.tag(" "), comb.Parser(_lying_there_apart)).run(s)
+        if lies is None:
+            return None, [limit], False, s
+        there, s = lies
+        return None, [limit, *there], True, s
     while s[:1] == " ":
         if owner is None and (read := _controller(ctx).run(s[1:])) is not None:
             owner, s = read
         elif not zoned and (read := beside.run(s[1:])) is not None:
             props, s = [*props, read[0]], read[1]
-        elif owner is None and not zoned and (read := _YARD.run(s[1:])) is not None:
-            (owner, s), zoned = read, True
+        elif owner is None and not zoned and (read := _lying_there(s[1:])) is not None:
+            ((owner, there), s), zoned = read, True
+            props = [*props, *there]
         else:
             break
-    return owner, [*props, *([_IN_ZONE] if zoned else [])], zoned, s
+    return owner, props, zoned, s
+
+
+#: "Suspended card", "suspended card you own": in exile, with suspend and a time counter
+#: on it (CR 702.62b).
+_IS_SUSPENDED = (
+    _prop("InZone", zone="Exile"),
+    _prop("HasKeywordKind", value="Suspend"),
+    counters(1, "GE", "time"),
+)
+_OWNED = _prop("Owned", controller="You")
+_SUSPENDED = say("suspended card", comb.opt(lit("you own"))).map(
+    lambda read: Filter(
+        ("Card",), None, (*_IS_SUSPENDED, *([_OWNED] if read[0] else ()))
+    )
+)
+
+
+#: Between two groups of which one thing is done.
+_AND_EACH = " and each "
+
+
+def _or_suspended(
+    found: list[Filter], s: str
+) -> tuple[tuple[list[Filter], list[str]], str] | None:
+    """ "permanent with a time counter on it or suspended card", "each permanent and
+    each suspended card": a permanent where it is, or a card in exile."""
+
+    joint = comb.alt(comb.tag(" or "), comb.tag(_AND_EACH))
+    read = comb.seq(joint, _SUSPENDED).run(s)
+    if read is None:
+        return None
+    here = [
+        replace(f, properties=(*f.properties, _prop("InZone", zone="Battlefield")))
+        for f in found
+    ]
+    (said, suspended), rest = read
+    return ([*here, suspended], [said]), rest
 
 
 # ── The whole filter ─────────────────────────────────────────────────────────
@@ -326,10 +619,11 @@ def another_than_it(
 
 
 def filters(
-    ctx: ParseContext, *, other: tuple[dict, ...] = ()
+    ctx: ParseContext, *, other: tuple[dict, ...] = (), several: bool = False
 ) -> comb.Parser[tuple[list[Filter], list[str]]]:
     """``<adjectives> <kinds> <whose, where, with what>``: a filter a kind. ``other``:
-    what an "other" in front adds to each."""
+    what an "other" in front adds to each. ``several``: more than one is chosen, so that
+    no two of them may be alike."""
 
     def go(s: str) -> tuple[tuple[list[Filter], list[str]], str] | None:
         states = say(comb.opt(_EITHER), comb.opt(_EITHER), comb.opt(_NON_TYPE))
@@ -339,7 +633,7 @@ def filters(
         (listed, (first, second, one), (nouns, joints)), rest = read
         denied = [n for n in (*(listed or ()), *(one or ())) if n.get("Non")]
         colors = [n for n in listed or () if not n.get("Non")]
-        whose, after, zoned, rest = _after_noun(ctx, rest)
+        whose, after, zoned, rest = _after_noun(ctx, rest, several=several)
         nouns = _of_the_last(nouns)
         if nouns is None or ((first or colors) and " and " in joints):
             return None  # "equipped creature and Equipment": said of which of the two?
@@ -355,6 +649,10 @@ def filters(
                 held = (*types, *(denied if its_own else ()))
                 one = Filter(held, whose, props)
                 out += [one] if one not in out else []
+        beside = None if zoned else _or_suspended(out, rest)
+        if beside is not None:
+            (both, joint), rest = beside
+            return (both, [*joints, *joint]), rest
         return (out, joints), rest
 
     return comb.Parser(go)
@@ -366,6 +664,30 @@ def joined(found: list[Filter]) -> dict:
     return nodes[0] if len(nodes) == 1 else {"type": "Or", "filters": nodes}
 
 
+def one_of_its_group(node: dict) -> dict:
+    """What is picked as the most or the least "among creatures your opponents control"
+    is one of that group: whose the group is, it is."""
+    for held in node.get("properties") or ():
+        match held:
+            case {"value": {"qty": {"source": {"filter": {"controller": whose}}}}}:
+                return {**node, "controller": node["controller"] or whose}
+    return node
+
+
+def lies_in(node: dict) -> str | None:
+    """The zone the words say a card is in, the same for every kind of ``node``. Not of
+    a card of an opponent's ("from an opponent's graveyard"): phase then has the zone on
+    the filter alone."""
+
+    zones: set[str | None] = set()
+    for kind in node.get("filters") or [node]:
+        props = kind.get("properties") or ()
+        owners = {prop["controller"] for prop in props if prop["type"] == "Owned"}
+        there = [prop["zone"] for prop in props if prop["type"] == "InZone"]
+        zones.add(there[0] if there and owners <= {"You"} else None)
+    return zones.pop() if len(zones) == 1 else None
+
+
 def _kinds(found: list[Filter]) -> frozenset[str]:
     return kinds_of(joined(found))
 
@@ -373,7 +695,7 @@ def _kinds(found: list[Filter]) -> frozenset[str]:
 # ── How many, and the words for an object already named ──────────────────────
 
 
-def _up_to(count: int) -> dict | None:
+def _up_to(count: int | dict) -> dict | None:
     return {"min": 0, "max": fixed(count)}
 
 
@@ -381,11 +703,15 @@ def _exactly(count: int) -> dict | None:
     return None if count == 1 else {"min": count, "max": fixed(count)}
 
 
-#: "target", "another target", "up to two target", "two other target".
+_X = comb.value(X, lit("X"))
+#: "target", "another target", "up to two target", "up to X other target", "two other
+#: target", "X target".
 _TARGETS = comb.alt(
     comb.value((None, False), lit("target")),
     comb.value((None, True), say("another", "target")),
-    say("up to", NUMBER, comb.opt(lit("other")), "target").map(
+    comb.value(({"min": X, "max": X}, False), say("X", "target")),
+    comb.value(({"min": 0, "max": None}, False), say("any number of", "target")),
+    say("up to", comb.alt(NUMBER, _X), comb.opt(lit("other")), "target").map(
         lambda r: (_up_to(r[0]), r[1] is not None)
     ),
     say(NUMBER, comb.opt(lit("other")), "target").map(
@@ -398,22 +724,26 @@ _GROUP = say(comb.alt(lit("each"), lit("all")), comb.opt(lit("other"))).map(
 )
 
 
-def _said(ctx: ParseContext, how: str) -> comb.Parser[Thing]:
-    """``target ...``, ``each ...`` or ``a ...`` with the filter behind it."""
+def _said(
+    ctx: ParseContext, how: str, than: tuple[dict, ...] | None = None
+) -> comb.Parser[Thing]:
+    """``target ...``, ``each ...`` or ``a ...`` with the filter behind it. ``than``:
+    what "other" says here, where the caller knows."""
 
     def go(s: str) -> tuple[Thing, str] | None:
         read = (_TARGETS if how == "target" else _GROUP).run(s)
         if read is None or read[1][:1] != " ":
             return None
         multi, said_other = read[0]
-        other = another_than_it(ctx, group=how == "group") if said_other else ()
+        others = than or another_than_it(ctx, group=how == "group")
+        other = others if said_other else ()
         if other is None:
             return None
-        found = filters(ctx, other=other).run(read[1][1:])
+        found = filters(ctx, other=other, several=multi is not None).run(read[1][1:])
         if found is None:
             return None
         (kinds, joints), rest = found
-        if how != "group" and " and " in joints:
+        if how != "group" and any(j in (" and ", _AND_EACH) for j in joints):
             return None  # "target artifact and enchantment": two phrases, not one
         return Thing(joined(kinds), how, _kinds(kinds), multi), rest
 
@@ -482,6 +812,12 @@ def already_named(ctx: ParseContext) -> comb.Parser[Thing]:
 def one_thing(ctx: ParseContext) -> comb.Parser[Thing]:
     """An object named before, or targets."""
     return comb.alt(already_named(ctx), _said(ctx, "target"))
+
+
+def a_second_target(ctx: ParseContext) -> comb.Parser[Thing]:
+    """ "Another target creature", "up to one target land" said right behind a first
+    target, of the same verb: "other" is what phase says of any object there."""
+    return _said(ctx, "target", (_prop("Another"),))
 
 
 def _beside_it(others: Thing) -> bool:
@@ -553,6 +889,24 @@ def so_many(ctx: ParseContext) -> comb.Parser[tuple[int, Thing]]:
     return comb.Parser(go)
 
 
+def any_number_apart(ctx: ParseContext) -> comb.Parser[dict]:
+    """ "any number of creatures with different powers": the filter each of them is of,
+    with the limit on the choice as a whole."""
+
+    def apart(read: list) -> dict | None:
+        ((kinds, _joints),) = read
+        if len(kinds) != 1 or not is_apart(kinds[0]):
+            return None  # "artifacts and creatures with different names": of which?
+        return kinds[0].node()
+
+    return map_opt(say("any number of", filters(ctx, several=True)), apart)
+
+
+def is_apart(kind: Filter) -> bool:
+    """Whether no two of what is chosen may be alike."""
+    return any(prop.get("relation") == "DoesNotShare" for prop in kind.properties)
+
+
 def another(ctx: ParseContext) -> comb.Parser[Thing]:
     """ "another creature you control": one, not the card itself."""
 
@@ -567,6 +921,20 @@ def another(ctx: ParseContext) -> comb.Parser[Thing]:
         return Thing(joined(kinds), "chosen", _kinds(kinds)), rest
 
     return comb.Parser(go)
+
+
+def one_or_another(ctx: ParseContext) -> comb.Parser[Thing]:
+    """ "another creature or a token", "an artifact or another creature": one object,
+    of either kind, each said with a word of its own."""
+    a_kind = map_opt(so_many(ctx), lambda read: read[1] if read[0] == 1 else None)
+    one = comb.alt(another(ctx), a_kind)
+
+    def either(read: list) -> Thing:
+        both = [n for one in read for n in one.node.get("filters", [one.node])]
+        node = {"type": "Or", "filters": both}
+        return Thing(node, "chosen", kinds_of(node))
+
+    return say(one, "or", one).map(lambda read: either([read[0], read[1]]))
 
 
 #: The words behind "a" for a spell: "creature spell", "blue or black spell", "spell

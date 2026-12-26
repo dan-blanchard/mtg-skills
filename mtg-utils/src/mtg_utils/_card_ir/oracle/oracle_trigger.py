@@ -18,7 +18,9 @@ from dataclasses import dataclass, replace
 from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle import doc
 from mtg_utils._card_ir.oracle.context import UNTOLD, ParseContext, of_trigger
+from mtg_utils._card_ir.oracle.oracle_condition import condition, for_a_trigger, lower
 from mtg_utils._card_ir.oracle.oracle_nom import (
+    COLOR,
     COUNT,
     bag,
     lit,
@@ -35,6 +37,7 @@ from mtg_utils._card_ir.oracle.oracle_target import (
     another,
     so_many,
 )
+from mtg_utils._card_ir.oracle.walk import parked
 
 #: What opens a trigger (CR 603.1).
 EVENT_WORD = comb.alt(lit("whenever"), lit("when"), lit("at"))
@@ -248,6 +251,82 @@ def type_whose_turn(rec: dict) -> bool:
     return any(done)
 
 
+# ── The "if" right behind the event (CR 603.4) ───────────────────────────────
+
+#: Two conditions joined, by phase's word for both; and what stands behind the same word
+#: inside one: "three or more", "white and black".
+_JOINED = {"and": "And", "or": "Or"}
+_INSIDE_ONE = comb.alt(
+    COLOR, *(lit(word) for word in ("more", "greater", "fewer", "less"))
+)
+
+
+def _asked_first(words: str) -> str | None:
+    """What a triggered ability's first sentence asks right behind its event, from its
+    "if" to its comma: without it the ability does not trigger. An "if" anywhere else
+    has "only its normal English meaning"."""
+    span = next(iter(doc.sentences(words)), None)
+    begins = event_end(words, span) if span else None
+    opens = lit("if ").run(words[begins:]) if begins is not None else None
+    if span is None or opens is None:
+        return None
+    begins = len(words) - len(opens[1])
+    ends = event_end(words, (begins, span[1]))
+    return None if ends is None else words[begins : ends - len(", ")]
+
+
+def _says_more(asked: str, held: dict) -> bool:
+    """Whether the words join two conditions where phase's ``held`` is one."""
+    rest = asked
+    while (joint := comb.find_word(_JOINED).run(rest)) is not None:
+        word, behind = joint
+        rest = behind.lstrip()
+        if _INSIDE_ONE.run(rest) is None and held["type"] != _JOINED[word]:
+            return True
+    return False
+
+
+def _asked_of_the_event(trig: dict) -> dict | None:
+    """The "if" behind the event of ``trig`` as its own condition, where phase wrote it
+    on the instruction and left the trigger's empty: the clause as our grammar reads it
+    whole, phase's reading or that one among several; else phase's own reading, where
+    the words are one condition too. An instruction phase parked says not where the
+    conditions end."""
+    does = trig.get("execute") or {}
+    held = does.get("condition")
+    if trig.get("condition") or not held or parked(does) is not None:
+        return None
+    asked = _asked_first(str(trig.get("description") or ""))
+    theirs = for_a_trigger(held)
+    if asked is None or theirs is None:
+        return None
+    told = named_by(trig)
+    read = whole(condition(told), asked)
+    ours = lower(read, "trigger", told) if read else None
+    if ours is None:
+        return None if _says_more(asked, held) else theirs
+    return ours if theirs in (ours, *ours.get("conditions", ())) else None
+
+
+def asks_first(trig: dict) -> bool:
+    """Whether the "if" behind the event of ``trig`` stands on its instruction alone and
+    can stand on the trigger."""
+    return _asked_of_the_event(trig) is not None
+
+
+def type_the_if_behind_the_event(rec: dict) -> bool:
+    """Each such "if" of ``rec`` put where phase's trigger has its place, and taken off
+    the instruction: the ability "checks whether the stated condition is true" before it
+    triggers."""
+    done = False
+    for trig in _triggers(rec.get("triggers")):
+        asked = _asked_of_the_event(trig)
+        if asked is not None:
+            trig["condition"], trig["execute"]["condition"] = asked, None
+            done = True
+    return done
+
+
 # ── The spell a player casts, where phase's fields name none ─────────────────
 
 #: What the words ask of the spell: a colour chosen as the card entered, or more than
@@ -271,4 +350,5 @@ def asked_of_the_spell(words: str) -> str:
     return CHOSEN_COLOUR if _OF_A_COLOUR.run(words) else UNREAD
 
 
-RULES = (type_whose_turn,)
+#: The turn last: it is laid beside the condition that stands there.
+RULES = (type_the_if_behind_the_event, type_whose_turn)

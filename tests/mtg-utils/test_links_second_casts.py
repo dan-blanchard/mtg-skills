@@ -19,6 +19,7 @@ from __future__ import annotations
 import ast
 import inspect
 import pathlib
+import re
 
 import pytest
 
@@ -29,8 +30,9 @@ from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import cast_turn as ct
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
 
-LIMITED, BRAWL, COMMANDER = (im.BOARDS[b] for b in ("limited", "brawl", "commander"))
+# (the kinds' reading; a card's own count is ``test_links_own_door.py``'s)
 BOARDS = {"limited": LIMITED, "brawl": BRAWL, "commander": COMMANDER}
 
 
@@ -93,12 +95,14 @@ def test_mayhem_and_disturb_read_nothing_with_their_word(name, word):
         assert (fig.value, fig.status, fig.words) == (0, None, (word,))
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_card_with_no_second_cast_has_no_part():
     assert ct.second_cast(testkit.test_card("Divination"), 3) is None
     assert _second("Divination", LIMITED) == ()
 
 
 # ── the board of the second cast ─────────────────────────────────────────────────
+# invariant: the kinds' reading, which no card's own count moves
 def test_the_second_cast_falls_after_the_first_and_at_its_own_cost():
     reaches = LIMITED.reaches
     cls = im.arrival_class("spell")
@@ -150,6 +154,7 @@ def test_the_card_s_own_numbers_again(name, board, kind, part, unit, hand, tol):
     assert _between(got, hand, tol)
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_body_s_second_cast_reads_the_board_s_own_second_cast_timing():
     """The owner's decision 94 ("own timing, carried worth"): on Brawl a body's
     second cast reads Brawl's own second-cast timing (``impact.cast_again`` on
@@ -165,6 +170,7 @@ def test_a_body_s_second_cast_reads_the_board_s_own_second_cast_timing():
     assert again < first
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_part_is_quick_and_an_info_part_keeps_its_own_status():
     figs = _second("Uro, Titan of Nature's Wrath", LIMITED)
     info = [f for f in figs if f.unit == fm.MANA_MADE]
@@ -209,6 +215,7 @@ def test_the_census_rules_read_no_second_cast():
     assert ac.SECOND_CAST not in {a.families for a in census}
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_the_readout_prints_the_second_cast_apart():
     got = vr.card_readout(testkit.test_card("Think Twice"), LIMITED)
     (fam,) = [f for f in got.families if f.family == fm.SECOND_CAST]
@@ -242,6 +249,7 @@ def test_the_code_holds_no_input_number_of_its_own():
     assert numbers <= {0, 1}
 
 
+# invariant: the same readers, looked for by the function's whole name
 def test_nothing_reads_the_number():
     """Read by nothing on the swap loop's path: the registry reads it for the
     coverage rows and the value readout (the second cast's board only through
@@ -251,7 +259,8 @@ def test_nothing_reads_the_number():
         str(p.relative_to(root)): p.read_text(encoding="utf-8")
         for p in root.rglob("*.py")
     }
-    assert sorted(k for k, t in texts.items() if "cast_again(" in t) == [
+    # by its whole name: ``effect_events`` has a read of its own that ends alike
+    assert sorted(k for k, t in texts.items() if re.search(r"\bcast_again\(", t)) == [
         "_analysis/links/families.py",
         "_analysis/links/impact.py",
     ]
@@ -259,6 +268,10 @@ def test_nothing_reads_the_number():
         "_analysis/links/cast_turn.py",
         "_analysis/links/cost_impact.py",
         "_analysis/links/families.py",
+        # whether the life of a keyword's cost is the second cast's, never its number
+        "_analysis/links/life_impact.py",
+        # a warped copy's stay begins with its later cast
+        "_analysis/links/own_casts.py",
     ]
     assert [k for k, t in texts.items() if "_second_cast_read" in t] == [
         "_analysis/links/families.py"
@@ -277,6 +290,7 @@ def test_nothing_reads_the_number():
     ]
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_the_kept_share_never_reads_the_second_cast():
     """A second cast reads every family again on its own board, the protection
     family (and so "can't be countered"'s kept share) among them: the kept share's

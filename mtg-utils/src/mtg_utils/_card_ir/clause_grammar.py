@@ -281,12 +281,10 @@ _RETURN = comb.preceded(
         # to its owner's hand" never mentions "graveyard" at all). Tried
         # BEFORE the bounce arms so the fuller graveyard-sourced pattern
         # wins when both would otherwise match (a graveyard-return clause
-        # always ALSO satisfies "to your/their hand"). Task #np_gyfam: All
-        # Suns' Dawn / Rogues' Gallery's "for each color, return ... from
-        # your graveyard to your hand" (the "for each " loop wrapper is
-        # already peeled by ``_DURATION_PREFIX`` before dispatch reaches
-        # here) and Travel Through Caradhras's per-vote "return a card from
-        # your graveyard to your hand".
+        # always ALSO satisfies "to your/their hand"). Task #np_gyfam:
+        # Travel Through Caradhras's per-vote "return a card from your
+        # graveyard to your hand" (the "for each " loop wrapper is already
+        # peeled by ``_DURATION_PREFIX`` before dispatch reaches here).
         comb.value(
             "graveyard_return",
             comb.seq2(comb.take_until("graveyard"), comb.take_until("hand")),
@@ -2624,58 +2622,6 @@ def targeting_payoffs(text: str, *, quoted: bool = True) -> frozenset[TargetingP
     return frozenset(out)
 
 
-# ── A creature chosen for a one-off effect ─────────────────────────────────────
-
-
-@dataclass(frozen=True)
-class ChosenCreature:
-    """A creature a parked "choose a creature …" instruction picks: whose it is
-    (phase's ``controller``: ``"Opponent"`` / ``"You"`` / ``None``) and the
-    extreme it must hold among them ("with the least toughness": ``("Min",
-    "Toughness")``; ``None`` for none)."""
-
-    controller: str | None
-    extreme: tuple[str, str] | None
-
-
-_CHOSEN_CREATURE = comb.seq(
-    comb.phrase({"choose"}, {"a"}, {"creature"}),
-    comb.opt(
-        comb.seq(
-            comb.phrase({"with"}, {"the"}),
-            comb.alt(
-                comb.value("Min", comb.keyword({"least"})),
-                comb.value("Max", comb.keyword({"greatest"})),
-            ),
-            comb.alt(
-                comb.value("Toughness", comb.keyword({"toughness"})),
-                comb.value("Power", comb.keyword({"power"})),
-            ),
-            comb.phrase({"among"}, {"creatures"}),
-        )
-    ),
-    comb.alt(
-        comb.value("Opponent", comb.phrase({"your"}, {"opponents"}, {"control"})),
-        comb.value("Opponent", comb.phrase({"an"}, {"opponent"}, {"controls"})),
-        comb.value("You", comb.phrase({"you"}, {"control"})),
-    ),
-)
-
-
-def chosen_creature(text: str) -> ChosenCreature | None:
-    """The creature a parked instruction chooses, and nothing more: "choose a
-    creature with the least toughness among creatures your opponents control"
-    (Penregon Besieged). ``None`` for anything else."""
-    read = _CHOSEN_CREATURE.run(text)
-    if read is None or read[1].strip(" ."):
-        return None
-    _choose, extreme, controller = read[0]
-    return ChosenCreature(
-        controller=controller,
-        extreme=(extreme[1], extreme[2]) if extreme else None,
-    )
-
-
 # ── "Destroy the rest" after a choice ──────────────────────────────────────────
 
 #: The card type a "choose a …" names, in phase's spelling.
@@ -3353,23 +3299,6 @@ def names_one_players(description: str) -> bool:
     return bool(_ONE_PLAYERS_RX.search(description))
 
 
-#: Permanents "that player controls", and permanents "you control".
-_THAT_PLAYERS_RX = re.compile(r"\bthat player controls\b", re.IGNORECASE)
-_YOU_CONTROL_RX = re.compile(r"\byou control\b", re.IGNORECASE)
-
-
-def names_that_players_not_yours(description: str) -> bool:
-    """Whether an ability's text names permanents "that player controls" (the
-    player an earlier clause named) and none "you control": "Creatures target
-    player controls can't block this turn. ~ deals 1 damage to each white
-    and/or blue creature that player controls." (Ember Gale), never "tap all
-    lands that player controls and untap all lands you control" (Nature's
-    Will)."""
-    return bool(_THAT_PLAYERS_RX.search(description)) and not _YOU_CONTROL_RX.search(
-        description
-    )
-
-
 #: "… tapped this turn to pay for its abilities": the permanents the card's own
 #: costs tapped.
 _TAPPED_TO_PAY_RX = re.compile(
@@ -3793,9 +3722,9 @@ _THAT_OBJECT_HAD = comb.seq(comb.keyword({"that"}), comb.word(), comb.keyword({"
 
 #: What an "unless" escape is (:func:`unless_discard`): ``additional_cost`` an
 #: additional cost of the card's paid, ``paid`` mana paid as the ability
-#: resolves, ``this_turn`` a state of this turn, ``that_object`` a check of an
-#: object the ability named before; ``""`` any other escape.
-UnlessEscape = Literal["additional_cost", "paid", "this_turn", "that_object", ""]
+#: resolves, ``that_object`` a check of an object the ability named before;
+#: ``""`` any other escape (a state of this turn is our parser's to read).
+UnlessEscape = Literal["additional_cost", "paid", "that_object", ""]
 
 
 @dataclass(frozen=True)
@@ -3810,17 +3739,6 @@ class UnlessDiscard:
     named: str = ""
 
 
-def _this_turn(escape: str) -> bool:
-    """Whether each "or" part of an escape ends on "this turn": "a permanent
-    entered the battlefield face down under your control this turn or you
-    turned a permanent face up this turn"."""
-    parts = re.split(r"\s+or\s+", escape.strip(" ."))
-    return all(
-        [comb.norm_word(w) for w in part.split()[-2:]] == ["this", "turn"]
-        for part in parts
-    )
-
-
 def _escape_kind(escape: str) -> tuple[UnlessEscape, str]:
     """:attr:`UnlessDiscard.escape` and :attr:`UnlessDiscard.named` of an
     "unless" escape's words."""
@@ -3830,8 +3748,6 @@ def _escape_kind(escape: str) -> tuple[UnlessEscape, str]:
     paid = _YOU_PAY.run(escape)
     if paid is not None and _MANA_ONLY_RX.match(paid[1].rstrip(" .")):
         return "paid", ""
-    if _this_turn(escape):
-        return "this_turn", ""
     named = _THAT_OBJECT_HAD.run(escape)
     if named is not None:
         return "that_object", comb.norm_word(named[0][1])
@@ -3843,13 +3759,11 @@ def unless_discard(clause: str) -> UnlessDiscard | None:
     (CR 118.12a: "[Do something] unless [a player does something else]"),
     with what its escape is: "discard a card unless this spell was cast using
     teamwork" (Timeline Inquiry) ``additional_cost``; "discard a card unless
-    you waterbend {2}" (Waterbending Lesson) ``paid``; "discard a card unless a
-    permanent entered the battlefield face down under your control this turn
-    or you turned a permanent face up this turn" (Oblivious Bookworm)
-    ``this_turn``; "discard a card unless that land had a nonbasic land type"
-    (Wonderscape Sage) ``that_object``. phase's own "(unless: …)" note is set
-    aside. ``None`` where the clause is no discard of the controller's own
-    ("Target player discards a card unless …") or names no count."""
+    you waterbend {2}" (Waterbending Lesson) ``paid``; "discard a card unless
+    that land had a nonbasic land type" (Wonderscape Sage) ``that_object``.
+    phase's own "(unless: …)" note is set aside. ``None`` where the clause is no
+    discard of the controller's own ("Target player discards a card unless …")
+    or names no count."""
     read = _DISCARD_UNLESS.run(_UNLESS_NOTE_RX.sub("", clause))
     if read is None:
         return None

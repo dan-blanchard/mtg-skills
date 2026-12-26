@@ -7,7 +7,8 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils._analysis.links.deaths import _recovered_side, card_leave_links
-from mtg_utils._analysis.links.impact import BOARDS, impact
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
+from mtg_utils._analysis.links.impact import impact
 from mtg_utils._analysis.links.labels import (
     card_key_view_links,
     removes_one,

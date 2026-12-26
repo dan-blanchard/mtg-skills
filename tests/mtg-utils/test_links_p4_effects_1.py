@@ -99,9 +99,13 @@ def test_the_back_reads_on_its_own_turns_and_the_front_body_goes():
     ("name", "low", "high"),
     [
         # its body's use of three mana on a four-drop (.27 a copy) at 2.4 points a counter
-        ("Lilysplash Mentor", 0.55, 0.75),
+        (
+            "Lilysplash Mentor",
+            0.379,
+            0.517,
+        ),  # the step on the same creature, 2026-12-25
         # a one-mana spell, .78 cast, .95 delivered, at 2.3 to 2.5
-        ("Daydream", 1.5, 1.9),
+        ("Daydream", 1.09, 1.38),  # the step on the same creature, 2026-12-25
         # flying on a creature without it, as it arrives (.75) and at another Bird (.05)
         ("Salvation Swan", 1.2, 1.5),
     ],

@@ -1,0 +1,169 @@
+---
+title: A card's own counts in limited: its casts, the uses of its abilities, its stay
+files:
+  - mtg-utils/src/mtg_utils/data/own_counts.json
+kind: measured
+script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/)
+sha256:
+  - fe44c7db8ae04e38ba524015bd9e708897286eada1b1d2343c9856e52a1b79da
+---
+
+## WHAT IT DOES
+
+For every card the recorded limited games hold often enough (500 copies or more, 25 sets), one entry by oracle id: how often
+an average copy was cast, by its player's own turn; how often each of its abilities was used, by own turn; of an offer that
+costs something, the share that was taken; for an artifact or enchantment without a body, how long it stayed, by the turn it
+arrived and each later one, with the number of copies each row stands on. Copies are those the player held: drawn, searched
+for, or gained some other way; a copy that comes back to hand is no new one. Each turn's count is divided by the share of the
+card's own copies whose game lasted that long and multiplied by the same share of all nonland copies of its set, so that a
+card that shortens or lengthens games is not paid for that here.
+
+The file also says from how many copies on a card's curve by own turn is its own (`own_curve_copies`, 3,000): the kind's curve
+put at the card's own level misplaces 11% of the casts, where chance alone would misplace 1 to 2% of so many copies. Under it
+only how often the card is cast is its own.
+
+An ability is named by the key of its printed paragraph (`_card_ir/unit_text.paragraph_key`); no words stand in the file.
+Each entry carries its mark, set by `links/own_counts.lines` from the typed unit: `own` (the card itself sets it off: the
+count takes the place of our reading), `ceiling` (it asks what else its player has: our reading comes down to the count and
+never up; `ceiling_times` where the decks that hold the card have less of the asked kind than the average deck), `printed
+only` (other cards set it off), and from the count itself `silent` (a trigger logged less than once in a hundred copies, or an
+activated ability nobody used once: a player's own use is always in the log, so a rare one keeps its small count) and `at least` (below).
+Beside a mark of the count itself the file
+keeps who sets the line off (`set_off`), so that no number ever comes to the lists of what a card asks of its deck.
+`links/own_counts.py` reads the file, for the limited board alone. No game's result was read for it, and no sealed test set.
+
+A use belongs to the card in every game in which its player's own DECK holds the card: a copy milled, looked at, fetched or
+copied is the deck's own, and what only the opponent's deck brought (a card taken or handed over) counts for nobody. It is divided by
+the copies seen, so a line used from the graveyard holds the uses of its milled copies too: what the card adds to a deck, and no
+reader takes it off again. A use is every place the log's turn list gives the ability. Now and then it gives one use two places: of abilities that
+end their own permanent, which a copy can use once, 2.6% of the uses with a target are more than the copies there, and .3% of
+those without (`doubles.py`). It is not taken off.
+
+**The log leaves triggers out.** Why: in the older sets two triggers put on the stack at the same moment are BOTH left out,
+and one alone is listed. So a set's share is a fact about what comes at the same moment (with two copies of a card out,
+its trigger is listed almost never), not about a card. `listed.py` lays the uses of plain lines (no "if", no "may", no target, an id of their own)
+beside the events themselves, which other columns of the log hold: attackers declared, permanents that came and stayed, deaths,
+unblocked attackers on a turn with damage, spells cast. Over all sets it lists 0.97 of arrivals, 0.98 of upkeeps,
+0.92 of attacks, 0.90 of deaths, 0.90 of hits on a player, 0.78 of the casts a line waits for, 0.78 of other
+creatures' arrivals, 0.68 of their deaths. The set decides, and in a set how many triggers go on the stack at once: with
+two attack triggers together the older releases list next to none of them (LTR .00, DMU .00, MKM .07), the newer ones nearly
+all (BLB .95, FIN .92). **An arrival is a copy that came face up.** DSK and MKM put cards face down under their own names (manifest dread,
+cloak): such a copy has no text (CR 708.2a, 708.3). There a copy arrives only if it was cast, had been cast before and came
+back, or (from then on) its own ability is logged while no face-up copy is out; while it lies face down its attacks, hits,
+deaths and steps are not its lines'. A card put onto the battlefield face up any other way cannot be told and is not counted.
+Morph and disguise cards cast face down cannot be told from face-up casts; their lines are not counted by events.
+
+So of a kind the log lists more than a twentieth short:
+
+- a line that goes off with every event of its own card (it attacks, dies, hits a player; "enters or attacks": both) is counted
+  by the events (CR 508.3a, 603.5), also where its id cannot be told from another card's;
+- a plain line other cards set off is counted by their events on the turns it was out all through, else as the next;
+  so are "your second spell each turn" and "attack with three or more", by what the board shows, in every copy that is out;
+- a line with an "if", a target that must be there, company, a second face down (disguise, morph) has its listed uses divided by
+  the share listed on the plain lines of its own set, with as many attackers or in the same stretch of turns;
+- "when you cast this spell" is counted by the card's casts, or raised as above and never past them;
+- of a step no plain line of the set tells (AFR's end step), in a set that lists other kinds short, the kind's share over all
+  sets is used;
+- where else fewer than 500 events tell a share and the set lists other kinds short, or where other cards set the line off and
+  the share is under a half (its plain lines then lie as far apart as .00 and .50), the count is a LOWER BOUND, marked
+  `at least`. It lifts our reading only of a line the card sets off itself, and never takes it down; a line other cards set
+  off, or one that asks what else you have, keeps the average deck's reading (its holders are built round it).
+
+`listed` beside a line is the share of its count the log has as uses: 969 lines have one and are not `at least`, and 236 are
+`at least`. Kinds nobody
+asked (a discard, a sacrifice, life gained, a second draw) stand as the log lists them.
+
+**What a card hands to its bearer** (`handed`, beside `lines`). "Equipped creature has 'Whenever this creature attacks, you gain
+1 life'": the log writes each use as the equipped creature's, under a number of its own that Arena keeps behind the card that
+hands it out. Counted for 22 Equipment and Auras (`mend-granted-lines/count.py`), in the games whose player's own deck holds
+the card or who held a copy, over the same copies and at the same reach as `lines`, raised by the share of such events the log lists. For a line that
+offers something (Sunfire Torch, Spare Dagger, Dire Blunderbuss), `accepted` is how often its "when you do" followed; the log lists an
+offer that was taken less often than the set's other attacks (.62 to .69 of them, for .85 to .87), so the offers are marked `at least`:
+that share's figure, or turn by turn the more of the offers listed and of the "when you do"s, whichever is more. `accepted` is then the most
+it can be, and the uses times `accepted`, the offers taken, hold. Of the 21 with an earlier
+count of the same number, every one is that count to the last use. Two triggers handed out by one paragraph are not told apart and not in it, nor is a number whose words no source gives
+(Combat Research). The opponent's list is read for a creature of theirs (Morgul-Knife Wound). Someone else counted
+17 of the 22 blind (impact/recount-granted-lines/): as listed each is the same within .1%, and the offers above are its find. The five
+left (Sage's Nouliths, Trickster's Talisman, Dire Blunderbuss, Summoner's Grimoire, Cement Shoes) no number reads.
+
+**The casts** are a copy's first cast from the hand, but for the cards with `cast_from`: a plotted or suspended card, or one
+its own ability exiles to be cast later, counts that cast from exile too (CR 702.170d, 702.62a); a Siege, whose cast the log
+hardly lists, its copies that left the hand and were not discarded. A curve that scaling carried past 1 is cut there.
+Of a card that is no creature and can be cast face down (disguise: two cards), `casts_down` is the part of its casts made so: the log
+lists it among the creatures cast that turn, and among the lands played or the other spells where it was not (`c1b_down.py`: .474 and .673 of
+the copies seen, .497 and .70 by the reviewer's own count of every such cast). Of a creature the log's list is the same either way.
+
+**The share of an offer that is taken** (`accepted`). Of 52 lines their own "when you do" tells it (CR 603.12), of 33 a discard on that
+turn. Where a permanent is given up and no "when you do" follows (34 lines), it was read until 2026-12-26 by "a permanent of the asked kind
+gone that turn", called the most it can be; it was the least: the log's lists do not show a basic land given up for another of its name, a
+card that came back and was played again, or what kind a token is. Now it is told by WHAT THE TAKEN OFFER DOES that turn (`taken.py`): of
+the own turns with one use, those that show it (two cards drawn or more, three life, a land in play that was not played, a creature that was
+not cast, a card back in the hand or searched for, a permanent of theirs gone), less the like turns of the same games without a use
+that show it too (same own turn, attackers and other spells cast), over what is left: (with - without) / (1 - without). For a line no attack
+sets off, "a permanent of the asked kind gone" is read the same way, by the printed kinds and turn by turn. The control are the lines
+whose "when you do" is known: a card drawn .813 for .828, three Treasures made .470 for .473, their permanent gone within a tenth on
+the seven that destroy it, exile it or deal it the creature's power (.881 for .813, .866 for .914, .858 for .918, .845 for .871, .561 for
+.621, .533 for .568, .734 for .797). It does not hold on the two of OTJ (Unscrupulous Contractor .806 for .679, Ruthless Lawbringer .825
+for .679), where the log leaves the "when you do" out: with exactly the two cards drawn that Contractor gives, it is listed on .82 of
+the turns. Those two keep their "when you do", which is too low.
+
+Six lines do something no list shows (a counter, a boost, a surveil), and all are offered again and again, at each attack. A line offered once, as its card
+arrives, is taken .57 to .95 of the times, one offered again and again .44 to .78 (Scavenger's Talent, which asks for three permanents, .28). They take the pooled share of the counted lines offered
+again and again that give up the same kind of thing, `accepted_from: carried`: .615 for another creature (six lines, .47 to .65), .564 for an
+artifact, a creature or artifact, or a token (six lines, .44 to .78). Three keep the least it can be, `accepted_from: at least`: the lines
+two cards set off by spells (an artifact of theirs gone that turn), and Braids, whose card is drawn only where the opponent gives nothing up.
+
+**An offer nobody pays for** ("you may exile it. You may play that card from exile this turn") is not told by the uses, for the trigger goes on
+the stack before the player chooses. Of one card what the taken offer does shows in the log: a creature of the player's that was
+blocked and is cast again on that turn. `done` beside the line's uses is how often that came, by own turn (`c3_norin.py`: 13,821 such
+casts after 41,586 uses, less the .061 a blocked attacker that games without the card have, for a second copy cast on the turn: .272 of the uses). Someone
+else's count of the same, by the creatures that were out before the turn: 11,876 casts.
+
+What an ability id of the log says is taken from the tables of the earlier counts (`impact/e28-cards-<SET>.json`), which leave out
+the second faces of two-faced cards, the keywords and what stands behind another ability; for those from Arena's own card table
+(`given.py`). On .97 of the uses of the ids so given the face that has the ability stands there or is cast that turn, on .995
+the card. A second face's "when this enters" is counted at its own id: it does not come with the cast.
+
+The words of an ability come from the log publisher's own card list and, where that list leaves an ability out (a second face, a
+keyword, an ability behind another), from the game's own card table, by the ability's number. Nine numbers that neither names could only
+be told by leaving out all others; that way found 57 of 60 known ones, under the bar set for it, so those nine are not counted.
+
+Not in it, each with its reason in the script's own output: an ability whose log id several cards of a set share where it
+cannot be told whose use it was, a plain "when this enters" (that is the casts), mana abilities (the log hardly holds
+them), the single modes of a choice, and cards or abilities of fewer than 500 copies. Those keep their kind's reading.
+
+## WHY NOTHING WE HAVE CAN DO IT
+
+The counts that stood before (`arrival.json`, `use_turns`, `event_rates.json`, `back_faces.json`, `offers_taken.json`, the stay
+by type and mana value) are pooled over kinds of cards: a use rate by what an ability costs, a cast curve by mana value.
+None holds a card's own figure but the turned faces, and the comparison of our uses with the log
+(`impact/uses-key/`) found abilities of a fifth to three tenths of the play, by release, off by more than a half.
+
+## WHAT THE OWNER SAID ABOUT IT
+
+Rates are measured, never guessed or pooled where a card's own can be had (the measurement rules of 2026-12-01). A line
+that other cards set off is worth what the average deck gives it, and the rest is fit (decision 259), hence the marks. A
+figure is used only for the kind of card it was counted on (2026-12-16): the file is read for limited alone. A count is
+checked before anything reads it: on 2026-12-24 someone else counted 31 of
+the cards blind, with queries of their own over the raw turns (92 entries of casts and uses, five accepted shares, four stays), before
+seeing this file. Every number of casts and uses is the same, set by set. The copies differed by 1 to 5% on four cards, because the
+second count let a copy's own cast explain how that copy came to the hand; with that taken out they agree within .3%.
+The review of 2026-12-25 found the attack triggers short, by the attackers and by what cannot come without its trigger (CR
+603.12), and the casts of plotted cards and Sieges missing; the events, the marks and the casts above are its mends. The same day
+the question whose use it is was settled as above, and someone else counted 24 cards (48 abilities) blind by that rule: on the file's own
+scale every figure is within 1.2%.
+
+The programs that wrote the file as it stands, by sha256 (first 16): listed.py 86fb9e7e0f29c83a, events.py 57f775ced457c4c5, count.py cfdb1e49b91d1515, put_together.py 15dd1807b137e5b6, attach.py 823f3fb141bd52b0; for `handed`, mend-granted-lines/count.py 83f1bfadbc448483 and mend-granted-lines/attach.py b5f3a66c6e01841d, run after attach.py each time.
+
+`casts_lost` stands beside four cards (Ugin, Eye of the Storms, Craterhoof Behemoth, Ureni, the Song Unending, Death Begets Life):
+the logs of their set hold no record at all of the turn such a card is cast on. Of the permanents, the share of a copy's first
+sights on its owner's board that fall on a turn with nothing logged and lands enough for it: .60, .57, .28 (every nonland permanent
+of every set was looked through; no other of 500 sights loses a quarter that way but those that begin the game in play). Death
+Begets Life is never seen lying there; it was cast on .07 of its copies, limited's other noncreature cards of its cost on .48. Their
+`casts` are what is left and nothing reads them: they are cast as often as their kind. Their lines stand for the turns after.
+
+## HOW IT ENDS
+
+The same script over more sets replaces the file whole; it is never edited by hand. A move of the pin that cuts a card's
+paragraphs another way leaves entries no unit answers: `own_counts.orphans()` lists them, and their kind's reading serves until
+the file is written again. The few uses the log lists of a mana ability are left out: it uses no stack (CR 605.3b), so they are no count. If players' logs stop being published, the entries stand for the sets they name and no other.

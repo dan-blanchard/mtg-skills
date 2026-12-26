@@ -9,8 +9,10 @@ permanent with its front face up (CR 712.6c): the read is the front face's.
 
 from __future__ import annotations
 
+import pytest
+
 from mtg_utils._analysis.commander_need import commander_needs, satisfies
-from mtg_utils._card_ir.trees import object_facts
+from mtg_utils._card_ir.trees import object_facts, trees_for
 from mtg_utils._tuner.classify import CardClass
 from mtg_utils._tuner.swaps import deck_profile
 from mtg_utils.card_classify import (
@@ -172,3 +174,9 @@ def test_multicolored_restricted_mana_pays_a_multicolored_double_faced_spell():
     arlinn = test_card("Arlinn, the Pack's Hope // Arlinn, the Moon's Fury")
     assert restricted_mana_pays(restricted, arlinn)
     assert not restricted_mana_pays(restricted, test_card(VALKI))
+
+
+@pytest.mark.parametrize("name", ["Culling Drone", "Ghostfire"])
+def test_a_tree_of_a_card_that_says_it_has_no_colour_has_none(name):
+    """Devoid (CR 702.114a) and Ghostfire's own line: never the colours of the cost."""
+    assert [tree.card_colours for tree in trees_for(test_card(name))] == [()]

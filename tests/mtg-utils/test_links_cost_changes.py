@@ -33,6 +33,7 @@ from mtg_utils._analysis.links.labels import (
     taxes_you,
 )
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
+from mtg_utils._card_ir.oracle.slots import OUR_EFFECTS
 from mtg_utils.testkit import test_card
 
 _FIXTURES = Path(__file__).parents[1] / "fixtures"
@@ -53,7 +54,7 @@ def test_every_phase_effect_is_classified():
     assert not read & unread
     assert not read & none
     assert not unread & none
-    assert read | unread | none == set(EFFECT_VARIANTS)
+    assert read | unread | none == {*EFFECT_VARIANTS, *OUR_EFFECTS}
 
 
 def test_every_data_carrying_static_mode_is_classified():

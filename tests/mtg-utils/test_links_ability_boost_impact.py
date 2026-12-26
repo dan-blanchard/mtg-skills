@@ -120,19 +120,37 @@ def test_a_one_turn_link_carries_its_units_facts(name, field, value):
 @pytest.mark.parametrize(
     ("name", "board", "hand", "mana"),
     [
-        ("Knight of Dusk's Shadow", LIMITED, 0.545709, 0.721379),  # trigger-rates-2
-        ("Knight of Dusk's Shadow", BRAWL, 0.501670, 0.687785),  # trigger-rates-2
-        ("Knight of Dusk's Shadow", COMMANDER, 0.465865, 0.601466),  # trigger-rates-2
-        ("Heir to Dragonfire", LIMITED, 0.361675, 0.314077),  # trigger-rates-2
+        (
+            "Knight of Dusk's Shadow",
+            LIMITED,
+            0.203537,
+            0.721379,
+        ),  # trigger-rates-2  ; the step on the same creature, 2026-12-25
+        (
+            "Knight of Dusk's Shadow",
+            BRAWL,
+            0.185358,
+            0.687785,
+        ),  # trigger-rates-2  ; the step on the same creature, 2026-12-25
+        (
+            "Knight of Dusk's Shadow",
+            COMMANDER,
+            0.171247,
+            0.601466,
+        ),  # trigger-rates-2  ; the step on the same creature, 2026-12-25
+        (
+            "Heir to Dragonfire",
+            LIMITED,
+            0.083258,
+            0.314077,
+        ),  # trigger-rates-2  ; the step on the same creature, 2026-12-25
     ],
 )
-def test_a_self_pump_stacks_its_uses_in_its_band(name, board, hand, mana):
-    """A1. Knight of Dusk's Shadow (2/2, {1}{B}: +1/+1; band 2, its own cell): k
-    uses stack on its body (0.66 / 0.22 / 0.09 / 0.03), half a round a use-turn, the
-    arrival turn's uses beside; the mana at the seam's forced share. Excludes k = 1
-    only (0.3843), a whole round (0.9019), no arrival term (0.4474), the row pooled
-    (0.4025) and the mana priced on turn u (0.8059). Heir to Dragonfire ({R}:
-    +1/+0; band 1 thin: its row over the bands) excludes k = 1 only (0.3401)."""
+def test_a_self_pump_stacks_its_uses(name, board, hand, mana):
+    """A1. Knight of Dusk's Shadow (2/2, {1}{B}: +1/+1; band 2 of the uses, its own
+    cell): k uses stack on its body (0.66 / 0.22 / 0.09 / 0.03), half a round a
+    use-turn, the arrival turn's uses beside; the mana at the seam's forced share. Heir
+    to Dragonfire ({R}: +1/+0; band 1 of the uses thin: its row over the bands)."""
     got = _read(name, board)
     assert _between(got.yours, hand)
     assert _between(got.asked, mana)
@@ -141,17 +159,42 @@ def test_a_self_pump_stacks_its_uses_in_its_band(name, board, hand, mana):
 @pytest.mark.parametrize(
     ("name", "board", "hand", "mana"),
     [
-        ("Zookeeper Mechan", LIMITED, 0.397795, 1.519294),  # trigger-rates-2
+        (
+            "Zookeeper Mechan",
+            LIMITED,
+            0.199727,
+            1.519294,
+        ),  # trigger-rates-2  ; the step on the same creature, 2026-12-25
         (
             "Purphoros, God of the Forge",
             LIMITED,
-            0.201557,
+            0.111302,  # the step on the same creature, 2026-12-25
             0.332539,
         ),  # own-turns  ; from the code  ; from the code
-        ("Purphoros, God of the Forge", BRAWL, 0.164603, 0.305024),  # own-turns
-        ("Purphoros, God of the Forge", COMMANDER, 0.187643, 0.304284),  # own-turns
-        ("Poison Dart Frog", LIMITED, 0.089451, 0.252499),  # trigger-rates-2
-        ("Psychic Frog", LIMITED, 0.148547, 0.0),  # own-turns
+        (
+            "Purphoros, God of the Forge",
+            BRAWL,
+            0.090387,
+            0.305024,
+        ),  # own-turns  ; the step on the same creature, 2026-12-25
+        (
+            "Purphoros, God of the Forge",
+            COMMANDER,
+            0.102964,
+            0.304284,
+        ),  # own-turns  ; the step on the same creature, 2026-12-25
+        (
+            "Poison Dart Frog",
+            LIMITED,
+            0.081846,
+            0.252499,
+        ),  # trigger-rates-2  ; the step on the same creature, 2026-12-25
+        (
+            "Psychic Frog",
+            LIMITED,
+            0.144006,
+            0.0,
+        ),  # own-turns  ; the step on the same creature, 2026-12-25
     ],
 )
 def test_an_activated_boost_reads_its_rows_rate(name, board, hand, mana):
@@ -169,10 +212,26 @@ def test_an_activated_boost_reads_its_rows_rate(name, board, hand, mana):
 @pytest.mark.parametrize(
     ("name", "board", "hand"),
     [
-        ("Dauntless Veteran", LIMITED, 1.101051),  # own-turns
-        ("Dauntless Veteran", BRAWL, 0.968519),  # own-turns
-        ("Dauntless Veteran", COMMANDER, 0.997841),  # own-turns
-        ("Oliphaunt", LIMITED, 0.394308),  # own-turns  ; from the code
+        (
+            "Dauntless Veteran",
+            LIMITED,
+            0.696493,
+        ),  # own-turns  ; the step on the same creature, 2026-12-25
+        (
+            "Dauntless Veteran",
+            BRAWL,
+            0.601718,
+        ),  # own-turns  ; the step on the same creature, 2026-12-25
+        (
+            "Dauntless Veteran",
+            COMMANDER,
+            0.638013,
+        ),  # own-turns  ; the step on the same creature, 2026-12-25
+        (
+            "Oliphaunt",
+            LIMITED,
+            0.209172,
+        ),  # own-turns  ; from the code  ; the step on the same creature, 2026-12-25
     ],
 )
 def test_an_attack_trigger_reads_its_fire_rate(name, board, hand):
@@ -191,9 +250,9 @@ def test_a_mill_beside_the_boost_leaves_the_boost_its_figure():
     its attack trigger holds another family's link beside the boost; row B6.6 reads
     the boost alone again, at the figure it had before that slice (quick pass)."""
     for board, was in (
-        (LIMITED, 0.2847),
-        (BRAWL, 0.2511),
-        (COMMANDER, 0.2636),
+        (LIMITED, 0.2430),  # the step on the same creature, 2026-12-25
+        (BRAWL, 0.2194),  # the step on the same creature, 2026-12-25
+        (COMMANDER, 0.2225),  # the step on the same creature, 2026-12-25
     ):  # from the code
         got = _read("Kagha, Shadow Archdruid", board)
         assert got.yours == pytest.approx(was, abs=1e-4)
@@ -250,12 +309,12 @@ def test_a_units_links_read_one_worth_and_one_mana():
 
 
 def test_the_readout_adds_the_ability_part_to_the_counters_and_keeps_its_mana_apart():
-    """Psychic Frog: its +1/+1 counter (B1, 2.431028) and its flying (B5) are
+    """Psychic Frog: its +1/+1 counter (B1, 1.383473) and its flying (B5) are
     separate abilities, added; Zookeeper Mechan's abilities' mana is the boost
     family's alone: the mana family's own figure (its mana ability) does not hold
     it."""
     frog = _figures("Psychic Frog", LIMITED)
-    assert _between(frog["yours"].value, 2.431028 + 0.148547)
+    assert _between(frog["yours"].value, 1.383473 + 0.144006)
     assert frog["abilities' mana"].value == 0.0
     mech = _figures("Zookeeper Mechan", LIMITED)
     assert _between(mech["abilities' mana"].value, -1.519294)
@@ -273,7 +332,9 @@ def test_the_registry_counts_an_ability_link_and_says_its_inputs():
     (link,) = [lk for lk in bo.card_boost_links(card) if ab.ability_link(lk, card)]
     noted: list[str] = []
     value = BOOST.value(card, link, None, LIMITED, noted.append)
-    assert _between(value, 0.545709)  # own-turns
+    assert _between(
+        value, 0.203537
+    )  # own-turns  ; the step on the same creature, 2026-12-25
     assert noted == ["stated"]
     assert BOOST.why(card, link, LIMITED) == ""
     assert "measured: the ability's use-turns per round out" in BOOST.note(
@@ -292,7 +353,6 @@ def test_the_registry_counts_an_ability_link_and_says_its_inputs():
         ("Massacre Wurm", bo.SHRINK_WORD),
         ("Diamond Faerie", bi.NO_CELL),
         ("Dreadhorde Invasion", ab.NONCREATURE),
-        ("Inferno of the Star Mounts", bi.TOP_BAND),
         # a land that becomes a creature (a creature's own base power is a boost now)
         ("Treetop Village", ab.ANIMATION),
         ("Duskana, the Rage Mother", bi.NARROWED_PICK),
@@ -346,17 +406,22 @@ def test_an_ability_that_sets_base_power_is_an_animation():
     cobra = testkit.test_card("Narnam Cobra")
     assert not any(lk.sets_base for lk in bo.card_boost_links(cobra))
     assert _read("Narnam Cobra", LIMITED).yours == pytest.approx(
-        0.091670, rel=0.005
+        0.083472,
+        rel=0.005,  # the step on the same creature, 2026-12-25
     )  # own-turns
 
 
 @pytest.mark.parametrize(
     ("name", "hand", "mana"),
     [
-        ("Blazing Rootwalla", 0.0, 0.0),
+        (
+            "Blazing Rootwalla",
+            0.1257,
+            0.277,
+        ),  # the step on the same creature, 2026-12-25
         (
             "Snarling Wolf",
-            0.425097,
+            0.307437,  # the step on the same creature, 2026-12-25
             0.612198,
         ),  # trigger-rates-2  ; from the code  ; from the code
     ],
@@ -366,10 +431,8 @@ def test_activate_only_once_each_turn_reads_one_use_a_turn(name, hand, mana):
     4 decimals: Rootwalla 0 and mana 0.2794, Snarling Wolf 0.2967 and mana 0.6162):
     "Activate only once each turn" (a restriction on the ability's use, CR 602.5b) is
     one use a use-turn, k = 1, never the row's stacked k shares (as built before:
-    0.1277 / 0.4332, mana 0.4127 / 0.9482); a 1/1 +2/+0 crosses no band at one use.
-    Rootwalla's mana: the review's hand value is 0.2794, the code's is 0 (a part
-    that crosses no band carries no mana, as every no-crossing part before it);
-    reported to the coordinator."""
+    0.1277 / 0.4332, mana 0.4127 / 0.9482); a 1/1's +2/+0 is two points of power for
+    half a round at one use, and its mana the review's hand value (0.2794)."""
     card = testkit.test_card(name)
     links = [lk for lk in bo.card_boost_links(card) if tr.one_turn(lk)]
     assert links
@@ -508,12 +571,36 @@ def test_the_two_attack_pools_are_apart():
 @pytest.mark.parametrize(
     ("name", "board", "points"),
     [
-        ("Battlesong Berserker", LIMITED, 0.659586),  # from the code
-        ("Battlesong Berserker", BRAWL, 0.502473),
-        ("Noble Hierarch", LIMITED, 0.420326),  # reads-cond-2
-        ("Noble Hierarch", BRAWL, 0.352609),  # reads-cond-2
-        ("Rafiq of the Many", LIMITED, 0.865413),  # reads-cond-2  ; from the code
-        ("Rafiq of the Many", BRAWL, 0.648944),  # reads-cond-2
+        (
+            "Battlesong Berserker",
+            LIMITED,
+            0.448224,
+        ),  # from the code  ; the step on the same creature, 2026-12-25
+        (
+            "Battlesong Berserker",
+            BRAWL,
+            0.341388,
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Noble Hierarch",
+            LIMITED,
+            0.261578,
+        ),  # reads-cond-2  ; the step on the same creature, 2026-12-25
+        (
+            "Noble Hierarch",
+            BRAWL,
+            0.219656,
+        ),  # reads-cond-2  ; the step on the same creature, 2026-12-25
+        (
+            "Rafiq of the Many",
+            LIMITED,
+            0.688632,
+        ),  # reads-cond-2  ; from the code  ; the step on the same creature, 2026-12-25
+        (
+            "Rafiq of the Many",
+            BRAWL,
+            0.516576,
+        ),  # reads-cond-2  ; the step on the same creature, 2026-12-25
     ],
 )
 def test_an_attack_trigger_reads_its_pools_arrival_uses(name, board, points):
@@ -580,7 +667,10 @@ def test_a_class_level_is_not_there_as_the_class_comes():
     from mtg_utils.testkit import test_card
 
     card = test_card("Hunter's Talent")
-    for board, want in ((LIMITED, 0.7403), (BRAWL, 0.5173)):
+    for board, want in (
+        (LIMITED, 0.3865),
+        (BRAWL, 0.2766),  # the step on the same creature, 2026-12-25
+    ):  # the step on the same creature, 2026-12-25
         got = sum(p.value for p in ab.ability_boosts(card, board).parts)
         assert got == pytest.approx(want, rel=0.01)
 

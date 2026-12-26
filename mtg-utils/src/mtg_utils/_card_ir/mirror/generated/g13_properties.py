@@ -156,7 +156,7 @@ class T_properties__ColorCount(TypedMirrorNode):
 class T_properties__CombatRelation(TypedMirrorNode):
     _tag: ClassVar[str | None] = "CombatRelation"
     relation: MirrorVariant
-    subject: str
+    subject: str | MirrorVariant
 
 
 @dataclass(frozen=True)
@@ -226,6 +226,11 @@ class T_properties__DifferentNameFrom(TypedMirrorNode):
 class T_properties__DistinctFrom(TypedMirrorNode):
     _tag: ClassVar[str | None] = "DistinctFrom"
     reference: U_reference
+
+
+@dataclass(frozen=True)
+class T_properties__DoubleFaced(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "DoubleFaced"
 
 
 @dataclass(frozen=True)
@@ -707,6 +712,7 @@ type U_properties = (
     | T_properties__DealtDamageThisTurn
     | T_properties__DifferentNameFrom
     | T_properties__DistinctFrom
+    | T_properties__DoubleFaced
     | T_properties__EnchantedBy
     | T_properties__EnteredThisTurn
     | T_properties__EquippedBy

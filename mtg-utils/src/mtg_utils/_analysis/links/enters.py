@@ -42,7 +42,12 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import asked_puts, legacy, terms
 from mtg_utils._analysis.links.boosts import rule_tokens
-from mtg_utils._analysis.links.choices import Option, option_of, spell_modes
+from mtg_utils._analysis.links.choices import (
+    Option,
+    offered,
+    option_of,
+    spell_modes,
+)
 from mtg_utils._analysis.links.deaths import (
     ATTACHED_EVENT,
     USE_FACTS,
@@ -51,9 +56,9 @@ from mtg_utils._analysis.links.deaths import (
     _narrowing,
     _narrowing_token,
     ability_blockers,
-    ability_key,
     card_blockers,
     delivery_blockers,
+    line_key,
     ultimate_cost,
     unit_use_facts,
 )
@@ -67,7 +72,7 @@ from mtg_utils._analysis.links.life import (
     _Way,
     granted_roots,
 )
-from mtg_utils._analysis.links.outcomes import Branch
+from mtg_utils._analysis.links.outcomes import Branch, other_arm
 from mtg_utils._analysis.links.supplies import Uses, add_spends, fewer_uses
 from mtg_utils._card_ir.crosswalk.core import namesakes_given
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -124,6 +129,7 @@ from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.gates import Gate
+    from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 #: The rule a link rests on (looked up with ``rules-lookup``).
@@ -301,6 +307,7 @@ NO_ENTER_EFFECTS: frozenset[str] = frozenset(
         "Intensify",
         "Investigate",
         "Learn",
+        "LookAtFaceDown",
         "LoseAllPlayerCounters",
         "LoseLife",
         "LoseTheGame",
@@ -568,6 +575,8 @@ class EnterLink:
     class_level: int = 0
     #: For a look at the top cards of a library, how many it looks at; 0 for none.
     looks: int = 0
+    #: Whether it looks at X cards, the X paid ("Reveal the top X cards").
+    looks_x: bool = False
     #: ... and how many of them it may take ("put a Hero, Equipment, or Vehicle card
     #: from among them onto the battlefield": one); 0 for any number.
     keeps: int = 0
@@ -663,6 +672,8 @@ class EnterLink:
     #: The mana its card's own arrival asks beside the cast (``gates.beside``: set by
     #: the number).
     beside_cast: tuple[Gate, ...] = ()
+    #: Its line's own count, on a board that reads them (``own_counts.on``).
+    own_use: Use | None = None
 
 
 # ── the record facts ───────────────────────────────────────────────────────────
@@ -747,6 +758,15 @@ def _finder_zones(node: object) -> tuple[str, ...]:
     if _FINDERS.get(tag):
         return (_FINDERS[tag],)
     return filter_named_zones(_finder_filter(node))
+
+
+def _in_its_place(tree: ConceptTree, move: object, put: object) -> bool:
+    """Whether ``put`` happens in the place of ``move`` ("Return target creature card
+    from your graveyard to your hand. If ..., return it to the battlefield instead"):
+    the replaced move never happens (CR 614.6), so the card is still where it was."""
+    sites = [terms.site(tree, node) for node in (move, put)]
+    first, second = (legacy.branches(s) if s else () for s in sites)
+    return any(one.kind == "instead" for one in second) and other_arm(first, second)
 
 
 def _of_the_set_aside(node: object) -> bool:
@@ -846,7 +866,11 @@ def _found(read: _Read, steps: list[_Step], at: int, node: TypedMirrorNode) -> _
         targeted = etag == "TargetOnly" and effect_targets(
             read.root, earlier.node, read.unit
         )
-        zones = origins or _finder_zones(earlier.node)
+        zones = origins or (
+            zone_change_origins(earlier.node, read.root)
+            if _in_its_place(read.tree, earlier.node, node)
+            else _finder_zones(earlier.node)
+        )
         return _Found("found", zones, efilt, targeted, finder=earlier.node)
     if (
         read.unit.origin == "replacement"
@@ -1374,10 +1398,18 @@ def _types(read: _Read, node: TypedMirrorNode, found: _Found) -> tuple[str, ...]
     return (PERMANENT,) if whole and not out else ()
 
 
+#: The body phase gives a card put face down that is no creature there.
+_NO_BODY = "Noncreature"
+
+
 def _is_creature(read: _Read, node: TypedMirrorNode, found: _Found) -> bool:
     """Whether the card put can be a creature: the leave family's read of a put
     (``deaths._made_by``) where it reads this one, else the shared
     ``reads.filter_can_name_creature``."""
+    if getattr(getattr(node, "face_down_profile", None), "body", None) == _NO_BODY:
+        # "return it to the battlefield face down … It's a Forest land. (It has no other
+        # types or abilities.)" (Yedora, Grave Gardener)
+        return False
     if found.named_by == "self":
         return read.tree.is_type("Creature")
     if found.named_by == "holder":
@@ -1518,11 +1550,21 @@ def _beside(found: _Found) -> tuple[str, ...]:
 
 def _keeps(node: object) -> int:
     """How many cards of a look it may take, 0 for any number (phase writes the greatest
-    number it holds)."""
+    number it holds); one where the text bounds their mana values together ("any number
+    of nonland permanent cards with total mana value 4 or less": Ao, the Dawn Sky), LOW
+    where two small ones fit."""
+    if tag_of(getattr(node, "constraint", None)) == "TotalManaValue":
+        return 1
     most, looks = getattr(node, "keep_count", None), getattr(node, "count", None)
-    if not isinstance(most, int) or most > (_fixed_count(looks) or 0):
+    if not isinstance(most, int) or most > (_fixed_count(looks) or SEARCH_COUNT_CAP):
         return 0
     return most
+
+
+def _is_x(count: object) -> bool:
+    """Whether a count is the X the card's cost asks."""
+    qty = getattr(count, "qty", None)
+    return tag_of(qty) == "Variable" and getattr(qty, "name", None) == "X"
 
 
 def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
@@ -1587,8 +1629,9 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         itself=found.named_by == "self",
         types=types,
         # "put a creature card from among them onto the battlefield": the leave family
-        # knows no object there, the types it names do; one of EACH player's graveyard
-        # (Breach the Multiverse) is no count of them all, and stays unread
+        # knows no object there, the types it names do; so do those one is chosen by out
+        # of each player's graveyard (Breach the Multiverse: "a creature or
+        # planeswalker card")
         creature=_is_creature(read, node, found)
         or (
             found.named_by == "found"
@@ -1596,6 +1639,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
             and (
                 _zone_whose(read, node, found) == "yours"
                 or set(found.zones) == {"Library"}
+                or _from_each_player(found.finder)
             )
         ),
         narrowed=() if found.named_by == "self" else _narrowed(read, node, found),
@@ -1619,6 +1663,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
             getattr(getattr(read.trigger, "constraint", None), "level", None) or 0
         ),
         looks=(_fixed_count(getattr(node, "count", None)) or 0) if tag == "Dig" else 0,
+        looks_x=tag == "Dig" and _is_x(getattr(node, "count", None)),
         keeps=_keeps(node) if tag == "Dig" else 0,
         beside=_beside(found) if types else (),
         saddled=_SADDLED
@@ -1647,6 +1692,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         delivery="delayed" if step.delayed else read.way.delivery,
         repeatable=repeatable,
         mode=step.mode if step.mode is not None else read.mode,
+        option=offered(read.tree, node),
         **_record_facts(read.tree, node),
     )
 
@@ -1722,6 +1768,18 @@ def _cast_itself(tree: ConceptTree, unit: AbilityUnit) -> EnterLink | None:
             count = getattr(leaf, "count", getattr(leaf, "amount", None))
             count = getattr(count, "value", count)
             given[kind] = given.get(kind, 0) + (count if isinstance(count, int) else 1)
+    if keyword:
+        # what the keyword's own cost asks beside its mana ("Blitz—{2}{B}{B}, Pay 2
+        # life"), written on the spell
+        paid = [
+            fixed_count(getattr(leaf, "amount", None)) or 0
+            for one in tree.units
+            for cost in one.costs
+            if cost.cost_surface == "keyword"
+            for leaf in iter_cost_leaves(cost.node)
+            if tag_of(leaf) == "PayLife"
+        ]
+        given["PayLife"] = given.get("PayLife", 0) + sum(paid)
     return EnterLink(
         card=tree.name,
         rule="CR 601.2",
@@ -1808,7 +1866,7 @@ def _tree_links(tree: ConceptTree) -> tuple[EnterLink, ...]:
     for index, unit in enumerate(tree.units):
         if waits_for_a_nth_counter(unit):
             continue
-        key = ability_key(tree, index, unit)
+        key = line_key(tree, index, unit)
         own = _unit_way(tree, unit).delivery
         blockers = list(ability_blockers(tree, unit))
         facts = {
@@ -1863,7 +1921,7 @@ def _tree_links(tree: ConceptTree) -> tuple[EnterLink, ...]:
                     repeatable=repeatable,
                     ability=key,
                     unit=f"{tree.name}|{index}",
-                    option=option_of(tree, unit, mode=link.mode),
+                    option=link.option or option_of(tree, unit, mode=link.mode),
                     cast=unit.origin == "ability" and unit.kind == "Spell",
                     from_hand=link.from_hand or "|hand:" in key,
                     unpriced=tuple(dict.fromkeys(words)),
@@ -1886,6 +1944,21 @@ def enter_links(tree: ConceptTree) -> tuple[EnterLink, ...]:
     return memo_on(tree, "_xw_enter_links", _tree_links)
 
 
+def _as_often(link: EnterLink) -> EnterLink:
+    """``link`` of a mode one use may take more than once (``choices.Option.times``):
+    up to that many cards, each time another one."""
+    times = link.option.times if link.option is not None else 1
+    if times == 1 or link.count != "one":
+        return link
+    return replace(link, count="up_to", amount=times)
+
+
+def beside_the_one(link: EnterLink) -> bool:
+    """Whether the link is every other card with the name of the one the line returns
+    ("target creature card and all other cards with the same name as that card")."""
+    return link.creature and link.narrowed == ("SameNameAsParentTarget",)
+
+
 @card_read("enter_links")
 def card_enter_links(card: dict) -> tuple[EnterLink, ...]:
     """:func:`enter_links` over every face's tree of ``card``; a link on a face
@@ -1903,7 +1976,7 @@ def card_enter_links(card: dict) -> tuple[EnterLink, ...]:
     out: list[EnterLink] = []
     for tree in trees:
         away = turned and tree.name != front
-        for link in enter_links(tree):
+        for link in map(_as_often, enter_links(tree)):
             if away:
                 unpriced = (*link.unpriced, "it transforms first")
                 out.append(

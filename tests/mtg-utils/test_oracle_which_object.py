@@ -11,6 +11,7 @@ from mtg_utils._card_ir.oracle.context import (
     ParseContext,
     whose,
 )
+from mtg_utils._card_ir.oracle.oracle_effect import sequence
 from mtg_utils._card_ir.oracle.walk import links
 from mtg_utils.testkit import test_phase_records
 
@@ -172,6 +173,13 @@ def test_the_card_is_sacrificed_when_the_creature_leaves(name):
     assert new["effect"]["effect"]["target"] == SELF
 
 
+def test_the_card_is_destroyed_when_the_creature_dies():
+    before, after = _records("Sandals of Abdallah")
+    old, new = (_chain(rec)[1]["effect"]["effect"]["effect"] for rec in (before, after))
+    assert (old["type"], old["target"]) == ("Destroy", PARENT)
+    assert new == {**old, "target": SELF}
+
+
 @pytest.mark.parametrize(
     "now",
     [
@@ -254,7 +262,7 @@ def test_when_you_do_is_a_trigger_of_its_own():
     "names",
     [
         ("Howl of the Hunt", "Ray of Frost", "Snaremaster Sprite", "Stunning Shot"),
-        ("Kjeldoran Elite Guard", "Heart Wolf", "Runesword"),
+        ("Kjeldoran Elite Guard", "Heart Wolf", "Runesword", "Sandals of Abdallah"),
     ],
 )
 def test_which_object_canary(names):
@@ -264,3 +272,34 @@ def test_which_object_canary(names):
         before, after = _records(name)
         assert _but(before, "target") == _but(after, "target")
         assert before != after, name
+
+
+# ── Two objects in one instruction ───────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("deals", "read"),
+    [
+        ("~ deals 2 damage to target creature.", False),
+        # the creature that deals it, or this card, which it hits?
+        ("It deals 2 damage to ~.", False),
+        ("You gain 2 life.", True),
+    ],
+)
+def test_it_is_not_told_behind_damage_between_two(deals, read):
+    first = "Target creature gets +1/+1 until end of turn."
+    ctx = ParseContext()
+    for one in (first, deals):
+        said = sequence.sentence(ctx, one)
+        assert said is not None
+        ctx = said.after
+    assert (sequence.sentence(ctx, "Untap it.") is not None) == read
+
+
+def test_what_is_done_when_you_do_is_said_of_each_instruction():
+    """ "When you do, each player discards a card and sacrifices a creature": one
+    reflexive ability (CR 603.12), and phase says so on each body of seven cards."""
+    _before, after = _records("Rankle, Pitiless Trickster")
+    (enters,) = [t for t in after["triggers"] if t["mode"] == "ChangesZone"]
+    _pays, *does = links(enters["execute"])
+    assert [body["condition"] for body in does] == [{"type": "WhenYouDo"}] * 2

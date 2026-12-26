@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils._analysis.links import ability_classes as ac
-from mtg_utils._analysis.links import answers, opened
+from mtg_utils._analysis.links import answers
 from mtg_utils._analysis.links.effect_events import table
 from mtg_utils._analysis.links.families import FAMILIES, card_row
 from mtg_utils._analysis.links.impact import BOARDS
@@ -104,9 +104,8 @@ def test_energy_no_ability_of_the_card_spends_is_learned():
     assert not _silent(test_card("Tune the Narrative"))
 
 
+# invariant: the grammar read this card's discard before our parser did
 def test_a_discard_under_an_unless_is_read():
-    got = ac.classify(card_row(test_card("Oblivious Bookworm"), LIMITED))
-    assert opened.UNLESS not in {a.sub for a in got}
     assert _silent(test_card("Oblivious Bookworm")) == set()
 
 

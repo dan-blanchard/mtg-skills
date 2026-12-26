@@ -65,14 +65,19 @@ class ParseContext:
     person did ("each opponent loses 1 life and discards a card"). ``chose``: a player
     was chosen before. ``group``: phase's number for the next player chosen.
     ``sacrificed``: the cost sacrificed something, and no instruction since did.
-    ``paid_x``: "X" is what was paid for {X}. ``at``: how many instructions stand in
-    front of this one, which is phase's number for an object it chooses. ``moved``: from
+    ``paid_x``: "X" is what was paid for {X}; ``tells_x``: the words say what it is.
+    ``at``: how many instructions stand in front of this one, which is phase's number
+    for an object it chooses. ``moved``: from
     which zone to which the event moved its object. ``stands``: the zone the card itself
     is in, as an "if" in front asks ("if this card is exiled").
     ``paid``: what the cost did to the one object it took ("tapped"). ``moved_as``: what
     the instruction before did to the one object it moved ("returned"). ``several``: the
     objects it acted on, where they were more than one ("those"): the filter it called
-    them by, or phase's word for what it chose.
+    them by, or phase's word for what it chose. ``theirs``: whose permanents an
+    instruction before spoke of, where that was one player it targets ("creatures target
+    player controls"). ``color``: the one "that color" is, in an instruction done "for
+    each color". ``revealed``: the instruction before showed cards of your library
+    ("from among them").
     ``moved_as`` outlasts an instruction that moves nothing, and is not told where two
     moved something."""
 
@@ -86,12 +91,16 @@ class ParseContext:
     group: int = FIRST_GROUP
     sacrificed: bool = False
     paid_x: bool = False
+    tells_x: bool = False
     at: int = 0
     moved: tuple[str | None, str | None] | None = None
     stands: str | None = None
     paid: str | None = None
     moved_as: str | None = None
     several: Named | None = None
+    theirs: str | None = None
+    color: str | None = None
+    revealed: bool = False
 
     def it(self) -> Named | None:
         """What "it" stands for: the object of the instruction before, else the event's;
@@ -121,6 +130,14 @@ class ParseContext:
         one = _the_one(spoken)
         return PARENT if one is not None and one.node == PARENT else None
 
+    def that_players(self) -> str | dict | None:
+        """Whose a permanent is that "that player controls", by phase's
+        ``ControllerRef``: the player named before, else the one target whose permanents
+        an instruction spoke of. Nothing where the words may mean another."""
+        if self.player is not None:
+            return whose(self.player)
+        return None if self.chose or self.event == UNTOLD else self.theirs
+
     def with_a_player_chosen(self, who: dict | None = None) -> ParseContext:
         """ "That player" is the chosen one, ``who``, where nobody was
         named before; a second "target player" would need a number of its own."""
@@ -147,11 +164,14 @@ class ParseContext:
         return told if acted_on is None else replace(told, last=acted_on, guard=None)
 
     def having_done(self, body: dict) -> ParseContext:
-        """What the instruction ``body`` did, as "this way" and "those" speak of it."""
+        """What the instruction ``body`` did, as "this way", "those" and "that player
+        controls" speak of it."""
         went = self.moved_as
         if (body.get("effect") or {}).get("type") in _MOVES:
             went = _moved_as(body) if went is None else None
-        return replace(self, moved_as=went, several=_several_of(body))
+        theirs = _whose_it_speaks_of(body) or self.theirs
+        done = replace(self, moved_as=went, several=_several_of(body))
+        return replace(done, theirs=theirs, revealed=_reveals(body))
 
     def of_each(self, kinds: frozenset[str]) -> ParseContext:
         """The context of what is done for each of several: "it" is the one of them."""
@@ -222,8 +242,9 @@ def kinds_of(node: object) -> frozenset[str]:
     kinds = {kind.lower() for kind in held if isinstance(kind, str)}
     if kinds & _PERMANENT:
         kinds.add("permanent")
-    zones = [p.get("type") for p in node.get("properties") or ()]
-    if "InZone" in zones:
+    props = node.get("properties") or ()
+    zones = [p.get("zone") for p in props if p.get("type") == "InZone"]
+    if any(zone != "Battlefield" for zone in zones):
         kinds.add("card")
     return frozenset(kinds)
 
@@ -319,6 +340,28 @@ def chosen_player(body: dict) -> dict | None:
     return {"type": "DeclaredPlayer", "group": group}
 
 
+#: Phase's word for the one player an instruction targets, as whose a permanent is.
+_THE_TARGET = "TargetPlayer"
+
+
+def _whose_it_speaks_of(body: dict) -> str | None:
+    """Whether the effect of ``body`` is on permanents of a player it targets, once and
+    for one player: under "for each opponent" the word stands for each of them."""
+    if body.get("multi_target") or any(map(body.get, _SEVERAL)):
+        return None
+    return _THE_TARGET if _is_said(body.get("effect"), _THE_TARGET) else None
+
+
+def _is_said(node: object, whose_it_is: str) -> bool:
+    """Whether a filter under ``node`` is for the permanents of ``whose_it_is``."""
+    if isinstance(node, list):
+        return any(_is_said(held, whose_it_is) for held in node)
+    if not isinstance(node, dict):
+        return False
+    own = node.get("controller") == whose_it_is
+    return own or _is_said([*node.values()], whose_it_is)
+
+
 def whose(player: dict) -> str | dict:
     """``player`` as phase's ``ControllerRef`` says whose a permanent is."""
     said = {name: held for name, held in player.items() if name != "type"}
@@ -341,7 +384,7 @@ def acted_on(body: dict) -> Named | None:
     )
     chosen = isinstance(target, dict) and target.get("type") in ("Typed", "Or")
     single = effect.get("scope", {"type": "Single"}) == {"type": "Single"}
-    if chosen and one and single and kind in _ON_A_TARGET:
+    if chosen and one and single and kind in ON_A_TARGET:
         return Named(PARENT, kinds_of(target))
     return UNTOLD
 
@@ -370,6 +413,16 @@ OF_A_GROUP = frozenset(
         "PutCounterAll",
     }
 )
+
+
+#: Instructions that show the top of your library, or go through it.
+_SHOWS = frozenset({"RevealTop", "RevealUntil"})
+
+
+def _reveals(body: dict) -> bool:
+    effect = body.get("effect") or {}
+    kind, yours = effect.get("type"), effect.get("player") == {"type": "Controller"}
+    return yours and (kind in _SHOWS or (kind == "Dig" and bool(effect.get("reveal"))))
 
 
 def _several_of(body: dict) -> Named | None:
@@ -405,7 +458,7 @@ def paid_as(cost: object) -> str | None:
 #: another: each time or part of it names an object of its own.
 _SEVERAL = ("player_scope", "repeat_for", "instruction_join")
 #: Instructions whose typed ``target`` is one object chosen as a target.
-_ON_A_TARGET = frozenset(
+ON_A_TARGET = frozenset(
     {
         "SetTapState",
         "PutCounter",
@@ -419,4 +472,4 @@ _ON_A_TARGET = frozenset(
     }
 )
 #: Those that may choose several, an effect for a while among them.
-_ON_TARGETS = _ON_A_TARGET | {"GenericEffect"}
+_ON_TARGETS = ON_A_TARGET | {"GenericEffect"}

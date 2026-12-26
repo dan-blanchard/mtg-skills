@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from mtg_utils._analysis.links import bodies as body_module
+from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import having, holds, how_many, terms, token_counts
 from mtg_utils._analysis.links.bodies import body_links as bodies_of
 from mtg_utils._analysis.links.bodies import card_body_links
@@ -231,10 +232,9 @@ def test_an_arm_of_a_choice_keeps_its_own_reading():
     )  # the curve by size, 2026-12-24
 
 
-@pytest.mark.parametrize(
-    "name",
-    ["Ocelot Pride", "Of Herbs and Stewed Rabbit", "Ob Nixilis, the Ascended"],
-)
+# invariant: these two hold on the base of 2026-12-25 too, by design; the card whose own
+# Foods are counted since (Of Herbs and Stewed Rabbit) stands in test_links_how_many.py
+@pytest.mark.parametrize("name", ["Ocelot Pride", "Ob Nixilis, the Ascended"])
 def test_a_supply_of_the_cards_own_is_not_the_average_decks(name):
     card = test_card(name)
     (link,) = card_body_links(card)
@@ -385,14 +385,17 @@ def test_a_later_event_no_file_counts_is_a_condition():
     [
         # one firing: .7 x the share of seen copies cast (data/arrival.json), never
         # above the repeating reading (Fathom Fleet Captain, on an attack)
-        # repinned (wave1-mends): "if a creature died this turn" counted: 2.27 / 1.93
-        # end steps out x .26 / .28; the price not weighed beside it (HIGH)
-        ("Liliana's Devotee", (0.58, 0.593), (0.52, 0.536)),
-        ("Death-Priest of Myrkul", (0.531, 0.543), (0.47, 0.482)),
-        ("Tivash, Gloom Summoner", (0.516, 0.526), (0.353, 0.363)),  # from the code
+        # repinned (join-left-numbers-3): "if a creature died this turn" counted: 2.27 /
+        # 1.93 end steps out x .26 / .28, x .7 for the price nobody counts
+        ("Liliana's Devotee", (0.406, 0.415), (0.364, 0.375)),
+        ("Death-Priest of Myrkul", (0.372, 0.381), (0.329, 0.338)),
+        # .744 / .512 cast x .7 for the life paid x .71 / .76 that you ever gained life
+        # by one of her end steps: .5 on each, her own lifelink among it
+        ("Tivash, Gloom Summoner", (0.36, 0.38), (0.265, 0.282)),
         ("Fathom Fleet Captain", (0.40, 0.43), (0.38, 0.41)),
-        # a Wizard entering (turn_counts) .058 / .059 x .7 for its {1}
-        ("Inalla, Archmage Ritualist", (0.040, 0.042), (0.040, 0.043)),
+        # a Wizard entering x .7 for its {1}: FIN's .083 on limited; on Brawl half of
+        # your nontoken creatures that enter, .327 (G800)
+        ("Inalla, Archmage Ritualist", (0.057, 0.060), (0.215, 0.24)),
     ],
 )
 def test_a_price_beside_a_condition_is_one_firing(name, limited, brawl):
@@ -441,3 +444,67 @@ def test_a_condition_with_no_reason_found_is_no_timing_word(monkeypatch):
     (node,) = body_module.token_makers(tree, unit)
     assert link.gated
     assert body_module._timing_words(tree, unit, node, "") == (True, "")
+
+
+@pytest.mark.parametrize(
+    ("name", "counts", "low", "high"),
+    [
+        # by hand 1.90: cast on .632 of its copies (its own count), 1.87 creatures of
+        # yours at the end of turn 4, 2.32, 2.66, 2.91, 3.10, 3.25 after it
+        ("Moogles' Valor", "creatures", 1.75, 2.05),
+        # by hand 1.07 to 1.19: cast on .455, 2.15 to 2.9 nontoken creatures
+        ("Multiversal Incursion", "yours:Creature & NonToken", 1.0, 1.25),
+    ],
+)
+def test_one_for_each_of_a_group_is_as_many_as_the_group(name, counts, low, high):
+    card = test_card(name)
+    (link,) = card_body_links(card)
+    assert (link.count, link.counts, link.count_times) == (None, counts, 1)
+    assert low < bodies(card, LIMITED) < high
+
+
+def test_a_group_nobody_counts_is_read_as_one_and_says_so():
+    """The graveyard's creature cards and your creature tokens are counted; the Auras
+    and Equipment attached to one creature are not."""
+    grist = test_card("Grist, Voracious Larva")
+    assert having.BURIED in {link.counts for link in card_body_links(grist)}
+    rhys = test_card("Rhys the Redeemed")
+    assert "yours:Creature & Token" in {ln.counts for ln in card_body_links(rhys)}
+    valduk = test_card("Valduk, Keeper of the Flame")
+    (link,) = card_body_links(valduk)
+    assert token_counts.number_unread(valduk, link, LIMITED)
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # {3}{G/P} turns it on about half its casts: one as it turns, one as it dies
+        ("Blightreaper Thallid", 0.5, 0.8),
+        # a Siege that falls on half its casts, then about one use of two tokens
+        ("Invasion of Mercadia", 0.4, 0.8),
+        # six mana to turn, then a hit on a player
+        ("Shrill Howler", 0.05, 0.2),
+        # a spell prepared once, cast on two thirds of its creature's casts
+        ("Strife Scholar", 0.7, 1.2),
+        # prepared as it comes, and again for each creature card in the graveyard
+        ("Lluwen, Exchange Student", 1.1, 1.8),
+        # six artifacts to craft it
+        ("Tetzin, Gnome Champion", 0.2, 0.9),
+    ],
+)
+def test_a_back_makes_its_tokens_on_the_turns_it_is_the_back(name, low, high):
+    """The count the tuner reads (``impact.bodies``) and the card's own sheet are one:
+    a back's makers read as if they were always there made 1.1 to 2.8."""
+    card = test_card(name)
+    got = bodies(card, LIMITED)
+    assert low < got < high
+    tokens = next(f for f in fm.FAMILIES if f.label == "tokens")
+    sheet = fm.read_by_face(tokens, card, LIMITED, None)
+    assert got == pytest.approx(sum(f.value or 0 for f in sheet), abs=0.001)
+
+
+# invariant: one of a number nobody counts makes its two, as before the number was read
+def test_one_of_an_uncounted_number_makes_all_its_tokens():
+    """ "For each opponent who controlled a creature returned this way, you create two
+    1/1 Faeries": six mana, cast on two thirds of the copies, one opponent's two."""
+    assert 1.1 < bodies(test_card("Faerie Slumber Party"), LIMITED) < 1.5

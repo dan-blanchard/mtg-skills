@@ -41,9 +41,10 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links import five_colours, having, legacy, terms
+from mtg_utils._analysis.links import five_colours, having, how_often, legacy, terms
 from mtg_utils._analysis.links.choices import (
     Option,
+    as_often,
     of_its_half,
     option_of,
     spell_modes,
@@ -54,6 +55,7 @@ from mtg_utils._analysis.links.deaths import (
     ability_key,
     card_blockers,
     delivery_blockers,
+    line_key,
     ultimate_cost,
     unit_delivery,
     unit_use_facts,
@@ -75,6 +77,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     _iter_typed_nodes,
     ability_cost,
     aggregate_filter,
+    an_opponent_may,
     attacking_player_side,
     chapter_number,
     controller_side,
@@ -117,11 +120,13 @@ from mtg_utils._card_ir.crosswalk.reads import (
 )
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
 from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
+from mtg_utils._card_ir.oracle.slots import OUR_EFFECTS
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import land_drop_faces, tapped_entries
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.gates import Gate
+    from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 #: route -> the rule it rests on (each looked up with ``rules-lookup``).
@@ -406,6 +411,7 @@ NO_LIFE_EFFECTS: frozenset[str] = frozenset(
         "Intensify",
         "Investigate",
         "Learn",
+        "LookAtFaceDown",
         "LoseAllPlayerCounters",
         "LoseTheGame",
         "Mana",
@@ -494,7 +500,7 @@ NO_LIFE_EFFECTS: frozenset[str] = frozenset(
     }
 )
 
-_EFFECT_TAGS: frozenset[str] = frozenset(EFFECT_VARIANTS)
+_EFFECT_TAGS: frozenset[str] = OUR_EFFECTS.union(EFFECT_VARIANTS)
 
 #: Fields of the shared effect walk (``reads.effect_child_items``) whose child
 #: starts a body of its own (an alternative, not the next instruction).
@@ -604,6 +610,9 @@ class LifeLink:
     amount_key: str = ""
     amount_times: int = 1
     amount_made: int = 0
+    #: The least a counted amount can be by the words, 0 where it can be none
+    #: (:mod:`least`): what the number reads where no file answers.
+    amount_least: int = 0
     #: A trigger's rate where the rules give it (``mana._rated_by``'s
     #: reading): a player drawing a card (``reads.drawing_players``,
     #: ``draws:<players>``: CR 504.1, each player draws once on each of their
@@ -689,6 +698,11 @@ class LifeLink:
     hosted: int | None = None
     landfall: bool = False
     rate_event: str | Event = ""
+    #: What a trigger its line hands to another permanent waits for: a made token's own
+    #: (``how_often.of_a_token``), or one of the creature the card is on
+    #: (``how_often.of_its_bearer``). Its uses are counted over that one's turns
+    #: (``impact.given_fires``); ``None`` for any other.
+    given_event: Event | None = None
     #: For "whenever a player casts ..., ... to that player": whose casts this half
     #: counts and of which kind, ``yours:<kind>`` or ``theirs:<kind>`` of
     #: ``data/own_cast_rates.json`` (:func:`_by_caster`); ``""`` for any other link.
@@ -725,6 +739,8 @@ class LifeLink:
     lone_attacker: bool = False
     #: What its whole line waits for, by own turn (``gates.on``: set by the number).
     waits_for: tuple[Gate, ...] = ()
+    #: Its line's own count, on a board that reads them (``own_counts.on``).
+    own_use: Use | None = None
 
 
 # ── the record facts ───────────────────────────────────────────────────────────
@@ -740,17 +756,25 @@ def counted_share(whose: str) -> terms.Share:
 
 
 def _record_facts(
-    tree: ConceptTree, node: object, verb: str, *, share: terms.Share, keyword: str = ""
+    tree: ConceptTree,
+    node: object,
+    verb: str,
+    *,
+    share: terms.Share,
+    keyword: str = "",
+    root: object = None,
 ) -> dict[str, Any]:
     """An instruction's record facts (``links.terms``' views, the design's
-    §4.3, as they are: the life family has no departures), read on
-    ``share``. A link with no record raises, as every family's does."""
+    §4.3), read on ``share``, with what the trigger ``root`` writes beside its event
+    (``legacy.beside_the_event``: the life family's one departure). A link with no
+    record raises, as every family's does."""
     found = terms.keyword_site(tree, keyword) if keyword else terms.site(tree, node)
     if found is None:
         msg = f"{tree.name}: a life link ({verb}) with no terms record"
         raise LookupError(msg)
     rec = terms.resolved(found.record, share)
     site = found if rec is found.record else dataclasses.replace(found, record=rec)
+    site = legacy.beside_the_event(site, root, node)
     return {
         "conditional": terms.conditional(site),
         "own_condition": terms.own_condition(site),
@@ -1010,9 +1034,10 @@ def _opposing(read: _Read, slot: object) -> str:
     a land an opponent controls enters": Polluted Bonds), the player your own creature
     deals combat damage (CR 506.2: Krydle), the controller of the creature that blocks
     or is blocked by it (Assembled Alphas), each player of a "for each opponent who
-    doesn't" (Braids); ``""`` for any other ("whenever a player casts" is both sides':
-    :func:`_by_caster`). The creature an Equipment or an Aura is on, or that has the
-    trigger from another permanent, is yours unless its holder is an opponent
+    doesn't" (Braids), the opponent who took the choice the trigger offers ("Any
+    opponent may have you ..."); ``""`` for any other ("whenever a player casts" is both
+    sides': :func:`_by_caster`). The creature an Equipment or an Aura is on, or that has
+    the trigger from another permanent, is yours unless its holder is an opponent
     (Quietus Spike, Ninja's Blades)."""
     node, tag = read.trigger, tag_of(slot)
     if node is None:
@@ -1036,7 +1061,7 @@ def _opposing(read: _Read, slot: object) -> str:
             player_scope_tag(getattr(n, "player_scope", None))
             for n in iter_typed_nodes(getattr(node, "execute", None))
         } - {None}
-        return "theirs" if scopes == {"Opponent"} else ""
+        return "theirs" if scopes == {"Opponent"} or an_opponent_may(node) else ""
     return ""
 
 
@@ -1156,6 +1181,7 @@ def _counted_amount(read: _Read, step: _Step, count: object) -> dict[str, Any]:
     ("create two Thopter artifact creature tokens ... X life, where X is the number of
     artifacts you control")."""
     from mtg_utils._analysis.links import having, how_many
+    from mtg_utils._analysis.links.least import least_of
 
     before: list[object] = []
     for other in _steps(read.root):
@@ -1174,7 +1200,13 @@ def _counted_amount(read: _Read, step: _Step, count: object) -> dict[str, Any]:
             if tag_of(node) == "Token" and "Artifact" in list_field(node, "types")
         ]
         made = sum(n or 0 for n in tokens)
-    return {"amount_key": key, "amount_times": times or 1, "amount_made": made}
+    least = least_of(count, read.tree, read.unit, read.way.delivery, tuple(before))
+    return {
+        "amount_key": key,
+        "amount_times": times or 1,
+        "amount_made": made,
+        "amount_least": least,
+    }
 
 
 def _its_own(read: _Read, count: object, before: list[object]) -> bool:
@@ -1252,7 +1284,9 @@ def _link(
         board_count=board_count,
         total_asked=_total_asked(read.root, step.node),
         instead="" if whose == "yours" else given_instead(read.root, node),
-        **_record_facts(read.tree, node, verb, share=counted_share(whose)),
+        **_record_facts(
+            read.tree, node, verb, share=counted_share(whose), root=read.root
+        ),
         **more,
     )
 
@@ -1698,6 +1732,8 @@ class Granted:
     own_death: bool = False
     #: The instruction that makes the token that has it, else ``None``.
     token: object = None
+    #: Whether what has it is the one object the card is attached to.
+    borne: bool = False
 
 
 def granted_roots(tree: ConceptTree, unit: AbilityUnit) -> Iterator[Granted]:
@@ -1753,6 +1789,9 @@ def granted_roots(tree: ConceptTree, unit: AbilityUnit) -> Iterator[Granted]:
                 body if body_kind == "trigger" else None,
                 is_made_tokens_end(body, given_to),
                 given_to if kind == "token" else None,
+                kind == "granted"
+                and unit.origin == "static"
+                and how_often.on_its_bearer(given_to),
             )
 
 
@@ -1768,6 +1807,24 @@ def _hobbles(tree: ConceptTree) -> bool:
         for unit in tree.units
         for sdef in iter_static_defs(unit.node)
     ) and bool(lock_links(tree))
+
+
+def _a_holder(unit: AbilityUnit, holder: str) -> tuple[Gate, ...]:
+    """The gate of an ability a static hands to a kind of permanent of yours ("Other
+    Caves you control have '{T}, Pay 1 life: Add one mana of any color'", Forgotten
+    Monument): you have one to use it; ``()`` where the kind is not read."""
+    from mtg_utils._analysis.links import holds  # they read this family
+    from mtg_utils._analysis.links.gates import Gate
+
+    if unit.origin != "static" or holder != "yours":
+        return ()
+    held = holds.kind_held(getattr(unit.node, "affected", None))
+    if held is None:
+        return ()
+    parts = held[0].split(" & ")
+    # a Cave is a land by its type (CR 205.3i): the count of its kind holds no more
+    kind = " & ".join(p for p in parts if p != "Type:Land") or held[0]
+    return (Gate(kind, 1, itself=not held[1]),)
 
 
 def _granted_links(
@@ -1792,10 +1849,11 @@ def _granted_links(
             # a handed-out ability's own cost of life ("All Slivers have
             # 'Pay 2 life: …'"), paid by the holder's controller
             step = _Step(paid, 0, None, delayed=False)
-            yield _link(
+            pays = _link(
                 read, step, "pay", "PayLife", _as_holder("yours", holder),
                 getattr(paid, "amount", None), surface="activation",
             )  # fmt: skip
+            yield replace(pays, waits_for=_a_holder(unit, holder))
         for link in _root_links(read, f"{key}|granted:{granted.ordinal}"):
             yield replace(
                 link,
@@ -1803,6 +1861,14 @@ def _granted_links(
                 tap=cost.tap if cost is not None else False,
                 spends_itself=cost.spends_itself if cost is not None else False,
                 own_death=granted.own_death or link.own_death,
+                given_event=how_often.of_another(
+                    tree,
+                    granted.token,
+                    granted.trigger,
+                    borne=granted.borne,
+                    ends=granted.own_death,
+                    theirs=holder == "theirs",
+                ),
                 holders=how_many.THEIR_DEAD if theirs else "",
                 branch=made + link.branch,
             )
@@ -1957,7 +2023,7 @@ def _tree_links(tree: ConceptTree) -> tuple[LifeLink, ...]:
     for index, unit in enumerate(tree.units):
         if waits_for_a_nth_counter(unit):
             continue
-        key = ability_key(tree, index, unit)
+        key = line_key(tree, index, unit)
         own = _unit_way(tree, unit).delivery
         rated = drawing_players(unit, controller_is_you=True)
         blockers = [
@@ -2092,7 +2158,7 @@ def card_life_links(card: dict) -> tuple[LifeLink, ...]:
         if turned and tree.name != front
         else link
         for tree in trees_for(dict(card))
-        for link in of_its_half(tree, life_links(tree))
+        for link in as_often(of_its_half(tree, life_links(tree)), "amount")
     )
     return made + tuple(
         link

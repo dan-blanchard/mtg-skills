@@ -138,7 +138,9 @@ _DERIVED_MEMOS: list[dict] = []
 
 def derived_memo() -> dict:
     """A reader's own memo of values read off a card's signal trees, which
-    :func:`clear_caches` drops with the trees it was read from."""
+    :func:`clear_caches` drops with the trees it was read from. Not
+    ``_card_ir.trees.derived_memo``, whose answers are read off the card's own trees
+    and go with that module's caches; neither empties the other's."""
     memo: dict = {}
     _DERIVED_MEMOS.append(memo)
     return memo

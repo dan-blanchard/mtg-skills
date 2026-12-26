@@ -65,7 +65,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from mtg_utils._analysis.links.deaths import card_leave_links, leave_arms_read
+from mtg_utils._analysis.links import gates
+from mtg_utils._analysis.links.deaths import (
+    card_leave_links,
+    kept_by_you,
+    leave_arms_read,
+)
 from mtg_utils._analysis.links.impact import (
     LIMITED,
     arms_held,
@@ -143,10 +148,11 @@ def is_reuse(link: DeathLink) -> bool:
 
 def reads_link(link: DeathLink, side: Side) -> bool:
     """Whether ``link`` is one this number counts on ``side``: on yours a blink or a
-    re-use; on theirs an either-side blink (counted 0, :data:`TEMPO`)."""
+    re-use; on theirs an either-side blink (counted 0, :data:`TEMPO`), but for one that
+    never gives an opponent's back (``deaths.kept_by_you``: the removal number's)."""
     if side == "yours":
         return is_blink(link) or is_reuse(link)
-    return is_blink(link) and link.whose == _EITHER
+    return is_blink(link) and link.whose == _EITHER and not kept_by_you(link)
 
 
 def counted_links(card: dict, side: Side) -> list[DeathLink]:
@@ -164,7 +170,7 @@ def zero_word(link: DeathLink, _board: Board) -> str:
     """Why this number counts ``link`` 0 by its own facts, or ``""``: either side's
     blink on the opponents' side (:data:`TEMPO`), a link that names no creature of
     yours (:data:`NONCREATURE_UNREAD`)."""
-    if link.whose == _EITHER:
+    if link.whose == _EITHER and not kept_by_you(link):
         return TEMPO
     if _names_no_creature(link):
         return NONCREATURE_UNREAD
@@ -208,13 +214,16 @@ def link_events(card: dict, link: DeathLink, board: Board, side: Side) -> float:
     ``side``, per seen copy: 0 on the opponents' side and where the link names no
     creature of yours; else the removal number's reading on your side
     (``impact.card_link_impact``), a blink of the card itself not capped at once, its
-    return to hand under a condition the line states at the condition value; one that
-    waits for a kind of creature to enter comes when that is counted to (``how_often``),
-    in the uses themselves."""
+    return to hand under a condition the line states at that condition's counted share
+    (``gates.settled``), else at the condition value; one that waits for a kind of
+    creature to enter comes when that is counted to (``how_often``), in the uses
+    themselves."""
     if side != "yours" or _names_no_creature(link):
         return 0.0
-    asked = is_reuse(link) and link.whose == "self" and link.conditional
-    return (board.conditional if asked else 1.0) * card_link_impact(
+    held = 1.0
+    if is_reuse(link) and link.whose == "self" and link.conditional:
+        held = board.conditional if link.held_share is None else link.held_share
+    return held * card_link_impact(
         card,
         link,
         board,
@@ -246,10 +255,13 @@ class Reentered:
 def _part(
     card: dict, links: list[DeathLink], board: Board
 ) -> tuple[float, str, frozenset[str]]:
+    links = [gates.settled(link, card, board) for link in links]
     scored = [(link_events(card, link, board, "yours"), link) for link in links]
     if not scored:
         return 0.0, "", frozenset()
-    total = sum_by_ability(outcomes_weighed(scored, board), event_rate=board.event_rate)
+    total = sum_by_ability(
+        outcomes_weighed(scored, board, card=card), event_rate=board.event_rate
+    )
     sized = [link for got, link in scored if got]
     status = _worst(link_status(link, board) for link in sized)
     words = frozenset().union(*(link_words(link) for link in sized))

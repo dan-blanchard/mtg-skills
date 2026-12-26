@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py + impact/counts-tail/write_rows.py + impact/energy-uses/write_quick_pass.py + impact/misreads-2/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/cards-later/write_rows.py + impact/owed-last/write_rows.py + impact/becomes/rows.py + impact/exile-until/quick_row.py + impact/token-counts/rows.py + ~/mtg/tuner-work/cause-graph/impact/small-families/review/fixes.py + impact/small-families-2/rows_s2.py + impact/small-families-3/rows_s3.py + impact/misreads-4/fix/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/packet-boosts-1/rows_table.py + impact/reads-cond-3/rows_table.py + ~/mtg/tuner-work/cause-graph/impact/readers-code-2/quick_pass_table.py + impact/words-1/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/words-2/quick_pass_table.py + impact/words-k/quick_rows.py + impact/removal-small/quick_row.py + impact/counts3-a/quick_pass_table.py + impact/mend-words/quick_row.py + impact/mend-counts-cd/rows.py + impact/counts3-e/rows.py + impact/words-4/quick_pass_table.py + impact/words-6/rows.py + impact/mend-words-6/rows.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py + impact/counts-tail/write_rows.py + impact/energy-uses/write_quick_pass.py + impact/misreads-2/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/cards-later/write_rows.py + impact/owed-last/write_rows.py + impact/becomes/rows.py + impact/exile-until/quick_row.py + impact/token-counts/rows.py + ~/mtg/tuner-work/cause-graph/impact/small-families/review/fixes.py + impact/small-families-2/rows_s2.py + impact/small-families-3/rows_s3.py + impact/misreads-4/fix/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/packet-boosts-1/rows_table.py + impact/reads-cond-3/rows_table.py + ~/mtg/tuner-work/cause-graph/impact/readers-code-2/quick_pass_table.py + impact/words-1/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/words-2/quick_pass_table.py + impact/words-k/quick_rows.py + impact/removal-small/quick_row.py + impact/counts3-a/quick_pass_table.py + impact/mend-words/quick_row.py + impact/mend-counts-cd/rows.py + impact/counts3-e/rows.py + impact/words-4/quick_pass_table.py + impact/words-6/rows.py + impact/mend-words-6/rows.py + ~/mtg/tuner-work/cause-graph/impact/left-numbers-2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/mend-left-numbers-2/quick_pass_table.py + impact/mend-judged-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/both-happen/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/both-happen-2/quick_pass_table.py + impact/words-8/rows.py + impact/join-words-8/rows.py + ~/mtg/tuner-work/cause-graph/impact/words-7/rows.py + ~/mtg/tuner-work/cause-graph/impact/join-next-56/rows.py + impact/words-5/rows.py + impact/join-words-5/rows.py + impact/left-numbers-3/rows.py + ~/mtg/tuner-work/cause-graph/impact/join-left-numbers-3/rows.py + ~/mtg/tuner-work/cause-graph/impact/popular-gaps/quick_pass_table.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -53,6 +53,10 @@
   }
  },
  "kind_steps": {
+  "FaceDown": {
+   "step": "seldom",
+   "why": "the others' creatures that lie face down (Yarus, Roar of the Old Gods), a kind no file counts, of your creatures that die or hit: a 2/2 for three mana, turned up before most fights that matter. LOW in a deck of morphs and disguises; row R2B.step.o4 has them sometimes among the creatures you control, where they lie and do nothing"
+  },
   "WithKeyword:Deathtouch": {
    "step": "seldom",
    "why": "G764: the others' creatures with deathtouch, a kind no file counts; of the other creatures' hits on a player .03 (MOM) and .09 (FIN) were by one"
@@ -120,7 +124,7 @@
    "direction": "low",
    "why": "a one-turn boost an ability delivers under an intervening if or on an attack's chosen defender: the M-T2 reading of the unit as if it held; an attack at a player is nearly every attack, so it reads low (HIGH for battalion and for 'total power 6': a one- or two-drop seldom attacks so); the one condition value (general_inputs.json `condition`, measured 0.696 by E39 on conditional draw and removal links and carried, its reads_rule: 'every number reads this one value for every condition'): the board's own figure for 'a condition of a card's own text held', read here for a condition this family does not read yet (decision 80)",
    "decision": "80, 88",
-   "example": "Thrashing Frontliner"
+   "example": "Goblin Bushwhacker"
   },
   {
    "id": "Q1.4",
@@ -387,13 +391,13 @@
    "formula": "alone",
    "lift": null,
    "factor": {
-    "per_link": "modes",
-    "what": "1 / the face's typed modes (CR 700.2); a chained spell's units all happen: 1"
+    "value": 1,
+    "what": "none: a mode at its full number (the owner's decision 125); a chained spell's units all happen"
    },
    "status": "quick pass",
-   "direction": "low",
-   "why": "a modal or chained spell's pump: its mode's pump part alone through the trick run's rows, times its mode share (one mode of the face's typed modes, each alike; a 'choose two' reads low); its other modes read by their own families",
-   "decision": "decision 79 (by rule), 13, 74, 75, 88; G258",
+   "direction": "either",
+   "why": "a modal or chained spell's pump: its mode's pump part alone through the trick run's rows, at its full number; the modes of one choice are compared as wholes, or those one cast takes together are added (links/taken_together); its other modes read by their own families",
+   "decision": "decision 79 (by rule), 13, 74, 75, 88, 122, 125, 263; G258",
    "example": "Fatehold Charm"
   },
   {
@@ -526,7 +530,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "a static of the card's own on its own creature body (a fixed raise, a measured keyword column, the flying kind, haste) as long as a typed condition holds: the anthem's reading on its own body (the band difference of its kind's rent and the keyword rents it does not print, decisions 29 and 30) over its turns out, and haste's arrival-turn attack of its own body (printed haste's measured rates) in one opponent's life points, never added; the one condition value (general_inputs.json `condition`, measured 0.696 by E39 on conditional draw and removal links and carried, its reads_rule: 'every number reads this one value for every condition'), as batch Q1 reads a condition (decision 80; the kinds quick_pass.admits leaves out keep their word)",
+   "why": "a static of the card's own on its own creature body (a fixed raise, a measured keyword column, the flying kind, haste) as long as a typed condition holds: the anthem's reading on its own body (what each point adds to it for a turn, body_presence.json's step, G762, and the keyword rents it does not print, decision 30) over its turns out, and haste's arrival-turn attack of its own body (printed haste's measured rates) in one opponent's life points, never added; the one condition value (general_inputs.json `condition`, measured 0.696 by E39 on conditional draw and removal links and carried, its reads_rule: 'every number reads this one value for every condition'), as batch Q1 reads a condition (decision 80; the kinds quick_pass.admits leaves out keep their word)",
    "decision": "29, 30, 80, 88",
    "example": "Dragon's Rage Channeler"
   },
@@ -541,7 +545,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "a keyword counter (CR 122.1b) on a measured column or the flying kind: the counters' reading (the creature it lands on: the card's own body placed once, or a fresh average creature of yours, decision 32) with the keyword's stock in place of a P/T band difference (decision 30's granted keyword read at the printed keyword's figure), from its placement; a protective counter is the protection slice's, a repeated one on itself and a keyword with no column keep their word",
+   "why": "a keyword counter (CR 122.1b) on a measured column or the flying kind: the counters' reading (the creature it lands on: the card's own body placed once, or a fresh average creature of yours, decision 32) with the keyword's stock in place of a P/T step (decision 30's granted keyword read at the printed keyword's figure), from its placement; a protective counter is the protection slice's, a repeated one on itself and a keyword with no column keep their word",
    "decision": "30, 32, 75, 88",
    "example": "Ajani Fells the Godsire"
   },
@@ -638,7 +642,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "a printed prowess (CR 702.108a: 'Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn'): each of your noncreature casts one use, on your turn or the opponent's, at the average deck's measured rates of them, each worth half a round of the +1/+1's lasting reading on its own body (the band difference of its rent, decision 29; G223.1); two casts in a turn read as two single uses (a stack crossing a band reads either way); the average deck's rate reads LOW for a deck built around it (plan value)",
+   "why": "a printed prowess (CR 702.108a: 'Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn'): each of your noncreature casts one use, on your turn or the opponent's, at the average deck's measured rates of them, each worth half a round of the +1/+1's lasting reading on its own body (what a point of each adds to it for a turn, G762; G223.1); two casts in a turn read as two single uses; the average deck's rate reads LOW for a deck built around it (plan value)",
    "decision": "decisions 13, 14, 29, 74, 75, 79, 88; G223.1, G304, G309, G313",
    "example": "Monastery Swiftspear"
   },
@@ -653,7 +657,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "endure N on itself (CR 701.63a: 'creates an N/N white Spirit creature token unless they put N +1/+1 counters on that permanent'): its counter arm read as N +1/+1 counters on its own body (decision 29's band difference); the token arm is unread, and the player picks the better arm, so it reads low",
+   "why": "endure N on itself (CR 701.63a: 'creates an N/N white Spirit creature token unless they put N +1/+1 counters on that permanent'): its counter arm read as N +1/+1 counters on its own body (what each point adds to it for good, G762); the token arm is its other option, a made body's (B3.7), never added",
    "decision": "decisions 13, 14, 29, 74, 75, 79, 88; G223.1, G304, G309, G313",
    "example": "Fortress Kin-Guard"
   },
@@ -804,7 +808,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "an Equipment that brings its first creature (living weapon, CR 702.92a; job select, CR 702.182a; For Mirrodin!, CR 702.163a; a token, an amassed Army or a face-down 2/2 it is attached to): its statics on that creature while both stay (the two stays independent), each turn the better of the printed size's band step (rents) and your average creature's, then as any Equipment on your average creature; no first equip asked. The creature itself is the token number's or the made bodies', never counted here. A creature you must pay for is not counted: a plain Equipment with its first equip asked (low). High where the token's step is small and the Equipment is not moved; low for an Army already grown",
+   "why": "an Equipment that brings its first creature (living weapon, CR 702.92a; job select, CR 702.182a; For Mirrodin!, CR 702.163a; a token, an amassed Army or a face-down 2/2 it is attached to): its statics on that creature while both stay (the two stays independent), each turn the better of what it adds to that creature and to your average one, then as any Equipment on your average creature; no first equip asked. The creature itself is the token number's or the made bodies', never counted here. A creature you must pay for is not counted: a plain Equipment with its first equip asked (low). High where the token's step is small and the Equipment is not moved; low for an Army already grown",
    "decision": "29, 30, 74, 75, 88, 146; G434",
    "example": "White Mage's Staff"
   },
@@ -974,9 +978,9 @@
     "what": "the run's row as it is"
    },
    "status": "quick pass",
-   "direction": "high",
-   "why": "a sorcery's pump: the instant's row for the same change; HIGH: the opponent sees it before blocks, and it answers nothing outside your own attack",
-   "decision": "decisions 13, 74, 75, 88, 122, 125; G434; slice B6",
+   "direction": "either",
+   "why": "a sorcery's pump: the instant's row for the same change; your creature kept by its toughness is the figure counted on the sorceries that pump all your creatures (+2 and more; none at +1, where fewer were kept: one card), for a sorcery answers no spell and comes before blocks (but the share of its casts sneaked in after them, CR 702.190a, keeps the instant's); what a strike keyword keeps and what dies HIGH: the opponent sees it before blocks; what it deals LOW: more of them are left unblocked, or die blocking",
+   "decision": "decisions 13, 74, 75, 88, 122, 125; G434; slice B6; judged-single-2",
    "example": "Compelled Duel"
   },
   {
@@ -991,11 +995,11 @@
      "attack_rate"
     ],
     "floor": 1,
-    "what": "the creatures it names, at most those a pump-all reaches"
+    "what": "a further creature it names where a further one of yours attacks; of targets named apart, at most those a pump-all reaches"
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "a pump on two or more targets: the run's row for what ONE of them gets, times the creatures it reaches (as many as it names, at most a pump-all's); a modal spell's targets are counted over its modes, so its mode reads one creature (low)",
+   "why": "a pump on two or more target creatures: the run's row for what each of them gets, the first one whole and a further one as often as a further creature of yours attacks, in a mode too. Raises that each name a target of their own (CR 115.3: the same creature may be chosen for each) are read at the better of two ways (B6.13): all on one creature, one pump of their sum, or a creature for each, a further one as often as a further one attacks; one on ANOTHER creature has only the second (G794). LOW: where the pump of one is the better in the mean, a second attacker's own raise is left out. Of targets a spell's other instructions name, as many as a pump-all's",
    "decision": "decisions 13, 74, 75, 88, 122, 125; G434; slice B6",
    "example": "Mabel's Mettle"
   },
@@ -1011,7 +1015,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "an X, counted or doubled pump: the run's row over ALL sizes (R1 pooled; with a keyword, its keyword's row, itself over all sizes): the three events hardly turn on the size, so no count is read; low for a deck built on the count",
+   "why": "an X, counted or doubled pump: the run's row over ALL sizes (R1 pooled; with a keyword, its keyword's row, itself over all sizes): the three events do turn on the size (the split rows show it), and no count is read: a raised stat reads the cells of two and more (`Given`); low for a deck built on the count, high for a small one",
    "decision": "decisions 13, 74, 75, 88, 122, 125; G434; slice B6",
    "example": "Gaea's Might"
   },
@@ -1167,20 +1171,21 @@
    "example": "Shredder, Unrelenting"
   },
   {
-   "id": "B6.12",
-   "word": "ability_boost_impact.PROWESS_STACKS",
+   "id": "B6.13",
+   "word": "trick_impact.ONE_UNIT",
    "family": "boost",
-   "formula": "by rule: prowess shared",
+   "formula": "the better of two ways to use a spell, in points: (creatures killed + kept) x your average creature's worth + (their life + yours) x this",
    "lift": null,
    "factor": {
-    "value": 1,
-    "what": "the crossing's worth over the casts it takes"
+    "value": 1.716,
+    "turn": 5,
+    "what": "a point of life in points of win chance on own turn 5, the turn your average creature is read on: the exchange table's life_own (value-tests/table/exchange.v2.json, sha256 b05dd66d141778dd05d64cb9481006d4f49628e0ca455b70f25c72506fea643d)"
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "a prowess whose single +1/+1 crosses no band on its body: each cast its share of the fewest casts that cross one together (a band is a step of our table, not of the game: three points of size are worth three thirds of the step)",
-   "decision": "decisions 13, 74, 75, 79, 88; G434; slice B6",
-   "example": "Ingenious Skaab"
+   "why": "which of two modes a player takes, or whether two raises go on one creature: it sets the ORDER only, no figure holds it. On limited a creature is 9.79 points (protection_impact.kept_worth) and a point of life 1.716; a life point counts for less where a player starts with more (body_presence.life_scale: .8 on Brawl, .5 on Commander), and what one of several opponents loses for that share of it. One turn for every card, and one figure for their life and yours (the table has 1.635 for theirs): early and late tricks are ordered as on turn 5",
+   "decision": "G794 (3), the coordinator's, under decisions 122, 125 and 263",
+   "example": "Fortify"
   },
   {
    "id": "B10.1",
@@ -1240,7 +1245,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "a repeating trigger's +1/+1 counters on the card's own body, turn by turn, at the average deck's count of its event a round (data/event_rates.json, own_cast_rates.json; else the stated Board.event_rate), a condition or a narrowing on the event at the one condition value; the band is a step, so past the top band a counter adds nothing. Low where the tables hide an event (life gained and lost in one turn); high for an event no table holds. A deck built round the event makes it oftener: fit, not strength",
+   "why": "a repeating trigger's +1/+1 counters on the card's own body, turn by turn, at the average deck's count of its event a round (data/event_rates.json, own_cast_rates.json; else the stated Board.event_rate), a condition or a narrowing on the event at the one condition value. Low where the tables hide an event (life gained and lost in one turn); high for an event no table holds. A deck built round the event makes it oftener: fit, not strength",
    "decision": "29, 30, 74, 75, 79, 80, 88, 146; G434 (6)",
    "example": "Celestial Unicorn"
   },
@@ -1900,7 +1905,7 @@
    "status": "quick pass",
    "direction": "low",
    "one_turn": 0.5,
-   "why": "a loss of power on an opposing creature (-N/-0): the band step of a body's measured rent on THEIR side, over the average creature's sizes (theirs read as yours: the same decks), at each use's turn: a whole round until your next turn or under a static, half a round until end of turn (decision 61's half). Low: the average creature and not the one you would pick, the block it wins you unread, a creature left at 0 power read as a small body. Nothing where the removal number counts the creature",
+   "why": "a loss of power on an opposing creature (-N/-0): what each point of power is worth for a turn on THEIR side (body_presence.json's step), over the average creature's sizes (theirs read as yours: the same decks), at each use's turn: a whole round until your next turn or under a static, half a round until end of turn (decision 61's half). Low: the average creature and not the one you would pick, the block it wins you unread, a loss past its power (half its size) none. Nothing where the removal number counts the creature",
    "decision": "29, 61, 74, 75, 78, 88; G434",
    "example": "Cogwork Wrestler"
   },
@@ -2105,7 +2110,7 @@
    "factor": null,
    "status": "quick pass",
    "direction": "high",
-   "why": "craft (CR 702.167a): the artifact is cast at its own class's share and wait; the return at the counted share (data/returns.json) from the next own turn its mana fits; the back face's body; the materials exiled are not charged",
+   "why": "craft (CR 702.167a): the artifact is cast at its own class's share and wait; the return at the counted share (data/returns.json; the card's own where it was counted, by_card, and then its body's and its back's lines too) from the next own turn its mana fits; the back face's body; the materials exiled are not charged",
    "decision": "G500",
    "example": "Inverted Iceberg",
    "mark": "quick pass AB.5: its craft: the back face's body on the return, once a copy (stated; materials not charged)"
@@ -2327,7 +2332,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "a card put into your hand from among the cards the same instruction milled (Ainok Wayfarer, Town Greeter; CR 701.17c): one card gained times the chance that one of the N milled cards is of its kind, 1 - (1 - s) ** N: s the stated land share of a deck (0.425) for a land, else that share's rest times the kind's share of a limited deck's nonland cards (data/card_kinds.json; a subtype's of the decks of the sets that play it, data/kinds_in_decks.json), carried on Brawl and Commander. Low: 'up to two' reads one (phase drops the number: Silvan Rally); an arm with a term nothing reads is left out; the best of several is no more than one",
+   "why": "a card put into your hand from among the cards the same instruction milled (Ainok Wayfarer, Town Greeter; CR 701.17c): one card gained times the chance that one of the N milled cards is of its kind, 1 - (1 - s) ** N: s the stated land share of a deck (0.425) for a land, else that share's rest times the kind's share of a limited deck's nonland cards (data/card_kinds.json; a subtype's of the decks of the sets that play it, data/kinds_in_decks.json), carried on Brawl and Commander. Low: 'up to two' reads one (phase drops the number: Silvan Rally); an arm with a term nothing reads is left out; the best of several is no more than one. 'Put all Elf cards from among them into your hand' (Cantankerous Keepers) and 'any number' take every one: N times s",
    "decision": "61, 74, 75, 88",
    "example": "Ainok Wayfarer"
   },
@@ -2343,7 +2348,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "+1/+1 counters put on the token the same ability just made (Additive Evolution's 0/0 Fractal with three; CR 122.1a, 122.6): the band step of the body's rent from the token's printed size to its size with them, over its stay from the turn it is made, the counters placed beside it. The token count already says one token made, of no size. Low: a 0/0 is read at the lowest band, where without the counters it would die (CR 704.5f); an X or a counted number stays open with its word",
+   "why": "+1/+1 counters put on the token the same ability just made (Additive Evolution's 0/0 Fractal with three; CR 122.1a, 122.6): what each point adds for good to a body of the token's printed size, over its stay from the turn it is made, the counters placed beside it. The token count already says one token made, of no size. A 0/0 lives by the first of them (CR 704.5f): it is read as the 1/1 that makes it, and the others add to that; an X or a counted number stays open with its word",
    "decision": "61, 74, 75, 88",
    "example": "Additive Evolution"
   },
@@ -2407,7 +2412,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "'look at the top N cards of your library. You may reveal a <kind> card from among them and put it into your hand' (Ingenious Smith, Silundi Vision; CR 701.20e): the cards of the kind among the N, as many as it may keep, by the same chance as a milled take's (MT.1; the ruling G576): 1 - (1 - s) ** N for one. s is the average deck's for a core type and a mana value (data/card_kinds.json, the stated land share), a subtype's in the decks of the sets that play it (data/kinds_in_decks.json), and a power bound's of a deck's creature cards (data/kinds_in_decks.json); limited's, carried on Brawl and Commander. A look that keeps any card is certain, as before. Low: a deck built round the kind holds more of it (decision 77: the rest is fit); the instruction of an 'if you don't' reads the condition value. A look at as many cards as you have lands is weighed over the lands you have (data/turn_counts.json). A kind no share says (a colour, historic) has no number. High: a term nothing reads beside a kind that is read (an {X} cost, a chosen type) is dropped",
+   "why": "'look at the top N cards of your library. You may reveal a <kind> card from among them and put it into your hand' (Ingenious Smith, Silundi Vision; CR 701.20e): the cards of the kind among the N, as many as it may keep, by the same chance as a milled take's (MT.1; the ruling G576): 1 - (1 - s) ** N for one. s is the average deck's for a core type and a mana value (data/card_kinds.json, the stated land share), a subtype's in the decks of the sets that play it (data/kinds_in_decks.json), and a power bound's of a deck's creature cards (data/kinds_in_decks.json); limited's, carried on Brawl and Commander. A look that keeps any card is certain, as before. One that takes 'all' or 'any number' of the kind (Garruk, Caller of Beasts; Genesis Ultimatum's other cards) takes N times s. The cards left are those looked at less those taken, a quarter each, for a look at a kind only the further cards of it (Zimone's Experiment, which takes a land and a creature card as its two: the land is the mana number's); a card taken off the top is not left as well (Cabaretti Ascendancy). Low: a deck built round the kind holds more of it (decision 77: the rest is fit); the instruction of an 'if you don't' reads the condition value. A look at as many cards as you have lands is weighed over the lands you have (data/turn_counts.json). A kind no share says (a colour, historic) has no number. High: a term nothing reads beside a kind that is read (an {X} cost, a chosen type) is dropped",
    "decision": "61, 74, 75, 88",
    "example": "Ingenious Smith"
   },
@@ -2432,13 +2437,16 @@
    "family": "enters",
    "formula": "body",
    "lift": null,
-   "factor": null,
+   "factor": {
+    "value": 0.5,
+    "what": "half a round, as row BC.2 reads a creature of one turn: with haste, or put there attacking, it attacks (CR 302.6, 508.4) and is gone before it could block; put there by an instant it may block instead (CR 509.1a); where it can do neither, nothing"
+   },
    "status": "quick pass",
-   "direction": "low",
-   "why": "unearth (CR 702.84a) and any other return of the card itself that ends with the turn: one return a copy at the share counted for returns for mana (carried), its own printed body for ONE turn's rent, the turn it is there with haste; what its other lines do that turn is unread",
+   "direction": "either",
+   "why": "unearth (CR 702.84a) and any other return of the card itself that ends with the turn: one return a copy at the share counted for returns for mana (carried), half its own printed body's rent of the one turn it is there: its attack with haste, for it is gone before it could block. LOW: what its other lines do that turn is unread; HIGH: the attack may be blocked",
    "decision": "decisions 74, 75, 158 and 161",
    "example": "Cityscape Leveler",
-   "mark": "quick pass AB.8: its return for one turn: its own body's rent of that turn, once a copy (stated)"
+   "mark": "quick pass AB.8: its return for one turn: half its own body's rent of that turn, the one attack, once a copy (stated)"
   },
   {
    "id": "AB.9",
@@ -2446,13 +2454,16 @@
    "family": "enters",
    "formula": "body",
    "lift": null,
-   "factor": null,
+   "factor": {
+    "value": 0.5,
+    "what": "half a round, as row BC.2 reads a creature of one turn: with haste, or put there attacking, it attacks (CR 302.6, 508.4) and is gone before it could block; put there by an instant it may block instead (CR 509.1a); where it can do neither, nothing"
+   },
    "status": "quick pass",
-   "direction": "low",
-   "why": "another creature put into play for one turn (sacrificed, exiled or returned at the next end step): your average graveyard creature's rent of that turn; you would put your best (low), and one that never attacks into a block gives less",
+   "direction": "either",
+   "why": "another creature put into play for one turn (sacrificed, exiled or returned at the next end step): half your average graveyard creature's rent of that turn where it attacks or may block in it, nothing where it does neither (a sorcery that gives no haste). LOW: you would put your best; HIGH: the attack may be blocked. The haste that makes the attack is no second figure (boost_impact)",
    "decision": "decisions 74, 75, 158 and 161",
    "example": "Sneak Attack",
-   "mark": "quick pass AB.9: the put creature stays one turn: your average graveyard creature's rent of that turn (stated, reads low)"
+   "mark": "quick pass AB.9: the put creature stays one turn: half your average graveyard creature's rent of that turn, one attack or one block (stated)"
   },
   {
    "id": "AB.10",
@@ -2539,9 +2550,9 @@
    },
    "status": "quick pass",
    "direction": "high",
-   "why": "a card crafted (CR 702.167a: mana, itself and the materials exiled, it returns transformed; Oteclan Landmark, Spring-Loaded Sawblades): the counted share of the cards turned over for mana (data/back_faces.json, paid), by own turns since your mana fits the cost, CARRIED; a Vehicle on the back is worth what it is crewed. HIGH: the materials are not asked for nor charged, and it stays as the artifact in front does; the mana is its own figure",
+   "why": "a card crafted (CR 702.167a: mana, itself and the materials exiled, it returns transformed; Spring-Loaded Sawblades): a card counted on its own copies reads that count under AB.5 (data/returns.json, craft.by_card); any other the counted share of the cards turned over for mana (data/back_faces.json, paid), by own turns since your mana fits the cost, CARRIED; a Vehicle on the back is worth what it is crewed. HIGH: the materials are not asked for nor charged, and it stays as the artifact in front does; the mana is its own figure",
    "decision": "decisions 14, 24, 74, 75, 79, 88 and 125; the brief of 2026-12-22 (becomes)",
-   "example": "Oteclan Landmark // Oteclan Levitator",
+   "example": "Spring-Loaded Sawblades // Bladewheel Chariot",
    "mark": "quick pass BC.4: a crafted card's back reads on the counted curve of cards turned over for mana"
   },
   {
@@ -2551,12 +2562,12 @@
    "formula": "its size on your turn",
    "lift": null,
    "factor": {
-    "value": 1,
-    "what": "none: the body presence's own rents"
+    "value": 0.5,
+    "what": "half a round: your own turn of its two (G223.1)"
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "a creature with another base size on your turn (CR 613.4b; Circle of the Moon Druid, Snowmelt Stag): what a kind's attacks bring is its rent less a defender's of that kind, so on your turn the other size's attacks stand for the printed one's, and the blocks stay the printed size's. Where the two sizes share a band the answer is 0: LOW, the bands add power and toughness and a 4/2 attacks better than a 2/4",
+   "why": "a creature with another base size on your turn (CR 613.4b; Circle of the Moon Druid, Snowmelt Stag): on your turn, half of the round, the points its other size has more (body_presence.json's step, as much power as toughness: nothing says how much of either is the attack's). Where power and toughness only trade places the answer is 0: LOW, a 4/2 attacks better than a 2/4",
    "decision": "decisions 14, 24, 74, 75, 79, 88 and 125; the brief of 2026-12-22 (becomes)",
    "example": "Circle of the Moon Druid",
    "mark": "quick pass BC.5: another size on your own turn reads that size's attacks and the printed size's blocks"
@@ -2770,23 +2781,28 @@
    "lift": null,
    "factor": {
     "value": 1,
-    "what": "none: the share is share_of's"
+    "what": "none: the share is share_of's, a card type's the counted one (data/answers_by_type.json)"
    },
    "share_of": {
-    "CardType:instants": 0.5,
     "Quality:multicolored": 0.12,
-    "CardType:humans": 0,
+    "Multicolored": 0.12,
     "White": 0.2,
     "Blue": 0.2,
     "Black": 0.2,
     "Red": 0.2,
     "Green": 0.2,
-    "CardType:coyotes": 0
+    "Quality:monocolored": 0.83,
+    "EachColor:ColorsOf:ParentTarget": 0.2,
+    "CardType:each of its colors": 0.2,
+    "CardType:the last chosen color": 0.2,
+    "CardType:each color": 1,
+    "CardType:creatures of the chosen type": 0,
+    "CardType:each of the noted creature types": 0
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "protection or hexproof from a colour on the card's own creature (CR 702.16b, 702.11d): the keyword's own shares, times the share of the opponents' answers that have the quality and, for protection, of the creatures that kill it in combat, taken as the same fifth (CR 702.16e): one colour in five (stated: an even split of the five colours), two colours two in five, all five every answer; a creature type hardly any answer has: 0. LOW: harder to block is unread, and with one colour an answer of two colours makes a fifth low; HIGH: colourless answers under all five, and an answer of two colours counts once for each of two protections. Multicolored (Niv-Mizzet) .12, the counted share of casts (own_cast_rates.json: .13 of 1.07); instants (Elenda) .5, stated: about half of limited's kills; Humans (Yawgmoth) 0: hardly any answer is one (G709.4). Any other quality the row counts no share for: the one condition value (G690)",
-   "decision": "decisions 37 to 40, 74, 80; G609",
+   "why": "protection or hexproof from a colour on the card's own creature (CR 702.16b, 702.11d): the keyword's own shares, times the share of the opponents' answers that have the quality and, for protection, of the creatures that kill it in combat, taken as the same fifth (CR 702.16e): one colour in five (stated: an even split of the five colours), two colours two in five, all five every answer; a creature type hardly any answer has: 0. LOW: harder to block is unread, and with one colour an answer of two colours makes a fifth low; HIGH: colourless answers under all five, and an answer of two colours counts once for each of two protections. Multicolored (Niv-Mizzet) .12, the counted share of casts (own_cast_rates.json: .13 of 1.07); a card type (Elenda: instants) its counted share of the aimed answers (answers_by_type.json: instants .51, sorceries .25, creatures .09, enchantments .08, artifacts .06), but creatures on the card's own body, whose fights are in that reading: the one condition value; a creature type (Yawgmoth: Humans), a chosen one too, 0: hardly any answer is one (G709.4); LOW where the type is the one an opponent has most of (Banescale Serpent), whose creatures it would fight unharmed. Any other quality nothing says a share for: the one condition value (G690). GIVEN to a bearer or a group (Sword of Fire and Ice, Akroma's Memorial; CR 702.11d, 702.16b): the same share of the AIMED answers alone, at the bearer's or the group's own exposure, as a plain hexproof is read there; LOW: a block, a sweep's damage and a death in combat are unread there. Monocolored (Dragonfire Blade) .83, stated: all but the multicolored .12 and the colourless .05 (row R2P.G4.w4). The colours of one creature (Éowyn, Fearless Knight) .2: one colour, LOW where it has two; each of its colors (Tam, Mindful First-Year) the same",
+   "decision": "decisions 37 to 40, 74, 80; G609; G765 (2)",
    "example": "Breaker of Creation",
    "mark": "quick pass S2.1: a colour's share of the answers"
   },
@@ -2833,7 +2849,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "power for toughness on its own body: the bands read the two together; it wins fights",
+   "why": "power for toughness on its own body, its size the two together as before; it wins fights, and a point of power is worth more than one of toughness",
    "decision": "G614 (A)",
    "example": "Ingenious Skaab"
   },
@@ -2887,9 +2903,12 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "\"return target enchantment card from your graveyard to your hand\" (Lotus-Eye Mystics): the chance your graveyard holds one at the end of the turn before: its creature cards, its other nonland permanent cards and its instants and sorceries (data/graveyard_counts.json), each times the kind's share of such cards in a limited deck (data/card_kinds.json); a subtype's share of the nonland permanents (data/kinds_in_decks.json), read as Poisson's. LOW: it reads no waiting for a target and no deck built round the kind. \"A creature or planeswalker card\" reads the creature cards' own row (there whenever one is)",
+   "why": "\"return target enchantment card from your graveyard to your hand\" (Lotus-Eye Mystics): the chance your graveyard holds one at the end of the turn before: its creature cards, its other nonland permanent cards and its instants and sorceries (data/graveyard_counts.json), each times the kind's share of such cards in a limited deck (data/card_kinds.json); a subtype's share of the nonland permanents (data/kinds_in_decks.json), read as Poisson's. A standing permission to cast a kind of card another ability of the card exiles out of a graveyard (Intrepid Paleontologist) reads the cards of the kind that came to yours since your turn before, each turn it is out. A return that asks more than the kind the graveyard is counted by ('creature card with mana value 3 or less', Midnight Scavengers; 'Rat creature cards', Ashcoat of the Shadow Swarm) finds one with the chance 1 - (1 - f) ** p: f the counted kind's own chance, p the part of its cards there that a deck of the card's sets has of the narrower kind; a bound on the mana value of the creature cards by those that lie there (data/graveyard_supply.json, share_le: small creatures die first), of the rest by a deck's; a creature card with no abilities the ladder's seldom (4.4% of the creature copies in the decks of DFT, whose return asks for one, have none; at most .051 in any of 26 sets), any other term nobody counts ('historic') the condition value, as R2D.G4. LOW: it reads no waiting for a target and no deck built round the kind. \"A creature or planeswalker card\" reads the creature cards' own row (there whenever one is)",
    "decision": "74, 75, 77, 88",
-   "example": "Lotus-Eye Mystics"
+   "example": "Lotus-Eye Mystics",
+   "things": {
+    "no abilities": "seldom"
+   }
   },
   {
    "id": "RM.1",
@@ -3468,9 +3487,9 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "life gained or lost for a count no file holds or the card itself makes (Momentum Breaker's speed, Dai Li Agents' creatures with counters): ONE each use, a floor (how_many.SOME); equipped creatures at your counted Equipment (Barret Wallace), a gain for each time it was kicked 0 on the plain cast (Stronghold Arena); a loss of yours, each player's own count and a share of a life total stay unread",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Dai Li Agents"
+   "why": "life gained or lost for a count no file holds or the card itself makes: ONE each use, a floor, where its least is one or more by the words (links.least: Momentum Breaker's speed, a count the card itself is one of, 'one plus ...'); a count that can be none (Dai Li Agents' creatures with counters, cards revealed this way) reads nothing with its word; equipped creatures at your counted Equipment (Barret Wallace), a gain for each time it was kicked 0 on the plain cast (Stronghold Arena); a loss of yours, each player's own count and a share of a life total stay unread",
+   "decision": "74, 75, 80, 227; G690, G795 (4)",
+   "example": "Momentum Breaker"
   },
   {
    "id": "R2T.G6.k1",
@@ -3484,7 +3503,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "a token copying target token you control (CR 707.2): a 1/1. Low: its player copies the best token there",
+   "why": "a token copying target token you control (CR 707.2), or 'target artifact token' beside a mode that makes an artifact creature token (Oltec Matterweaver): a 1/1. Low: its player copies the best token there",
    "decision": "74, 75, 80, 227; G690",
    "example": "Three Blind Mice"
   },
@@ -3912,7 +3931,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "'you may pay {1}. If you do, create ...' (Death-Priest of Myrkul, Kavaron Harrier, Krenko, Goblinslide): each firing the count gives, at the one condition value for the price; the mana itself is not charged, as no token maker's is (HIGH); a price beside an uncounted condition is one firing in all; beside a counted one (a creature died this turn) each end step at that share, the price taken as paid (HIGH for Liliana's Devotee's two mana)",
+   "why": "'you may pay {1}. If you do, create ...' (Death-Priest of Myrkul, Kavaron Harrier, Krenko, Goblinslide): each firing the count gives, at the one condition value for the price; the mana itself is not charged, as no token maker's is (HIGH); a price beside an uncounted condition is one firing in all; beside a counted one (a creature died this turn) each end step at that share, times the condition value for the price",
    "decision": "74, 75, 80, 227; G690",
    "example": "Death-Priest of Myrkul"
   },
@@ -3960,7 +3979,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "'whenever this creature attacks, untap target attacking creature' handed to an Equipment's or Aura's creature (Sage's Nouliths): it attacks and still stands untapped to block, as a creature with vigilance does (CR 702.20b), at vigilance's rent on that creature. LOW: its player may untap a better attacker of the same attack. An untap of lands (Bear Umbra) is not this. Words: 'SILENT Untap'.",
+   "why": "'whenever this creature attacks, untap target attacking creature' handed to an Equipment's or Aura's creature (Sage's Nouliths): it attacks and still stands untapped to block, as a creature with vigilance does (CR 702.20b), at vigilance's rent on that creature. LOW: its player may untap a better attacker of the same attack. An untap of lands (Bear Umbra) is not this. Words: 'SILENT Untap'. 'Whenever this creature deals combat damage, untap it' (Quintessential Katana) the same: a creature that attacks nearly always deals its damage and stands untapped to block; HIGH where it dies there, LOW for the blocker that untaps.",
    "decision": "74, 75, 80, 227; G690",
    "example": "Sage's Nouliths"
   },
@@ -4024,7 +4043,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "'surveil X, where X is the number of artifacts you control' (Cerebral Download), 'look at the top X cards of your library' for your basic land types (Voda Sea Scavenger, Nael), 'scry X' for your planeswalkers (Oath of Jace): as many cards as the board holds of what is counted on the turn of the use (how_many.levels_of: a kind of permanent at its counted number, basic land types at their count in the sets that play the card), each a filtered card at the owner's stated quarter. LOW in a deck built for the count",
+   "why": "'surveil X, where X is the number of artifacts you control' (Cerebral Download), 'look at the top X cards of your library' for your basic land types (Voda Sea Scavenger, Nael), 'scry X' for your planeswalkers (Oath of Jace): as many cards as the board holds of what is counted on the turn of the use (how_many.levels_of: a kind of permanent at its counted number, basic land types at their count in the sets that play the card), each a filtered card at the owner's stated quarter. HIGH for a look past more than five cards: each further card adds less to the choice than the one before, and the ruling (G721 (2)) has a quarter for every one (Pillage the Bog: nine of them, 2.3 cards beside the one it gives). LOW in a deck built for the count",
    "decision": "74, 75, 80, 227; G690",
    "example": "Cerebral Download"
   },
@@ -4040,7 +4059,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "'look at the top card of your library. If it's a creature card, put it into your hand' (Territory Culler, Domri Rade, Traveling Botanist, Sidequest: Catch a Fish, Ajani): as often as a deck's cards are of the kind (general_inputs.json, hand_land_share, .425; card_kinds.json: a creature about .38), in place of the one condition value; where the card may go to your graveyard instead, that is one filtered card the rest of the time. HIGH for a land late, LOW for a deck built on the kind. After a scry or a surveil, and for a kind asked with a mana value or a subtype, the condition value stands",
+   "why": "'look at the top card of your library. If it's a creature card, put it into your hand' (Territory Culler, Domri Rade, Traveling Botanist, Sidequest: Catch a Fish, Ajani): as often as a deck's cards are of the kind (general_inputs.json, hand_land_share, .425; card_kinds.json: a creature about .38), in place of the one condition value; where the card may go to your graveyard instead, that is one filtered card the rest of the time. 'If that card is a Hero card' of the card a line exiles off the top (Daredevil, Man Without Fear) is the same share for a pump. HIGH for a land late, LOW for a deck built on the kind. A standing permission for one KIND of card off the top ('you may cast artifact spells from the top of your library': Mm'menon, the Right Hand, Hakoda) is the stated half a card a turn times what a deck of the card's own sets holds of the kind over what it holds of spells, 1 at most (lands among them .74): a kind by a keyword is the creatures that have it, and one nobody counts is left out (LOW: Errant and Giada's flash). After a scry or a surveil, and for a kind asked with a mana value or a subtype, the condition value stands",
    "decision": "74, 75, 80, 227; G690",
    "example": "Territory Culler"
   },
@@ -4072,7 +4091,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "a put of an Equipment, an Aura, a Saga, a Vehicle, an Angel or Human, an artifact or an enchantment card, or of 'noncreature, nonland permanent card' (Honored Knight-Captain, Godo, Stoneforge Mystic, Gilgamesh; Builder's Talent, Rydia, Salvation Engine, Yuna, Starfield of Nyx; Bruna, Push the Limit): the uses by the shared machinery, each with a card as often as the zone holds one. From your graveyard, the mean creature cards and other nonland permanent cards it holds that turn (graveyard_supply.json), each by the kind's share of a deck's (card_kinds.json; a subtype by the decks of the sets that play it, kinds_in_decks.json): at least one of that mean for a put of one, the mean itself for 'all', never more over a game than it comes to hold; from your library, the chance the cards left hold one, or the cards looked at; from your hand, the cards in it. An X in the mana is the kind's mean mana value, an X paid in life the best one (Fix What's Broken), an X its few energy counters pay the condition value besides (Chthonian Nightmare). LOW in a deck built for the kind and for a Saga, which goes to the graveyard by itself; HIGH where a kind stays in play",
+   "why": "a put of an Equipment, an Aura, a Saga, a Vehicle, an Angel or Human, an artifact or an enchantment card, or of 'noncreature, nonland permanent card' (Honored Knight-Captain, Godo, Stoneforge Mystic, Gilgamesh; Builder's Talent, Rydia, Salvation Engine, Yuna, Starfield of Nyx; Bruna, Push the Limit): the uses by the shared machinery, each with a card as often as the zone holds one. From your graveyard, the mean creature cards and other nonland permanent cards it holds that turn (graveyard_supply.json), each by the kind's share of a deck's (card_kinds.json; a subtype by the decks of the sets that play it, kinds_in_decks.json): at least one of that mean for a put of one, the mean itself for 'all', never more over a game than it comes to hold; from your library, the chance the cards left hold one, or the cards looked at; from your hand, the cards in it. An X in the mana is the kind's mean mana value, an X paid in life the best one (Fix What's Broken), an X its few energy counters pay the condition value besides (Chthonian Nightmare). A look that puts every card of the kind, or up to a number of them (Genesis Ultimatum, Collected Company, Earth's Mightiest Heroes), puts the mean of those among the cards looked at, the limit at most: the land cards a look for 'permanent cards' puts beside them (Genesis Ultimatum: 2.1 a cast) are on no figure (LOW), which its mark says; a bound by the lands you control on an ability that asks for mana is that much mana (Loot, Exuberant Explorer: six); a put of a Saga is a creature's where most Sagas the card's own sets play are creatures (Rydia). LOW in a deck built for the kind and for a Saga, which goes to the graveyard by itself; HIGH where a kind stays in play",
    "decision": "74, 75, 80, 227; G690",
    "example": "Honored Knight-Captain",
    "mark": "quick pass R2N.G4.c1: a card of the kind there as often as a deck's share of it"
@@ -4348,7 +4367,7 @@
    },
    "status": "quick pass",
    "direction": "high",
-   "why": "a Vehicle that becomes a creature for good as you tap ANOTHER Mount or Vehicle: from the turn there is one (data/kinds_held.json, each kind's own chance taken apart), its printed body over what it is worth crewed; a counted number of counters on a body in the top band raises nothing. The other one's attack that turn is not charged: HIGH by a turn of it, once",
+   "why": "a Vehicle that becomes a creature for good as you tap ANOTHER Mount or Vehicle: from the turn there is one (data/kinds_held.json, each kind's own chance taken apart), its printed body over what it is worth crewed; with what a counted number of +1/+1 counters its waking lays on it adds a turn (body_presence.json's step). The other one's attack that turn is not charged: HIGH by a turn of it, once",
    "decision": "74, 75, 80, 227; G690, G717",
    "example": "Spire Mechcycle",
    "mark": "quick pass R2T.S2.b3: awake for good once there is another Mount or Vehicle to tap"
@@ -4447,7 +4466,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "a Siege defeated is exiled and cast transformed (CR 310.12b): the counted share of its casts whose back stands at the end of each own turn (145,089 casts, MOM: impact/siege-backs), or, for a sorcery and for a back that spends itself, the rise of the share cast by then; one curve for every such Siege, whatever its defense",
+   "why": "a Siege defeated is exiled and cast transformed (CR 310.12b): the counted share of its casts whose back stands at the end of each own turn (145,089 casts, MOM: impact/siege-backs), or, for a sorcery and for a back that spends itself, the rise of the share cast by then; a Siege with cells of 500 casts or more reads its own row (meta.by_siege), any other the one curve of them all, whatever its defense, and says so",
    "decision": "74, 75, 80, 227; G690, G717",
    "example": "Invasion of Vryn // Overloaded Mage-Ring",
    "mark": "quick pass R2E.siege.s3: a Siege's back that is no creature"
@@ -4584,13 +4603,16 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "G3 and the ladder of G717. AN ADVENTURE CARD OF YOURS IN EXILE (Howling Galefang): sometimes, like an artifact of yours that is no token (.26 to .30): a few such cards a deck, in exile from the adventure to the creature's cast; LOW in a deck built on them. 30 LIFE AND A PLAYER AT 10 (Blood Baron of Vizkopa): their life counted as yours is (.01 on turn 4, about .5 on turn 9), 30 of yours seldom, like three or more attackers: HIGH. AN INSTANT AND A SORCERY IN YOUR GRAVEYARD (Bloodfire Enforcers): two or more of them counted (.20 on turn 5, .47 on turn 7) x .7 that both kinds are there: HIGH with exactly two (about .5), LOW with more. AN OPPONENT AT 10 LIFE OR LESS (Bloodghast): counted. Words: 'a conditional static on itself: its condition unread' An offer its own ability puts first ('you may put a card from among them into your hand. If you don't, ...'): what comes only where that is not taken up, at the step its `things` names (either).",
+   "why": "G3 and the ladder of G717. AN ADVENTURE CARD OF YOURS IN EXILE (Howling Galefang): sometimes, like an artifact of yours that is no token (.26 to .30): a few such cards a deck, in exile from the adventure to the creature's cast; LOW in a deck built on them. AN ATTACK ON A BATTLE (Thrashing Frontliner): of the attacks, seldom, like three or more attackers: a battle has to be out and be the one attacked; no file counts either; LOW in a deck of battles. 30 LIFE AND A PLAYER AT 10 (Blood Baron of Vizkopa): their life counted as yours is (.01 on turn 4, about .5 on turn 9), 30 of yours seldom, like three or more attackers: HIGH. AN INSTANT AND A SORCERY IN YOUR GRAVEYARD (Bloodfire Enforcers): two or more of them counted (.20 on turn 5, .47 on turn 7) x .7 that both kinds are there: HIGH with exactly two (about .5), LOW with more. AN OPPONENT AT 10 LIFE OR LESS (Bloodghast): counted. Words: 'a conditional static on itself: its condition unread' An offer its own ability puts first ('you may put a card from among them into your hand. If you don't, ...'): what comes only where that is not taken up, at the step its `things` names (either). THE THIRD TIME THIS TURN (Belladonna Took: a third token of yours entering in one turn): seldom, like three or more attackers. THREE COLOURS OF MANA spent on one use (Paragon of Modernity): seldom, for a limited deck has two; LOW in a deck of three colours, HIGH by the tenth of the +1/+1 it takes the place of.",
    "decision": "74, 75, 80, 227; G690",
    "example": "Howling Galefang",
    "things": {
     "a card with an Adventure in exile": "sometimes",
     "your life high, an opponent's at most": "seldom",
-    "an offer of the same ability not taken up": "sometimes"
+    "an offer of the same ability not taken up": "sometimes",
+    "an attack on a battle": "seldom",
+    "the third time or later this turn": "seldom",
+    "mana of three colours spent on one use": "seldom"
    },
    "mark": "quick pass R2B.G3.o3: its condition at its counted part, times a step of the ladder for the part nobody counts"
   },
@@ -4606,7 +4628,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "G8, a mode at its full number, never divided. A BASE 0/1 on a creature an opponent controls (Metamorphic Blast): in combat with one of yours it loses by what the average creature is above it, read as the measured pump of that size on yours (creatures removed and yours kept): LOW, the loss of its abilities and its use on a creature nobody blocks are unread; HIGH, a pump also saves a creature that is burnt. DELIRIUM (Violent Urge): four card types in your graveyard, sometimes, like a second spell this turn or an artifact of yours that is no token (.26 to .30); the kills of double strike are the first strike's, already read. Words: 'a modal or chained spell's pump: M-T left it out'",
+   "why": "G8, a mode at its full number, never divided. A BASE 0/1 on a creature an opponent controls (Metamorphic Blast): in combat with one of yours it loses by what the average creature is above it, read as the measured pump of that size on yours (creatures removed and yours kept): LOW, the loss of its abilities and its use on a creature nobody blocks are unread; HIGH, a pump also saves a creature that is burnt. DELIRIUM (Violent Urge): four card types in your graveyard, at the counted chance on the turns it is cast (.29 on limited), else sometimes; the kills of double strike are the first strike's, already read. Words: 'a modal or chained spell's pump: M-T left it out'",
    "decision": "74, 75, 80, 227; G690",
    "example": "Metamorphic Blast",
    "things": {
@@ -4926,7 +4948,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "'gain control of target creature with lesser power', 'with a +1/+1 counter on it', 'with mana value 1 or less': CT.1's reading times the chance that such a creature is there to take (the removal number's own, Board.timed_names; else the share of creatures it names). A power told against the card's own is read at its printed power; under a bound on power or mana value the creature taken is the average one of power plus toughness at most twice that bound and one. LOW: the best creature it may take is taken; a kicked or grown card takes a larger one. HIGH: a small creature is taken as often as any (the removal number's chance, met by the measured kills)",
+   "why": "'gain control of target creature with lesser power', 'with a +1/+1 counter on it', 'with mana value 1 or less': CT.1's reading times the chance that such a creature is there to take (the removal number's own, Board.timed_names; else the share of creatures it names). A power told against the card's own is read at its printed power; under a bound on power or mana value the creature taken is the average one of power plus toughness at most twice that bound and one. LOW: the best creature it may take is taken; a kicked or grown card takes a larger one. HIGH: a small creature is taken as often as any (the removal number's chance, met by the measured kills). 'With power less than or equal to the amassed Army's power' (Grishnákh, Brash Instigator: amass Orcs 2) at the counters its own line amasses, on a 0/0 (CR 701.47a); LOW where an Army was there already",
    "decision": "74, 75, 80, 227; G690",
    "example": "Rangers of Ithilien",
    "mark": "quick pass R2K.taken.e9: a creature its narrowing names, at the chance one is there"
@@ -5063,6 +5085,36 @@
    "why": "'draw X cards, where X is the number of ...', 'investigate for each opponent who ...', 'exile the top X cards': as many cards as the count stands at on the turn of the use (how_many.one_use), at every use: a kind of permanent, attackers, a creature's power, devotion, a graveyard, a hand at their counted levels (LOW in a deck built for the count); an opponent who lost life this turn, whose hand is larger than yours or within a bound, by the counted hands and losses (two hands read apart from each other); how far your hand is short of a number, on the turns it is; the counters an ability puts on its own card first, one a use so far; what no file counts ONE (mana_impact.UNCOUNTED)",
    "decision": "74, 75, 80, 227; G690",
    "example": "Savanti Romero, Time's Exile"
+  },
+  {
+   "id": "R2D.two_to_x",
+   "word": "how_many.TWO_TO_X",
+   "family": "draw",
+   "formula": "two to the X cards, by the X the cast pays; past `most` its caster gets none",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands"
+   },
+   "most": {
+    "limited": 3
+   },
+   "count": {
+    "what": "casts with an X past `most`, and how many of them fell on the game's last turn; 12 of the casts show their player drawing two cards or more",
+    "population": "17Lands Premier Draft, SOS: the user's casts on the own turn, alone in the turn's list of the card",
+    "casts": 489,
+    "last_turn": 448,
+    "script": "impact/verify-next-54/q5.py"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "says": {
+    "high": "X takes the whole mana of its turn: on limited the logs draw .98 cards a copy, 1.57 at the most; on the other boards an X of any size draws its caster cards, unmeasured",
+    "low": "a large X aimed at the opponent ends the game, and no figure holds that"
+   },
+   "why": "'Target player draws 2 to the X cards': the caster chooses who. A player who has to draw more cards than the library holds loses the game (CR 104.3c, 121.4), and a deck of 40 has few left by the turn an X of four is paid: 448 of the 489 counted casts of that size were the game's last turn, aimed at the opponent. So on limited such a cast gives its caster no card. On Brawl and Commander nobody counted it, and the levels stay",
+   "decision": "G798 (the coordinator's), under decisions 13, 74 and 80",
+   "example": "Mathemagics"
   },
   {
    "id": "R2T.S1.b6",
@@ -5365,8 +5417,8 @@
     "looked": "cast"
    },
    "status": "quick pass",
-   "direction": "high",
-   "why": "STATED mix: a card the lands of the turn before pay for is cast before that turn's land drop (the count at the turn's start), any other after it (the count at its end). A player behind on lands casts it later than the average deck does, by when they may have caught up: high for the early casts",
+   "direction": "low",
+   "why": "STATED mix: a card the lands of the turn before pay for is cast before that turn's land drop (the count at the turn's start), any other after it (the count at its end). The five such cards whose own trigger the logs list go off on .50 to .56 of their casts (Sunstar Expansionist, Ticket Tortoise, Claim Jumper, Loyal Warhound, Knight of the White Orchid), where the mix says .28: their players cast them while behind",
    "decision": "74, 75, 80; G723",
    "example": "Sunstar Expansionist"
   },
@@ -5425,7 +5477,7 @@
    "id": "R2E.speed.j2",
    "word": "errs.ERRS",
    "family": "every",
-   "formula": "your speed rises by what an average deck does alone",
+   "formula": "max speed off limited: limited's counted share by own turn",
    "lift": null,
    "factor": {
     "value": 1,
@@ -5439,8 +5491,8 @@
     "looked": ""
    },
    "status": "quick pass",
-   "direction": "low",
-   "why": "a rise on each of your turns an opponent loses life, at the counted share of such turns; another card's engine (aggressive starts, damage from its own ability) is not counted",
+   "direction": "either",
+   "why": "max speed is counted on the limited decks that hold such cards (max_speed.json): elsewhere stated, more engines and more chip damage in a deck built on speed, more turns and more life to a game",
    "decision": "74, 75, 80; G723",
    "example": "Gastal Raider"
   },
@@ -5652,6 +5704,29 @@
    "example": "Runescale Stormbrood // Chilling Screech"
   },
   {
+   "id": "R2E.two_arms.j2",
+   "word": "errs.ERRS",
+   "family": "every",
+   "formula": "'another Villain and/or artifact': a permanent that is both counts twice",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the reading is the reader's own; the row says which way it errs"
+   },
+   "asks": {
+    "conditions": [],
+    "events": [
+     "both arms"
+    ],
+    "looked": ""
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "each arm's own count of permanents that enter, added: no file counts how many are of both",
+   "decision": "74, 75, 80; G723",
+   "example": "HYDRA Assault Robot"
+  },
+  {
    "id": "R2E.mirrored.j2",
    "word": "errs.ERRS",
    "family": "every",
@@ -5735,7 +5810,7 @@
    },
    "status": "quick pass",
    "direction": "high",
-   "why": "a pump your creature gets just before the same spell has it bite or fight ('gets +1/+1 until end of turn. It deals damage equal to its power to ...'): what it adds to the kill is in the counted share of such spells already (impact.SPELL_FIGHT_SHARE, counted on 34 spells of which 17 pump), so only what it does beside the kill is read: it lasts the turn and the same creature may attack, the opponent's life lost by the trick run's row for that pump. HIGH: a trick is cast on a creature whose attack gets through, a bite to kill, often in the opponent's turn. A +1/+0 is in no band of the run (its zero answer), a raise of no power hurts nobody",
+   "why": "a pump your creature gets just before the same spell has it bite or fight ('gets +1/+1 until end of turn. It deals damage equal to its power to ...'): what it adds to the kill is in the counted share of such spells already (impact.SPELL_FIGHT_SHARE, counted on 34 spells of which 17 pump), so only what it does beside the kill is read: it lasts the turn and the same creature may attack, the opponent's life lost by the trick run's row for that pump. HIGH: a trick is cast on a creature whose attack gets through, a bite to kill, often in the opponent's turn. One power, in no band of the run, reads the cell stated for it (row PG.5, G788 (1)): .176 a copy seen (Diplomatic Relations, Tandem Takedown, Rabid Gnaw, Swift Kick), its kills left out like every other's; a raise of no power hurts nobody. A keyword that deals the opponent no more (vigilance, CR 702.20b; reach) leaves the raise's own life part (Diplomatic Relations); LOW by the block a creature with vigilance is still there for",
    "decision": "74, 75, 80, 227; G745, G748",
    "example": "Clear Shot",
    "mark": "quick pass W1.bite: a pump before its own spell's bite, its life part alone"
@@ -5893,11 +5968,11 @@
    "lift": null,
    "factor": {
     "value": 1,
-    "what": "none: the row of data/trick_inputs.json as it stands"
+    "what": "none: the attackers are counted"
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "lifelink given to all your creatures beside the raise: the life of ONE creature's damage, as a trick's; LOW, every attacker of yours has it",
+   "why": "lifelink given to all your creatures, with a raise or alone: the life of a trick's one creature (TR.life.h5) for each creature that attacks together with others (turn_counts.json, attackers, on the turns with an attack, by the turns the card is cast); its blockers' life is left out, LOW",
    "decision": "G751 (the coordinator's, under decisions 74, 75 and 88)",
    "example": "Jeskai Charm"
   },
@@ -5932,6 +6007,102 @@
    "why": "the creatures of ONE PLAYER you choose get a raise: read as yours, by the row of a spell that names yours, which the count of those rows left out; HIGH, a first look at its own casts says about half on the kills and the life (.17 for .36 and 1.35 for 2.72 a cast: one set, one script, checked by nobody, PROVISIONAL)",
    "decision": "the review of the word slices, mend 3 (the coordinator's, under decisions 74, 75 and 88)",
    "example": "How to Start a Riot"
+  },
+  {
+   "id": "PG.1",
+   "word": "trick_impact.KEPT_OF_PLAIN",
+   "family": "boost",
+   "formula": "the creatures kept by the one counted pump of one creature with no toughness",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the cell of data/trick_inputs.json as it stands"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a pump of one creature with a keyword (evasion, reach, lifelink, deathtouch) and NO toughness: none was cast in the trick run, so your creatures kept are those of the one counted card of that shape, a plain pump of one creature (Boulder Rush, +2/+0, 1,231 casts: -.077 a copy seen), not the pumps of all your creatures (-.127), which G751 keeps for those spells",
+   "decision": "74, 75, 88; G751; order mend-judged-boosts",
+   "example": "Scathing Shadelock // Venomous Words"
+  },
+  {
+   "id": "PG.2",
+   "word": "trick_impact.GAVE_MORE",
+   "family": "boost",
+   "formula": "the nearest counted cell of the trick run, whose pumps gave more power",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the cell of data/trick_inputs.json as it stands"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "what a pump kills and deals goes by the power it gives (and, for evasion and strike, by its keyword): where no pump of that power was cast a thousand times, the nearest power counted of the same keyword stands in, or the row pooled where none of the keyword was. HIGH: those pumps gave more power than this card. A keyword alone (no power at all) reads the least power counted with it, only what the keyword brings by itself. First and double strike keep by their keyword too: a double strike pump that gives no toughness reads the one card counted, which gave one (.139 a copy seen, never first strike's .308), a cut chosen after its figures were seen (G788 (2))",
+   "decision": "74, 75, 88; order judged-boosts",
+   "example": "Assault Strobe"
+  },
+  {
+   "id": "PG.3",
+   "word": "trick_impact.GAVE_LESS",
+   "family": "boost",
+   "formula": "the nearest counted cell of the trick run, whose pumps gave less power",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the cell of data/trick_inputs.json as it stands"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "as PG.2 where the card gives more power than the pumps counted (+3/+3 and flying, where +2/+2 and flying was the most counted; +2/+0 and double strike, where +1/+1 was). The same for a double strike pump of more toughness than the one card counted gave",
+   "decision": "74, 75, 88; order judged-boosts",
+   "example": "Angelic Blessing"
+  },
+  {
+   "id": "PG.4",
+   "word": "trick_impact.KEYWORD_BESIDE",
+   "family": "boost",
+   "formula": "the trick run's cell of the keyword at the first effect's size, less a plain pump's of that size, never below 0, only the events the keyword brings",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the cell of data/trick_inputs.json as it stands"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "one creature gets a keyword beside an effect whose figure leaves it out: a pump of ALL your creatures (its rows know no keyword of one of them), or a keyword of another group on the same creature (first or double strike and trample: the row of the first is read). Where the first raises nothing the keyword is read on the least pump counted with it. LOW for trample beside double strike, whose damage it lets through twice (CR 702.4b); HIGH where the best creature is not the one it is cast for. A price the caster may pay for it is the paid way's own share of the casts",
+   "decision": "74, 75, 88; G434; order judged-boosts",
+   "example": "Valley Rally"
+  },
+  {
+   "id": "PG.5",
+   "word": "trick_impact.ONE_POWER",
+   "family": "boost",
+   "formula": "half the counted cell of +2 (data/trick_inputs.json, between_powers)",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the cell of data/trick_inputs.json as it stands"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a pump that gives one power and nothing else that deals was never cast a thousand times alone: it reads halfway between nothing at no power (combat damage is dealt at once, CR 510.2) and the counted cell of +2 (.176 life, .044 killed a copy seen), stated on purpose for this size; the pooled row of +2 to +4 is several times that. HIGH: the nearest counted +1, beside reach, dealt .047",
+   "decision": "74, 75, 88; G788 (1); order mend-judged-boosts",
+   "example": "Octopus Form"
+  },
+  {
+   "id": "PG.6",
+   "word": "trick_impact.STRIKES_FOR_ONE",
+   "family": "boost",
+   "formula": "the trick run's cell of first strike and one power",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the cell of data/trick_inputs.json as it stands"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a pump of one power with first strike is under the run's smallest band, where its keyword's row read only what first strike brings: it gives power as well, so it deals as the counted +1/+1 with first strike did (.133 life a copy seen)",
+   "decision": "74, 75, 88; G788 (1); order mend-judged-boosts",
+   "example": "Coordinated Assault"
   },
   {
    "id": "R3.3",
@@ -6029,7 +6200,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "\"Tap one or two target untapped creatures you control. They each deal damage equal to their power to target creature an opponent controls\", \"tap any number of untapped creatures you control. This creature gets +1/+1 for each\": what the line gives up is an event of its own, apart from what it does and worth nothing yet, like every other tap (decision 67). ONE a use, a floor (LOW for \"any number\", and for the second creature where you have it). HIGH where the creature tapped had attacked already or would not fight that turn, or the line may be refused",
+   "why": "\"Tap one or two target untapped creatures you control. They each deal damage equal to their power to target creature an opponent controls\", \"tap any number of untapped creatures you control. This creature gets +1/+1 for each\": what the line gives up is an event of its own, apart from what it does and worth nothing yet, like every other tap (decision 67). ONE a use, a floor (LOW for \"any number\", and for the second creature where you have it). HIGH where the creature tapped had attacked already or would not fight that turn, or the line may be refused The card itself tapped as it arrives (\"When Spider-Man enters, you may tap him. When you do, another target creature gains indestructible\"): one of yours tapped each time it is paid.",
    "decision": "decisions 67, 74, 75; the coordinator's order for the small boosts",
    "example": "Coordinated Clobbering",
    "mark": "quick pass W3.own_tap: ONE untapped creature of yours a use (a floor)"
@@ -6083,6 +6254,429 @@
    "why": "a card cast without paying its mana cost (CR 118.9; discover 701.57a, cascade 702.85a, plot 702.170d) saves that mana: the mean mana value of the nonland cards limited's decks play at or under the bound (data/card_kinds.json) times the cards the card's own draw link reads as cast (a play from exile at its window's stated share of cards played, a discovered card, which may be kept in hand, at the same share), read as mana that had a use on the draw number's own turns (a plotted card a turn later). A land off the top is no spell (CR 305.9). A hideaway's card is saved as often as its play line is counted, where that is less often than the card is set aside; where the play line's condition is not counted the set-aside card's own count stands, HIGH. On Brawl and Commander the mean and the share are limited's, carried. HIGH: a counterspell or a trick found is not always cast",
    "decision": "61, 74, 75, 88",
    "example": "Etali's Favor"
+  },
+  {
+   "id": "R2E.home.n2",
+   "word": "paid.BROUGHT_HOME",
+   "family": "leave",
+   "formula": "the ability's own uses x how often a creature is brought home by its own ability",
+   "lift": null,
+   "factor": {
+    "step": "sometimes"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "\"{1}{G}, {T}, Discard a card: Return this creature to its owner's hand\": what a creature gains by going home (a save, its enters again, its Adventure half again) stands on no number, so nothing said how often its player pays for it, and it was used whenever it could be: .46 to .62 a game. At the ladder's sometimes, like an artifact of yours that is no token: the logs hold .12 to .33 uses a game for each creature in play over limited's four (Savage Knuckleblade 238 in 2,051 copies, Bramble Familiar 1,171 in 8,009, Pearl Lake Ancient 156 in 791, Displacer Beast 1,149 in 3,515: e28-measure-KTK / WOE / AFR.json, `main_game`, the players' own copies). Near the log for one with an enters trigger to bring again (Displacer Beast, .24 a copy for .23 logged), HIGH for the others. The price is paid as often, and the body is gone as often",
+   "decision": "74, 75; G717",
+   "example": "Bramble Familiar // Fetch Quest"
+  },
+  {
+   "id": "TK.6",
+   "word": "token_body_impact.SNEAKED",
+   "family": "token body",
+   "formula": "the tokens' printed power, unblocked, x the counted share of casts at the sneak cost; their first block lost",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted share of sneaked casts (data/cheaper_casts.json), the tokens' printed power and row B5.2's half round"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "\"If this spell's sneak cost was paid, they enter tapped and attacking\": a sneak cost is paid in the declare blockers step (CR 702.190a), so the tokens are attacking and unblocked (CR 508.4, 508.4d) and deal their power to the player that turn, on .47 of the casts of the nineteen sneak cards counted; tapped, they miss the opponent's next turn (CR 509.1a). In one opponent's life points, as a haste creature's arrival attack is. HIGH: the unblocked attacker returned to pay deals no damage, and nobody counted what it would have dealt",
+   "decision": "74, 75",
+   "example": "The Last Ronin's Technique"
+  },
+  {
+   "id": "B3.7",
+   "word": "made_body_impact.ENDURED_BODY",
+   "family": "made body",
+   "formula": "made body",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "one body a use"
+   },
+   "body": {
+    "kind": "neither",
+    "rule": "CR 701.63a: an N/N white Spirit creature token unless its controller puts N +1/+1 counters on that permanent"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "an endure (Dusyut Earthcarver): its token arm, one N/N body by A5.1's formula at each use, whole; the counters on the permanent are its other option (A1.2), whole too, and never added to it (decisions 122 and 125): a card is read at the better of the two; HIGH for what each player really took (the token on .68 of 22,013 logged casts)",
+   "decision": "decisions 74, 75, 88, 122, 125; G434; the order judged-single, point 4",
+   "example": "Dusyut Earthcarver"
+  },
+  {
+   "id": "LA.3",
+   "word": "life_impact.THEIR_PRICE_ROW",
+   "family": "life",
+   "formula": "life by its uses",
+   "lift": null,
+   "factor": {
+    "step": "seldom"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "\"Enchanted creature has '{2}, Sacrifice this creature: You gain 2 life'\" on a creature that can't attack or block: only its controller can activate it (CR 602.2), and gives up a body for 2 life; nobody counted how often: seldom, of the uses an ability gets, like the opponent's deeds nobody counted in R2W.other.s3. A permanent the card made a Food or a Treasure is of no other use and keeps the full reading",
+   "decision": "74, 75, 80; the order judged-single, point 5",
+   "example": "Compulsory Rest"
+  },
+  {
+   "id": "PA.8",
+   "word": "trick_impact.ALL_KEYWORD",
+   "family": "boost",
+   "formula": "a row of all your creatures",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the row of data/trick_inputs.json as it stands"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "flying or double strike given to all your creatures, with no raise beside it: each attacker deals its own power once more (a blocked one through flying, CR 702.9b; a second strike, CR 702.4b), so the row of a pump of all by your average creature's power, only the parts the keyword brings (B6.4), your creatures kept as such pumps keep them; LOW for a card that gives both",
+   "decision": "decisions 74, 75, 88; G751; the order judged-single, point 1",
+   "example": "Flying Crane Technique"
+  },
+  {
+   "id": "W8.1",
+   "word": "arrivals_impact.EXILE_FILLED",
+   "family": "enters",
+   "formula": "one turn's return",
+   "lift": null,
+   "factor": {
+    "value": 0.5,
+    "what": "half a round, as row BC.2 reads a creature of one turn: with haste it attacks (CR 302.6), and it is gone before it could block; without haste it does neither, so nothing"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a creature card that another line of the card exiled out of a graveyard, put onto the battlefield for one turn (Emperor of Bones): the uses of the line that returns it, each where the graveyards that line exiles from held a creature card on that turn (graveyard_supply.json); your average graveyard creature's rent of the turn, half a round. LOW: you exile your best and may have exiled it earlier; HIGH: it may be blocked, and the exile needs a combat first",
+   "decision": "decisions 74, 75; G745, the coordinator's order words-8 (6)",
+   "example": "Emperor of Bones",
+   "mark": "quick pass W8.1: a creature card its own line exiled comes back for one turn: one attack with haste (stated)"
+  },
+  {
+   "id": "W8.2",
+   "word": "arrivals_impact.KILLED_BACK",
+   "family": "enters",
+   "formula": "one turn's return",
+   "lift": null,
+   "factor": {
+    "value": 0.5,
+    "what": "half a round, as row BC.2 reads a creature of one turn: with haste it attacks (CR 302.6), and it is gone before it could block; without haste it does neither, so nothing"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "the creature card the same line has just killed, returned under your control for one turn (Come Back Wrong): as often as the line kills a creature that is a card (CR 111.6: a token is none); without haste its body gives nothing (CR 302.6). LOW: its own haste and what it does as it enters or dies are not read",
+   "decision": "decisions 74, 75; G745, the coordinator's order words-8 (6)",
+   "example": "Come Back Wrong",
+   "mark": "quick pass W8.2: the creature card it killed comes back for one turn: an attack only with haste (stated)"
+  },
+  {
+   "id": "W7.given",
+   "word": "save_impact.WITH_LEAVE",
+   "family": "protection",
+   "formula": "a save's own part alone",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "an instant whose cast gives up a permanent of yours ('As an additional cost to cast this spell, sacrifice a creature'), or that copies one of yours: the save of the same instant without it. What is given up stands apart in the creatures removed ('yours: paid') and is no reason for a zero. HIGH: a save that costs a creature is held for more than one it would lose, and is cast less often",
+   "decision": "decisions 13, 37 to 40, 74 and 80; G765 (1)",
+   "example": "Duty Beyond Death",
+   "mark": "quick pass W7.given: a save read without what its cast gives up"
+  },
+  {
+   "id": "W7.cycled",
+   "word": "save_impact.CYCLED_ROW",
+   "family": "protection",
+   "formula": "a save as often as its card is cycled",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the line's own counted uses (data/own_counts.json), else the share of copies cycled (general_inputs.json, cycled)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'When you cycle this card, ... it gains trample and indestructible until end of turn': cycling is an ability of the card in hand (CR 702.29a), used when its player chooses, so the save comes in answer as an instant's does: the events a cast of the instants with the same rider and verbs has, as often as the card is cycled. HIGH where it is cycled for the card alone, LOW where the creature it grows was going to attack anyway",
+   "decision": "decisions 13, 74 and 80; G765 (1), G769",
+   "example": "Agonasaur Rex",
+   "mark": "quick pass W7.cycled: an instant's save, as often as the card is cycled"
+  },
+  {
+   "id": "W7.phase",
+   "word": "save_impact.PHASE",
+   "family": "protection",
+   "formula": "a creature of yours phased out at instant speed",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted row of the instants that stop an aimed answer"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "'Put a +1/+1 counter on target creature. It phases out': what is phased out can't be affected by anything else in the game (CR 702.26b), and it is back before your next untap, so an instant that phases a creature of yours out saves it from any answer: what the counted instants that stop an aimed answer kept a cast (hexproof and its like, the same rider beside). LOW: it is out of reach of a sweep, an edict and a death in combat too, and of several only one is read; a creature that attacks or blocks leaves the fight with it, so the kills and the damage of the counted saves are left out",
+   "decision": "decisions 13, 74 and 80; G765 (3)",
+   "example": "Slip Out the Back",
+   "mark": "quick pass W7.phase: phased out in answer, read as an aimed answer stopped"
+  },
+  {
+   "id": "W7.sweep",
+   "word": "save_impact.SWEEP_ROW",
+   "family": "protection",
+   "formula": "one of yours a kick, out of the card's own sweep",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the kicked casts of the card's ways, each kick one creature that is there"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'Choose up to X creatures and/or planeswalkers you control, where X is the number of times this spell was kicked. Those permanents phase out. Temporal Firestorm deals 5 damage to each creature': as many of yours as the cast was kicked are out of play as the damage comes (CR 702.26b) and live, never more than it kills of yours. LOW: the best of yours are chosen and read at a creature's mean worth; a planeswalker is unread. HIGH: one the damage would not have killed counts too",
+   "decision": "decisions 13, 74 and 80; G765 (3)",
+   "example": "Temporal Firestorm",
+   "mark": "quick pass W7.sweep: yours out of its own sweep, one a kick"
+  },
+  {
+   "id": "W7.enters",
+   "word": "boost_impact.ENTERS_HASTE_ROW",
+   "family": "boost",
+   "formula": "haste to each creature whose arrival sets it off",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted arrivals and the measured first able turn's attack"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'Whenever another Ally you control enters, put a +1/+1 counter on that creature and it gains haste until end of turn': it attacks on the turn it comes (CR 302.6, 702.10b), so every arrival its trigger names, on each own turn after the card is out, is one attack of the average creature that enters, as row B6b.2 reads a static's. LOW: the counter it comes with is no part of the attack, and the creatures that come on the card's own turn are left out; HIGH: one that has haste itself counts too",
+   "decision": "decisions 74 and 80; G765 (4)",
+   "example": "Wartime Protestors",
+   "mark": "quick pass W7.enters: the arrival attack of each creature its trigger names"
+  },
+  {
+   "id": "W7.worn",
+   "word": "boost_impact.WORN_HASTE_ROW",
+   "family": "boost",
+   "formula": "an Equipment's haste on a creature that arrives",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted arrivals and the measured first able turn's attack"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'Equipped creature has hexproof and haste' is worth something on the turn a creature comes alone (CR 302.6, 702.10b): one creature a turn at most is equipped as it arrives, on each own turn after the Equipment is out, as often as a turn with a creature cast leaves the equip's mana in lands (counted: data/haste_given.json, .21 of own turns 3 and .57 of own turns 7 for one land). HIGH: the Equipment leaves the creature that wore it, a land that came tapped counts, and a creature with haste itself too; LOW: mana that is no land's is not counted, the turn the Equipment itself comes is left out, and the equips' own mana figure counts none for the arrivals",
+   "decision": "decisions 74 and 80; G765 (4)",
+   "example": "Swiftfoot Boots",
+   "mark": "quick pass W7.worn: the arrival attack of a creature equipped as it comes"
+  },
+  {
+   "id": "W7.given_up",
+   "word": "boost_impact.GIVEN_UP_HASTE_ROW",
+   "family": "boost",
+   "formula": "haste bought for another creature",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted arrivals and the measured first able turn's attack"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "'Sacrifice another creature: This creature gains your choice of vigilance, lifelink, or haste until end of turn': its own arrival attack, as often as such a creature attacked on the turn it was cast (counted: data/haste_given.json, .238 of 3,824 casts of the one such card our games hold, each with the ability used), unblocked as printed haste is; the creature given up stands in the payment's own figure, as often (decision 122: an option at its full number). LOW: its other uses, for another keyword or on a later turn, are unread",
+   "decision": "decisions 74, 80, 122 and 125; G765 (4)",
+   "example": "Butcher of the Horde",
+   "mark": "quick pass W7.given_up: its own arrival attack, for another creature given up"
+  },
+  {
+   "id": "W7.keyword",
+   "word": "ability_boost_impact.SPELL_KEYWORD_ROW",
+   "family": "boost",
+   "formula": "a sorcery's keyword for the turn beside its counter",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the keyword's own measured rent, half a round on the turn the spell is cast"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "'Put a +1/+1 counter on target creature you control. It gains vigilance until end of turn': a sorcery is cast in your main phase (CR 307.1), so the keyword is there for your own combat of that turn alone: one use of the keyword's measured rent on the average creature of yours, half a round, as an ability's use on your own turn is read, added to the counter's stock. LOW: the player gives it to the creature it helps most, and the other creatures with counters are left out; a keyword with no measured column keeps its word",
+   "decision": "decisions 30, 74 and 80; G765 (5)",
+   "example": "Dig Site Inventory",
+   "mark": "quick pass W7.keyword: one turn of the keyword's rent on the creature that got the counter"
+  },
+  {
+   "id": "W5.own_line",
+   "word": "rare_conditions.OWN_LINE_ROW",
+   "family": "boost",
+   "formula": "a counter placed where the line itself has just done something: the chance of that by turn",
+   "lift": null,
+   "three": 3,
+   "factor": {
+    "value": 1,
+    "what": "none: the chance is read by the code (`gates.when`: a creature of yours there; the step R2B.G3.o3 names for a third time and for three colours; every use where a card just drawn is discarded)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'Return another creature you control to its owner's hand. If you do, put a +1/+1 counter on this creature' (Mistbreath Elder): on the upkeeps with another creature of yours there, as often as its number counts the creature returned; HIGH where its player keeps it home. 'When you discard a card this way' after a card drawn (Talion's Messenger): every use. The placement itself is the family's own reading.",
+   "decision": "74, 75, 80, 227; G690, G717",
+   "example": "Mistbreath Elder",
+   "mark": "quick pass W5.own_line: a counter placed where its own line has just done something, at the chance of that"
+  },
+  {
+   "id": "W5.handed_tap",
+   "word": "tap_impact.HANDED_ROW",
+   "family": "taps",
+   "formula": "a tap in an ability the card hands to a creature of yours",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the chance and the rate are counted ones the code reads"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'Equipped creature has {3}, {T}: Tap target creature' (Wrench): counted ONCE, on the turn the Equipment comes, whatever the ability costs (.59 of a copy seen at {3}, at {2} and at {1} alike): what an ability on another permanent does later is read by no rate; LOW, it may be used again each round (.63 at the measured use rate, were it freed), HIGH where no creature wears it or the creature would rather attack. 'Whenever this creature attacks, tap target creature an opponent controls', handed for one turn to the creature its counter goes on (Bola Slinger, CR 702.165a): one attack, on the counted share of your turns on which a creature of yours attacks (turn_counts.json); LOW, you may wait a turn for the attack, HIGH where the counter stays on the card itself.",
+   "decision": "67, 74, 75",
+   "example": "Bola Slinger",
+   "mark": "quick pass W5.handed_tap: a tap the card hands to a creature of yours"
+  },
+  {
+   "id": "W5.spare_damage",
+   "word": "made_body_impact.SPARE_ROW",
+   "family": "made body",
+   "formula": "made body by uses, its size the damage to spare of the line's own hit",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "one damage to spare a kill (`how_many.SPARE`)"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "'If excess damage was dealt this way, amass Goblins X, where X is that excess damage' (Bolg of the North), where the hit's own size is no printed number: ONE to spare at every kill. HIGH: a kill with nothing to spare makes no Army, and nobody counted how many of them have some; a large creature given up spares more than one, which is seldom the choice.",
+   "decision": "74, 75, 80, 227; G690, G717",
+   "example": "Bolg of the North"
+  },
+  {
+   "id": "W5.swept",
+   "word": "made_body_impact.SWEPT_ROW",
+   "family": "made body",
+   "formula": "made body by uses, its size the creatures the line has just swept",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none here: the creatures on both boards that turn, read by the code (`how_many.SWEPT`)"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "'Exile all creatures. Incubate X, where X is the number of creatures exiled this way' (Sunfall): the body is worth what one of its size is worth on the AVERAGE board of its turn. LOW: it stands on the board its own spell has just emptied, where nothing blocks it.",
+   "decision": "74, 75, 80, 227; G690, G717",
+   "example": "Sunfall"
+  },
+  {
+   "id": "R2E.looked_at.j2",
+   "word": "errs.ERRS",
+   "family": "every",
+   "formula": "a card looked at shows so many coloured symbols as often as the average deck's cards do",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the reading is the reader's own; the row says which way it errs"
+   },
+   "asks": {
+    "conditions": [
+     "a card looked at with several coloured symbols in its cost"
+    ],
+    "events": [],
+    "looked": ""
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "COUNTED: .0265 of the nonland cards limited's decks play show three or more coloured symbols in their cost (coloured_symbols.json), and a land shows none. A deck of five colours plays more of them",
+   "decision": "74, 75, 80; G717",
+   "example": "Omnath, Locus of All"
+  },
+  {
+   "id": "R2E.lost.j2",
+   "word": "errs.ERRS",
+   "family": "every",
+   "formula": "life you lose in a turn, by what the average deck's turns bring",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the reading is the reader's own; the row says which way it errs"
+   },
+   "asks": {
+    "conditions": [
+     "turn:you_lose_life"
+    ],
+    "events": [],
+    "looked": ""
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a loss of your life on a turn is counted for the average deck; what the card's own lines cost you (Lunar Convocation's \"Pay 2 life: Draw a card\") is not among it, nor a deck built to pay life",
+   "decision": "74, 75, 80; G723",
+   "example": "Lunar Convocation"
+  },
+  {
+   "id": "R2E.large_creature.j2",
+   "word": "errs.ERRS",
+   "family": "every",
+   "formula": "creatures that large in the average deck, not in the deck that plays this one; how often a land that asks for one is used at all is not counted here",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the reading is the reader's own; the row says which way it errs"
+   },
+   "asks": {
+    "conditions": [
+     "Creature & Power:GE:*",
+     "Creature & Toughness:GE:*"
+    ],
+    "events": [],
+    "looked": "out"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "LOW: the decks that play such a card use it more often than the general figure says (row Q1.1's value)",
+   "decision": "267",
+   "example": "Baxter Building"
+  },
+  {
+   "id": "R2N.step.c5",
+   "word": "arrivals_impact.ITS_DISCARD",
+   "family": "enters",
+   "formula": "the card itself put onto the battlefield where an opponent's effect discards it",
+   "lift": null,
+   "factor": {
+    "value": 0.006,
+    "what": "copies of Loxodon Smiter seen that came out on an opponent's turn, where the player cast none, counted on PIO (46 of 7,970, impact/mend-popular-gaps/c5_discarded.py; someone else's count: 46 of 7,906)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a spell or ability an opponent controls makes you discard this card (Loxodon Smiter, Wilt-Leaf Liege, Obstinate Baloth): .006 of the copies seen in PIO, the one counted set that prints such a card, and .012 with those that came on the player's own turn past his casts, from a graveyard among them; carried to Brawl and Commander, where nobody counted: LOW with three opponents",
+   "decision": "74, 75, 80",
+   "example": "Loxodon Smiter",
+   "mark": "quick pass R2N.step.c5: discarded by an opponent's effect, counted"
+  },
+  {
+   "id": "R2N.step.c6",
+   "word": "arrivals_impact.SAME_NAME_ROW",
+   "family": "enters",
+   "formula": "the other cards with the name of the one returned: that return's arrivals at the counted share of a second copy",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands; the second copy is the board's counted share"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'Return target creature card and all other cards with the same name as that card from your graveyard to the battlefield': a second copy of the card returned, as often as a copy seen has a second one seen (Board.second_copy; none in a singleton deck): HIGH, that one has to be in the graveyard too; LOW, a player returns the card he has two of",
+   "decision": "74, 75, 80",
+   "example": "Rat King, Verminister",
+   "mark": "quick pass R2N.step.c6: a second copy of the card returned"
   }
  ],
  "beyond": {

@@ -843,32 +843,6 @@
    ]
   },
   {
-   "card": "Abyssal Harvester",
-   "field": "abilities",
-   "said": "{T}: Exile target creature card from a graveyard that was put there this turn. Create a token that's a copy of it, except it's a Nightmare in addition to its other types. Then exile all other Nightmare tokens you control.",
-   "read": "8c8b61facf1f189094b928a63304671584cfc637d3423696b2a34a9b594dadc6",
-   "word": "only a creature card put there this turn: dropped by every number",
-   "stands": [
-    "ambush",
-    "boost",
-    "cost",
-    "countering",
-    "draw",
-    "effect_events",
-    "enters",
-    "leave",
-    "life",
-    "locks",
-    "made body",
-    "mana",
-    "mill",
-    "protection",
-    "second cast",
-    "taken",
-    "taps"
-   ]
-  },
-  {
    "card": "Break Out",
    "field": "abilities",
    "said": "Look at the top six cards of your library. You may reveal a creature card from among them. If that card has mana value 2 or less, you may put it onto the battlefield and it gains haste until end of turn. If you didn't put the revealed card onto the battlefield this way, put it into your hand. Put the rest on the bottom of your library in a random order.",
@@ -916,13 +890,6 @@
    "said": "[+1]: Look at the top card of your library. If it's a noncreature, nonland card, you may reveal it and put it into your hand.",
    "read": "03afa54a94ae02f6d034ac1c49ce01aec12f8b75464d8aa9ff836a6f1d8484a7",
    "word": "the kinds of card that may be taken (noncreature, nonland) are parked"
-  },
-  {
-   "card": "Old Man Willow",
-   "field": "triggers",
-   "said": "Whenever ~ attacks, you may sacrifice another creature or a token. When you do, target creature an opponent controls gets -2/-2 until end of turn.",
-   "read": "58c1d8bcba779a83191754f3589d47b51d713cb9bc120e6c56744f0d2aae4059",
-   "word": "the creature or token given up is parked, the -2/-2 is read unpaid"
   },
   {
    "card": "Pia Nalaar, Chief Mechanic",
@@ -977,13 +944,6 @@
     "SetTapState",
     "PutCounter"
    ]
-  },
-  {
-   "card": "Anafenza, Unyielding Lineage",
-   "field": "triggers",
-   "said": "Whenever another nontoken creature you control dies, ~ endures 2.",
-   "read": "d16e531ef039f7a1bb809a3e5163317f4809235a8dc1715f02a261b49ec1a373",
-   "word": "the card itself endures, not the creature that died"
   },
   {
    "card": "Arc Spitter",
@@ -1207,13 +1167,6 @@
    "word": "the token's trigger in quotes is dropped"
   },
   {
-   "card": "Sonar Strike",
-   "field": "abilities",
-   "said": "~ deals 4 damage to target attacking, blocking, or tapped creature. You gain 3 life if you control a Bat.",
-   "read": "63be00c33cf10db1d019b26717257955db6f3c30d4dc57b6280b61728ca5220b",
-   "word": "attacking, blocking or tapped; held as any target"
-  },
-  {
    "card": "Soul of Emancipation",
    "field": "triggers",
    "said": "When ~ enters, destroy up to three other target nonland permanents. For each of those permanents, its controller creates a 3/3 white Angel creature token with flying.",
@@ -1365,6 +1318,17 @@
    "said": "Whenever you cast a spell during your turn other than your first spell that turn, create a 2/2 blue and black Zombie Rogue creature token.",
    "read": "a91a1915da99d24d68a69dae47a130aa5374e044026c5e0d0c8847b6300ec5ca",
    "word": "its exception dropped"
+  },
+  {
+   "card": "Mega Flare",
+   "field": "abilities",
+   "said": "If this spell was kicked, create a 6/6 red Dragon creature token with flying.\nFor each opponent, choose up to one target creature that player controls. ~ deals damage equal to the greatest power among creatures you control to each of the chosen creatures.",
+   "read": "5f7679f1320ac9088354ca5e7981dee65aadb229d2a43ba5351c0e96610785e1",
+   "word": "its damage goes to each of the chosen creatures, not to a group without a name; it can hit no player",
+   "stands": [
+    "token body"
+   ],
+   "mended": "whose creatures are chosen, up to one of each opponent, is written"
   }
  ]
 }

@@ -420,3 +420,48 @@ def test_a_payment_and_mana_name_no_object(effect):
 )
 def test_a_cost_that_picks_an_object_ends_it(effect):
     assert acted_on({"effect": effect}).node == UNTOLD.node
+
+
+# ── Whose permanents an instruction spoke of ─────────────────────────────────
+
+
+def _on(whose_it_is: str, **more: object) -> dict:
+    """An instruction on the creatures of ``whose_it_is``."""
+    creatures = {"type": "Typed", "type_filters": ["Creature"]}
+    target = {**creatures, "controller": whose_it_is, "properties": []}
+    return {"effect": {"type": "SetTapState", "target": target}, **more}
+
+
+def test_that_player_is_the_one_target_whose_creatures_were_spoken_of():
+    """Ember Gale's "Creatures target player controls can't block this turn"."""
+    spoken = ParseContext().having_done(_on("TargetPlayer"))
+    assert spoken.that_players() == "TargetPlayer"
+    # and still is behind an instruction that speaks of nobody's
+    assert spoken.having_done(_on("You")).that_players() == "TargetPlayer"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        _on("You"),
+        _on("Opponent"),
+        # one of each opponent's: "that player" is each of them, and only there
+        _on("TargetPlayer", multi_target={"min": 0}),
+        _on("TargetPlayer", repeat_for={"type": "Fixed", "value": 2}),
+        _on("TargetPlayer", player_scope={"type": "All"}),
+    ],
+    ids=["yours", "an opponent's", "of each of several", "repeated", "done by each"],
+)
+def test_that_player_is_nobody_where_no_one_target_was_spoken_of(body):
+    assert ParseContext().having_done(body).that_players() is None
+
+
+@pytest.mark.parametrize("told", [{"chose": True}, {"event": UNTOLD}])
+def test_that_player_is_nobody_where_it_may_be_another(told):
+    spoken = ParseContext(**told).having_done(_on("TargetPlayer"))
+    assert spoken.that_players() is None
+
+
+def test_a_player_named_before_goes_first():
+    named = ParseContext(player={"type": "TriggeringPlayer"})
+    assert named.having_done(_on("TargetPlayer")).that_players() == "TriggeringPlayer"

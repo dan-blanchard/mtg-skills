@@ -14,7 +14,8 @@ import pytest
 from mtg_utils._analysis.links import deaths, opened
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.bodies import card_body_links
-from mtg_utils._analysis.links.impact import BOARDS, bodies, impact
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
+from mtg_utils._analysis.links.impact import bodies, impact
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
@@ -157,16 +158,17 @@ def test_the_exile_before_the_return_is_the_cards_own_payment():
         # the "if you do"; Riders keeps its intervening "if this creature
         # attacked this turn" at the one condition value)
         # until she turns over: one Zombie a turning (R2E.walker.e8), .32 of the copies
-        ("Liliana, Heretical Healer", "limited", 0.389),
+        # HIGH: the Zombie comes after she returns turned, one a turning; logged .433
+        ("Liliana, Heretical Healer", "limited", 0.4914),
         (
             "Liliana, Heretical Healer",
             "brawl",
-            0.19,  # until she turns over, once (R2E.walker.e8)
+            0.2347,  # until she turns over, once (R2E.walker.e8)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Liliana, Heretical Healer",
             "commander",
-            0.428,
+            0.5246,
         ),  # until she turns over, once (R2E.walker.e8)
         (
             "Riders of the Mark",

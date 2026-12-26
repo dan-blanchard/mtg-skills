@@ -109,6 +109,13 @@ def test_any_card_reads_broad():
     assert recursion.features(_real("Raise Dead"))["broad"] == 0.0
 
 
+def test_cards_that_differ_from_one_another_may_be_any_cards():
+    """Long Rest's "X target cards with different mana values" compares the cards with
+    one another: any one may be any card. Raise Dead's is a creature card."""
+    assert recursion.features(_real("Long Rest"))["broad"] == 1.0
+    assert recursion.features(_real("Raise Dead"))["broad"] == 0.0
+
+
 _CREATURES = ["Llanowar Elves", "Gravedigger", "Kitchen Finks", "Sun Titan"]
 _SPELLS = ["Lightning Bolt", "Counterspell", "Cultivate", "Regrowth"]
 

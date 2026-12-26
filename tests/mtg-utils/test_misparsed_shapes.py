@@ -1963,29 +1963,6 @@ def test_power_damage_target_grammar(text, read):
 
 
 @pytest.mark.retirement_canary
-def test_parked_choice_canary():
-    """Penregon Besieged's "choose a creature with the least toughness among
-    creatures your opponents control. It perpetually gets -1/-1": phase parks
-    the choice, so the change lands on nothing. The stage types it as phase's
-    "Choose a Giant creature you control" (``TargetOnly``)."""
-    (rec,) = test_phase_records("Penregon Besieged")
-    choice = rec["triggers"][0]["execute"]["effect"]
-    assert choice["type"] == "Unimplemented", (
-        "misparsed_shapes parked choice: RETIRE-READY — phase types Penregon "
-        "Besieged's choice. Delete the row and this canary."
-    )
-    body = correct_misparsed_shapes(rec)["triggers"][0]["execute"]
-    fixed = body["effect"]
-    assert fixed["type"] == "TargetOnly"
-    # "choose" names no target (CR 115.10a): chosen as it resolves
-    assert body["target_choice_timing"] == "Resolution"
-    assert fixed["target"]["controller"] == "Opponent"
-    (least,) = fixed["target"]["properties"]
-    assert least["stat"] == "Toughness"
-    assert least["value"]["qty"]["function"] == "Min"
-
-
-@pytest.mark.retirement_canary
 def test_beheld_it_canary():
     """Territorial Strike's "If a Dragon creature was beheld, it perpetually gets
     +2/+2": phase writes the change on ``ParentTarget``, the destroyed permanent.
@@ -2229,27 +2206,6 @@ def test_parked_per_opponent_head_canary():
 
 
 @pytest.mark.retirement_canary
-def test_each_opponents_object_written_as_yours_canary():
-    """Disorienting Choice's "For each opponent, choose up to one target artifact
-    or enchantment that player controls. For each permanent chosen this way, its
-    controller may exile it.": phase repeats the choice for each opponent and writes
-    its filters ``controller: You`` before a clause done by the chosen object's
-    controller. The stage writes them ``controller: Opponent``."""
-    (rec,) = test_phase_records("Disorienting Choice")
-    arms = rec["abilities"][0]["effect"]["target"]["filters"]
-    assert {arm["controller"] for arm in arms} == {"You"}, (
-        "misparsed_shapes each-opponent choice: RETIRE-READY — phase writes "
-        "Disorienting Choice's filter. Delete the row and this canary."
-    )
-    fixed = correct_misparsed_shapes(rec)["abilities"][0]["effect"]["target"]
-    assert {arm["controller"] for arm in fixed["filters"]} == {"Opponent"}
-    # Nihiloor's "for each opponent, tap up to one untapped creature you
-    # control" is right, and no "its controller" follows it: left alone
-    (nihiloor,) = test_phase_records("Nihiloor")
-    assert correct_misparsed_shapes(nihiloor) == nihiloor
-
-
-@pytest.mark.retirement_canary
 def test_starting_player_tapped_canary():
     """Captivating Crossroads's "During your first three turns of the game, ~
     enters tapped if you were the starting player" and Desert Cenote's "If you
@@ -2405,28 +2361,12 @@ def _chain_bodies(body):
         body = body.get("sub_ability")
 
 
-@pytest.mark.retirement_canary
-def test_targeted_searcher_canary():
-    """Scheming Symmetry's "Choose two target players. Each of them searches
-    their library": phase types the players on a heading ``TargetOnly`` and the
-    ``SearchLibrary`` with no ``target_player``. The stage writes the players'
-    back-reference, ``DeclaredPlayer`` of the group the head declares."""
-    (rec,) = test_phase_records("Scheming Symmetry")
-    search = rec["abilities"][0]["sub_ability"]["effect"]
-    assert search["type"] == "SearchLibrary"
-    assert "target_player" not in search, (
-        "misparsed_shapes targeted searcher: RETIRE-READY — phase names Scheming "
-        "Symmetry's searchers. Delete the targeted-searcher row and this canary."
-    )
-    fixed = correct_misparsed_shapes(rec)["abilities"][0]["sub_ability"]["effect"]
-    assert fixed["target_player"] == {"type": "DeclaredPlayer", "group": 0}
-
-
+# invariant: the keys stay with the searchers read off phase's own clause
 def test_a_search_by_target_players_keeps_its_top_stack_keys():
-    """Scheming Symmetry's searchers, written by the stage, are players you
-    target, you among them: the tutor read takes the search as able to be
-    yours (``reads._players_you_chose``), so the card keeps its
-    ``topdeck_stack|you|`` keys."""
+    """Scheming Symmetry's searchers are players you target, you among them (CR
+    115.1): phase has them on the clause (``DeclaredPlayers``) and names no searcher
+    on the search, so the tutor read takes it as able to be yours, and the card keeps
+    its ``topdeck_stack|you|`` keys."""
     keys = {(s.key, s.scope, s.subject) for s in test_signals("Scheming Symmetry")}
     assert ("topdeck_stack", "you", "") in keys
     assert ("topdeck_stack", "you", "library") in keys
@@ -3247,28 +3187,6 @@ def test_card_zone_recipient_canary():
         "controller": None,
         "properties": [],
     }
-
-
-@pytest.mark.retirement_canary
-def test_target_players_board_as_yours_canary():
-    """Ember Gale's "Creatures target player controls can't block this turn. ~
-    deals 1 damage to each white and/or blue creature that player controls.":
-    phase writes the damage's filters ``controller: You`` after a filter of
-    ``TargetPlayer``. The stage writes them ``TargetPlayer``; Nature's Will's
-    "tap all lands that player controls and untap all lands you control" keeps
-    its own "you control"."""
-    (rec,) = test_phase_records("Ember Gale")
-    arms = rec["abilities"][0]["sub_ability"]["effect"]["target"]["filters"]
-    assert {arm["controller"] for arm in arms} == {"You"}, (
-        "misparsed_shapes target player's board: RETIRE-READY — phase writes "
-        "Ember Gale's filter. Delete the row and this canary."
-    )
-    fixed = correct_misparsed_shapes(rec)["abilities"][0]["sub_ability"]
-    assert {a["controller"] for a in fixed["effect"]["target"]["filters"]} == {
-        "TargetPlayer"
-    }
-    (wills,) = test_phase_records("Nature's Will")
-    assert correct_misparsed_shapes(wills) == wills
 
 
 @pytest.mark.retirement_canary

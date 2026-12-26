@@ -10,10 +10,11 @@ from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import effect_events_impact as ei
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import learned, mana, mana_use
-from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.impact import LIMITED
 from mtg_utils.testkit import test_card
 
-LIMITED = BOARDS["limited"]
+# (``LIMITED``: the kinds' reading; a card's own count is
+# ``test_links_own_door.py``'s)
 
 
 def _line(name: str, unit: int, *, keyword: str = "") -> ac.Ability:
@@ -51,6 +52,15 @@ def test_a_line_another_line_carries_names_it(name, unit, key):
     got = _line(name, unit)
     assert (got.cls, got.key, got.worth) == (ac.N, key, True)
     assert ac.COUNTED_ELSEWHERE[key].carrier
+
+
+def test_an_enchantment_that_turns_into_an_equipment_boosts_on_its_back():
+    """ "Transform this enchantment, then attach it to a creature you control": its back
+    gives +2/+0 and double strike, and that is where the boost is read."""
+    row = fm.card_row(test_card("Sidequest: Play Blitzball"), LIMITED)
+    got = {(a.face, a.unit): (a.cls, a.key) for a in ac.classify(row)}
+    assert got["Sidequest: Play Blitzball", 1] == (ac.N, "N28")
+    assert got["World Champion, Celestial Weapon", 1][0] == ac.A
 
 
 @pytest.mark.parametrize(
@@ -166,7 +176,7 @@ def test_a_lands_tapped_entry_is_no_drawback(name):
 
 @pytest.mark.parametrize(
     ("name", "tax"),
-    [("Thalia, Guardian of Thraben", 1.175), ("Paladin Class", 0.314)],
+    [("Thalia, Guardian of Thraben", 0.927), ("Paladin Class", 0.314)],
 )
 def test_a_tax_on_the_opponents_limits_them(name, tax):
     (got,) = [
@@ -200,8 +210,9 @@ def test_going_back_into_your_library_is_your_graveyards():
         # 0.347 x .7, a creature with haste the board does not always hold
         # counted: .989 noncreature casts, x .7 with haste (worked)
         ("Speed, Young Avenger", 0.217),
-        # counted: .496 artifact casts in the sets that ask (.206 over every set)
-        ("Mendicant Core, Guidelight", 0.1607),
+        # counted: .496 artifact casts in the sets that ask (.206 over every set), at max
+        # speed .33 of the turns: .43 -> .14 copies, .39 of the {1} of each had a use
+        ("Mendicant Core, Guidelight", 0.054),
         # counted: .411 Eldrazi entering, two mana each (worked)
         ("Ulalek, Fused Atrocity", 0.2017),
         ("Balthier and Fran", 0.924),

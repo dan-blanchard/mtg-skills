@@ -26,7 +26,7 @@ from mtg_utils._analysis.card_reads import makes_tokens_repeatedly
 from mtg_utils._analysis.commander_need import satisfies
 from mtg_utils._analysis.lanes import TOKEN_SUBTYPE_PAYOFF_KEYS
 from mtg_utils._analysis.links.deaths import DeathWait, card_death_waits
-from mtg_utils._analysis.links.impact import Board, bodies, impact
+from mtg_utils._analysis.links.impact import Board, as_a_label, bodies, impact
 from mtg_utils._analysis.links.labels import (
     makes_you_sacrifice,
     pays_off_your_sacrifice,
@@ -175,7 +175,7 @@ def _own_deaths_made(card: dict, board: Board) -> float:
     """The deaths of your own creatures a card is expected to make over a
     game: what a deck built on "whenever a creature you control dies" turns
     on itself."""
-    return impact(card, board, "yours", dies=True)[0]
+    return impact(card, as_a_label(board), "yours", dies=True)[0]
 
 
 def _waits_for_a_death(wait: DeathWait) -> bool:

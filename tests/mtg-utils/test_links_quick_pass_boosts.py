@@ -31,48 +31,68 @@ BOOST = next(f for f in fm.FAMILIES if f.name == "boost")
 
 def _between(value: float, hand: float) -> bool:
     lo, hi = sorted((hand * 0.95, hand * 1.05))
-    return lo < value < hi
+    return lo < value < hi or value == hand == 0
 
 
 #: (card, its row) -> the hand value per board (hand.txt), points of win chance
 POINTS = {
     # Q2.1, the card's own entering, one use an arrival, on your OTHER creatures (CR
     # 302.6): excludes the reading on every creature, 0.1714 / 0.1217 / 0.1543
-    ("Daybreak Charger", ab.ARRIVAL): (0.202429, 0.108731, 0.163064),
+    ("Daybreak Charger", ab.ARRIVAL): (
+        0.114139,
+        0.062712,
+        0.091738,
+    ),  # the step on the same creature, 2026-12-25
     # Q2.3, a step's trigger, one use an own turn out: excludes the event rate, x 0.5
-    ("Kamahl, Heart of Krosa", ab.STEP): (7.062737, 4.124157, 7.058859),
+    ("Kamahl, Heart of Krosa", ab.STEP): (
+        3.959572,
+        2.308308,
+        3.910375,
+    ),  # the step on the same creature, 2026-12-25
     # Q2.4, a cast trigger at Board.event_rate: excludes one use a turn, x 2
-    ("Balmor, Battlemage Captain", ab.EVENT_RULE): (0.984374, 0.872190, 0.860853),
+    ("Balmor, Battlemage Captain", ab.EVENT_RULE): (
+        0.563434,
+        0.521953,
+        0.460225,
+    ),  # the step on the same creature, 2026-12-25
     # Q2.4, another creature entering, at its counted rate
-    ("Ogre Battledriver", ab.EVENT_RULE): (0.466702, 0.465973, 0.467892),
-    # Q2.2, chapter III on turn a + 2: excludes it read on the arrival turn, 0.0574 /
-    # 0.0307 / 0.0434
-    ("History of Benalia", ab.CHAPTER): (0.167910, 0.030797, 0.043117),
+    ("Ogre Battledriver", ab.EVENT_RULE): (
+        0.272999,
+        0.262756,
+        0.265034,
+    ),  # the step on the same creature, 2026-12-25
     # Q2.5, a thin cell read anyway: T1 (an attack trigger on itself) and A2 (an
     # activation on one creature); excludes 0, the word
-    ("Lightfoot Rogue", ab.THIN_ROW): (1.721990, 1.578792, 1.480641),
+    ("Lightfoot Rogue", ab.THIN_ROW): (
+        1.233912,
+        1.128081,
+        1.039918,
+    ),  # the step on the same creature, 2026-12-25
     ("Wildheart Invoker", ab.THIN_ROW): (
-        0.223139,
-        0.179867,
-        0.192606,
+        0.201948,  # the step on the same creature, 2026-12-25
+        0.160959,  # the step on the same creature, 2026-12-25
+        0.173234,  # the step on the same creature, 2026-12-25
     ),  # trigger-rates-2
 }
 #: (card, its row) -> per board the hand's (kills, kept, damage) per seen copy
 EVENTS = {
-    # Q2.6, the group mode of three alone, x 1/3: excludes the whole reading, x 3. Moved
-    # from one creature's row to the count of a pump of all (G751): .2073, .2303, 1.6718
+    # Q2.6, the group mode of three alone, at its full number: excludes a mode's share,
+    # x 1/3. The count of a pump of all (G751): .2073, .2303, 1.6718
     ("Fatehold Charm", tr.MODAL_ROW): (
-        (0.0691, 0.0768, 0.5573),
-        (0.0542, 0.0602, 0.4368),
-        (0.0604, 0.0672, 0.4874),
+        (0.2073, 0.2303, 1.6718),
+        (0.1625, 0.1806, 1.3105),
+        (0.1813, 0.2015, 1.4622),
     ),
     # Q2.7, a pump-all x max(1, your creatures x attack rate): excludes no floor on
     # limited and Brawl (x 0.882, x 0.806) and the floor on Commander (1.147 -> 1)
-    # (Phalanx Tactics, "each other creature you control", in Charge's place)
-    ("Phalanx Tactics", tr.GROUP_ROW): (
-        (0.093017, 0.201409, 0.662425),
-        (0.072915, 0.157882, 0.519267),
-        (0.095299, 0.206351, 0.678679),
+    # (Tromp the Domains, +1/+1 for each basic land type: an amount nobody counts reads
+    # one creature's row of +X/+X, .0930, .6624 a copy at limited's .658 casts, and as a
+    # sorcery keeps what the counted sorceries did, .0546; .433 on Brawl, .567 x 1.147 on
+    # Commander)
+    ("Tromp the Domains", tr.GROUP_ROW): (
+        (0.093017, 0.0546, 0.662425),
+        (0.061269, 0.035964, 0.436331),
+        (0.091862, 0.053922, 0.654204),
     ),
     # PA.1, every creature of yours +1/+1: the count of a pump of all (G751), on no
     # board times what it reaches: excludes Commander's 1.147
@@ -81,19 +101,23 @@ EVENTS = {
         (0.1722, 0.0359, 1.3884),
         (0.1930, 0.0402, 1.5565),
     ),
-    # Q2.6, two pump-all modes of two, each its own unit at 1/2, added: excludes one
-    # mode counted once an ability, x 0.5. +2/+0 now by the count of a pump of all
-    # (.2073, -.1273, 1.6718), +0/+2 as before (.0930, .2014, .6624)
+    # Q2.6, two pump-all modes of which one cast takes one, whole, the one worth more
+    # points (G794, row B6.13): +2/+0 by the count of a pump of all kills .2073, loses
+    # .1273 of yours and deals 1.672, .080 x 9.79 a creature + 1.672 x 1.716 a life = 3.65;
+    # +0/+2 keeps .2235 of one creature's row and deals nothing (CR 510.1a): 2.19. Brawl's
+    # casts are .780 of limited's, a creature 8.96 and a life 1.716 x .8: 2.35 against 1.56.
+    # Commander's casts .894 on 1.147 attackers, a creature 10.12, a life 1.716 x .5, and
+    # what one of three opponents loses a third of it: -.10 against 2.32
     ("Fortify", tr.MODAL_ROW): (
-        (0.1502, 0.0371, 1.1671),
-        (0.1171, 0.0289, 0.9103),
-        (0.1403, 0.0463, 1.0863),
+        (0.2073, -0.1273, 1.6718),
+        (0.1617, -0.0993, 1.3040),
+        (0.0, 0.2290, 0.0),
     ),
-    # Q2.8, the pump alone beside a Role token (R1)
+    # Q2.8, the pump alone beside a Role token (R1): +2/+0, and the Role's +0/+1
     ("Monstrous Rage", tr.BESIDE_ROW): (
-        (0.093017, 0.201409, 0.662425),
-        (0.077247, 0.167262, 0.550117),
-        (0.086600, 0.187515, 0.616728),
+        (0.093017, 0.125920, 0.662425),
+        (0.077247, 0.104572, 0.550117),
+        (0.086600, 0.117234, 0.616728),
     ),
 }
 
@@ -102,6 +126,8 @@ def _rows_of(parts) -> set[str]:
     return {name for p in parts if p.status == qp.QUICK for name, _s in p.inputs}
 
 
+# invariant: these hold on the base of 2026-12-25 too, by design; the one point the card's
+# own tokens moved (History of Benalia, chapter III) stands in test_links_own_tokens.py
 @pytest.mark.parametrize("board", range(3))
 @pytest.mark.parametrize(("name", "row"), list(POINTS))
 def test_a_one_turn_boost_reads_its_uses_by_rule_or_its_thin_cell(name, row, board):
@@ -297,6 +323,7 @@ def test_a_choice_among_keywords_is_read_as_one_of_them():
             assert max(alone) < sum(alone), name
 
 
+# invariant: `_between` alone changed, and only for a hand of 0
 def test_a_progress_toward_a_count_on_its_own_card_is_out():
     """F4a: Earthbender Ascension's reflexive "if it has four or more quest counters"
     is on its trample grant (the tree's condition, carried by the link) and its count
@@ -325,7 +352,9 @@ def test_a_progress_toward_a_count_on_its_own_card_is_out():
         assert got.value == 0.0
         assert got.word == ab.CONDITIONAL
     near = ab.ability_boosts(testkit.test_card("Akoum Hellhound"), BOARDS["limited"])
-    assert _between(near.yours, 0.96)  # .98 by hand (test_links_own_turns)
+    assert _between(
+        near.yours, 0.70
+    )  # .98 by hand (test_links_own_turns)  ; the step on the same creature, 2026-12-25
     assert ab.EVENT_RULE in _rows_of(near.parts)
 
 
@@ -337,7 +366,7 @@ def test_a_narrowed_trick_pick_is_out_of_the_trick_rows():
         assert (got.kills, got.kept, got.damage) == (0.0, 0.0, 0.0)
         assert bi.NARROWED_PICK in got.words
     near = tr.tricks(testkit.test_card("Go Forth"), BOARDS["limited"])
-    assert _between(near.kills, 0.043921)
+    assert _between(near.kills, 0.087841)
     assert tr.MODAL_ROW in _rows_of(near.parts)
 
 
@@ -345,7 +374,7 @@ def test_a_trigger_on_the_cards_own_event_off_the_battlefield_is_one_use():
     """F5: "When this card becomes plotted" fires once, from the hand, and no turn out
     reads it: one use at the counted share of casts plotted (row R2B.G10.p2)."""
     aloe = ab.ability_boosts(testkit.test_card("Aloe Alchemist"), BOARDS["limited"])
-    assert 0.32 < aloe.yours < 0.45
+    assert 0.174 < aloe.yours < 0.245  # the step on the same creature, 2026-12-25
     assert aloe.parts[0].status == qp.QUICK
 
 

@@ -46,6 +46,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_predicates,
     filter_subtypes,
     is_spell_card,
+    iter_cost_leaves,
     iter_mod_sites,
     iter_typed_nodes,
     normalised_keyword,
@@ -799,13 +800,29 @@ def _held_phased_out(root: object) -> bool:
 TO_SELF = "ToSelf"
 
 
+def _its_cost_names_it(unit: AbilityUnit, target: object) -> bool:
+    """Whether ``target`` is what the first instruction of an activated ability calls
+    "it" where the cost named the card itself ("Remove two +1/+1 counters from this
+    creature: Regenerate it" - Experiment One)."""
+    return target is getattr(
+        getattr(unit.node, "effect", None), "target", None
+    ) and any(
+        tag_of(leaf) == "RemoveCounter"
+        and tag_of(getattr(leaf, "target", None)) in (None, "SelfRef")
+        for cost in unit.costs
+        for leaf in iter_cost_leaves(cost.node)
+    )
+
+
 def _watches_itself(unit: AbilityUnit, target: object) -> bool:
     """Whether ``target`` is an "it" that names the card itself: a back-reference
     in the card's own replacement watching the card ("If Mossbridge Troll would
-    be destroyed, regenerate it": CR 701.19b, a static ability's regeneration)."""
-    return (
-        tag_of(target) in BACK_REFERENCE_TARGETS
-        and unit.origin == "replacement"
+    be destroyed, regenerate it": CR 701.19b, a static ability's regeneration), or in
+    an ability whose cost names it (:func:`_its_cost_names_it`)."""
+    if tag_of(target) not in BACK_REFERENCE_TARGETS:
+        return False
+    return _its_cost_names_it(unit, target) or (
+        unit.origin == "replacement"
         and tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
     )
 

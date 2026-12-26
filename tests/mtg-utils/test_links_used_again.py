@@ -136,18 +136,19 @@ def test_a_card_cast_from_its_graveyard_arrives_again(name, board, returns, poin
 
 
 def test_the_extra_cost_of_a_return_is_its_price():
-    cards, life, word = arriving_bodies.price(
+    cards, life, permanents = arriving_bodies.price(
         test_card("Rona, Sheoldred's Faithful"), LIMITED
     )
     assert 0.53 < cards < 0.55
     assert not life
-    assert not word
-    cards, life, word = arriving_bodies.price(
+    assert not permanents
+    cards, life, permanents = arriving_bodies.price(
         test_card("Wickerfolk Indomitable"), LIMITED
     )
     assert 0.53 < life < 0.55
     assert not cards
-    assert word == arriving_bodies.GIVES_PERMANENT
+    # an artifact or creature a cast, as often as the two life are paid
+    assert permanents == pytest.approx(life / 2)
 
 
 # invariant: cards exiled from the graveyard are a price nobody counts, a bestow
@@ -165,9 +166,9 @@ def test_an_uncounted_cast_from_the_graveyard_is_no_return(name):
     [
         ("Agency Outfitter", arrivals_impact.NAMED_COPY),
         ("Say Its Name", arrivals_impact.NAMED_COPY),
-        ("Loxodon Smiter", arrivals_impact.ITS_DISCARD),
     ],
 )
+# invariant: the card put for its own discard has left the list
 def test_a_put_nobody_counts_says_what_is_uncounted(name, word):
     card = test_card(name)
     (link,) = card_enter_links(card)

@@ -42,11 +42,13 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links import legacy, terms
+from mtg_utils._analysis.links import how_often, legacy, terms
 from mtg_utils._analysis.links.choices import (
     Option,
     additional_cost,
     aimed_at_yours,
+    as_often,
+    offered,
     option_of,
     price_arms,
     spell_modes,
@@ -54,14 +56,15 @@ from mtg_utils._analysis.links.choices import (
 from mtg_utils._analysis.links.deaths import (
     USE_FACTS,
     ability_blockers,
-    ability_key,
     card_blockers,
     delivery_blockers,
     host_side,
+    line_key,
     ultimate_cost,
     unit_delivery,
     unit_use_facts,
 )
+from mtg_utils._analysis.links.five_colours import COLOURS
 from mtg_utils._analysis.links.how_often import Event
 from mtg_utils._analysis.links.outcomes import (
     CONDITIONED,
@@ -80,6 +83,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     bought_with_a_card,
     cast_trigger_breadth,
     chooser_tag,
+    chooses_of_the_shown,
     controller_paid_cost_leaves,
     counted_cast_zones,
     drawing_players,
@@ -93,6 +97,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_owner_player_scope,
     effect_player_reach,
     effect_scope_failed,
+    effect_takes_any_number,
     effect_wrapper_field,
     exclusive_arms,
     filter_controller,
@@ -133,16 +138,19 @@ from mtg_utils._card_ir.crosswalk.reads import (
     triggers_only_once,
     unit_repeats,
     waits_for_a_nth_counter,
+    works_only_from_graveyard,
     zone_change_origins,
 )
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
 from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
+from mtg_utils._card_ir.oracle.slots import OUR_EFFECTS
 from mtg_utils._card_ir.paid_costs import ANY_NUMBER, cost_count
-from mtg_utils._card_ir.recovery import parked_discard
+from mtg_utils._card_ir.recovery import escaped_discard, parked_discard
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.gates import Gate
+    from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 #: Where the land a land returns to its player's hand comes from (:func:`_land_back`).
@@ -488,6 +496,7 @@ NO_DRAW_EFFECTS: frozenset[str] = frozenset(
         "HordePlayCard",
         "Incubate",
         "Intensify",
+        "LookAtFaceDown",
         "LoseAllPlayerCounters",
         "LoseLife",
         "LoseTheGame",
@@ -594,7 +603,7 @@ STATIC_ROUTES: dict[str, str] = {
 #: read as the moves they are), a life gain (Lich), a scry (Eligeth,
 #: Crossroads Augur), prevented damage (Swans of Bryn Argoll).
 
-_EFFECT_TAGS: frozenset[str] = frozenset(EFFECT_VARIANTS)
+_EFFECT_TAGS: frozenset[str] = OUR_EFFECTS.union(EFFECT_VARIANTS)
 
 #: Fields of the shared effect walk (``reads.effect_child_items``) whose child
 #: is an alternative, not the next instruction: each starts a body of its own.
@@ -731,6 +740,10 @@ class DrawLink:
     #: discarded this way" — Windfall), against a fixed number (Wheel of
     #: Fortune's seven).
     per_discarded: bool = False
+    #: Whether it is one of five returns, a card of each color ("For each color, return
+    #: up to one target card of that color" - All Suns' Dawn): a deck has cards of its
+    #: own colors alone.
+    each_color: bool = False
     #: The life Sylvan Library asks to keep each drawn card instead of
     #: returning it (``ChooseDrawnThisTurnPayOrTopdeck``).
     keep_for_life: int | None = None
@@ -748,7 +761,8 @@ class DrawLink:
     #: turn), ``next_turn`` (until the end of your next turn), ``until_next_turn``,
     #: ``step`` (until a later step), ``host`` (while you control the card),
     #: ``later`` (on a later turn: plot, foretell), ``none`` (no end),
-    #: ``resolving`` (only while the ability resolves — Etali, cascade).
+    #: ``resolving`` (only while the ability resolves — Etali, cascade), ``untyped``
+    #: (a later moment the tree does not say: :func:`_window_left_out`).
     window: str = ""
     #: Whether a play is without paying its mana cost.
     free: bool = False
@@ -758,7 +772,9 @@ class DrawLink:
     #: Whether it sets one no printed number says (X, the creature's power).
     open_bound: bool = False
     #: Whose graveyard such a cast may take its card from, by the typed filter:
-    #: ``yours``, ``theirs``, or ``every`` ("from a graveyard"); ``""`` elsewhere.
+    #: ``yours``, ``theirs``, or ``every`` ("from a graveyard"); ``""`` elsewhere. On a
+    #: standing permission to cast a KIND of card that another ability of the card
+    #: exiles out of a graveyard (Intrepid Paleontologist): the graveyard that was.
     grave: str = ""
     #: Which cards of a graveyard the card is one of, as ``data/graveyard_counts.json``
     #: counts it (``creature``, ``spells``, ``land``, ``permanent``, ``noncreature``,
@@ -781,19 +797,28 @@ class DrawLink:
     #: there are three or more Lesson cards in your graveyard"): what it counts, as the
     #: boards count it (``""`` where no file answers), and how many it asks.
     threshold: tuple[str, int] | None = None
-    #: For a selection of a counted number of cards ("surveil X, where X is the number
-    #: of artifacts you control"): what is counted, as the boards count it, and how
+    #: For a selection of a counted number of cards, or a look at as many that any may
+    #: be kept of ("surveil X, where X is the number of artifacts you control", "Look at
+    #: the top X cards"): what is counted, as the boards count it, and how
     #: many a time; ``None`` for a fixed number, and where no file answers.
     looks_at: tuple[str, int] | None = None
     #: For an amount that is a count (:attr:`amount` ``None``): what it counts
     #: (``how_many.amount_key``) and how many times it; ``None`` where no file answers.
     amount_at: tuple[str, int] | None = None
+    #: The least such an amount can be by the words, 0 where it can be none
+    #: (:mod:`least`): what the number reads where no file answers.
+    amount_least: int = 0
     #: For a gain whose one condition is what the card on top of your library is ("look
-    #: at the top card. If it's a creature card, put it into your hand"): the card types
-    #: it asks (:func:`_top_asked`); and whether that card may go to your graveyard
-    #: where it is none of them.
-    top_is: tuple[str, ...] = ()
+    #: at the top card. If it's a creature card, put it into your hand"): what it asks,
+    #: in the words of :attr:`takes` (:func:`_top_asked`), as for the look beside it,
+    #: which counts that card where it is left; and, with no such look, whether that
+    #: card may go to your graveyard or the bottom of the library.
+    top_is: tuple[tuple[str, ...], ...] = ()
     buries: bool = False
+    #: For a card taken from those an earlier instruction of the same line looked at:
+    #: whether that look has a link of its own (route ``select``, its ``looked`` set),
+    #: which counts the cards left.
+    left_beside: bool = False
     #: For a gain in place of a discard an opponent could not make ("each opponent
     #: discards a card. For each opponent who can't, you draw a card"): it asks that
     #: their hand is empty.
@@ -932,6 +957,9 @@ class DrawLink:
     hosted: int | None = None
     landfall: bool = False
     rate_event: str | Event = ""
+    #: What a trigger its line hands to another permanent waits for
+    #: (``life.LifeLink.given_event``).
+    given_event: Event | None = None
     #: The kind of permanent of yours (a row of ``having.turn_counts``) whose second
     #: entering in a turn it waits for: "Whenever ... another Ally you control enters,
     #: ... If this is the second time this ability has resolved this turn, draw a card."
@@ -1056,6 +1084,8 @@ class DrawLink:
     #: (``choices.aimed_at_yours``): the kind of yours it asks to be there, as
     #: ``having.YOURS`` / ``OTHERS`` name it; ``""`` for any permanent.
     aims_at: str = ""
+    #: Its line's own count, on a board that reads them (``own_counts.on``).
+    own_use: Use | None = None
 
     @property
     def mana(self) -> int | None:
@@ -1174,6 +1204,14 @@ def _window(duration: object) -> str:
     if not isinstance(key, str) or not key:
         return "resolving"
     return _WINDOWS.get(key, "none")
+
+
+def _window_left_out(window: str, mode: str, *, free: bool) -> bool:
+    """Whether the tree says no moment for a card "you may PLAY", its cost paid ("During
+    any turn you put a lore counter on this Saga, you may play that card", "during your
+    next turn"): no such play is made as the ability resolves, for a land is played only
+    in a main phase with the stack empty (CR 305.1), so the words named a later one."""
+    return window == "resolving" and mode == "play" and not free
 
 
 # ── the ability bodies ─────────────────────────────────────────────────────────
@@ -1341,16 +1379,33 @@ def _add(total: int | None, more: int | None) -> int | None:
     return None if total is None or more is None else total + more
 
 
+def _all_of(asked: object) -> list[object]:
+    """Each condition of an "and", or the one there is."""
+    return list_field(asked, "conditions") if tag_of(asked) == "And" else [asked]
+
+
+def _on_the_game(asked: object) -> bool:
+    if tag_of(asked) == "Not":
+        # "unless a permanent entered ... or you turned a permanent face up"
+        return _on_the_game(cast("Any", asked).condition)
+    if tag_of(asked) == "Or":
+        return all(map(_on_the_game, list_field(asked, "conditions")))
+    held = getattr(getattr(asked, "lhs", None), "qty", None)
+    counts = tag_of(asked) == "QuantityCheck"
+    return counts and tag_of(held) != "PreviousEffectAmount"
+
+
 def _gated_loss(root: object, node: object, gain: _Step) -> bool:
     """Whether a condition on the game, which the gaining instruction is not under,
     gates a loss from the hand (:attr:`DrawLink.loss_if`); not one about what the same
-    ability just did ("if you do", "if you draw one or more cards this way")."""
+    ability just did ("if you do", "if you draw one or more cards this way") alone:
+    "if you do, discard a card unless you turned a permanent face up this turn" is."""
     asked = effect_owner_condition(root, node)
     other = effect_owner_otherwise(root, node)
-    held = getattr(getattr(asked, "lhs", None), "qty", None)
+    game = [one for one in _all_of(asked) if tag_of(one) != "EffectOutcome"]
     return (
-        tag_of(asked) == "QuantityCheck"
-        and tag_of(held) != "PreviousEffectAmount"
+        bool(game)
+        and all(map(_on_the_game, game))
         and other is None
         and effect_owner_condition(root, gain.node) is None
     )
@@ -1399,7 +1454,7 @@ def _takes(
                 continue
             out.discards = _add(out.discards, n)
             out.discard_when = out.discard_when or ("before" if i < at else "after")
-        elif (escaped := legacy.drawn_escaped_discard(tree, unit, node)) is not None:
+        elif (escaped := escaped_discard(unit, node)) is not None:
             n, how = escaped
             # an escape met on every use takes no card (Wonderscape Sage's own
             # pick of the land its cost returns)
@@ -1757,6 +1812,8 @@ def _base(
     if unit is not None and aimed_at_yours(aimed):
         kind = _aimed_kind(read.tree, unit)
         chosen = {"conditional": False, "option": aimed, "aims_at": kind}
+    elif other := offered(read.tree, node):
+        chosen = {"option": other}
     return {
         "card": read.tree.name,
         "route": route,
@@ -1863,12 +1920,14 @@ def _threshold(asked: object, comparator: str = "GE") -> tuple[str, int] | None:
 
 #: What puts a wanted card on top of your library before a line looks at it.
 _SELECTS = frozenset({"Scry", "Surveil"})
+#: The object an earlier instruction of the line named.
+_PARENT = "ParentTarget"
 
 
-def _top_asked(read: _Read, node: object) -> tuple[str, ...]:
-    """:attr:`DrawLink.top_is`: the types the one condition of an instruction asks of
+def _top_asked(read: _Read, node: object) -> tuple[tuple[str, ...], ...]:
+    """:attr:`DrawLink.top_is`: what the one condition of an instruction asks of
     the card on top of your library, its own or that of the reveal before it. ``()``
-    for a condition that asks more of the card (a mana value, a subtype), beside a
+    for a condition that asks something of the card no share is held of, beside a
     second one, and after a scry, which looks for such a card first."""
     if read.unit is None or getattr(read.unit.node, "condition", None) not in (
         None,
@@ -1888,10 +1947,23 @@ def _top_asked(read: _Read, node: object) -> tuple[str, ...]:
     ]
     if len(asked) != 1 or any(tag_of(n) in _SELECTS for n in nodes[:at]):
         return ()
-    more = ("additional_filter", "subtype_filter")
-    if any(getattr(asked[0], one, None) not in (None, MISSING) for one in more):
+    on_top = shown is not None and tag_of(getattr(node, "target", None)) == _PARENT
+    if tag_of(asked[0]) == "TargetMatchesFilter" and on_top:
+        # "If it's a Mount card", "If it's a permanent card"
+        arms = take_arms(getattr(asked[0], "filter", None))
+        return () if any(UNREAD in arm for arm in arms) else arms
+    if getattr(asked[0], "subtype_filter", None) not in (None, MISSING):
         return ()
-    return revealed_card_types(asked[0])
+    types = revealed_card_types(asked[0])
+    more = getattr(asked[0], "additional_filter", None)
+    if not types or more in (None, MISSING):
+        return ((TAKES_TYPES + "|".join(types),),) if types else ()
+    # "a creature card with mana value 3 or less"
+    most = getattr(getattr(more, "value", None), "value", None)
+    below = tag_of(more) == "Cmc" and getattr(more, "comparator", None) == "LE"
+    if not below or not isinstance(most, int):
+        return ()
+    return ((TAKES_TYPES + "|".join(types), f"{NO_MORE_THAN}{most}"),)
 
 
 def _off_the_top(read: _Read, node: object, route: str) -> dict[str, object]:
@@ -1902,11 +1974,15 @@ def _off_the_top(read: _Read, node: object, route: str) -> dict[str, object]:
 
 def _buried_if_not(read: _Read) -> bool:
     """:attr:`DrawLink.buries`: "If you don't put the card into your hand, you may put
-    it into your graveyard"."""
+    it into your graveyard", "on the bottom of your library"."""
     return any(
-        tag_of(step.node) == "ChangeZone"
-        and getattr(step.node, "destination", None) == "Graveyard"
-        and tag_of(getattr(step.node, "target", None)) == "ParentTarget"
+        (
+            getattr(step.node, "destination", None) == "Graveyard"
+            if tag_of(step.node) == "ChangeZone"
+            else tag_of(step.node) == "PutAtLibraryPosition"
+            and tag_of(getattr(step.node, "position", None)) == "Bottom"
+        )
+        and tag_of(getattr(step.node, "target", None)) == _PARENT
         for step in read.steps
     )
 
@@ -1966,9 +2042,15 @@ def _from_the_look(read: _Read, at: int, link: DrawLink) -> DrawLink:
 def _looks_at(unit: AbilityUnit, link: DrawLink) -> tuple[str, int] | None:
     """:attr:`DrawLink.looks_at`: what a counted scry, surveil or look counts
     (``how_many.amount_key``), where a file answers it."""
-    if link.route != "select" or link.amount_kind != "counted" or link.verb == SEARCH:
+    kept = link.route == "to_hand" and link.verb == "Dig" and not link.takes
+    if kept and (
+        link.looked is not None or (link.amount is None and link.amount_kind != "x")
+    ):
+        return None  # a fixed look (:func:`_filters`), a pile somebody else makes
+    chosen = link.route == "select" and link.amount_kind == "counted"
+    if not kept and (not chosen or link.verb == SEARCH):
         return None
-    if _taken_from_the_look([c.node for c in unit.effects]):
+    if not kept and _taken_from_the_look([c.node for c in unit.effects]):
         return None  # the card taken is read, and the rest gone in a random order
     from mtg_utils._analysis.links import how_many
 
@@ -2011,6 +2093,7 @@ def _amount_at(tree: ConceptTree, unit: AbilityUnit, link: DrawLink) -> DrawLink
     if link.amount is not None or link.amount_kind != "counted" or link.looks_at:
         return link
     from mtg_utils._analysis.links import having, how_many
+    from mtg_utils._analysis.links.least import least_moved, least_of, of_an_event
 
     nodes = [c.node for c in unit.effects]
     mine = [n for n in nodes if tag_of(n) == link.verb]
@@ -2021,6 +2104,12 @@ def _amount_at(tree: ConceptTree, unit: AbilityUnit, link: DrawLink) -> DrawLink
                 continue
             before = tuple(nodes[: nodes.index(node)])
             key, times = how_many.amount_key(count, before, link.delivery)
+            least = least_of(count, tree, unit, link.delivery, before)
+            # ("for each opponent who does": their choice is a condition, and no amount)
+            least = least or int(link.opponent_decides and link.counts == "PlayerCount")
+            link = replace(link, amount_least=least)
+            if before and effect_takes_any_number(unit.node, before[-1]):
+                key = how_many.tapped_this_way(count, before) or key
             # (each mode of a spell is a unit of its own: Season of Loss)
             beside = [u for u in tree.units if link.delivery == "spell"]
             fed = [*nodes, *(c.node for other in beside for c in other.effects)]
@@ -2029,7 +2118,16 @@ def _amount_at(tree: ConceptTree, unit: AbilityUnit, link: DrawLink) -> DrawLink
             own = getattr(unit.node, "valid_card", None)
             if key == how_many.POWER and not before and tag_of(own) == "SelfRef":
                 key = having.OWN_POWER  # "whenever this attacks, ... its power"
+            key = how_many.of_its_own_hit(key, unit.node, before)
             return replace(link, amount_at=(key, times or 1)) if key else link
+    if link.counts in ("EventContextAmount", "Toughness"):
+        # a handed-out trigger's own event ("deals combat damage to a player, draw that
+        # many cards": Hunter's Prowess), whose instruction stands in no unit
+        least = link.counts == "Toughness" or of_an_event(link.delivery)
+        return replace(link, amount_least=int(least))
+    if link.verb == "ChangeZoneAll" and link.counts == "All" and mine:
+        before = tuple(nodes[: nodes.index(mine[0])])
+        return replace(link, amount_least=least_moved(mine[0], tree, unit, before))
     if link.counts == "PlayerCount" and link.route == "play":
         # a card of each player's library ("the top card of each player's library")
         return replace(link, amount_at=(how_many.PLAYERS, 1))
@@ -2124,6 +2222,8 @@ def _filters(link: DrawLink) -> int | None:
     if link.route == "play" and link.takes:
         return 0  # the rest are read as they go to the hand, or gone unchosen
     if link.route == "select":
+        if link.looked is not None:
+            return 0  # the cards left of those looked at: by what the look may take
         if link.verb != "SearchLibrary":
             return link.amount
         # a tutor to the top of its searcher's library: one card filtered
@@ -2303,15 +2403,17 @@ def _named_player_before(steps: list[_Step], at: int) -> _Step | None:
 
 def exiles_your_own(node: object) -> bool:
     """Whether an instruction exiles a card of your own hand, one of a kind you pick
-    ("you may exile a nonartifact, nonland card from your hand"): phase's ``ChangeZone``
-    from the hand to exile, its target a card you control."""
+    ("you may exile a nonartifact, nonland card from your hand"; "an artifact or
+    creature card"): phase's ``ChangeZone`` from the hand to exile, its target a card
+    you control, of one kind or of any of several."""
     target = getattr(node, "target", None)
+    arms = list_field(target, "filters") if tag_of(target) == "Or" else [target]
     return (
         tag_of(node) == "ChangeZone"
         and getattr(node, "origin", None) == "Hand"
         and getattr(node, "destination", None) == "Exile"
-        and tag_of(target) == "Typed"
-        and getattr(target, "controller", None) == "You"
+        and all(tag_of(arm) == "Typed" for arm in arms)
+        and all(getattr(arm, "controller", None) == "You" for arm in arms)
         and effect_doer(node) in (None, "", "Controller")
     )
 
@@ -2395,7 +2497,8 @@ def _hand_take(read: _Read, at: int) -> tuple[object, object, str, object] | Non
         and getattr(node, "origin", None) in (None, MISSING, "Hand")
         and getattr(node, "destination", None) == "Exile"
     )
-    if not taken or target not in ("ParentTarget", "Typed"):
+    kinds = target == "Or" and exiles_your_own(node)
+    if not taken or not (kinds or target in ("ParentTarget", "Typed")):
         return None
     if target == "Typed" and tag != "ChangeZone":
         return None
@@ -2450,12 +2553,21 @@ def _one_core_type(arm: object) -> str:
 #: card": ``kinds:Dwarf|Equipment``), and one that bounds the power (``power:LE:2``).
 TAKES_KINDS = "kinds:"
 TAKES_POWER = "power:"
+#: An arm's word for the subtype or the supertype "legendary" a card must not have
+#: ("enchantment card that isn't a God": ``not:God``).
+TAKES_NOT = "not:"
+NOT_LEGENDARY = f"{TAKES_NOT}Legendary"
 #: Beside ``unread``: the one keyword an arm asks of a creature card.
 TAKES_KEYWORD = "keyword:"
 UNREAD = "unread"
+#: Beside ``unread``: the arm asks a card with no abilities, a term of its own step.
+NO_ABILITIES = "no abilities"
 #: A bound on the mana value ("mv<=2", "mv>=6", "mv=4|5"), the supertype.
-MANA_VALUES = ("mv<=", "mv>=", "mv=")
+NO_MORE_THAN = "mv<="
+MANA_VALUES = (NO_MORE_THAN, "mv>=", "mv=")
 LEGENDARY = "legendary"
+#: A card with two faces, whichever is up (CR 712.1).
+DOUBLE_FACED = "double-faced"
 #: Predicates that say where a card is or whose, never what it is.
 _NO_KIND = frozenset({"InZone", "Another", "Owned"})
 #: The verb of a search of a library (CR 701.23a).
@@ -2496,17 +2608,31 @@ def _no_colour(prop: object) -> bool:
     )
 
 
+def _barred_words(entries: list[object]) -> list[str]:
+    """The words of an arm's negated type terms: a core type's own (:data:`_ARM_NON`), a
+    subtype's by its name (:data:`TAKES_NOT`), ``unread`` for any other."""
+    out = []
+    for one in entries:
+        inner = getattr(one, "inner", None)
+        name = getattr(inner, "inner", None)
+        if getattr(inner, "key", "") == "Subtype" and isinstance(name, str):
+            out.append(f"{TAKES_NOT}{name}")
+        else:
+            out.append(_ARM_NON.get(str(inner), UNREAD))
+    return out
+
+
 def _arm_words(filt: object) -> tuple[str, ...]:
     """What one arm of a card filter asks of a card, every word together ("an artifact
-    creature card": both): :func:`takes_filter`'s words, subtypes and a bound on the
-    power beside them; ``unread`` for any other term."""
+    creature card": both): :func:`takes_filter`'s words, subtypes, a bound on the power
+    and what it must not be beside them; ``unread`` for any other term."""
     if tag_of(filt) != "Typed":
         return (UNREAD,)
     entries = list_field(filt, "type_filters")
     names = [one for one in entries if getattr(one, "key", "") != "Non"]
-    non = filter_non_types(filt)
+    non = [one for one in entries if getattr(one, "key", "") == "Non"]
     out = [_type_word(one) for one in names]
-    out += [_ARM_NON.get(word, UNREAD) for word in non]
+    out += _barred_words(non)
     ceiling = filter_mana_value_ceiling(filt)
     powers = [
         f"{TAKES_POWER}{comparator}:{value}"
@@ -2516,24 +2642,32 @@ def _arm_words(filt: object) -> tuple[str, ...]:
     out += powers
     floor, exact = filter_mana_value_floor(filt), filter_mana_values(filt)
     props = [p for p in list_field(filt, "properties") if tag_of(p) not in _NO_KIND]
-    legendary = any(
-        tag_of(p) == "HasSupertype" and getattr(p, "value", None) == "Legendary"
-        for p in props
-    )
+    supertypes = {tag_of(p) for p in props if getattr(p, "value", None) == "Legendary"}
     bounds = [
         *([f"mv<={ceiling}"] if ceiling is not None else []),
         *([f"mv>={floor}"] if floor is not None else []),
         *(["mv=" + "|".join(map(str, exact))] if exact else []),
-        *([LEGENDARY] if legendary else []),
+        *([LEGENDARY] if "HasSupertype" in supertypes else []),
+        *([NOT_LEGENDARY] if "NotSupertype" in supertypes else []),
+        *([DOUBLE_FACED] if any(tag_of(p) == "DoubleFaced" for p in props) else []),
     ]
     out += bounds
     unread = len(props) - len(powers) - len(bounds)
-    if len(names) + len(non) != len(entries) or unread:
+    if unread:
         out.append(UNREAD)
     if unread == 1:
         # "with flying" stays unread for a take; a discard's "unless" asks which
         out += [f"{TAKES_KEYWORD}{str(k).lower()}" for k in filter_keywords(filt)]
+        out += [NO_ABILITIES for p in props if tag_of(p) == "HasNoAbilities"]
     return tuple(dict.fromkeys(filter(None, out)))
+
+
+def _either(filt: object) -> list[object]:
+    """The filters a card may meet any one of: an ``Or``'s, one inside another opened
+    ("lands and … Mutant, Ninja, or Turtle spells")."""
+    if tag_of(filt) != "Or":
+        return [filt]
+    return [arm for one in list_field(filt, "filters") for arm in _either(one)]
 
 
 def take_arms(filt: object) -> tuple[tuple[str, ...], ...]:
@@ -2543,8 +2677,7 @@ def take_arms(filt: object) -> tuple[tuple[str, ...], ...]:
     that a card of two of them is counted once; ``()`` where any card may be kept."""
     if filt in (None, MISSING) or tag_of(filt) == "Any":
         return ()
-    either = list_field(filt, "filters") if tag_of(filt) == "Or" else [filt]
-    arms = [_arm_words(one) for one in either]
+    arms = [_arm_words(one) for one in _either(filt)]
     if not all(arms):
         return ()
     types: list[str] = []
@@ -2666,7 +2799,8 @@ def _discard_links(read: _Read, hands: _Hands) -> Iterator[tuple[int, DrawLink]]
         ):
             # "Each opponent who can't discards a card": the opponents' arm
             whose = "theirs"
-        if any(
+        # (a gain carries what is discarded for it, never a card exiled from the hand)
+        if not own and any(
             body == step.body and who == whose and not other_arm(step.branch, branch)
             for body, branch, who in hands
         ):
@@ -2874,7 +3008,8 @@ def _step_links(
             up_to=kind == "up_to",
             also=also,
             per_discarded=counts in _COUNTS_WHAT_LEFT
-            and bool(facts.get("hand") or facts.get("discards")),
+            and bool(facts.get("hand") or facts.get("discards"))
+            and facts.get("discard_when") != "after",
             **facts,
         )
     elif tag == "Connive":
@@ -2912,7 +3047,11 @@ def _step_links(
             **facts,
         )
     elif tag == "Bounce":
-        link = _graveyard_bounce(read, at, hands) or _land_back(read, at, hands)
+        link = (
+            _itself_back(read, at, hands)
+            or _graveyard_bounce(read, at, hands)
+            or _land_back(read, at, hands)
+        )
         if link is not None:
             yield link
     elif tag in ("ChangeZone", "ChangeZoneAll"):
@@ -2955,6 +3094,13 @@ def _step_links(
     elif tag == "SearchOutsideGame" and getattr(node, "destination", None) == "Hand":
         amount, kind, counts = count_amount(getattr(node, "count", None))
         facts = _base(read, step, "to_hand", tag, "CR 121.5 + 108.3b", "yours")
+        if (lasts := effect_wrapper_field(read.root, node, "duration")) is not None:
+            # "You may play a card you own from outside the game this turn"
+            facts |= {
+                "route": "play",
+                "rule": f"{ROUTES['play']} + 108.3b",
+                "window": _window(lasts),
+            }
         facts["from_zone"] = "Outside"
         yield DrawLink(
             whose="yours",
@@ -2965,17 +3111,6 @@ def _step_links(
             **facts,
         )
     elif tag == "SeparateIntoPiles":
-        pile = getattr(node, "pile_source", None)
-        data = getattr(pile, "data", None)
-        # the count alone (Fact or Fiction), or beside who looks at the cards
-        # (Curator of Destinies: "Look at the top five cards of your library")
-        looked = (
-            data.inner
-            if isinstance(data, MirrorVariant) and data.key == "count"
-            else getattr(data, "count", None)
-        )
-        if tag_of(pile) != "RevealedFromLibraryTop":
-            looked = None
         chosen = getattr(node, "chosen_pile_effect", None)
         for inner in iter_typed_nodes(chosen):
             used.add(id(inner))
@@ -2992,7 +3127,7 @@ def _step_links(
             amount=None,
             amount_kind="unknown",  # another player's split decides it
             counts="",
-            looked=looked if isinstance(looked, int) else None,
+            looked=cards_piled(node),
             chooser=_chooser(node),
             **facts,
         )
@@ -3264,13 +3399,16 @@ def _revealed_choice(
     )
     facts = _base(read, step, "to_hand", "RevealTop", ROUTES["to_hand"], whose)
     facts.update(_gain_facts(read, at, whose, hands))
+    of_each = chooses_of_the_shown(read.steps[at + 1].node)
+    if of_each:
+        facts["unpriced"] = (ONE_OF_EACH,)
     return DrawLink(
         whose=whose,
         amount=split.amount,
         amount_kind=split.amount_kind,
         counts="",
         looked=looked,
-        up_to=split.up_to,
+        up_to=split.up_to or of_each,
         chooser=split.chooser,
         **facts,
     )
@@ -3446,8 +3584,8 @@ def _deciding_put_branch(
 
 def _searcher(read: _Read, at: int) -> str:
     """Whose library a search is of, as :func:`_whose` reads its
-    ``target_player`` (Scheming Symmetry's targeted searchers are written by
-    the correction layer, ``misparsed_shapes``)."""
+    ``target_player``, or the players the clause is done by ("Choose two target
+    players. Each of them searches their library" — Scheming Symmetry)."""
     node = read.steps[at].node
     return _whose(
         read.tree, read.unit, read.root, node, getattr(node, "target_player", None)
@@ -3555,6 +3693,20 @@ def _mills_first(read: _Read, at: int) -> int:
         )
         in YOURS
     )
+
+
+def _itself_back(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
+    """The card itself returned to its player's hand by an ability that works from the
+    graveyard ("10-19 | Return this card to your hand. Activate only if this card is in
+    your graveyard": Loathsome Troll), as a move from there says it (CR 400.7)."""
+    step = read.steps[at]
+    itself = tag_of(getattr(step.node, "target", None)) == "SelfRef"
+    if not itself or read.granted or not works_only_from_graveyard(read.unit):
+        return None
+    facts = _base(read, step, "to_hand", "Bounce", ROUTES["to_hand"], "yours")
+    facts.update(_gain_facts(read, at, "yours", hands))
+    facts["from_zone"] = "Graveyard"
+    return DrawLink(whose="yours", amount=1, amount_kind="fixed", counts="", **facts)
 
 
 def _graveyard_bounce(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
@@ -3731,6 +3883,11 @@ PUT_THIS_TURN = (
 )
 
 
+#: "For each color pair, choose a card that's exactly those colors from among them": of
+#: how many kinds there is a card among those shown is the deck's, and no file has it.
+ONE_OF_EACH = "unsized: a card of each kind among those shown, as many as the deck has"
+
+
 #: The turns a return of a card put there this turn can follow: every player's (an
 #: instant, a flash card, an ability used at any time), your own alone.
 A_ROUND = "round"
@@ -3842,8 +3999,11 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     if picked is not None:
         # "return a nonland card of an opponent's choice from your graveyard"
         target, zone = picked, "Graveyard"
-    # a card from among the cards just milled is in the graveyard (CR 701.17c)
-    mill = None if zone else milled_set(read.root, node)
+    # a card from among the cards just milled is in the graveyard (CR 701.17c); "all Elf
+    # cards from among them" says so itself, and one of a kind nobody reads stays a card
+    asked = take_arms(getattr(target, "filter", None))
+    every = tag == "ChangeZoneAll" and zone == "Graveyard" and asked != ((UNREAD,),)
+    mill = milled_set(read.root, node) if every or not zone else None
     if mill is not None:
         zone = "Graveyard"
     if dest != "Hand" or zone in ("Hand", "Battlefield", "Stack", "Command"):
@@ -3870,7 +4030,10 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
         amount, kind, counts = (
             count_amount(most) if most is not None else (1, "fixed", "")
         )
-        if multi is not None and kind == "fixed":
+        if mill is not None and multi is not None and most in (None, MISSING):
+            # "any number of creature cards from among the milled cards"
+            amount, kind = None, "open"
+        elif multi is not None and kind == "fixed":
             kind = "up_to" if getattr(multi, "min", 0) == 0 else kind
     if effect_owner_player_scope(read.root, node) is not None:
         # "each player … returns to their hand each card they exiled" (Memory
@@ -3907,7 +4070,10 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
         facts.update(_put_this_turn(read, facts, whose, amount))
     if mill is not None:
         facts["milled"] = count_amount(getattr(mill, "count", None))[0]
-        facts["takes"] = take_arms(getattr(target, "filter", None))
+        facts["takes"] = asked
+    facts["each_color"] = bool(_colors_of(target)) and len(
+        {c for s in read.steps for c in _colors_of(getattr(s.node, "target", None))}
+    ) == len(COLOURS)
     return DrawLink(
         whose=whose,
         amount=amount,
@@ -3917,6 +4083,12 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
         also=_beside(read, node),
         **facts,
     )
+
+
+def _colors_of(target: object) -> set[str]:
+    """The colors a target has to have ("target card of that color")."""
+    props = list_field(target, "properties")
+    return {str(getattr(p, "color", "")) for p in props if tag_of(p) == "HasColor"}
 
 
 def _your_lands(count: object) -> bool:
@@ -3930,12 +4102,27 @@ def _your_lands(count: object) -> bool:
     )
 
 
+def _puts_lands(node: object) -> bool:
+    """Whether a put of the cards a look set aside takes the land cards among them."""
+    target = getattr(node, "target", None)
+    return tag_of(target) == "TrackedSetFiltered" and any(
+        "Land" in word.removeprefix(TAKES_TYPES).split("|")
+        for arm in take_arms(getattr(target, "filter", None))
+        for word in arm
+    )
+
+
 def _of_a_dig(read: _Read, at: int, link: DrawLink) -> DrawLink:
     """A put into a hand of the cards an earlier look of the same body set aside
     ("you may reveal a creature card ... If you don't put it onto the battlefield, put
     it into your hand": Break Out; "put all creature cards revealed this way into your
     hand": Zimone's Experiment): the look's cards and its kind, so that the card is
-    found as often as the kind is there (the ruling G596 (2)); else ``link``."""
+    found as often as the kind is there (the ruling G596 (2)); "Reveal the top five
+    cards … Put all creature cards revealed this way into your hand" (Garruk, Caller of
+    Beasts) every card of the kind among them; else ``link``. Where the land cards among
+    them go elsewhere ("up to two creature and/or land cards … Put all land cards
+    revealed this way onto the battlefield"), one of the cards kept is a land, read by
+    the mana number, and the rest are these."""
     step = read.steps[at]
     target = getattr(step.node, "target", None)
     named = tag_of(target)
@@ -3945,13 +4132,18 @@ def _of_a_dig(read: _Read, at: int, link: DrawLink) -> DrawLink:
         "TrackedSetFiltered",
     ):
         return link
+    before = [s.node for s in reversed(read.steps[:at]) if _together(s, step)]
+    shown = next((n for n in before if tag_of(n) in ("Dig", "RevealTop")), None)
+    if tag_of(shown) == "RevealTop" and link.counts == "All":
+        arms = take_arms(getattr(target, "filter", None))
+        n = count_amount(getattr(shown, "count", None))[0]
+        read_ = arms and n and not any(UNREAD in arm for arm in arms)
+        return replace(link, looked=n, takes=arms) if read_ else link
     dig = next(
         (
-            s.node
-            for s in reversed(read.steps[:at])
-            if _together(s, step)
-            and tag_of(s.node) == "Dig"
-            and getattr(s.node, "destination", None) is None
+            node
+            for node in before
+            if tag_of(node) == "Dig" and getattr(node, "destination", None) is None
         ),
         None,
     )
@@ -3965,6 +4157,9 @@ def _of_a_dig(read: _Read, at: int, link: DrawLink) -> DrawLink:
     # a look that keeps none hands the choice to the next instruction: nothing read
     if not arms or looked is None or not isinstance(keep, int) or keep < 1:
         return link
+    others = [s.node for s in read.steps if s is not step and _together(s, step)]
+    if keep > 1 and not _puts_lands(step.node) and any(map(_puts_lands, others)):
+        keep -= 1
     return replace(link, amount=keep, amount_kind="fixed", looked=looked, takes=arms)
 
 
@@ -4023,6 +4218,23 @@ def _dig_link(read: _Read, at: int, hands: _Hands, used: set[int]) -> DrawLink |
             counts="",
             **facts,
         )
+    others = (("permanent",),)
+    if dest == "Battlefield" and rest == "Hand" and looked:
+        # "Put any number of permanent cards from among them onto the battlefield and
+        # the rest into your hand" (Genesis Ultimatum): the others, which are none
+        if take_arms(getattr(node, "filter", None)) != others:
+            return None
+        facts = _base(read, step, "to_hand", "Dig", ROUTES["to_hand"], whose)
+        facts.update(_gain_facts(read, at, whose, hands))
+        return DrawLink(
+            whose=whose,
+            amount=None,
+            amount_kind="open",
+            counts="",
+            looked=looked,
+            takes=((f"{TAKES_TYPES}Instant|Sorcery",),),
+            **facts,
+        )
     if dest in ("Battlefield", "Exile"):
         return None
     choice = _split(read.steps, at, looked, pile=True) if not keep else None
@@ -4055,6 +4267,19 @@ def _dig_link(read: _Read, at: int, hands: _Hands, used: set[int]) -> DrawLink |
             return None
         used.update(id(s.node) for s in later)
     facts = _base(read, step, "select", "Dig", "CR 701.20e + 401.4", whose)
+    if looked and dest is None and isinstance(keep, int) and 0 < keep < looked:
+        # the cards it keeps are the next instructions' ("You may reveal up to two
+        # creature and/or land cards from among them": Zimone's Experiment): those LEFT,
+        # of the kinds it may take, are what it looks past
+        return DrawLink(
+            whose=whose,
+            amount=keep,
+            amount_kind="fixed",
+            counts="",
+            looked=looked,
+            takes=take_arms(getattr(node, "filter", None)),
+            **facts,
+        )
     return DrawLink(
         whose=whose,
         amount=looked,
@@ -4199,6 +4424,27 @@ def _plays_at_most(steps: list[_Step], at: int) -> int | None:
         return None
     count = getattr(choice, "count", None)
     return count if isinstance(count, int) else None
+
+
+def _left_of_a_search(steps: list[_Step], at: int) -> int:
+    """How many cards a search exiled are left to play at ``at`` after a player picks
+    some of them to go elsewhere ("search your library for up to three ... and exile
+    them. An opponent chooses one of those cards. Shuffle that card into your library.
+    You may cast the other cards": two); 0 for any other line."""
+    before = [step.node for step in steps[:at] if _together(step, steps[at])]
+    tags = [tag_of(node) for node in before]
+    if tags.count(SEARCH) != 1 or tags.count("ChooseFromZone") != 1:
+        return 0
+    found = before[tags.index(SEARCH)]
+    choice = tags.index("ChooseFromZone")
+    gone = [n for n, tag in zip(before, tags, strict=True) if tag in _PUTS]
+    gone = [n for n in gone if before.index(n) > choice]
+    away = len(gone) == 1 and getattr(gone[0], "destination", None) == "Library"
+    looked, _kind, _counts = count_amount(getattr(found, "count", None))
+    chosen = getattr(before[choice], "count", None)
+    if not away or looked is None or not isinstance(chosen, int):
+        return 0
+    return max(0, looked - chosen)
 
 
 _SPELLS = frozenset({"Instant", "Sorcery"})
@@ -4390,6 +4636,8 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
             source = _source(read, earlier)
         else:
             amount, kind, counts = count_amount(getattr(earlier, "count", None))
+            if amount is None and (left := _left_of_a_search(read.steps, at)):
+                amount, kind, counts = left, "up_to", ""
             source = _source(read, earlier)
         # "exile the top card of each player's library" (Etali)
         if effect_owner_player_scope(read.root, earlier) in _EACH_TAGS:
@@ -4427,6 +4675,8 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
         window = _window(duration if duration is not MISSING else None)
         free = getattr(node, "without_paying_mana_cost", False) is True
         mode = str(getattr(node, "mode", "Cast") or "Cast").lower()
+        if _window_left_out(window, mode, free=free):
+            window = "untyped"
         narrowed = tag_of(target) in ("Typed", "Or", "And") and bool(
             list_field(target, "type_filters") or list_field(target, "filters")
         )
@@ -4990,6 +5240,17 @@ def _granted_links(
                 else ()
             )
             costs, life, discards, random = _leaf_costs(leaves)
+            ends = is_made_tokens_end(body, given_to)
+            event = how_often.of_another(
+                tree,
+                given_to if kind == "token" else None,
+                body if body_kind == "trigger" else None,
+                borne=kind == "granted"
+                and unit.origin == "static"
+                and how_often.on_its_bearer(given_to),
+                ends=ends,
+                theirs=holder == "theirs",
+            )
             for _at, link in _body_links(read):
                 link = replace(  # noqa: PLW2901
                     link,
@@ -4998,10 +5259,36 @@ def _granted_links(
                     spends_itself=paid.spends_itself if paid is not None else False,
                     costs=costs,
                     life_paid=life,
-                    own_death=is_made_tokens_end(body, given_to) or link.own_death,
+                    own_death=ends or link.own_death,
+                    given_event=event,
                 )
                 link, discards = _cost_discard(link, discards, random=random)  # noqa: PLW2901
                 yield _as_holder(link, holder)
+
+
+def _exiles_from_graves(tree: ConceptTree, unit: AbilityUnit) -> bool:
+    """Whether another ability of the card exiles cards out of a graveyard ("{2}: Exile
+    target card from a graveyard"), and none exiles them from elsewhere: those a
+    permission of ``unit`` is for (CR 607.2a)."""
+    from_ = [
+        getattr(c.node, "origin", None)
+        if tag_of(c.node) in ("ChangeZone", "ChangeZoneAll")
+        else ""
+        for other in tree.units
+        if other is not unit
+        for c in other.effects
+        if getattr(c.node, "destination", None) == "Exile"
+        or tag_of(c.node) in _SETS_ASIDE
+    ]
+    return bool(from_) and all(origin == "Graveyard" for origin in from_)
+
+
+def _you_own(filt: object) -> bool:
+    """Whether a filter asks for a card "you own": one that lay in your graveyard."""
+    return any(
+        tag_of(p) == "Owned" and getattr(p, "controller", "") == "You"
+        for p in list_field(filt, "properties")
+    )
 
 
 def _static_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[DrawLink]:
@@ -5024,6 +5311,17 @@ def _static_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[DrawLink]:
                 for w in list_field(f, "type_filters")
             ]
         )
+        buried = (
+            mode == "ExileCastPermission"
+            and getattr(inner, "extra_cost", None) in (None, MISSING)
+            and _you_own(affected)
+            and _exiles_from_graves(tree, unit)
+        )
+        takes = (
+            take_arms(affected)
+            if narrowed and (buried or mode == "TopOfLibraryCastPermission")
+            else ()
+        )
         yield DrawLink(
             card=tree.name,
             route="play",
@@ -5042,6 +5340,8 @@ def _static_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[DrawLink]:
             free=False,
             play_mode=play,
             narrowed=narrowed,
+            takes=takes,
+            grave="yours" if buried and takes else "",
             costs=("life",) if tag_of(alt) == "PayLife" else (),
             **_record_facts(
                 tree,
@@ -5191,7 +5491,7 @@ def _number_words(link: DrawLink, reads: tuple[legacy.DrawRead, ...]) -> list[st
             words += legacy.draw_words(link, reads)
     if link.opponent_decides and not link.in_place:
         words.append("an opponent's choice")
-    top = link.delivery == "static" and link.from_zone == "Library"
+    top = link.delivery == "static" and (link.from_zone == "Library" or link.grave)
     if link.amount is None and link.delivery == "static" and not top:
         # (an amount that is a count is read at every use: :attr:`DrawLink.amount_at`)
         words.append("a play of cards another ability exiles")
@@ -5204,27 +5504,68 @@ def _number_words(link: DrawLink, reads: tuple[legacy.DrawRead, ...]) -> list[st
 _USE_FIELDS: frozenset[str] = frozenset(USE_FACTS)
 
 
+def cards_piled(node: object) -> int | None:
+    """How many cards of the top of a library a ``SeparateIntoPiles`` splits, ``None``
+    where it splits others: the count alone (Fact or Fiction), or beside who looks at
+    them (Curator of Destinies: "Look at the top five cards of your library")."""
+    pile = getattr(node, "pile_source", None)
+    data = getattr(pile, "data", None)
+    looked = (
+        data.inner
+        if isinstance(data, MirrorVariant) and data.key == "count"
+        else getattr(data, "count", None)
+    )
+    if tag_of(pile) != "RevealedFromLibraryTop" or not isinstance(looked, int):
+        return None
+    return looked
+
+
+def shown_in_piles(unit: AbilityUnit) -> object | None:
+    """The look at the top of your library whose cards are split into two piles, the one
+    chosen going to your hand and the other into your graveyard, in phase's older form
+    (Steam Augury): a reveal, a choice, and a move "from the graveyard" to your hand
+    of what was chosen, which is all it writes of the other pile. "Look at the top two
+    cards. Put one into your hand and the other into your graveyard" (Codecracker Hound)
+    is written the same way. ``None`` for any other line."""
+    nodes = [c.node for c in unit.effects]
+    look = next((n for n in nodes if tag_of(n) in ("Dig", "RevealTop")), None)
+    if look is None:
+        return None
+    taken = any(
+        tag_of(n) == "ChangeZone"
+        and getattr(n, "origin", None) == "Graveyard"
+        and getattr(n, "destination", None) == "Hand"
+        and tag_of(getattr(n, "target", None)) == "ParentTarget"
+        for n in nodes[nodes.index(look) + 1 :]
+    )
+    return look if taken else None
+
+
+def cards_shown(look: object) -> int | None:
+    """How many cards a look at the top of a library shows, ``None`` for an X."""
+    count = getattr(look, "count", None)
+    return count if isinstance(count, int) else count_amount(count)[0]
+
+
+def unchosen_to(node: object) -> str:
+    """The zone the pile not taken of a ``SeparateIntoPiles`` goes to."""
+    rest = getattr(getattr(node, "unchosen_pile_effect", None), "effect", None)
+    return str(getattr(rest, "destination", None) or "")
+
+
 def _own_count(unit: AbilityUnit, link: DrawLink) -> DrawLink:
     """``link`` with the count its own instruction settles: the smaller half of the
     cards split into two piles, whoever splits and picks (CR 700.3d: a pile can hold
     none, so stated LOW), none of the rest counted as a choice of yours; the cards
     drawn past those you choose to discard ("that many cards plus one": none need be,
-    and what is discarded is made good)."""
+    and what is discarded is made good); of a hand discarded for as many cards but one,
+    the one it does not give back, a card given up (Dark Deal)."""
     nodes = [c.node for c in unit.effects]
-    look = next((n for n in nodes if tag_of(n) in ("Dig", "RevealTop")), None)
-    count = getattr(look, "count", None)
-    seen = count if isinstance(count, int) else count_amount(count)[0]
-    after = nodes[nodes.index(look) + 1 :] if look is not None else []
     if link.verb == "SeparateIntoPiles":  # phase's own form (Fact or Fiction)
         piled, seen = link.amount is None, link.looked
     else:
-        piled = any(
-            tag_of(n) == "ChangeZone"
-            and getattr(n, "origin", None) == "Graveyard"
-            and getattr(n, "destination", None) == "Hand"
-            and tag_of(getattr(n, "target", None)) == "ParentTarget"
-            for n in after
-        )
+        look = shown_in_piles(unit)
+        piled, seen = look is not None, cards_shown(look)
     if piled and seen and link.route == "to_hand":
         from mtg_utils._analysis.links.how_many import pile_kept
 
@@ -5237,7 +5578,23 @@ def _own_count(unit: AbilityUnit, link: DrawLink) -> DrawLink:
             inner = getattr(getattr(count, "inner", None), "qty", None)
             if tag_of(node) == "Draw" and tag_of(inner) == "EventContextAmount":
                 past = int(getattr(count, "offset", 0))
-                if past <= 0:  # "that many cards minus one": fewer than you gave up
+                everyone = tag_of(getattr(unit.node, "player_scope", None)) == "All"
+                if (
+                    past < 0
+                    and link.hand == "graveyard"
+                    and (everyone or link.whose != "each")
+                ):
+                    return replace(
+                        link,
+                        route="discard",
+                        rule=ROUTES["discard"],
+                        verb="Discard",
+                        amount=-past,
+                        amount_kind="fixed",
+                        discard_when="",
+                        hand="",
+                    )
+                if past <= 0:  # fewer than you gave up
                     return link
                 return replace(
                     link, amount=past, amount_kind="fixed", discard_when="", discards=0
@@ -5263,6 +5620,27 @@ def _on_your_discard(tree: ConceptTree, unit: AbilityUnit) -> bool:
     )
 
 
+def _on_both_arms(unit: AbilityUnit, links: Sequence[DrawLink]) -> list[DrawLink]:
+    """``links`` with one effect that stands on BOTH arms of an "if you do" or an
+    "otherwise" read once, for certain: whichever of the two happens brings it ("if you
+    do, add three mana and put it into your hand. If you don't reveal it, put it into
+    your hand"), so it waits only for what the whole line does."""
+    out: list[DrawLink] = []
+    for link in links:
+        last = link.branch[-1] if link.branch else None
+        twin = None
+        if last is not None and last.kind in CONDITIONED:
+            arm = "rest" if last.arm == "taken" else "taken"
+            other = replace(link, branch=(*link.branch[:-1], last._replace(arm=arm)))
+            twin = next((at for at, one in enumerate(out) if one == other), None)
+        if twin is None:
+            out.append(link)
+        else:
+            gated = getattr(unit.node, "condition", None) is not None
+            out[twin] = replace(link, branch=link.branch[:-1], conditional=gated)
+    return out
+
+
 def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
     """Every unit's links, the statics', the keywords'; then each link's
     filters, its ability key and the conservative rule's words. A trigger on
@@ -5273,7 +5651,7 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
     modes = spell_modes(tree)
     held = set(card_blockers(tree))
     cycles = any(kw.lower().endswith("cycling") for kw in tree.card_keywords)
-    keys = [ability_key(tree, i, unit) for i, unit in enumerate(tree.units)]
+    keys = [line_key(tree, i, unit) for i, unit in enumerate(tree.units)]
     arms = _arm_keys(tree, keys)
     both = both_ends(tree)
     out: list[DrawLink] = []
@@ -5305,7 +5683,7 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
             ]
         finally:
             _READS.reset(token)
-        for link in found:
+        for link in _on_both_arms(unit, found):
             # a loyalty ability is priced as the activated ability it is (CR
             # 606.2; the mana family's reading, ``mana._link_words``)
             delivery = "activated" if link.delivery == "loyalty" else link.delivery
@@ -5356,8 +5734,7 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
                 words.append(legacy.A_CONDITION)
             if SEEKS_AS_MANY in link.unpriced:
                 words.append(SEEKS_AS_MANY)
-            if PUT_THIS_TURN in link.unpriced:
-                words.append(PUT_THIS_TURN)
+            words += [w for w in (PUT_THIS_TURN, ONE_OF_EACH) if w in link.unpriced]
             # the records its facts were read at: its unit's, at its verb
             words += _number_words(link, tuple(d for d in seen if d.verb == link.verb))
             if waits:
@@ -5391,6 +5768,32 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
         # cascade goes off as the card is cast (CR 702.85a)
         out.append(replace(link, ability=f"{tree.name}|kw:{link.verb}", cast=True))
     out = _back_to_its_owner(_with_cycling(out))
+    own = {link.unit for link in out if link.route == "select" and link.looked}
+    out = [
+        replace(link, left_beside=True)
+        if link.unit in own and link.route == "to_hand" and link.looked
+        else link
+        for link in out
+    ]
+    # "Look at the top card … If it's a creature card, you may … put it into your hand.
+    # If you don't, you may put it on the bottom": one card, taken or left, and the
+    # look's own link counts it left
+    asked = {link.unit: link.top_is for link in out if link.top_is}
+    left = {
+        link.unit
+        for link in out
+        if link.unit in asked and link.route == "select" and link.verb == "Dig"
+    }
+    out = [
+        link
+        if link.unit not in left
+        else replace(link, buries=False)
+        if link.top_is
+        else replace(link, top_is=asked[link.unit])
+        if link.route == "select" and link.verb == "Dig"
+        else link
+        for link in out
+    ]
     # one card exiled from the cards looked at and played, the rest gone in a random
     # order: the look itself chooses nothing
     taken = {link.unit for link in out if link.route == "play" and link.takes}
@@ -5477,5 +5880,5 @@ def card_draw_links(card: dict) -> tuple[DrawLink, ...]:
         if turned and tree.name != front
         else link
         for tree in trees_for(dict(card))
-        for link in draw_links(tree)
+        for link in as_often(draw_links(tree), "amount")
     )

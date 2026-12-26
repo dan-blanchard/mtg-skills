@@ -114,6 +114,31 @@ def _fed(tree: ConceptTree, kind: str, verb: str, least: int) -> Nth | None:
     return Nth(least, tuple(known), unknown, steps)
 
 
+def of_its_own(tree: ConceptTree, kind: str, least: int) -> Nth | None:
+    """What brings ``least`` counters of ``kind`` on the card's own permanent where each
+    line that puts one there is a trigger on an event a file counts, under no condition
+    of its own; ``None`` where one of them is anything else."""
+    lines = [
+        unit
+        for unit in tree.units
+        if any(
+            tag_of(effect.node) == "PutCounter"
+            and tag_of(getattr(effect.node, "target", None)) == "SelfRef"
+            and str(getattr(effect.node, "counter_type", "")) == kind
+            for effect in unit.effects
+        )
+    ]
+    asks = any(
+        tag_of(getattr(node, "condition", None)) is not None
+        for line in lines
+        for node in iter_typed_nodes(line.node)
+    )
+    nth = _fed(tree, kind, "PutCounter", least)
+    if nth is None or asks or nth.uncounted or len(nth.counted) != len(lines):
+        return None
+    return nth
+
+
 def counter_line(tree: ConceptTree) -> tuple[int, Nth] | None:
     """The place of the trigger that waits for the Nth counter of a kind put on its own
     permanent, with what it waits for; ``None`` where there is none."""
@@ -196,6 +221,7 @@ __all__ = [
     "at_your_end_steps",
     "counter_line",
     "ends_itself",
+    "of_its_own",
     "reached",
     "turning",
 ]

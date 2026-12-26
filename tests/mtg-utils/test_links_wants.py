@@ -304,18 +304,87 @@ def test_every_form_of_import_is_seen(source):
     assert _reads_the_wants(SRC / "_analysis" / "links" / "made_up.py", source)
 
 
+# invariant: who may read the lists is held here, in the test, and in no module
 def test_nothing_the_tuner_decides_by_reads_the_wants():
     """No other number, lane, label, row or coverage meter imports them: the linked
     pairs' count (``links/pairs.py``) and the fit number, whose ``usual(card)`` is a sum
     over a card's own lists (``links/fit.py``, read by the value readout alone:
-    ``test_links_fit``)."""
-    # invariant: true on a base without the module
+    ``test_links_fit``). The marks of a card's own counts (``links/own_counts.py``) may:
+    they say who sets a line off for the program that writes the counts, and a number
+    takes the mark from the file (the test below)."""
     readers = {
         path.name
         for path in SRC.rglob("*.py")
         if _reads_the_wants(path, path.read_text(encoding="utf-8"))
     }
-    assert readers <= {"pairs.py", "fit.py"}
+    assert readers <= {"pairs.py", "fit.py", "own_counts.py"}
+
+
+def _reached(path: Path, *names: str) -> set[str]:
+    """Every name the module's functions ``names`` use, and those that they call."""
+    body = ast.parse(path.read_text(encoding="utf-8")).body
+    said = {
+        node.name: {
+            n.id
+            for n in ast.walk(node)
+            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)
+        }
+        for node in body
+        if isinstance(node, (ast.FunctionDef, ast.ClassDef))
+    }
+    reached, more = set(), set(names)
+    while more:
+        reached |= more
+        more = {n for one in more for n in said.get(one, ())} - reached
+    return reached
+
+
+# invariant: true before; it holds what lets the module into the test above
+def test_a_number_that_reads_own_counts_reads_no_wants():
+    """What a number asks of a card's own counts never comes to the marks' reading of
+    the lists; the writing program's calls do."""
+    module = SRC / "_analysis" / "links" / "own_counts.py"
+    asked = _reached(module, "of", "stay", "use", "on", "level")
+    assert {"_use_at", "_of_the_unit", "Use"} <= asked
+    assert not asked & {"wants", "mark", "_mark_at", "lines"}
+    assert all("wants" in _reached(module, name) for name in ("mark", "lines"))
+
+
+def _calls_a_writing_call(source: str) -> bool:
+    """Whether a module's source names own_counts' ``mark`` or ``lines``."""
+    tree = ast.parse(source)
+    imports = [n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)]
+    known = {
+        a.asname or a.name
+        for node in imports
+        for a in node.names
+        if a.name == "own_counts"
+    }
+    return any(
+        (node.module or "").endswith("own_counts")
+        and any(a.name in ("mark", "lines") for a in node.names)
+        for node in imports
+    ) or any(
+        isinstance(node, ast.Attribute)
+        and node.attr in ("mark", "lines")
+        and isinstance(node.value, ast.Name)
+        and node.value.id in known
+        for node in ast.walk(tree)
+    )
+
+
+# invariant: none did; a family that called one would read the wants unseen
+def test_no_number_calls_the_writing_programs_calls():
+    assert _calls_a_writing_call(
+        "from mtg_utils._analysis.links import own_counts as oc\noc.mark(card, unit)"
+    )
+    assert _calls_a_writing_call("from .own_counts import lines")
+    assert not [
+        path.name
+        for path in SRC.rglob("*.py")
+        if path.name != "own_counts.py"
+        and _calls_a_writing_call(path.read_text(encoding="utf-8"))
+    ]
 
 
 #: The corrections of the lists (the amendment "the lists corrected, and twenty-three

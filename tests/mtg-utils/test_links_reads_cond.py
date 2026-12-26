@@ -21,8 +21,8 @@ from mtg_utils.testkit import test_card
         ("Mardu Heart-Piercer", "removal", 0.41, 0.50),  # .375 / .7 x .85
         # another spell this turn, on a cast (.90)
         ("Loan Shark", "card draw", 0.60, 0.74),  # .524 / .7 x .90
-        # another Hero of yours, by turn: near .36 as it is cast
-        ("Hero in Training", "life", 0.52, 0.63),  # 1.113 / .7 x .36
+        # another Hero of yours, by turn: near .43 as it is cast in MSH
+        ("Hero in Training", "life", 0.61, 0.74),  # 1.113 / .7 x .43
     ],
 )
 def test_a_line_reads_its_conditions_counted_share(name, family, low, high):
@@ -66,15 +66,16 @@ def test_during_your_turn_takes_the_events_own_turn_whole(name, low, high):
     ("name", "family", "low", "high"),
     [
         # exalted: .90 .71 .60 .53 .51 of the turns you attack on (turns 3 to 7) have one
-        # attacker, never the .48 .63 of one creature's own attacks: .711 x .59
-        ("Noble Hierarch", "boosts", 0.38, 0.46),
+        # attacker, never the .48 .63 of one creature's own attacks: .711 x .37
+        ("Noble Hierarch", "boosts", 0.235, 0.29),
         # half a cast's turns: the trample a spell gives on your turn, .52 of its casts,
-        # .352 and .52 x .494
-        ("Stolen Vitality", "boosts", 0.55, 0.67),
+        # .352 and .52 x .890 (+3 power and trample)
+        ("Stolen Vitality", "boosts", 0.76, 0.88),
         # life lost on either turn before an upkeep, .52 falling to .33: .42 of 2.23
         ("First Response", "tokens", 0.85, 1.04),
-        # more lands than you on .43 of your turns, .5 of a card each, 2.2 turns out
-        ("Verge Rangers", "card draw", 0.43, 0.53),
+        # more lands than you on .43 of your turns, .5 of a card each, 2.2 turns out,
+        # and lands alone: .425 of the deck over its .575 spells
+        ("Verge Rangers", "card draw", 0.32, 0.39),
         # an offer not taken up is no condition of the turn's: both arms as before
         ("Covenant of Minds", "card draw", 2.02, 2.47),
     ],
@@ -142,3 +143,13 @@ def test_one_of_two_things_is_either_of_them():
     either = gates.when(gate, 4, im.LIMITED, "creature")(6)
     assert either == pytest.approx(1 - (1 - alone[0]) * (1 - alone[1]))
     assert either > max(alone) + 0.01
+
+
+# invariant: next-57 reads the price as paid at its resolution already
+def test_permanents_paid_as_a_line_resolves_are_not_given_up_each_turn():
+    """Scavenger's Talent, level 3: "At the beginning of your end step, you may sacrifice
+    three other nonland permanents. If you do, return a creature card ...": a price paid
+    as it resolves (CR 118.12), so no creature dies to it each end step for free: .59
+    creature deaths on Commander, not 4.35."""
+    talent = test_card("Scavenger's Talent")
+    assert 0.45 < im.impact(talent, im.COMMANDER, "yours", dies=True)[0] < 0.75

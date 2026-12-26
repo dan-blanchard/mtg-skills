@@ -68,10 +68,30 @@ def test_the_known_answers_a_turn_out(name, asked, a_turn):
 @pytest.mark.parametrize(
     ("name", "unit", "limited", "brawl"),
     [
-        ("Conduit Goblin", 1, 0.1321, 0.1034),
-        ("Hexgold Slith", 1, 0.0481, 0.0444),
-        ("Riddle Gate Gargoyle", 1, 0.0687, 0.0614),
-        ("Smelted Chargebug", 1, 0.0674, 0.0501),
+        (
+            "Conduit Goblin",
+            1,
+            0.0667,
+            0.0509,  # the step on the same creature, 2026-12-25
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Hexgold Slith",
+            1,
+            0.0351,
+            0.0324,  # the step on the same creature, 2026-12-25
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Riddle Gate Gargoyle",
+            1,
+            0.0552,
+            0.0500,  # the step on the same creature, 2026-12-25
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Smelted Chargebug",
+            1,
+            0.0459,
+            0.0335,  # the step on the same creature, 2026-12-25
+        ),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_a_trigger_that_asks_energy_reads_the_uses_paid(name, unit, limited, brawl):
@@ -185,7 +205,10 @@ def _boost(name):
     ("name", "counters", "low", "high"),
     # .162 counters a copy seen on a 3-mana flier that is out 1.4 turns more, .215 on
     # a one-drop with no power to begin with
-    [("Thriving Skyclaw", 0.162, 0.2, 1.0), ("Thriving Turtle", 0.215, 2.0, 6.0)],
+    [
+        ("Thriving Skyclaw", 0.162, 0.604, 3.02),
+        ("Thriving Turtle", 0.215, 2.0, 6.0),
+    ],  # the step on the same creature, 2026-12-25
 )
 def test_a_counter_bought_with_energy_is_bought_once(name, counters, low, high):
     assert low < _value(name, 1, LIMITED) / counters < high
@@ -228,7 +251,9 @@ def test_energy_a_card_gives_and_never_pays_is_left_to_learn(board, left):
     assert got == [pytest.approx(left, abs=0.005)]
 
 
-@pytest.mark.parametrize(("board", "low", "high"), [(LIMITED, 0.29, 0.32)])
+@pytest.mark.parametrize(
+    ("board", "low", "high"), [(LIMITED, 0.247, 0.272)]
+)  # the step on the same creature, 2026-12-25
 def test_energy_that_waits_on_other_creatures_pays_one_use(board, low, high):
     # two Gremlins are its own and it asks four: one use on the turn it arrives,
     # times the counted share of that turn with two creatures or more

@@ -807,9 +807,9 @@ def test_false_wipes_are_no_wipes():
         assert _theirs(name, dies=False) < 1.5, name
 
 
-def test_a_tribe_the_card_makes_is_capped_by_what_it_makes():
-    """Omnath, Locus of Rage's Elementals die no more often than it makes
-    them; not a one-in-twenty share."""
+def test_a_tribe_the_card_makes_dies_as_its_tokens_do_and_itself_once():
+    """Omnath, Locus of Rage, "or another Elemental": its own death once and its
+    tokens', beside half of all your creatures' (G781, G800)."""
     from mtg_utils._analysis.links.impact import bodies
 
     card = test_card("Omnath, Locus of Rage")
@@ -817,7 +817,11 @@ def test_a_tribe_the_card_makes_is_capped_by_what_it_makes():
     # its seven-mana cast (Dan's decision, 2026-11-30): fewer than one a game
     made = bodies(card, COMMANDER)
     assert 0.5 < made < 1
-    assert _theirs("Omnath, Locus of Rage", dies=False) <= made
+    # by hand: it dies on half of its copies, half of that among your creatures' deaths;
+    # a third of what it makes dies while it is out (.23); of your other creatures' 1.2
+    # deaths over its 2.6 turns half are Elementals': 1.08 aims of 3 damage
+    aims = 0.5 * 0.5 + made / 3 + 0.6
+    assert 0.9 * aims < _theirs("Omnath, Locus of Rage", dies=False) < aims
 
 
 def test_the_combat_shares_and_the_engines_creature_stay_are_the_measured_ones():
@@ -2044,16 +2048,16 @@ def test_the_timed_sweep_is_read_only_inside_its_measured_population():
         (
             "Find // Finality",
             True,
-            (0.797, 0.526, 2.537),  # repinned: hold's level (slice H)
-        ),  # repinned: Brawl length 8.225 (slice L)
+            # at Finality's own six mana, not both halves' eight (CR 709.3a): a spell of
+            # six is cast .658 for .526 of the copies seen, .433 for .455, .567 for .645
+            (0.996, 0.501, 2.230),
+        ),
         (
             "Invasion of Fiora // Marchesa, Resolute Monarch",
             True,
-            (
-                0.802,
-                0.568,
-                2.567,
-            ),  # repinned: Brawl length 8.225 (slice L)  # repinned: hold's level (slice H)
+            # "choose one or both": every legendary creature .084 / .060 / .270 and every
+            # other one .802 / .568 / 2.567
+            (0.886, 0.628, 2.837),
         ),
     ],
 )

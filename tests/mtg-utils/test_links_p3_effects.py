@@ -105,11 +105,17 @@ def _figure(card: dict, family: str, part: str) -> float:
             "Torgal, A Fine Hound",
             "boost",
             "yours",
-            0.881,
-            1.18,
+            0.649,  # the step on the same creature, 2026-12-25
+            0.869,  # the step on the same creature, 2026-12-25
         ),  # event counted (worked: Dreyleader, Torgal, Wildgrowth)
-        # .9 creatures after it x two counters, a small body made a medium one
-        ("Wildgrowth Archaic", "boost", "yours", 3.0, 3.8),
+        # .9 creatures after it x two counters for good
+        (
+            "Wildgrowth Archaic",
+            "boost",
+            "yours",
+            1.84,
+            2.33,
+        ),  # the step on the same creature, 2026-12-25
         # its three triggers of 1.94 turns out, attacking .42 of them
         ("Azure Beastbinder", "effect_events", ROUND, 0.73, 0.90),
         # .594 x .95: one of three cards cast free, at the stated .75 of every free
@@ -225,11 +231,10 @@ def test_an_enduring_story_is_counted() -> None:
 
 
 def test_a_spell_aimed_at_a_kind_hardly_any_is() -> None:
-    # .789 copies seen, the ladder's seldom (.1)
+    # .52 instants and sorceries cast while it is out, the ladder's seldom (.1) of them:
+    # aiming is all the event asks
     copies = _figure(test_card("Fin Fang Foom"), "effect_events", "CopySpell: yours")
-    assert (
-        0.0314 <= copies <= 0.0404
-    )  # event counted (worked: Dreyleader, Torgal, Wildgrowth)
+    assert 0.046 <= copies <= 0.058
 
 
 def test_a_vehicle_awake_beside_an_army() -> None:

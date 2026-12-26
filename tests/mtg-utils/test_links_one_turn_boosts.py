@@ -7,6 +7,8 @@ functions under test; every card is a real one, read through the public entries.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from mtg_utils._analysis.links import ability_boost_impact as ab
@@ -34,24 +36,28 @@ def _ability(name: str) -> list:
 
 
 # ── spells ───────────────────────────────────────────────────────────────────────
-# invariant: the cases left hold on the base too; two left the list (see it). It fails
-# when a pump on one creature or two reads a row counted on a pump of all
+# each event by what the pump gives (test_links_what_a_pump_gives.py). It fails too when a
+# pump on one creature or two reads a row counted on a pump of all
 @pytest.mark.parametrize(
     ("name", "row", "events"),
     [
         # Rush of Battle and Overrun left this list: a sorcery that pumps ALL your
         # creatures reads the rows counted on such spells (test_links_pump_of_all.py)
-        ("Compelled Duel", "B6.1", (0.093017, 0.201409, 0.662425)),
-        # +2/+2 and +1/+1 on two creatures: 6 over 2, size 3's row
-        ("Mabel's Mettle", "B6.2", (0.087841, 0.182015, 0.352259)),
-        ("Gaea's Might", "B6.3", (0.093017, 0.201409, 0.662425)),
-        # deathtouch alone kills; one of two modes
-        ("Widow's Bite", "B6.4", (0.051330, 0.0, 0.0)),
-        ("Deceive the Messenger", "B6.5", (0.0, 0.182015, 0.0)),
+        # a sorcery's +3/+3 answers no spell: it keeps what the counted sorcery did
+        ("Compelled Duel", "B6.1", (0.093017, 0.0546, 0.662425)),
+        # +2/+2 whole (.087841, .214040, .352259), and +1/+1 (.043921, .125920, .176129:
+        # half the counted two, kept by one toughness) on the other where a second
+        # creature attacks: .404322 of the time
+        ("Mabel's Mettle", "B6.2", (0.105599, 0.264953, 0.423471)),
+        ("Gaea's Might", "B6.3", (0.093017, 0.223461, 0.662425)),
+        # deathtouch alone kills; a mode of two at its full number
+        ("Widow's Bite", "B6.4", (0.113280, 0.0, 0.0)),
+        # three power fewer keep yours as three toughness more do
+        ("Deceive the Messenger", "B6.5", (0.0, 0.214040, 0.0)),
         # double strike alone kills, keeps and hits twice (CR 702.4b)
-        ("Assault Strobe", "B6.4", (0.088921, 0.273405, 0.436647)),
+        ("Assault Strobe", "B6.4", (0.088564, 0.139375, 1.492460)),
         # first strike and deathtouch read as strike: your creature still kept
-        ("Stingerquill Charm", "B6.4", (0.029640, 0.091135, 0.0)),
+        ("Stingerquill Charm", "B6.4", (0.108313, 0.307892, 0.0)),
     ],
 )
 def test_a_pump_the_run_left_out_reads_its_row(name, row, events):
@@ -61,12 +67,17 @@ def test_a_pump_the_run_left_out_reads_its_row(name, row, events):
     assert any(row in _rows(p) for p in got.parts)
 
 
-def test_a_two_target_pump_reaches_no_more_than_a_pump_all():
-    card = test_card("Mabel's Mettle")
-    one = tr.trick_inputs()["rows"]["R1|3-4"]["kills"]
-    assert tr.tricks(card, LIMITED).kills == pytest.approx(one, abs=CLOSE)
-    wide = BRAWL.__class__(**{**vars(LIMITED), "your_creatures": 100.0})
-    assert tr.tricks(card, wide).kills == pytest.approx(2 * one, abs=CLOSE)
+def test_a_two_target_pump_reaches_no_more_than_its_two_targets():
+    card = test_card("Coordinated Assault")
+    strikes = tr.trick_inputs()["rows"]["R2|strike"]["split"]["by_keyword"]
+    one = strikes["firststrike"]["1"]["kills"]  # +1/+0 and first strike
+    # .404322: how often a second creature attacks beside a first (limited's spread of
+    # your creatures, each attacking .42 of the time)
+    assert tr.tricks(card, LIMITED).kills == pytest.approx(one * 1.404322, abs=CLOSE)
+    # where every creature attacks: a second one as often as a second one is out
+    every = replace(LIMITED, attack_rate=1.0)
+    there = LIMITED.at_least("yours", 2) / LIMITED.at_least("yours", 1)
+    assert tr.tricks(card, every).kills == pytest.approx(one * (1 + there), abs=CLOSE)
 
 
 @pytest.mark.parametrize(
@@ -99,33 +110,42 @@ def test_a_shrink_and_the_larger_one_under_a_condition_read_no_raise():
 @pytest.mark.parametrize(
     ("name", "row", "limited", "brawl"),
     [
-        # 2/1 to 4/3 once a turn at the sacrifice abilities' rate
-        ("Sepulcher Ghoul", "B6.6", 0.310245, 0.285548),  # own-turns  ; from the code
-        # 2/3: two casts cross a band, each half of it
-        ("Ingenious Skaab", "B6.12", 0.557134, 0.499731),  # own-turns  ; from the code
+        # 1/2 to 3/4 at the sacrifice abilities' rate: an artifact, whose worth nobody
+        # has counted (a creature given up is worth more: Nantuko Husk, below)
+        ("Atog", "B6.6", 0.292502, 0.266133),  # from the code
+        # 2/3: each cast one point of each for half a round
+        (
+            "Ingenious Skaab",
+            "",
+            0.307776,
+            0.278300,
+        ),  # own-turns  ; from the code  ; the step on the same creature, 2026-12-25
         # enters 0.190 and attacks 0.217 (limited); the airbend target is no
         # second boosted creature
         (
             "Appa, Loyal Sky Bison",
             "B6.11",
-            0.361434,
-            0.243405,
+            0.409187,  # the step on the same creature, 2026-12-25
+            0.275233,  # the step on the same creature, 2026-12-25
         ),  # own-turns  ; from the code
         # nor is its "tap target creature"
         # +2/+2 and trample on up to two creatures: the second where there is one
         (
             "The Huntsman's Redemption",
             "B6.7",
-            1.818623,
-            0.989728,
-        ),  # own-turns  ; from the code
+            # chapter III, two of your turns after the Saga: by the copies whose game
+            # lasts that long (.601 of .806 cast on limited, the log .627)
+            0.719581,  # the step on the same creature, 2026-12-25
+            0.385881,  # the step on the same creature, 2026-12-25
+        ),
     ],
 )
+# invariant: Atog stands for Sepulcher Ghoul, whose price is no longer paid
 def test_an_abilitys_boost_by_hand(name, row, limited, brawl):
     card = test_card(name)
     assert ab.ability_boosts(card, LIMITED).yours == pytest.approx(limited, abs=CLOSE)
     assert ab.ability_boosts(card, BRAWL).yours == pytest.approx(brawl, abs=CLOSE)
-    assert any(row in _rows(part) for _lk, part in _ability(name))
+    assert not row or any(row in _rows(part) for _lk, part in _ability(name))
 
 
 # invariant: the rows left of the list; Furyblade Vampire's line is open now
@@ -150,7 +170,7 @@ def test_an_abilitys_boost_reads_its_rows(name, rows):
 def test_a_boost_on_entering_or_turning_up_is_one_use():
     card = test_card("Efreet Weaponmaster")
     assert ab.ability_boosts(card, LIMITED).yours == pytest.approx(
-        0.432612,
+        0.216964,  # the step on the same creature, 2026-12-25
         abs=CLOSE,  # from the code
     )  # own-turns
 
@@ -180,15 +200,18 @@ def test_a_shared_prowess_reads_less_than_one_that_crosses_alone():
     assert 0 < ab.ability_boosts(test_card("Ingenious Skaab"), LIMITED).yours < crosses
 
 
+# invariant: Atog stands for Sepulcher Ghoul, whose price is no longer paid
 def test_a_new_reading_is_covered_as_quick_pass():
     boost = next(f for f in families.FAMILIES if f.name == "boost")
-    rows = families.link_rows(boost, test_card("Sepulcher Ghoul"))
+    rows = families.link_rows(boost, test_card("Atog"))
     assert {r["state"] for _lk, r in rows} == {"sized"}
     assert {r["input"] for _lk, r in rows} == {qp.QUICK}
 
 
-# invariant: a cost that gives up one permanent is read at its rate
-def test_a_cost_of_one_permanent_keeps_its_rate():
-    husk = test_card("Nantuko Husk")
-    got = ab.ability_boosts(husk, LIMITED).yours
-    assert got == pytest.approx(0.607553, abs=CLOSE)  # own-turns  ; from the code
+def test_a_creature_given_up_for_one_turn_of_a_boost_is_not():
+    """Nantuko Husk, "Sacrifice a creature: this creature gets +2/+2": .25 of a point
+    for half a creature; Sepulcher Ghoul the same once a turn, .21 for .43."""
+    for name in ("Nantuko Husk", "Sepulcher Ghoul"):
+        got = ab.ability_boosts(test_card(name), LIMITED)
+        assert not got.yours
+        assert got.words == (ab.ABOVE_ITS_WORTH,)

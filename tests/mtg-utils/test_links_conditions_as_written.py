@@ -13,6 +13,7 @@ from dataclasses import replace
 
 import pytest
 
+from mtg_utils._analysis.links import card_kinds
 from mtg_utils._analysis.links.card_kinds import off_the_top
 from mtg_utils._analysis.links.draw_impact import (
     cards_gained,
@@ -275,10 +276,11 @@ def test_a_reflexive_choice_gates_both_of_its_modes(board):
     choose one — • Draw a card. • Create a Treasure token." Each mode is the
     reflexive's: counted once (a gated trigger), and never more than the hits of
     a Goblin or an Orc: its own body's, an Orc's, and of the others' counted hits
-    the kind's share: .688, .605 and .534. The card is 0.95 x 0.70 of them, the
-    Treasure's mana 0.70 x 1."""
+    the kind's share: .688 on limited. Off it half of the others' (G800): on Commander
+    .515 of all 1.030 hits and half of its own .513, .772; on Brawl .875, but once a copy
+    cast: .753. The card is 0.95 x 0.70 of them, the Treasure's mana 0.70 x 1."""
     card = test_card("Gorbag of Minas Morgul")
-    hits = {"limited": 0.6877, "brawl": 0.6052, "commander": 0.5343}[board.name]
+    hits = {"limited": 0.6877, "brawl": 0.7530, "commander": 0.7720}[board.name]
     assert cards_gained(card, board) == pytest.approx(
         DELIVERED * COND * hits, rel=WITHIN
     )
@@ -736,10 +738,14 @@ def test_an_ungated_and_a_gated_play_off_the_top_together(board):
     """Augur of Autumn ({1}{G}{G}): "You may play lands from the top of your
     library. As long as you control three or more creatures with different
     powers, you may cast creature spells from the top of your library." The
-    lands each turn it is out, the creatures once at the value:
-    0.5 x 2.2711 + 0.70 x 0.5 x 0.8372 = 1.4286 on limited (it read 1.5542)."""
+    lands each turn it is out, the creatures once at the value, each at what a deck
+    holds of the kind over what it holds of spells (.425 / .575 = .739, and .597):
+    0.5 x .739 x 2.2711 + 0.70 x 0.5 x .597 x 0.8372 = 1.0145 on limited."""
     out = sum(w for _t, w in turn_weights(3, board, "creature", 0))
-    hand = STATED * out + COND * STATED * cast_by(3, board, "creature")
+    lands = inputs()["stated"]["hand_land_share"]["value"]
+    creatures = card_kinds.played(lambda kinds, _mv: "Creature" in kinds)
+    hand = STATED * lands / (1 - lands) * out
+    hand += COND * STATED * creatures * cast_by(3, board, "creature")
     got = cards_gained(test_card("Augur of Autumn"), board)
     assert got == pytest.approx(hand, rel=WITHIN)
 

@@ -76,6 +76,8 @@ def _both(name: str, starts: str) -> tuple[dict, dict]:
     ("name", "starts"),
     [
         ("Force Away", "Return target creature"),
+        ("Sinkhole Surveyor", "Whenever ~ attacks"),
+        ("Hamza, Might of the Yathan", "Whenever a creature you control is turned"),
         ("Nobody", "When ~ enters"),
         ("Llawan, Cephalid Empress", "When ~ enters"),
         ("Icy Prison", "When ~ enters"),

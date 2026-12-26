@@ -403,7 +403,7 @@ def gate(
     out.mkdir(parents=True, exist_ok=True)
     g = _Gate(plan, hooks, say)
     if plan.suite_file:
-        why = kit_score.suite_file_refusal(plan.suite_file, g.head)
+        why = kit_score.suite_file_refusal(plan.suite_file, g.head, w)
         if why:
             say(f"REFUSED: --suite-file: {why}")
             return REFUSED

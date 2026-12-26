@@ -42,12 +42,15 @@ def _bodies_without(
     saved = legacy.BODY
     legacy.BODY = table
     try:
-        links = tuple(
-            link for tree in trees_for(card) for link in bodies.body_links(tree)
-        )
+        links = {tree.name: tuple(bodies.body_links(tree)) for tree in trees_for(card)}
     finally:
         legacy.BODY = saved
-    monkeypatch.setattr(impact, "card_body_links", lambda _card: links)
+    # (a card that turns over is read a face at a time)
+    monkeypatch.setattr(
+        impact,
+        "card_body_links",
+        lambda one: tuple(link for tree in trees_for(one) for link in links[tree.name]),
+    )
     return impact.bodies(card, impact.COMMANDER)
 
 
@@ -334,6 +337,7 @@ def test_the_token_count_reads_the_rows_deleted(name, hand, monkeypatch):
     assert hand - TOLERANCE < got < hand + TOLERANCE
 
 
+# invariant: the row's figure stands, though a turned card is now read a face at a time
 def test_a_flip_with_no_share_is_held(monkeypatch):
     """L1pn, held by the coordinator's G102: "Whenever a nontoken creature you
     control enters, flip a coin until you lose a flip. For each flip you won,
@@ -351,6 +355,7 @@ def test_a_flip_with_no_share_is_held(monkeypatch):
     assert loose == 0.0
 
 
+# invariant: the row's figure stands, though a turned card is now read a face at a time
 def test_currency_converter_is_held_whole(monkeypatch):
     """L1cn (the coordinator's G103) holds both the condition and the
     "otherwise" outcome the record reads on Currency Converter's Rogue ("If
@@ -473,13 +478,14 @@ def test_an_instead_whose_check_l1z_reads_as_none_is_held(monkeypatch):
     1.7585, more than the two every attack the text can make."""
     name = "Runo Stromkirk // Krothuss, Lord of the Deep"
     got = impact.bodies(test_card(name), impact.COMMANDER)
-    assert (
-        1.1624 - TOLERANCE < got < 1.1624 + TOLERANCE
-    )  # repinned: hold's level (slice H): range tightened to exclude the value before
+    # were it Krothuss from its cast 1.1624 (hold's level, slice H); Runo turns where an
+    # upkeep shows a creature card of six mana or more, about one time in twenty over
+    # some four upkeeps: .205 of it
+    assert 0.2383 - TOLERANCE < got < 0.2383 + TOLERANCE
     loose = _bodies_without(name, frozenset({"L1lz"}), monkeypatch)
-    assert (
-        1.6274 - TOLERANCE < loose < 1.6274 + TOLERANCE
-    )  # 1.1624 + .80 x .5812: the rest of a creature being one of the four types (.20)
+    # 1.1624 + .80 x .5812 = 1.6274, the rest of a creature being one of the four types
+    # (.20), at the same .205
+    assert 0.3336 - TOLERANCE < loose < 0.3336 + TOLERANCE
 
 
 def test_an_instead_of_two_tokens_weighs_both_arms():

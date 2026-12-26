@@ -41,8 +41,10 @@ def build(
     pool_file: Path,
     limited_file: Path | None = None,
     say: Callable[[str], object] = print,
+    starting: Callable[[], object] | None = None,
 ) -> Path:
-    """The values parquet of ``src`` (a worktree or a commit); built if not cached."""
+    """The values parquet of ``src`` (a worktree or a commit); built if not cached,
+    ``starting`` called before the build."""
     if gitutil.is_worktree(src) and gitutil.dirty(src, "mtg-utils/src"):
         raise KitError(
             f"{src} has uncommitted edits in mtg-utils/src: commit them first (refused)"
@@ -61,6 +63,8 @@ def build(
         if out != default:
             shutil.copyfile(default, out)
         return out
+    if starting is not None:
+        starting()
     t0 = time.monotonic()
     tmp = out.with_name(out.name + ".partial.parquet")
     args = ["--out", str(tmp)]

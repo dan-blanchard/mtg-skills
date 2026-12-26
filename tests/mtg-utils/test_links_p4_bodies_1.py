@@ -8,7 +8,13 @@ import pytest
 
 from mtg_utils import testkit
 from mtg_utils._analysis import value_readout
-from mtg_utils._analysis.links import animated, cast_when, counter_impact, quick_pass
+from mtg_utils._analysis.links import (
+    animated,
+    card_kinds,
+    cast_when,
+    counter_impact,
+    quick_pass,
+)
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links.impact import LIMITED
 from mtg_utils._analysis.links.ways import as_cast
@@ -49,7 +55,7 @@ def test_a_spell_cast_only_beside_another_waits_for_a_turn_with_two() -> None:
 def test_a_creature_with_no_cast_condition_waits_for_nothing() -> None:
     card = testkit.test_card("Serra Angel")
     assert cast_when.row_of(card) == ""
-    assert as_cast(card, LIMITED) is LIMITED
+    assert as_cast(card, LIMITED) is card_kinds.at_home(card, LIMITED)
 
 
 @pytest.mark.parametrize("name", ["Fleeting Effigy"])

@@ -565,6 +565,36 @@
     "1": "2"
    },
    "quick_pass_note": "size 1 was counted on five cards, too few to use (1.22 +- .09 and 1.39 +- .17): it reads size 2's figure, the quick pass's row R3.3; it errs LOW"
+  },
+  "given_up": {
+   "per": "points of win chance one more of it is worth to its owner at the end of their own turn, all else the same",
+   "population": "17Lands games of six limited sets (FDN, BLB, DFT, DSK, FIN, TDM), own turns 3, 6 and 10: the average card in hand and the average point of life, not the one a player would miss least",
+   "source": "impact/mend-body-step/given_up.py over impact/state-value/fit.json (sha256 f769cdaece6db5d994a3620370f54a3e046b3b4db896529788f6d7c81cbe28b8), summary, rows hand and life_own",
+   "reads_rule": "asked only whether a price that may be left out is worth more than a boost for a turn (paid.at_a_loss); never added to a figure, never netted. An association with the deck and the pilot held, not a cause: stated",
+   "status": "stated",
+   "boards": {
+    "limited": "stated",
+    "brawl": "stated",
+    "commander": "stated"
+   },
+   "card": {
+    "value": 6.437,
+    "least_by_own_turn": {
+     "3": 6.437,
+     "6": 6.545,
+     "10": 6.586
+    },
+    "states": 4109321
+   },
+   "life": {
+    "value": 1.398,
+    "least_by_own_turn": {
+     "3": 1.954,
+     "6": 1.613,
+     "10": 1.398
+    },
+    "states": 4109321
+   }
   }
  }
 }

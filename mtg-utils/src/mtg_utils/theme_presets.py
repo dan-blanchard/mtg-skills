@@ -3161,10 +3161,8 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
             "Tasigur, the Golden Fang",
             "Harvest Wurm",
             "Kodama of the Center Tree",
-            # task #np_gyfam — two more residue shapes: a for-each-loop
-            # recursion phase drops entirely to an Unimplemented node (the
-            # clause-grammar's ``graveyard_return`` token recovers it —
-            # All Suns' Dawn), and a "mill, then return unless pay" unit
+            # two more shapes: a recursion for each color (All Suns' Dawn,
+            # typed by our parser), and a "mill, then return unless pay" unit
             # whose consequence carries NO effect node at all (Sivriss,
             # Nightmare Speaker — the unit's own ``unless_pay`` field is
             # the only surviving trace).

@@ -71,7 +71,9 @@ def test_a_card_that_brings_its_own_aura_counts_it() -> None:
     link = next(lk for lk in boosts.card_boost_links(card) if lk.narrowed)
     whole = bi.link_boosted(bi.replace(link, narrowed=()), card, LIMITED)
     got = _part("Syr Armont, the Redeemer", 1).value
-    assert got == pytest.approx(1.95, abs=0.1)
+    assert got == pytest.approx(
+        1.29, abs=0.1
+    )  # the step on the same creature, 2026-12-25
     assert got < whole.value
 
 
@@ -82,7 +84,9 @@ def test_tapped_creatures_are_your_attackers_of_the_turn() -> None:
         test_card("Plargg, Dean of Chaos // Augusta, Dean of Order"), LIMITED
     )
     tapped, untapped = (p.value for p in got.parts if p.value)
-    assert tapped == pytest.approx(0.735, abs=0.06)
+    assert tapped == pytest.approx(
+        0.398, abs=0.06
+    )  # the step on the same creature, 2026-12-25
     # her other line, "untapped creatures ... +0/+1", at the rest of them: read since
     # packet-boosts-1 (row R2B.G4)
     assert got.yours == pytest.approx(tapped + untapped, rel=1e-9)
@@ -91,7 +95,9 @@ def test_tapped_creatures_are_your_attackers_of_the_turn() -> None:
 
 def test_attacking_and_tapped_narrowings_read_the_attackers() -> None:
     got = bi.boosted(test_card("Saryth, the Viper's Fang"), LIMITED).yours
-    assert got == pytest.approx(1.09, abs=0.08)
+    assert got == pytest.approx(
+        0.93, abs=0.08
+    )  # the step on the same creature, 2026-12-25
 
 
 def test_the_rows_of_an_unlock_and_a_chosen_colour_are_on_their_parts() -> None:
@@ -137,15 +143,17 @@ def test_an_eerie_card_is_read_at_its_room_half_too(board) -> None:
 
 
 def test_the_two_events_of_an_eerie_line_add() -> None:
-    # an enchantment entering and a Room unlocked are two events: .132 + .064,
-    # .023 + .011, .148 + .072
+    # an enchantment entering and a Room unlocked are two events
     for card, want in (
         # counted: an enchantment .740, a Room .039 (worked: Gremlin Tamer)
-        (test_card("Erratic Apparition"), 0.5817),
+        (
+            test_card("Erratic Apparition"),
+            0.2394,
+        ),  # the step on the same creature, 2026-12-25
         # counted: an enchantment .740, a Room .039 (worked: Gremlin Tamer)
-        (test_card("Cult Healer"), 0.09426),
+        (test_card("Cult Healer"), 0.0818),
         # counted: an enchantment .740, a Room .039 (worked: Gremlin Tamer)
-        (test_card("Dashing Bloodsucker"), 0.6615),  # from the code
+        (test_card("Dashing Bloodsucker"), 0.2115),  # from the code
     ):
         got = ab.ability_boosts(card, LIMITED).yours
         assert got == pytest.approx(want, abs=0.005)

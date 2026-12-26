@@ -6,7 +6,7 @@ abilities"; the design ``drafts/design-ability-boosts.md`` as amended by the rat
 check and the owner's decision 65).
 
 THE UNIT: points of win chance per seen copy (``boost_impact.UNIT``), stated. A
-lasting boost's reading (slices B1 to B3: the band difference of the body's rent, a
+lasting boost's reading (slices B1 to B3: what its points add to the same creature, a
 granted keyword's rent, on the creatures it reaches) is a rent per ROUND the source is
 out; a one-turn boost is in force for the turn it is used ("until end of turn" effects
 end in the cleanup step, CR 514.2), one of a round's two turns, so a use reads HALF
@@ -28,13 +28,13 @@ per arrival (the check's change 4): that turn's combat is the second half of rou
 card's own body has none without haste, nor has a use that waits out summoning
 sickness (its own attack, its own {T}: CR 302.6).
 ``G`` reads the uses of one turn: several activations of a P/T pump stack on the same
-creature or group (CR 613.4c, the band read at the summed amount; ``k`` at the share
+creature or group (CR 613.4c, read at the summed amount; ``k`` at the share
 of use-turns with ``k`` uses, the 4+ share at its mean, a fraction read between its
 two whole counts); an attack trigger on one creature fires once an attacker, each a
 fresh creature (``kbar g``); a keyword once (CR 702.2f, 702.9c, 702.19g: more
 instances are redundant). ``g`` is the lasting reading of one turn's change: on
-itself, its own body's rent band difference and each granted measured keyword it does
-not print (``boost_impact.stock_gain`` at the rents); on one creature, your average
+itself, what one turn of the points adds to its own body and each granted measured
+keyword it does not print (``boost_impact.body_risen``); on one creature, your average
 creature (``boost_impact.pick_reach``, ``cell_gain``); on a group, as an anthem
 (``boost_impact.group_reach``, ``cell_gain``). The mana its uses spend is a separate
 negative in mana that had a use, at the seam's forced share (decision 24), never added.
@@ -68,7 +68,7 @@ its row, mana band and speed; an ability
 used from another zone, an animation, a modal ability, two or more targets, another
 family's effect in its ability; and the boost family's words (an X or counted
 amount, a lowering, an opponent's creatures, a narrowed pick or group the mix has no
-cell for, no measured keyword column, a body the band reading gains nothing for). This
+cell for, no measured keyword column, a body of no known size). This
 module holds no number but 0 and 1: every value comes from
 ``data/ability_boost_rates.json``, the boost number's inputs and the board.
 """
@@ -96,15 +96,12 @@ from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows
 from mtg_utils._analysis.links.boost_impact import (
-    _NEITHER,
     _anthem_marks,
     _body_word,
     _count,
     _narrow_cells,
     _profile,
-    _rent,
     _sizable,
-    _size_of,
     _static_rows,
     _to_kind,
     _turn_key,
@@ -128,6 +125,7 @@ from mtg_utils._analysis.links.impact import (
     PASSED_STEPS,
     OneTurn,
     arrival_profiles,
+    as_it_turns,
     on_own_turn,
     printed_value,
     stays_as,
@@ -181,6 +179,8 @@ LOWERS = "a one-turn change that lowers: read by nothing yet"
 #: "{1}: this creature gets +1/-1": the bands read power and toughness TOGETHER, and the
 #: two together stay (the number's own answer).
 KEEPS_ITS_SIZE = "0: power for toughness, its size the two together as before"
+#: A price that may be left out buys nothing but this boost (``paid.at_a_loss``).
+ABOVE_ITS_WORTH = "0: one turn of it is worth less than its price, so it is not used"
 OPPONENTS = "an opponent's or both sides' creatures: read by nothing yet"
 MODAL = "a modal ability's one-turn boost: M-T2 left it out"
 MULTI_TARGET = "two or more target creatures: M-T2 measured one"
@@ -223,6 +223,7 @@ WORDS: tuple[str, ...] = (
     ANIMATION,
     LOWERS,
     KEEPS_ITS_SIZE,
+    ABOVE_ITS_WORTH,
     OPPONENTS,
     MODAL,
     MULTI_TARGET,
@@ -324,6 +325,12 @@ PROWESS_RULE = "A1.1"
 #: links alone: :data:`_ALONE_ROWS`), being turned face up, "enters or attacks", and
 #: a prowess whose single cast crosses no band.
 MIXED_ROW = "B6.6"
+#: A sorcery's keyword for the turn beside its counter (:func:`spell_keyword`).
+SPELL_KEYWORD_ROW = "W7.keyword"
+#: The kind of its part.
+SPELL_KEYWORD = "a spell's keyword for the turn"
+SPELL_USE = "one use of the keyword's rent, half a round, on the turn it is cast"
+_P1P1, _WITH_COUNTERS = "P1P1", ("Counters:GE:1",)
 TARGETS_ROW = "B6.7"
 NONCREATURE_ROW = "B6.8"
 #: A land's own ability at the run's rate of a nonland permanent's ability.
@@ -333,21 +340,18 @@ LAND_ROW = "R1.1"
 BESIDE_ROW = "W3.beside"
 GIVEN_ROW = "W3.given"
 _PERMANENT_PRICE = "permanent"
-#: The zero answers no lifted condition and no reading alone can change.
-_ZEROS = frozenset({bi.NO_CROSSING, bi.TOP_BAND, bi.REACH})
 
 
 def _is_zero(part: bi.Part, link: BoostLink) -> bool:
-    """Whether the part's zero is the link's answer: never a set base's, whose
-    printed rise is 0 whatever it does to the creature."""
-    return part.word in _ZEROS and not link.base_set
+    """Whether the part's zero is the link's answer, which no lifted condition and no
+    reading alone can change: never a set base's, whose printed rise is 0 whatever it
+    does to the creature."""
+    return part.word == bi.NO_GAIN and not link.base_set
 
 
 ATTACKING_ROW = "B6.9"
 FACE_UP = "B6.10"
 ENTERS_ATTACKS = "B6.11"
-STACK_ROW = "B6.12"
-STACK_SHARE = "a cast's share of the fewest that cross a band together"
 #: Batch B6b's rows: enlist (CR 702.154a), base power and toughness set for a turn
 #: (CR 613.4b), and the P/T half of a line that also saves.
 ENLIST_ROW = "B6b.1"
@@ -377,10 +381,6 @@ PROWESS_CASTS = (
     "prowess: your noncreature casts a turn, yours and the opponent's"
     " (own_cast_rates.json)"
 )
-#: A prowess body one cast does not lift across a band, where two casts in a turn
-#: would: the stacked casts are unread. Not a zero answer (the base's
-#: ``boost_impact.REPEATS_UNREAD`` case).
-PROWESS_STACKS = "prowess: one cast crosses no band, its casts stacked in a turn unread"
 #: Each cast one use of a whole half round, never stacked (reads either way).
 CASTS_EACH = "each noncreature cast one use: two in a turn read as two single uses"
 _NONCREATURE = "noncreature"
@@ -451,6 +451,9 @@ class AbilityBoosts:
     #: Haste given: the attacks of your arriving creatures, in ONE OPPONENT'S LIFE
     #: POINTS, beside the points and never added to them.
     life: float = 0.0
+    #: The mana an Equipment's equips ask, where the creature it is on gets a sized
+    #: boost (``boost_impact.equip_mana``); a static of the card pays it already.
+    equips: float = 0.0
 
 
 def _measured(board: Board) -> bool:
@@ -654,7 +657,7 @@ def _out_word(
     one boost on several targets and one beside another family's effect pass, but a
     step's boost paid for each time does not (its payment's supply is unread)."""
     if any(lk.granted or lk.delivery.startswith(_GRANTED) for lk in held):
-        return bi.GRANTED
+        return bi.granted_word(link)
     if any(lk.who == _BEARER for lk in held):
         return bi.BEARER
     if link.delivery not in (_ACTIVATED, _LOYALTY, _ATTACKS) and not use_rule(link):
@@ -778,7 +781,8 @@ def _event_of_a_kind(
     """An event narrowed to a kind no row counts, as (the plain event, the chance by
     turn that you have one of the kind): a spell type cast among the counted instants
     and sorceries; ``None`` for the chance where no file holds it (the one condition
-    value then, row ``boost_impact.PART_ROW``); ``None`` for any other narrowing."""
+    value then, row ``boost_impact.PART_ROW``) or the event itself is read at the kind's
+    counted share (``BoostLink.event_of``); ``None`` for any other narrowing."""
     kinds = [t for t in link.watch_narrowed if t != "NonToken"]
     if len(kinds) != 1 or not kinds[0].startswith(_ONE_KIND):
         # two things at once, or a size: far rarer than one condition value
@@ -787,6 +791,8 @@ def _event_of_a_kind(
     easy = replace(link, watch_narrowed=(), watch_subtype=False, event_narrowed=False)
     if kind in _SPELL_TYPES:
         return replace(easy, event_row="cast:instant_sorcery"), None
+    if link.event_of:
+        return easy, None
     return easy, bi.one_there(kind, link, card, board)
 
 
@@ -1025,17 +1031,16 @@ def _quick_word(link: BoostLink, unit: BoostLink, rule: str) -> str:
 
 
 def _self_gain(unit: BoostLink, card: dict, turn: int, k: int) -> float:
-    """``g(u; k d)`` on the card's own body: its rent band difference grown by ``k``
-    uses (a flying grant to the flying kind) with each granted measured keyword it
-    does not print, at its rent on that kind, taken together over the kinds on the
-    way (:func:`~.boost_impact.risen`; the design's 2.1)."""
+    """``g(u; k d)`` on the card's own body: one turn of ``k`` uses' points and of a
+    granted flight (:func:`~.boost_impact.body_risen`; the design's 2.1), with each
+    granted measured keyword it does not print."""
     body = card_body(card)
     d = (unit.power or 0, unit.toughness or 0)
     if unit.base_set:
         # the base becomes the printed numbers, its P+T never read below its own
         now = (body.power or 0, body.toughness or 0)
         rise = tuple(s - b for s, b in zip(unit.base_set, now, strict=True))
-        d = (d[0] + rise[0], d[1] + rise[1]) if sum(rise) > 0 else d
+        d = (d[0] + rise[0], d[1] + rise[1]) if sum(rise) >= 0 else d
     printed = set(bp.keyword_columns(body))
     granted = tuple(
         c
@@ -1043,11 +1048,17 @@ def _self_gain(unit: BoostLink, card: dict, turn: int, k: int) -> float:
         if c not in printed
     )
 
-    def keywords(kind: str) -> float:
-        return sum(bi.keyword_step(bi.keyword_rent, {}, c, kind, turn) for c in granted)
+    def keywords(size: int, fly: str) -> float:
+        return sum(bi.keyword_step({}, c, size, fly, turn) for c in granted)
 
     to_kind = _to_kind(unit) if k else ""
-    return bi.body_risen(body, k * sum(d), to_kind, turn, _rent, keywords)
+    return bi.body_risen(
+        body,
+        (k * d[0], k * d[1]),
+        to_kind,
+        turn,
+        keywords=keywords if granted else None,
+    )
 
 
 def _gain(unit: BoostLink, card: dict, board: Board, turn: int, k: int) -> float:
@@ -1057,21 +1068,27 @@ def _gain(unit: BoostLink, card: dict, board: Board, turn: int, k: int) -> float
     if unit.who == _SELF:
         return _self_gain(unit, card, turn, k)
     reach = bi.group_reach if unit.who == _GROUP else bi.pick_reach
-    n, cell = reach(unit, card, board, turn)
+    # (``each_of`` 1: the second target of an ability is added here, once)
+    n, cell = reach(replace(unit, each_of=1), card, board, turn)
     if unit.who == _ONE and unit.chosen_by_one > 1:
         # its second target is there where a second creature is
         n += n * _count(board, turn)["p_others_given_1"]
     if unit.base_set:
+        # on a creature you may pick on either side, the better: one of yours raised to
+        # it, one of theirs lowered to it, each a creature of the same average mix
+        ways = (1, -1) if unit.who == _ONE and unit.side == _EITHER else (1,)
         return n * sum(
-            share * _based((unit.base_set[0] + x, unit.base_set[1] + x), cell, turn)
+            share
+            * max(
+                _based((unit.base_set[0] + x, unit.base_set[1] + x), cell, turn, way)
+                for way in ways
+            )
             for x, share in _x_paid(unit, board, turn)[0]
         )
-    gain = ((unit.power or 0) + (unit.toughness or 0)) * k
     return n * bi.cell_gain(
         cell,
         turn,
-        gain,
-        _rent,
+        ((unit.power or 0) * k, (unit.toughness or 0) * k),
         to_kind=_to_kind(unit),
         columns=bp.columns_of(folded_keywords(unit)),
         without=bi.boost_inputs()["kw"][_turn_key(turn)],
@@ -1094,35 +1111,35 @@ def _x_paid(unit: BoostLink, board: Board, turn: int) -> tuple[how_many.Spread, 
     return spread, other + symbols * sum(x * share for x, share in spread)
 
 
-def _based(base: tuple[int, int], cell: Mapping[str, Any], turn: int) -> float:
+def _based(
+    base: tuple[int, int], cell: Mapping[str, Any], turn: int, way: int = 1
+) -> float:
     """The average creature of a mix cell at a base power and toughness set for the
-    turn: each size its own rise, a creature as large or larger nothing."""
-    size = sum(base)
+    turn: each size its own rise (read as much power as toughness), a creature as large
+    or larger nothing. With ``way`` -1 an opponent's creature lowered to it: each size
+    its own fall, a creature as small or smaller nothing."""
     gained = 0.0
-    for fly in (_FLYING, _NEITHER):
-        for key, share in cell[fly].items():
-            rise = size - _size_of(key)
-            if share and rise > 0:
-                one = {**dict.fromkeys(cell, 0.0), _FLYING: {}, _NEITHER: {}}
-                gained += bi.cell_gain({**one, fly: {key: share}}, turn, rise, _rent)
+    for fly, size, share in bi.sizes_in(cell, turn):
+        rise = tuple(to - size / _INCLUSIVE for to in base)
+        if sum(rise) * way >= 0:
+            moved = bp.step_at(bi.SIDE, fly, size, *rise, turn)
+            gained += share * max(0.0, moved * way)
     return gained
 
 
 def _helped(unit: BoostLink, card: dict, board: Board, turn: int) -> float:
-    """One enlisted attack's worth (row B6b.1): the turn's rent difference at the
-    power of each size of your creatures, times the chance another is out."""
+    """One enlisted attack's worth (row B6b.1): the turn's step at the power of each
+    size of your creatures, times the chance another is out."""
     cell = bi.boost_inputs()["mix"]["board"][_turn_key(turn)]
     sizes = [
-        (_size_of(key) / _INCLUSIVE, share)
-        for fly in (_FLYING, _NEITHER)
-        for key, share in cell[fly].items()
+        (size / _INCLUSIVE, share) for _fly, size, share in bi.sizes_in(cell, turn)
     ]
 
     def g(k: int) -> float:
         return _self_gain(unit, card, turn, k)
 
     seen = sum(share for _p, share in sizes)
-    worth = sum(share * _at(g, power) for power, share in sizes if share) / seen
+    worth = sum(share * _at(g, power) for power, share in sizes) / seen
     return worth * _count(board, turn)["p_others_given_1"]
 
 
@@ -1199,6 +1216,64 @@ def _on_arrival(
     )
 
 
+def _its_counter(link: BoostLink, card: dict) -> BoostLink | None:
+    """The +1/+1 counters a spell puts on the very creatures ``link`` gives a keyword
+    for the turn ("Put a +1/+1 counter on target creature you control. It gains
+    vigilance until end of turn"; "creatures you control with counters on them", read
+    as those it just put them on: LOW); ``None`` where it puts none on them."""
+    for one in card_boost_links(card):
+        if (one.unit, one.held, one.counter) != (link.unit, bi.COUNTER, _P1P1):
+            continue
+        if one.side == "theirs" or one.conditional or one.option != link.option:
+            continue
+        if one.who == link.who or link.narrowed == _WITH_COUNTERS:
+            return one
+    return None
+
+
+def spell_keyword(link: BoostLink, card: dict, board: Board) -> bi.Part | None:
+    """A sorcery's keyword for one turn beside its counter on the same creature
+    (row :data:`SPELL_KEYWORD_ROW`): on each turn it is cast one use of the keyword's
+    own measured rent on the average creature of yours, half a round.
+    ``None`` for an instant, a raise, a keyword with no column, a condition."""
+    kws = folded_keywords(link)
+    if (
+        link.delivery != "spell"
+        or link.held != _TURN
+        or link.conditional
+        or link.side == "theirs"
+        or _pt(link)
+        or not kws
+        or len(bp.columns_of(kws)) != len(kws)
+        or "Instant" in tr.face_types(card, link.card)
+        or (counter := _its_counter(link, card)) is None
+        or tr.link_trick(link, card, board).row  # read there already: once is enough
+    ):
+        return None
+    unit = replace(
+        link,
+        who=counter.who,
+        narrowed=counter.narrowed,
+        chosen_by_one=counter.chosen_by_one,
+        cast=True,
+    )
+    turns, _once = _profile(link, card, board, [])
+    value = sum(
+        w * _on_arrival(unit, card, board, t, _ONCE, sick=False) for t, w in turns
+    )
+    if not value:
+        return None
+    part = bi.Part(
+        SPELL_KEYWORD,
+        link.unit,
+        link.ability,
+        value=value,
+        status=STATED,
+        inputs=((SPELL_USE, STATED),),
+    )
+    return qp.quick(part, qp.row(SPELL_KEYWORD_ROW))
+
+
 def _kbar(shares: tuple[tuple[float, float], ...]) -> float:
     return sum(k * share for k, share in shares)
 
@@ -1246,7 +1321,51 @@ def link_ability_boost(
     ``lifted`` reads the unit with its condition lifted, ``alone`` past the words of
     :data:`_ALONE_ROWS` (slice B6), each under its row; a unit that counts read at
     each ``level`` of its count, on that level's share of each turn (``when``:
-    ``boost_impact.weighed``)."""
+    ``boost_impact.weighed``). The boost of the line that turns its card over is given
+    first (``impact.as_it_turns``). A boost worth less than its price is not bought
+    (:func:`_not_worth_it`)."""
+    got = _as_read(
+        link, card, board, lifted=lifted, alone=alone, level=level, when=when
+    )
+    whole = not lifted and level is None and when is None
+    if whole and got.value and _not_worth_it(link, card, board, got):
+        return bi.Part(ABILITY, link.unit, link.ability, word=ABOVE_ITS_WORTH)
+    return got
+
+
+def _not_worth_it(link: BoostLink, card: dict, board: Board, got: bi.Part) -> bool:
+    """Whether the line of ``link``, read as ``got``, costs more than all it gives for a
+    turn (``paid.at_a_loss``): every other boost on it added, and never where one lasts
+    (a counter beside the menace: Vito's Inquisitor), is unread, or is haste, whose
+    attack is life (Butcher of the Horde)."""
+    board = as_it_turns(link, board)
+    if not got.uses or not pa.at_a_loss(card, link, board, got.value / got.uses):
+        return False
+    points = got.value
+    for other in card_boost_links(card):
+        if other.unit != link.unit or other == link:
+            continue
+        part = _as_read(other, card, board) if ability_link(other, card) else None
+        if part is None or part.life:
+            return False
+        if part.word not in ("", bi.NO_GAIN, KEEPS_ITS_SIZE):
+            return False
+        points += part.value
+    return pa.at_a_loss(card, link, board, points / got.uses)
+
+
+def _as_read(
+    link: BoostLink,
+    card: dict,
+    board: Board,
+    *,
+    lifted: bool = False,
+    alone: bool = False,
+    level: int | None = None,
+    when: bi.When | None = None,
+) -> bi.Part:
+    """:func:`link_ability_boost` whatever its price is worth."""
+    board = as_it_turns(link, board)
     got = _unit_boost(
         link, card, board, lifted=lifted, alone=alone, level=level, when=when
     )
@@ -1442,6 +1561,12 @@ def _unit_boost(
         if got.value or got.life:
             plotted = ci.cheaper_casts_input()["keyword"]["Plot"]["share"]
             return bi.having_part(got, plotted, PLOTTED_ROW)
+    if word == bi.GRANTED and link.given_event is not None:
+        # "Equipped creature has 'Whenever you cast a noncreature spell, this creature
+        # gets +2/+0 until end of turn'": each time that event comes while it is on one
+        got = bi.on_its_bearer(link, card, board, when)
+        if got is not None:
+            return got
     if (
         word == bi.GRANTED
         and link.delivery == "granted:ability"
@@ -1532,7 +1657,7 @@ def _unit_boost(
 
         # ``when``: the share of a counted amount's level this is read for
         read, there = lifted_on(when), bi.holding(link, card, board)
-        if there is not None and read.word == bi.NO_CROSSING and not link.base_set:
+        if there is not None and _is_zero(read, link):
             return read
         if there is not None and read.value:
             return bi.on_its_turns(read, lifted_on(bi.both(when, there)))
@@ -1587,23 +1712,11 @@ def _unit_boost(
     )
     part = _paid_share(part, link.price)
     if not part.value:
-        body = card_body(card)
-        word = (
-            _body_word(body, unit.power or 0, unit.toughness or 0)
-            if unit.who == _SELF
-            else ""
-        )
-        fallback = (
-            bi.REPEATS_UNREAD
-            if bi.repeats_unread(link, card, board)
-            else bi.NO_CROSSING
-        )
-        if rule == PROWESS_RULE and not word and _stacks_cross(unit, card):
-            part = _by_rule(link, card, board, unit, rule, stacked=True, when=when)
-            if part.value:
-                return qp.marked(part, qp.row(STACK_ROW))
-            fallback = PROWESS_STACKS
-        return bi.Part(ABILITY, link.unit, link.ability, word=word or fallback)
+        word = _body_word(card_body(card)) if unit.who == _SELF else ""
+        if not word:
+            unread = bi.repeats_unread(link, card, board)
+            word = bi.REPEATS_UNREAD if unread else bi.NO_GAIN
+        return bi.Part(ABILITY, link.unit, link.ability, word=word)
     if (
         rule == ARRIVAL
         and unit.who == _SELF
@@ -1644,28 +1757,6 @@ def _unit_boost(
     if rule or word == THIN:
         return qp.marked(part, qp.row(rule or THIN_ROW))
     return bp.on_its_body(part, card) if unit.who == _SELF else part
-
-
-def _stack_worth(unit: BoostLink, card: dict, turn: int) -> float:
-    """One prowess cast's worth where it crosses no band alone: the worth of the
-    fewest casts that cross one together, shared among them (:data:`STACK_ROW`)."""
-    body = card_body(card)
-    size = (body.power or 0) + (body.toughness or 0)
-    for k in range(1, size + _INCLUSIVE):
-        got = _self_gain(unit, card, turn, k)
-        if got:
-            return got / k
-    return 0.0
-
-
-def _stacks_cross(unit: BoostLink, card: dict) -> bool:
-    """Whether casts stacked in a turn could cross a band that one cast does not
-    (CR 702.108a: each cast is a trigger of its own): the card's own creature body,
-    read by the band table. The caller has ruled out the table's top band (its
-    ``_body_word`` is empty there), and below it stacked casts reach the next
-    band: the band table's own answer, with no count of casts in the code."""
-    body = card_body(card)
-    return unit.who == _SELF and body.creature and bp.kind_of(body) is not None
 
 
 def _rated(
@@ -1768,8 +1859,6 @@ def _by_rule(
     board: Board,
     unit: BoostLink,
     rule: str,
-    *,
-    stacked: bool = False,
     when: bi.When | None = None,
 ) -> bi.Part:
     """The unit's worth with its uses given by rule (decision 79), one use a
@@ -1779,7 +1868,7 @@ def _by_rule(
     715.3c); a step's trigger one use on each own turn out; any other event
     ``Board.event_rate`` uses on each own turn out; being turned face up as its
     entering, "enters or attacks" as its entering and an attack trigger's measured
-    uses after (slice B6); ``stacked``, a prowess cast at :func:`_stack_worth`."""
+    uses after (slice B6)."""
     if rule == ENTERS_ATTACKS:
         came = _by_rule(link, card, board, unit, ARRIVAL, when=when)
         attack, unit = _own_attack(link, card), _own_attack(unit, card)
@@ -1798,7 +1887,7 @@ def _by_rule(
         # "this creature or another Human": its own entering, then the others'
         came = _by_rule(link, card, board, unit, ARRIVAL, when=when)
         alone = replace(link, event_itself=False)
-        rest = _by_rule(alone, card, board, unit, rule, stacked=stacked, when=when)
+        rest = _by_rule(alone, card, board, unit, rule, when=when)
         return replace(
             rest,
             value=came.value + rest.value,
@@ -1810,10 +1899,9 @@ def _by_rule(
     used = 0.0
     marks = [CASTS_EACH if rule == PROWESS_RULE else ONE_A_TURN]
     if rule == PROWESS_RULE:
-        rates = ci.own_cast_rates_input()["yours"]
         own, other = (
-            rates["own"][_NONCREATURE]["mean"],
-            rates[_OTHER][_NONCREATURE]["mean"],
+            ci.casts_by_turn("yours", side, _NONCREATURE, board)
+            for side in ("own", _OTHER)
         )
         turns = bi.weighed(
             turn_weights(printed_value(card), board, stays_as(card)), when
@@ -1821,11 +1909,7 @@ def _by_rule(
         value = sum(
             w
             * (f[_OWN] * _casts_on(own, u + 1) + f[_OPP] * _casts_on(other, u))
-            * (
-                _stack_worth(unit, card, u)
-                if stacked
-                else _turn_worth(unit, card, board, u, _ONCE)
-            )
+            * _turn_worth(unit, card, board, u, _ONCE)
             for u, w in turns
         )
     elif rule in (ARRIVAL, CHAPTER, FACE_UP):
@@ -1918,8 +2002,6 @@ def _by_rule(
         (HALF_ROUND, STATED),
         (TURNS_OUT, MEASURED if _measured(board) else STATED),
     ]
-    if stacked:
-        inputs.append((STACK_SHARE, STATED))
     if rule == EVENT_RULE and link.event_row != UNLOCKS:
         inputs.append(
             (bi.EVENT_COUNT, here) if link.event_row else (EVENT_RATE, STATED)
@@ -2065,23 +2147,30 @@ def _events_added(
     return out
 
 
-def _group_beside_itself(first: BoostLink, link: BoostLink) -> bool:
+def _beside_the_first(first: BoostLink, link: BoostLink) -> bool:
     """Whether ``link`` is the keyword a line hands your creatures beside the power or
-    toughness it gives the card itself (``first``)."""
+    toughness it gives the card itself, or another group of them (``first``: "all other
+    attacking creatures get +1/+1. Other red attacking creatures gain trample")."""
+    apart = first.who == "self" or (
+        first.who == "group" and first.narrowed != link.narrowed
+    )
     return (
-        first.who == "self"
-        and bool(first.power or first.toughness)
+        apart
+        and bool(first.power or first.toughness or first.amount == "counted")
         and not first.option
         and link.who == "group"
         and bool(link.keywords)
         and not (link.power or link.toughness)
+        and first.instruction != link.instruction
     )
 
 
 def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
     """``card``'s one-turn boosts by abilities on ``board``: each ability unit
     counted once (its links read one worth), units sharing an ability key the best
-    of them (``impact.sum_by_ability``), their uses' mana beside."""
+    of them (``impact.sum_by_ability``), their uses' mana beside; and a sorcery's
+    keyword for the turn (:func:`spell_keyword`), beside the counter the boost number
+    reads, never the better of the two."""
     links = [lk for lk in card_boost_links(card) if ability_link(lk, card)]
     parts = tuple(link_ability_boost(lk, card, board) for lk in links)
     once: dict[tuple[str, bool], tuple[bi.Part, BoostLink]] = {}
@@ -2103,9 +2192,9 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
             once[at] = (qp.marked(both, qp.row(tr.RIDER_ID)), lk)
     for p, lk in zip(parts, links, strict=True):
         # "this creature gets +1/+0 and creatures you control gain trample": two
-        # effects on two recipients, both of them each time
+        # instructions on two recipients, both of them each time (CR 608.2c)
         key = (lk.unit, not p.value)
-        if key in once and _group_beside_itself(once[key][1], lk):
+        if key in once and _beside_the_first(once[key][1], lk):
             first, own = once[key]
             both = replace(first, value=first.value + p.value, life=first.life + p.life)
             once[key] = (both, own)
@@ -2114,13 +2203,22 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
     for spare in sorted(bases, key=lambda k: -once[k][0].value)[1:]:
         del once[spare]
     sized = _events_added([(p.value, lk) for p, lk in once.values()])
+    worn = any(lk.who == _BEARER or lk.hosted is not None for _p, lk in once.values())
+    brief = tuple(
+        part
+        for lk in card_boost_links(card)
+        if (part := spell_keyword(lk, card, board)) is not None
+    )
     return AbilityBoosts(
-        yours=sum_by_ability(sized) if sized else 0.0,
-        parts=parts,
+        yours=(sum_by_ability(sized) if sized else 0.0) + sum(p.value for p in brief),
+        parts=(*parts, *brief),
         words=tuple(dict.fromkeys(p.word for p in parts if p.word)),
-        status=bi.status_of(tuple(p for p, _lk in once.values())) if sized else "",
+        status=bi.status_of((*(p for p, _lk in once.values()), *brief))
+        if sized or brief
+        else "",
         asked=sum(p.asked for p, _lk in once.values()),
         life=sum(p.life for p, _lk in once.values()),
+        equips=bi.equip_mana(card, board) if worn else 0.0,
     )
 
 
@@ -2128,6 +2226,7 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
 ALL_WORDS: tuple[str, ...] = (
     *WORDS,
     bi.GRANTED,
+    bi.ONE_MORE,
     bi.WHOM_UNREAD,
     bi.X_WORD,
     bi.COUNTED_WORD,
@@ -2141,11 +2240,8 @@ ALL_WORDS: tuple[str, ...] = (
     bi.TRIGGER_KEYWORD_HELD,
     bi.NO_CREATURE,
     bi.UNREAD_BODY,
-    bi.NO_CROSSING,
+    bi.NO_GAIN,
     bi.REPEATS_UNREAD,
-    PROWESS_STACKS,
-    bi.TOP_BAND,
-    bi.REACH,
     bi.BEARER,
     PARKED_WORD,
     PROTECTION_WORD,
@@ -2161,4 +2257,5 @@ __all__ = [
     "ability_link",
     "ability_word",
     "link_ability_boost",
+    "spell_keyword",
 ]

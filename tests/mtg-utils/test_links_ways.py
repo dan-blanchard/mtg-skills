@@ -12,10 +12,10 @@ import pytest
 
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import ambush_impact as am
+from mtg_utils._analysis.links import card_kinds, learned, plan_value, ways
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import impact as im
-from mtg_utils._analysis.links import learned, plan_value, ways
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.value_readout import card_readout
 from mtg_utils.testkit import test_card
@@ -137,7 +137,7 @@ def test_never_later_than_the_printed_card():
         card = {"Treasure Cruise": test_card("Treasure Cruise")}.get(
             name, test_card("Frogmite")
         )
-        for board in im.BOARDS.values():
+        for board in im.BY_KIND.values():
             cut = ways.as_cast(card, board).arrival
             assert isinstance(cut, ways.AsCast)
             mine = dict(cut.turns(card["cmc"], board.reaches, cls))
@@ -160,8 +160,10 @@ def test_a_count_of_none_is_the_printed_row():
 
 
 def test_a_plain_card_keeps_its_board_and_a_read_one_is_not_read_again():
-    for board in im.BOARDS.values():
-        assert ways.as_cast(test_card("Lightning Strike"), board) is board
+    for board in im.BY_KIND.values():
+        # in the sets the card is played in, where the board's kinds were counted
+        plain = test_card("Lightning Strike")
+        assert ways.as_cast(plain, board) is card_kinds.at_home(plain, board)
         once = ways.as_cast(test_card("Treasure Cruise"), board)
         assert once is not board
         assert ways.as_cast(test_card("Treasure Cruise"), once) is once
@@ -187,12 +189,12 @@ def test_the_code_holds_no_input_number_of_its_own():
 
 
 def test_a_trick_cast_for_less_scales_on_limited_too():
-    """Become Immense (delve): by hand, M-T's row (0.0930, 0.2014, 0.6624) times its
+    """Become Immense (delve): by hand, M-T's row (0.0930, 0.2235, 0.6624) times its
     casts 0.706 over the printed card's 0.659."""
     card = test_card("Become Immense")
     got = tr.tricks(card, ways.as_cast(card, im.LIMITED))
     assert 0.0992 < got.kills < 0.1002
-    assert 0.2148 < got.kept < 0.2170
+    assert 0.2383 < got.kept < 0.2408
     assert 0.7065 < got.damage < 0.7135
 
 
@@ -244,12 +246,13 @@ def test_a_figure_read_on_the_cards_own_arrival_is_no_better_than_stated(name, s
 
 
 def test_a_second_casts_trick_scales_by_the_second_casts_own_casts():
-    """Bulk Up's flashback comes later and less often than its first cast: its kept
-    creatures are not the first cast's .2014 (limited as Brawl reads it)."""
+    """Bulk Up's flashback comes later and less often than its first cast: a doubled
+    power keeps nobody, and loses fewer than the first cast's .0768 (limited as Brawl
+    reads it): .85 of it."""
     got = _figure(
         test_card("Bulk Up"),
         im.LIMITED,
         "second cast",
         "second cast (flashback): boosts: yours, kept by a trick",
     )
-    assert 0.1700 < got < 0.1718
+    assert -0.0656 < got < -0.0648

@@ -41,7 +41,7 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from functools import cached_property
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from mtg_utils._card_ir.clause_grammar import UnlessDiscard
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
@@ -601,6 +601,30 @@ class AbilityUnit:
         yield from iter_static_defs(self.node)
 
 
+class ModeLimits(NamedTuple):
+    """What a modal spell's or ability's text says of how many modes one use takes
+    beside the count for its own cost (:func:`modal_choices`)."""
+
+    #: How many a stated condition lets it take instead ("if you control a Wizard as
+    #: you cast this spell, you may choose two instead", CR 700.2d), 0 with none.
+    more: int = 0
+    #: That condition's node.
+    when: object = None
+    #: What one use may spend on modes where one may be taken more than once (CR
+    #: 700.2d): the {P} of a pawprint spell (CR 700.2i), the count of "choose three.
+    #: You may choose the same mode more than once"; 0 where none may.
+    budget: int = 0
+    #: What each mode takes of it, in printed order.
+    prices: tuple[int, ...] = ()
+    #: Whether each mode is taken once in a game, one after another ("choose one that
+    #: hasn't been chosen").
+    once: bool = False
+
+
+#: The limits of a spell or ability that is no modal one, or says none.
+NO_LIMITS = ModeLimits()
+
+
 @dataclass(frozen=True)
 class ConceptTree:
     """The whole-card overlay: the card's ability units, tree position preserved.
@@ -622,6 +646,9 @@ class ConceptTree:
     # frames (logged shadow-diff data, not chased).
     card_supertypes: tuple[str, ...] = ()
     cmc: int = 0
+    #: The colours of this face (CR 202.2, 202.2e), phase's words ("Black"): its
+    #: colour override, else those of its mana cost's symbols.
+    card_colours: tuple[str, ...] = ()
     # b16 (§16 one_punch, deepening-start-minimal): the card's own FIXED printed
     # power (None for CDA/dynamic ``*`` powers) and whether the face carries a
     # REAL printed mana cost (phase tags transform backs / meld results
@@ -736,6 +763,8 @@ class ConceptTree:
     # (:func:`modal_choices`), None for a spell that is no modal one (or whose
     # mode is chosen at random).
     card_modal_choices: int | None = None
+    # What else its text says of how many it takes (:func:`mode_limits`).
+    card_mode_limits: ModeLimits = NO_LIMITS
     # The condition of each card-root ``casting_restrictions`` entry that lets
     # you cast the card only while it holds (``RequiresCondition``, CR 601.3: a
     # player can begin to cast a spell only if no rule or effect prohibits it):
@@ -788,7 +817,8 @@ class ConceptTree:
     # Each printed keyword whose parameter is a fixed number, as ``(keyword,
     # N)`` in ``root.keywords`` order: "Firebending 2" → ``("Firebending",
     # 2)`` (CR 702.189a: "add N {R}"); "Crew 3" → ``("Crew", 3)`` (CR 702.122a:
-    # "total power N or greater"). ``card_keywords`` keeps only the name.
+    # "total power N or greater"); "Saddle 1" → ``("Saddle", 1)`` (CR 702.171a).
+    # ``card_keywords`` keeps only the name.
     card_keyword_amounts: tuple[tuple[str, int], ...] = ()
     # Each printed ward's cost, as phase writes the keyword's parameter, in
     # ``root.keywords`` order ("Ward {2}": a ``Mana`` node over its cost; "Ward—
@@ -1908,6 +1938,35 @@ def modal_choices(modal: object) -> int | None:
     return min(most, printed) if isinstance(printed, int) else most
 
 
+def mode_limits(modal: object) -> ModeLimits:
+    """The :class:`ModeLimits` of phase's ``modal``, a card root's or an ability's."""
+    if not isinstance(modal, TypedMirrorNode):
+        return NO_LIMITS
+    said = getattr(modal, "constraints", None)
+    limits = said if isinstance(said, list) else []
+    more, when = 0, None
+    for limit in limits:
+        most = getattr(limit, "max_choices", None)
+        if tag_of(limit) == "ConditionalMaxChoices" and isinstance(most, int):
+            when = getattr(limit, "condition", None)
+            # A ``Static`` wrapper holds the checked condition one level down.
+            if tag_of(when) == "Static":
+                when = getattr(when, "condition", None)
+            more = most
+    once = any(tag_of(limit) == "NoRepeatThisGame" for limit in limits)
+    count, most = (getattr(modal, k, None) for k in ("mode_count", "max_choices"))
+    if (
+        getattr(modal, "allow_repeat_modes", None) is not True
+        or not isinstance(count, int)
+        or not isinstance(most, int)
+    ):
+        return ModeLimits(more, when, once=once)
+    paws = getattr(modal, "mode_pawprints", None)
+    paid = isinstance(paws, list) and all(isinstance(p, int) and p > 0 for p in paws)
+    prices = tuple(paws) if paid else (1,) * count
+    return ModeLimits(more, when, max(1, most), prices, once)
+
+
 def trigger_def_unit(trig: TypedMirrorNode, index: int = -1) -> AbilityUnit:
     """The :class:`AbilityUnit` of one trigger definition: a card's own
     ``triggers`` entry, or a trigger it grants or puts on an emblem
@@ -1954,6 +2013,10 @@ def _typed_or_none(value: object) -> TypedMirrorNode | None:
     return value if isinstance(value, TypedMirrorNode) else None
 
 
+#: phase's names of the five colours, as a mana symbol or a colour override says them.
+_COLOURS = ("White", "Blue", "Black", "Red", "Green")
+
+
 def build_concept_tree(
     root: TypedMirrorNode, *, name: str = "", oracle_id: str = ""
 ) -> ConceptTree:
@@ -1982,6 +2045,11 @@ def build_concept_tree(
         cmc = (generic if isinstance(generic, int) else 0) + len(shards)
     else:
         cmc = 0
+    shards = getattr(mc, "shards", None) if isinstance(mc, TypedMirrorNode) else None
+    override = getattr(root, "color_override", None)
+    # an empty override is phase's own "no colour" (devoid, CR 702.114a)
+    held = (shards if override is None else override) or []
+    colours = tuple(c for c in _COLOURS if any(c in str(one) for one in held))
     # b16: a REAL printed cost is phase's ``Cost`` node; transform backs / meld
     # results carry ``NoCost`` (mana value belongs to the front, CR 202.3b).
     has_printed_cost = isinstance(mc, TypedMirrorNode) and tag_of(mc) == "Cost"
@@ -2083,6 +2151,12 @@ def build_concept_tree(
         ):
             # phase's own struct for crew (``S_Crew``): N is its ``power``
             card_keyword_amounts.append((name, needed))
+        if (
+            isinstance(kw, MirrorVariant)
+            and kw.key == "Saddle"
+            and isinstance(kw.inner, int)
+        ):
+            card_keyword_amounts.append((name, kw.inner))
         # The parameter is the keyword's own struct (``S_Affinity``), not a
         # ``Typed`` filter node, so its ``type_filters`` list is read directly;
         # a keyword whose parameter is a bare creature type carries it as a
@@ -2130,18 +2204,8 @@ def build_concept_tree(
             card_modal_mode_descriptions = tuple(
                 d for d in cm_descs if isinstance(d, str)
             )
-    card_mode_times: tuple[int, ...] = ()
-    if (
-        isinstance(card_modal, TypedMirrorNode)
-        and getattr(card_modal, "allow_repeat_modes", None) is True
-        and isinstance(most := getattr(card_modal, "max_choices", None), int)
-    ):
-        paws = getattr(card_modal, "mode_pawprints", None)
-        count = getattr(card_modal, "mode_count", None)
-        if isinstance(paws, list) and all(isinstance(p, int) and p > 0 for p in paws):
-            card_mode_times = tuple(max(1, most // p) for p in paws)
-        elif isinstance(count, int):
-            card_mode_times = (max(1, most),) * count
+    limits = mode_limits(card_modal)
+    card_mode_times = tuple(max(1, limits.budget // p) for p in limits.prices)
     card_modal_mode_costs: tuple[int, ...] = ()
     if isinstance(card_modal, TypedMirrorNode):
         cm_costs = getattr(card_modal, "mode_costs", None)
@@ -2362,6 +2426,7 @@ def build_concept_tree(
         card_supertypes=card_supertypes,
         solve_condition=_typed_or_none(getattr(root, "solve_condition", None)),
         cmc=cmc,
+        card_colours=colours,
         power=power,
         toughness=toughness,
         has_printed_cost=has_printed_cost,
@@ -2378,6 +2443,7 @@ def build_concept_tree(
         and _enchant_unread(getattr(root, "oracle_text", None)),
         card_modal_conditions=tuple(card_modal_conditions),
         card_modal_choices=modal_choices(card_modal),
+        card_mode_limits=limits,
         card_cast_conditions=tuple(card_cast_conditions),
         card_alt_cost_conditions=card_alt_cost_conditions,
         card_flash_options=card_flash_options,

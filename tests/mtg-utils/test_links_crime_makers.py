@@ -88,6 +88,22 @@ def test_what_a_heading_choice_takes_of_each_opponent_is_a_target(controller):
     assert (link.targeted, link.whose, link.per_opponent) == (True, "theirs", True)
 
 
+def test_damage_to_those_chosen_takes_one_creature_of_each_opponent():
+    """Shellshock: "For each opponent, choose up to one target creature that player
+    controls. ~ deals X damage to each of those creatures": targets (CR 601.2c), none
+    of them yours, and no sweep."""
+    (link,) = (
+        link
+        for tree in trees_for(test_card("Shellshock"))
+        for link in leave_links(as_signal_tree(tree))
+    )
+    assert (link.route, link.reach, link.targeted) == ("damage", "one", True)
+    assert (link.whose, link.per_opponent) == ("theirs", True)
+    keys = {(s.key, s.subject) for s in test_signals("Shellshock")}
+    assert {("removal", "target"), ("crime_makers", "")} <= keys
+    assert "mass_removal" not in {key for key, _ in keys}
+
+
 @pytest.mark.parametrize(
     ("name", "one_each"),
     [

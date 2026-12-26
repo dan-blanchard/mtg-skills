@@ -47,8 +47,9 @@ def _line(name: str, unit: int) -> ac.Ability:
         # twice by the turn after with .26, by the next with .37; .13 uses x .95 x (two
         # cards and two filtered)
         ("Izoni, Center of the Web", "draw", "yours", 0.26, 0.34),
-        # .85 Foods a round, .87 cast: three made by the second turn .24, the third .46
-        ("Samwise Gamgee", "draw", "yours", 0.135, 0.18),
+        # .85 Foods a round, .87 cast: three made by the second turn .24, the third .46,
+        # and a HISTORIC card there to return, which nobody counts: .7 of any card's
+        ("Samwise Gamgee", "draw", "yours", 0.095, 0.125),
         # five mana, one Clue a turn: three by the third turn out, .18 of the copies seen
         # at .6, beside the Clues' own cards .764
         ("Tamiyo's Journal", "draw", "yours", 0.84, 0.98),
@@ -56,8 +57,11 @@ def _line(name: str, unit: int) -> ac.Ability:
         ("The Gold Saucer", "draw", "yours", 0.08, 0.12),
         # .07 uses x a creature card there .6
         ("Rat King, Verminister", "enters", "creature", 0.034, 0.045),
-        # its price is paid no more often than the spell is copied: max speed counted
-        ("Slick Imitator", "leave", "yours", 0.03, 0.045),
+        # its price is paid no more often than the spell is copied: kept for max speed
+        # (.15 .41 .54 .62 .66 by the end of turns 4 to 8 for a copy of turn 2), ever while
+        # it is out for .3 of the copies of turns 2 and 3, .33 of 4 and 5, .4 later: .33,
+        # with a spell to copy .25 (the logs: .29 a copy)
+        ("Slick Imitator", "leave", "yours", 0.19, 0.31),
     ],
 )
 def test_a_figure_is_the_hand_figure(name, family, part, low, high) -> None:
@@ -103,13 +107,12 @@ def test_a_near_miss_stays_open(name, unit) -> None:
     assert _line(name, unit).cls not in READ
 
 
-def test_the_other_cards_of_that_name_have_only_a_word() -> None:
-    """Rat King returns one creature card, which has its figure, "and all other cards
-    with the same name", which nobody counts: the line stays open for them."""
+def test_the_other_cards_of_that_name_are_read() -> None:
+    """Rat King returns one creature card "and all other cards with the same name": a
+    second copy at the chance of one (``test_links_popular_gaps``)."""
     mine = _line("Rat King, Verminister", 0)
     assert mine.cls in READ
-    assert mine.silent == ("ChangeZone/Battlefield",)
-    assert "SameName" in mine.silent_words[0]
+    assert not mine.silent
 
 
 def test_the_chapter_that_returns_what_an_earlier_one_exiled_puts_no_card() -> None:

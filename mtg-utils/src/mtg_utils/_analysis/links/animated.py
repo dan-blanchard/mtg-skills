@@ -35,7 +35,14 @@ from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
-from mtg_utils._analysis.links import cast_when, five_colours, having, waking
+from mtg_utils._analysis.links import (
+    cast_when,
+    five_colours,
+    having,
+    how_many,
+    own_casts,
+    waking,
+)
 from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import new_shape as ns
 from mtg_utils._analysis.links import quick_pass as qp
@@ -55,6 +62,7 @@ from mtg_utils._analysis.links.impact import printed_value, stays_as
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
+    iter_typed_nodes,
     list_field,
     normalised_keyword_name,
 )
@@ -119,6 +127,10 @@ _FLYING = "flying"
 _TIMED = frozenset({"fading", "vanishing"})
 #: An added modification that gives the copy an ability no family reads there.
 _GRANTS = frozenset({"GrantTrigger", "GrantAbility", "GrantStaticAbility"})
+#: The one a learned kind holds (``ability_classes.HANDED_TRIGGER``).
+_HANDED = frozenset({"GrantTrigger"})
+#: phase's instructions that make a token.
+_MAKES = frozenset({"Token", "CopyTokenOf"})
 #: Whose creatures a copy may choose (the target's controller): the sides read.
 _ANY = ("yours", "theirs")
 _WHOSE = {"You": ("yours",), "Opponent": ("theirs",)}
@@ -129,8 +141,9 @@ class Becomes:
     """How a card is a creature it is not printed as: the ``kind``, the ``mana`` it
     asks, the ``body`` it then is (``None`` for a copy), the ``sides`` a copy may
     choose from and whether it ``flies`` whatever it copies, the ``units`` this
-    reading reads whole, the ``open_units`` whose added ability nobody reads, and why
-    it stays ``unread``."""
+    reading reads whole, the ``open_units`` whose added ability nobody reads, the
+    ``handed_units`` that add triggered abilities alone (a text handed to the copied
+    creature, learned as one is), and why it stays ``unread``."""
 
     kind: str
     mana: int = 0
@@ -139,6 +152,7 @@ class Becomes:
     flies: bool = False
     units: tuple[int, ...] = ()
     open_units: tuple[int, ...] = ()
+    handed_units: tuple[int, ...] = ()
     unread: str = ""
     #: the kinds of the one other permanent its waking taps (:data:`FOR_ANOTHER`)
     taps: tuple[str, ...] = ()
@@ -146,6 +160,8 @@ class Becomes:
     counters: int = 0
     #: the use kind of an ability that asks all five colours (``five_colours``)
     five: str = ""
+    #: what is counted for the counters its waking lays on it (a ``how_many`` key)
+    counts: str = ""
 
 
 def _self(node: object) -> bool:
@@ -188,18 +204,17 @@ def _counters(node: object, kind: str) -> int | None:
     return int(getattr(count, "value", 0)) if tag_of(count) == "Fixed" else None
 
 
-def _more_is_no_more(node: object, body: CreatureBody) -> bool:
-    """Whether a counted number of +1/+1 counters laid on the card is left out of its
-    body, which is then read without them: a body in the top band before them (LOW since
-    a body is worth its size: the counters are a boost's, and no number reads them)."""
-    size = bp.band((body.power or 0) + (body.toughness or 0))
-    top = bp.body_presence_input()["meta"]["bands"][size]["hi"] is None
-    return (
-        top
-        and tag_of(node) == "PutCounter"
-        and getattr(node, "counter_type", None) == _PLUS
-        and _self(getattr(node, "target", None))
-    )
+def _counted_counters(node: object) -> str:
+    """The key of the count (``how_many``) of a counted number of +1/+1 counters laid
+    on the card; ``""`` for anything else, or a count nothing answers."""
+    if (
+        tag_of(node) != "PutCounter"
+        or getattr(node, "counter_type", None) != _PLUS
+        or not _self(getattr(node, "target", None))
+    ):
+        return ""
+    key, times = how_many.amount_key(getattr(node, "count", None), (), "")
+    return key if times == 1 else ""
 
 
 def _awake(
@@ -259,7 +274,7 @@ def _awake(
         reach=_REACH in keywords,
         keywords=frozenset(keywords),
     )
-    return body if _pumps_in_its_band(body, mods) else None
+    return body if _only_pumps(mods) else None
 
 
 def _is_no_creature_yet(unit: AbilityUnit) -> bool:
@@ -274,10 +289,9 @@ def _is_no_creature_yet(unit: AbilityUnit) -> bool:
     )
 
 
-def _pumps_in_its_band(body: CreatureBody, mods: Sequence[object]) -> bool:
+def _only_pumps(mods: Sequence[object]) -> bool:
     """Whether every trigger the waking hands the card only makes it bigger until end of
-    turn, inside its band of size: the body is read without it (G12; LOW since a body is
-    worth its size: the raise is a boost's, and no number reads it)."""
+    turn: the body is read without it (LOW: a boost's raise, and no number reads it)."""
     for mod in mods:
         if tag_of(mod) != "GrantTrigger":
             continue
@@ -292,16 +306,9 @@ def _pumps_in_its_band(body: CreatureBody, mods: Sequence[object]) -> bool:
             tag_of(pump) != "Pump"
             or tag_of(getattr(pump, "target", None)) != "SelfRef"
             or not all(isinstance(n, int) for n in sides)
+            or min(cast("list[int]", sides)) < 0
             or not alone
         ):
-            return False
-        power, toughness = cast("list[int]", sides)
-        bigger = replace(
-            body,
-            power=(body.power or 0) + power,
-            toughness=(body.toughness or 0) + toughness,
-        )
-        if bp.kind_of(bigger) != bp.kind_of(body):
             return False
     return True
 
@@ -339,14 +346,15 @@ def _by_ability(tree: ConceptTree) -> Becomes | None:
         if body is None:
             return None
         whole = all(
-            tag_of(node) == "GenericEffect"
-            or n is not None
-            or _more_is_no_more(node, body)
+            tag_of(node) == "GenericEffect" or n is not None or _counted_counters(node)
             for node, n in zip(nodes, laid, strict=True)
         )
+        counts = next(filter(None, map(_counted_counters, nodes)), "")
         kind = FOR_ANOTHER if taps else FOR_GOOD
         units = (index,) if whole else ()
-        return Becomes(kind, mana, body, units=units, taps=taps, five=five)
+        return Becomes(
+            kind, mana, body, units=units, taps=taps, five=five, counts=counts
+        )
     return None
 
 
@@ -480,6 +488,14 @@ def _sacrifices(mod: object) -> bool:
     return tag_of(effect) == "Sacrifice" and _self(getattr(effect, "target", None))
 
 
+def _makes_a_token(mod: object) -> bool:
+    """Whether an added trigger makes a token: "at the beginning of your upkeep, create
+    a token that's a copy of this creature" (Progenitor Mimic), a body a turn and no
+    text of the copy's own."""
+    trigger = getattr(mod, "trigger", None)
+    return any(tag_of(n) in _MAKES for n in iter_typed_nodes(trigger))
+
+
 def _a_copy(tree: ConceptTree) -> Becomes | None:
     """A replacement that has a creature enter as a copy of a creature: one of printed
     toughness 0, or one with a body of its own that may, whenever it is cast."""
@@ -514,7 +530,9 @@ def _a_copy(tree: ConceptTree) -> Becomes | None:
                 tag_of(mod) in (*_SET_STATS, *_SET_DYNAMIC) for mod in sizes
             ):
                 continue
-            open_units = (index,) if any(tag_of(m) in _GRANTS for m in extra) else ()
+            grants = {tag_of(m) for m in extra} & _GRANTS
+            open_units = (index,) if grants else ()
+            handed = grants == _HANDED and not any(map(_makes_a_token, extra))
             if added & _TIMED or any(_sacrifices(mod) for mod in extra):
                 return Becomes(COPY, open_units=open_units, unread=SACRIFICES_ITSELF)
             return Becomes(
@@ -524,7 +542,8 @@ def _a_copy(tree: ConceptTree) -> Becomes | None:
                 units=(index,)
                 if all(tag_of(mod) in _TYPE_WORDS for mod in extra)
                 else (),
-                open_units=open_units,
+                open_units=() if handed else open_units,
+                handed_units=open_units if handed else (),
             )
     return None
 
@@ -557,7 +576,11 @@ def becomes(card: dict) -> Becomes | None:
         if copy is not None and "{X}" in (card.get("mana_cost") or ""):
             if copy.kind == MAY_COPY:
                 return None
-            return Becomes(COPY, open_units=copy.open_units, unread=X_COUNTERS)
+            return Becomes(
+                COPY,
+                open_units=(*copy.open_units, *copy.handed_units),
+                unread=X_COUNTERS,
+            )
         return copy
     if own_drawbacks(tree):
         return None
@@ -582,29 +605,61 @@ def _crewed(body: CreatureBody, board: Board, turn: int) -> float:
     return sum(points for _source, _part, points in rows)
 
 
+def _turning(card: dict, how: Becomes) -> bf.Turning:
+    """The paid turning ``how`` is, with the counted uses of its own line."""
+    tree = _front_tree(card)
+    uses = () if tree is None else bf.times_paid(card, tree, how.units)
+    return bf.Turning(bf.PAID, how.mana, chosen=True, uses=uses, stays=stays_as(card))
+
+
 def _standing(card: dict, how: Becomes, board: Board, cast_on: int, turn: int) -> float:
     """The share of the copies cast on ``cast_on`` that have become the creature by the
-    end of own turn ``turn``: the paid curve, or the five colours' own (a copy that left
-    is one that did not: LOW beside the stay), or another of a kind there to tap."""
-    value = printed_value(card)
+    end of own turn ``turn``: by the uses of its own line, else the paid curve, or the
+    five colours' own (a copy that left is one that did not: LOW beside the stay), or
+    another of a kind there to tap."""
+    value, turning = printed_value(card), _turning(card, how)
+    if board.own_counts and turning.uses:
+        return bf.turned(turning, board, cast_on, turn, value)
     if how.taps:
         return waking.another_share(how.taps, board, turn)
     if five_colours.counted(how.five, board):
         return five_colours.used_by(how.five, cast_on, turn, value)
-    return bf.turned(
-        bf.Turning(bf.PAID, how.mana, chosen=True), board, cast_on, turn, value
+    return bf.turned(turning, board, cast_on, turn, value)
+
+
+def _laid(
+    card: dict, how: Becomes, body: CreatureBody, board: Board, turn: int
+) -> float:
+    """What the counted +1/+1 counters its waking lays on it add on own turn ``turn``
+    (``body_presence.step_of``), one for each other permanent of the count: with none
+    there is nothing to tap and no waking."""
+    if not how.counts:
+        return 0
+    held = how_many.levels_of(how.counts, card, board, turn, out=False, itself=False)
+    some = [(n, share) for n, share in held if n]
+    there = sum(share for _n, share in some)
+    return sum(
+        share / there * bp.step_of("yours", body, n, n, turn) for n, share in some
     )
 
 
 def _for_good(card: dict, how: Becomes, body: CreatureBody, board: Board) -> float:
-    """What the creature's rents bring over the card's as it stands."""
+    """What the creature's rents bring over the card's as it stands, with the counters
+    its waking lays on it (:func:`_laid`). By the counted uses of its line, whatever
+    became of the copy, no more than one more creature from each of them on: it stays as
+    one from then on, not as the card did (it may die)."""
     base = card_body(card)
     total = 0.0
     for cast_on, profile in bp.profiles(card, board):
         for turn, weight in profile:
-            gain = bf._points(body, board, turn) - _crewed(base, board, turn)  # noqa: SLF001
+            awake = bf._points(body, board, turn)  # noqa: SLF001
+            awake += _laid(card, how, body, board, turn)
+            gain = awake - _crewed(base, board, turn)
             share = _standing(card, how, board, cast_on, turn)
             total += weight * share * max(0.0, gain)
+    turning = _turning(card, how)
+    if board.own_counts and turning.uses:
+        return min(total, bf.from_then_on(card, turning, body, board))
     return total
 
 
@@ -700,6 +755,22 @@ def _copied(card: dict, how: Becomes, board: Board) -> float:
     return total
 
 
+def paid_said(card: dict, board: Board) -> tuple[str, ...]:
+    """What a readout says of the counted payments that wake ``card``
+    (``back_face.paid_said``), each step's of a card with several."""
+    how, tree = becomes(card), _front_tree(card)
+    if how is None or tree is None:
+        return ()
+    if how.kind != SHAPED:
+        return bf.paid_said(card, _turning(card, how), board)
+    paid = [s for s, _body in ns.bodies(card, tree) if s.kind == ns.PAID]
+    return tuple(
+        word
+        for step in paid
+        for word in bf.paid_said(card, ns.turning(card, step), board)
+    )
+
+
 def asked(card: dict, board: Board) -> float:
     """The mana becoming a creature asks over a game: each new share paid, once."""
     how = becomes(card)
@@ -707,6 +778,8 @@ def asked(card: dict, board: Board) -> float:
         return ns.asked(card, cast("ConceptTree", _front_tree(card)), board)
     if how is None or not how.mana:
         return 0
+    if (spent := bf.payments(_turning(card, how), board)) is not None:
+        return how.mana * spent
     used = 0.0
     for cast_on, profile in bp.profiles(card, board):
         before = 0.0
@@ -759,6 +832,7 @@ def _in_its_shape(card: dict, board: Board, got: bp.Presence) -> bp.Presence:
 def presence(card: dict, board: Board) -> bp.Presence:
     """The body of ``card``: what it becomes where this module reads it, else as
     ``back_face.presence`` reads it."""
+    board = own_casts.for_its_stay(card, board)
     got = bf.presence(card, board)
     if got.value and (waited := cast_when.row_of(card)):
         # its cast waits for a turn its own text allows (``ways.as_cast``)
@@ -779,9 +853,7 @@ def presence(card: dict, board: Board) -> bp.Presence:
         points = (
             _woken(card, how, board)
             if how.kind in (WOKEN, GROWN) or how.body is None
-            else bf.from_then_on(
-                card, bf.Turning(bf.PAID, how.mana, chosen=True), how.body, board
-            )
+            else bf.from_then_on(card, _turning(card, how), how.body, board)
             if how.kind == LAND
             else _for_good(card, how, how.body, board)
         )

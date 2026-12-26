@@ -43,10 +43,10 @@ def test_a_card_that_ventures_itself_reads_its_own_row():
 
 
 def test_a_static_that_asks_it_holds_late_and_seldom():
-    """By hand: double strike 3.935 if it always held, on .0416 of the turns the Stalker
-    is out: .164 (.945 at the four rooms' step)."""
+    """By hand: double strike 2.97 if it always held, on .0416 of the turns the Stalker
+    is out: .123 (.71 at the four rooms' step)."""
     parts = boosted(test_card("Gloom Stalker"), LIMITED).parts
-    assert 0.14 < sum(part.value for part in parts) < 0.18
+    assert 0.105 < sum(part.value for part in parts) < 0.14
 
 
 def test_an_auras_larger_shrink_waits_for_it():

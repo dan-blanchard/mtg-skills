@@ -36,8 +36,9 @@ def _figure(name, family, part):
         ("Ares, God of War", "draw", "yours", 0.5, 0.615),
         # the same .81 of nontoken ones (.82), two counters each
         ("Anafenza, Unyielding Lineage", "boost", "counters placed", 1.19, 1.46),
-        # 1.55 rounds x .46, legendary (.095) and attacking (.69)
-        ("Éomer, Marshal of Rohan", "effect_events", "Untap: yours", 0.042, 0.052),
+        # 1.55 rounds x .46, legendary (.095) and attacking (.69); all of yours untap,
+        # as many as attacked, about two
+        ("Éomer, Marshal of Rohan", "effect_events", "Untap: yours", 0.084, 0.104),
         # one Clue of its own a cast of 6 mana (.594)
         (
             "Persuasive Interrogators",

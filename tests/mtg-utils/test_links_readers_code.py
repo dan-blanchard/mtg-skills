@@ -39,10 +39,22 @@ def _figure(name: str, family: str, part: str) -> float:
     [
         # an Equipment out in the sets that ask: .16 .24 .29 on turns 3, 5, 7, over its
         # turns .24: 2.74 / .7 x .24
-        ("Dwarfhold Champion", "boosts", "yours", 0.84, 1.04),
+        (
+            "Dwarfhold Champion",
+            "boosts",
+            "yours",
+            0.345,
+            0.427,
+        ),  # the step on the same creature, 2026-12-25
         # tapped at your end step: it attacked, .42 of its 1.48 own turns after the one
         # it comes on, .89 a counter where 2.27 turns read .97
-        ("Katara, Bending Prodigy", "boosts", "yours", 0.50, 0.61),
+        (
+            "Katara, Bending Prodigy",
+            "boosts",
+            "yours",
+            0.801,
+            0.977,
+        ),  # the step on the same creature, 2026-12-25
         # a creature of yours with a counter, near .36 as it is cast: .586 / .7 x .36
         ("Celestial Regulator", "taps", "theirs: kept down", 0.27, 0.34),
     ],
@@ -91,13 +103,15 @@ def test_a_card_that_brings_its_own_is_no_average_deck():
     ("name", "one", "two", "low", "high"),
     [
         # a noncreature spell a round out, a third of the casts of four mana or more:
-        # .325 times a seen copy, each effect of it (the counter .95 of it delivered)
+        # .325 times a seen copy, .41 with FIN's 1.26 times the noncreature spells, each
+        # effect of it (the counter .95 of it delivered), x 1.15 for FIN's own share of
+        # casts of four or more
         (
             "Sahagin",
             ("boosts", "counters placed"),
             ("effect events", "GenericEffect/AddStaticMode: yours"),
-            0.28,
-            0.36,
+            0.40,
+            0.49,
         ),
         # an own end step out at the counted share on which something of yours left in
         # TMT (.09 .15 .21 .26 .30 .31 on turns 3 to 8): .594
@@ -198,10 +212,10 @@ def test_which_lines_put_the_counters_a_trigger_waits_for():
         # the same of its card: .789 x .7 x .95
         ("Beza, the Bounding Spring", "card draw", "yours", 0.47, 0.58),
         # two cards at the casts of four mana or more, no other condition asked: .198
-        # uses x 2 x .95
-        ("Tellah, Great Sage", "card draw", "yours", 0.33, 0.42),
-        # eight mana or more, not four: once in a thousand copies, 8 life
-        ("Tellah, Great Sage", "life", "theirs", 0.006, 0.010),
+        # uses, .25 by FIN's own noncreature spells, x 2 x .95, x 1.15 for its own share
+        ("Tellah, Great Sage", "card draw", "yours", 0.50, 0.60),
+        # eight mana or more, not four: twice in a thousand copies in FIN, 8 life
+        ("Tellah, Great Sage", "life", "theirs", 0.014, 0.019),
     ],
 )
 def test_each_sentence_waits_on_its_own_condition(name, family, part, low, high):

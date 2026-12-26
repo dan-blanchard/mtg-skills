@@ -24,7 +24,7 @@ def counters(card: dict) -> list:
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 7.941), (BRAWL, 3.801)], ids=["limited", "brawl"]
+    ("board", "hand"), [(LIMITED, 5.680), (BRAWL, 2.743)], ids=["limited", "brawl"]
 )
 def test_each_of_up_to_two_targets_reads_the_second_where_one_is_out(board, hand):
     card = test_card("Ajani, Adversary of Tyrants")
@@ -46,7 +46,7 @@ def test_a_counter_on_each_target_is_told_from_counters_divided_among_them():
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 5.532), (BRAWL, 3.355)], ids=["limited", "brawl"]
+    ("board", "hand"), [(LIMITED, 4.078), (BRAWL, 2.503)], ids=["limited", "brawl"]
 )
 def test_a_minus_is_used_as_counted_and_not_each_turn(board, hand):
     minus = next(
@@ -119,16 +119,16 @@ def test_a_second_pick_of_a_kind_is_read_too():
     ("name", "limited", "brawl"),
     [
         # two OTHER targets: a second one beside the creature itself needs three out
-        ("Felidar Savior", 2.523, 1.494),
+        ("Felidar Savior", 1.814, 1.087),
         # the creature that died is no target of its own trigger
-        ("Jet, Freedom Fighter", 0.956, 0.386),  # from the code
+        ("Jet, Freedom Fighter", 0.697, 0.281),  # from the code
         # "one or more ... that many": the cards discarded, not the turns with one
-        ("Scrounging Skyray", 0.546, 0.509),
+        ("Scrounging Skyray", 0.257, 0.241),
         # "each of up to X target creatures": X unread, one read
         (
             "Elrond, Master of Healing",
-            0.222,
-            0.227,
+            0.165,
+            0.167,
         ),  # event counted (worked: Bark-Knuckle Boxer, Elrond)
     ],
 )
@@ -139,7 +139,7 @@ def test_what_a_placement_reaches(name, limited, brawl):
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 2.216), (BRAWL, 1.031)], ids=["limited", "brawl"]
+    ("board", "hand"), [(LIMITED, 1.465), (BRAWL, 0.674)], ids=["limited", "brawl"]
 )
 def test_a_plus_reads_the_combat_of_the_turn_it_is_used_on(board, hand):
     # the creatures there before your turn fight in it (CR 302.6)

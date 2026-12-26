@@ -339,18 +339,17 @@ ALLOWLIST: dict[str, TokenRule] = {
     # ADR-0038 post-giants main-session batch: the discard ACTION idiom
     # (CR 701.8a): "discard a card unless <condition>" — the giants-wave
     # discard_outlet agent's ONLY remaining class (Timeline Inquiry,
-    # Waterbending Lesson, Tainted Indulgence, Oblivious Bookworm,
-    # Wonderscape Sage: a period-separated "Draw N cards. Then discard a
-    # card unless ..." tail phase parks whole as one Unimplemented
-    # residue). Corpus census at introduction: 22 residues tokenize to
-    # "discard"; several are OPPONENT-directed ("each opponent discards" —
-    # Bladecoil Serpent; "Target player discards" — Tainted Specter), and
-    # a recovered node carries NO typed target — so every lane reading
-    # recovered discard nodes MUST direction-gate on the seam's
-    # ``OTHER_PLAYER`` mark, never trust scope alone: another player discards,
-    # or the cards are theirs (a truncated subject leaves "discard all cards
-    # with that name revealed this way" — Nebuchadnezzar — or "… spliced onto
-    # that spell" — Minamo's Meddling). Its reading goes to ``clause`` like
+    # Waterbending Lesson, Tainted Indulgence, Wonderscape Sage: a
+    # period-separated "Draw N cards. Then discard a card unless ..." tail
+    # phase parks whole as one Unimplemented residue). Corpus census at
+    # introduction: 22 residues tokenize to "discard"; several are
+    # OPPONENT-directed ("each opponent discards" — Bladecoil Serpent; "Target
+    # player discards" — Tainted Specter), and a recovered node carries NO typed
+    # target — so every lane reading recovered discard nodes MUST direction-gate
+    # on the seam's ``OTHER_PLAYER`` mark, never trust scope alone: another player
+    # discards, or the cards are theirs (a truncated subject leaves "discard all
+    # cards with that name revealed this way" — Nebuchadnezzar — or "… spliced
+    # onto that spell" — Minamo's Meddling). Its reading goes to ``clause`` like
     # ``make_token``'s, keeping the overlay's own scope.
     "discard": TokenRule(
         concept="discard",
@@ -464,10 +463,9 @@ ALLOWLIST: dict[str, TokenRule] = {
     # precedent), not a text re-scan.
     "ellipsis_repeat": TokenRule(concept="draw", category="draw"),
     # task #np_gyfam: graveyard recursion (CR 400.7/701.17a) inside a
-    # for-each LOOP phase drops entirely (a for-each-color / for-each-vote
-    # "return a card from your graveyard to your hand" repeat construct —
-    # All Suns' Dawn, Rogues' Gallery, Travel Through Caradhras's
-    # Mines-of-Moria branch). Own dedicated concept (not the native
+    # for-each LOOP phase drops entirely (a for-each-vote "return a card
+    # from your graveyard to your hand" repeat construct — Travel Through
+    # Caradhras's Mines-of-Moria branch). Own dedicated concept (not the native
     # "bounce"/"change_zone" a real ChangeZone node would carry) since a
     # recovered node has no typed origin/destination fields for
     # ``change_zone_dirs`` to read — ``_graveyard_makers``/
@@ -741,10 +739,9 @@ def _x_instruction(
     target, target player draws X cards, and you gain X life, where X is …" —
     Niv-Mizzet, Guildpact: one residue per verb); ``after`` is where the
     sentence's typed trigger condition ends (:func:`trigger_condition_end`), so
-    the instruction is the effect alone ("When ~ is turned face up, it deals X
-    damage to target opponent" — Concert Kaboomist: the condition is phase's
-    ``TurnFaceUp`` mode, never part of the effect). An instruction on "the top
-    X cards" after one on your library is read with the library it elides
+    the instruction is the effect alone, the condition never part of it. An
+    instruction on "the top X cards" after one on your library is read with the
+    library it elides
     (:func:`with_elided_library`: Magus of the Mind's "Shuffle your library,
     then exile the top X cards" exiles the top of your library). ``None`` when no
     instruction names X. An instruction starts at a sentence break, at "then",
@@ -1068,7 +1065,7 @@ def parked_discard(unit: AbilityUnit, node: object) -> int | None:
     player's (:func:`is_theirs`: "discards each nonland card revealed this way"
     — Fall). ``None`` where it is no such discard or its count is no number
     the clause states alone: a discard under a condition ("discard a card
-    unless …" — Oblivious Bookworm: :func:`escaped_discard`), beside an
+    unless …" — Timeline Inquiry: :func:`escaped_discard`), beside an
     alternative, or of no number ("discard the rest")."""
     found = recovered_on(unit, node)
     if found is None or found.recovered_by != "discard" or is_theirs(found):

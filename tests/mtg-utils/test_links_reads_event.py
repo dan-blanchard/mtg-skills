@@ -11,6 +11,7 @@ from importlib.resources import files
 import pytest
 
 from mtg_utils import testkit
+from mtg_utils._analysis import value_readout as vr
 from mtg_utils._analysis.links import aimed, fed, having, how_often
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.boost_impact import boosted, event_rates
@@ -25,6 +26,7 @@ from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.how_often import HITS, Event
 from mtg_utils._analysis.links.impact import (
+    BRAWL,
     COMMANDER,
     LIMITED,
     OneTurn,
@@ -53,8 +55,9 @@ def test_a_life_a_trigger_brings_comes_at_its_events_counted_rate(card, low, hig
 @pytest.mark.parametrize(
     ("card", "low", "high"),
     [
-        # an instant or a sorcery of yours: 1.17 x .33 and 1.93 x .07
-        ("Murmuring Mystic", 0.47, 0.57),
+        # an instant or a sorcery of yours, at its own sets' casts: 1.17 x .39 and
+        # 1.93 x .08
+        ("Murmuring Mystic", 0.55, 0.67),
         # an enchantment of yours dies, in the sets that ask: 1.94 x .09, 2.77 x .07
         ("Warehouse Tabby", 0.33, 0.40),
         # +1/+1 counters put on it: its own adapt's .632, and 1.94 x .1 beside
@@ -258,8 +261,8 @@ def test_a_legendary_spell_is_counted_as_a_legendary_permanent():
         # 3 mana: one or more of either side die on 1.00 halves of its rounds, as counted
         # (the two shares added: 1.33) x .95
         ("Morbid Opportunist", 0.85, 1.05),
-        # each one, nontoken: 1.19 x .7, and its own outlet's .33, x .95
-        ("High-Society Hunter", 0.99, 1.22),
+        # each one, nontoken: 1.19 x .80, and its own outlet's .33, x .95
+        ("High-Society Hunter", 1.18, 1.30),
         # a Bat, a Bird, a Mouse or a Rabbit: .47 of its halves bring one or more (the
         # four shares added: .51) x .95, a scry a quarter card
         ("Valley Questcaller", 0.105, 0.118),
@@ -300,9 +303,11 @@ def test_a_life_gained_is_counted_where_cards_ask_for_it():
         # a colourless spell of yours, one with devoid among them (CR 702.114a), in the
         # sets that ask (four fifths of it MH3): .316 on its later turns, .025 on theirs;
         # .101 with a devoid card counted by its cost's colours
-        ("Glaring Fleshraker", 0.31, 0.375),
-        # an artifact spell in six sets that ask: .468 and .027; .206 over every set
-        ("Ravenous Robots", 0.45, 0.545),
+        # (MH3's own decks: 1.15 times the four sets')
+        ("Glaring Fleshraker", 0.365, 0.45),
+        # an artifact spell: .206 over every set, .468 and .027 in the six that ask;
+        # 1.35 times that in its own, TMT
+        ("Ravenous Robots", 0.60, 0.73),
         # an enchantment spell in DSK: .484 and .032; .143 over every set
         ("Hallowed Haunting", 0.465, 0.567),
     ],
@@ -334,10 +339,11 @@ def test_a_colourless_spell_of_seven_mana_is_counted_as_that():
 
 
 def test_the_casts_by_set_are_the_counted_ones():
-    """As ``impact/mend-reads-3/casts-by-set/make.py`` wrote them (2026-12-24)."""
+    """As ``impact/mend-reads-3/casts-by-set/make.py`` wrote them (2026-12-24), and each
+    set's own beside them (``impact/judged-mana/by-set/make_casts.py``, 2026-12-25)."""
     raw = files("mtg_utils").joinpath("data/casts_by_set.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "b592cdccc84dba4d9d10636744455fbfec0017a646903b5f6f218e69271aad92"
+        "544d3cf630c98a4d6fe04de541078330714c7900838d34d5d626d877bbdcaf84"
     )
 
 
@@ -356,10 +362,9 @@ def test_a_kind_every_set_has_keeps_the_count_over_every_set():
         ("Elegy Acolyte", 0.465, 0.515),
         # "one or more" again, of a creature a turn sooner: .655 turns with a hit
         ("Grazilaxx, Illithid Scholar", 0.59, 0.655),
-        # a kind nobody counted, a Warrior: 1.066 hits, seven in ten of them
-        ("Raiders' Spoils", 0.67, 0.75),
     ],
 )
+# invariant: hits by any creature of yours, no kind asked, stay
 def test_a_creature_that_hits_a_player_is_counted(card, low, high):
     assert low < cards_gained(testkit.test_card(card), LIMITED) < high
 
@@ -374,8 +379,8 @@ def _events(card: dict) -> list:
     ("card", "row", "once", "narrowed"),
     [
         ("Gonti, Night Minister", "hits_player", False, False),
-        # Dragons (only creatures deal combat damage, CR 510.1), a kind nobody counted
-        ("Zurgo and Ojutai", "hits_player", True, True),
+        # Dragons (only creatures deal combat damage, CR 510.1), a kind a file counts
+        ("Zurgo and Ojutai", "hits_player", True, False),
     ],
 )
 def test_whose_creatures_hit_whom(card, row, once, narrowed):
@@ -432,3 +437,161 @@ def test_once_each_turn_is_never_let_free():
 def test_the_second_card_drawn_is_no_second_spell():
     """Mischievous Mystic: .296 of its turns bring a second card, .426 a second spell."""
     assert 0.27 < bodies(testkit.test_card("Mischievous Mystic"), LIMITED) < 0.325
+
+
+@pytest.mark.parametrize(
+    ("card", "kind", "read", "low", "high"),
+    [
+        # .88 Birds as it enters (itself, a defender) and .1 more for another there in
+        # DMU; then .92 creatures come on its 1.14 later own turns, .115 of them with
+        # defender there (.054 over every set): .1
+        ("Wingmantle Chaplain", "WithKeyword:Defender", bodies, 1.0, 1.17),
+        # .8 creatures a turn on 1.45 later turns, .215 colourless: .25; and the .34
+        # Spawns its own first line makes: .59 damage
+        (
+            "Glaring Fleshraker",
+            "ColorCount:EQ:0",
+            lambda card, board: life_moved(card, board).theirs,
+            0.54,
+            0.66,
+        ),
+        # .65 hits on each of 1.3 later turns, .086 of them a Warrior's: .07 to .1
+        ("Raiders' Spoils", "Subtype:Warrior", cards_gained, 0.06, 0.11),
+        # .45 turns with a hit, 1.44 hits on each, .58 of your creatures Allies: one of
+        # them on .71 of those turns: .3 to .4 cards, never .58 of the turns (.28)
+        ("Invasion Tactics", "Subtype:Ally", cards_gained, 0.30, 0.38),
+        # a creature's death on either side, 1.55, .053 of them a Zombie's: .08; and its
+        # own, .46: never 1.55 permanents at .7, never the others' alone
+        (
+            "Vengeful Dead",
+            "Subtype:Zombie",
+            lambda card, board: life_moved(card, board).theirs,
+            0.46,
+            0.57,
+        ),
+        # "one or more artifact creatures": creatures alone, .18 of them artifacts
+        ("Losheel, Clockwork Scholar", "Type:Artifact", cards_gained, 0.19, 0.27),
+    ],
+)
+# invariant: the kinds of a colour the card is not, and of no colour, read as before
+def test_a_creature_of_a_kind_comes_as_often_as_the_kind_is_counted(
+    card, kind, read, low, high
+):
+    """The creatures an event counts, times the kind's counted share of yours on that own
+    turn, whatever they do: never the one condition value (.7 of them)."""
+    record = testkit.test_card(card)
+    assert low < read(record, LIMITED) < high
+    assert [(e.of, e.narrowed) for e in _events(record) if e.of] == [(kind, False)]
+
+
+@pytest.mark.parametrize(
+    "card",
+    [
+        "Umbris, Fear Manifest",
+        "Maralen, Fae Ascendant",
+        "Indelicate Healer",
+    ],
+)
+def test_itself_or_another_of_two_types_counts_those_types_alone(card):
+    """A creature of either of two types of yours entering: as often as those kinds
+    enter (.09 a turn for Maralen's), never .7 of every creature (.56)."""
+    entering = [e for e in _events(testkit.test_card(card)) if "enters" in e.row]
+    assert entering
+    for event in entering:
+        assert "enters_creature" not in event.row
+        assert how_often.sides(event.row, LIMITED, 5)[0] < 0.25
+
+
+def test_a_kind_a_line_of_the_card_turns_a_permanent_into_is_its_own():
+    """Jolrael, Voice of Zhalfir turns a land into a flying creature each combat and
+    draws as a land creature hits a player: the .54 cards her own land brings, never the
+    share of lands among every deck's creatures (.005)."""
+    record = testkit.test_card("Jolrael, Voice of Zhalfir")
+    assert [e.of for e in _events(record) if e.narrowed] == [""]
+    assert cards_gained(record, BRAWL) == pytest.approx(0.537, rel=0.03)
+
+
+@pytest.mark.parametrize(
+    ("board", "cards"),
+    [(LIMITED, 0.404), (BRAWL, 0.414), (COMMANDER, 0.657)],
+    ids=["limited", "brawl", "commander"],
+)
+def test_a_group_a_line_turns_into_creatures_without_a_target_is_its_own(board, cards):
+    """The Thanos-Copter turns the Vehicles you control, itself among them, into
+    artifact creatures and draws as a Vehicle hits a player: never the share of
+    Vehicles among every deck's hits (.012 cards on limited)."""
+    record = testkit.test_card("The Thanos-Copter")
+    assert cards_gained(record, board) == pytest.approx(cards, rel=0.03)
+
+
+# invariant: the base reads these right; an event that falls back to every deck's
+# share has no `narrowed`, only the kind it is read `of`
+@pytest.mark.parametrize(
+    "card",
+    [
+        "Ayara, First of Locthwain",
+        "Sylvan Anthem",
+        "Ivy Lane Denizen",
+        "Savra, Queen of the Golgari",
+    ],
+)
+def test_a_colour_the_card_is_has_no_share_of_every_decks(card):
+    """A deck that casts the card plays its colour (CR 202.2), so the share of every
+    deck, the other colours' among them, is not its share: the condition value."""
+    asked = [e for e in _events(testkit.test_card(card)) if e.narrowed or e.of]
+    assert asked
+    assert [e.of for e in asked] == [""] * len(asked)
+    assert how_often.narrow_share(asked[0], 5, LIMITED) == LIMITED.conditional
+    said = vr.card_readout(testkit.test_card(card), LIMITED)
+    words = {w for fam in said.families for f in fam.figures for w in f.words}
+    assert any(w.startswith("HIGH (CR 202.2)") and "own colour" in w for w in words)
+    assert not any("R2E.narrowed.j2" in w for w in words)
+
+
+# invariant: the counted share of a colour the card is not was read before
+def test_a_colour_the_card_is_not_keeps_its_counted_share():
+    """Bereavement, a black card: "whenever a green creature dies"."""
+    asked = [e.of for e in _events(testkit.test_card("Bereavement")) if e.of]
+    assert asked == ["HasColor:Green"]
+
+
+@pytest.mark.parametrize(
+    ("card", "read", "hand"),
+    [
+        # its own entering .83, and the 1.16 creatures that follow, each taken for .7:
+        # .81, a life each: 1.6 (the other boards' counts likewise)
+        (
+            "Ayara, First of Locthwain",
+            lambda card, board: life_moved(card, board).yours,
+            (1.60, 1.44, 1.43),
+        ),
+        # a scry 1 for itself none, and for .7 of the creatures that follow it
+        ("Sylvan Anthem", cards_gained, (0.325, 0.314, 0.403)),
+        # the .97 creatures that follow it, each taken for .7: a counter each
+        (
+            "Ivy Lane Denizen",
+            lambda card, board: sum(
+                g.value
+                for f in vr.card_readout(card, board).families
+                for g in f.figures
+                if g.part == "counters placed"
+            ),
+            (0.68, 0.67, 0.68),
+        ),
+    ],
+)
+@pytest.mark.parametrize("board", range(3), ids=["limited", "brawl", "commander"])
+def test_a_line_of_its_own_colour_is_sized_at_the_condition_value(
+    card, read, hand, board
+):
+    at = (LIMITED, BRAWL, COMMANDER)[board]
+    assert read(testkit.test_card(card), at) == pytest.approx(hand[board], rel=0.03)
+
+
+def test_a_kind_no_file_counts_or_the_card_makes_itself_keeps_the_condition_value():
+    """Fecund Greenshell's "toughness greater than its power" is on no file; the Vehicle
+    Mu Yanling makes, which her own line lets fly, is in no average deck's share."""
+    for card in ("Fecund Greenshell", "Mu Yanling, Wind Rider"):
+        asked = [e for e in _events(testkit.test_card(card)) if e.narrowed]
+        assert [e.of for e in asked] == [""]
+        assert how_often.narrow_share(asked[0], 5, LIMITED) == LIMITED.conditional

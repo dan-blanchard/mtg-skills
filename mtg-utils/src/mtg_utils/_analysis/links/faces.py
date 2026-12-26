@@ -43,6 +43,14 @@ only enters prepared is read whole, the spell cast with it. One that a LINE prep
 read as two faces: the permanent as it is, and the spell on the turns that line prepares
 it (:func:`_prepared`; QUICK PASS, the row :data:`PREPARED`).
 
+ANY OTHER SPLIT CARD is cast as one of its halves, and only that half is looked at for
+what it costs (CR 709.3a, 709.3b): each is read as a card of its own cost
+(:func:`_either`). Nobody counted which half is cast, so each stands at its FULL number,
+as if every cast were it (the owner's decisions 122 and 125), and a number both halves
+hold is the better one's, never the two added (:func:`joined`). Two halves cast at once
+(fuse, CR 702.102a) are no more than that: LOW. An aftermath's second half waits in the
+graveyard (CR 702.127a) and is not read here.
+
 A ROOM (CR 709.5) is a split card whose halves share one permanent: each door is read at
 its own cost, on the counted share of the casts it is the half of, and on the rest from
 the turn its price is paid (:func:`_doors`)."""
@@ -57,16 +65,18 @@ from typing import TYPE_CHECKING, Any
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import effect_events as ee
-from mtg_utils._analysis.links import having, nth_event
+from mtg_utils._analysis.links import (
+    gates,
+    having,
+    how_often,
+    nth_event,
+    own_casts,
+    own_counts,
+)
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.bodies import _event_asked
 from mtg_utils._analysis.links.boost_impact import event_uses
-from mtg_utils._analysis.links.boosts import (
-    NO_ROW,
-    UNCOUNTED,
-    BoostLink,
-    _event_facts,
-)
+from mtg_utils._analysis.links.boosts import BoostLink, _event_facts
 from mtg_utils._analysis.links.cast_turn import _cost_value
 from mtg_utils._analysis.links.creature_body import _back_tree, _front_tree
 from mtg_utils._analysis.links.deaths import turning_counted
@@ -76,11 +86,13 @@ from mtg_utils._analysis.links.impact import (
     Board,
     Face,
     Stays,
+    _is_omen,
     _own_stay,
     arrival_class,
     arrival_profiles,
     as_permanent,
     as_spell_half,
+    is_split,
     printed_value,
     stays_as,
 )
@@ -103,7 +115,7 @@ from mtg_utils._card_ir.trees import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
 
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
@@ -143,6 +155,16 @@ class FaceRead:
     #: one of the two halves of a card with an Adventure or an Omen, each at its own
     #: counted share of the same copies seen: they add
     half: bool = False
+    #: one of the two ways to cast a split card, each at its full number: never added
+    either: bool = False
+    #: what its figures say of the count they are read on (``back_face.Turning.word``)
+    word: str = ""
+
+
+def joined(read: Sequence[FaceRead], got: Sequence[float]) -> float:
+    """What the ``read`` faces of one card come to together, ``got`` one's each: added,
+    or of a split card's two halves the better."""
+    return max(got) if read[0].either else sum(got)
 
 
 @dataclass(frozen=True)
@@ -251,7 +273,7 @@ def _boards(
             row = out.setdefault(cast + at, {})
             for t in range(at, len(up)):
                 if behind:
-                    still = weight * _own_stay(board, behind, t - at, cast + at)
+                    still = weight * _own_stay(board, behind, t - at, cast + at, value)
                 elif t > at:
                     still *= own[t] / own[t - 1] if own[t - 1] else 0
                     still *= min(1, up[t] / up[t - 1]) if up[t - 1] else 0
@@ -269,8 +291,9 @@ def _boards(
         cls=arrival_class(stays),
         new=tuple(new),
     )
-    comes = tuple(new) if how.cell else ()
-    row = bf.ROWS[how.kind] if how.cell else ""
+    counted = how.cell or how.crafted
+    comes = tuple(new) if counted else ()
+    row = how.row if counted else ""
     return (
         replace(board, face=Face(turned=tuple(turned), comes=comes, row=row)),
         replace(board, arrival=turning, face=Face(out=stay)),
@@ -299,13 +322,28 @@ class Prepared(Again):
         return self.cast
 
 
+def copy_mana(card: dict, face: str, board: Board) -> float:
+    """The mana the copy of ``card``'s prepare spell is cast for (CR 723.3c), where
+    ``face`` is that spell: it buys the copy alone, as an activation's mana does, and
+    is no part of the card's own cost. 0 for any other face."""
+    if card.get("layout") == PREPARE:
+        spell = card["card_faces"][1]
+    elif type(board.arrival) is Prepared:
+        spell = card  # one face read apart (:func:`_views`)
+    else:
+        return 0.0
+    return (
+        _cost_value(str(spell.get("mana_cost") or "")) if spell["name"] == face else 0
+    )
+
+
 def _counted_event(tree: ConceptTree, unit: AbilityUnit) -> BoostLink | None:
     """The trigger of ``unit`` on an event ``event_rates.json`` counts, as the boost
     family reads it (``boosts._event_facts``: its row), ``None`` for any other line."""
     if unit.origin != "trigger":
         return None
     facts = _event_facts(tree, unit)
-    if facts["event_row"] in ("", NO_ROW, UNCOUNTED):
+    if not how_often.row_holds(facts["event_row"]):
         return None
     return BoostLink(card=tree.name, rule="", verb="", **facts)
 
@@ -593,7 +631,7 @@ def _again_boards(
     return (
         replace(
             board,
-            face=Face(turned=tuple(turned), comes=tuple(come), row=bf.ROWS[how.kind]),
+            face=Face(turned=tuple(turned), comes=tuple(come), row=how.row),
         ),
         replace(
             board,
@@ -656,26 +694,43 @@ def _died(card: dict, board: Board) -> tuple[FaceRead, ...]:
 def _halves(card: dict, board: Board) -> tuple[FaceRead, ...]:
     """A permanent with an Adventure or an Omen, each half a card of its own cost: the
     permanent as such permanents are counted to come out (``impact.as_permanent``), the
-    spell as such halves are (``impact.as_spell_half``)."""
+    spell as such halves are (``impact.as_spell_half``); on limited's counted board both
+    by the card's own casts (``own_casts.halves``)."""
     if _back_tree(card) is None:
         return ()
     permanent, spell = _views(card, own_value=True)
+    came, said = own_casts.halves(card, board) or (
+        as_permanent(card, board),
+        as_spell_half(card, board),
+    )
+    if card.get("layout") == "adventure" and not _is_omen(card):
+        spell = {**spell, gates.OTHER_HALF: permanent}
     return (
         FaceRead(
             permanent,
-            as_permanent(card, board),
+            came,
             str(permanent["name"]),
             back=False,
             half=True,
         ),
         FaceRead(
             spell,
-            as_spell_half(card, board),
+            said,
             str(spell["name"]),
             back=True,
             part=HALF_PART,
             half=True,
         ),
+    )
+
+
+def _either(card: dict, board: Board) -> tuple[FaceRead, ...]:
+    """A split card, each half a card of its own cost on the board as it is."""
+    if _back_tree(card) is None or _front_tree(card) is None:
+        return ()
+    return tuple(
+        FaceRead(half, board, str(half["name"]), back=False, half=True, either=True)
+        for half in _views(card, own_value=True)
     )
 
 
@@ -762,15 +817,17 @@ def door_first(card: dict, first: dict, second: dict) -> tuple[float, float]:
 
 @cache
 def _door_board(
-    board: Board, own: float, other: float, stays: Stays, cast: float
+    board: Board, own: float, stays: Stays, cast: float, second: tuple[Board, float]
 ) -> Board:
-    """``board`` for the door of price ``own`` of a Room, the other's being ``other``:
-    open from the turn the Room comes where this half is the one cast (the share
-    ``cast`` of the casts), else from the turn its price is paid after the other half
-    was (CR 709.5d, 709.5e); then as long as the Room stays."""
+    """``board`` for the door of price ``own`` of a Room: open from the turn the Room
+    comes where this half is the one cast (the share ``cast`` of its casts on
+    ``board``), else from the turn its price is paid after the other half was (CR
+    709.5d, 709.5e): ``second``, the board that half is cast on, and its price; then as
+    long as the Room stays."""
+    theirs, other = second
     outright = dict(board.arrival.turns(own, board.reaches, arrival_class(stays)))
     how = bf.Turning(bf.PAID, mana=int(own), chosen=True)
-    _until, paid = _boards(how, board, other, stays, of_casts=False)
+    _until, paid = _boards(how, theirs, other, stays, of_casts=False)
     later = dict(paid.arrival.turns(other, board.reaches))
     opens, came = [], []
     for at in range(len(board.reaches)):
@@ -799,18 +856,52 @@ def _doors(card: dict, board: Board) -> tuple[FaceRead, ...]:
     on cards that turn over for mana, carried."""
     pair = _door_views(card)
     shares = door_first(card, *pair)
+    first, second = _own_doors(card, board, pair, shares) or (board, board)
     return tuple(
         FaceRead(
             door,
-            _door_board(board, door["cmc"], other["cmc"], stays_as(door), cast),
+            _door_board(on, door["cmc"], stays_as(door), cast, (theirs, other["cmc"])),
             str(door["name"]),
             back=back,
             part=DOOR_PART if back else TURNED_PART,
         )
-        for door, other, cast, back in zip(
-            pair, reversed(pair), shares, (False, True), strict=True
+        for door, on, cast, theirs, other, back in (
+            (pair[0], first, shares[0], second, pair[1], False),
+            (pair[1], second, shares[1], first, pair[0], True),
         )
     )
+
+
+def _own_doors(
+    card: dict, board: Board, pair: tuple[dict, dict], shares: tuple[float, float]
+) -> tuple[Board, Board] | None:
+    """``board`` as each half of a Room is cast by the card's own copies, the first
+    door's first: the Room's casts shared out by turn between a permanent of each price,
+    at the counted share of that half (:func:`door_first`), and each board's casts over
+    that share again, for :func:`_door_board` takes it. ``None`` where nobody counted
+    the card."""
+    counted = own_counts.of(card) if board.own_counts else None
+    if counted is None:
+        return None
+    on = replace(board, arrival=own_casts.kinds(board.arrival))
+    kinds = [
+        own_casts.of_its_kind(on, door["cmc"], arrival_class(stays_as(door)))
+        for door in pair
+    ]
+    halves = own_casts.shared_out(
+        counted,
+        [
+            tuple(n * share for n in kind)
+            for kind, share in zip(kinds, shares, strict=True)
+        ],
+    )
+    first, second = (
+        own_casts.with_share(
+            on, door["cmc"], tuple(n / share if share else 0 for n in half)
+        )
+        for door, half, share in zip(pair, halves, shares, strict=True)
+    )
+    return first, second
 
 
 def reads(card: dict, board: Board) -> tuple[FaceRead, ...]:
@@ -818,6 +909,8 @@ def reads(card: dict, board: Board) -> tuple[FaceRead, ...]:
     turning is not counted for, and on a board with no arrival table (on curve)."""
     if card.get("layout") == "adventure":
         return _halves(card, board)
+    if is_split(card):
+        return _either(card, board)
     if not board.arrival.rows or board.arrival is ON_CURVE:
         return ()
     if not (card.get("card_faces") or ())[1:]:
@@ -839,7 +932,8 @@ def reads(card: dict, board: Board) -> tuple[FaceRead, ...]:
         or bf.crafted_thing(whole_card)
         or walks
     )
-    if how is None or _front_tree(whole(card)) is None:
+    tree = _front_tree(whole_card)
+    if how is None or tree is None:
         return ()
     if how.kind == bf.AGAIN:
         front, back = _again_boards(how, board, printed_value(card), stays_as(card))
@@ -850,10 +944,18 @@ def reads(card: dict, board: Board) -> tuple[FaceRead, ...]:
             printed_value(card),
             stays_as(card),
             of_casts=bf.of_every_cast(how),
-            behind="planeswalker" if walks else "",
+            behind="planeswalker" if walks else bf.stays_behind(how, whole_card),
         )
     views = _views(card)
+    if front.face is not None and not (how.nth is not None and how.nth.ends):
+        # (what turns at an end step by rule holds from the turn after it already)
+        lines = tuple(
+            f"{tree.name}|{place}"
+            for place, unit in enumerate(tree.units)
+            if bf.turns_over(unit)
+        )
+        front = replace(front, face=replace(front.face, lines=lines))
     return (
         FaceRead(views[0], front, str(views[0]["name"]), back=False),
-        FaceRead(views[1], back, str(views[1]["name"]), back=True),
+        FaceRead(views[1], back, str(views[1]["name"]), back=True, word=how.word),
     )

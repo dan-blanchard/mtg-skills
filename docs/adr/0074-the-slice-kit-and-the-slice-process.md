@@ -24,8 +24,8 @@ agent, had grown to carry the architecture and the process.
    no baseline; the proof kit does not import it, and nothing in production does (tests
    check). It runs no CI check on real data and runs no merge-gate step.
 2. **Nothing private is typed in, and the isolation is one helper.** One work root from
-   `--root` or `$MTG_SKILLS_SLICE_KIT_DIR` (never defaulted; refused when unset, inside a git
-   worktree, or when it is, lies in or holds the real cache, by the proof kit's own refusal),
+   `--root` or `$MTG_SKILLS_SLICE_KIT_DIR` (amended 2026-12-25: else `~/mtg-skills-work/slice-kit`;
+   refused inside a git worktree, or when it is, lies in or holds the real cache, by the proof kit's own refusal),
    the played pool from `--pool` or `$MTG_SKILLS_PLAYED_POOL`, the replay fact tables from
    `$MTG_SKILLS_REPLAY_FACTS` (and the folder of the module that opens them,
    `$MTG_SKILLS_REPLAY_TIDY`), the scoring root as `precon-score` takes it. What `_run.sh`

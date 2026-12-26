@@ -338,3 +338,55 @@ def test_a_mana_link_of_a_card_that_doesnt_untap_does_not_repeat():
     assert all(link.repeatable for link in card_mana_links(test_card("Sol Ring")))
     for name in ("Toxicrene", "Gauntlet of Might"):
         assert {link.whose for link in card_mana_links(test_card(name))} == {"each"}
+
+
+def test_what_a_borrowed_creature_wears_is_no_answer_to_a_noncreature_permanent():
+    """Shackles of Treachery's own line gives a creature "Whenever this creature deals
+    damage, destroy target Equipment attached to it": an Equipment on the one creature
+    borrowed. Turn to Slag takes what its target wears itself, Disenchant any."""
+    from mtg_utils._analysis.links.impact import BRAWL, COMMANDER
+    from mtg_utils._analysis.links.labels import takes_another_permanent
+    from mtg_utils._analysis.roles import is_interaction
+
+    shackles = test_card("Shackles of Treachery")
+    assert is_removal(shackles)  # the label stands: it can
+    for board in (COMMANDER, BRAWL):
+        assert not takes_another_permanent(shackles, opponents=board.opponents)
+        assert not is_interaction(shackles, board=board)
+    for name in ("Turn to Slag", "Disenchant"):
+        assert takes_another_permanent(test_card(name))
+        assert is_interaction(test_card(name), board=COMMANDER)
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "events"),
+    [
+        # "Whenever one or more artifact creatures you control attack, Alibou deals X
+        # damage to any target ..., where X is the number of tapped artifacts you
+        # control"
+        ("Alibou, Ancient Witness", "commander", (0.25, 0.45)),
+        # "When you discard a nonland card this way, Narset deals damage equal to that
+        # card's mana value to target creature or planeswalker"
+        ("Narset of the Ancient Way", "brawl", (0.12, 0.25)),
+    ],
+)
+def test_a_size_nobody_counted_is_no_no(name, board, events):
+    """The figure is none and says so (a count that can be none, G795 (4)); the card
+    still removes by its printed words, so the row and its floor in events read ONE
+    damage a use: the creatures of toughness 1 that a use of its own finds."""
+    from mtg_utils._analysis.links import families
+    from mtg_utils._analysis.links.impact import BOARDS, impact
+    from mtg_utils._analysis.links.labels import creature_removals, removes_for_a_row
+    from mtg_utils._analysis.roles import removals_a_game
+
+    card, on = test_card(name), BOARDS[board]
+    assert impact(card, on, "theirs")[0] == pytest.approx(0, abs=1e-6)
+    said = [
+        one.get("why")
+        for unit in families.card_row(card, on)["units"]
+        for one in unit["links"]
+    ]
+    assert families.SIZE_UNREAD in said
+    assert removes_for_a_row(card, on)
+    assert events[0] < creature_removals(card, on) < events[1]
+    assert events[0] < removals_a_game(card, on) < events[1]

@@ -53,23 +53,23 @@ def _tenth(value: float) -> tuple[float, float]:
         ("Seed Guardian", "body", 3.48),
         # .440 deaths x a flier token of the counted size, 7.1
         ("Unwilling Vessel", "body", 3.12),
-        # 1.93 end steps x .28 that a creature died x 4.5 a token, later ones worth less
-        # (the curve by size, 2026-12-24)
-        ("Death-Priest of Myrkul", "body", 2.42),
+        # 1.93 end steps x .28 that a creature died x .7 for the {1} x 4.5 a token, later
+        # ones worth less (the curve by size, 2026-12-24)
+        ("Death-Priest of Myrkul", "body", 1.69),
         # .744 attacks x half a round of a 2/2
         ("Kavaron Harrier", "body", 1.21),
         # a 0/0 with six counters is a 6/6: .738 x 15.9
         ("Applied Geometry", "body", 11.72),
         # Zabu's land a turn, summed turn by turn
-        ("Ka-Zar of the Savage Land", "own", 2.06),
+        ("Ka-Zar of the Savage Land", "own", 0.749),
         # one amass a noncreature spell: .99 x .95 uses, the first a 1/1 token
         ("Bothersome Noisemaker", "made", 4.02),
-        # counted: .777 others gone, .78 of them dead, x .7 with power four x .95, and its
-        # own death, a 2/2 Army each (worked)
-        ("Warbeast of Gorgoroth", "made", 5.0),
+        # counted: .777 others gone, .78 of them dead, x .143 with power four x .95: .08,
+        # and its own death, .36, a 2/2 Army each at 6.6 (worked)
+        ("Warbeast of Gorgoroth", "made", 2.9),
         # the attack's counter comes first: a 4/4 at its size beside its
-        # counters by band: the curve by size, 2026-12-24
-        ("Raging Ravine", "made", 0.843),
+        # counters' own step
+        ("Raging Ravine", "made", 0.664),
     ],
 )
 def test_the_hand_figures(name: str, part: str, by_hand: float) -> None:
@@ -87,7 +87,9 @@ def test_a_token_made_at_the_cast_is_not_read_at_a_death() -> None:
 def test_the_enters_arm_beside_a_saddled_attack_keeps_its_uses() -> None:
     enters, attacks = card_body_links(test_card("Autarch Mammoth"))
     assert (enters.saddled, attacks.saddled) == (False, True)
-    assert 0.55 < _figure(test_card("Autarch Mammoth"), "count") < 0.65
+    # .605 as it enters and .188 as it attacks while saddled: both come, both count
+    low, high = _tenth(0.605 + 0.188)
+    assert low < _figure(test_card("Autarch Mammoth"), "count") < high
 
 
 def test_an_opponents_token_is_no_token_of_yours() -> None:

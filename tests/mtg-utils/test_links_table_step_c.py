@@ -100,12 +100,13 @@ def test_c1_the_clash_gates_only_the_return(board, hand):
         # 0.586, 0.613, 0.631). The trigger goes off on the turns one of your
         # creatures hits a player (turn_events' hits_player, "one or more"). Its own
         # body, a Scout's, hits on .315 of its later turns out; the others' are every
-        # such turn less its own, times the share of your creatures that are Scouts,
-        # Pirates or Rogues (a fifth to a seventh): .50, .48 and .45; a Treasure is
-        # one mana once.
-        ("Vaan, Street Thief", LIMITED, 0.4955),
-        ("Vaan, Street Thief", BRAWL, 0.4767),
-        ("Vaan, Street Thief", COMMANDER, 0.4500),
+        # such turn less its own, times the chance that one of those that hit is a Scout,
+        # a Pirate or a Rogue (.15 of your creatures in limited, half of them elsewhere,
+        # G800; 1.5 of them on a turn with any: .21 and .65): .58, .62 and .58 Treasures,
+        # one mana once each, the late ones never spent.
+        ("Vaan, Street Thief", LIMITED, 0.5082),
+        ("Vaan, Street Thief", BRAWL, 0.5822),
+        ("Vaan, Street Thief", COMMANDER, 0.5437),
         # Kellan, the Kid: "Whenever you cast a spell from anywhere other than
         # your hand, you may cast a permanent spell with equal or lesser mana
         # value from your hand without paying its mana cost. If you don't, you
@@ -314,9 +315,11 @@ def test_c7_an_instead_upgrade_is_weighed(board, side, hand):
         (
             "Palace Siege",
             BRAWL,
-            0.8407,
-        ),  # repinned: the graveyard's share (G594)
-        ("Palace Siege", COMMANDER, 1.3335),  # repinned: the graveyard's share (G594)
+            0.7926,
+        ),
+        # one creature card an upkeep, by the graveyard's share (.8407, 1.3335), and no
+        # more than lie there: what one upkeep took is not there at the next (.88)
+        ("Palace Siege", COMMANDER, 1.1694),
         # Struggle for Project Purity: "• Brotherhood — At the beginning of
         # your upkeep, each opponent draws a card. You draw a card for each
         # card drawn this way." Your draw, one card a use as the number counts
@@ -626,16 +629,11 @@ C9_WITHIN = 0.0005
             0.1075,
         ),  # repinned: hold's level (slice H)
         # Shifting Woodland: "Delirium — {2}{G}{G}: This land becomes a copy of
-        # target permanent card in your graveyard until end of turn. Activate only
-        # if there are four or more card types among cards in your graveyard.": an
-        # activation restriction on a state, a condition (the ruling of
-        # 2026-12-04). Was 0.1720 / 0.1813 / 0.2182.
-        # limited: 0.7955 x 0.1514 = 0.1204
-        ("Shifting Woodland", LIMITED, 0.1204),
-        # brawl: 0.8726 x 0.1455 = 0.1269
-        ("Shifting Woodland", BRAWL, 0.1258),  # repinned: Brawl length 8.225 (slice L)
-        # commander: 0.8905 x 0.1715 = 0.1527
-        ("Shifting Woodland", COMMANDER, 0.1527),
+        # target permanent card in your graveyard until end of turn.": the card copied
+        # is no permanent beside it (CR 704.5j). Was 0.1204 / 0.1258 / 0.1527.
+        ("Shifting Woodland", LIMITED, 0),
+        ("Shifting Woodland", BRAWL, 0),
+        ("Shifting Woodland", COMMANDER, 0),
         # Thousand-Faced Shadow: "When this creature enters from your hand, if
         # it's attacking, create a token that's a copy of another target attacking
         # creature.": the trigger's own "if it's attacking". Was 0.1241 / 0.1169 /
@@ -1204,16 +1202,10 @@ def test_c12_a_granting_state_is_the_granted_removals_condition(
         # Doom Weaver ({4}{B}{B}): "As long as Doom Weaver is paired with another
         # creature, each of those creatures has "When this creature dies, draw
         # cards equal to its power."" ("creature|6": 0.5937 / 0.7358 / 0.8264;
-        # the counted amount read as one card, the number's stated reading). Was
-        # 0.5640 / 0.6990 / 0.7851.
-        # commander: 0.8264 x 0.95 x 0.70 = 0.5496 (before the hold's level; repinned after slice H)
-        ("Doom Weaver", LIMITED, 0.4024),  # from the code
-        (
-            "Doom Weaver",
-            BRAWL,
-            0.2827,
-        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        ("Doom Weaver", COMMANDER, 0.3464),  # repinned: hold's level (slice H)
+        # its power can be none, and no file holds it: no card, ruling G795 (4))
+        ("Doom Weaver", LIMITED, 0.0),
+        ("Doom Weaver", BRAWL, 0.0),
+        ("Doom Weaver", COMMANDER, 0.0),
         # Ascendant Spirit ({U}, a Snow Creature — Spirit): "{S}{S}{S}{S}: If
         # this creature is an Angel, put two +1/+1 counters on it and it gains
         # "Whenever this creature deals combat damage to a player, draw a
@@ -1280,7 +1272,7 @@ def test_p1_a_state_of_the_granting_card_removes_at_the_condition_value(
     ("board", "side", "low", "high"),
     [
         (LIMITED, "theirs", 0.1, 0.132),
-        (BRAWL, "theirs", 0.078, 0.097),
+        (BRAWL, "theirs", 0.09, 0.11),  # half your attackers are Devils (G800)
         (COMMANDER, "theirs", 0.235, 0.292),
         (COMMANDER, "yours", 0.16, 0.2),
     ],
@@ -1429,19 +1421,21 @@ def test_p2_the_record_holds_a_state_restriction_alone(name, held):
         # or more artifacts." Once as it arrives ("other permanent|2": 0.8300 /
         # 0.8533 / 0.8773), a timed kill at the level 0.915. Was 0.7594 /
         # 0.7808 / 0.8027.
-        # commander: 0.8773 x 0.915 x 0.70 = 0.5619 (before the hold's level; repinned after slice H)
-        ("Underhanded Designs", LIMITED, "theirs", 0.5316),
+        # Repinned (join-left-numbers-3): the two artifacts are counted, asked once, at
+        # the turns the enchantment can be used on: .392 / .357 / .385 in place of 0.70
+        # (0.5316 / 0.5014 / 0.5234). LOW for a deck of artifacts, said.
+        ("Underhanded Designs", LIMITED, "theirs", 0.2973),
         (
             "Underhanded Designs",
             BRAWL,
             "theirs",
-            0.5014,  # repinned: hold's level (slice H)
-        ),  # repinned: Brawl length 8.225 (slice L)
+            0.2556,
+        ),
         (
             "Underhanded Designs",
             COMMANDER,
             "theirs",
-            0.5234,
+            0.2879,
         ),  # repinned: hold's level (slice H)
         # Candletrap ({W} Aura): "Coven — {2}{W}, Sacrifice this Aura: Exile
         # enchanted creature. Activate only if you control three or more
@@ -1456,13 +1450,10 @@ def test_p2_the_record_holds_a_state_restriction_alone(name, held):
         # more cards in your graveyard." The ruling's own example, 3.108 to
         # 2.176 on Commander: main's value (the number's own figure, an
         # intermediate) times 0.70.
-        # commander: 3.1081 x 0.70 = 2.1757 (before the hold's level; repinned after slice H)
-        (
-            "Infected Vermin",
-            COMMANDER,
-            "theirs",
-            1.6540,
-        ),  # repinned: hold's level (slice H)
+        # Repinned (join-left-numbers-3): seven cards in your graveyard are counted, .252
+        # of a copy's uses in place of 0.70: 1.654 x .252 / .70 = .595, less than its
+        # other line, "{2}{B}: 1 damage to each creature", which asks nothing: .877.
+        ("Infected Vermin", COMMANDER, "theirs", 0.8765),
         # Bloodshot Trainee: "{T}: This creature deals 4 damage to target
         # creature. Activate only if this creature's power is 4 or greater."
         # Was theirs 0.5376 on Commander (an intermediate); it leaves
@@ -1793,24 +1784,10 @@ def test_c5_a_when_you_do_after_a_mandatory_instruction_is_no_condition():
         # Glissa's Retriever: "Corrupted — When this creature dies, exile it.
         # When you do, return up to X target cards from your graveyard to your
         # hand, where X is the number of opponents who have three or more
-        # poison counters." 0.1754 / 0.70 = 0.2506 (before the hold's level; repinned after slice H)
-        (
-            "Glissa's Retriever",
-            LIMITED,
-            0.2407,  # from the code
-        ),  # repinned: the graveyard's share (G594)
-        # brawl: 0.1933 / 0.70 = 0.2761 (before the hold's level; repinned after slice H)
-        (
-            "Glissa's Retriever",
-            BRAWL,
-            0.1377,
-        ),  # repinned: the graveyard's share (G594)
-        # commander: 0.3105 / 0.70 = 0.4436 (before the hold's level; repinned after slice H)
-        (
-            "Glissa's Retriever",
-            COMMANDER,
-            0.2694,
-        ),  # repinned: the graveyard's share (G594)
+        # poison counters." There may be no such opponent: no size (G795 (4))
+        ("Glissa's Retriever", LIMITED, 0.0),
+        ("Glissa's Retriever", BRAWL, 0.0),
+        ("Glissa's Retriever", COMMANDER, 0.0),
     ],
     ids=_id,
 )

@@ -8,7 +8,8 @@ printed one (CR 613.4b), so the boost family leaves it.
 A STEP is one ability, trigger or static that sets the card's base power and toughness
 (or its keywords) with no end. Its share by own turn:
 
-- PAID: an activated ability, on the paid curve of cards turned over
+- PAID: an activated ability, by the uses of its own line where they are counted
+  (``back_face.times_paid``), else on the paid curve of cards turned over
   (``back_face.turned``) at ALL the mana it takes: a step that asks "if this is a
   Detective" also asks the mana of the step that makes it one. A price nobody counts
   (evidence) weighs the condition value once.
@@ -34,11 +35,19 @@ from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.boosts import solves
 from mtg_utils._analysis.links.cost_impact import casts_on
-from mtg_utils._analysis.links.creature_body import CreatureBody, card_body
-from mtg_utils._analysis.links.impact import printed_value
+from mtg_utils._analysis.links.creature_body import (
+    CreatureBody,
+    _front_tree,
+    card_body,
+)
+from mtg_utils._analysis.links.impact import printed_value, stays_as
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._card_ir.crosswalk.core import tag_of
-from mtg_utils._card_ir.crosswalk.reads import list_field, normalised_keyword_name
+from mtg_utils._card_ir.crosswalk.reads import (
+    list_field,
+    normalised_keyword_name,
+    since_your_last_turn,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -182,6 +191,7 @@ def _no_spell(unit: AbilityUnit) -> bool:
     qty = getattr(getattr(counted[0], "lhs", None), "qty", None)
     return (
         tag_of(qty) == "SpellsCast"
+        and not since_your_last_turn(qty)
         and getattr(qty, "scope", None) == "Controller"
         and getattr(counted[0], "comparator", None) == "EQ"
         and getattr(getattr(counted[0], "rhs", None), "value", None) == 0
@@ -256,12 +266,21 @@ def _no_spell_chance(turn: int) -> float:
     return min(1.0, max(0.0, 1 - (cast - second)))
 
 
+def turning(card: dict, step: Step) -> bf.Turning:
+    """The paid turning ``step`` is, with the counted uses of its own line."""
+    tree = _front_tree(card)
+    uses = () if tree is None else bf.times_paid(card, tree, (step.unit,))
+    return bf.Turning(bf.PAID, step.mana, chosen=True, uses=uses, stays=stays_as(card))
+
+
 def share_at(step: Step, card: dict, board: Board) -> Callable[[int, int], float]:
     """The share of copies cast on own turn ``cast`` that ``step`` has changed by the
     end of own turn ``turn``."""
     if step.kind == PAID:
-        how = bf.Turning(bf.PAID, step.mana, chosen=True)
-        priced = board.conditional**step.prices
+        how = turning(card, step)
+        # (its line's own count holds what it was paid with)
+        counted = board.own_counts and how.uses
+        priced = 1.0 if counted else board.conditional**step.prices
         return lambda cast, turn: (
             priced * bf.turned(how, board, cast, turn, printed_value(card))
         )
@@ -381,6 +400,9 @@ def asked(card: dict, tree: ConceptTree, board: Board) -> float:
             continue
         share, own = share_at(step, card, board), step.mana - before
         before = step.mana
+        if (spent := bf.payments(turning(card, step), board)) is not None:
+            total += own * spent
+            continue
         for cast, profile in bp.profiles(card, board):
             was = 0.0
             for turn, weight in profile:

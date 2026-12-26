@@ -97,8 +97,9 @@ themselves (the owner, 2026-12-17).
     decision 45); the coordinator runs it.
   - `pre-review <head> <base> --slice slice.toml`: the coordinator runs it before a review; a
     reviewer reads its `pre-review.md` FIRST and does not redo what it shows. It can SEND
-    THE SLICE BACK (exit 3) on its four hard findings, one of them files your tests read that
-    git does not track.
+    THE SLICE BACK (exit 3) on its hard findings, (a) to (k) in [`../slice-kit.md`](../slice-kit.md):
+    among them files your tests read that git does not track, a type error, and a failing test
+    of those that read the whole source or hold the guides to it.
   - `merge <gated-head> <outputs-dir> <branch> --review <verdict.json> [--remove <old baseline> ...]`:
     the ONLY way a slice reaches main. It refuses unless the merge gate passed for the gated head,
     the branch differs from it only in docs, `AGENTS.md` and `CLAUDE.md`, an independent reviewer's verdict file

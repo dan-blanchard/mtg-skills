@@ -46,12 +46,15 @@ from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import counter_impact as cn
 from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links import fight_impact as fi
+from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import noncreature_impact as nc
+from mtg_utils._analysis.links import paid as pa
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import save_impact as sv
+from mtg_utils._analysis.links import token_counts as tk
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links.deaths import CHAPTERS
 from mtg_utils._analysis.links.opened import RIDER
@@ -467,7 +470,10 @@ COUNTED_ELSEWHERE: dict[str, Elsewhere] = {
     "N14": Elsewhere("becoming prepared", "the prepared spell's face"),
     "N16": Elsewhere("a choice another unit reads", "that unit"),
     "N17": Elsewhere("a conjured card's prismatic rider", "the conjured card's count"),
-    "N22": Elsewhere("the tap of a creature the same card takes", "the creature taken"),
+    "N22": Elsewhere(
+        "the tap, the shrink or the lost abilities of a creature the same card takes",
+        "the creature taken",
+    ),
     "N23": Elsewhere(
         "the return of what the card's own exile took",
         "the removal, read until the card leaves",
@@ -485,6 +491,9 @@ COUNTED_ELSEWHERE: dict[str, Elsewhere] = {
     ),
     "N20": Elsewhere(
         "an action another line waits on", "the line that waits on that action"
+    ),
+    "N28": Elsewhere(
+        "an attach of the card as it turns over", "the boosts of its other side"
     ),
     "N27": Elsewhere(
         "an ability that untaps the creature an Aura locks",
@@ -598,12 +607,16 @@ NO_VALUE_LINKS = {
     mu.COMBAT: "N9",
     # THE SWEEP (the amendment "the long tail, first sweep"): each word's kind
     bi.NOTHING_HELD: "N19",
+    bi.TURNED_OVER: "N28",
     tap_impact.STOLEN: "N22",
+    lock_impact.STOLEN: "N22",
+    bi.ON_THE_TAKEN: "N22",
     bi.MOVES_ANOTHER: "moves-equipment",
     bi.TURN_REACH: "turn-reach",
     bi.TRIGGER_KEYWORD: "GenericEffect/GrantTrigger",
     bi.TRIGGER_KEYWORD_HELD: "static:Continuous/GrantTrigger",
     bi.MOVES_ITSELF: "moves-equipment",
+    bi.ONE_MORE: "replacement:AddCounter",
     pi.NONCREATURE: "protected-stay",
     pr.YOUR_HEXPROOF: "your-hexproof",
     ci.ABILITIES_CUT: "static:AlternativeKeywordCost",
@@ -624,9 +637,8 @@ EXILE_ENDS = "N23"
 ATTACH_CARRIED = "N19"
 #: THE ZERO ANSWERS (the quick pass, batch Q0; the Z design's (a) rows): a family's
 #: word for a link its number reads at 0 because 0 IS the number's answer, not a gap:
-#: a counter or band step that crosses no band of the body's rent (the owner's
-#: decisions 29 and 30), a cost reduction the removal number's cast turn already reads,
-#: an other cost (sneak, plot, madness) that saves no mana,
+#: a change that adds nothing to its creature, a cost reduction the removal number's
+#: cast turn already reads, an other cost (sneak, plot, madness) that saves no mana,
 #: a land given up for each land put, a mana ability that makes no net mana, the
 #: cleanup of the card's own tokens, a side that takes nothing (a blink read on the
 #: other side), damage to a battle, a size that is the card's own body's, the attach
@@ -636,22 +648,25 @@ ATTACH_CARRIED = "N19"
 #: :data:`ZERO` ("A-zero: <word>"), number 0, input stated.
 ZERO_ANSWERS = frozenset(
     {
-        bi.NO_CROSSING,
+        bi.NO_GAIN,
+        tr.SMALL_PUMP,
         bi.HANDED_ON,
         bi.PLAYER_BEARER,
         bi.HASTE_BY_ITS_BODY,
         ab.KEEPS_ITS_SIZE,
+        ab.ABOVE_ITS_WORTH,
         bi.BESTOWED_NO_MORE,
         bi.HOST_REMOVED,
+        tap_impact.ALREADY_REMOVED,
         bi.ON_ITS_RETURN,
         tr.FIGHTS,
+        tr.NO_POWER,
         tr.RIDER_POOLED,
         tr.RIDER_HASTE,
-        bi.TOP_BAND,
-        bi.REACH,
         bi.GRANTER_SPENT,
         bi.ITS_BODY,
         bi.ITS_TOKENS_ATTACH,
+        tk.GIVEN_FOR_A_TOKEN,
         bk.OTHER_SIDE,
         am.CAST_ON_A_SPELL,
         am.ENTERS_TAPPED_THERE,
@@ -659,6 +674,7 @@ ZERO_ANSWERS = frozenset(
         ci.OWN_RAISE_TARGET,
         ci.NOT_CHEAPER,
         pi.NO_SUCH_ANSWER,
+        sv.NEVER_LEAVES,
         mu.SWAP,
         mu.NO_NET,
         mu.RETURNED_LAND,
@@ -667,9 +683,13 @@ ZERO_ANSWERS = frozenset(
         NOTHING_ON_THIS_SIDE,
         LOWERS_ITSELF,
         ct.WARPED_NOTHING,
+        ct.IN_ITS_OWN_COUNT,
         di.PAID_OTHERWISE,
+        di.AS_IT_WOULD_HAVE,
         fi.UNHURT,
         nc.NO_LOSS,
+        pa.NOTHING_BOUGHT,
+        lim.OTHER_CAST,
         ck.NO_SECOND_COPY,
     }
 )
@@ -683,6 +703,7 @@ QUICK_ZEROS = frozenset(
         tr.RIDER_HASTE,
         ci.OWN_RAISE_TARGET,
         pi.NO_SUCH_ANSWER,
+        sv.NEVER_LEAVES,
         ab.KEEPS_ITS_SIZE,
         bi.GRANTER_SPENT,
         mu.RETURNED_LAND,
@@ -790,6 +811,8 @@ PAY_ENERGY = "PayEnergy"
 #: casting that card is its own unit; a static whose sentence goes on past the look
 #: carries a parked clause (``unit_text.parked_clauses``) and is never read here.
 LOOK_AT_TOP = "MayLookAtTopOfLibrary"
+#: The instruction that shows you once what a face-down creature is: the same.
+LOOK_AT_FACE_DOWN = "LookAtFaceDown"
 #: CR 402.2's maximum hand size, removed for a player by a static (its mode).
 NO_MAXIMUM_HAND_SIZE = "NoMaximumHandSize"
 #: The statics that give the card itself a subtype or a colour (a subtype it adds, a
@@ -819,6 +842,8 @@ KEYWORD_NO_VALUE = {
             "Teamwork",
             # paid in place of the card's own cost (702.96a), read on its casts
             "Overload",
+            # the same (702.148a), the words in square brackets removed
+            "Cleave",
             # the same (702.113a), its land a body of the paid way's
             "Awaken",
         )
@@ -855,6 +880,7 @@ ONE_INSTRUCTION_NO_VALUE = {
     "SolveCase": "N11",
     "BecomePrepared": "N14",
     CHOOSE: "N16",
+    LOOK_AT_FACE_DOWN: "N18",
 }
 # (U4, "can't be countered", is the protection family's link since slice P0: a link
 # no number counts, with its word)
@@ -1034,6 +1060,9 @@ def _silent(
     ):
         # what the line sets aside is counted where another line hands it out
         names = [name for name in names if name not in _SET_ASIDE]
+    if answers.COPY_AS_IT_ENTERS in names and HANDED_TRIGGER in kinds:
+        # all the rest is the trigger the copy adds, learned whole
+        names = [answers.COPY_AS_IT_ENTERS]
     spent = energy if "GainEnergy" in names else counters
     out = answers.unanswered(names, u["links"], spent=spent, standing=standing)
     # the line's learned kinds answer what they are made of (G568)
@@ -1097,6 +1126,12 @@ def _sorted_out(reading: list[dict], rules: Rules) -> list[dict]:
 
 #: The instruction of a tap whose link names it by its own verb (``taps.TapLink``).
 THE_TAP = frozenset({"SetTapState"})
+#: The words of a tap another number answers: of a creature the card takes, or removes.
+TAPS_NOTHING_MORE = frozenset({tap_impact.STOLEN, tap_impact.ALREADY_REMOVED})
+
+
+#: "transform this enchantment, then attach it": the turn, on the attach's own line
+THE_TURN = frozenset({"Transform"})
 
 
 def _only_the_move(
@@ -1127,12 +1162,16 @@ def _only_the_move(
             allowed |= FILTER_GRANTS
     if all(lk["why"] == mu.ABOVE_ITS_PRICE for lk in excused):
         allowed |= FLIPPED_FOR
-    if all(lk["why"] == tap_impact.STOLEN for lk in excused):
+    if all(lk["why"] in TAPS_NOTHING_MORE for lk in excused):
         allowed |= THE_TAP
+    if any(lk["why"] == sv.NEVER_LEAVES for lk in excused):
+        allowed |= THE_TAP  # "Tap it.", read beside the save (``effect_events``)
     if all(lk["why"] == ar.ITSELF_NO_CREATURE for lk in excused):
         allowed |= BODY_TAKEN_OFF
     if all(lk["why"] == ck.NO_SECOND_COPY for lk in excused):
         allowed |= {SEARCH}  # the search that finds none, on a line that puts one out
+    if all(lk["why"] == bi.TURNED_OVER for lk in excused):
+        allowed |= THE_TURN
     if SEARCH in allowed:
         allowed |= SEARCH_TAIL
     if cr and section(cr) in KEYWORD_SECTIONS:
@@ -1187,14 +1226,14 @@ def _a_class(
             _only_the_move(links, effects, cr=cr, parked=parked, statics=statics)
             or (
                 not parked
-                and {lk["why"] for lk in reading} <= {bi.NO_CROSSING, bi.TOP_BAND}
+                and {lk["why"] for lk in reading} <= {bi.NO_GAIN, tr.SMALL_PUMP}
             )
         )
     ):
         # every link reads 0 as its number's own answer and the unit's links (of any
-        # role) type every effect it has: counted (the Q0 batch). A raise of no band
-        # beside another effect is counted as a raise of one is, and the other effect
-        # is asked for by name (:func:`_silent`)
+        # role) type every effect it has: counted (the Q0 batch). A raise under the
+        # run's beside another effect is counted as a raise of its own is, and the
+        # other effect is asked for by name (:func:`_silent`)
         fams = ",".join(sorted({lk["family"] for lk in reading}))
         why = min(lk["why"] for lk in reading)
         return A, f"{ZERO}: {why}", fams, 0.0, _worst(map(_zero_input, reading))
@@ -1587,6 +1626,9 @@ def _keyword_rule(u: dict, printed: set[str]) -> bool:
 _TAKES_EXILED = frozenset({"draw", "enters"})
 
 
+#: Cards exiled from the top of a library and nothing else: one, a number, or "until
+#: they exile a nonland card".
+_TOP_EXILED = (["ExileTop"], ["ExileFromTopUntil"])
 #: What an instruction types that chooses among the cards the card itself exiled.
 CHOOSE_EXILED = frozenset({"ChooseFromZone", "ExiledBySource"})
 #: The same instruction whole: it chooses one of them and the card remembers which.
@@ -1603,7 +1645,7 @@ def _fuel(u: dict, face_units: list[dict]) -> bool:
     others = [o for o in face_units if (o["face"], o["unit"]) != (u["face"], u["unit"])]
     if eff == ["GainEnergy"]:
         return any(PAY_ENERGY in o["deep"] or PAY_ENERGY in o["costs"] for o in others)
-    if eff == ["ExileTop"]:
+    if eff in _TOP_EXILED:
         # cards exiled "with ~" for another line of the card to play or take (CR
         # 607.2a): that line counts them
         return any(
@@ -1682,6 +1724,8 @@ STATIC_NO_FAMILY = "E a static no family reads"
 #: The word of a damage line whose source and target the tree both leaves out
 #: (G480 (c)): whose damage it raises is unread.
 ADDED_UNREAD = "E a copy's added ability is unread"
+#: and the learned kind of a triggered ability it adds.
+HANDED_TRIGGER = "static:Continuous/GrantTrigger"
 SIDE_UNREAD = "E who deals the damage and who takes it is left out of the tree"
 
 
@@ -1830,7 +1874,7 @@ def _no_value_kind(
     one instruction (:data:`ONE_INSTRUCTION_NO_VALUE`), fuel for its own ability
     (:func:`_fuel`, N10), its own subtype or colour (:data:`OWN_KIND_STATICS`, N12),
     no maximum hand size (CR 402.2, N15), a look at your library's top card
-    (:data:`LOOK_AT_TOP`, N18)."""
+    (:data:`LOOK_AT_TOP`, N18; at a face-down creature by its one instruction)."""
     if _turns_over(u):
         return "N7"
     if _ends_its_exile(u, eff, face_units):
@@ -2294,6 +2338,12 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             # a family counts the copy, and the text the copy adds would hide in it
             out.append(Ability(u["face"], u["unit"], E, ADDED_UNREAD, E))
             continue
+        if u["unit"] in (bodies.get(u["face"], {}).get("handed_units") or ()):
+            # the body presence reads the copy; the trigger it adds is a text handed out
+            sub = HANDED_TRIGGER
+            worth = _worth_of(W, sub, links, u)
+            out.append(Ability(u["face"], u["unit"], W, sub, sub, **worth))
+            continue
         if rules.owner_list and _type_rule(u):
             sub = "R a rule of the card's type (an intrinsic ability)"
             out.append(Ability(u["face"], u["unit"], R, sub, sub))
@@ -2421,14 +2471,17 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             out.append(Ability(u["face"], u["unit"], A, sub, A, "boost", 0.0, STATED))
             continue
         if learned:
-            out.append(
-                _learned_line(
-                    u["face"],
-                    u["unit"],
-                    learned,
-                    conditional=bool(u.get("conditional")),
-                )
+            line = _learned_line(
+                u["face"],
+                u["unit"],
+                learned,
+                conditional=bool(u.get("conditional")),
             )
+            half = f"{learned}/yours"
+            if u.get("yours_too") and half in LEARNED:
+                # a ban on every player: the opponent's half and yours, two kinds
+                line = replace(line, kinds=(*line.kinds, half))
+            out.append(line)
             continue
         out.append(Ability(u["face"], u["unit"], E, _e_sub(u), _e_group(u)))
     if rules.owner_list:

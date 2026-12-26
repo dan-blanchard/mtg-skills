@@ -103,12 +103,14 @@ from mtg_utils._analysis.links.graveyard_moves import GraveyardLink
 from mtg_utils._analysis.links.impact import (
     Board,
     _unrated_trigger,
+    as_a_label,
     card_per_use,
     counted_links,
     impact,
     plain_kill,
     side_share,
     sum_key,
+    taken_beside,
     use_value,
     weighed_outcomes,
 )
@@ -149,8 +151,9 @@ def removes(link: DeathLink) -> bool:
     blink returns it within the same ability). An exile that lasts until the
     card leaves (Oblivion Ring) is removal while it lasts. An exile the same
     ability returns under YOUR control (``deaths.kept_by_you``: Housemeld,
-    Vindictive Triumph) does not bring an opponent's permanent back to its
-    controller: removal (the coordinator's G122 (3)). A link that takes only
+    Vindictive Triumph), or only where you controlled it (Unyielding Gatekeeper),
+    does not bring an opponent's permanent back to its controller: removal (the
+    coordinator's G122 (3)). A link that takes only
     tokens the card itself made (``tokens_only``) is no removal, whoever
     controls them: "destroy all tokens created with this enchantment"
     (Tombstone Stairwell; CR 607.2c) removes nothing the card did not put
@@ -203,10 +206,16 @@ def _takes_noncreature(link: DeathLink) -> bool:
     ("Destroy target permanent" — Vindicate; Beast Within), as one that cannot
     does (Disenchant). Damage to a planeswalker or a battle is no sure removal
     of one, and a link the read cannot type (an "it" — Kudzu's land, Animate
-    Dead's sacrifice) is no evidence of a noncreature permanent."""
+    Dead's sacrifice) is no evidence of a noncreature permanent. Nor is a line
+    the card gives a creature that takes only what that creature wears
+    (Shackles of Treachery's "Whenever this creature deals damage, destroy
+    target Equipment attached to it"; the coordinator's G800): it answers an
+    Equipment on the one creature borrowed, where that creature deals damage."""
+    worn = link.rider == "attached" and link.delivery.startswith("granted")
     return (
         bool(set(link.types) - _COUNTED_OR_LEFT_OUT)
         and link.route not in _DAMAGE_TO_ANOTHER_PERMANENT
+        and not worn
     )
 
 
@@ -288,6 +297,7 @@ def sweeps_for_a_row(card: dict, board: Board) -> bool:
     the row counts the opponents' creatures)."""
     from mtg_utils._analysis.links import faces
 
+    board = as_a_label(board)
     if apart := faces.reads(card, board):
         return any(sweeps_for_a_row(one.card, one.board) for one in apart)
     share = side_share("theirs")
@@ -329,6 +339,8 @@ def sweeps_for_a_row(card: dict, board: Board) -> bool:
             use_value(
                 [(card_per_use(card, link, board, "theirs"), link) for link in items],
                 board,
+                beside=taken_beside(card, "theirs"),
+                card=card,
             ),
             2,
         )
@@ -359,7 +371,7 @@ def creature_removals(card: dict, board: Board) -> float:
     ``impact.impact``), so a planeswalker's ultimate adds nothing. The card's
     removal number (``impact(card, board, "theirs")``, which the need pages
     read) is not this."""
-    return impact(card, board, "theirs", accepts=removes_for_the_row)[0]
+    return impact(card, as_a_label(board), "theirs", accepts=removes_for_the_row)[0]
 
 
 def takes_another_permanent(
@@ -415,11 +427,20 @@ def removes_for_a_row(card: dict, board: Board) -> bool:
     # The card's share of a plain kill spell to two places: a kill under a
     # condition another player decides is half of a plain one (0.4996 of it
     # at three mana in Commander), and the line counts it. The links are the
-    # opposing side's share's (``impact.side_share``).
+    # opposing side's share's (``impact.side_share``). A creature put into its owner's
+    # library counts whole here (the digest's G780): what comes back costs its owner
+    # the draw, so such a card is the removal it was. A size nobody counted is no "no"
+    # (``impact.as_a_label``): its figure is none, and the card still removes.
     share = side_share("theirs")
+    taken = impact(
+        card,
+        as_a_label(board),
+        "theirs",
+        accepts=removes_for_the_row,
+        tucks_whole=True,
+    )[0]
     return takes_another_permanent(card, share, board.opponents) or (
-        round(creature_removals(card, board) / plain_kill(board), 2)
-        >= board.removal_fraction
+        round(taken / plain_kill(board), 2) >= board.removal_fraction
     )
 
 
@@ -1622,7 +1643,8 @@ def land_removal_kinds(links: Sequence[DeathLink]) -> frozenset[str]:
 # back (CR 400.7: a new object; CR 603.6a, 603.6c: it enters and leaves). No
 # blink view is removal (:func:`removes` takes no ``back`` ``blink`` but an
 # opponent's permanent returned under your control, ``deaths.kept_by_you``,
-# which :func:`blinks` refuses), and none
+# which :func:`blinks` refuses, and one it never gets back, where only yours returns:
+# that exile is a blink of yours AND removal of theirs), and none
 # is in :data:`KEY_VIEWS`, whose per-card form reads the removal links alone
 # (:func:`card_key_view_links`): :data:`BLINK_KEY_VIEWS` indexes them. The two
 # blink keys' lanes emit on them (ADR-0070, "the blink lanes become labels").

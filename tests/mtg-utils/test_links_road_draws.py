@@ -10,10 +10,12 @@ import pytest
 
 from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links import draws, opened
-from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.impact import BOARDS, LIMITED
 from mtg_utils.testkit import test_card
 
-LIMITED, BRAWL = BOARDS["limited"], BOARDS["brawl"]
+# (``LIMITED``: the kinds' reading; a card's own count is
+# ``test_links_own_door.py``'s)
+BRAWL = BOARDS["brawl"]
 
 
 def _gained(name: str, board=LIMITED) -> float:
@@ -47,16 +49,14 @@ def _lost(name: str, board=LIMITED) -> di.CardsLost:
         ("Tainted Indulgence", LIMITED, 1.0, 1.2),
         # it comes and it goes, a card each
         ("Cryogen Relic", LIMITED, 1.4, 1.65),
-        # X of twice X cards, X at the stated three
-        ("Stargaze", LIMITED, 1.6, 2.2),
+        # X of twice X cards, X at the stated three, and the other three a quarter each
+        ("Stargaze", LIMITED, 2.1, 2.7),
         # three cards with three Lessons buried (.099 of its casts), else one and two
         # filtered: .743 x (3 x .099 + 1.5 x .901) = 1.225
         ("Accumulate Wisdom", LIMITED, 1.1, 1.35),
-        # cast from the hand it keeps one of three; "any number" at 3 life a card is one
-        # one of three kept, two filtered: (1 + 2 x 0.25) x 0.95 x 0.78 = 1.115 (the
+        # cast from the hand it keeps one of three, two filtered: (1 + 2 x 0.25) x 0.95 x 0.78 = 1.115 (the
         # "put each of them" arm is a cast from elsewhere, none of the counted ones)
         ("See the Truth", LIMITED, 1.05, 1.18),
-        ("Blex, Vexing Pest // Search for Blex", LIMITED, 0.7, 0.9),
         # the spell's five mana once: .605 counted casts (G731), .174 of them of mana
         # value 5 or more by turn (every spell's; .11 of the instants and sorceries
         # printed, .25 of SOS's), x .95 x .75: .075
@@ -75,6 +75,8 @@ def _lost(name: str, board=LIMITED) -> di.CardsLost:
         ("Beorn the Fierce", LIMITED, 0.6, 0.75),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
+# invariant: the other rows stay; Search for Blex left them (test_links_least)
 def test_the_cards_gained(name, board, low, high):
     assert low < _gained(name, board) < high
 
@@ -100,6 +102,7 @@ def test_the_cards_gained(name, board, low, high):
         ("Arcane Omens", LIMITED, 1.0, 1.4),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_the_cards_an_opponent_loses(name, board, low, high):
     assert low < _lost(name, board).theirs < high
     assert not _lost(name, board).left

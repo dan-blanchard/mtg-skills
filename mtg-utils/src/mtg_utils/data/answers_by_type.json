@@ -1,0 +1,32 @@
+{
+ "meta": {
+  "what": "the share of limited's aimed answers that have a card type: a card's creatures removed a copy, by this repo's own number, times how much it is played; a card with two types counts for both",
+  "boards": {
+   "limited": "measured",
+   "brawl": "carried",
+   "commander": "carried"
+  },
+  "script": "~/mtg/tuner-work/cause-graph/impact/mend-words-7/answers_by_type.py",
+  "sources": [
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/limited-build/limited-pool.jsonl",
+    "sha256": "e1429526f8a7ec2087981de3c8d6b685845ae31630349334cb1dd550d0339940"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/mend-words-7/figures-limited.pkl",
+    "sha256": "191cf2ef51c68ebf61acc45f7084e8710d17a8e2094cefb481a1850ec186d5bc"
+   }
+  ]
+ },
+ "cards": 947,
+ "share": {
+  "CardType:instants": 0.5148,
+  "CardType:sorceries": 0.2549,
+  "CardType:creatures": 0.0932,
+  "CardType:enchantments": 0.0832,
+  "CardType:artifacts": 0.0581,
+  "CardType:planeswalkers": 0.0034,
+  "CardType:lands": 0.0008,
+  "CardType:battles": 0.0028
+ }
+}

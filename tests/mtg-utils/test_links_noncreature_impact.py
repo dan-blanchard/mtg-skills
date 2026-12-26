@@ -182,16 +182,14 @@ def test_a_repeatable_ability_never_reads_the_held_share():
     """G195 and the review's G, H: "{T}: Destroy target Aura attached to a
     creature." (Devout Harpist) is a repeatable ability, its once reading only
     the count-once ceiling on its repeating reading; it is never held for a
-    target, so the held share cannot switch the ceiling over: main
-    21bbbfe5's single-turn reading at its cast turn, a stated floor
-    (``noncreature-held/census-before.jsonl``: enchantment 0.08162, the
-    enchantment creatures 0.00970)."""
+    target, so the held share cannot switch the ceiling over. An Aura is an enchantment
+    and no creature (CR 303.4): its supply is the Auras', a part of the enchantments'
+    (0.08162 as main read it, before the clause was typed)."""
     got = permanents_removed(test_card("Devout Harpist"), LIMITED).theirs
     assert HELD not in got.words
-    assert TIMED_FLOOR in got.words
-    assert got.status == got.creatures_status == "stated"
-    _within(got.kinds.enchantment, 0.08170)  # from the code
-    _within(got.creatures.enchantment, 0.00970)
+    assert got.status == "measured"
+    _within(got.kinds.enchantment, 0.05874)  # from the code
+    assert got.creatures.total == 0
 
 
 @pytest.mark.parametrize(
@@ -287,26 +285,23 @@ def test_a_union_the_held_reading_does_not_measure_keeps_the_floor():
 
 
 @pytest.mark.parametrize(
-    ("board", "artifact", "creature"),
-    # Commander: the quick pass's board count (batch Q5b, q5b/hand.py: the artifact
-    # mode's 1.739923 against the enchantment mode's 0.410233)
-    [(LIMITED, 0.18893, 0.11023), (COMMANDER, 1.739923, 0.0)],
+    ("board", "artifact", "enchantment"),
+    # Commander: the quick pass's board count (batch Q5b, q5b/hand.py)
+    [(LIMITED, 0.18893, 0.210265), (COMMANDER, 1.739923, 0.410233)],
 )
-def test_farewell_takes_a_mode_whole(board, artifact, creature):
+def test_farewell_takes_its_modes_together(board, artifact, enchantment):
     """ "Choose one or more — • Exile all artifacts. • Exile all creatures. •
-    Exile all enchantments. …": the modes of one ability are the removal
-    number's alternatives (the best, not the sum); the artifact mode (with its
-    artifact creatures, 0.299 on limited) beats the enchantment mode (0.236),
-    taken whole. A sweep reads the mean count on limited; on Commander the
-    supply's counts do not carry (the run's carry marks), so the quick pass reads
-    the board's own count of the opponents' artifacts (batch Q5b), the artifact
-    creatures in it."""
+    Exile all enchantments. …": one cast takes them all, each at its full number (the
+    owner's decision 263), and an artifact creature is taken once: the creature mode
+    has it, so it is none of the artifact mode's. A sweep reads the mean count on
+    limited; on Commander the supply's counts do not carry (the run's carry marks), so
+    the quick pass reads the board's own count of the opponents' artifacts (batch
+    Q5b)."""
     got = permanents_removed(test_card("Farewell"), board).theirs
     _within(got.kinds.artifact, artifact)
-    _within(got.creatures.artifact, creature)
-    assert got.kinds.enchantment == 0
+    _within(got.kinds.enchantment, enchantment)
+    assert got.creatures.total == 0
     if board is COMMANDER:
-        assert got.creatures.total == 0
         assert SWEEP_QUICK in got.words
 
 
@@ -453,12 +448,13 @@ def test_one_target_is_aimed_at_a_land_last(board, artifact, land):
     _within(got.land, land)
 
 
-# invariant: an X its player pays had its word before
-def test_damage_of_an_x_to_a_planeswalker_is_left_with_its_word():
-    """ "Banefire deals X damage to any target.": the size its player pays for."""
+def test_damage_of_an_x_to_a_planeswalker_is_read_at_the_mana_it_leaves():
+    """ "Banefire deals X damage to any target.": the size its player pays for, by hand
+    .00684 (``test_links_damage_on_walkers.py``)."""
     got = permanents_removed(test_card("Banefire"), LIMITED)
-    assert got.theirs.kinds.total == got.theirs.alternative.total == 0
-    assert (LOYALTY, "DealDamage") in got.left
+    walker = got.theirs.alternative.planeswalker
+    assert walker == pytest.approx(0.00684, rel=0.02)
+    assert (LOYALTY, "DealDamage") not in got.left
 
 
 def test_a_narrowing_the_supply_cannot_read_is_left():
@@ -547,6 +543,8 @@ def test_nothing_reads_the_number():
     )
     assert readers == [
         "_analysis/links/ability_classes.py",  # its zero answer, for the meter
+        # the draw a permanent put on a library costs its owner; the registry reads it
+        "_analysis/links/draw_impact.py",
         "_analysis/links/families.py",
         "_analysis/links/fight_impact.py",  # a fight's casts; the registry reads it
         "_analysis/links/impact.py",  # how often a card sacrifices itself (own_end)

@@ -31,7 +31,7 @@ _CARD_IR = Path(mtg_utils.__file__).parent / "_card_ir"
 
 #: The lines read wrongly that no rule reads yet. A rule that reads one takes it out:
 #: the list may only shrink.
-OPEN_LINES = 132
+OPEN_LINES = 129
 
 
 #: What a count that does not match is told.
@@ -147,16 +147,16 @@ def test_the_open_lines_only_shrink():
 #: figures and closed lists, never a card's sentence with what to make of it.
 HOLDS: dict[str, str] = {
     "counted or measured figures, each with where it comes from": """
-        ability_boost_rates aimed_casts arrival back_faces board_counts board_length
-        body_presence boost_inputs bounce_away casts_by_set cheaper_casts class_levels
+        ability_boost_rates aimed_casts answers_by_type arrival back_faces board_counts board_length
+        body_presence boost_inputs bounce_away casts_by_set cheaper_casts class_levels coloured_symbols
         combat_targets connive counter_lift countered_share counterspell_inputs
         enduring_story energy_uses evasion event_rates exile_until fit_average_deck
         fit_shape fit_worths flash_ambush general_inputs graveyard_counts
-        graveyard_levels graveyard_supply haste_arrival kinds_beside kinds_by_set
-        kinds_held kinds_in_decks kinds_of_land kinds_played land_lead land_uses
-        life_at_most lock_auras loyalty_in_decks loyalty_uses mana_use_share
-        narrowing_presence noncreature_supply own_cast_rates own_death_leaves
-        own_fighter power_bound_keep protection_inputs protection_saves returns
+        graveyard_levels graveyard_supply haste_arrival haste_given kinds_beside kinds_by_set
+        kinds_held kinds_in_decks kinds_in_play_by_set kinds_of_land kinds_played land_lead land_uses
+        life_at_most lock_auras loyalty_in_decks loyalty_uses mana_use_share max_speed
+        narrowing_presence noncreature_supply own_cast_rates own_counts
+        own_death_leaves own_fighter power_bound_keep protection_inputs protection_saves returns
         returns_at_the_cast stay tapped_land_price trick_inputs turn_counts turn_events
         two_way_hybrid ward_share ways_given ways_to_cast""",
     "closed lists of kinds, and the reading a kind of effect gets": """
@@ -204,7 +204,7 @@ def test_every_other_file_is_of_a_known_kind():
 #: Where a printed clause may stand beside other words, and how often. Each says WHICH
 #: line is meant and none what it does; the numbers may only shrink.
 RECOGNISED = {
-    "data/open_lines.json": 118,  # the line, and why its reading is wrong
+    "data/open_lines.json": 114,  # the line, and why its reading is wrong
     "data/effect_events.json": 1,  # an example beside its kind
 }
 
@@ -376,6 +376,7 @@ WRITES_NODES = [
     "_card_ir/oracle/oracle_target.py",
     "_card_ir/oracle/oracle_trigger.py",
     "_card_ir/oracle/shapes.py",
+    "_card_ir/oracle/slots.py",
 ]
 
 CLAUSE = "a printed clause of four words or more"
@@ -390,7 +391,7 @@ WRITES = "a typed node outside the files that write them"
 #: a new sentence is a rule of ``_card_ir/oracle`` over its pattern.
 IN_PYTHON: dict[str, dict[str, int]] = {
     CLAUSE: {
-        "_analysis/bridge_ledger.py": 3,  # two are misread rows' patterns
+        "_analysis/bridge_ledger.py": 2,  # misread rows' patterns
         "_analysis/signals.py": 1,
         "_analysis/tree_synthesis/mana_ramp_lands.py": 2,
         "_analysis/tree_synthesis/mechanics_misc.py": 3,
@@ -1304,7 +1305,7 @@ def test_the_parked_expressions_only_shrink():
 #: none, and each number may only shrink: words are read by the grammar.
 EXPRESSIONS = {
     "_combinators.py": 4,
-    "clause_grammar.py": 102,
+    "clause_grammar.py": 99,
     "crosswalk/boosts.py": 1,
     "crosswalk/core.py": 1,
     "crosswalk/cost_text.py": 3,

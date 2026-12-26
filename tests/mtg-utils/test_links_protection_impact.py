@@ -180,8 +180,9 @@ def test_an_answer_is_stopped_only_when_every_kind_it_can_be_is():
     [
         # Emrakul's quality left this list in slice P4: its "can't be countered"
         # is read
-        # a colour named in answer is read (p4-worth-1); the exiled creature's own not
-        ("Éowyn, Fearless Knight", pi.QUALITY),
+        # a colour named in answer is read (p4-worth-1); a printed one that an ability
+        # gives one creature is not
+        ("Goblin Wizard", pi.QUALITY),
         # lifted, a noncreature's stay: the quick pass keeps the condition's word
         ("Gideon Blackblade", pi.CONDITIONAL),
         ("Etali, Primal Conqueror // Etali, Primal Sickness", pi.BACK_FACE),
@@ -310,6 +311,9 @@ def test_nothing_reads_the_number():
         "_analysis/links/save_impact.py",
         "_analysis/links/takes_impact.py",
         "_analysis/links/token_body_impact.py",
+        # which of two ways a trick is used: a creature's worth beside a life point's
+        # (row B6.13), itself read by the number code in ``links/`` alone
+        "_analysis/links/trick_impact.py",
     ]
 
 

@@ -13,6 +13,8 @@ file holds; later ones read the last):
   condition on "this turn" reads. One looked at as its card is cast or enters, whose
   player waits for it, reads :func:`as_cast`: the share of the asking cards' own casts
   made on a turn with it.
+- HOW MANY TOGETHER: :func:`attackers`, your creatures an effect on all of them finds in
+  an attack.
 
 THE DECK is the average deck of the sets that print cards asking for the event, each set
 weighed by those cards' play: a set's own mechanic is never averaged over sets without
@@ -26,7 +28,10 @@ from __future__ import annotations
 import functools
 import json
 from importlib.resources import files
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from mtg_utils._analysis.links.impact import Board
 
 _FILE = "data/turn_events.json"
 
@@ -82,6 +87,23 @@ def at_least(event: str, least: int, turn: int, *, after: bool = False) -> float
         return 1.0
     shares = _turns(event, after=after).get("share")
     return _on(shares[min(least, len(shares)) - 1], turn) if shares else 0.0
+
+
+def attackers(
+    turn: int, board: Board | None = None, *, together: bool = False
+) -> float:
+    """How many creatures of yours attack on your turn ``turn``; ``together``: of the
+    turns on which any does, at least that one (whom an effect on all of them finds in
+    combat where its player picks the turn). A ``board`` with more creatures of yours
+    than limited's has as many times the attackers (STATED)."""
+    mean = per_turn("attackers", turn)
+    any_does = at_least("attackers", 1, turn) if together else 1.0
+    count = mean / any_does if any_does else 0.0
+    if board is not None:
+        from mtg_utils._analysis.links.impact import LIMITED
+
+        count *= board.your_creatures / LIMITED.your_creatures
+    return max(1.0, count) if together else count
 
 
 def beside_a_creature(event: str, least: int, turn: int) -> float:

@@ -126,10 +126,12 @@ def test_what_is_discarded_and_one_more_is_one_card() -> None:
     assert di.cards_gained(celes, BRAWL) == pytest.approx(0.55, rel=0.02)
 
 
-# invariant: "that many cards minus one" is no count of cards gained
-@pytest.mark.parametrize("name", ["Dark Deal", "Sycorax Commander"])
-def test_one_fewer_than_discarded_is_no_card(name: str) -> None:
-    assert all(link.amount is None for link in card_draw_links(test_card(name)))
+# invariant: "that many cards minus one" is no count of cards gained (Dark Deal's one
+# card given up: test_links_judged_single_2)
+def test_one_fewer_than_discarded_is_no_card() -> None:
+    links = card_draw_links(test_card("Sycorax Commander"))
+    assert links
+    assert all(link.amount is None for link in links)
 
 
 # invariant: the line is opened for its tokens' condition; its exile was learned
@@ -172,12 +174,10 @@ def test_the_hand_and_one_more_is_one_card(name: str, gained: float) -> None:
     [
         ("Choco, Seeker of Paradise", op.SECOND_KEEP),
         ("Wakanda Forever!", op.SECOND_KEEP),
-        ("Atris, Oracle of Half-Truths", op.PILE_REST),
-        ("Sauron's Ransom", op.PILE_REST),
-        ("Riddles in the Dark", op.PILE_REST),
         ("Sphinx of Clear Skies", op.PILE_REST),
     ],
 )
+# invariant: the piles an opponent chooses are read now, the rest stays open
 def test_an_uncounted_part_of_a_look_opens_its_line(name: str, word: str) -> None:
     assert word in _words(name)
 
@@ -187,13 +187,23 @@ def test_an_uncounted_part_of_a_look_opens_its_line(name: str, word: str) -> Non
     ("name", "family"),
     [
         ("Choco, Seeker of Paradise", "draw"),
-        ("Atris, Oracle of Half-Truths", "draw"),
         ("Wakanda Forever!", "mill"),
     ],
 )
+# invariant: a pile that is read now left the list; the others' cards stand
 def test_what_the_look_reads_stands(name: str, family: str) -> None:
     assert _figures(name, family)
     assert _words(name)
+
+
+# the draw's pile stands, and the pile not taken is the mill's
+@pytest.mark.parametrize(
+    "name", ["Atris, Oracle of Half-Truths", "Sauron's Ransom", "Riddles in the Dark"]
+)
+def test_the_pile_not_taken_is_milled(name: str) -> None:
+    assert _figures(name, "draw")
+    assert _figures(name, "mill")
+    assert op.PILE_REST not in _words(name)
 
 
 # invariant: piles of cards already in graveyards are no cards of your library

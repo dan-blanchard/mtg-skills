@@ -79,7 +79,7 @@ from mtg_utils.testkit import test_card
         (
             "Mouser Mark III",
             "limited",
-            11.7390,
+            12.3889,  # another artifact in TMT: .41 .57 .66 .71 of turns 3 to 6
             "R2T.S1.w3",
         ),  # from the code  ; the curve by size, 2026-12-24
         (
@@ -143,14 +143,14 @@ def test_a_vehicle_with_haste_attacks_only_when_crewed():
         assert got.status == qp.QUICK
 
 
-# invariant: the base's dearer crew price leaves it nothing too
+# invariant: the creatures tapped for it leave it nothing on the base too
 def test_a_vehicle_no_better_than_its_crew_answers_0():
-    """A 0/8 flier once charged, station 12+: the creatures tapped for it are worth as
-    much on every own turn (CR 702.184a)."""
-    card = test_card("Uthros Research Craft")
-    got = bp.presence(card, LIMITED)
+    """Lumen-Class Frigate on Brawl, station 12+: the creatures tapped for it are worth
+    as much (CR 702.184a)."""
+    card = test_card("Lumen-Class Frigate")
+    got = bp.presence(card, BRAWL)
     assert (got.value, got.status) == (0, qp.QUICK)
-    row = fm.card_row(card, LIMITED)
+    row = fm.card_row(card, BRAWL)
     body = [a for a in ac.classify(row) if a.keyword == ac.BODY]
     assert [(a.cls, a.sub) for a in body] == [(ac.A, f"{ac.ZERO}: {bp.NO_BETTER}")]
 

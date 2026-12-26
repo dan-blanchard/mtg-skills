@@ -1,0 +1,1427 @@
+{
+  "program": "phase's own parser, oracle-gen of v0.133.0, on the printed card with the one phrase exchanged",
+  "lines": [
+    {
+      "card": "Skullmulcher",
+      "starts": "When ~ enters",
+      "exchanged": [
+        "it devoured",
+        "you control"
+      ],
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "Draw",
+            "count": {
+              "type": "Ref",
+              "qty": {
+                "type": "ObjectCount",
+                "filter": {
+                  "type": "Typed",
+                  "type_filters": [
+                    "Creature"
+                  ],
+                  "controller": "You"
+                }
+              }
+            },
+            "target": {
+              "type": "Controller"
+            }
+          }
+        },
+        "asks": null
+      }
+    },
+    {
+      "card": "Marrow Chomper",
+      "starts": "When ~ enters",
+      "exchanged": [
+        "it devoured",
+        "you control"
+      ],
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "GainLife",
+            "amount": {
+              "type": "Multiply",
+              "factor": 2,
+              "inner": {
+                "type": "Ref",
+                "qty": {
+                  "type": "ObjectCount",
+                  "filter": {
+                    "type": "Typed",
+                    "type_filters": [
+                      "Creature"
+                    ],
+                    "controller": "You"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "asks": null
+      }
+    },
+    {
+      "card": "Tar Fiend",
+      "starts": "When ~ enters",
+      "exchanged": [
+        "it devoured",
+        "you control"
+      ],
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "Discard",
+            "count": {
+              "type": "Ref",
+              "qty": {
+                "type": "ObjectCount",
+                "filter": {
+                  "type": "Typed",
+                  "type_filters": [
+                    "Creature"
+                  ],
+                  "controller": "You"
+                }
+              }
+            },
+            "target": {
+              "type": "Player"
+            }
+          },
+          "declares_chosen_group": 2147483648
+        },
+        "asks": null
+      }
+    },
+    {
+      "card": "Voracious Dragon",
+      "starts": "When ~ enters",
+      "exchanged": [
+        "it devoured",
+        "you control"
+      ],
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "DealDamage",
+            "amount": {
+              "type": "Multiply",
+              "factor": 2,
+              "inner": {
+                "type": "Ref",
+                "qty": {
+                  "type": "ObjectCount",
+                  "filter": {
+                    "type": "Typed",
+                    "type_filters": [
+                      {
+                        "Subtype": "Goblin"
+                      }
+                    ],
+                    "controller": "You"
+                  }
+                }
+              }
+            },
+            "target": {
+              "type": "Any"
+            }
+          }
+        },
+        "asks": null
+      }
+    },
+    {
+      "card": "Ephara, God of the Polis",
+      "starts": "At the beginning of each upkeep",
+      "exchanged": [
+        "last turn",
+        "this turn"
+      ],
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "Draw",
+            "count": {
+              "type": "Fixed",
+              "value": 1
+            },
+            "target": {
+              "type": "Controller"
+            }
+          }
+        },
+        "asks": {
+          "type": "QuantityComparison",
+          "lhs": {
+            "type": "Ref",
+            "qty": {
+              "type": "BattlefieldEntriesThisTurn",
+              "player": {
+                "type": "Controller"
+              },
+              "filter": {
+                "type": "Typed",
+                "type_filters": [
+                  "Creature"
+                ],
+                "properties": [
+                  {
+                    "type": "Another"
+                  }
+                ]
+              }
+            }
+          },
+          "comparator": "GE",
+          "rhs": {
+            "type": "Fixed",
+            "value": 1
+          }
+        }
+      }
+    },
+    {
+      "card": "You Cannot Pass!",
+      "starts": "Destroy",
+      "exchanged": [
+        "a legendary creature",
+        "~"
+      ],
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "Destroy",
+            "target": {
+              "type": "Typed",
+              "type_filters": [
+                "Creature"
+              ],
+              "properties": [
+                {
+                  "type": "CombatRelation",
+                  "relation": {
+                    "BlockPairing": {
+                      "direction": "Either",
+                      "scope": "ThisTurn"
+                    }
+                  },
+                  "subject": "Source"
+                }
+              ]
+            }
+          }
+        },
+        "asks": null
+      }
+    },
+    {
+      "card": "Time to Reflect",
+      "starts": "Exile",
+      "exchanged": [
+        "a Zombie",
+        "~"
+      ],
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "ChangeZone",
+            "destination": "Exile",
+            "target": {
+              "type": "Typed",
+              "type_filters": [
+                "Creature"
+              ],
+              "properties": [
+                {
+                  "type": "CombatRelation",
+                  "relation": {
+                    "BlockPairing": {
+                      "direction": "Either",
+                      "scope": "ThisTurn"
+                    }
+                  },
+                  "subject": "Source"
+                }
+              ]
+            }
+          }
+        },
+        "asks": null
+      }
+    },
+    {
+      "card": "Grave Scrabbler",
+      "starts": "When ~ enters",
+      "exchanged": [
+        "madness cost was",
+        "prowl cost was"
+      ],
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "ChangeZone",
+            "origin": "Graveyard",
+            "destination": "Hand",
+            "target": {
+              "type": "Typed",
+              "type_filters": [
+                "Creature"
+              ],
+              "properties": [
+                {
+                  "type": "InZone",
+                  "zone": "Graveyard"
+                }
+              ]
+            }
+          },
+          "optional": true
+        },
+        "asks": {
+          "type": "CastVariantPaid",
+          "variant": "Prowl"
+        }
+      }
+    },
+    {
+      "card": "Overgrown Pest",
+      "starts": "When ~ enters",
+      "exchanged": [
+        "double-faced",
+        "creature"
+      ],
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "Dig",
+            "player": {
+              "type": "Controller"
+            },
+            "count": {
+              "type": "Fixed",
+              "value": 5
+            },
+            "destination": "Hand",
+            "keep_count": 1,
+            "up_to": true,
+            "filter": {
+              "type": "Or",
+              "filters": [
+                {
+                  "type": "Typed",
+                  "type_filters": [
+                    "Land"
+                  ]
+                },
+                {
+                  "type": "Typed",
+                  "type_filters": [
+                    "Creature"
+                  ]
+                }
+              ]
+            },
+            "rest_destination": "Library",
+            "rest_order": "random",
+            "reveal": true
+          }
+        },
+        "asks": null
+      }
+    },
+    {
+      "card": "Smoke Teller",
+      "starts": "{1}{U}",
+      "exchanged": [
+        "Look at",
+        "Destroy"
+      ],
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "Destroy",
+            "target": {
+              "type": "Typed",
+              "type_filters": [
+                "Creature"
+              ],
+              "properties": [
+                {
+                  "type": "FaceDown"
+                }
+              ]
+            }
+          }
+        },
+        "asks": null
+      }
+    },
+    {
+      "card": "Aven Soulgazer",
+      "starts": "{2}{W}",
+      "exchanged": [
+        "Look at",
+        "Tap"
+      ],
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "SetTapState",
+            "target": {
+              "type": "Typed",
+              "type_filters": [
+                "Creature"
+              ],
+              "properties": [
+                {
+                  "type": "FaceDown"
+                }
+              ]
+            },
+            "scope": {
+              "type": "Single"
+            },
+            "state": {
+              "type": "Tap"
+            }
+          }
+        },
+        "asks": null
+      }
+    },
+    {
+      "card": "Misty Salon",
+      "starts": "When you unlock",
+      "exchanged": [
+        "unlocked doors among Rooms",
+        "creatures"
+      ],
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "Token",
+            "name": "Spirit",
+            "power": {
+              "type": "Quantity",
+              "value": {
+                "type": "Ref",
+                "qty": {
+                  "type": "ObjectCount",
+                  "filter": {
+                    "type": "Typed",
+                    "type_filters": [
+                      "Creature"
+                    ],
+                    "controller": "You"
+                  }
+                }
+              }
+            },
+            "toughness": {
+              "type": "Quantity",
+              "value": {
+                "type": "Ref",
+                "qty": {
+                  "type": "ObjectCount",
+                  "filter": {
+                    "type": "Typed",
+                    "type_filters": [
+                      "Creature"
+                    ],
+                    "controller": "You"
+                  }
+                }
+              }
+            },
+            "types": [
+              "Creature",
+              "Spirit"
+            ],
+            "colors": [
+              "Blue"
+            ],
+            "keywords": [
+              "Flying"
+            ],
+            "count": {
+              "type": "Fixed",
+              "value": 1
+            },
+            "owner": {
+              "type": "Controller"
+            }
+          }
+        },
+        "asks": null
+      }
+    },
+    {
+      "card": "Black Hole",
+      "starts": "Destroy",
+      "exchanged": [
+        "Attractions you've visited this turn",
+        "creatures you control"
+      ],
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "Destroy",
+            "target": {
+              "type": "Typed",
+              "type_filters": [
+                "Creature"
+              ]
+            }
+          },
+          "sub_ability": {
+            "effect": {
+              "type": "Destroy",
+              "target": {
+                "type": "Typed",
+                "type_filters": [
+                  "Creature"
+                ],
+                "properties": [
+                  {
+                    "type": "Another"
+                  }
+                ]
+              }
+            },
+            "multi_target": {
+              "max": {
+                "type": "Ref",
+                "qty": {
+                  "type": "ObjectCount",
+                  "filter": {
+                    "type": "Typed",
+                    "type_filters": [
+                      "Creature"
+                    ],
+                    "controller": "You"
+                  }
+                }
+              }
+            },
+            "instruction_join": "ListSlot"
+          }
+        },
+        "asks": null
+      }
+    },
+    {
+      "card": "Storybook Ride",
+      "starts": "Visit",
+      "exchanged": [
+        "Attractions you've visited this turn (including this one)",
+        "creatures you control"
+      ],
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "ExileTop",
+            "player": {
+              "type": "Controller"
+            },
+            "count": {
+              "type": "Ref",
+              "qty": {
+                "type": "ObjectCount",
+                "filter": {
+                  "type": "Typed",
+                  "type_filters": [
+                    "Creature"
+                  ],
+                  "controller": "You"
+                }
+              }
+            },
+            "position": {
+              "type": "Top"
+            }
+          },
+          "sub_ability": {
+            "effect": {
+              "type": "GrantCastingPermission",
+              "permission": {
+                "type": "PlayFromExile",
+                "duration": "UntilEndOfTurn"
+              },
+              "target": {
+                "type": "TrackedSet"
+              }
+            },
+            "sub_ability": {
+              "effect": {
+                "type": "CreateDelayedTrigger",
+                "condition": {
+                  "type": "AtNextPhase",
+                  "phase": "End"
+                },
+                "effect": {
+                  "effect": {
+                    "type": "PutAtLibraryPosition",
+                    "target": {
+                      "type": "ParentTarget"
+                    },
+                    "count": {
+                      "type": "Fixed",
+                      "value": 1
+                    },
+                    "position": {
+                      "type": "Bottom"
+                    }
+                  }
+                },
+                "uses_tracked_set": true
+              }
+            }
+          }
+        },
+        "asks": null
+      }
+    },
+    {
+      "card": "Squirrel Squatters",
+      "starts": "Whenever ~ attacks",
+      "exchanged": [
+        "Attraction you've visited this turn",
+        "creature you control"
+      ],
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "Token",
+            "name": "Squirrel",
+            "power": {
+              "type": "Fixed",
+              "value": 1
+            },
+            "toughness": {
+              "type": "Fixed",
+              "value": 1
+            },
+            "types": [
+              "Creature",
+              "Squirrel"
+            ],
+            "colors": [
+              "Green"
+            ],
+            "tapped": true,
+            "count": {
+              "type": "Ref",
+              "qty": {
+                "type": "ObjectCount",
+                "filter": {
+                  "type": "Typed",
+                  "type_filters": [
+                    "Creature"
+                  ],
+                  "controller": "You"
+                }
+              }
+            },
+            "owner": {
+              "type": "Controller"
+            },
+            "enters_attacking": true
+          }
+        },
+        "asks": null
+      }
+    },
+    {
+      "card": "Desolation",
+      "starts": "At the beginning",
+      "exchanged": [
+        "tapped a land for mana",
+        "drew two or more cards"
+      ],
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "Sacrifice",
+            "target": {
+              "type": "Typed",
+              "type_filters": [
+                "Land"
+              ]
+            },
+            "count": {
+              "type": "Fixed",
+              "value": 1
+            }
+          },
+          "sub_ability": {
+            "effect": {
+              "type": "DamageEachPlayer",
+              "amount": {
+                "type": "Fixed",
+                "value": 2
+              },
+              "player_filter": {
+                "type": "All"
+              }
+            }
+          },
+          "player_scope": {
+            "type": "PlayerAttribute",
+            "relation": {
+              "type": "All"
+            },
+            "attr": {
+              "type": "CardsDrawnThisTurn",
+              "player": {
+                "type": "ScopedPlayer"
+              }
+            },
+            "comparator": "GE",
+            "value": {
+              "type": "Fixed",
+              "value": 2
+            }
+          }
+        },
+        "asks": null
+      }
+    },
+    {
+      "card": "Oblivious Bookworm",
+      "starts": "At the beginning",
+      "exchanged": [
+        "you turned a permanent face up",
+        "you've cast a creature spell"
+      ],
+      "and_by_a_rule": {
+        "rule": "entered-face-down",
+        "exchanged": [
+          "a permanent entered the battlefield face down",
+          "a face-down permanent entered the battlefield"
+        ]
+      },
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "Draw",
+            "count": {
+              "type": "Fixed",
+              "value": 1
+            },
+            "target": {
+              "type": "Controller"
+            }
+          },
+          "sub_ability": {
+            "effect": {
+              "type": "Discard",
+              "count": {
+                "type": "Fixed",
+                "value": 1
+              },
+              "target": {
+                "type": "Controller"
+              }
+            },
+            "condition": {
+              "type": "Not",
+              "condition": {
+                "type": "Or",
+                "conditions": [
+                  {
+                    "type": "QuantityCheck",
+                    "lhs": {
+                      "type": "Ref",
+                      "qty": {
+                        "type": "BattlefieldEntriesThisTurn",
+                        "player": {
+                          "type": "Controller"
+                        },
+                        "filter": {
+                          "type": "Typed",
+                          "type_filters": [
+                            "Permanent"
+                          ],
+                          "properties": [
+                            {
+                              "type": "FaceDown"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "comparator": "GE",
+                    "rhs": {
+                      "type": "Fixed",
+                      "value": 1
+                    }
+                  },
+                  {
+                    "type": "QuantityCheck",
+                    "lhs": {
+                      "type": "Ref",
+                      "qty": {
+                        "type": "SpellsCast",
+                        "scope": "Controller",
+                        "filter": {
+                          "type": "Typed",
+                          "type_filters": [
+                            "Creature"
+                          ]
+                        }
+                      }
+                    },
+                    "comparator": "GE",
+                    "rhs": {
+                      "type": "Fixed",
+                      "value": 1
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "optional": true
+        },
+        "asks": null
+      }
+    },
+    {
+      "card": "Marchesa, Resolute Monarch",
+      "starts": "At the beginning",
+      "exchanged": [
+        "since your last turn",
+        "this turn"
+      ],
+      "and_by_a_rule": {
+        "rule": "who-was-dealt-damage",
+        "exchanged": [
+          "you haven't been dealt combat damage",
+          "an opponent was dealt combat damage"
+        ]
+      },
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "Draw",
+            "count": {
+              "type": "Fixed",
+              "value": 1
+            },
+            "target": {
+              "type": "Controller"
+            }
+          },
+          "sub_ability": {
+            "effect": {
+              "type": "LoseLife",
+              "amount": {
+                "type": "Fixed",
+                "value": 1
+              },
+              "target": {
+                "type": "Controller"
+              }
+            }
+          }
+        },
+        "asks": {
+          "type": "QuantityComparison",
+          "lhs": {
+            "type": "Ref",
+            "qty": {
+              "type": "DamageDealtThisTurn",
+              "source": {
+                "type": "Any"
+              },
+              "target": {
+                "type": "And",
+                "filters": [
+                  {
+                    "type": "Player"
+                  },
+                  {
+                    "type": "Typed",
+                    "controller": "Opponent"
+                  }
+                ]
+              },
+              "damage_kind": "CombatOnly"
+            }
+          },
+          "comparator": "GE",
+          "rhs": {
+            "type": "Fixed",
+            "value": 1
+          }
+        }
+      }
+    },
+    {
+      "card": "Concert Kaboomist",
+      "starts": "When ~ enters",
+      "exchanged": [
+        "since the beginning of your last turn",
+        "this turn"
+      ],
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "DealDamage",
+            "amount": {
+              "type": "Ref",
+              "qty": {
+                "type": "SpellsCast",
+                "scope": "Controller",
+                "filter": {
+                  "type": "Typed",
+                  "type_filters": [
+                    "Card",
+                    {
+                      "Non": "Creature"
+                    }
+                  ]
+                }
+              }
+            },
+            "target": {
+              "type": "Typed",
+              "controller": "Opponent"
+            }
+          },
+          "declares_chosen_group": 2147483648
+        },
+        "asks": null
+      }
+    }
+  ],
+  "rules": [
+    {
+      "rule": "entered-face-down",
+      "card": "Tunnel Tipster",
+      "starts": "At the beginning",
+      "stands": "a face-down creature entered the battlefield",
+      "ours": "a creature entered the battlefield face down",
+      "phases": "a face-down creature entered the battlefield",
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "PutCounter",
+            "counter_type": "P1P1",
+            "count": {
+              "type": "Fixed",
+              "value": 1
+            },
+            "target": {
+              "type": "SelfRef"
+            }
+          }
+        },
+        "asks": {
+          "type": "QuantityComparison",
+          "lhs": {
+            "type": "Ref",
+            "qty": {
+              "type": "BattlefieldEntriesThisTurn",
+              "player": {
+                "type": "Controller"
+              },
+              "filter": {
+                "type": "Typed",
+                "type_filters": [
+                  "Creature"
+                ],
+                "properties": [
+                  {
+                    "type": "FaceDown"
+                  }
+                ]
+              }
+            }
+          },
+          "comparator": "GE",
+          "rhs": {
+            "type": "Fixed",
+            "value": 1
+          }
+        }
+      }
+    },
+    {
+      "rule": "entered-face-down",
+      "card": "Lady of Laughter",
+      "starts": "At the beginning",
+      "stands": "two or more nonland permanents entered the battlefield",
+      "ours": "two or more nonland permanents entered the battlefield face down",
+      "phases": "two or more face-down nonland permanents entered the battlefield",
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "Draw",
+            "count": {
+              "type": "Fixed",
+              "value": 1
+            },
+            "target": {
+              "type": "Controller"
+            }
+          }
+        },
+        "asks": {
+          "type": "QuantityComparison",
+          "lhs": {
+            "type": "Ref",
+            "qty": {
+              "type": "BattlefieldEntriesThisTurn",
+              "player": {
+                "type": "Controller"
+              },
+              "filter": {
+                "type": "Typed",
+                "type_filters": [
+                  "Permanent",
+                  {
+                    "Non": "Land"
+                  }
+                ],
+                "properties": [
+                  {
+                    "type": "FaceDown"
+                  }
+                ]
+              }
+            }
+          },
+          "comparator": "GE",
+          "rhs": {
+            "type": "Fixed",
+            "value": 2
+          }
+        }
+      }
+    },
+    {
+      "rule": "entered-face-down",
+      "card": "Lictor",
+      "starts": "When ~ enters",
+      "stands": "a creature entered the battlefield",
+      "ours": "a creature entered the battlefield face down",
+      "phases": "a face-down creature entered the battlefield",
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "Token",
+            "name": "Tyranid Warrior",
+            "power": {
+              "type": "Fixed",
+              "value": 3
+            },
+            "toughness": {
+              "type": "Fixed",
+              "value": 3
+            },
+            "types": [
+              "Creature",
+              "Tyranid",
+              "Warrior"
+            ],
+            "colors": [
+              "Green"
+            ],
+            "keywords": [
+              "Trample"
+            ],
+            "count": {
+              "type": "Fixed",
+              "value": 1
+            },
+            "owner": {
+              "type": "Controller"
+            }
+          }
+        },
+        "asks": {
+          "type": "QuantityComparison",
+          "lhs": {
+            "type": "Ref",
+            "qty": {
+              "type": "BattlefieldEntriesThisTurn",
+              "player": {
+                "type": "Opponent",
+                "aggregate": "Max"
+              },
+              "filter": {
+                "type": "Typed",
+                "type_filters": [
+                  "Creature"
+                ],
+                "properties": [
+                  {
+                    "type": "FaceDown"
+                  }
+                ]
+              }
+            }
+          },
+          "comparator": "GE",
+          "rhs": {
+            "type": "Fixed",
+            "value": 1
+          }
+        }
+      }
+    },
+    {
+      "rule": "entered-face-down",
+      "card": "Chakra Meditation",
+      "starts": "Whenever",
+      "stands": "there are three or more Lesson cards in your graveyard",
+      "ours": "a permanent entered the battlefield face down under your control this turn",
+      "phases": "a face-down permanent entered the battlefield under your control this turn",
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "Draw",
+            "count": {
+              "type": "Fixed",
+              "value": 1
+            },
+            "target": {
+              "type": "Controller"
+            }
+          },
+          "sub_ability": {
+            "effect": {
+              "type": "Discard",
+              "count": {
+                "type": "Fixed",
+                "value": 1
+              },
+              "target": {
+                "type": "Controller"
+              }
+            },
+            "condition": {
+              "type": "QuantityCheck",
+              "lhs": {
+                "type": "Ref",
+                "qty": {
+                  "type": "BattlefieldEntriesThisTurn",
+                  "player": {
+                    "type": "Controller"
+                  },
+                  "filter": {
+                    "type": "Typed",
+                    "type_filters": [
+                      "Permanent"
+                    ],
+                    "properties": [
+                      {
+                        "type": "FaceDown"
+                      }
+                    ]
+                  }
+                }
+              },
+              "comparator": "LT",
+              "rhs": {
+                "type": "Fixed",
+                "value": 1
+              }
+            }
+          }
+        },
+        "asks": null
+      }
+    },
+    {
+      "rule": "who-was-dealt-damage",
+      "card": "Edgar, Moonlit Sovereign",
+      "starts": "At the beginning",
+      "stands": "you didn't cast a spell this turn",
+      "ours": "an opponent was dealt combat damage this turn",
+      "phases": "an opponent was dealt combat damage this turn",
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "PutCounter",
+            "counter_type": "P1P1",
+            "count": {
+              "type": "Fixed",
+              "value": 2
+            },
+            "target": {
+              "type": "SelfRef"
+            }
+          }
+        },
+        "asks": {
+          "type": "QuantityComparison",
+          "lhs": {
+            "type": "Ref",
+            "qty": {
+              "type": "DamageDealtThisTurn",
+              "source": {
+                "type": "Any"
+              },
+              "target": {
+                "type": "And",
+                "filters": [
+                  {
+                    "type": "Player"
+                  },
+                  {
+                    "type": "Typed",
+                    "controller": "Opponent"
+                  }
+                ]
+              },
+              "damage_kind": "CombatOnly"
+            }
+          },
+          "comparator": "GE",
+          "rhs": {
+            "type": "Fixed",
+            "value": 1
+          }
+        }
+      }
+    },
+    {
+      "rule": "who-was-dealt-damage",
+      "card": "Boarded Window",
+      "starts": "At the beginning",
+      "stands": "you were dealt 4 or more damage this turn",
+      "ours": "an opponent was dealt noncombat damage this turn",
+      "phases": "an opponent was dealt noncombat damage this turn",
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "ChangeZone",
+            "destination": "Exile",
+            "target": {
+              "type": "SelfRef"
+            }
+          }
+        },
+        "asks": {
+          "type": "QuantityComparison",
+          "lhs": {
+            "type": "Ref",
+            "qty": {
+              "type": "DamageDealtThisTurn",
+              "source": {
+                "type": "Any"
+              },
+              "target": {
+                "type": "And",
+                "filters": [
+                  {
+                    "type": "Player"
+                  },
+                  {
+                    "type": "Typed",
+                    "controller": "Opponent"
+                  }
+                ]
+              },
+              "damage_kind": "NoncombatOnly"
+            }
+          },
+          "comparator": "GE",
+          "rhs": {
+            "type": "Fixed",
+            "value": 1
+          }
+        }
+      }
+    },
+    {
+      "rule": "who-was-dealt-damage",
+      "card": "Boarded Window",
+      "starts": "At the beginning",
+      "stands": "you were dealt 4 or more damage this turn",
+      "ours": "you've been dealt 3 or more damage this turn",
+      "phases": "you've been dealt 3 or more damage this turn",
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "ChangeZone",
+            "destination": "Exile",
+            "target": {
+              "type": "SelfRef"
+            }
+          }
+        },
+        "asks": {
+          "type": "QuantityComparison",
+          "lhs": {
+            "type": "Ref",
+            "qty": {
+              "type": "DamageDealtThisTurn",
+              "source": {
+                "type": "Any"
+              },
+              "target": {
+                "type": "And",
+                "filters": [
+                  {
+                    "type": "Player"
+                  },
+                  {
+                    "type": "Typed",
+                    "controller": "You"
+                  }
+                ]
+              }
+            }
+          },
+          "comparator": "GE",
+          "rhs": {
+            "type": "Fixed",
+            "value": 3
+          }
+        }
+      }
+    },
+    {
+      "rule": "each-player-who-did",
+      "card": "Abyssal Gatekeeper",
+      "starts": "When ~ dies",
+      "stands": "each player",
+      "ours": "each player who drew two or more cards this turn",
+      "phases": "each player who drew two or more cards this turn",
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "Sacrifice",
+            "target": {
+              "type": "Typed",
+              "type_filters": [
+                "Creature"
+              ]
+            },
+            "count": {
+              "type": "Fixed",
+              "value": 1
+            }
+          },
+          "player_scope": {
+            "type": "PlayerAttribute",
+            "relation": {
+              "type": "All"
+            },
+            "attr": {
+              "type": "CardsDrawnThisTurn",
+              "player": {
+                "type": "ScopedPlayer"
+              }
+            },
+            "comparator": "GE",
+            "value": {
+              "type": "Fixed",
+              "value": 2
+            }
+          }
+        },
+        "asks": null
+      }
+    },
+    {
+      "rule": "each-player-who-did",
+      "card": "Akki Blizzard-Herder",
+      "starts": "When ~ dies",
+      "stands": "each player",
+      "ours": "each opponent who drew three or more cards this turn",
+      "phases": "each opponent who drew three or more cards this turn",
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "Sacrifice",
+            "target": {
+              "type": "Typed",
+              "type_filters": [
+                "Land"
+              ]
+            },
+            "count": {
+              "type": "Fixed",
+              "value": 1
+            }
+          },
+          "player_scope": {
+            "type": "PlayerAttribute",
+            "relation": {
+              "type": "Opponent"
+            },
+            "attr": {
+              "type": "CardsDrawnThisTurn",
+              "player": {
+                "type": "ScopedPlayer"
+              }
+            },
+            "comparator": "GE",
+            "value": {
+              "type": "Fixed",
+              "value": 3
+            }
+          }
+        },
+        "asks": null
+      }
+    },
+    {
+      "rule": "each-player-who-did",
+      "card": "Siege Rhino",
+      "starts": "When ~ enters",
+      "stands": "each opponent",
+      "ours": "each opponent who drew two or more cards this turn",
+      "phases": "each opponent who drew two or more cards this turn",
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "LoseLife",
+            "amount": {
+              "type": "Fixed",
+              "value": 3
+            }
+          },
+          "sub_ability": {
+            "effect": {
+              "type": "GainLife",
+              "amount": {
+                "type": "Fixed",
+                "value": 3
+              }
+            }
+          },
+          "player_scope": {
+            "type": "PlayerAttribute",
+            "relation": {
+              "type": "Opponent"
+            },
+            "attr": {
+              "type": "CardsDrawnThisTurn",
+              "player": {
+                "type": "ScopedPlayer"
+              }
+            },
+            "comparator": "GE",
+            "value": {
+              "type": "Fixed",
+              "value": 2
+            }
+          }
+        },
+        "asks": null
+      }
+    }
+  ]
+}

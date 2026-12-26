@@ -62,19 +62,21 @@ def test_the_two_way_symbols_file_is_the_counted_one() -> None:
         ("Boomerang Basics", "card draw", "yours", 0.67, 0.82),
         # one of each: three tokens on .67 of its copies
         ("A Killer Among Us", "tokens", "yours", 1.8, 2.2),
-        # two 3/3s where one stood: twice .225
-        ("Polukranos Reborn", "tokens", "turned over: yours", 0.4, 0.5),
+        # two 3/3s where one stood: on .276 of its copies it turns over, late, and there
+        # it dies a third of the time before the game ends, no other Hydra beside: .17
+        ("Polukranos Reborn", "tokens", "turned over: yours", 0.12, 0.22),
         # the bite spell's reading, as Rocky Rebuke's: .69
         ("Monstrous Emergence", "removal", "theirs", 0.62, 0.76),
-        # a card for each of the .7 to .8 uses
-        ("Olivia's Dragoon", "card draw", "yours: cards given up", 0.65, 0.9),
-        # two cards for each of its .175 returns
-        ("Haunted Dead", "card draw", "yours: cards given up", 0.3, 0.38),
+        # a card for each of the .82 uses (.95 of them make a counter)
+        ("Psychic Frog", "card draw", "yours: cards given up", 0.65, 0.9),
+        # two cards for each of its .28 returns (counted: .351 a game it was cast in)
+        ("Haunted Dead", "card draw", "yours: cards given up", 0.5, 0.62),
         # 8 among three of the X it is paid with, or 4 to each of two:
         # .66 cast x 2 x about .7
         ("Meteor Swarm", "removal", "theirs", 0.85, 1.05),
     ],
 )
+# invariant: Psychic Frog stands for Olivia's Dragoon, whose price is no longer paid
 def test_the_mended_shapes(
     name: str, family: str, part: str, low: float, high: float
 ) -> None:
@@ -123,8 +125,8 @@ def test_the_two_ways_to_aim_are_options() -> None:
 
 def test_tokens_under_different_conditions_do_not_add() -> None:
     # the second asks the city's blessing too: the better of the two, not their sum
-    # (a 1/1 first striker's Cat on the rounds you gain life: 7.9 points, 15.8 if both)
-    assert 6 < token_bodies(test_card("Ocelot Pride"), LIMITED).body < 10
+    # (a Cat on .49 of 3.4 end steps, counted with its own lifelink: 12 points, 24 if both)
+    assert 10 < token_bodies(test_card("Ocelot Pride"), LIMITED).body < 14
 
 
 def test_a_split_reaches_no_further_than_the_damage() -> None:

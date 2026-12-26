@@ -26,7 +26,8 @@ from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import impact as im
 from mtg_utils.testkit import test_card
 
-LIMITED = im.BOARDS["limited"]
+# (the kinds' reading; a card's own count is ``test_links_own_door.py``'s)
+LIMITED = im.LIMITED
 BRAWL = im.BOARDS["brawl"]
 COMMANDER = im.BOARDS["commander"]
 BOARDS = (LIMITED, BRAWL, COMMANDER)
@@ -40,7 +41,9 @@ def _parts(name: str, board: im.Board) -> dict[tuple[str, str], float]:
 HAND = [
     ("Part the Waterveil", ("ExtraTurn", "yours"), 0.657830, 0.433305, 0.566602),
     ("Full Throttle", ("AdditionalPhase", "yours"), 1.315660, 0.866609, 1.133205),
-    ("Full Throttle", ("Untap", "yours"), 0.657830, 0.433305, 0.566602),
+    # both extra combats untap the creatures that attacked: 1.83 at six mana and later on
+    # limited, as many more on the other boards as you have more creatures there
+    ("Full Throttle", ("Untap", "yours"), 2.402337, 1.441007, 2.723002),
     (
         "Staff of Compleation",
         ("Proliferate", "yours"),
@@ -73,22 +76,23 @@ def test_the_hand_values(name, part, lim, bra, com):
         assert want * 0.9999 < got < want * 1.0001, (name, part, board.name, got)
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_the_count_and_the_side():
-    """Full Throttle's two combats are twice its one group untap; Final Act's
+    """Full Throttle's two combats each untap every creature that attacked; Final Act's
     counters removed are each opponent's, never yours, and the opponents' part
     counts every opponent (the hand value above, 1.6998 on Commander's three)."""
     got = _parts("Full Throttle", LIMITED)
-    assert got[("AdditionalPhase", "yours")] == pytest.approx(
-        2 * got[("Untap", "yours")]
-    )
+    attacked = got[("Untap", "yours")] / got[("AdditionalPhase", "yours")]
+    assert 1.7 < attacked < 2
     final = _parts("Final Act", COMMANDER)
     assert ("LoseAllPlayerCounters", "yours") not in final
     assert final[("LoseAllPlayerCounters", "theirs")] > 0
-    assert ei.GROUP_AS_ONE in ei.events(test_card("Full Throttle"), LIMITED).words
+    assert ei.GROUP_TAPPED in ei.events(test_card("Full Throttle"), LIMITED).words
     speaker = ev.card_effect_event_links(test_card("Formidable Speaker"))
     assert [(lk.verb, lk.delivery) for lk in speaker] == [("Untap", "activated")]
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_condition_is_lifted_and_read_at_the_condition_value():
     link = next(
         lk
@@ -138,6 +142,7 @@ def test_a_unit_another_family_reads_is_not_read_here():
         assert not any(lk.unit in read for lk in fm.effect_event_links(card)), name
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_the_class_test_reads_itself_once():
     """A spell that can't be countered keeps a part of each of its own numbers
     (the protection number reads every family, this one among them): the class
@@ -156,6 +161,7 @@ class _Fake:
     verb: str = "fake"
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_later_family_takes_its_unit_away(monkeypatch):
     """A family added to the registry with a link on the unit: the events part
     goes by itself (no list of kinds to change)."""
@@ -202,7 +208,7 @@ def test_the_table_names_each_kind_once_with_a_why():
 
 #: sha256 of data/effect_events.json (the review's T1: the table is pinned as the
 #: other inputs are; a change to a kind is a deliberate edit of this line)
-TABLE_SHA256 = "b43e52fec0100118d871c1691d832ee5fb760d4818744da7445eb4b8d08944d2"
+TABLE_SHA256 = "a8a6e88d8db4b18843d9cd8c5798a19ccb925f79b025d9cddd539eef6d5fd94d"
 
 
 def test_the_table_is_pinned():
@@ -244,6 +250,11 @@ def test_nothing_reads_the_number():
         "_analysis/links/families.py",
         "_analysis/links/fed.py",  # a card's own makers' uses
         "_analysis/links/learned.py",
+        "_analysis/links/paid.py",  # the uses alone of what protects its own card
+        "_analysis/links/prices.py",  # the uses alone of a line that asks a price
+        # the uses alone of an ability whose modes are each taken once in a game
+        "_analysis/links/taken_together.py",
+        "_analysis/links/token_counts.py",  # the uses alone of a line that makes a Food
     ]
     # answers.py: the table alone (who answers for an effect: the meter's)
     assert readers("effect_events") == [
@@ -254,6 +265,7 @@ def test_nothing_reads_the_number():
         "_analysis/links/families.py",
         # how often a step puts its counter on (``plain_use``), no figure of this number
         "_analysis/links/nth_event.py",
+        "_analysis/links/paid.py",  # the word of an ability that taps its own card
     ]
 
 
@@ -284,6 +296,7 @@ def _word(name: str, verb: str) -> str:
         ("Ral Zarek", "ExtraTurn", ev.COUNTED, ei.COUNTED_AMOUNT),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_repeat_by_a_count_is_counted_not_one(name, verb, how_many, word):
     link = _link(name, verb)
     assert (link.count, link.how_many) == (None, how_many)
@@ -331,6 +344,7 @@ def test_an_emblem_of_no_maximum_hand_size_is_the_no_value_key():
     assert (unit.cls, unit.sub) == (ac.W, "N15 no maximum hand size")  # learned
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_meld_is_one_event_at_the_other_card_s_chance():
     """CR 713.1a's counterpart is the deck's other card, seen as seldom as a second
     copy (packet effects-2; before: unsized); once a game, on a land that waits for six
@@ -354,6 +368,7 @@ def test_a_meld_is_one_event_at_the_other_card_s_chance():
         ("Mirrorwing Dragon", "CopySpell", "", False),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_an_effect_on_a_player_takes_its_side_from_the_typed_player(
     name, verb, side, one
 ):

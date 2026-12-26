@@ -11,8 +11,8 @@
    "brawl": "carried",
    "commander": "carried"
   },
-  "ruling": "G751: what a number may read of the two counts, and what keeps its word (an arriving creature's own fight, a fight an ability starts, several fights)",
-  "written_by": "impact/words-k/write_fights.py",
+  "ruling": "G751: what a number may read of the two counts, and what keeps its word (a fight an ability starts, several fights); G780 (4): the creature that fights as it arrives",
+  "written_by": "impact/words-k/write_fights.py; its arrivals: impact/words-8/write_arrivals.py",
   "sources": [
    {
     "name": "run-counts-4/fights.json",
@@ -28,8 +28,24 @@
     "name": "rederive-counts-4/notes.md",
     "what": "the comparison, its mends and what a number may read",
     "sha256": "01cb1f9734a3d1fcb520f60c905893f3e18f571f7f58c17250b7112eb2c5897b"
+   },
+   {
+    "name": "count-tuck/fight_arrivals.json",
+    "what": "the count of creatures that fight as they arrive",
+    "sha256": "0aa0f7889be6fb4d22d8be465c451ef82f195bcbc3c89d579f51c0621219a65b"
+   },
+   {
+    "name": "recount-tuck/mine.json",
+    "what": "its recount, written before the count was opened",
+    "sha256": "4eaf08499dd851d9dc2cdad5f1ca0849e5757395dffcd394611026380ea2dec9"
+   },
+   {
+    "name": "recount-tuck/verdict.json",
+    "what": "the comparison, and the one fight of another creature",
+    "sha256": "33eb87a2fadff3c19e4cd7da3d262916ca5072a974b5474e5cc69049ea990b45"
    }
-  ]
+  ],
+  "arrivals": "a cell of ``arrivals`` is one card's own count: creatures of yours dead outside combat on the turn of the cast, a cast whether it fought or not, more than on a cast of another creature of the same set and mana value that does nothing as it arrives; it serves its own shape alone (the body, the condition, the modes, whom it may fight)"
  },
  "beyond_power_from": 4,
  "beyond_power_counted_at": 10,
@@ -152,5 +168,202 @@
    ],
    "note": "the filed deaths also hold the creature's earlier death (.063 of the casts); read on the casts with no creature of yours before, where every death is its own"
   }
- }
+ },
+ "arrivals": [
+  {
+   "shape": {
+    "fighter": [
+     4,
+     4
+    ],
+    "gives": 0,
+    "condition": "",
+    "modes": 1,
+    "narrowed": []
+   },
+   "lost": 0.139,
+   "what": "a 4/4 that fights as it arrives, always",
+   "run": {
+    "lost": 0.1388,
+    "casts": 16879,
+    "raw": 0.1594,
+    "in like games": 0.1403
+   },
+   "recount": {
+    "lost": 0.139,
+    "casts": 16879
+   },
+   "cards": [
+    "Affectionate Indrik"
+   ],
+   "note": "HIGH if read as every death: .026 fewer of yours die in combat that turn"
+  },
+  {
+   "shape": {
+    "fighter": [
+     3,
+     2
+    ],
+    "gives": 0,
+    "condition": "",
+    "modes": 1,
+    "narrowed": [
+     "WithKeyword:Flying"
+    ]
+   },
+   "lost": 0.104,
+   "what": "a 3/2 that fights as it arrives, only a creature with flying",
+   "run": {
+    "lost": 0.1044,
+    "casts": 7370,
+    "raw": 0.1217,
+    "in like games": 0.0923
+   },
+   "recount": {
+    "lost": 0.107,
+    "casts": 7370
+   },
+   "cards": [
+    "Kraul Harpooner"
+   ],
+   "note": "casts with no flyer to fight are in it"
+  },
+  {
+   "shape": {
+    "fighter": [
+     4,
+     4
+    ],
+    "gives": 0,
+    "condition": "AdditionalCostPaid",
+    "modes": 1,
+    "narrowed": []
+   },
+   "lost": 0.095,
+   "what": "a 4/4 that fights as it arrives, only if it was bargained",
+   "run": {
+    "lost": 0.0947,
+    "casts": 35733,
+    "raw": 0.1113,
+    "in like games": 0.0942
+   },
+   "recount": {
+    "lost": 0.095,
+    "casts": 35733
+   },
+   "cards": [
+    "Agatha's Champion"
+   ],
+   "note": "casts not bargained are in it; what the bargain gives up is not"
+  },
+  {
+   "shape": {
+    "fighter": [
+     7,
+     7
+    ],
+    "gives": 0,
+    "condition": "",
+    "modes": 2,
+    "narrowed": []
+   },
+   "lost": 0.037,
+   "what": "a 7/7 that fights as it arrives, one mode of two",
+   "run": {
+    "lost": 0.0374,
+    "casts": 8180,
+    "raw": 0.0592,
+    "in like games": 0.0375
+   },
+   "recount": {
+    "lost": 0.037,
+    "casts": 8180
+   },
+   "cards": [
+    "Kogla and Yidaro"
+   ],
+   "note": "casts of the other mode are in it; LOW: .022 more die in combat that turn"
+  },
+  {
+   "shape": {
+    "fighter": [
+     3,
+     5
+    ],
+    "gives": 0,
+    "condition": "",
+    "modes": 1,
+    "narrowed": []
+   },
+   "lost": 0.03,
+   "what": "a 3/5 that fights as it arrives, always",
+   "run": {
+    "lost": 0.0296,
+    "casts": 5648,
+    "raw": 0.048,
+    "in like games": 0.0323
+   },
+   "recount": {
+    "lost": 0.027,
+    "casts": 5648
+   },
+   "cards": [
+    "Wolverine, Fierce Fighter"
+   ],
+   "note": "LOW: .021 more die in combat that turn, for it has haste"
+  },
+  {
+   "shape": {
+    "fighter": [
+     5,
+     4
+    ],
+    "gives": 0,
+    "condition": "",
+    "modes": 3,
+    "narrowed": [
+     "Token"
+    ]
+   },
+   "lost": 0.009,
+   "what": "a 5/4 that fights as it arrives, one mode of three, a creature token alone",
+   "run": {
+    "lost": 0.0085,
+    "casts": 32385,
+    "raw": 0.0245,
+    "in like games": 0.0087
+   },
+   "recount": {
+    "lost": 0.0077,
+    "casts": 32385
+   },
+   "cards": [
+    "Hivespine Wolverine"
+   ],
+   "note": "casts of the other modes are in it"
+  },
+  {
+   "shape": {
+    "fighter": "another",
+    "starts": [
+     "Battle"
+    ],
+    "gives": 1,
+    "condition": "",
+    "modes": 1,
+    "narrowed": []
+   },
+   "lost": 0.009,
+   "what": "a battle that puts a +1/+1 counter on a creature of yours as it arrives and makes it fight",
+   "run": null,
+   "recount": {
+    "lost": 0.009,
+    "casts": 3434
+   },
+   "cards": [
+    "Invasion of Muraganda"
+   ],
+   "note": "counted once, by the recount alone: stated, LOW (the cast of its other face is in the casts)"
+  }
+ ]
 }

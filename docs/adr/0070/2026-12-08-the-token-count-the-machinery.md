@@ -54,6 +54,9 @@ lookups (`texts.txt`), rules `rules-lookup` on the 2026-06-19 rules file (`rules
   that one supply, `impact._Given`). No card of the bulk reaches the cap on a measured board
   (Caesar, Legion's Emperor, the one repeating link carrying `sacrifices`, reads the same with L1k deleted on all three boards: `verdict-69fbd6e5-vs-b43cf461.txt`), so its test reads a real card on a test board (below).
 
+(Its first point ended on 2026-12-24: separate abilities add,
+[token makers that both happen are added](2026-12-24-token-makers-that-both-happen-are-added.md).)
+
 What stays the token count's own: the best of the card's links (never a sum over its
 abilities: `use_value` takes the best where no weighed outcome joins them); a count that is X
 or counted taken as one; `optional` and `own_condition` read for no value (ONE-VALUE: a "you

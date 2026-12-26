@@ -26,16 +26,19 @@ from mtg_utils._analysis.links import card_kinds, having, turn_events
 from mtg_utils._card_ir.crosswalk import tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
     _iter_typed_nodes,
+    entered_this_turn,
     filter_controller,
     filter_core_types,
+    filter_inzone_zones,
     filter_predicates,
     list_field,
+    since_your_last_turn,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Mapping
+    from collections.abc import Callable, Iterable, Mapping, Sequence
 
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
@@ -92,10 +95,19 @@ KICKED = NEW + "kicked"
 PARTY = NEW + "party"
 IN_COMMON = NEW + "in_common"
 ANYONES = NEW + "anyones:"
-_PARTY_TYPES = ("Cleric", "Rogue", "Warrior", "Wizard")
+PARTY_TYPES = ("Cleric", "Rogue", "Warrior", "Wizard")
 #: Deeds of yours this turn no file counts and a turn may well hold none of ("for each
 #: dilemma you've faced this turn"): NONE, with its word (digest G743 (12)).
 DEEDS = NEW + "deeds"
+#: The creatures the card itself devoured as it entered (CR 702.82b): ONE, at the chance
+#: that one is there (:func:`one_to_devour`; none may be devoured, CR 702.82a, so no
+#: floor); only those of a kind, of which there may well be none: NONE, with its word.
+DEVOURED = NEW + "devoured"
+DEVOURED_KIND = NEW + "devoured_kind"
+#: The unlocked doors among your Rooms (CR 709.5c): ONE, a floor, for the count is asked
+#: as one of them is unlocked; how many more there are no file holds.
+DOORS = NEW + "doors"
+UNREAD_KIND = "unsized: how many of a kind it devoured, which no file holds"
 #: The word of an amount read at :data:`DEEDS`.
 NOBODY_COUNTS = "unsized: a count of what you did this turn, which no file holds"
 #: The opponents' creatures that died this turn: either side's less yours (stated: by
@@ -165,6 +177,7 @@ THEIR_HAND = "n:their_hand:"
 SHORT_OF = "n:short_of:"
 #: Two to the power of the X you pay.
 TWO_TO_X = "n:two_to_x"
+TWO_TO_X_ROW = "R2D.two_to_x"
 #: The counters on the card itself, where each use of the asking ability puts one
 #: there first: the uses so far, this one among them.
 OWN_USES = "n:own_uses"
@@ -179,6 +192,15 @@ HALF_OF = "n:half_of:"
 #: cards milled, a colon and the types of card it counts (the milled ones of each type,
 #: and the creature cards that were there).
 MILLED = "n:milled:"
+#: The cards of a kind in a graveyard the same line has milled cards into: this, the
+#: cards milled, a colon, the types counted, a colon and the graveyard's own key.
+MILLED_THERE = "n:milled_there:"
+#: The creatures the same line has just swept, both sides' ("where X is the number of
+#: creatures exiled this way").
+SWEPT = "n:swept"
+#: The damage to spare of the line's own hit, whose size no card prints: one at every
+#: kill (HIGH: most leave none; row W5.spare_damage).
+SPARE = "n:spare"
 #: The loyalty counters on the planeswalker itself: as many as it is printed with (what
 #: its other abilities add and take unread).
 OWN_LOYALTY = "n:own_loyalty"
@@ -209,6 +231,8 @@ def board_counts() -> Mapping[str, Any]:
 def key_of(qty: object) -> str:
     """The key of what a bare quantity counts, ``""`` where nothing answers."""
     q = cast("Any", qty)
+    if since_your_last_turn(q):
+        return ""
     tag = tag_of(q)
     whose = tag_of(getattr(q, "player", None)) or tag_of(getattr(q, "scope", None))
     if tag == "HandSize":
@@ -217,6 +241,11 @@ def key_of(qty: object) -> str:
         return DRAWN if whose == "Controller" else ""
     if tag == "EventContextAmount":
         return SOME
+    if tag == "DevouredCount":
+        return DEVOURED_KIND if tag_of(getattr(q, "filter", None)) else DEVOURED
+    if tag == "UnlockedDoorCount":
+        mine = getattr(getattr(q, "filter", None), "controller", None) == "You"
+        return DOORS if mine and not list_field(q, "qualities") else ""
     if tag == "Power":
         return "" if whose in ("Source", None) else POWER
     if tag == "ZoneChangeCountThisTurn":
@@ -251,6 +280,8 @@ def amount_key(
     if key:
         return key, times
     q = cast("Any", getattr(count, "qty", None) if tag_of(count) == "Ref" else None)
+    if since_your_last_turn(q):
+        return "", 0
     tag = tag_of(q)
     if tag == "ObjectCount" and "EquippedBy" in filter_predicates(q.filter):
         # "equipped creatures you control": no more than your Equipment (HIGH: one that
@@ -293,16 +324,72 @@ def amount_key(
     return "", 0
 
 
-def of_its_own_hit(key: str, trigger: object) -> str:
+def just_done(qty: object, before: Sequence[object]) -> str:
+    """What a quantity counts of the instructions ``before`` it, in order: the excess
+    damage of a hit whose size no card prints (one: Bolg of the North), every creature a
+    sweep has just taken (Sunfall), the instants and sorceries in the graveyard of a
+    player who has just milled (The Mouth of Sauron); ``""`` for any other."""
+    q, tag = cast("Any", qty), tag_of(qty)
+    last = cast("Any", before[-1] if before else None)
+    done = tag_of(last)
+    if tag == "PreviousEffectAmount" and str(q.channel) == "Excess":
+        return SPARE
+    if tag == "FilteredTrackedSetSize" and done in ("ChangeZoneAll", "DestroyAll"):
+        both = filter_core_types(last.target) == ("Creature",)
+        both = both and filter_controller(last.target) is None
+        alike = filter_core_types(q.filter) == ("Creature",)
+        plain = not _more_asked(last.target) and not _more_asked(q.filter)
+        return SWEPT if both and alike and plain else ""
+    if tag == "ObjectCount" and done == "Mill" and tag_of(last.count) == "Fixed":
+        kinds = filter_core_types(q.filter)
+        there = "Graveyard" in filter_inzone_zones(q.filter)
+        aimed = tag_of(last.target) == "Player"
+        if there and aimed and set(kinds) == {"Instant", "Sorcery"}:
+            grave = f"{having.GRAVEYARD}theirs:spells"
+            return f"{MILLED_THERE}{last.count.value}:{ARMS.join(kinds)}:{grave}"
+    return ""
+
+
+def tapped_this_way(count: object, before: tuple[object, ...]) -> str:
+    """The key of "a card for each Gate tapped this way" where the instruction before it
+    taps any number of the Gates you control: as many as you have (HIGH: a land tapped
+    for mana first is no longer there to tap); ``""`` for a kind no file counts."""
+    q = cast("Any", getattr(count, "qty", None))
+    tap = cast("Any", next(iter(before[-1:]), None))
+    if tag_of(q) != "FilteredTrackedSetSize" or tag_of(tap) != "SetTapState":
+        return ""
+    if tag_of(tap.state) != "Tap" or filter_controller(tap.target) != "You":
+        return ""
+    named = [
+        _SUBTYPE + str(word.inner)
+        for word in list_field(q.filter, "type_filters")
+        if getattr(word, "key", "") == "Subtype"
+    ]
+    lands = having.kinds_of_land()["lands"]
+    return having.YOURS + named[0] if len(named) == 1 and named[0] in lands else ""
+
+
+def of_its_own_hit(key: str, trigger: object, before: tuple[object, ...] = ()) -> str:
     """``key``, or the card's own power for "that much" of the combat damage the card
     itself has just dealt ("Whenever this creature deals combat damage to a player, it
     deals that much damage to each creature that player controls": Balefire Dragon): a
     creature deals combat damage equal to its power (CR 510.1a). What it is raised by
-    then is unread (LOW)."""
+    then is unread (LOW). Of any other creature's hit (Starwinder) that creature's
+    power. After an instruction with an amount of its own (``before``: a die, cards
+    discarded) "that many" is that one's."""
     node = cast("Any", trigger)
-    own = tag_of(getattr(node, "valid_source", None)) == "SelfRef"
     hits = str(getattr(node, "damage_kind", "")) == "CombatOnly"
-    return having.OWN_POWER if key == SOME and own and hits else key
+    if key != SOME or not hits or any(map(_has_an_amount, before)):
+        return key
+    own = tag_of(getattr(node, "valid_source", None)) == "SelfRef"
+    return having.OWN_POWER if own else POWER
+
+
+def _has_an_amount(node: object) -> bool:
+    """Whether an instruction says how many or how much, so that a later "that many" of
+    the same ability is its own."""
+    said = (getattr(node, name, None) for name in ("count", "amount"))
+    return tag_of(node) == "RollDie" or any(one is not None for one in said)
 
 
 def _puts_one(before: tuple[object, ...]) -> bool:
@@ -326,7 +413,7 @@ def _of_this_turn(qty: object) -> str:
     if tag_of(q) == "SacrificedThisTurn":
         whole = filter_core_types(filt) == ("Permanent",) and not _more_asked(filt)
         return SACRIFICED if whole else ""
-    if tag_of(q) == "BattlefieldEntriesThisTurn" and not filter_predicates(filt):
+    if entered_this_turn(q) and not filter_predicates(filt):
         kind = _anyones(filt)
         return CAME_IN + kind if kind and having.enters(having.ENTERS + kind) else ""
     return ""
@@ -515,7 +602,7 @@ def amount_on(
         return board.mean_power(board.toughness_at_most)
     if key == having.OWN_POWER and (another or not stated_amount(key, card)):
         return board.mean_power()
-    if key == having.OWN_COUNTERS and (paid := _came_with_x(card, board, turn)):
+    if key == having.OWN_COUNTERS and (paid := _came_with_x(link, card, board, turn)):
         return paid
     held = held_levels(key, link, card, board, turn)
     if held:
@@ -523,22 +610,37 @@ def amount_on(
     return 1.0 if _is_counted(key, link, card) else None
 
 
-def _came_with_x(card: dict, board: Board, turn: int) -> float:
-    """The mean number of +1/+1 counters on a card that "enters with X +1/+1 counters on
-    it": the X its cost pays on own turn ``turn`` (what it is given later unread: LOW);
-    0 for any other card."""
-    from mtg_utils._analysis.links.boosts import card_boost_links
-    from mtg_utils._analysis.links.impact import printed_value
+def x_of_the_cost(card: dict, board: Board, turn: int, face: str = "") -> Spread:
+    """The X that ``card``, or its face ``face``, is cast with on own turn ``turn``
+    (:func:`x_paid`): that turn's mana less the cost's other mana, once. The cost's
+    other mana never holds a stated X (``impact.printed_value`` does: the mana a card
+    is CAST for). ``()`` for a cost with no ``{X}``."""
+    from mtg_utils._analysis.links.token_counts import face_x
 
-    symbols = str(card.get("mana_cost") or "").count("{X}")
-    comes = symbols and any(
+    symbols, other = face_x(card, face)
+    return x_paid(other, symbols, board, turn) if symbols else ()
+
+
+def _came_with_x(link: LifeLink, card: dict, board: Board, turn: int) -> float:
+    """The mean number of +1/+1 counters on a card that "enters with X +1/+1 counters on
+    it" as ``link`` asks on own turn ``turn``: the X of the turn it CAME, that turn for
+    its own arrival, else the turns the copies out by then came on (what it is given
+    later unread: LOW); 0 for any other card."""
+    from mtg_utils._analysis.links.boosts import card_boost_links
+
+    comes = any(
         lk.enters_with and lk.who == "self" and lk.amount == "x"
         for lk in card_boost_links(card)
     )
     if not comes:
         return 0.0
-    paid = x_paid(printed_value(card), symbols, board, turn)
-    return math.fsum(n * share for n, share in paid)
+    arrives = link.own_moment and link.delivery == "triggered:enters"
+    out_for = ((1, 1.0),) if arrives else _its_own_uses(card, board, turn)
+    return math.fsum(
+        there * n * share
+        for turns, there in out_for
+        for n, share in x_of_the_cost(card, board, turn - turns + 1)
+    )
 
 
 class _Asks(NamedTuple):
@@ -551,6 +653,24 @@ class _Asks(NamedTuple):
     graveyard: bool
     from_hand: bool
     cast: bool
+    own_moment: bool
+    unit: str = ""
+    ability: str = ""
+    step: str = ""
+
+
+def _asks(link: object) -> _Asks:
+    return _Asks(
+        card=str(getattr(link, "card", "")),
+        delivery=str(getattr(link, "delivery", "")),
+        whose=str(getattr(link, "whose", "")),
+        own_death=bool(getattr(link, "own_death", False)),
+        graveyard=bool(getattr(link, "graveyard", False)),
+        from_hand=bool(getattr(link, "from_hand", False)),
+        cast=bool(getattr(link, "cast", False)),
+        own_moment=bool(getattr(link, "own_moment", False)),
+        **{k: str(getattr(link, k, "") or "") for k in ("unit", "ability", "step")},
+    )
 
 
 def one_use(
@@ -561,22 +681,34 @@ def one_use(
     family's link; ``None`` where no file answers (the family reads ONE, at every use
     all the same). That the amount is a count says nothing of how often it comes."""
     key, times = counted
-    if not key or makes_its_own(key, card):
+    if not key or (makes_its_own(key, card) and not counts_its_own(key, card)):
         return None
-    asks = _Asks(
-        card=str(getattr(link, "card", "")),
-        delivery=str(getattr(link, "delivery", "")),
-        whose=str(getattr(link, "whose", "")),
-        own_death=bool(getattr(link, "own_death", False)),
-        graveyard=bool(getattr(link, "graveyard", False)),
-        from_hand=bool(getattr(link, "from_hand", False)),
-        cast=bool(getattr(link, "cast", False)),
-    )
+    asks = _asks(link)
     got = amount_on(key, cast("LifeLink", asks), card, board, turn)
     if key == OWN_USES and got is not None:
         # after the first, as many as its event comes a turn
         got = 1 + (got - 1) * _a_turn(link, board)
     return None if got is None else got * times
+
+
+def use_levels(
+    key: str, link: object, card: dict, board: Board, turn: int, *, least: int = 1
+) -> Spread:
+    """:func:`one_use` as (number, share), for a reading that is no straight line in the
+    amount: what ``key`` counts at its levels of that turn where a file holds them, else
+    its mean between the two whole numbers around it; ``least`` where no file answers:
+    ONE, or none where there can be none."""
+    from mtg_utils._analysis.links.body_presence import split_levels
+    from mtg_utils._analysis.links.boost_impact import held_levels
+
+    mean = one_use((key, 1), link, card, board, turn)
+    if mean is None:
+        return ((least, 1.0),)
+    # the card's own power, or its own uses so far, are its mean's to read
+    alone = key == OWN_USES or key.startswith(having.OWN)
+    asks = cast("LifeLink", _asks(link))
+    held = () if alone else held_levels(key, asks, card, board, turn)
+    return held or split_levels(mean)
 
 
 def _a_turn(link: object, board: Board) -> float:
@@ -598,7 +730,7 @@ def _is_counted(key: str, link: LifeLink, card: dict) -> bool:
         return False
     face = cast("Any", link)
     if key == PARTY:
-        return any(is_named((_SUBTYPE + t,), face, card) for t in _PARTY_TYPES)
+        return any(is_named((_SUBTYPE + t,), face, card) for t in PARTY_TYPES)
     if key == IN_COMMON:
         return is_named(("Type:Creature",), face, card)
     if key.startswith((ANYONES, PERMANENT)):
@@ -631,6 +763,54 @@ def makes_its_own(key: str, card: dict) -> bool:
         for unit in tree.units
         for node in _iter_typed_nodes(unit.node)
     )
+
+
+_TOKEN = "Token"
+
+
+def _a_count_of_permanents(key: str) -> bool:
+    """Whether ``key`` counts a kind of permanent ("your Treasures", ``n:`` more)."""
+    if key.startswith(PLUS):
+        key = key.removeprefix(PLUS).partition(":")[2]
+    return key.startswith(PERMANENT)
+
+
+def own_kind(key: str) -> tuple[str, ...] | None:
+    """The narrowing of the permanents of yours a count's ``key`` names, as the boost
+    links write one, for the tokens the card makes itself; ``None`` for a count of
+    anything else (cards in a graveyard, attackers, the counters on a creature)."""
+    if key.startswith(PLUS):
+        return own_kind(key.removeprefix(PLUS).partition(":")[2])
+    if key in ("creatures", "creatures:others"):
+        return ()
+    if key.startswith(PERMANENT):
+        return (key.removeprefix(PERMANENT),)
+    if not key.startswith(having.YOURS) or having.ATTACKING in key:
+        return None
+    others = having.OTHERS if key.startswith(having.OTHERS) else having.YOURS
+    tokens = key.removeprefix(others).split(having.AND)
+    return tuple(t for t in tokens if t != having.CREATURE)
+
+
+def counts_its_own(key: str, card: dict) -> bool:
+    """Whether what the card's own text makes of the permanents ``key`` counts is itself
+    counted (``token_counts.own_number``), so that the number is the
+    average deck's and its own beside it."""
+    from mtg_utils._analysis.links.token_counts import makes_of
+
+    kind = own_kind(key)
+    return kind is not None and makes_of(card, kind)
+
+
+def _its_own(key: str, asker: object, card: dict, board: Board, turn: int) -> float:
+    """How many of what ``key`` counts the card's own lines have made that stand beside
+    it as ``asker``, a line of its own, counts them on own turn ``turn`` (G770 (2))."""
+    from mtg_utils._analysis.links.token_counts import own_number
+
+    kind = own_kind(key)
+    if asker is None or kind is None or getattr(asker, "from_hand", False):
+        return 0.0
+    return own_number(card, kind, asker, board, turn)
 
 
 def feeds_its_own(key: str, card: dict) -> bool:
@@ -780,7 +960,7 @@ def counts_itself(key: str, is_a: Callable[[str], bool]) -> bool:
     if key == NONLAND:
         return not is_a("Type:Land")
     if key == PARTY:
-        return any(is_a(_SUBTYPE + t) for t in _PARTY_TYPES)
+        return any(is_a(_SUBTYPE + t) for t in PARTY_TYPES)
     if key.startswith(having.OTHERS) or not key.startswith((having.YOURS, PERMANENT)):
         return False
     return is_a(key.removeprefix(having.YOURS).removeprefix(PERMANENT))
@@ -799,6 +979,13 @@ def answered(key: str, board: Board) -> bool:
     return key.startswith(NEW)
 
 
+def one_to_devour(board: Board, turn: int) -> float:
+    """The chance you have a creature to give up as a card is cast on own turn ``turn``
+    (``having.chance``, the card not yet out)."""
+    held = having.chance(having.CREATURE, 1, board, turn, out=False, itself=False)
+    return held or 0.0
+
+
 def levels(key: str, board: Board, turn: int, *, out: bool, itself: bool) -> Spread:
     """How many ``key`` counts at the end of own turn ``turn``, as (number, share).
     ``out``: the card asking is a creature of yours that is out, ``itself``: and one of
@@ -809,12 +996,15 @@ def levels(key: str, board: Board, turn: int, *, out: bool, itself: bool) -> Spr
         return _merged((max(0, n + int(more)), share) for n, share in inner)
     if key in (PARTY, IN_COMMON) or key.startswith(ANYONES):
         return ((1, 1.0),) if itself else ()  # no file holds these: itself, a floor
-    if key == DEEDS:
+    if key in (DEEDS, DEVOURED_KIND):
         return ((0, 1.0),)
     if not answered(key, board):
         return ()
-    if key == SOME:
+    if key in (SOME, SPARE, DOORS):
         return ((1, 1.0),)
+    if key == DEVOURED:
+        there = one_to_devour(board, turn)
+        return ((0, 1 - there), (1, there))
     if key == POWER:
         return _around(board.mean_power())
     if key.startswith(HALF_OF):
@@ -836,6 +1026,8 @@ def levels(key: str, board: Board, turn: int, *, out: bool, itself: bool) -> Spr
     if row is None:
         return ()  # a count :func:`amount_on` alone answers
     held = having.or_more(row, turn)
+    if key.startswith(PERMANENT):
+        held = having.out_at_home(key.removeprefix(PERMANENT), held, turn, board)
     if itself:
         held = tuple((n, share) for n, share in held if n)
         whole = sum(share for _n, share in held)
@@ -850,7 +1042,7 @@ def _new_levels(key: str, board: Board, turn: int) -> Spread | None:
     if key == SACRIFICED:
         return _around(turn_events.per_turn("gave_permanent", turn))
     if key.startswith(CAME_IN):
-        row = having.enters(having.ENTERS + key.removeprefix(CAME_IN))
+        row = having.event_curves(having.ENTERS + key.removeprefix(CAME_IN), board)
         curve = row["own"]["mean"] if row else (0.0,)
         return _around(float(curve[min(max(turn, 1), len(curve)) - 1]))
     if key in (OPPONENTS, PLAYERS):
@@ -889,24 +1081,31 @@ def _its_own_uses(card: dict, board: Board, turn: int) -> Spread:
 
 
 def _with_the_milled(key: str, turn: int) -> Spread:
-    """:data:`MILLED` on own turn ``turn``: the creature cards already there, and each
-    card milled at the chance one off a library is of a type counted."""
-    many, _, kinds = key.removeprefix(MILLED).partition(":")
+    """:data:`MILLED` or :data:`MILLED_THERE` on own turn ``turn``: the cards of the
+    kind already there (creature cards in yours, or what the key's graveyard holds), and
+    each card milled at the chance one off a library is of a type counted."""
+    more = key.removeprefix(MILLED).removeprefix(MILLED_THERE)
+    many, kinds, *grave = more.split(":", 2)
     of_them = card_kinds.off_the_top(tuple(kinds.split(ARMS)))
     milled = tuple(
         (n, having.tail(int(many), of_them, n) - having.tail(int(many), of_them, n + 1))
         for n in range(int(many) + 1)
     )
-    return _added(having.buried(turn), milled)
+    held = having.counted(grave[0], turn) if grave else having.buried(turn)
+    return _added(held, milled)
 
 
 def _two_to_x(card: dict, board: Board, turn: int) -> Spread:
-    """:data:`TWO_TO_X`: two to each X the card's own cost pays on own turn ``turn``."""
-    from mtg_utils._analysis.links.impact import printed_value
+    """:data:`TWO_TO_X`: two to each X the card's own cost pays on own turn ``turn``;
+    none past the X its row names for ``board``, where such a cast is aimed at the
+    opponent, whose library it ends (CR 104.3c)."""
+    from mtg_utils._analysis.links import quick_pass as qp
 
-    symbols = str(card.get("mana_cost") or "").count("{X}")
-    paid = x_paid(printed_value(card), symbols, board, turn) if symbols else ()
-    return _merged((TWO**n, share) for n, share in paid)
+    most = qp.row(TWO_TO_X_ROW)["most"].get(board.name)
+    return _merged(
+        (TWO**n if most is None or n <= most else 0, share)
+        for n, share in x_of_the_cost(card, board, turn)
+    )
 
 
 def noncreature_token(board: Board, turn: int) -> float:
@@ -988,6 +1187,30 @@ def x_paid(other_mana: float, symbols: int, board: Board, turn: int) -> Spread:
 
 
 def levels_of(
+    key: str,
+    card: dict,
+    board: Board,
+    turn: int,
+    *,
+    out: bool,
+    itself: bool,
+    asker: object = None,
+) -> Spread:
+    """How many ``key`` counts on own turn ``turn``: the average deck's and the card
+    itself (:func:`_beside_its_own`), and the tokens of the kind its own lines have made
+    by then (:func:`_its_own`), read for ``asker``, the card's link that counts them as
+    it is out; a count of your creatures that nobody holds stays one, never the
+    card's own tokens alone, which a kind of permanent ("your Treasures") does take."""
+    from mtg_utils._analysis.links import body_presence as bp
+
+    held = _beside_its_own(key, card, board, turn, out=out, itself=itself)
+    own = _its_own(key, asker, card, board, turn)
+    if not own or (not held and not _a_count_of_permanents(key)):
+        return held
+    return _added(held or ((int(itself), 1.0),), bp.split_levels(own))
+
+
+def _beside_its_own(
     key: str, card: dict, board: Board, turn: int, *, out: bool, itself: bool
 ) -> Spread:
     """How many ``key`` counts on own turn ``turn``, for any key a link carries (this
@@ -1008,8 +1231,11 @@ def levels_of(
         return grown.levels(card, board, turn)
     if key == having.BURIED:
         return having.buried(turn)
-    if key.startswith(MILLED):
+    if key.startswith((MILLED, MILLED_THERE)):
         return _with_the_milled(key, turn)
+    if key == SWEPT:
+        theirs = [board.spread("theirs", turn)] * int(board.opponents)
+        return functools.reduce(_added, theirs, board.spread("yours", turn))
     if key == OWN_USES:
         return _its_own_uses(card, board, turn)
     if key == TWO_TO_X:
@@ -1034,10 +1260,29 @@ def levels_of(
     others = key.startswith(having.OTHERS)
     kind = key.removeprefix(having.OTHERS if others else having.YOURS)
     itself = itself and not others and (out or kind in having.PERMANENTS)
+    if set(kind.split(having.AND)) == {having.CREATURE, _TOKEN}:
+        return _tokens_of_yours(board, turn, out=out)
     if arms := counted_arms(kind, board):
         each = [having.levels(a, board, turn, out=out, itself=False) for a in arms]
         return functools.reduce(_added, each, ((0, 1.0),))
     return having.levels(kind, board, turn, out=out, itself=itself)
+
+
+def _tokens_of_yours(board: Board, turn: int, *, out: bool) -> Spread:
+    """How many creature tokens of yours are there on own turn ``turn``: your creatures
+    beside the card, each a token at tokens' counted share (``having.hitter_share``,
+    ``kinds_beside.json``), apart from each other (stated); ``()`` where no file holds
+    the share."""
+    share = having.hitter_share(_TOKEN, turn, board)
+    if share is None:
+        return ()
+    beside = having.levels(having.CREATURE, board, turn, out=out, itself=False)
+    found: dict[int, float] = {}
+    for n, p in beside:
+        for k in range(n + 1):
+            one = math.comb(n, k) * share**k * (1 - share) ** (n - k)
+            found[k] = found.get(k, 0.0) + p * one
+    return tuple(sorted(found.items()))
 
 
 def counted_arms(kind: str, board: Board) -> tuple[str, ...]:

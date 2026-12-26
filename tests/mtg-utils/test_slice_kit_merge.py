@@ -441,6 +441,7 @@ def test_a_gate_json_for_another_commit_under_the_right_name_is_refused(
     [
         {"docs/plans/precon-audit/score.py": "print(1)\n"},
         {"docs/data.json": "{}\n"},
+        {"data/list.tsv": "a\tb\n"},
         {"docs/notes.md.bak": "x\n"},
         {"docs/sub/README": "x\n"},
     ],

@@ -132,15 +132,37 @@ def test_every_line_is_read(name: str) -> None:
     [
         # 1.93 turns, the measured .478 of an attack trigger that raises one creature,
         # x .95: half a round of the step from your average creature to a 4/4 (3.0)
-        ("Galion, Elvenking's Butler", ((4, 4), False), 1.15, 1.45),
+        (
+            "Galion, Elvenking's Butler",
+            ((4, 4), False),
+            0.405,
+            0.511,
+        ),  # the step on the same creature, 2026-12-25
         # 1.61 turns x the mana rows' .06 a round (never the cost row's .1) x three
         # creatures made 5/5 to 7/7 (8.7), and a use on arrival; the lands pay the X
-        ("Katara, Water Tribe's Hope", ((0, 0), True), 0.8, 1.2),
+        # (1.0), and the Ally she brings, there .58 of those turns, a 1/1 made as large
+        # (5.9 x 1.61 x .06 x .58 = .33)
+        (
+            "Katara, Water Tribe's Hope",
+            ((0, 0), True),
+            0.880,
+            1.20,
+        ),  # the step on the same creature, 2026-12-25
         # once a game, on a third of the copies: half a round of your one or two others
         # at two and X, X the mana past three (5.6)
-        ("Sita Varma, Masked Racer", ((2, 2), True), 0.55, 0.85),
+        (
+            "Sita Varma, Masked Racer",
+            ((2, 2), True),
+            0.365,
+            0.564,
+        ),  # the step on the same creature, 2026-12-25
         # 2.27 turns, a sorcery-speed use on .154 of them, one creature (3.0)
-        ("Minsc, Beloved Ranger", ((0, 0), True), 0.42, 0.58),
+        (
+            "Minsc, Beloved Ranger",
+            ((0, 0), True),
+            0.285,
+            0.394,
+        ),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_a_base_size_set(
@@ -171,13 +193,33 @@ def test_the_x_paid_makes_the_size() -> None:
         # G750: the X that sets the size is the X that is paid. Uses (the turns out x
         # the rate of a use) x the mana the lands leave x the share of it that had
         # another use, and the uses of the arrival turn
-        ("Katara, Water Tribe's Hope", LIMITED, (0.8, 1.2), (0.35, 0.6)),
-        ("Minsc, Beloved Ranger", LIMITED, (0.42, 0.58), (0.65, 1.0)),
+        (
+            "Katara, Water Tribe's Hope",
+            LIMITED,
+            (0.880, 1.20),
+            (0.35, 0.6),
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Minsc, Beloved Ranger",
+            LIMITED,
+            (0.285, 0.394),
+            (0.65, 1.0),
+        ),  # the step on the same creature, 2026-12-25
         ("Minsc, Beloved Ranger", COMMANDER, (0.4, 0.62), (0.7, 1.1)),
-        ("Mirror Entity", COMMANDER, (0.85, 1.15), (0.55, 0.9)),
+        (
+            "Mirror Entity",
+            COMMANDER,
+            (1.01, 1.36),
+            (0.55, 0.9),
+        ),  # the step on the same creature, 2026-12-25
         ("Mirror Entity", BRAWL, (0.8, 1.2), (0.55, 0.9)),
         # exhaust {X}{G}{G}{U}: the three other mana and the X
-        ("Sita Varma, Masked Racer", LIMITED, (0.55, 0.85), (0.6, 0.95)),
+        (
+            "Sita Varma, Masked Racer",
+            LIMITED,
+            (0.365, 0.564),
+            (0.6, 0.95),
+        ),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_the_x_that_sets_the_size_is_the_x_paid(
@@ -190,12 +232,11 @@ def test_the_x_that_sets_the_size_is_the_x_paid(
     assert mana[0] <= part.asked <= mana[1]
 
 
-# invariant: the base reads it so too, and no test held it (a mutation that lived)
 def test_another_never_counts_the_asker_among_the_hitters() -> None:
     """Vodalian Tide Mage, "one or more other nontoken creatures you control deal combat
-    damage": the turns with such a hit of the others' alone, .44 cards. With its own
-    hits among them it would read far more."""
-    assert 0.41 < _figure(test_card("Vodalian Tide Mage"), "draw", "yours") < 0.47
+    damage": the .99 turns with a hit, one of the 1.5 that hit nontoken on .92 of them
+    (.80 of your creatures are), at .63 cards: .58. With its own hits among them, .60."""
+    assert 0.56 < _figure(test_card("Vodalian Tide Mage"), "draw", "yours") < 0.59
 
 
 # invariant: the base reads it so too, and no test held it (a mutation that lived)

@@ -69,21 +69,65 @@ def test_a_toughness_beyond_any_power_loses_nothing_and_says_so():
     assert (got.value, got.status, got.words) == (0, "measured", (fi.UNHURT,))
 
 
+# invariant: a fight no count is like has no figure, on the base too; it fails when an
+# arriving creature reads the cell of another body
 @pytest.mark.parametrize(
     "name",
     [
-        "Kraul Harpooner",  # an arriving creature's own fight
-        "Affectionate Indrik",
+        "Abomination, Terrifying Titan",  # a later fight by an ability
+        "Faunsbane Troll",
+        "Bloodrage Alpha",  # it arrives and makes another creature fight
+        "Foe-Razer Regent",  # its own fight as it arrives, a body nobody counted
         "Blizzard Brawl",  # indestructible at times: no cell holds it
         "Ancient Animus",  # an instant's counter on a legendary creature alone
         "Hog-Monkey Rampage",  # its counter is a clause nobody has read
     ],
 )
 def test_a_fight_no_count_is_like_keeps_its_word(name):
-    # invariant: the base gave no fight a figure
+    # invariant: no count holds a fight of their kind
     got = _lost(name)
     assert got.value == 0
     assert got.words == (UNCOUNTED,)
+
+
+@pytest.mark.parametrize(
+    ("name", "by_hand", "status"),
+    [
+        # a counted loss a cast (G780 (4)) times the casts a copy seen makes
+        ("Affectionate Indrik", 0.0841, "measured"),  # .605 x .139
+        ("Kraul Harpooner", 0.0908, "measured"),  # .8735 x .104
+        # .7441 x .095 over every cast, those that never paid the bargain too: not
+        # .0785, the figure of a 4/4 that always fights on the casts that pay
+        ("Agatha's Champion", 0.0707, "measured"),
+        ("Kogla and Yidaro", 0.0224, "measured"),  # .605 x .037, one mode of two
+        ("Wolverine, Fierce Fighter", 0.0239, "measured"),  # .7953 x .030
+        ("Hivespine Wolverine", 0.0067, "measured"),  # .7441 x .009
+        # another creature of yours fights: .6699 x .009, counted once
+        ("Invasion of Muraganda // Primordial Plasm", 0.0060, "stated"),
+    ],
+)
+def test_a_creature_that_fights_as_it_arrives_reads_its_own_count(
+    name, by_hand, status
+):
+    got = _lost(name)
+    assert got.value == pytest.approx(by_hand, abs=0.0002)
+    assert got.status == status
+    assert not got.words
+
+
+def test_a_fight_with_anyones_creature_keeps_its_aim_at_your_own_beside_the_loss():
+    """It may fight "up to one other target creature": yours too, if you want that."""
+    got = _removal("Wolverine, Fierce Fighter")
+    assert got[f.AIMED_AT_YOUR_OWN].value == pytest.approx(0.69, abs=0.02)
+    assert 0.02 < got[f.YOUR_FIGHTER].value < 0.03
+
+
+def test_a_card_of_the_counted_shape_reads_its_cell_on_its_own_board():
+    """Pheres-Band Brawler is a 4/4 for six that always fights: .139 of the casts Brawl
+    makes of it, the cell carried."""
+    got = _lost("Pheres-Band Brawler", im.BRAWL)
+    assert got.value == pytest.approx(0.059, abs=0.004)
+    assert got.status == "carried"
 
 
 def test_another_board_has_its_own_casts_and_the_loss_is_carried():
@@ -101,8 +145,11 @@ def test_the_line_itself_reads_the_loss():
 
 
 def test_the_counts_are_the_saved_ones():
-    """``impact/words-k/write_fights.py`` wrote them from the two counts."""
+    """``impact/words-k/write_fights.py`` wrote them from the two counts, and
+    ``impact/words-8/write_arrivals.py`` the arrivals from theirs."""
     raw = resources.files("mtg_utils.data").joinpath("own_fighter.json").read_bytes()
-    assert hashlib.sha256(raw).hexdigest().startswith("42c92ac6e1dae368")
+    assert hashlib.sha256(raw).hexdigest().startswith("bb2dd3a28c627c2f")
     for cell in fi.table()["cells"].values():
         assert cell["run"]["lost"] == pytest.approx(cell["recount"]["lost"], abs=0.004)
+    for cell in fi.table()["arrivals"]:
+        assert cell["lost"] == pytest.approx(cell["recount"]["lost"], abs=0.0031)

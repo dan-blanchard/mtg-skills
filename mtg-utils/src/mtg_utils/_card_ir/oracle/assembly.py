@@ -7,8 +7,9 @@ in the fragment is written in the parked body's place. Nothing is written where 
 is left, where a neighbour disagrees, or where the body holds a duration, a limit, a
 player or a number of targets that was not read.
 
-A sentence phase typed itself is written over in ONE field, by a rule that names the
-field in ``WRITES_OVER`` and only where nothing else differs."""
+A sentence phase typed itself is written over in ONE field, or in the few that say one
+thing together, by a rule that names them in ``WRITES_OVER`` and only where nothing else
+differs."""
 
 from __future__ import annotations
 
@@ -25,14 +26,32 @@ from mtg_utils._card_ir.oracle.context import (
     chosen_player,
     paid_as,
 )
-from mtg_utils._card_ir.oracle.oracle_condition import Condition, lower, zone_asked
+from mtg_utils._card_ir.oracle.oracle_condition import (
+    Condition,
+    both,
+    lower,
+    zone_asked,
+)
 from mtg_utils._card_ir.oracle.oracle_effect.body import AT_REST
 from mtg_utils._card_ir.oracle.oracle_effect.imperative import who_acts
 from mtg_utils._card_ir.oracle.oracle_effect.sequence import (
+    LOOKED_AT,
+    TAKEN_FROM_THEM,
+    THE_REST,
     Clause,
     sentence,
 )
-from mtg_utils._card_ir.oracle.oracle_nom import ABILITY_WORD, DURATION, lit, whole
+from mtg_utils._card_ir.oracle.oracle_effect.zone_change import (
+    CHOSEN_AND_THE_REST,
+    ONE_A_PAIR,
+)
+from mtg_utils._card_ir.oracle.oracle_nom import (
+    ABILITY_WORD,
+    DURATION,
+    fixed,
+    lit,
+    whole,
+)
 from mtg_utils._card_ir.oracle.oracle_trigger import (
     EVENT_WORD,
     event_end,
@@ -65,7 +84,8 @@ _NEXT_SENTENCE = "SequentialSibling"
 @dataclass(frozen=True)
 class _Read:
     """One instruction, first in its sentence or not, with the condition it is under
-    and whether that condition is the trigger's own."""
+    and whether that condition is the trigger's own. ``in_front``: what the "if" at the
+    sentence's head asks, where an "unless" behind asks more."""
 
     clause: Clause
     opens: bool
@@ -73,6 +93,7 @@ class _Read:
     guard_at: int | None
     of_the_trigger: bool = False
     asked: Condition | None = None
+    in_front: dict | None = None
 
 
 def _sacrifices(node: object) -> bool:
@@ -88,13 +109,17 @@ _DEFINED = comb.tag("X is ")
 
 
 def _pays_x(place: Place) -> bool:
-    """Whether "X" is what was paid for {X}: the cost has one, and the words do not say
-    what else it is ("X is the number of ...", "where X is"; CR 107.3a)."""
+    """Whether the cost has an {X} in it."""
     held = _under(place.cost, "shards")
-    paid = any("X" in shards for shards in held if isinstance(shards, list))
+    return any("X" in shards for shards in held if isinstance(shards, list))
+
+
+def _tells_x(place: Place) -> bool:
+    """Whether the words say what X is ("X is the number of ...", "where X is"), so that
+    it is no X that was paid (CR 107.3a)."""
     said = [place.words[slice(*span)] for span in doc.sentences(place.words)]
-    told = comb.find_word(("where",)).run(place.words) or any(map(_DEFINED.run, said))
-    return paid and not told
+    where = comb.find_word(("where",)).run(place.words)
+    return where is not None or any(map(_DEFINED.run, said))
 
 
 def _context(place: Place, chain: list[dict], until: int) -> ParseContext:
@@ -106,7 +131,8 @@ def _context(place: Place, chain: list[dict], until: int) -> ParseContext:
     took = None if place.behind else paid_as(place.cost)
     took = None if took == "sacrificed" and not paid else took
     told = replace(told, group=place.group, sacrificed=paid, paid=took)
-    told = replace(told, paid_x=_pays_x(place))
+    tells = _tells_x(place)
+    told = replace(told, paid_x=_pays_x(place) and not tells, tells_x=tells)
     for body in chain[:until]:
         who = chosen_player(body)
         chose = who is not None or body.get("declares_chosen_group") is not None
@@ -114,12 +140,18 @@ def _context(place: Place, chain: list[dict], until: int) -> ParseContext:
     return told
 
 
+def _start_word(place: Place) -> comb.Parser:
+    """An ability word, or the keyword that stands for a visit's event (CR 702.159a)."""
+    visit = (place.trig or {}).get("mode") == "VisitAttraction"
+    return comb.tag("Visit — ") if visit else ABILITY_WORD
+
+
 def _start(place: Place, span: doc.Span) -> int | None:
     """Where the instructions of an ability's first sentence begin, past its ability
     word: behind the event's comma, behind the cost's colon, or at once. ``None`` where
     an event stands in front that no node of phase's holds ("At the beginning of the
     next end step, ...")."""
-    word = ABILITY_WORD.run(place.words[slice(*span)])
+    word = _start_word(place).run(place.words[slice(*span)])
     if word is not None:
         span = (span[1] - len(word[1]), span[1])
     if EVENT_WORD.run(place.words[slice(*span)]) is not None:
@@ -149,10 +181,13 @@ def _reads(place: Place, ctx: ParseContext, at: doc.Span) -> list[_Read] | None:
             return None
         for n, clause in enumerate(read.clauses):
             first = n == 0
-            node = held if first and held else clause.only_if
             guard_at = read.start if first and held else None
             own = intervening and guard_at is not None
-            out.append(_Read(clause, first, node, guard_at, own, read.guard))
+            under = both(held if first else None, clause.only_if)
+            if own and under != held:
+                return None  # one asked of the event, the other as it resolves
+            front = held if first else None
+            out.append(_Read(clause, first, under, guard_at, own, read.guard, front))
         ctx = read.after
     return out
 
@@ -170,25 +205,57 @@ def _fields(read: _Read) -> dict:
     return said
 
 
+def _bounds_a_set(body: dict, read: _Read) -> bool:
+    """Whether the number of targets phase kept beside the words it parked is what the
+    instruction says itself of the set it chooses ("any number of")."""
+    held, effect = body.get("multi_target"), read.clause.body.effect
+    return held is not None and held == {n: effect.get(n, "") for n in ("min", "max")}
+
+
+def _narrows(scope: object, said: object) -> bool:
+    """Whether ``said`` is "each player" with what phase left unread behind it."""
+    relation = said.get("relation") if isinstance(said, dict) else None
+    return scope is not None and relation == scope
+
+
 def _accounts_for(body: dict, read: _Read, *, this_turn: bool) -> bool:
     """Whether everything the parked ``body`` says of itself was read. ``this_turn``:
     phase took the last words of an amount for how long the instruction lasts."""
-    said = _fields(read)
+    said, untold = _fields(read), read.clause.untold
+    before = {} if untold is None else untold.fields()
+    if read.in_front is not None and body.get("condition") == read.in_front:
+        said["condition"] = read.in_front
+    if _narrows(body.get("player_scope"), said.get("player_scope")):
+        said["player_scope"] = body["player_scope"]
     held = {k: v for k, v in body.items() if k not in _NOT_THE_WORDS and v}
     if this_turn and held.get("duration") == "UntilEndOfTurn":
         held.pop("duration")
-    return all(said.get(name) == value for name, value in held.items())
+    if _bounds_a_set(body, read):
+        held.pop("multi_target")
+    return all(value in (said.get(k), before.get(k)) for k, value in held.items())
 
 
 def _of_an_amount(place: Place, read: _Read, end: int) -> bool:
-    """Whether a "this turn" behind the fragment, which ends at ``end``, belongs to the
-    amount of ``read``: "the damage dealt to you this turn"."""
-    behind = comb.tag(" this turn").run(place.words[end:])
+    """Whether a "this turn" right behind the fragment, which ends at ``end``, or its
+    last words, is the amount's of ``read``: "the damage dealt to you this turn"."""
+    before = place.words[:end].removesuffix(" this turn")
+    behind = comb.tag(" this turn").run(place.words[len(before) :])
     return (
         behind is not None
         and read.clause.body.duration is None
         and len(place.words) - len(behind[1]) <= read.clause.end
     )
+
+
+def _when_you_do(reads: list[_Read]) -> list[_Read]:
+    """``reads`` with "when you do" said of each instruction of its sentence, as phase
+    has it: together they are one ability (CR 603.12)."""
+    out: list[_Read] = []
+    for read in reads:
+        before = out[-1].condition if out and not read.opens else None
+        joins = before == {"type": "WhenYouDo"} and read.condition is None
+        out.append(replace(read, condition=before) if joins else read)
+    return out
 
 
 def _new(read: _Read, then: dict | None) -> dict:
@@ -204,8 +271,19 @@ def chained(reads: list[_Read], then: dict | None = None) -> dict | None:
     return then
 
 
+def _not_so_long(place: Place, read: _Read) -> None:
+    """Phase took the amount's own "this turn" for how long the whole sentence lasts
+    and wrote it on the ability's head, an instruction that is over at once."""
+    head = place.head
+    at_once = (head.get("effect") or {}).get("type") in ("Destroy", "ExileTop")
+    if at_once and read.clause.body.duration is None:
+        head["duration"] = None
+
+
 def _write(place: Place, body: dict, inside: list[_Read]) -> None:
     first, *more = inside
+    if first.clause.told_at is not None and place.head.get("duration"):
+        _not_so_long(place, first)
     trig = place.trig if body is place.head else None
     if first.of_the_trigger and trig is not None:
         trig["condition"] = first.condition
@@ -215,6 +293,8 @@ def _write(place: Place, body: dict, inside: list[_Read]) -> None:
             trig["trigger_zones"] = [asked]
     if first.clause.body.optional and trig is not None:
         trig["optional"] = True
+    if _bounds_a_set(body, first):
+        body["multi_target"] = None
     body["effect"] = first.clause.body.effect
     if first.clause.body.duration is None and body.get("duration"):
         body["duration"] = None  # the amount's own "this turn"
@@ -237,7 +317,7 @@ def _guard_stands(place: Place, body: dict, read: _Read, at: doc.Span) -> bool:
     if not parked_too and typed is None and body is place.head:
         # phase took the "if" off the instruction it parked, and kept it nowhere
         return read.of_the_trigger and not any(_asks(b) for b in links(place.head))
-    return typed is None if parked_too else typed == read.condition
+    return typed is None if parked_too else typed in (read.condition, read.in_front)
 
 
 def _of_its_own_instruction(reads: list[_Read], n: int, at: doc.Span) -> doc.Span:
@@ -259,9 +339,10 @@ def type_parked(place: Place, chain: list[dict], i: int) -> bool:
             continue
         at = _of_its_own_instruction(reads, i - first, stands)
         front = [r for r in reads if r.clause.end <= at[0]]
-        if len(front) != i - first:
+        if len(front) != i - first or not _hangs(place, chain, at, first):
             continue
-        inside = [r for r in reads if r.clause.end > at[0] and r.clause.start < at[1]]
+        told = _when_you_do(reads)
+        inside = [r for r in told if r.clause.end > at[0] and r.clause.start < at[1]]
         after = reads[len(front) + len(inside) :]
         behind = chain[i + 1 : i + 1 + len(after)]
         follows = chain[i + 1 + len(after) : i + 2 + len(after)]
@@ -270,7 +351,6 @@ def type_parked(place: Place, chain: list[dict], i: int) -> bool:
             bool(inside)
             and _begins(place, inside[0], at[0], _context(place, chain, first))
             and own
-            and _hangs(place, chain, at, first)
             and len(behind) == len(after)
             and all(map(_agrees, chain[first:i], front))
             and all(map(_agrees, behind, after))
@@ -355,45 +435,177 @@ def type_every_parked(place: Place) -> bool:
     done, i = False, 0
     while i < len(chain := list(links(place.head))):
         if parked(chain[i]) is not None:
-            done = type_parked(place, chain, i) or done
+            # a player phase numbered as it let go of the instruction keeps the number
+            here = replace(place, group=_chosen_here([chain[i]]) or place.group)
+            read = any(rule(here, chain, i) for rule in _OF_A_PARKED)
+            done = read or done
         i += 1
     return done
 
 
-# ── A sentence phase typed itself, and typed wrongly in one field ────────────
+def _took_nothing(look: dict) -> bool:
+    """Whether a look at your own library is typed and nothing taken of it."""
+    whose = [look.get(name, {}).get("type") for name in ("player", "filter")]
+    return (
+        look["type"] == "Dig"
+        and whose == ["Controller", "Any"]
+        and look.get("keep_count") == 0
+        and not look.get("destination")
+    )
+
+
+def _goes_to_the_bottom(rest: dict) -> bool:
+    down = rest.get("position", {}).get("type") == "Bottom"
+    return down and rest["type"] == "PutAtLibraryPosition"
+
+
+def _bare(body: dict) -> bool:
+    """Whether ``body`` opens its sentence and says nothing beside its effect."""
+    said = [name for name in body if name not in _NOT_THE_WORDS and body[name]]
+    return not said and body.get("sub_link") == _NEXT_SENTENCE
+
+
+def _before_the_rest(place: Place, chain: list[dict], i: int) -> int | None:
+    """Which sentence the parked body ``i`` is, where it is one between an instruction
+    and what becomes of the rest of the cards, and phase left both bare."""
+    stands = doc.standing_at(parked(chain[i]) or "", place.words)
+    if stands is None or not 0 < i < len(chain) - 1:
+        return None
+    if not _goes_to_the_bottom(chain[i + 1]["effect"]):
+        return None
+    if not _bare(chain[i]) or not _bare(chain[i + 1]):
+        return None
+    spans = doc.sentences(place.words)
+    n = next((n for n, span in enumerate(spans) if span[0] == stands[0]), 0)
+    return n if 0 < n < len(spans) - 1 else None
+
+
+def _said_of[T](place: Place, parser: comb.Parser[T], at: doc.Span) -> T | None:
+    """What ``parser`` makes of the whole sentence ``at``."""
+    return whole(parser, place.words[slice(*at)].removesuffix("."))
+
+
+def take_of_a_look(place: Place, chain: list[dict], i: int) -> bool:
+    """ "Look at the top five cards of your library. You may reveal a land or
+    double-faced card from among them and put it into your hand. Put the rest on the
+    bottom of your library in a random order.": the take is parked between the two
+    sentences phase typed, and phase has the three as one ``Dig``."""
+    n = _before_the_rest(place, chain, i)
+    if n is None or not _took_nothing(look := chain[i - 1]["effect"]):
+        return False
+    spans = doc.sentences(place.words)
+    start = _start(place, spans[0]) if n == 1 else spans[n - 1][0]
+    if start is None:
+        return False
+    before = _said_of(place, LOOKED_AT, (start, spans[n - 1][1]))
+    taken = _said_of(place, TAKEN_FROM_THEM, spans[n])
+    behind = _said_of(place, THE_REST, spans[n + 1])
+    if taken is None or behind is None or look["count"] != fixed(before or 0):
+        return False
+    look.update(taken, **behind)
+    chain[i - 1]["sub_ability"] = chain[i + 1].get("sub_ability")
+    return True
+
+
+def card_a_pair(place: Place, chain: list[dict], i: int) -> bool:
+    """ "Reveal the top ten cards of your library. For each color pair, choose a card
+    that's exactly those colors from among them. Put the chosen cards into your hand and
+    the rest on the bottom of your library in a random order.": the choice is parked,
+    and of the sentence behind it phase keeps where the rest goes."""
+    n = _before_the_rest(place, chain, i)
+    if n is None:
+        return False
+    shown = chain[i - 1]["effect"]
+    if (shown["type"], shown.get("player")) != ("RevealTop", {"type": "Controller"}):
+        return False
+    spans = doc.sentences(place.words)
+    taken = _said_of(place, ONE_A_PAIR, spans[n])
+    rest = _said_of(place, CHOSEN_AND_THE_REST, spans[n + 1])
+    if taken is None or rest is None:
+        return False
+    chain[i + 1]["effect"], then = rest, chain[i + 1]
+    first, *more = taken
+    for effect in reversed(more):
+        chooses = effect["type"] == first["type"]
+        hangs = {"sub_link": _NEXT_SENTENCE} if chooses else {}
+        then = {**AT_REST, "effect": effect, "sub_ability": then, **hangs}
+    chain[i].update(effect=first, sub_ability=then)
+    return True
+
+
+#: How a parked body is read: alone, or with the typed ones beside it.
+_OF_A_PARKED = (type_parked, take_of_a_look, card_a_pair)
+
+
+# ── A sentence phase typed itself, and typed wrongly in the field a rule names ───
 
 
 @dataclass(frozen=True)
-class WriteOver:
-    """What a rule may write over phase's own typed node: a line a sentence pattern.
+class Field:
+    """One field of phase's own typed node and what may be written there.
 
-    ``words``: words of the rule's own; a sentence that holds none of them is not looked
-    at. ``node``: phase's node by its ``type`` or by the field it stands in, ``BODY`` an
-    instruction's own fields, ``TRIGGER`` the trigger's. ``field``: the ONE field of it.
-    ``writes``: the form that belongs there. ``over``: the forms phase wrongly has in
+    ``node``: phase's node by its ``type`` or by the field it stands in, ``BODY`` an
+    instruction's own fields, ``TRIGGER`` the trigger's. ``writes``: the form that
+    belongs in its ``field``, or ``MOVED``. ``over``: the forms phase wrongly has in
     its place, which it REPLACES: phase's value IS one of them, and says the same as
     ours by every field the two share (whose, how many, which). With none named, or
-    ``DROPPED`` beside them, the rule ADDS: phase dropped the part, and a field that
-    holds anything else in its place is left as it is."""
+    ``DROPPED`` beside them, it ADDS: phase dropped the part, and a field that holds
+    anything else in its place is left as it is."""
 
-    words: tuple[str, ...]
     node: str
     field: str
     writes: str
     over: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True)
+class WriteOver:
+    """What a rule may write over phase's own typed node: a line a sentence pattern.
+
+    ``words``: words of the rule's own, each a word or a few that stand together, in
+    small letters alone ("opponents" for "opponent's"); a sentence that holds none of
+    them is not looked at. ``node``, ``field``, ``writes``,
+    ``over``: its ONE field (``Field``). ``beside``: the other fields that say one thing
+    together with it ("for each opponent": how many targets, and whose). The line writes
+    all of them or none."""
+
+    words: tuple[str | tuple[str, ...], ...]
+    node: str
+    field: str
+    writes: str
+    over: tuple[str, ...] = ()
+    beside: tuple[Field, ...] = ()
+
+    @property
+    def parts(self) -> tuple[Field, ...]:
+        """Every field the line names."""
+        own = Field(self.node, self.field, self.writes, self.over)
+        return (own, *self.beside)
+
+
 #: The nodes that phase gives no ``type``.
 BODY, TRIGGER = "body", "trigger"
-#: In ``WriteOver.over``: nothing stands in the field, phase dropped the part.
+#: In ``Field.over``: nothing stands in the field, phase dropped the part.
 DROPPED = "dropped"
+#: In ``Field.writes``: nothing belongs in the field, for another field of the line says
+#: now, value for value, what phase said here.
+MOVED = "moved"
+#: In ``Field.writes``: nothing belongs in the field, for phase took words of another of
+#: the line's fields for it: "put there this turn" for how long the instruction lasts.
+TAKEN = "taken"
+#: How a repeat is timed: it leaves with a repeat that has moved.
+_REPEAT, _TIMING = "repeat_for", "repeat_timing"
 
 #: "If a Saproling was sacrificed this way" of the cost: what the cost paid, never what
 #: the instruction before moved. "Target enchanted creature": any that holds an Aura,
 #: never the one this card is attached to.
 _PAID, _HOLDS = "CostPaidObjectMatchesFilter", "HasAttachment"
+#: "That player controls" of a player this ability targets, typed as yours.
+_THEIRS = Field("Typed", "controller", "TargetPlayer", ("You",))
 #: EVERY RULE THAT WRITES OVER PHASE'S OWN READING. Our grammar has read the whole
-#: sentence, and phase's nodes for it differ from what was read in this field alone.
+#: sentence, and phase's nodes for it differ from what was read in this field alone, or
+#: in these fields together. A line under three cards, or of several fields, has laws of
+#: its own (``test_oracle_write_over.py``, "A line under three cards").
 WRITES_OVER: tuple[WriteOver, ...] = (
     # 3 cards of the pool (2026-12-24)
     WriteOver(
@@ -410,11 +622,67 @@ WRITES_OVER: tuple[WriteOver, ...] = (
         "Typed",
         ("ParentTarget", "SelfRef"),
     ),
-    # "When that creature leaves the battlefield this turn, sacrifice ~": typed as the
-    # creature, not the card: 3 cards of the pool (2026-12-24)
-    WriteOver(("leaves",), "Sacrifice", "target", "SelfRef", ("ParentTarget",)),
-    # "equipped" and ``EquippedBy`` join it (Dáin Ironfoot, Item Shopkeep) when the
-    # links' boosts have a number for a pick narrowed by ``HasAttachment``. "Equipped
+    # "When that creature leaves the battlefield this turn, sacrifice ~", "When that
+    # creature dies this turn, destroy ~": typed as the creature, not the card: 4 cards
+    # of the pool (2026-12-25)
+    WriteOver(
+        ("leaves", ("this", "turn")),
+        "effect",
+        "target",
+        "SelfRef",
+        ("ParentTarget",),
+    ),
+    # "For each opponent, choose up to one target creature that player controls": typed
+    # as one creature of yours, chosen once for each opponent, where phase has one
+    # target for each of them in the same words behind other verbs:
+    # 3 cards of the pool (2026-12-25)
+    WriteOver(
+        ("opponent",),
+        **vars(_THEIRS),
+        beside=(
+            Field("multi_target", "max", "Ref", ("Fixed",)),
+            Field(BODY, _REPEAT, MOVED, ("Ref",)),
+        ),
+    ),
+    # "Creatures target player controls can't block this turn. ~ deals 1 damage to each
+    # white and/or blue creature that player controls": that player's, as phase has the
+    # first sentence: 1 card of the pool (2026-12-25)
+    WriteOver((("that", "player", "controls"),), **vars(_THEIRS)),
+    # "Whenever another nontoken creature you control dies, ~ endures 2": the card
+    # itself, not the creature that died: 1 card of the pool (2026-12-25)
+    WriteOver(("endures",), "Endure", "subject", "SelfRef", ("TriggeringSource",)),
+    # "Attacking, blocking, or tapped creature", "permanent or suspended card": phase
+    # has one of the kinds a target may be, or none: 3 cards of the pool (2026-12-25)
+    WriteOver(("tapped", "suspended"), "effect", "target", "Or", ("Typed",)),
+    # "Target creature card from a graveyard that was put there this turn": phase drops
+    # when the card came, and has the instruction last until end of turn: 1 card of the
+    # pool (2026-12-25)
+    WriteOver(
+        (("put", "there"),),
+        "Typed",
+        "properties",
+        "ZoneChangedThisTurn",
+        (DROPPED,),
+        (Field(BODY, "duration", TAKEN, ("UntilEndOfTurn",)),),
+    ),
+    # "Target card in exile that was put there from your graveyard this turn": whose
+    # graveyard, dropped, which phase has of "an opponent's graveyard": 1 card of the
+    # pool (2026-12-25)
+    WriteOver(
+        (("an", "opponents", "graveyard"), ("put", "there")),
+        "Typed",
+        "properties",
+        "Owned",
+        (DROPPED,),
+    ),
+    # "Up to six target creature cards with different names": 3 cards of the pool
+    # (2026-12-25)
+    WriteOver(
+        (("with", "different"),), "Typed", "properties", "SharesQuality", (DROPPED,)
+    ),
+    # "equipped" and ``EquippedBy`` join it (Dáin Ironfoot, Item Shopkeep, Cloud,
+    # Ex-SOLDIER) when the links' boosts have a number for a pick narrowed by
+    # ``HasAttachment``: tried 2026-12-25, the first two lose theirs. "Equipped
     # creatures you control" (Resistance Reunited) lacks two parts,
     # ``Typed.properties`` and ``Typed.controller``: a line writes one.
 )
@@ -549,10 +817,14 @@ def _under(node: object, name: str) -> Iterator[object]:
 
 def _apart_in(said: object, typed: object) -> list[str]:
     """The fields two forms share and do not say the same by: whose, how many, which. A
-    wrong form is no reason to write over those."""
+    wrong form is no reason to write over those. One kind in the place of several says
+    nothing by a field it leaves at rest."""
     if not isinstance(typed, dict):
         return []
-    shared = {n: [*_under(said, n)] for n in typed if n not in _ASIDE | {"type"}}
+    aside = _ASIDE | {"type"}
+    if _is(said, "Or"):
+        aside |= {name for name, held in typed.items() if _at_rest(held)}
+    shared = {n: [*_under(said, n)] for n in typed if n not in aside}
     return [
         name
         for name, ours in shared.items()
@@ -560,38 +832,60 @@ def _apart_in(said: object, typed: object) -> list[str]:
     ]
 
 
-def _at_its_field(rule: WriteOver, diff: Difference) -> bool:
-    """Whether ``diff`` is in the one field of ``rule``, and what belongs there of the
-    form it writes."""
-    return (
-        rule.node in diff.names
-        and rule.field == diff.field
-        and any(_holds(value, rule.writes) for value in _members(diff)[0])
-    )
+def _in_its_field(part: Field, diff: Difference) -> bool:
+    return part.node in diff.names and part.field == diff.field
 
 
-def _left_out(rule: WriteOver, diff: Difference) -> bool:
-    """Whether the sentence says the form ``rule`` writes in what differs, and phase
-    has it nowhere there: in the rule's own field, or in an instruction, a filter or a
+def _at_its_field(part: Field, diff: Difference) -> bool:
+    """Whether ``diff`` is in the field of ``part``, and what belongs there of the form
+    it writes."""
+    missing, _wrong = _members(diff)
+    said = any(_holds(value, part.writes) for value in missing)
+    return said and _in_its_field(part, diff)
+
+
+def _left_out(part: Field, diff: Difference) -> bool:
+    """Whether the sentence says the form ``part`` writes in what differs, and phase
+    has it nowhere there: in the part's own field, or in an instruction, a filter or a
     number of instructions that is another one altogether."""
-    beside = _holds(diff.said, rule.writes) and not _holds(diff.typed, rule.writes)
-    return beside or _at_its_field(rule, diff)
+    beside = _holds(diff.said, part.writes) and not _holds(diff.typed, part.writes)
+    return beside or _at_its_field(part, diff)
 
 
-def _may_write(rule: WriteOver, diff: Difference) -> bool:
-    """Whether ``diff`` is all that ``rule`` names and no more. A part phase dropped is
-    of the form it writes. A form phase has in its place is one the rule names, one
-    for one, and all else the two forms say is the same."""
-    if not _at_its_field(rule, diff):
+def _has_moved(part: Field, diff: Difference, differ: list[Difference]) -> bool:
+    """Whether the sentence says nothing in the field of ``part``, and what phase says
+    there is what belongs in another of the fields that ``differ``, value for value. How
+    a repeat is timed leaves with the repeat."""
+    if diff.field == _TIMING:
+        beside = [d for d in differ if d.held is diff.held and d.field == _REPEAT]
+        return any(_has_moved(part, repeat, differ) for repeat in beside)
+    missing, wrong = _members(diff)
+    if missing or len(wrong) != 1 or not _in_its_field(part, diff):
+        return False
+    named = any(_is(wrong[0], form) for form in part.over)
+    return named and any(_same(d.said, wrong[0]) for d in differ)
+
+
+def _may_write(part: Field, diff: Difference, differ: list[Difference]) -> bool:
+    """Whether ``diff``, one of all that ``differ``, is what ``part`` names and no more.
+    A part phase dropped is of the form it writes. A form phase has in its place is one
+    the part names, one for one, and all else the two forms say is the same."""
+    if part.writes == MOVED:
+        return _has_moved(part, diff, differ)
+    if part.writes == TAKEN:
+        missing, wrong = _members(diff)
+        named = [form for form in part.over for value in wrong if _is(value, form)]
+        return _in_its_field(part, diff) and not missing and len(named) == 1
+    if not _at_its_field(part, diff):
         return False
     missing, wrong = _members(diff)
     if not wrong:
-        adds = not rule.over or any(form == DROPPED for form in rule.over)
-        return adds and all(_holds(value, rule.writes) for value in missing)
+        adds = not part.over or any(form == DROPPED for form in part.over)
+        return adds and all(_holds(value, part.writes) for value in missing)
     if (len(missing), len(wrong)) != (1, 1):
         return False
     (said,), (typed,) = missing, wrong
-    named = _is(said, rule.writes) and any(_is(typed, form) for form in rule.over)
+    named = _is(said, part.writes) and any(_is(typed, form) for form in part.over)
     return named and not _apart_in(said, typed)
 
 
@@ -604,9 +898,13 @@ def _fields_of(diff: Difference) -> list[str]:
 
 
 def _put(diff: Difference) -> None:
-    """The one field of phase's node as the sentence says it: what it held rightly stays
-    where it stands."""
+    """A field of phase's node as the sentence says it: what it held rightly stays where
+    it stands. An instruction of phase's has no field for what it does not say, but for
+    those of ``AT_REST``."""
     value = diff.said
+    if _at_rest(value) and BODY in diff.names and diff.field not in AT_REST:
+        del diff.held[diff.field]
+        return
     if isinstance(value, list) and isinstance(diff.typed, list):
         missing, wrong = _apart(value, diff.typed)
         value = [held for held in diff.typed if held not in wrong] + missing
@@ -624,10 +922,14 @@ class Beside:
 
     @property
     def to_write(self) -> list[Difference]:
-        """The one field of the one rule, wherever the sentence differs in it: nothing
-        where it differs in any other."""
+        """The fields of the one rule, wherever the sentence differs in them: nothing
+        where it differs in any other, or where one of them is as the words say."""
         for rule in self.rules:
-            if all(_may_write(rule, diff) for diff in self.differ):
+            written = [
+                [_may_write(part, diff, self.differ) for diff in self.differ]
+                for part in rule.parts
+            ]
+            if all(map(any, written)) and all(map(any, zip(*written, strict=True))):
                 return self.differ
         return []
 
@@ -636,18 +938,32 @@ class Beside:
         """The fields that differ where the sentence says what a rule would write and
         phase's part does not: others differ beside it, phase has a form there that no
         rule names, or the part around it is another. Somebody has to read the card."""
-        own = any(_left_out(rule, d) for rule in self.rules for d in self.differ)
+        parts = [part for rule in self.rules for part in rule.parts]
+        own = any(_left_out(part, d) for part in parts for d in self.differ)
         if self.to_write or not own:
             return []
         return [name for diff in self.differ for name in _fields_of(diff)]
 
 
 def of_words(rules: tuple[WriteOver, ...], words: str) -> tuple[WriteOver, ...]:
-    """The rules of which a word stands in ``words``: the others have no work there."""
-    every = comb.find_word(word for rule in rules for word in rule.words)
-    if not rules or every.run(words) is None:
-        return ()
-    return tuple(r for r in rules if comb.find_word(r.words).run(words) is not None)
+    """The rules of which a word, or a few that belong together, stands in ``words``:
+    the others have no work there. ``words`` are gone through once for all of them."""
+    begun = [
+        ((said,) if isinstance(said, str) else said, rule)
+        for rule in rules
+        for said in rule.words
+    ]
+    opens = comb.find_word(few[0] for few, _rule in begun)
+    stand: list[WriteOver] = []
+    while (found := opens.run(words)) is not None:
+        first, words = found
+        stand += [
+            rule
+            for few, rule in begun
+            if few[0] == first
+            and comb.phrase(*((word,) for word in few[1:])).run(words) is not None
+        ]
+    return tuple(rule for rule in rules if rule in stand)
 
 
 #: What is said of a whole ability and stands on no body of it.
@@ -703,6 +1019,24 @@ def beside(place: Place, rules: tuple[WriteOver, ...]) -> Iterator[Beside]:
         yield Beside(printed, own, _compared(place, bodies, reads))
 
 
+def _speaks_of(node: object, number: object) -> bool:
+    """Whether ``node`` names the choice phase gave this ``number``: a player or an
+    object by its ``group``, an instruction by the choice it reads."""
+    if isinstance(node, list):
+        return any(_speaks_of(held, number) for held in node)
+    if not isinstance(node, dict):
+        return False
+    named = number in (node.get("group"), node.get("reads_chosen_group"))
+    return named or any(_speaks_of(held, number) for held in node.values())
+
+
+def _is_a_number_alone(place: Place, diff: Difference) -> bool:
+    """Whether phase numbered a choice that no body of the ability names: the number
+    says nothing of what the card does."""
+    numbered = diff.field == "declares_chosen_group" and _at_rest(diff.said)
+    return numbered and not _speaks_of(place.head, diff.typed)
+
+
 def _compared(place: Place, bodies: list[dict], reads: list[_Read]) -> list[Difference]:
     said = [{"effect": read.clause.body.effect, **_fields(read)} for read in reads]
     if len(bodies) != len(reads):
@@ -713,7 +1047,8 @@ def _compared(place: Place, bodies: list[dict], reads: list[_Read]) -> list[Diff
     for body, read, ours in zip(bodies, reads, said, strict=True):
         if read.of_the_trigger and place.trig is not None:
             out += differences({"condition": read.condition}, place.trig, TRIGGER)
-        out += differences(ours, body, BODY)
+        differ = differences(ours, body, BODY)
+        out += [d for d in differ if not _is_a_number_alone(place, d)]
     return out + (_kept_on_the_trigger(place, out) if bodies[0] is place.head else [])
 
 
@@ -729,7 +1064,7 @@ def _kept_on_the_trigger(place: Place, here: list[Difference]) -> list[Differenc
 
 
 def write_over(place: Place, rules: tuple[WriteOver, ...]) -> bool:
-    """The one field of each sentence of ``place`` that a rule may write, written."""
+    """What a rule may write of each sentence of ``place``, written."""
     done = False
     for read in beside(place, rules):
         for diff in (fields := read.to_write):

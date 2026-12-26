@@ -122,8 +122,11 @@ def test_a_card_with_no_presence_says_why(name, unread):
         ("Giant Spider", 10.400785),  # from the code  ; the curve by size, 2026-12-24
         # "Flying / {R}: This creature gets +1/+0 until end of turn." 5/5, mv 6
         ("Shivan Dragon", 12.334498),  # from the code  ; the curve by size, 2026-12-24
+        # a 15/15: past size 14 the line goes on by its last step, no card counted there
+        ("Worldspine Wurm", 16.504033),
     ],
 )
+# invariant: a size past the counted ones says so on the base too
 def test_presence_by_hand(name, limited):
     reading = presence(test_card(name), LIMITED)
     # the kind's own rent (body slice 2 adds the measured keywords beside it)
@@ -132,7 +135,8 @@ def test_presence_by_hand(name, limited):
     # the file's own status of its largest part: a flier's and a reach body's lines
     # are stated, the plain ones measured
     flies = name in ("Serra Angel", "Giant Spider", "Shivan Dragon")
-    assert reading.status == ("stated" if flies else "measured")
+    past = name == "Worldspine Wurm"
+    assert reading.status == ("stated" if flies else "carried" if past else "measured")
 
 
 #: Each body's whole value (its kind's rent and its measured keywords') by hand
@@ -418,9 +422,12 @@ def test_nothing_reads_the_number():
         # the faces of a card that turns over, each read by every family
         "_analysis/links/faces.py",
         "_analysis/links/families.py",
+        "_analysis/links/fed.py",
         "_analysis/links/how_many.py",
         "_analysis/links/impact.py",
         # the locked body, on their kinds' stocks (batch B3)
+        # a bar on attacking the body's number weighs is no second drawback
+        "_analysis/links/learned.py",
         "_analysis/links/lock_impact.py",
         # an amass of X, X the card's own power: its printed power (batch B3)
         "_analysis/links/made_body_impact.py",
@@ -432,6 +439,8 @@ def test_nothing_reads_the_number():
         # damage equal to a mean power, spread over whole points, never the number
         "_analysis/links/noncreature_impact.py",
         "_analysis/links/paid.py",  # a card's own end, said by its body alone
+        # the rent of a creature tapped for a price, a counter's step (prices-1)
+        "_analysis/links/prices.py",
         "_analysis/links/protection_impact.py",
         "_analysis/links/save_impact.py",
         # whether the card is a creature itself, beside the one it taps (W3.own_tap)
@@ -442,6 +451,9 @@ def test_nothing_reads_the_number():
         # the X a card enters with counters for, spread, never the number
         "_analysis/links/token_counts.py",
         "_analysis/links/token_learned.py",
+        # what a life point is worth on a board, to choose between two modes (B6.13): the
+        # board's scale alone, never the number
+        "_analysis/links/trick_impact.py",
         "_analysis/links/waits.py",
         # what a Vehicle awake brings, for ``animated`` alone (packet p3-bodies)
         "_analysis/links/waking.py",

@@ -38,9 +38,10 @@ from dataclasses import dataclass, replace
 from importlib.resources import files
 from typing import TYPE_CHECKING, Any, cast
 
+from mtg_utils._analysis.card_reads import KEPT_MOST, kept_on
 from mtg_utils._analysis.links import aimed, having, how_many, turn_events
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
-from mtg_utils._card_ir.crosswalk import tag_of
+from mtg_utils._card_ir.crosswalk import tag_of, trigger_def_unit
 from mtg_utils._card_ir.crosswalk.reads import (
     filter_controller,
     filter_core_types,
@@ -48,15 +49,19 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_predicates,
     filter_subtypes,
     list_field,
+    names_attached_object,
+    removes_its_card,
     trigger_def_event,
     unit_repeats,
     watches_its_bearer_leave,
 )
-from mtg_utils._card_ir.mirror.runtime import MISSING
+from mtg_utils._card_ir.mirror.runtime import MISSING, TypedMirrorNode
+from mtg_utils._card_ir.trees import derived_memo
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Collection, Iterable, Mapping
 
+    from mtg_utils._analysis.links.boosts import BoostLink
     from mtg_utils._analysis.links.impact import Board, Stays
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
@@ -65,20 +70,30 @@ if TYPE_CHECKING:
 
 #: The quick pass's row of the events nobody counted, a step of the ladder each.
 LADDER_ROW = "R2E.G717.h4"
-#: Rows that are no file's: a land of yours entering (the board's land drops), a land an
+#: Rows that are no file's: a land of yours entering (the board's land drops; one of a
+#: named type, ``land_enters:Swamp:B``, its share of them in the decks that play a card
+#: of the colours after it: ``having.of_a_land_type``), a land an
 #: opponent plays, your attack with any creature, the card's own entering and each of
 #: its
 #: attacks, the card becoming tapped, its own combat (``deaths.COMBAT_EVENTS``).
 LANDS, THEIR_LAND = "land_enters", "their_land"
 YOU_ATTACK, ENTERS_OR_ATTACKS = "attacked", "entersorattacks"
+#: The cards a player draws in a turn, so many or more (:func:`nth_draw`).
+_DRAWN = "drawn"
+#: The creatures of yours that attack, one each ("whenever an Elf you control attacks").
+ATTACKERS = "attackers"
 TAPPED, COMBAT = "becomes_tapped", "combat"
+#: One creature of yours attacks alone (CR 506.5), on your turns; and a player
+#: attacks with at least as many creatures as follow the colon, on every turn: an
+#: opponent's attackers are taken as yours, for no file counts theirs by number.
+LONE_ATTACK, ANY_ATTACK = "attacks_alone", "any_attack:"
 #: The same of a card that is no creature: a land, for its mana.
 TAPPED_FOR_MANA = "becomes_tapped_for_mana"
 #: The mana spent to cast spells this turn (CR 700.14), its number after a colon.
 EXPENDED = "spell_mana"
 #: The spells cast this turn by kind, how many after a colon; an opponent's mirrored.
 _NTH = {"all": "spells", "noncreature": "noncreature_spells"}
-_MIRRORED = "their_"
+_MIRRORED = aimed.MIRRORED
 #: Whose casts a row counts, before its colon (``boost_impact._CASTERS``).
 _YOUR_CAST, _OPPONENTS, _ANYONES = "cast", "theirs", "any"
 #: A creature of yours that deals combat damage to the player: the attackers nobody
@@ -88,7 +103,7 @@ HITS, _IN_COMBAT, _PAST_COMBAT = "hits_player", "CombatOnly", "NoncombatOnly"
 HIT_YOU = f"{_MIRRORED}{HITS}"
 #: An opponent's creature becoming tapped, as often as it attacks you.
 ATTACKS_YOU = "attacked_you"
-_JOINED = "+"
+_JOINED = aimed.JOINED
 #: (the event, the type it watches) -> its row on your side.
 _YOURS = {
     ("enters", "Land"): LANDS,
@@ -118,6 +133,20 @@ _THEIRS = {
     ("sacrificed", "Artifact"): "their_artifact_given",
 }
 _EACH = {("enters", "Creature"): "any:creature"}
+#: The rows that count creature spells, of an opponent's or of any player's: what enters
+#: by them is no token (CR 111.1).
+_CREATURE_CASTS = frozenset({"theirs:creature", "any:creature"})
+#: The rows that count creatures and nothing else: a kind's share of them is a file's.
+_OF_CREATURES = _CREATURE_CASTS | {
+    "enters_creature",
+    "leaves_creature",
+    "their_creature_leaves",
+    "gave_creature",
+    f"{_MIRRORED}gave_creature",
+    HITS,
+    ATTACKERS,
+    YOU_ATTACK,
+}
 #: The rows of a token's coming and going, and of what you sacrifice, tokens among it.
 _TOKENS = frozenset({"enters_token", "leaves_token", "gave_permanent"})
 #: phase's zone events that take a permanent off the battlefield.
@@ -147,7 +176,7 @@ FACE_DOWN, FROM_GRAVEYARD, TO_GRAVEYARD, ONE_KIND = (
     "put into a graveyard",
     "enters, one kind",
 )
-ONE_KIND_GIVEN, THEY_AIM = "sacrificed, one kind", "becomes their target"
+ONE_KIND_GIVEN, THEY_AIM = "sacrificed, one kind", aimed.THEY_AIM
 #: The one creature, or other permanent, an Aura is on leaving the battlefield, by what
 #: it can enchant: once a cast, as often as such a permanent that came as the Aura did
 #: leaves before the game ends (``impact.leave_turns``, as a return "when enchanted
@@ -157,6 +186,13 @@ ITS_CREATURE_LEAVES, ITS_PERMANENT_LEAVES = (
     "its creature leaves",
     "its permanent leaves",
 )
+#: A step of the turns of the player who has the creature a thing is on, of each of the
+#: others', of every player's: each such turn has it (CR 500.1). One that begins before
+#: a thing is put on a creature has passed on that turn (CR 603.2b).
+STEP, PASSED_STEP = "step", "passed step"
+#: The rows of what the one creature does itself, or its player's turn brings.
+_ITS_OWN = (f"{COMBAT}:", f"{STEP}:", f"{PASSED_STEP}:")
+_WHOSE_STEP = {"": "yours", "one": "yours", "opponents": "theirs", "each": "each"}
 #: What nothing but the card's own lines brings (:func:`fed.alone`).
 ITS_OWN_ALONE = "its own alone"
 #: What other cards bring of an event nobody counted that a card's own lines bring too
@@ -164,6 +200,7 @@ ITS_OWN_ALONE = "its own alone"
 BESIDE_ITS_OWN = ", beside its own"
 _BROUGHT_BY_THE_ASKING = frozenset({"collectevidence", "playerperformedaction"})
 _SUBTYPE = "Subtype:"
+_NONTOKEN = "NonToken"
 #: A change of a player's life total -> the rows that count it for you.
 _LIFE = {"lifechanged": ("gained", "you_lose_life"), "life_lost": ("you_lose_life",)}
 
@@ -189,40 +226,182 @@ class Event:
     #: It goes off once in all: its ability gives its own card up. Its card's own
     #: entering is certain, so an event that is that too is none.
     single: bool = False
-    #: The kind of creature a hit is asked of, where the card is itself of it: its own
-    #: hits come by ``beside``, the others' as often as that kind is counted (G764).
+    #: The kind of creature the event is asked of: it comes as often as its row says,
+    #: times that kind's counted share (G764, G777 (4)). A hit of the card's own kind
+    #: comes by ``beside`` for its own body, by the share for the others.
     of: str = ""
+    #: A card of the type alone brings it, no token ("another nontoken Elf", a spell of
+    #: the type cast), which a row that counts the type by itself cannot tell apart
+    #: (HIGH there): read where the type is half of your creatures (:func:`half_of`).
+    nontoken: bool = False
+
+
+#: A creature with a counter, an Aura of yours or an Equipment on it (CR 700.9).
+_MODIFIED = "Modified"
+
+
+def stated_share(kind: str, board: Board) -> float | None:
+    """The stated share of a kind of creature no file counts: of a modified one the
+    board's creatures with a counter (LOW: an Aura or an Equipment does it too; row
+    R2T.S5.b6), of any other its filed step (``data/quick_pass.json``, ``kind_steps``);
+    ``None`` for a kind without one."""
+    from mtg_utils._analysis.links import quick_pass as qp
+
+    if kind == _MODIFIED:
+        return board.with_counter
+    step = qp.table()["kind_steps"].get(kind)
+    return qp.step(step["step"]) if step else None
+
+
+def _has_a_share(kind: str) -> bool:
+    """Whether a file counts the share of your creatures that are ``kind``, or a row
+    states it (:func:`stated_share`)."""
+    from mtg_utils._analysis.links import quick_pass as qp
+
+    stated = kind == _MODIFIED or kind in qp.table()["kind_steps"]
+    return stated or having.share_counted(kind)
+
+
+def of_a_type(event: Event, board: Board) -> bool:
+    """Whether ``event`` waits for a creature type of YOURS on a board that counts none
+    (Brawl, Commander): there it is read as half of your creatures' (:func:`half_of`).
+    An opponent's creature of the type stays at the counted share."""
+    if having.counted_on(board):
+        return False
+    theirs = all(_is_an_opponents(row) for row in _each_side(event.row))
+    named = having.names_a_type(event.of) and not theirs
+    return named or any(map(_type_entering, parts(event.row)))
+
+
+def half_of(event: Event, turn: int, board: Board) -> float | None:
+    """What share of your creatures' deaths, attacks or arrivals are of the creature
+    type ``event`` waits for, on a board that counts none (the owner's "half your
+    creatures for a tribe", ``mana_impact.TRIBE_SHARE``, and the coordinator's G800): a
+    card that waits for a type is played in that type's deck. What else it asks takes
+    its own share beside it ("nontoken": but of what you cast, no token), and where the
+    average deck holds more of the type, that. ``None`` for any other event."""
+    from mtg_utils._analysis.links.mana_impact import TRIBE_SHARE
+
+    if not of_a_type(event, board):
+        return None
+    beside = [t for t in event.of.split(having.AND) if not having.names_a_type(t)]
+    cast_ones = event.row.startswith(f"{_YOUR_CAST}:")
+    if event.nontoken and not cast_ones and _NONTOKEN not in beside:
+        beside.append(_NONTOKEN)
+    share = TRIBE_SHARE * math.prod(hitters(one, turn, board) for one in beside)
+    return max(share, having.hitter_share(event.of, turn, board) or 0.0)
+
+
+def reads_half(event: Event, board: Board) -> bool:
+    """Whether the half (:func:`half_of`) is what ``event`` is read at on ``board``, its
+    turns taken together: not where the average deck has more of the type."""
+    if not of_a_type(event, board):
+        return False
+    turns = range(1, len(board.reaches))
+    if types := [row for row in _each_side(event.row) if _type_entering(row)]:
+        half, counted = (
+            math.fsum(sum(_at_its_share(one, board, turn)) for turn in turns)
+            for one in _half_or_counted(event, types)
+        )
+    else:
+        half = math.fsum(half_of(event, turn, board) or 0.0 for turn in turns)
+        shares = (having.hitter_share(event.of, turn, board) for turn in turns)
+        counted = math.fsum(share or 0.0 for share in shares)
+    return half > counted
+
+
+def _type_entering(row: str) -> str:
+    """The creature type whose entering under your control, or whose spells you cast,
+    ``row`` counts by itself; ``""`` for any other row."""
+    kind = row.removeprefix(having.ENTERS)
+    return kind if kind != row and having.names_a_type(kind) else ""
+
+
+def _each_side(row: str) -> list[str]:
+    """The rows ``row`` adds, "any player's" as yours and the opponents'."""
+    each = []
+    for one in parts(row):
+        who, _, kind = one.partition(":")
+        both = [f"{_YOUR_CAST}:{kind}", f"{_OPPONENTS}:{kind}"]
+        each += both if who == _ANYONES else [one]
+    return each
 
 
 def hitters(kind: str, turn: int, board: Board) -> float:
     """The share of the OTHER creatures' hits that a trigger waiting for a ``kind``'s
     hit reads on own turn ``turn``: the kind's counted share; for a kind no file counts
-    its filed step (``data/quick_pass.json``), else the one condition value (row
-    Q1.1)."""
+    its stated one (:func:`stated_share`), else the one condition value (row Q1.1)."""
     from mtg_utils._analysis.links import quick_pass as qp
 
     share = having.hitter_share(kind, turn, board)
-    if share is not None:
-        return share
-    step = qp.table()["kind_steps"].get(kind)
-    return qp.step(step["step"]) if step else qp.factor(qp.row("Q1.1"))
+    if share is None:
+        share = stated_share(kind, board)
+    return qp.factor(qp.row("Q1.1")) if share is None else share
 
 
-def narrow_share(of: str, turn: int, board: Board, *, narrowed: bool) -> float:
-    """What a row's count is multiplied by on own turn ``turn``: the hitting kind's
-    share (``of``: :attr:`Event.of`), else the one condition value for a narrowing no
-    file counts."""
+def narrow_share(event: Event, turn: int, board: Board) -> float:
+    """What the count of ``event``'s row is multiplied by on own turn ``turn``: the
+    share of the kind it is asked of (:attr:`Event.of`), and the one condition value for
+    a narrowing no file counts, once where that is the kind itself. A line on "one or
+    more" of a kind asks one among the several that come together: those a turn with
+    any brings, each with the kind's share (stated: independent, HIGH in a deck round
+    the kind that brings two at once). Of a creature type of yours on a board that
+    counts none, half (:func:`half_of`)."""
     from mtg_utils._analysis.links import quick_pass as qp
 
-    if of:
-        return hitters(of, turn, board)
-    return qp.factor(qp.row("Q1.1")) if narrowed else 1
+    kind = event.of
+    half = half_of(event, turn, board) if kind else None
+    share = 1.0 if not kind else hitters(kind, turn, board) if half is None else half
+    counted = half is not None or having.hitter_share(kind, turn, board) is not None
+    if kind and counted:
+        if event.row == YOU_ATTACK:
+            share = having.one_attacks(share, turn)
+        else:
+            share = 1 - (1 - share) ** _together(event, board, turn)
+    elif kind or not event.narrowed:
+        return share
+    return share * (qp.factor(qp.row("Q1.1")) if event.narrowed else 1)
 
 
-def hit_kind(link: object) -> str:
-    """:attr:`Event.of` of the event of a ``link`` a number has read."""
-    event = getattr(link, "rate_event", None)
-    return event.of if isinstance(event, Event) else ""
+def _together(event: Event, board: Board, turn: int) -> float:
+    """How many creatures bring ``event`` on a turn of yours any of them does, where it
+    goes off once for them all; 1 where it goes off for each."""
+    if not event.once:
+        return 1
+    turns = sides(event.row, board, turn, once=True)[0]
+    return sides(event.row, board, turn)[0] / turns if turns else 1
+
+
+def event_on(link: BoostLink) -> Event:
+    """The event a boost ``link`` waits for, by its own fields, the kind the one a
+    number has read (``fed.on``) where it has one."""
+    event = link.rate_event
+    return Event(
+        link.event_row,
+        once=link.event_once,
+        narrowed=link.event_narrowed,
+        colours=link.event_colours,
+        of=event.of if isinstance(event, Event) else link.event_of,
+        nontoken=link.event_nontoken,
+    )
+
+
+def asked_kind(row: str, kinds: Iterable[str]) -> str | None:
+    """The kind of creature an event's narrowing tokens ``kinds`` name, where its
+    ``row`` counts creatures alone and a file counts the kind's share of them, or a row
+    states it (G777 (4)): never the one condition value. ``""`` where the row holds all
+    that is asked: no token is ever cast. ``None`` where nothing counts it."""
+    rows = [one.removeprefix(DYING) for one in parts(row)]
+    if not (rows and all(one in _OF_CREATURES for one in rows)):
+        return None
+    cast_ones = all(one in _CREATURE_CASTS for one in rows)
+    asked = [k for k in kinds if not (cast_ones and k == "NonToken")]
+    kind = having.AND.join(asked)
+    if not kind or _has_a_share(kind):
+        return kind
+    # "another nontoken Elf": the Elves are counted, their tokens among them (HIGH)
+    kind = having.AND.join(k for k in asked if k != "NonToken")
+    return kind if having.names_a_type(kind) and having.share_counted(kind) else None
 
 
 def event_of(tree: ConceptTree, unit: AbilityUnit) -> Event | None:
@@ -245,6 +424,8 @@ def event_of(tree: ConceptTree, unit: AbilityUnit) -> Event | None:
         facts["event_row"],
         once=facts["event_once"],
         narrowed=facts["event_narrowed"],
+        of=facts["event_of"],
+        nontoken=facts["event_nontoken"],
         colours=facts["event_colours"],
         own=facts["event_own"],
         after=facts["event_after"],
@@ -279,6 +460,139 @@ def bearer_stays(event: object) -> Stays:
     if row == ITS_CREATURE_LEAVES:
         return "creature"
     return "other" if row == ITS_PERMANENT_LEAVES else ""
+
+
+def one_count(tree: ConceptTree, unit: AbilityUnit, other: AbilityUnit) -> bool:
+    """Whether what two triggers wait for has no two counts: one row holds both (an
+    artifact put into a graveyard and one put into exile both leave; the creatures that
+    die are some of those that leave), or nobody counted one of them."""
+    from mtg_utils._analysis.links.boosts import _event_facts
+
+    rows = [
+        str(_event_facts(tree, one)["event_row"]).replace(DYING, "")
+        for one in (unit, other)
+    ]
+    return not all(map(row_holds, rows)) or rows[0] == rows[1]
+
+
+def row_holds(row: str) -> bool:
+    """Whether a row holds the event a trigger waits for: a file's count, or a step of
+    the ladder named for it; none of the words for an event nobody counted
+    (``boosts.NOBODY_COUNTED``)."""
+    from mtg_utils._analysis.links.boosts import NOBODY_COUNTED
+
+    return row not in NOBODY_COUNTED
+
+
+def of_a_token(tree: ConceptTree, token: object, trigger: object) -> Event | None:
+    """The event the ``trigger`` a made ``token`` has waits for, read on the token as a
+    face of its own (CR 111.3), its own attack at the board's rate; ``None`` for no such
+    trigger, or no row that answers."""
+    from mtg_utils._analysis.links.token_bodies import token_face
+
+    if token is None or trigger is None:
+        return None
+    face = token_face(tree, cast("Any", token))
+    unit = next((one for one in face.units if one.node is trigger), None)
+    return None if unit is None else _of_the_card_itself(face, unit)
+
+
+def _of_the_card_itself(face: ConceptTree, unit: AbilityUnit) -> Event | None:
+    """The event of a ``unit`` that ``face``, a permanent no card names, has: its own
+    attack at the board's rate, any other as a card's (:func:`event_of`)."""
+    itself = tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
+    if itself and unit.trigger_event == "attacks":
+        return Event(f"{COMBAT}:attacks")
+    return event_of(face, unit)
+
+
+def on_its_bearer(given_to: object) -> bool:
+    """Whether what a static hands an ability to is the one object its card is attached
+    to ("equipped creature", "enchanted creature")."""
+    return tag_of(given_to) == "AttachedTo" or names_attached_object(given_to)
+
+
+def of_another(
+    tree: ConceptTree,
+    token: object,
+    trigger: object,
+    *,
+    borne: bool,
+    ends: bool = False,
+    theirs: bool = False,
+) -> Event | None:
+    """The event a ``trigger`` waits for that a line hands to another permanent: a made
+    ``token`` (:func:`of_a_token`), or the one the card is on (``borne``,
+    :func:`of_its_bearer`; ``theirs``: an opponent's). ``None`` for one that ``ends``:
+    on that permanent's own leaving, which its stay tells."""
+    if ends:
+        return None
+    if borne:
+        return of_its_bearer(tree, trigger, theirs=theirs)
+    return of_a_token(tree, token, trigger)
+
+
+def of_its_bearer(
+    tree: ConceptTree, trigger: object, *, theirs: bool = False
+) -> Event | None:
+    """The event a ``trigger`` that ``tree``'s card hands to the creature it is on waits
+    for ("Equipped creature has 'Whenever this creature attacks, you gain 1 life'"),
+    read with that creature as the card itself (CR 113.8: its controller's ability);
+    ``theirs``: an opponent's creature. ``None`` for no trigger, for one no row answers,
+    for a land's or another noncreature's, for one under a condition of its own, which
+    no family reads there ("attacks alone"; "if you have ten or more cards in hand"),
+    and for one that goes off once in all: its use gives up the thing that hands it out
+    ("you may sacrifice Sunfire Torch"), or its bearer."""
+    from mtg_utils._analysis.links.deaths import _carries_a_creature
+
+    if not isinstance(trigger, TypedMirrorNode) or not _carries_a_creature(tree):
+        return None
+    if getattr(trigger, "condition", None) not in (None, MISSING):
+        return None
+    unit = trigger_def_unit(trigger, 0)
+    face = replace(tree, units=(unit,), card_types=("Creature",), card_subtypes=())
+    if _gives_up(unit):
+        return None
+    event = (
+        _of_the_card_itself(face, unit) or _of_a_fight(unit) or _of_a_step(face, unit)
+    )
+    if event is None or not theirs or not event.row.startswith(_ITS_OWN):
+        return event
+    rows = (f"{_MIRRORED}{one}" for one in parts(event.row))
+    return replace(event, row=_JOINED.join(rows))
+
+
+def _of_a_fight(unit: AbilityUnit) -> Event | None:
+    """The event of a creature's combat damage, whatever takes it: a player's or a
+    creature's (CR 510.1b to 510.1d); "to a player or planeswalker": a player's, LOW."""
+    dealt = getattr(unit.node, "damage_kind", None) == _IN_COMBAT
+    if unit.trigger_event != "deals_damage" or not dealt:
+        return None
+    hurt = getattr(unit.node, "valid_target", None)
+    if hurt in (None, MISSING):
+        return Event(f"{COMBAT}:damage_player{_JOINED}{COMBAT}:damage_creature")
+    named = any(tag_of(arm) == "Player" for arm in _arms(hurt))
+    return Event(f"{COMBAT}:damage_player") if named else None
+
+
+def _of_a_step(face: ConceptTree, unit: AbilityUnit) -> Event | None:
+    from mtg_utils._analysis.links.deaths import event_facts
+    from mtg_utils._analysis.links.impact import PASSED_STEPS
+
+    if unit.trigger_event != "phase":
+        return None
+    facts = event_facts(face, unit)
+    who = PASSED_STEP if facts.get("step") in PASSED_STEPS else STEP
+    return Event(f"{who}:{_WHOSE_STEP[str(facts.get('turns', ''))]}")
+
+
+def _gives_up(unit: AbilityUnit) -> bool:
+    """Whether a trigger its card hands to the creature it is on gives up that creature,
+    or the card itself: it goes off once."""
+    given = (getattr(c.node, "target", None) for c in unit.effects)
+    return removes_its_card(unit) is not None or any(
+        tag_of(one) == "GrantingObject" for one in given
+    )
 
 
 #: How a trigger names the player whose event it was: "that player", "its controller".
@@ -346,6 +660,22 @@ def arms_of(watched: object) -> tuple[object, ...]:
     return tuple(a for a in arms if tag_of(a) not in ("SelfRef", "AttachedTo"))
 
 
+def or_a_kind(watched: object) -> bool:
+    """Whether one arm of an "or" of permanents names a kind and no card type ("another
+    Villain and/or artifact you control"): the card types all arms name together are
+    not all it watches."""
+    arms = arms_of(watched)
+    return len(arms) > 1 and any(
+        filter_subtypes(arm) and not filter_core_types(arm) for arm in arms
+    )
+
+
+def enters_face_down(event: str | None, watched: object) -> bool:
+    """Whether the event is a face-down permanent entering, whatever its card type: the
+    ladder's own step (:data:`FACE_DOWN`)."""
+    return event == "enters" and "FaceDown" in filter_predicates(watched)
+
+
 def asked_of_the_other(trig: object) -> bool:
     """Whether a trigger on a block asks something of the other creature that not nearly
     every creature is: "blocks a creature with flying", "by an equipped creature", never
@@ -394,8 +724,10 @@ def held_by(row: str, watched: object) -> set[str]:
     """The narrowing tokens the kinds that enter in ``row`` answer: those a file counts
     (their tokens too: HIGH for "nontoken"), and any subtype where a step stands."""
     parts = row.split(_JOINED)
-    named = [one.partition(having.ENTERS)[2] for one in parts]
+    lands = [one for one in parts if one.startswith(f"{LANDS}:")]
+    named = [one.partition(having.ENTERS)[2] for one in parts if one not in lands]
     held = {token for kinds in named if kinds for token in kinds.split(" & ")}
+    held |= {f"{_SUBTYPE}{one.split(':')[1]}" for one in lands}
     if _ladder(ONE_KIND) in parts:
         arms = arms_of(watched)
         held |= {f"{_SUBTYPE}{one}" for arm in arms for one in filter_subtypes(arm)}
@@ -415,26 +747,49 @@ def _kinds(watched: object) -> tuple[str, ...]:
     ):
         return ("Legendary",)
     types = [t for t in filter_core_types(watched) if t not in ("Permanent", "Card")]
+    if _is_a_creature(watched, types):
+        return ("Creature",)
     return tuple(types) or ("",)
 
 
-def _of_a_kind(narrowed: Iterable[str]) -> str:
+def _is_a_creature(watched: object, types: Collection[str]) -> bool:
+    """Whether what a filter names is a creature by all it says, of a kind besides: "an
+    artifact creature", never an artifact beside a creature, and "another Zombie"."""
+    if "Creature" in types:
+        words = list_field(watched, "type_filters")
+        return len(types) > 1 and set(types) <= {w for w in words if isinstance(w, str)}
+    named = {word.lower() for word in filter_subtypes(watched)}
+    return not types and bool(named) and named <= CREATURE_TYPES
+
+
+def _of_a_kind(narrowed: Iterable[str], colours: Iterable[str] = ()) -> str:
     """The row of a permanent of one of several subtypes entering: those a file counts
-    added (LOW for the others), the ladder's step where it counts none; ``""`` where no
-    subtype is named."""
+    added, and the ladder's step, once, for those it counts none of ("another Dwarf or
+    Equipment"); ``""`` where no subtype is named. A land type's names the asking
+    card's ``colours`` (phase's words) beside it (:data:`LANDS`)."""
+    from mtg_utils._analysis.links.cost_impact import _COLOUR_LETTERS
+
     named = [t for t in narrowed if _SUBTYPE in t]
     if len(named) != 1:
         return ""
-    arms = named[0].removeprefix("Either:").split("|")
-    rows = [having.ENTERS + arm for arm in arms]
-    return _JOINED.join(r for r in rows if having.enters(r)) or _ladder(ONE_KIND)
+    letters = "".join(_COLOUR_LETTERS[one] for one in colours)
+
+    def row_of(arm: str) -> str:
+        if having.enters(row := having.ENTERS + arm):
+            return row
+        land = arm.removeprefix(_SUBTYPE)
+        if having.lands_counted(land):
+            return f"{LANDS}:{land}:{letters}"
+        return _ladder(ONE_KIND)
+
+    return _JOINED.join(dict.fromkeys(row_of(arm) for arm in _split(named[0])))
 
 
 def of_a_kind_cast(subtypes: Iterable[str], whose: str, beside: str) -> str:
     """The row of a spell of one of the ``subtypes`` cast: as often as a permanent of
     the kind enters (its tokens too: high), or the ladder's step; ``beside``: the row
     of another arm of the "or" that names them."""
-    one = of_players(_of_a_kind(["|".join(f"{_SUBTYPE}{s}" for s in subtypes)]), whose)
+    one = of_players(_of_a_kind([_SUBTYPE + "|".join(subtypes)]), whose)
     return _JOINED.join(row for row in (beside, one) if row)
 
 
@@ -470,6 +825,13 @@ def widened(tree: ConceptTree, unit: AbilityUnit, others: object) -> str:
         return NO_ROW if past else f"{COMBAT}:damage_creature"
     if event == "deals_damage":
         return HITS if hits_a_player(trig) else ""
+    if event == "attacks" and tag_of(others) == "Typed":
+        # "an Elf you control attacks": each that does, of a kind a file counts
+        kinds = [k for k in _narrowing(others) if k not in ("Another", "Attacking")]
+        theirs = side_named(others) == "theirs"
+        return (
+            ATTACKERS if kinds and not theirs and asked_kind(ATTACKERS, kinds) else ""
+        )
     if event == "changes_zone" and (ways := list_field(trig, "zone_change_clauses")):
         return _JOINED.join(row for row in map(_of_a_way, ways) if row)
     if event == "changes_zone":
@@ -501,21 +863,31 @@ def widened(tree: ConceptTree, unit: AbilityUnit, others: object) -> str:
         if side == "yours" and any(_SUBTYPE in token for token in kinds):
             if event == "sacrificed":
                 return _ladder(ONE_KIND_GIVEN)
-            return _of_a_kind(kinds) if event == "enters" else ""
+            if event == "enters":
+                return _of_a_kind(kinds, tree.card_colours)
+            if any(_kinds(one) != ("Creature",) for one in arms_of(others)):
+                return ""  # "a Clue is put into a graveyard"
         moved = "leaves" if event in _GONE else event
         # "your attacking creature or an opponent's blocking one": each arm on its side,
         # two arms of one kind and side the once
+        of_yours = event == "enters" and side == "yours"
+        # an arm of creature types keeps its own count ("or another Nightmare": never
+        # every creature), and so does "or a Vehicle"
         found = [
-            _of_a_side(moved, kind, side if one is others else side_named(one))
-            if kind or event != "enters" or side != "yours"
-            else _of_a_kind(_narrowing(one))  # "or a Vehicle"
+            (_of_a_kind(_narrowing(one), tree.card_colours) if of_yours else "")
+            or (
+                _of_a_side(moved, kind, side if one is others else side_named(one))
+                if kind or not of_yours
+                else ""
+            )
             for one in arms_of(others)
             for kind in _kinds(one)
         ]
         found = list(dict.fromkeys(found))
         if not (found and all(found)):
             return ""
-        dying = event == "dies" and "Creature" in filter_core_types(others)
+        named = {kind for one in arms_of(others) for kind in _kinds(one)}
+        dying = event == "dies" and "Creature" in {*filter_core_types(others), *named}
         rows = parts(_JOINED.join(found))
         return _JOINED.join(f"{DYING}{row}" if dying else row for row in rows)
     if event == "taps" and _side_of(watched, group=True) == "theirs":
@@ -622,6 +994,20 @@ def row_of_a_cast(token: str) -> str:
     }.get(token, "")
 
 
+def beside_the_aimed(watched: object, at: str) -> str:
+    """The row of a cast trigger that waits for a spell aimed at a creature (``at``, one
+    of :mod:`aimed`'s), with the casts every other arm of its "or" names beside it ("an
+    Equipment spell or a spell that targets a creature you control"). A trigger on a
+    creature that "becomes the target" watches the creature, no spell: ``at`` alone."""
+    from mtg_utils._analysis.links.deaths import _narrowing
+
+    if not aimed.aimed_at(watched):
+        return at
+    others = (arm for arm in arms_of(watched) if not aimed.aimed_at(arm))
+    rows = (casts_of(filter_core_types(one), _narrowing(one)).row for one in others)
+    return _JOINED.join((at, *rows))
+
+
 def casts_of(types: Iterable[str], narrowed: Iterable[str], nth: int = 0) -> Event:
     """Your casts of the spells a line names by their card ``types`` and what it
     ``narrowed`` them by, the ``nth`` of a turn alone (1: the first): the event a
@@ -652,7 +1038,7 @@ def casts_of(types: Iterable[str], narrowed: Iterable[str], nth: int = 0) -> Eve
         many = nth_spell("yours", kind, nth) if alone else ""
         row = "second_spell" if many and (kind, nth) == ("all", _SECOND) else many
         row, part, colours = row or NO_ROW, False, 0
-    return Event(row, once=nth > 0, narrowed=part, colours=colours)
+    return Event(row, once=nth > 0, narrowed=part, colours=colours, nontoken=True)
 
 
 def kind_and_value(narrowed: Iterable[str]) -> str:
@@ -672,6 +1058,14 @@ def nth_spell(whose: str, kind: str, nth: int) -> str:
     """The row of the ``nth`` spell of a ``kind`` a player casts in a turn: the turns
     with at least that many (``turn_events``); ``""`` where no file counts it."""
     return of_players(f"{_NTH[kind]}:{nth}", whose) if kind in _NTH and nth else ""
+
+
+def nth_draw(nth: int) -> str:
+    """The row of the ``nth`` card a player draws in a turn from the third on: their own
+    turns with at least that many drawn (``how_many.board_counts``' ``drawn``; LOW: a
+    draw on another's turn is in no count); ``""`` where no file counts it."""
+    most = max(map(len, how_many.board_counts()[_DRAWN].values()))
+    return f"{_DRAWN}:{nth}" if 0 < nth <= most else ""
 
 
 def of_players(row: str, whose: str) -> str:
@@ -783,6 +1177,16 @@ def is_placed(row: str) -> bool:
     return row in _steps()
 
 
+def is_placed_on(row: str, board: Board) -> bool:
+    """:func:`is_placed`, or a land of a type that was counted on limited alone (a Gate,
+    a Desert), read on another board."""
+    who, _, of = row.partition(":")
+    if who != LANDS or not of:
+        return is_placed(row)
+    named, _, colours = of.partition(":")
+    return having.of_a_land_type(named, colours, 1, board) is None
+
+
 def _stated(row: str) -> float | None:
     """The ladder's step for ``row`` a turn, ``None`` for a counted one."""
     from mtg_utils._analysis.links import quick_pass
@@ -791,9 +1195,9 @@ def _stated(row: str) -> float | None:
     return None if step is None else quick_pass.step(step)
 
 
-def _of_a_file(row: str, turn: int, *, once: bool) -> Sides | None:
+def _of_a_file(row: str, turn: int, board: Board, *, once: bool) -> Sides | None:
     """A row of the files of events, or of a kind of creature entering."""
-    counted = having.event_curves(row)
+    counted = having.event_curves(row, board)
     if counted is None:
         return None
 
@@ -814,33 +1218,63 @@ def _turns_a_time(event: str, turn: int, *, after: bool) -> float:
 @functools.cache
 def casts_by_set() -> Mapping[str, Any]:
     """The casts of the kinds only some sets have, in the average deck of the sets that
-    print cards waiting for one (``data/casts_by_set.json``, G723.4)."""
+    print cards waiting for one, and under ``sets`` every kind a card asks for in each
+    set's average deck (``data/casts_by_set.json``, G723.4)."""
     path = files("mtg_utils").joinpath("data/casts_by_set.json")
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _casts(who: str, kind: str, turn: int) -> Sides:
-    """The counted casts of a kind of spell, yours, an opponent's or either's: a kind
-    only some sets have as :func:`casts_by_set` counts it."""
+def casts_in(
+    board: Board | None, side: str, whose: str, kind: str
+) -> list[float] | None:
+    """The mean casts of a ``kind`` on turns 1 to 20 in the sets the asking card is
+    played in (``Board.sets``), each by how much of it they play; ``None`` where one of
+    them has too few to hold a row, and for a card or a board with no sets."""
+    if board is None or not board.sets:
+        return None
+    counted = casts_by_set()["sets"]
+    rows = [(part, counted[at][side][whose].get(kind)) for at, part in board.sets]
+    if any(row is None for _part, row in rows):
+        return None
+    return [
+        math.fsum(part * row[turn] for part, row in rows)
+        for turn in range(len(rows[0][1]))
+    ]
+
+
+def _casts(who: str, kind: str, turn: int, board: Board) -> Sides:
+    """The counted casts of a kind of spell, yours, an opponent's or either's, in the
+    sets the asking card is played in (:func:`casts_in`), else joined: a kind only some
+    sets have as :func:`casts_by_set` counts it. Spells of any kind are every set's."""
+    if kind.startswith("non:"):
+        every, those = (
+            _casts_of(who, one, turn, board)
+            for one in ("all", kind.removeprefix("non:"))
+        )
+        return every[0] - those[0], every[1] - those[1]
+    return _casts_of(who, kind, turn, None if kind == "all" else board)
+
+
+def _casts_of(who: str, kind: str, turn: int, board: Board | None) -> Sides:
     from mtg_utils._analysis.links.boost_impact import _CASTERS
     from mtg_utils._analysis.links.cost_impact import own_cast_rates_input
 
-    if kind.startswith("non:"):
-        every, those = (
-            _casts(who, one, turn) for one in ("all", kind.removeprefix("non:"))
-        )
-        return every[0] - those[0], every[1] - those[1]
     casts, asked = own_cast_rates_input(), casts_by_set()["kinds"].get(kind)
 
     def on(rows: Iterable[tuple[str, str]]) -> float:
         series = [
-            asked[side][whose] if asked else casts[side][whose][kind]["mean"]
+            casts_in(board, side, whose, kind)
+            or (asked[side][whose] if asked else casts[side][whose][kind]["mean"])
             for side, whose in rows
         ]
         return sum(float(one[min(turn, len(one)) - 1]) for one in series)
 
     mine, after = _CASTERS[who]
     return on(mine), on(after)
+
+
+# :func:`sides`'s answers on each board object (``card_reads.kept_on``)
+_SIDES_KEPT: dict = derived_memo()
 
 
 def sides(
@@ -850,6 +1284,16 @@ def sides(
     opponent's after it; ``once``: how many of those turns bring one or more. A row
     nothing holds reads the board's one stated rate (``Board.event_rate``), on your
     turn."""
+    kept = kept_on(_SIDES_KEPT, board)
+    asked = row, turn, once, colours
+    if (got := kept.get(asked)) is None:
+        if len(kept) >= KEPT_MOST:
+            kept.clear()
+        got = kept[asked] = _sides(row, board, turn, once=once, colours=colours)
+    return got
+
+
+def _sides(row: str, board: Board, turn: int, *, once: bool, colours: int) -> Sides:
     from mtg_utils._analysis.links.boost_impact import _CASTERS, _unlocks, event_rates
     from mtg_utils._analysis.links.boosts import UNLOCKS
 
@@ -857,7 +1301,7 @@ def sides(
     counted: Sides | None
     if row.startswith(DYING) and _JOINED not in row:
         every = sides(row.removeprefix(DYING), board, turn, once=once, colours=colours)
-        dying = _deaths_among_leavings(board, turn)
+        dying = deaths_among_leavings(board, turn)
         return every[0] * dying, every[1] * dying
     if who == _ANYONES:
         row = f"{_YOUR_CAST}:{kind}{_JOINED}{_OPPONENTS}:{kind}"
@@ -872,14 +1316,7 @@ def sides(
             sides(one, board, turn, once=once, colours=colours)
             for one in _counted_together(row, board)
         ]
-        own, after = (sum(side) for side in zip(*each, strict=True))
-        if not once:
-            return own, after
-        # one or more of several: the turns that bring none of them out
-        most = _turns_of_others(row, board)
-        mine = math.prod(1 - min(n, 1.0) for n, _after in each)
-        others = math.prod(1 - min(n / most, 1.0) for _own, n in each)
-        return 1 - mine, most * (1 - others)
+        return _together_or_added(each, row, board, once=once)
     if row == ITS_OWN_ALONE:
         counted = 0.0, 0.0
     elif row == UNLOCKS:
@@ -888,11 +1325,18 @@ def sides(
         counted = _deaths_of_any(turn, once=once)
     elif row in aimed.EVENTS:
         counted = (
-            aimed.a_round(row, turn, ("own",)),
-            aimed.a_round(row, turn, ("after",)),
+            aimed.a_round(row, turn, ("own",), board),
+            aimed.a_round(row, turn, ("after",), board),
         )
     elif row == LANDS:
         counted = board.land_drop_on(turn), 0.0
+    elif who == LANDS:
+        named, _, colours_of = kind.partition(":")
+        share = having.of_a_land_type(named, colours_of, turn, board)
+        # a type its own sets alone play has no count on another board: the step of
+        # one kind entering, a turn of yours
+        own = _stated(ONE_KIND) if share is None else board.land_drop_on(turn) * share
+        counted = own or 0.0, 0.0
     elif row == THEIR_LAND:
         counted = 0.0, board.land_drop_on(turn)
     elif row.startswith(_MIRRORED) and row not in turn_events.known():
@@ -901,13 +1345,28 @@ def sides(
         counted = own, after
     elif row == YOU_ATTACK:
         counted = float(having.turn_counts()["attackers"][_key(turn)][0]), 0.0
+    elif row == ATTACKERS:
+        many = having.turn_counts()["attackers"][_key(turn)][0]
+        counted = float(many) if once else having.attackers_a_turn(turn), 0.0
+    elif row == LONE_ATTACK:
+        counted = having.attacks_alone(turn), 0.0
+    elif row.startswith(ANY_ATTACK):
+        most = int(row.removeprefix(ANY_ATTACK))
+        share = float(having.turn_counts()["attackers"][_key(turn)][most - 1])
+        counted = share, share * board.opponents
     elif row in (ENTERS_OR_ATTACKS, TAPPED):
         counted = board.attack_rate, 0.0
+    elif who in (STEP, PASSED_STEP):
+        others = float(board.opponents)
+        counted = float(kind != "theirs"), 0.0 if kind == "yours" else others
     elif row == TAPPED_FOR_MANA:
         counted = _tapped_for_mana(turn), 0.0
     elif who == COMBAT:
         blocking = board.combat_rate(kind, attacking=False)
         counted = board.combat_rate(kind) - blocking, blocking
+    elif who == _DRAWN and kind.isdigit():
+        drawn = having.or_more(how_many.board_counts()[_DRAWN], turn)
+        counted = sum(share for n, share in drawn if n >= int(kind)), 0.0
     elif kind.isdigit():
         # so many of an event in the turn
         counted = (
@@ -922,17 +1381,17 @@ def sides(
             tuple(
                 casts * _turns_a_time(first, turn, after=after)
                 for casts, after in zip(
-                    _casts(who, kind, turn), (False, True), strict=True
+                    _casts(who, kind, turn, board), (False, True), strict=True
                 )
             ),
         )
     elif who in _CASTERS:
-        counted = _casts(who, kind, turn)
+        counted = _casts(who, kind, turn, board)
     elif (stated := _stated(row)) is not None:
         # an opponent aims on their turn, the others' step is on yours
         counted = (0.0, stated) if row == THEY_AIM else (stated, 0.0)
     else:
-        counted = _of_a_file(row, turn, once=once) or (board.event_rate, 0.0)
+        counted = _of_a_file(row, turn, board, once=once) or (board.event_rate, 0.0)
     share = event_rates()["colours"]["one" if colours == 1 else "either"]
     own, after = (n * share if colours else n for n in counted)
     return (min(own, 1.0), min(after, 1.0)) if once else (own, after)
@@ -972,7 +1431,10 @@ def _tapped_for_mana(turn: int) -> float:
 def _is_an_opponents(row: str) -> bool:
     """Whether ``row`` counts what an opponent does or loses: on a board with several,
     each of them brings it (``Board.opponents``). What they aim or send at YOU they
-    share among the players, so those rows stay one player's."""
+    share among the players, so those rows stay one player's, and so do those of the one
+    creature a thing is on (:func:`of_its_bearer`)."""
+    if row.removeprefix(_MIRRORED).startswith(_ITS_OWN):
+        return False
     return row != HIT_YOU and row.removeprefix(DYING).startswith(
         (_MIRRORED, f"{_OPPONENTS}:")
     )
@@ -994,16 +1456,66 @@ def _key(turn: int) -> str:
 def on_turn(event: Event, board: Board, turn: int) -> Sides:
     """How often ``event`` comes on your own turn ``turn`` and on the opponent's after
     it; a narrowing no file counts at the one condition value (row Q1.1)."""
-    own, after = sides(event.row, board, turn, once=event.once, colours=event.colours)
-    share = narrow_share(event.of, turn, board, narrowed=event.narrowed)
-    mine = 0.0 if event.after else own * share + event.beside
+    own, after = asked_sides(event, board, turn)
+    mine = 0.0 if event.after else own + event.beside
+    return min(mine, 1.0) if event.once else mine, 0.0 if event.own else after
+
+
+def asked_sides(event: Event, board: Board, turn: int) -> Sides:
+    """:func:`sides` of ``event``'s row, at the share of what it is asked of
+    (:func:`narrow_share`): where that is half of YOUR creatures, each side's row at its
+    own share (:func:`half_of`)."""
+    if not of_a_type(event, board):
+        return _at_its_share(event, board, turn)
+    rows = _each_side(event.row)
+    types = [row for row in rows if _type_entering(row)]
+    others = [replace(event, row=row) for row in rows if row not in types]
+    each = [_at_its_share(one, board, turn) for one in others]
+    if types:
+        each.append(_types_entering(event, types, board, turn))
+    return _together_or_added(each, event.row, board, once=event.once)
+
+
+def _types_entering(event: Event, rows: list[str], board: Board, turn: int) -> Sides:
+    """How often a creature of the types whose entering ``rows`` count enters under your
+    control, or is cast, on a board that counts none: half of your creatures that enter,
+    or what the average deck that asks for them has, where that is more."""
+    each = _half_or_counted(event, rows)
+    return max((_at_its_share(one, board, turn) for one in each), key=sum)
+
+
+def _half_or_counted(event: Event, rows: list[str]) -> tuple[Event, Event]:
+    """``event`` as half of your creatures that enter (:func:`half_of`), all the types
+    ``rows`` count as one kind, and as the rows count it."""
+    kinds = [_type_entering(row) for row in rows]
+    kind = kinds[0] if len(kinds) == 1 else "Either:" + "|".join(kinds)
     return (
-        min(mine, 1.0) if event.once else mine,
-        0.0 if event.own else after * share,
+        replace(event, row="enters_creature", of=kind),
+        replace(event, row=_JOINED.join(rows), of=""),
     )
 
 
-def _deaths_among_leavings(board: Board, turn: int) -> float:
+def _at_its_share(event: Event, board: Board, turn: int) -> Sides:
+    own, after = sides(event.row, board, turn, once=event.once, colours=event.colours)
+    share = narrow_share(event, turn, board)
+    return own * share, after * share
+
+
+def _together_or_added(
+    each: Collection[Sides], row: str, board: Board, *, once: bool
+) -> Sides:
+    """What several events of one ``row`` bring in all; ``once``: the turns that bring
+    none of them out."""
+    if not once:
+        own, after = (sum(side) for side in zip(*each, strict=True))
+        return own, after
+    most = _turns_of_others(row, board)
+    mine = math.prod(1 - min(n, 1.0) for n, _after in each)
+    others = math.prod(1 - min(n / most, 1.0) for _own, n in each)
+    return 1 - mine, most * (1 - others)
+
+
+def deaths_among_leavings(board: Board, turn: int) -> float:
     """How many of your creatures that leave the battlefield in a round die."""
     gone = board.your_creatures_leaving("leaves", turn)
     dying = board.your_creatures_leaving("dies", turn)
@@ -1014,12 +1526,15 @@ def over(
     event: Event,
     board: Board,
     profiles: Iterable[tuple[int, Iterable[tuple[int, float]]]],
+    early: Mapping[int, float] | None = None,
 ) -> Profile:
     """How often ``event`` comes over the turns a card is out (``profiles``:
     ``impact.arrival_profiles``), by own turn: on the turn it arrives the opponent's
     turn after it and the card's own entering, on each later one both. A warped
     permanent is there for its own turn alone (``impact.OneTurn``, CR 702.185a): that
-    turn's events of others, HIGH: its own cast leaves less mana for them."""
+    turn's events of others, HIGH: its own cast leaves less mana for them. ``early``: by
+    the turn a thing comes, the share of it on a creature that may fight on that very
+    turn (:func:`_seen_early`)."""
     from mtg_utils._analysis.links.impact import OneTurn
 
     warped = isinstance(board.face, OneTurn)
@@ -1028,13 +1543,26 @@ def over(
     for came, turns in profiles:
         for turn, weight in turns:
             own, after = on_turn(event, board, turn)
-            # a land gives its mana on the turn it comes
+            # a land gives its mana on the turn it comes; a card cast before combat
+            # sees that turn's attack (LOW all the same: of the copies of HYDRA
+            # Infiltration that came .51 saw one on that turn, here .33)
             whole = turn > came or event.row == TAPPED_FOR_MANA
+            whole = whole or counts_attackers(event)
             here = own if whole else float(event.itself) + event.beside
+            here += 0.0 if whole else own * _seen_early(event, came, early)
             if warped:
                 here, after = here + own * (others and not whole), 0.0
             out[turn] = out.get(turn, 0.0) + weight * (here + after)
     return tuple(sorted(out.items()))
+
+
+def _seen_early(event: Event, came: int, early: Mapping[int, float] | None) -> float:
+    """The share of a thing's copies that see their creature's own fight, or a step that
+    is still to come, on the turn ``came`` they come: a creature there before it may
+    attack (CR 302.6). LOW for what else comes later that turn, a spell."""
+    if not early or not event.row.startswith((f"{COMBAT}:", f"{STEP}:")):
+        return 0.0
+    return early.get(came, 0.0)
 
 
 def first(
@@ -1078,6 +1606,13 @@ def brought(link: object) -> float:
     has read (:func:`fed.on`)."""
     event = getattr(link, "rate_event", None)
     return event.beside if isinstance(event, Event) else 0.0
+
+
+def counts_attackers(event: object) -> bool:
+    """Whether an attack trigger's event is counted by how many attack
+    (:data:`LONE_ATTACK`, :data:`ANY_ATTACK`), and so is no attack of its own card."""
+    row = event.row if isinstance(event, Event) else ""
+    return row == LONE_ATTACK or row.startswith(ANY_ATTACK)
 
 
 def is_counted(event: object) -> bool:

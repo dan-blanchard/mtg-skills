@@ -21,6 +21,7 @@ sole shipped behaviour is the loud-on-bump drift detector.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import cast
 
@@ -37,6 +38,7 @@ from mtg_utils._card_ir.mirror.loader import (
 )
 from mtg_utils._card_ir.mirror.schema import MirrorSchema
 from mtg_utils._card_ir.oracle.shapes import SHAPES
+from mtg_utils._card_ir.oracle.slots import SLOTS, Look, Slot
 from mtg_utils._sidecar import atomic_write_json
 
 MIRROR_CACHE_VERSION = "mirror_v1"
@@ -124,6 +126,62 @@ def _select_samples(records: list[dict], cap: int = 16) -> list[dict]:
     return picked
 
 
+def our_nodes() -> list[tuple[str, dict]]:
+    """The nodes our parser writes that no record of phase's shows, each with the field
+    it stands under: phase's own forms (``oracle.shapes``) and ours
+    (``oracle.slots``)."""
+    held = [*SHAPES, *(node for slot in SLOTS for node in slot.nodes)]
+    return [(n.at, n.node) for n in held]
+
+
+def _places(
+    value: object, key: str = "", of: frozenset = frozenset()
+) -> Iterator[tuple[object, str, frozenset]]:
+    """Each value of a record, with the field it stands under and what the node that
+    holds it is called: its tag, and the key it stands under itself."""
+    if isinstance(value, list):
+        for held in value:
+            yield from _places(held, key, of)
+        return
+    yield value, key, of
+    if isinstance(value, dict):
+        called = frozenset(_tags(value) | {key})
+        for name, held in value.items():
+            yield from _places(held, name, called)
+
+
+def _tags(node: dict) -> set[str]:
+    return {t for t in (node.get("type"), node.get("kind")) if isinstance(t, str)}
+
+
+def _finds(look: Look, record: dict) -> bool:
+    """Whether ``look`` finds its slot in ``record``."""
+    for value, key, of in _places(record):
+        node = value if isinstance(value, dict) else {}
+        if look.says:
+            named = {*_tags(node), *node, *([value] if isinstance(value, str) else [])}
+            here = key == look.at and look.of in {*of, ""} if look.at else True
+            if here and look.says in named:
+                return True
+        elif look.of in {*_tags(node), key, ""} and look.at in node:
+            if isinstance(node[look.at], dict) or not look.holds_node:
+                return True
+    return False
+
+
+def slots_in(record: dict, slots: Iterable[Slot]) -> list[str]:
+    """The names of the ``slots`` a search finds in ``record``. A record is walked only
+    for a search whose words all stand in it somewhere."""
+    said = json.dumps(record, ensure_ascii=False)
+    near = [
+        (slot.name, look)
+        for slot in slots
+        for look in slot.looks
+        if all(f'"{w}"' in said for w in (look.says, look.at, look.of) if w)
+    ]
+    return sorted({name for name, look in near if _finds(look, record)})
+
+
 def build_substrate(
     card_data_path: str | Path | None = None,
     *,
@@ -148,8 +206,14 @@ def build_substrate(
             f"phase writes these shapes itself now, take them out of oracle/shapes.py: "
             f"{known}"
         )
-    ours = [(s.at, s.node) for s in SHAPES]
-    schema = infer_schema(records, phase_tag=_phase.PHASE_TAG, ours=ours)
+    if said := {
+        slot: rec.get("name") for rec in records for slot in slots_in(rec, SLOTS)
+    }:
+        raise MirrorDriftError(
+            "phase says these facts itself now (slot: a card), so its form is written "
+            f"and the slot leaves oracle/slots.py: {said}"
+        )
+    schema = infer_schema(records, phase_tag=_phase.PHASE_TAG, ours=our_nodes())
 
     ambiguous = find_ambiguous_fields(schema)
     if ambiguous:

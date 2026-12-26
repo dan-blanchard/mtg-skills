@@ -30,7 +30,8 @@ those (the roster gates in ``test_links_deaths``).
 from __future__ import annotations
 
 import functools
-from collections.abc import Callable, Iterable, Iterator
+import itertools
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, get_args
 
@@ -50,7 +51,7 @@ from mtg_utils._analysis.links import (
     terms,
 )
 from mtg_utils._analysis.links.choices import Option, option_of
-from mtg_utils._analysis.links.how_many import BASIC_TYPES
+from mtg_utils._analysis.links.how_many import BASIC_TYPES, DEVOURED_KIND
 from mtg_utils._analysis.links.how_often import ENTERS_OR_ATTACKS
 from mtg_utils._analysis.links.outcomes import Branch, GroupKey, other_arm
 
@@ -67,6 +68,7 @@ from mtg_utils._analysis.links.supplies import (
     exiles_your_creature,
     fewer_uses,
     loyalty_is_x,
+    tapped_beside,
 )
 from mtg_utils._analysis.links.supplies import (
     UNBOUNDED_COUNT as _UNBOUNDED_COUNT,
@@ -105,6 +107,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     blink_return,
     cast_held,
     cast_trigger_breadth,
+    cast_with_keyword_amount,
     cast_with_keyword_name,
     chapter_number,
     chosen_by_a_scoped_player,
@@ -124,9 +127,11 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_owner_player_scope,
     effect_owner_reads_chosen_group,
     effect_owner_targets_per_opponent,
+    effect_scope_deed,
     effect_takes_any_number,
     effect_target_constraints,
     effect_target_count,
+    effect_targets_deeds,
     effect_targets_object,
     effect_targets_optional,
     effect_trigger_def,
@@ -138,11 +143,13 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_controller,
     filter_controller_side,
     filter_core_types,
+    filter_named_zones,
     filter_names_creatures,
     filter_predicates,
     filter_subtypes,
     filter_takes_in_card,
     final_chapter,
+    fixed_count,
     given_as_offered,
     has_fixed_count,
     has_structural_legend_rule_off,
@@ -156,6 +163,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     just_chosen,
     kept_by_each_player,
     kept_by_its_controller,
+    library_place,
     linked_return,
     list_field,
     looped_population,
@@ -172,6 +180,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     opponent_chose_before,
     opponents_carry_out,
     or_arms,
+    partner_kind,
     picked_by_an_opponent,
     picked_on_resolution,
     plain_creatures,
@@ -194,6 +203,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     tag_of,
     target_check,
     targets_a_player,
+    targets_the_card,
     total_power_kept,
     trigger_def_event,
     trigger_watched,
@@ -218,6 +228,7 @@ from mtg_utils._card_ir.recovery import (
 from mtg_utils._card_ir.trees import phase_face_names, phase_records_for, trees_for
 
 if TYPE_CHECKING:
+    from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptNode, ConceptTree
     from mtg_utils._card_ir.crosswalk.reads import GrantedTrigger
 
@@ -285,6 +296,10 @@ PAST_INDESTRUCTIBLE: frozenset[str] = frozenset(
 #: are state-based actions on creatures (CR 704.5g, 704.5f), and only
 #: creatures fight (CR 701.14a).
 _CREATURE_ROUTES: frozenset[str] = frozenset({"damage", "fight", "shrink"})
+
+#: The routes on which "those" are the objects the instruction just before chose. Not
+#: a destroy: there the same set may be "the rest" of them (Divine Reckoning).
+_ACTS_ON_THE_CHOSEN: frozenset[str] = frozenset({"move", "damage"})
 
 #: The permanent types besides a creature that damage can be dealt to, and the
 #: route by which enough of it puts one into a graveyard.
@@ -478,6 +493,7 @@ NO_LEAVE_EFFECTS: frozenset[str] = frozenset(
         # draw, life, mana, library, hand and graveyard cards
         "Draw",
         "GainLife",
+        "LookAtFaceDown",
         "LoseLife",
         "SetLifeTotal",
         "ExchangeLifeTotals",
@@ -883,6 +899,11 @@ class DeathLink:
     #: what it returns), :data:`BAR_NEXT_TURN` (a clause phase parks, lasting until
     #: your next turn, follows the return), else ``""``.
     bar: str = ""
+    #: Where in its owner's library a permanent put there goes (``reads.library_place``:
+    #: ``top``, ``second``, ``bottom``, ``top_or_bottom`` as its owner likes,
+    #: ``shuffled``, ...), ``""`` for any other move. Read by ``impact.kept_away`` and
+    #: ``draw_impact.theirs_not_drawn``.
+    place: str = ""
     #: Under whose control it comes back (``reads.return_control``): ``owner``
     #: (the return names its owner — CR 610.3c for an "until" return — or
     #: names no controller, which CR 110.2a puts under the ability's
@@ -895,6 +916,10 @@ class DeathLink:
     #: hand, not to the battlefield (read off the linked return: Fear of Abduction),
     #: so it has to be cast again. Read by the leave row's status.
     handed_back: bool = False
+    #: Whether the return is asked of a permanent YOU controlled alone ("If you
+    #: controlled it, return it to the battlefield"): an opponent's stays in exile. Read
+    #: by :func:`kept_by_you`.
+    back_if_yours: bool = False
     #: Whether what comes back is not the face that left (CR 712.11: a
     #: double-faced card put onto the battlefield enters front face up; CR
     #: 712.11a: "transformed", back face up): a return ``transformed``
@@ -950,6 +975,9 @@ class DeathLink:
     #: it, however ``avoidable``. Read by ``labels.taken_from_you`` alone, and no part
     #: of equality, as ``avoidable`` is not.
     follows_option: bool = field(default=False, compare=False)
+    #: For a casualty the card hands your spells (CR 702.153a), the row of what each
+    #: asks (``data/ways_given.json``): of the casts that can pay, a counted share do.
+    taken: str = ""
     #: The signature of the condition gating a ``conditional`` link
     #: (``terms.condition_leaf``, by ``boosts._condition``) and what it reads
     #: (``reads.condition_reads``, by ``boosts._condition_reads``): what
@@ -1085,6 +1113,10 @@ class DeathLink:
     #: 601.2c): a count its controller chooses, where :attr:`reach` stays
     #: ``one`` and :attr:`targets` 1. Read by nothing yet.
     any_number: bool = False
+    #: Whether it takes as many targets as you did something this turn, which no file
+    #: holds and a turn may well hold none of (``reads.effect_targets_deeds``: "up to X
+    #: other target creatures, where X is the number of Attractions you've visited").
+    targets_deeds: bool = False
     #: Whether the permanent that leaves is a target the link's controller
     #: chose (CR 115.1; ``reads.effect_targets_object``; a clause phase left
     #: unparsed by the recovery stage's ``TARGET_OBJECT`` mark). Not
@@ -1213,7 +1245,8 @@ class DeathLink:
     landfall: bool = False
     #: Whether the permanent it takes is the active player's ("destroy target
     #: nonartifact creature that player controls" on each player's upkeep —
-    #: The Abyss): each player's turn takes one of that player's.
+    #: The Abyss; "each player who tapped a land for mana this turn", Desolation):
+    #: each player's turn takes one of that player's.
     active_player: bool = False
     #: For a trigger on an event of the creature an Equipment is attached to
     #: ("Whenever equipped creature deals combat damage to a player" — Sword
@@ -1225,9 +1258,9 @@ class DeathLink:
     #: nontoken creature you control dies" — Judith, the Scourge Diva:
     #: ``("NonToken",)``): the trigger goes off on that share of the events.
     watched: tuple[str, ...] = ()
-    #: Whether the trigger waits for creatures of a type the card's own tokens
-    #: have (:func:`_watched_tokens`): it goes off no more often than the card
-    #: makes them (``impact.bodies``).
+    #: Whether a trigger on a sacrifice waits for creatures of a type the card's own
+    #: tokens have (:func:`_watches_its_tokens`): it goes off no more often than the
+    #: card makes them (``impact.bodies``).
     watched_made: bool = False
     #: For a trigger on a creature of yours dying (``"dies"``) or leaving the
     #: battlefield (``"leaves"``, CR 603.6c) — "Whenever a creature you
@@ -1259,6 +1292,15 @@ class DeathLink:
     #: ``impact.WEIGHED`` (``impact._chance``, ``impact.outcomes_weighed``);
     #: its other kinds keep the best link of the ability.
     branch: tuple[Branch, ...] = ()
+    #: Which printed instruction of its ability it was read from (``terms.place_of``):
+    #: two links of one ability with two instructions both happen in the one use (CR
+    #: 608.2c), two of one instruction are two readings of it ("any target"). No fact
+    #: two links are compared by.
+    instruction: str = field(default="", compare=False)
+    #: The instruction that names the object it acts on (``terms.acts_on``): its own, or
+    #: an earlier one's ("that creature"), so two instructions on one creature are known
+    #: from two on two.
+    acts_on: str = field(default="", compare=False)
     #: The counted share of what gates it (``gates.settled``: set by the number), read
     #: in place of the one condition value; ``None`` where no file answers.
     held_share: float | None = None
@@ -1346,6 +1388,9 @@ class DeathLink:
     #: source at the count on the turn of the use, ONE where nothing answers
     #: (``impact.with_count``); a kill made once stays one of any size (G727).
     amount_at: tuple[str, int] | None = None
+    #: The least such a size can be by the words, 0 where it can be none (:mod:`least`):
+    #: ONE stands for no other.
+    amount_least: int = 0
     #: What the CREATURES an "or" of targets names have to be, where that is more than
     #: every arm asks (:func:`_creature_narrowing`: "target artifact, enchantment, or
     #: creature with flying" - Broken Wings): the removal number's narrowing;
@@ -1387,6 +1432,9 @@ class DeathLink:
     #: whose every tier deals damage to each creature — Fire Magic): no mode
     #: share applies.
     every_mode_sweeps: bool = False
+    #: The share of the casts that take this mode beside the others, for the card lets
+    #: one cast take more than one (``impact.as_chosen``; 0 as the tree's own link).
+    taken_beside: float = 0.0
     #: Whether the card's face holding it is a modal spell (phase's card-root
     #: modes, CR 700.2: Seeker's Folly), and whether the card has
     #: two faces (an omen, an adventure, a modal double-faced card; a token
@@ -1411,6 +1459,14 @@ class DeathLink:
     #: control", CR 701.14a): ``whose`` is ``either`` because a creature of YOURS deals
     #: and takes damage in it and may die, not because it may be aimed at your own.
     fights_theirs: bool = False
+
+    #: The target may be a spell on the stack instead ("target spell or nonland
+    #: permanent", "target creature or spell"): the link is the permanent's alone.
+    or_spell: bool = False
+    #: The effect that hands its ability out takes the creature type from its holder
+    #: too ("Target creature becomes a Treasure artifact with '...' and loses all other
+    #: card types"): the creature is gone whoever uses the ability.
+    retyped: bool = False
 
     #: A bite of more than the creature's power ("deals twice that much damage
     #: instead" — Chocobo Kick, kicked): of no fixed size as any bite is, and it
@@ -1443,6 +1499,11 @@ class DeathLink:
     #: When you do, exile target creature": its permanent types), so it takes nothing
     #: without one (``impact._token_of_yours``).
     bought_with: tuple[str, ...] = ()
+    #: Its line's own count, on a board that reads them (``own_counts.on``).
+    own_use: Use | None = None
+    #: Whether every cast the card's own copies made had what this link of a spell is
+    #: aimed at (``own_casts.had_its_target``), on a board that reads them.
+    cast_at: bool = False
 
     @property
     def past_indestructible(self) -> bool:
@@ -1503,8 +1564,10 @@ def _death_link(
     recast: bool = False,
     recast_paid: bool = False,
     bar: str = "",
+    place: str = "",
     under: str = "",
     handed_back: bool = False,
+    back_if_yours: bool = False,
     transformed: bool = False,
     creature: bool = True,
     amount: int | None = None,
@@ -1528,6 +1591,7 @@ def _death_link(
     keeps_power: int | None = None,
     targets: int = 1,
     any_number: bool = False,
+    targets_deeds: bool = False,
     targeted: bool = False,
     amount_x: bool = False,
     one_player: bool = False,
@@ -1543,6 +1607,7 @@ def _death_link(
     counts: str = "",
     any_size: bool = False,
     amount_at: tuple[str, int] | None = None,
+    amount_least: int = 0,
     creature_narrowed: tuple[str, ...] = (),
     gives_up: bool = False,
     sacrifices: int = 0,
@@ -1551,6 +1616,8 @@ def _death_link(
     spends: tuple[tuple[str, int], ...] = (),
     counter_uses: Uses | None = None,
     branch: tuple[Branch, ...] = (),
+    instruction: str = "",
+    acts_on: str = "",
     rider: str = "",
     one_combat: bool = False,
     arms_dropped: tuple[str, ...] = (),
@@ -1583,8 +1650,10 @@ def _death_link(
         recast=recast,
         recast_paid=recast_paid,
         bar=bar,
+        place=place,
         under=under,
         handed_back=handed_back,
+        back_if_yours=back_if_yours,
         transformed=transformed,
         creature=creature,
         amount=amount,
@@ -1608,6 +1677,7 @@ def _death_link(
         keeps_power=keeps_power,
         targets=targets,
         any_number=any_number,
+        targets_deeds=targets_deeds,
         targeted=targeted,
         amount_x=amount_x,
         one_player=one_player,
@@ -1623,6 +1693,7 @@ def _death_link(
         counts=counts,
         any_size=any_size,
         amount_at=amount_at,
+        amount_least=amount_least,
         creature_narrowed=creature_narrowed,
         gives_up=gives_up,
         sacrifices=sacrifices,
@@ -1631,6 +1702,8 @@ def _death_link(
         spends=spends,
         counter_uses=counter_uses,
         branch=branch,
+        instruction=instruction,
+        acts_on=acts_on,
         rider=rider,
         one_combat=one_combat,
         arms_dropped=arms_dropped,
@@ -1748,6 +1821,8 @@ def _record_facts(
         "spends": facts["spends"],
         "counter_uses": facts["counter_uses"],
         "branch": facts["branch"],
+        "instruction": terms.place_of(found.tree, node) if node is not None else "",
+        "acts_on": terms.acts_on(found.tree, node) if node is not None else "",
     }
 
 
@@ -1769,16 +1844,59 @@ def _spares_commanders(prop: object) -> bool:
     )
 
 
+#: The narrowing of a creature by the kind it fought, and what its partner must be:
+#: ``BlockPartner:HasSupertype:Legendary``.
+PARTNER = "BlockPartner"
+
+
+def _host_token(prop: object) -> str | None:
+    """What an Aura or Equipment has to be on, where that leaves some of them out
+    ("target Aura attached to a land" - Savaen Elves: ``AttachedTo:Land``; "to a
+    creature you control" - Miracle Worker); ``None`` for "attached to a creature" or
+    "to a permanent", which nearly every one is (stated), and for one object named
+    before."""
+
+    held = getattr(prop, "to", None) if tag_of(prop) == "AttachedTo" else None
+    kind = getattr(held, "filter", None) if tag_of(held) == "Host" else None
+    if tag_of(kind) != "Typed":
+        return None
+    asks = [*filter_core_types(kind), *_narrowing(kind)]
+    if whose := getattr(kind, "controller", None):
+        asks.append(whose if isinstance(whose, str) else tag_of(whose) or "")
+    return (
+        None
+        if len(asks) == 1 and asks[0] in _HOSTS
+        else ":".join(["AttachedTo", *asks])
+    )
+
+
+#: What nearly every Aura or Equipment on the battlefield is on.
+_HOSTS = ("Creature", "Permanent")
+
+
 def _narrowing_token(prop: object) -> str:
     """One filter predicate as a token: its tag, with the colour, keyword or
     supertype it names, or the comparison it makes; a counter comparison with
     the counter's kind ("each nonland permanent without a fate counter on it"
     — Oblivion Stone: ``Counters:EQ:0:fate``)."""
     tag = tag_of(prop) or ""
+    kind = partner_kind(prop)
+    if kind is not None:
+        # "that blocked or was blocked by a legendary creature this turn" (You Cannot
+        # Pass!): what is asked of its partner, never of the creature itself
+        return f"{PARTNER}:{'&'.join(_narrowing(kind))}"
     if tag == "Not" and tag_of(getattr(prop, "prop", None)) == "InTrackedSet":
         # "Choose up to one creature. Destroy the rest." (Duneblast): all but
         # the one its player chose (phase's ``Not{InTrackedSet}``)
         return "Not:chosen"
+    if (
+        tag == "SharesQuality"
+        and getattr(prop, "reference", None) is None
+        and getattr(prop, "relation", None) == "DoesNotShare"
+    ):
+        # "with different names" (Behold the Sinister Six!): a limit on the choice as a
+        # whole, of no one card
+        return f"NoTwoAlike:{getattr(prop, 'quality', '')}"
     if tag == "Total":
         # a bound over the targets together: ``TotalManaValue:LE:4``
         tag = f"Total{getattr(prop, 'property', '')}"
@@ -1846,6 +1964,24 @@ def _narrowing_token(prop: object) -> str:
     return tag
 
 
+def _arms(filt: object) -> list[object]:
+    """The arms of an ``Or`` or an ``And``. Of "target nonland permanent or suspended
+    card" (Venser's Diffusion) the permanent alone: the card in exile beside it is none,
+    and narrows none (CR 702.62b). Arms that all lie in a graveyard stay (Dance of the
+    Manse)."""
+    arms = list_field(filt, "filters")
+    here = [
+        arm
+        for arm in arms
+        if all(
+            getattr(prop, "zone", None) == "Battlefield"
+            for prop in list_field(arm, "properties")
+            if tag_of(prop) == "InZone"
+        )
+    ]
+    return here if here and tag_of(filt) == "Or" else arms
+
+
 def _arms_dropped(filt: object) -> tuple[str, ...]:
     """The core types of the arms of an ``Or`` filter (at any depth) whose own
     narrowing :func:`_narrowing` drops in flattening it: an arm asking a token
@@ -1857,7 +1993,7 @@ def _arms_dropped(filt: object) -> tuple[str, ...]:
         return ()
     flat = set(_narrowing(filt))
     out: list[str] = []
-    for arm in list_field(filt, "filters"):
+    for arm in _arms(filt):
         own = set(_narrowing(arm))
         if tag == "Or" and own - flat:
             out.extend(filter_core_types(arm) or ("",))
@@ -1876,7 +2012,7 @@ def _narrowing(filt: object) -> tuple[str, ...]:
     or less" - Puncturing Light)."""
     tag = tag_of(filt)
     if tag in ("Or", "And"):
-        arms = [set(_narrowing(arm)) for arm in list_field(filt, "filters")]
+        arms = [set(_narrowing(arm)) for arm in _arms(filt)]
         if not arms:
             return ()
         joined = set.intersection(*arms) if tag == "Or" else set.union(*arms)
@@ -1903,6 +2039,7 @@ def _narrowing(filt: object) -> tuple[str, ...]:
             and tag_of(getattr(prop, "reference", None)) == "LastCreated"
         )
     }
+    tokens.update(filter(None, map(_host_token, list_field(filt, "properties"))))
     words = getattr(filt, "type_filters", None) or ()
     for word in words:
         if isinstance(word, MirrorVariant):
@@ -2394,7 +2531,9 @@ def _link(
         target = population
     choice = (
         just_chosen(unit, node)
-        if route == "move" and unit is not None and tag_of(target) == "TrackedSet"
+        if route in _ACTS_ON_THE_CHOSEN
+        and unit is not None
+        and tag_of(target) == "TrackedSet"
         else None
     )
     choosers = player_scope_tag(effect_wrapper_field(root, choice, "player_scope"))
@@ -2503,6 +2642,9 @@ def _link(
         reach = "all"
     if reach == "all" and (
         group is not None
+        # "For each opponent, choose up to one target creature that player
+        # controls. ~ deals X damage to each of those creatures" (Shellshock)
+        or choice is not None
         or (looped is None and tag_of(getattr(node, "target", None)) == "ParentTarget")
         # "and all Equipment attached to that creature" (Eaten by Spiders):
         # what is attached to the target, no sweep; "all permanents attached
@@ -2586,7 +2728,10 @@ def _link(
             effect_owner_targets_per_opponent(root, node)
             or (an_it and chosen_per_opponent(root, target))
         )
-    ) or (choice is not None and choosers == "Opponent")
+    ) or (
+        choice is not None
+        and (choosers == "Opponent" or effect_owner_targets_per_opponent(root, choice))
+    )
     if per_opponent and whose == "either":
         whose = "theirs"  # each target "that player controls", an opponent
     if whose == "either" and _fights_the_card(target):
@@ -2691,7 +2836,13 @@ def _link(
             (reach == "one" and filter_controller(target) == "ScopedPlayer")
             or (
                 root is not None
-                and effect_owner_player_scope(root, node) == "TriggeringPlayer"
+                and (
+                    effect_owner_player_scope(root, node) == "TriggeringPlayer"
+                    # "each player who tapped a land for mana this turn": the one
+                    # whose turn it is (stated; LOW, a land may be tapped on
+                    # another's)
+                    or effect_scope_deed(root, node) == "TapLandForMana"
+                )
             )
         )
     )
@@ -2803,6 +2954,7 @@ def _link(
         recast=bool(permission := _owner_may_cast(unit, root) if to == "exile" else ""),
         recast_paid=permission == "ExileWithAltCost",
         bar=_cast_bar(tree, unit, node, root) if to == "hand" else "",
+        place=_library_place(node, root) if to == "library" else "",
         creature=bool(hit),
         # a move by each player: one each, or as many as the sentence names
         # ("defending player exiles two permanents they control")
@@ -2858,6 +3010,7 @@ def _link(
         and reach == "one"
         and tag != "EachDealsDamageEqualToPower"
         and effect_takes_any_number(root, node),
+        targets_deeds=root is not None and effect_targets_deeds(root, node),
         # a target the controller chose; never the object an Aura or
         # Equipment is on (CR 115.1b), nor the card itself where phase binds
         # its "sacrifice this creature" to the ability's target (Heart Wolf:
@@ -2904,6 +3057,7 @@ def _link(
         counts=counted or (f"floor:{floor}" if floor else ""),
         any_size=any_size,
         amount_at=amount_at,
+        amount_least=_size_least(size_at, tree, unit, node, delivery),
         # a target's alone: what a player picks to give up is read by its own arms
         creature_narrowed=_creature_narrowing(event or target)
         if role == "effect" and route != "sacrifice" and whose != "self"
@@ -2921,7 +3075,13 @@ def _link(
         # it needs a creature of yours of a kind ("that's a Wolf or a Werewolf" —
         # Moonlight Hunt): its controller's own condition
         return replace(link, conditional=True, own_condition=True)
-    return link
+    return replace(link, or_spell=True) if _or_a_spell(target) else link
+
+
+def _or_a_spell(target: object) -> bool:
+    """Whether what a target may be is a spell too (on the stack, CR 112.1)."""
+    arms = list_field(target, "filters") if tag_of(target) == "Or" else ()
+    return any(tag_of(n) == "StackSpell" for arm in arms for n in iter_typed_nodes(arm))
 
 
 def instruction_link(
@@ -3578,6 +3738,74 @@ def _size_at(size: object, delivery: str, trigger: object) -> tuple[str, int] | 
     return (key, times or 1) if key else None
 
 
+def _walker_size(
+    tree: ConceptTree,
+    node: object,
+    unit: AbilityUnit | None,
+    delivery: str,
+    ability: object,
+) -> tuple[str, int] | None:
+    """:attr:`DeathLink.amount_at` of damage to a planeswalker or a battle, whose size
+    the count by printed loyalty asks at each use: a count's key (:func:`_size_at`), one
+    asked of what the instructions before it did among them ("equal to that card's mana
+    value"); an X, by what pays it, mana (``how_many.PAID_X``) or the planeswalker's own
+    loyalty; a printed number beside either ("X plus 2") as ``how_many.PLUS``. ``None``
+    for a printed size and one nobody knows."""
+    from mtg_utils._analysis.links import how_many
+
+    size: Any = getattr(node, "amount", None)
+    if _amount(node) is not None or _bites(tag_of(node) or "", node):
+        return None
+    if found := _size_at(_counted_size(node), delivery, ability):
+        return found
+    more = getattr(size, "offset", 0) if tag_of(size) == "Offset" else 0
+    if more < 0:
+        return None
+    root = getattr(unit, "node", None)
+    chain = walk_effect_chain(root) if isinstance(root, TypedMirrorNode) else ()
+    before = tuple(
+        itertools.takewhile(lambda n: n is not node, (step.node for step in chain))
+    )
+    said = size.inner if more else size
+    key, times = how_many.amount_key(said, before, delivery)
+    if key == how_many.X:
+        key = _pays_the_x(tree, unit, delivery)
+    if not key or (more and times != 1):
+        return None
+    return (f"{how_many.PLUS}{more}:{key}" if more else key), times
+
+
+def _pays_the_x(tree: ConceptTree, unit: AbilityUnit | None, delivery: str) -> str:
+    """The key of an X by what pays it: the ability's or the spell's mana (whether the
+    spell's cost holds an ``{X}`` is the card's to say: :func:`_leave_links_at`), the
+    loyalty a planeswalker gives up for it (at most what it came with); ``""`` for any
+    other price ("collect evidence X")."""
+    from mtg_utils._analysis.links import how_many
+
+    if unit is None or delivery != "activated":
+        return how_many.PAID_X if delivery == "spell" else ""
+    asked = ability_cost(tree, unit)
+    if asked.x:
+        return how_many.PAID_X
+    leaves = [leaf for cost in unit.costs for leaf in iter_cost_leaves(cost.node)]
+    by_loyalty = any(_loyalty_cost(leaf) is not None for leaf in leaves)
+    return how_many.OWN_LOYALTY if by_loyalty else ""
+
+
+def _size_least(
+    size: object, tree: ConceptTree, unit: AbilityUnit | None, node: object, how: str
+) -> int:
+    """:attr:`DeathLink.amount_least` of the counted ``size`` of the instruction
+    ``node`` (0 for no such size), set off ``how``."""
+    from mtg_utils._analysis.links.least import least_of
+
+    if size is None or unit is None:
+        return 0
+    nodes: list[object] = [c.node for c in unit.effects]
+    before = nodes[: nodes.index(node)] if node in nodes else []
+    return least_of(size, tree, unit, how, tuple(before))
+
+
 def _x_targets(root: object) -> bool:
     """Whether the ability's targets number X (phase's ``multi_target`` with
     a ``Variable`` X)."""
@@ -4126,6 +4354,7 @@ def _made_link(
         tokens_only=made.tokens,
         types=("Creature",) if route in _CREATURE_ROUTES else made.types,
         to=to,
+        place=library_place(node) if to == "library" else "",
         creature=made.creature,
         amount=_amount(node),
         mana=mana,
@@ -4553,10 +4782,13 @@ def _counter_damage_links(
             types=(kind,),
             creature=False,
             amount=_amount(node),
-            amount_at=_size_at(
+            amount_at=_walker_size(tree, node, unit, delivery, ability),
+            amount_least=_size_least(
                 (_amount(node) is None and _counted_size(node)) or None,
+                tree,
+                unit,
+                node,
                 delivery,
-                ability,
             ),
             bite=_bites(tag, node),
             mana=mana,
@@ -4620,6 +4852,16 @@ def _moves_to(
 _EVENTS_ON_THE_BATTLEFIELD: frozenset[str] = frozenset(
     {"becomes_target", "blocks", "becomes_blocked", "tapsformana"}
 )
+
+
+def _library_place(node: TypedMirrorNode, root: object) -> str:
+    """``reads.library_place``, and the owner's choice phase writes as an option and
+    what follows where it is not taken ("Its owner may put it on top of their library.
+    ... If they didn't ..., they put it on the bottom": Clash of Elements)."""
+    place = library_place(node)
+    if place == "top" and moves_it_either_way(root, node):
+        return "top_or_bottom"
+    return place
 
 
 def _after_another_instruction(unit: AbilityUnit, node: TypedMirrorNode) -> bool:
@@ -4763,16 +5005,26 @@ def _legend_link(
     owner's graveyard. Only where the copy can be of a legendary creature you
     control and stays legendary: not a copy "except it isn't legendary" (a
     ``RemoveSupertype`` among the copy's modifications — Helm of the Host,
-    Spark Double), not a target that has to be nonlegendary, not a creature an
-    opponent has to control, and not a card whose own static switches the rule
-    off (``reads.has_structural_legend_rule_off`` — Sakashima of a Thousand
-    Faces). A copy of the card itself needs the card to be legendary."""
+    Spark Double), not a copy under a name of its own ("except his name is
+    Taskmaster, Mercenary Mimic": the rule asks one name of the two), not a copy of a
+    card that is on no battlefield (Shifting Woodland's "target permanent card in
+    your graveyard": the card copied is no permanent beside it), not a target that
+    has to be nonlegendary, not a creature an opponent has to control, and not a card
+    whose own static switches the rule off (``reads.has_structural_legend_rule_off``
+    — Sakashima of a Thousand Faces). A copy of the card itself needs the card to be
+    legendary."""
     target = getattr(node, "target", None)
     if any(
-        tag_of(mod) == "RemoveSupertype"
-        and getattr(mod, "supertype", None) == "Legendary"
+        tag_of(mod) == "SetName"
+        or (
+            tag_of(mod) == "RemoveSupertype"
+            and getattr(mod, "supertype", None) == "Legendary"
+        )
         for mod in list_field(node, "additional_modifications")
     ):
+        return None
+    zones = filter_named_zones(target)
+    if zones and "Battlefield" not in zones:
         return None
     if has_structural_legend_rule_off(tree) or _excludes_legendary(target):
         return None
@@ -5350,16 +5602,19 @@ def _retypes_its_host(tree: ConceptTree, sdef: object, affected: object) -> bool
         )
         and bool(ATTACHED_OBJECT_PREDICATES & set(filter_predicates(affected)))
         and getattr(sdef, "condition", None) is None
-        and any(
-            tag_of(mod) == "SetCardTypes"
-            and "Creature" not in list_field(mod, "core_types")
-            for mod in list_field(sdef, "modifications")
-        )
-        and not any(
-            tag_of(mod) == "AddSubtype" and getattr(mod, "subtype", None) == "Vehicle"
-            for mod in list_field(sdef, "modifications")
-        )
+        and _takes_the_creature_type(sdef)
     )
+
+
+def _takes_the_creature_type(sdef: object) -> bool:
+    """Whether a static sets the card types of what it is on to others than creature
+    (CR 205.1a), not to a Vehicle, which crewing makes a creature again."""
+    mods = list_field(sdef, "modifications")
+    made = [
+        list_field(mod, "core_types") for mod in mods if tag_of(mod) == "SetCardTypes"
+    ]
+    subtypes = {getattr(mod, "subtype", "") for mod in mods}
+    return any("Creature" not in kinds for kinds in made) and "Vehicle" not in subtypes
 
 
 def _retype_link(
@@ -5576,7 +5831,7 @@ def _granted_repeats(kind: str, trigger: object, holder: object) -> bool:
     return group or not own_move
 
 
-def _granted_use(
+def granted_use(
     tree: ConceptTree, definition: TypedMirrorNode, kind: str, holder: object
 ) -> tuple[str, bool] | None:
     """The measured use rate an activated ability an Aura or Equipment gives
@@ -5648,7 +5903,7 @@ def _granted_links(
         words += (HOLDER_MAY_PAY,)
     made: _Made | None = None
     its_end = is_made_tokens_end(trigger, holder)
-    granted_use = _granted_use(tree, definition, kind, holder)
+    used = granted_use(tree, definition, kind, holder)
     # a granted trigger's own unit, for which player its instructions name
     # (CR 603.3a: it is its holder's trigger, read as a printed one is):
     # "this creature has 'Whenever this creature deals combat damage to a
@@ -5693,8 +5948,8 @@ def _granted_links(
         condition = delayed.get(id(effect))
         for link in found:
             link = _with_unpriced(link, words)  # noqa: PLW2901
-            if granted_use is not None and condition is None:
-                kind_of_use, sick = granted_use
+            if used is not None and condition is None:
+                kind_of_use, sick = used
                 link = replace(link, use_kind=kind_of_use, sick=sick)  # noqa: PLW2901
             if its_end:
                 link = replace(link, own_death=True)  # noqa: PLW2901
@@ -5806,6 +6061,7 @@ def _conferred_links(
                 ),
             )
         made = legacy.chosen_at_random(tree, node) if token else ()
+        retyped = not token and _takes_the_creature_type(sdef)
         for definition, kind, trigger in _grants(list_field(sdef, "modifications")):
             arrives = token and legacy.is_its_own_arrival(trigger)
             for link in _granted_links(
@@ -5821,7 +6077,7 @@ def _conferred_links(
                 trigger=trigger,
                 share=share,
             ):
-                yield replace(link, branch=made + link.branch) if made else link
+                yield replace(link, branch=made + link.branch, retyped=retyped)
 
 
 def _sets_toughness_to_nothing(sdef: object) -> bool:
@@ -5840,33 +6096,48 @@ def _sets_toughness_to_nothing(sdef: object) -> bool:
 
 class _Return(NamedTuple):
     """How a permanent an exile takes comes back: the link's ``back``,
-    ``returns``, ``under`` and ``transformed`` (:func:`_comes_back`)."""
+    ``returns``, ``under``, ``transformed``, ``handed_back`` and ``back_if_yours``
+    (:func:`_comes_back`)."""
 
     back: str = ""
     returns: str = ""
     under: str = ""
     transformed: bool = False
     handed_back: bool = False
+    back_if_yours: bool = False
 
 
 #: Whose permanent a link can take that can be an opponent's.
 _CAN_BE_THEIRS: frozenset[str] = frozenset({"theirs", "either"})
 
 
+def its_holders_choice(link: DeathLink) -> bool:
+    """Whether a permanent leaves as the price of an ability the card hands out to
+    permanents that are not yours for sure ("Enchanted creature has '{2}, Sacrifice this
+    creature: You gain 2 life.'"): only its controller can activate it (CR 602.2), so
+    an opponent's goes when that opponent wants it to, and the card removes nothing,
+    unless the same effect makes it no creature (``DeathLink.retyped``)."""
+    handed_out = link.delivery == "granted:activated" and link.role == "cost"
+    return handed_out and link.whose in ("either", "theirs") and not link.retyped
+
+
 def kept_by_you(link: DeathLink) -> bool:
     """Whether a leave link exiles a permanent that can be an opponent's
-    (``whose`` ``theirs`` or ``either``) and the same ability returns it under
-    its own controller's control (``back`` ``blink``, ``under`` ``you``):
-    "Exile target creature ... put it onto the battlefield under your control"
-    (Housemeld). An opponent's permanent does not come back to its controller
-    (CR 400.7: a new object; CR 110.2, 110.2a: it enters under the control of
-    the player the effect names), so for it the link is no blink but removal
-    (the coordinator's G122 (3), G66's test); a permanent of your own it takes
-    comes back under your control, a blink as before. Read by the removal
-    label (``labels.removes``) and the removal number (``impact``)."""
+    (``whose`` ``theirs`` or ``either``) and the same ability returns it (``back``
+    ``blink``) but never to that opponent: under its own controller's control
+    (``under`` ``you``: "Exile target creature ... put it onto the battlefield
+    under your control", Housemeld), or only where you controlled it
+    (:attr:`DeathLink.back_if_yours`: Unyielding Gatekeeper, whose exile of an
+    opponent's permanent is for good). An opponent's permanent does not come back
+    to its controller (CR 400.7: a new object; CR 110.2, 110.2a: it enters under
+    the control of the player the effect names), so for it the link is no blink
+    but removal (the coordinator's G122 (3), G66's test); a permanent of your own
+    it takes comes back under your control, a blink as before. Read by the removal
+    label (``labels.removes``), the two removal numbers (``impact`` and the one of
+    permanents that are no creatures) and the count of blinks."""
     return (
         link.back == "blink"
-        and link.under == UNDER_YOU
+        and (link.under == UNDER_YOU or link.back_if_yours)
         and link.whose in _CAN_BE_THEIRS
     )
 
@@ -6008,8 +6279,9 @@ def _comes_back(
     when (``reads.return_timing``; ``leaves`` for an exile until the card
     leaves), under whose control (``reads.return_control``: an exile until
     the card leaves without a return of its own, its owner's, CR 610.3c) and
-    whether ``transformed`` (CR 712.11a); a return under an opponent's control
-    keeps them with ``back`` ``""``."""
+    whether ``transformed`` (CR 712.11a), and whether it is asked of a permanent of
+    yours alone (``back_if_yours``); a return under an opponent's control keeps them
+    with ``back`` ``""``."""
     if unit is not None:
         effects: Iterable[ConceptNode] = unit.effects
     elif isinstance(root, TypedMirrorNode):
@@ -6019,11 +6291,14 @@ def _comes_back(
     returned = blink_return(effects, tag_of(getattr(node, "target", None)))
     under = return_control(returned) if returned is not None else ""
     if returned is not None and under != UNDER_OPPONENT:
+        whole = unit.node if unit is not None else root
+        asked = target_check(effect_wrapper_field(whole, returned, "condition"))
         return _Return(
             "blink",
-            return_timing(unit.node if unit is not None else root, node, returned),
+            return_timing(whole, node, returned),
             under,
             getattr(returned, "enter_transformed", None) is True,
+            back_if_yours=filter_controller_side(asked) == "you",
         )
     if unit is not None and exiles_until_host_leaves(tree, unit, node):
         linked = linked_return(tree, unit)
@@ -6242,20 +6517,14 @@ def _restriction_blockers(node: object, *, held: bool) -> tuple[str, ...]:
     return tuple(out)
 
 
-def _watched_tokens(
-    watched: object, tree: ConceptTree | None = None
-) -> tuple[str, ...] | None:
+def _watched_tokens(watched: object) -> tuple[str, ...] | None:
     """What a death or sacrifice trigger's watched permanent has to be, as
     narrowing tokens (``DeathLink.watched``: "a nontoken creature you
     control" — Judith, the Scourge Diva: ``("NonToken",)``; "a permanent" —
     Mayhem Devil: ``()``), or ``None`` where the filter names what no token
     says: a type other than creature or permanent, an attached object, or a
-    creature type. A creature type is no share of the board: a deck that runs
-    the card runs its tribe. Where the card makes tokens of that type
-    ("Whenever an Elemental you control dies" — Omnath, Locus of Rage, which
-    makes 5/5 Elementals) the type is dropped and the trigger counted at most
-    once for each such token the card makes (``watched_made``); any other
-    creature type it waits for counts once."""
+    creature type, whose deaths are your creatures' at the type's counted
+    share of them (``how_often.Event.of``; the coordinator's G781)."""
     if tag_of(watched) != "Typed":
         return None
     if set(filter_predicates(watched)) & (_NOT_NARROWING - {"Another", "Owned"}):
@@ -6268,19 +6537,8 @@ def _watched_tokens(
     ):
         return None
     tokens = _narrowing(watched)
-    if any(t.startswith("Type:") for t in tokens):
-        return None
-    kinds = {
-        name
-        for t in tokens
-        if t.startswith(("Subtype:", "IsChosenCreatureType"))
-        for name in t.partition(":")[2].split("|")
-    }
-    if kinds:
-        if tree is None or not kinds <= _made_subtypes(tree):
-            return None
-        tokens = tuple(t for t in tokens if not t.startswith("Subtype:"))
-    return tokens
+    unsaid = ("Type:", "Subtype:", "IsChosenCreatureType")
+    return None if any(t.startswith(unsaid) for t in tokens) else tokens
 
 
 def _made_subtypes(tree: ConceptTree) -> frozenset[str]:
@@ -6314,12 +6572,15 @@ def names_its_own_tokens(tree: ConceptTree, narrowed: tuple[str, ...]) -> bool:
 
 
 def _watches_its_tokens(tree: ConceptTree, watched: object) -> bool:
-    """Whether a watched filter names a creature type the card's own tokens
-    have (:func:`_watched_tokens`)."""
-    return (
-        any(t.startswith("Subtype:") for t in _narrowing(watched))
-        and _watched_tokens(watched, tree) is not None
-    )
+    """Whether a watched filter names creature types the card's own tokens alone
+    have."""
+    kinds = {
+        name
+        for t in _narrowing(watched)
+        if t.startswith("Subtype:")
+        for name in t.partition(":")[2].split("|")
+    }
+    return bool(kinds) and kinds <= _made_subtypes(tree)
 
 
 def combat_damage_to(unit: AbilityUnit) -> str | None:
@@ -6423,7 +6684,7 @@ def _event_blockers(
         return (f"the step {step}",)
     if _combat_event(tree, unit):
         other = _combatant(unit)
-        if other is not None and _watched_tokens(other, tree) is None:
+        if other is not None and _watched_tokens(other) is None:
             return ("a combatant the rate does not read",)
         return ()
     if (
@@ -6437,7 +6698,7 @@ def _event_blockers(
     if event == "unlockdoor" and triggers_once_an_object(unit):
         # its own door, as the Room comes or as its price is paid
         return ()
-    if event == "leaves" and _your_creatures(watched, tree):
+    if event == "leaves" and _your_creatures(watched):
         # a creature of yours leaving: the measured leave rate
         return ()
     if event in rated:
@@ -6452,7 +6713,7 @@ def _event_blockers(
         return (ATTACHED_EVENT,)
     if tag_of(watched) in (None, "SelfRef") or plain_creatures(watched):
         return ()
-    if event in ("dies", "sacrificed") and _watched_tokens(watched, tree) is not None:
+    if event in ("dies", "sacrificed") and _watched_tokens(watched) is not None:
         return ()
     return ("a watched object the rate does not read",)
 
@@ -6466,7 +6727,7 @@ def _harms_its_card(unit: AbilityUnit) -> bool:
     return any(
         (
             tag_of(c.node) in ("DealDamage", "Pump", "PutCounter")
-            and tag_of(getattr(c.node, "target", None)) == "SelfRef"
+            and targets_the_card(c)
             and (
                 tag_of(c.node) == "DealDamage"
                 or (tag_of(c.node) == "Pump" and negative_pt_field(c.node, "toughness"))
@@ -6697,9 +6958,9 @@ def event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
         if other is not None:
             # "blocks or becomes blocked by a Vampire" (Wooden Stake): what the
             # other creature has to be
-            out["watched"] = _watched_tokens(other, tree) or ()
+            out["watched"] = _watched_tokens(other) or ()
     watched = _itself_or(_watched(unit))
-    if unit.trigger_event in ("dies", "leaves") and _your_creatures(watched, tree):
+    if unit.trigger_event in ("dies", "leaves") and _your_creatures(watched):
         # "leaves the battlefield without dying": every leaving but the deaths
         lives = getattr(unit.node, "destination_constraint", None)
         alive = (
@@ -6709,28 +6970,28 @@ def event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
     if (unit.trigger_event in ("dies", "sacrificed") or "rate_event" in out) and tag_of(
         watched
     ) == "Typed":
-        tokens = _watched_tokens(watched, tree)
+        tokens = _watched_tokens(watched)
         if tokens:
             out["watched"] = tokens
-        if _watches_its_tokens(tree, watched):
+        if unit.trigger_event == "sacrificed" and _watches_its_tokens(tree, watched):
             out["watched_made"] = True
     if tag_of(watched) == "AttachedTo" and "Equipment" in tree.card_subtypes:
         out["hosted"] = _equip_mana(tree)
     rated = set() if unit.trigger_event == ENTERS_OR_ATTACKS else out.keys() & _RATED_BY
-    if not rated and unit.trigger_event not in _RATED_AS_THEY_COME:
+    if not rated and unit.trigger_event != "phase":
         event = how_often.event_of(tree, unit)
-        if event is not None:
+        # an attack comes by its delivery, but one a counted kind has to make
+        if event is not None and (unit.trigger_event != "attacks" or event.of):
             # its row counts what it watches (:attr:`how_often.Event.narrowed`)
             out["rate_event"] = event
             out.pop("watched", None)
     return out
 
 
-#: The facts of an event with a rate of its own, and the events whose delivery is one.
+#: The facts of an event with a rate of its own.
 _RATED_BY = frozenset(
     {"rate_event", "combat", "landfall", "own_death", "own_moment", "chapter", "hosted"}
 )
-_RATED_AS_THEY_COME = frozenset({"phase", "attacks"})
 
 
 def waits_for_its_carrier(tree: ConceptTree, unit: AbilityUnit) -> bool:
@@ -6769,7 +7030,7 @@ def _step_turns(tree: ConceptTree, unit: AbilityUnit) -> str:
     return "one" if watched.one else "opponents"
 
 
-def _your_creatures(watched: object, tree: ConceptTree) -> bool:
+def _your_creatures(watched: object) -> bool:
     """Whether a trigger's watched object is a creature of yours its filter
     names in words the board reads ("Whenever a creature you control dies";
     "another nontoken creature you control"): a ``Typed`` filter of
@@ -6780,7 +7041,7 @@ def _your_creatures(watched: object, tree: ConceptTree) -> bool:
         tag_of(watched) == "Typed"
         and list_field(watched, "type_filters") == ["Creature"]
         and filter_controller(watched) == "You"
-        and _watched_tokens(watched, tree) is not None
+        and _watched_tokens(watched) is not None
     )
 
 
@@ -7125,7 +7386,7 @@ def _refill_made(tree: ConceptTree, leaf: object) -> Refill | None:
     sources: list[object] = []
     for unit in tree.units:
         made = [(c.node, n) for c in unit.effects if (n := makes(c.node))]
-        if not made:
+        if not made or _feeds_itself(unit, [node for node, _n in made]):
             continue
         event = _refill_event(tree, unit)
         if event is None or getattr(unit.node, "condition", None) is not None:
@@ -7151,12 +7412,25 @@ def _refill_made(tree: ConceptTree, leaf: object) -> Refill | None:
         for cnode in unit.costs:
             for other in iter_cost_leaves(cnode.node):
                 found = None if other is leaf else _refill_spent(other)
-                if found is not None and any(found[1](n) != 0 for n in sources):
-                    # another ability spends the same supply: they share it
+                if found is None or not any(found[1](n) != 0 for n in sources):
+                    continue
+                # another ability spends the same supply: they share it, and where the
+                # card comes with enough tokens for each, each has its own (stated)
+                start -= found[0]
+                if tag_of(leaf) != "Sacrifice" or events or start < each:
                     return None
     return Refill(
         each=each, start=start, per=per, event=next(iter(events), ""), sick=sick
     )
+
+
+def _feeds_itself(unit: AbilityUnit, made: Sequence[object]) -> bool:
+    """Whether an ability gives up a token of the kind it makes ("{3}{B}{B}, Sacrifice a
+    Bat: Create two ... Bat creature tokens"): what it makes pays its own price again, a
+    loop, followed once (G756; LOW)."""
+    leaves = [one for cnode in unit.costs for one in iter_cost_leaves(cnode.node)]
+    paid = [_refill_spent(one) for one in leaves if tag_of(one) == "Sacrifice"]
+    return any(found[1](node) != 0 for found in paid if found for node in made)
 
 
 def _fixed_spend(value: object) -> int | None:
@@ -7476,7 +7750,11 @@ def use_record_facts(
     )
     return {
         **facts,
-        "cost_spends": add_spends(facts["cost_spends"], several(tree, unit)),
+        "cost_spends": add_spends(
+            facts["cost_spends"],
+            several(tree, unit),
+            tapped_beside(tree, getattr(unit.node, "cost", None)),
+        ),
     }
 
 
@@ -7558,7 +7836,7 @@ def _link_blockers(link: DeathLink) -> tuple[str, ...]:
     out = list(delivery_blockers(link.delivery, repeatable=link.repeatable))
     if link.delivery == "granted:activated" and link.use_kind:
         # an ability an Aura or Equipment gives its host is used at its
-        # cost's measured rate (``_granted_use``), not counted once
+        # cost's measured rate (``granted_use``), not counted once
         out = [w for w in out if w != "an ability on another permanent or a token"]
     if link.repeatable and link.route == "legend":
         # a copy dies to the legend rule only when you copy a legendary
@@ -7865,6 +8143,18 @@ def ultimate_cost(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
     return {"loyalty": paid.loyalty, "loyalty_wait": paid.loyalty_wait}
 
 
+def line_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:
+    """:func:`ability_key` for a number that adds its links unit by unit: each further
+    line of a spell with no modes under a key of its own (``spell:N``), so that every
+    line is counted, as each is done when the spell resolves (CR 608.2c; Hymn of the
+    Faller: "draw a card", then the void line's second)."""
+    key = ability_key(tree, index, unit)
+    if not terms.is_line(tree, unit):
+        return key
+    first = next(i for i, u in enumerate(tree.units) if terms.is_line(tree, u))
+    return key if index == first else f"{key}:{index}"
+
+
 def ability_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:
     """Which ability of a face a unit's links count under (``DeathLink.ability``,
     ``mana.ManaLink.ability``; Dan's decision, 2026-11-30: links of separate
@@ -7940,7 +8230,10 @@ def ability_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:
         if event in _LEAVE_EVENTS:
             # "When ~ dies or is put into exile" (Syr Vondam, Sunstar
             # Exemplar): phase types one trigger per destination, each with
-            # the same instruction; the object leaves once, by one of them
+            # the same instruction; the one object leaves once, by one of them.
+            # Of the many that "whenever another creature you control dies or is
+            # put into exile" watches some go each way: two events, two keys,
+            # where a count of its own answers each
             for other_index, other in enumerate(tree.units[:index]):
                 if (
                     other.origin == "trigger"
@@ -7948,6 +8241,10 @@ def ability_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:
                     and repr(_watched(other)) == repr(_watched(unit))
                     and repr(getattr(other.node, "execute", None))
                     == repr(getattr(unit.node, "execute", None))
+                    and (
+                        tag_of(_watched(unit)) in _ONE_OBJECT
+                        or how_often.one_count(tree, unit, other)
+                    )
                 ):
                     return ability_key(tree, other_index, other)
     return f"{name}|{index}"
@@ -7955,6 +8252,8 @@ def ability_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:
 
 #: The trigger events of an object leaving the battlefield, by destination.
 _LEAVE_EVENTS: frozenset[str] = frozenset({"dies", "changes_zone", "leaves"})
+#: What a trigger watches where that is one object: the card, or what it is attached to.
+_ONE_OBJECT: frozenset[str] = frozenset({"SelfRef", "AttachedTo"})
 
 
 def _is_loyalty(unit: AbilityUnit) -> bool:
@@ -8760,6 +9059,7 @@ def death_links(
                         share=share,
                     ),
                     ability=f"{tree.name}|granted:{keyword}",
+                    **_as_often_as_cast(unit.node, keyword),
                 )
             )
     if tree.is_type("Creature") and "Saga" in tree.card_subtypes:
@@ -8883,6 +9183,23 @@ def _chained_to_placements(
         key = next((keys[k] for k in kinds if k in keys), None)
         out.append(replace(link, ability=key, chained=link.ability) if key else link)
     return out
+
+
+def _as_often_as_cast(static: TypedMirrorNode, keyword: str) -> dict[str, Any]:
+    """How often a sacrifice comes that a keyword handed to the spells you cast asks
+    (CR 702.153a): at each cast of the kind it names, the first of a turn alone where it
+    says so, and of a casualty the counted share that pay (:attr:`DeathLink.taken`)."""
+    spells = getattr(static, "affected", None)
+    power = cast_with_keyword_amount(static) if keyword == "Casualty" else None
+    # "the first ... spell you cast each turn": while you have cast none
+    cast = getattr(static, "condition", None)
+    qty = getattr(getattr(cast, "lhs", None), "qty", None)
+    none_yet = fixed_count(getattr(cast, "rhs", None)) == 0
+    first = tag_of(qty) == "SpellsCast" and none_yet
+    return {
+        "rate_event": how_often.casts_of(filter_core_types(spells), (), nth=int(first)),
+        "taken": f"Sacrifice:Creature:{power}" if power else "",
+    }
 
 
 def _keyword_link(
@@ -9302,11 +9619,19 @@ def arms_read(card: dict, verbs: frozenset[str]) -> dict[GroupKey, dict[str, boo
     unparsed (:data:`UNPARSED`), which may be one. Each family's read of
     ``impact.unread_arms``, which holds a group where such an arm has no
     counted link (:func:`leave_arms_read`, ``mana.mana_arms_read``,
-    ``bodies.body_arms_read``)."""
+    ``bodies.body_arms_read``). The first arm of an "if you don't" that brings a card
+    is the card number's, whose share the other arm is less (``gates.missed``)."""
+    from mtg_utils._analysis.links.gates import drawn_first
+
     read = verbs | {UNPARSED}
+    found = outcome_arm_verbs(card)
+    drawn = drawn_first(card) if found else frozenset()
     return {
-        group: {arm: bool(held & read) for arm, held in arms.items()}
-        for group, arms in outcome_arm_verbs(card).items()
+        group: {
+            arm: bool(held & read) and not (arm == "rest" and group in drawn)
+            for arm, held in arms.items()
+        }
+        for group, arms in found.items()
     }
 
 
@@ -9398,6 +9723,18 @@ def lowers_itself_by_choice(link: DeathLink) -> bool:
         and link.role == "effect"
         and link.delivery == "activated"
     )
+
+
+def counts_nothing_known(link: DeathLink) -> bool:
+    """Whether how much, or how many, it does is a count no file holds and which is
+    often none: a kind devoured, or what you did this turn."""
+    return link.targets_deeds or sized_by_a_kind_devoured(link)
+
+
+def sized_by_a_kind_devoured(link: DeathLink) -> bool:
+    """Whether its damage counts the creatures of one kind the card devoured ("twice the
+    number of Goblins it devoured"): often none, and no count of any other size."""
+    return link.amount_at is not None and link.amount_at[0] == DEVOURED_KIND
 
 
 def card_leave_links(
@@ -9496,6 +9833,8 @@ def _leave_links_at(card: dict, share: terms.Share | None) -> tuple[DeathLink, .
                 )
             if modal or faces:
                 link = replace(link, modal=modal, faces=faces, every_mode_sweeps=every)
+            if _an_unpaid_x(card, link):
+                link = replace(link, amount_at=None)
             if x_cost and any(t.endswith(":paid") for t in link.narrowed):
                 # a bound paid as it resolves from what the X cast bought
                 # ("You get X {E}, then you may pay any amount of {E}" — Wrath
@@ -9509,6 +9848,15 @@ def _leave_links_at(card: dict, share: terms.Share | None) -> tuple[DeathLink, .
                 )
             out.append(link)
     return _bought_with_a_token(out)
+
+
+def _an_unpaid_x(card: dict, link: DeathLink) -> bool:
+    """Whether a spell's damage is an X its own face asks no mana for."""
+    from mtg_utils._analysis.links import how_many
+    from mtg_utils._analysis.links.token_counts import face_x
+
+    by_x = link.amount_at is not None and link.amount_at[0].endswith(how_many.PAID_X)
+    return by_x and link.delivery == "spell" and not face_x(card, link.card)[0]
 
 
 def asks_a_token(link: DeathLink) -> bool:

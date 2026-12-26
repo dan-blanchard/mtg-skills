@@ -1836,6 +1836,22 @@ EARLY = "early:"
 BASICS = "basic_ge"
 #: The measured met share a key reads where it is not its own file key.
 _READS_AS: dict[str, str] = {BASICS: "other_ge"}
+#: A land that asks a card revealed from the hand: of a basic land type, the measured
+#: kind; of another ("you may reveal a Dragon card"), that kind with its types behind a
+#: colon, which reads the measured row wherever nothing counts the types.
+REVEALED = "reveal"
+
+
+def shown_types(key: str) -> tuple[str, ...]:
+    """The types no land is dealt for that a reveal land's ``key``
+    (:func:`untapped_key`) asks, ``()`` for every other key."""
+    kind, _, types = key.partition(":")
+    return tuple(types.split("|")) if kind == REVEALED and types else ()
+
+
+def _row_key(key: str) -> str:
+    """The measured kind ``key`` is read at."""
+    return REVEALED if shown_types(key) else _READS_AS.get(key, key)
 
 
 @functools.cache
@@ -1887,7 +1903,8 @@ def untapped_key(entry: TappedEntry) -> str:
     ``conditional`` (a check land ``sub_any``, a fast land ``other_le``, a slow
     land ``other_ge``, a creature land's "If you control two or more other
     lands" ``if_other_ge``, ``basic_any``, ``leg_cre``, ``equip``,
-    ``mount_vehicle``, a life total ``life_le``, a reveal land ``reveal``), or a
+    ``mount_vehicle``, a life total ``life_le``, a reveal land ``reveal``,
+    with its types where they are no land's: :func:`shown_types`), or a
     rule's key (:data:`OPPONENTS`, :data:`STARTING`, :data:`EARLY`), the battle
     land's :data:`BASICS`, else :data:`NEVER`."""
     kind, cond = entry.kind, entry.cond
@@ -1895,7 +1912,9 @@ def untapped_key(entry: TappedEntry) -> str:
         return CHOICE if taps_itself_entering(entry.unit, declinable=True) else UNTAPPED
     if kind == REVEAL:
         types = filter_subtypes(getattr(entry.reveal, "filter", None))
-        return "reveal" if types else NEVER
+        if set(types) & set(BASIC_LAND_TYPE_COLORS):
+            return REVEALED
+        return f"{REVEALED}:{'|'.join(types)}" if types else NEVER
     if cond is None:
         return ALWAYS
     if kind == "UnlessControlsSubtype":
@@ -1947,7 +1966,7 @@ def untapped_on(key: str, turn: int, *, opponents: int) -> float:
         return 1.0 - 1.0 / (opponents + 1)
     if key.startswith(EARLY):
         return 1.0 if turn <= int(key.removeprefix(EARLY)) else 0.0
-    measured = tapped_land_price()["conditional"][_READS_AS.get(key, key)]
+    measured = tapped_land_price()["conditional"][_row_key(key)]
     return _by_turn(measured["untapped_by_turn"], turn)
 
 
@@ -1959,7 +1978,9 @@ def as_played_row(key: str) -> Mapping[str, Any] | None:
     thin: a battle land, a bond land, Starting Town, the starting player, a
     condition read nowhere (the owner's decision 13 of 2026-12-16: a figure is
     used only for the kind of card it was measured on)."""
-    row = tapped_land_price()["conditional_as_played"].get(key)
+    row = tapped_land_price()["conditional_as_played"].get(
+        REVEALED if shown_types(key) else key
+    )
     return row if row is not None and row["status"] == "measured" else None
 
 
@@ -1971,7 +1992,7 @@ def untapped_status(key: str, board: str) -> str:
     :data:`CHOICE`, :data:`OPPONENTS`, :data:`EARLY`, :data:`UNTAPPED`)."""
     if key in (NEVER, STARTING, BASICS):
         return "stated"
-    if key in tapped_land_price()["conditional"]:
+    if (REVEALED if shown_types(key) else key) in tapped_land_price()["conditional"]:
         return str(tapped_land_price()["boards"][board])
     return "rule"
 

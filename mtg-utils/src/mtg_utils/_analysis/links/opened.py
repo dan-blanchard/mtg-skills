@@ -12,9 +12,15 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-from mtg_utils._analysis.card_reads import whole
+from mtg_utils._analysis.card_reads import kept_in_hand, whole
 from mtg_utils._analysis.links.boosts import _SECOND, _source_stat
 from mtg_utils._analysis.links.card_kinds import subtype_counted
+from mtg_utils._analysis.links.draws import (
+    cards_piled,
+    cards_shown,
+    shown_in_piles,
+    unchosen_to,
+)
 from mtg_utils._analysis.links.having import land_kind
 from mtg_utils._card_ir import unit_text
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, tag_of
@@ -32,12 +38,10 @@ from mtg_utils._card_ir.crosswalk.reads import (
 from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.open_lines import FIELDS, open_rows, reaches, reading
 from mtg_utils._card_ir.paid_costs import HIDDEN, split_id
-from mtg_utils._card_ir.trees import phase_records_for, trees_for
+from mtg_utils._card_ir.trees import derived_memo, phase_records_for, trees_for
 
 #: "For each opponent who can't, ...", after a discard or a sacrifice each one makes.
 NOTHING_TO_GIVE = "an opponent with nothing to give up: how often is uncounted"
-#: "If you do, discard a card unless ...": phase parks the discard with its condition.
-UNLESS = "a discard unless a condition: unread"
 #: "Each of that player's opponents", on a trigger any player's cast sets off.
 WHO_CASTS = "which player casts first is unread"
 #: A back face reached by a turning nobody counted (the draw family's
@@ -76,6 +80,13 @@ SECOND_KEEP = "a look keeps a second time: what it puts there is uncounted"
 #: "Put one pile into your hand and the other into your graveyard" (Fact or Fiction's
 #: kin): the pile not taken is no mill link.
 PILE_REST = "the pile put into your graveyard is uncounted"
+
+#: "~ deals 2 damage to each player who sacrificed a Plains this way" (Desolation),
+#: behind what only some of the players do: phase lets go of the "who ..." and writes
+#: the damage to everybody.
+WHICH_OF_THEM = "damage behind what some players do: to which of them is unread"
+#: Phase's players of whom something is so: not all of them, nor all opponents.
+_SOME_PLAYERS = frozenset({"PlayerAttribute", "OpponentLostLife", "OpponentGainedLife"})
 
 #: Every family's figure stands: the line is right as far as it is read (a floor), and
 #: only what the word names is missing.
@@ -174,19 +185,19 @@ def _present(value: object) -> bool:
 
 def _pile_to_the_graveyard(node: object, nodes: list) -> bool:
     """Whether ``node`` splits cards of your library into piles and puts the one not
-    taken into your graveyard: the cards a look shows, or those a ``Dig`` of yours
-    reveals first (Sphinx of Clear Skies)."""
+    taken into your graveyard, their number unread: the cards a look shows, or those a
+    ``Dig`` of yours reveals first (Sphinx of Clear Skies)."""
     if tag_of(node) != "SeparateIntoPiles":
         return False
+    if cards_piled(node):
+        return False  # the mill family's (``mill._piles``)
     source = tag_of(getattr(node, "pile_source", None))
     dug = source == "ExiledThisWay" and any(
         tag_of(n) == "Dig" and tag_of(getattr(n, "player", None)) == "Controller"
         for n in nodes
     )
-    rest = getattr(getattr(node, "unchosen_pile_effect", None), "effect", None)
-    return (dug or source == "RevealedFromLibraryTop") and getattr(
-        rest, "destination", None
-    ) == "Graveyard"
+    there = dug or source == "RevealedFromLibraryTop"
+    return there and unchosen_to(node) == "Graveyard"
 
 
 def _shape(unit: AbilityUnit) -> Opened | None:
@@ -218,9 +229,6 @@ def _shape(unit: AbilityUnit) -> Opened | None:
         return Opened(ENERGY_PAID)
     if "OpponentOfTriggeringPlayer" in tags and unit.trigger_event == "cast_spell":
         return Opened(WHO_CASTS)
-    unless = any(getattr(n, "name", "") == "Unsupported unless clause" for n in nodes)
-    if unless and "Draw" in tags and "OptionalEffectPerformed" in signals:
-        return Opened(UNLESS)
     if any(
         tag_of(n) == "ChangeZone"
         and getattr(n, "destination", None) == "Battlefield"
@@ -233,6 +241,14 @@ def _shape(unit: AbilityUnit) -> Opened | None:
         for n in nodes
     ):
         return Opened(COUNTERS_IF, ("enters",))
+    if any(
+        tag_of(getattr(n, "player_scope", None)) in _SOME_PLAYERS for n in nodes
+    ) and any(
+        tag_of(n) == "DamageEachPlayer"
+        and tag_of(getattr(n, "player_filter", None)) in ("All", "Opponent")
+        for n in nodes
+    ):
+        return Opened(WHICH_OF_THEM, ("leave", "draw", "mill"))
     if any(_sets_a_counted_base(n) for n in nodes) and not _its_own_size(unit):
         return Opened(COUNTED_BASE, (ALL,))
     for n in nodes:
@@ -248,6 +264,9 @@ def _shape(unit: AbilityUnit) -> Opened | None:
         return Opened(SECOND_KEEP, (ALL,))
     if any(_pile_to_the_graveyard(n, nodes) for n in nodes):
         return Opened(PILE_REST, (ALL,))
+    shown = shown_in_piles(unit)
+    if shown is not None and not cards_shown(shown):
+        return Opened(PILE_REST, (ALL,))  # an X of them (Epiphany at the Drownyard)
     return None
 
 
@@ -377,11 +396,23 @@ def _as_printed(card: dict) -> dict[tuple[str, str, int], Opened]:
     return out
 
 
+_OPEN_LINES: dict = derived_memo()
+
+
 def open_lines(card: dict) -> dict[tuple[int, int], Opened]:
     """The opened lines of ``card``, by the place of their tree and of their unit. A
     card read on one way to cast it opens the lines a row opens on the card as
     printed: a way settles the words and the shape of a line, never its place
-    (``paid_costs.settled``). A line opened by its shape is asked again on the way."""
+    (``paid_costs.settled``). A line opened by its shape is asked again on the way.
+
+    Kept while the card is in hand (``card_reads.kept_in_hand``), for the rows as
+    they are."""
+    rows = open_rows()
+    held = kept_in_hand(_OPEN_LINES, card, (id(rows),), rows, lambda: _open_lines(card))
+    return dict(held)
+
+
+def _open_lines(card: dict) -> dict[tuple[int, int], Opened]:
     own, way = split_id(str(card.get("oracle_id") or ""))
     printed = _as_printed({**card, "oracle_id": own} if way else card)
     out: dict[tuple[int, int], Opened] = {}

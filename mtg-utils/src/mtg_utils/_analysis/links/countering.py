@@ -94,6 +94,7 @@ from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirro
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
+    from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 #: The rule a link rests on (looked up with ``rules-lookup``).
@@ -299,6 +300,7 @@ NO_COUNTER_EFFECTS: frozenset[str] = frozenset(
         "Intensify",
         "Investigate",
         "Learn",
+        "LookAtFaceDown",
         "LoseAllPlayerCounters",
         "LoseLife",
         "LoseTheGame",
@@ -565,6 +567,8 @@ class CounteringLink:
     needs_copy: bool = False
     random_modes: int = 0
     chapter: int = 0
+    #: Its line's own count, on a board that reads them (``own_counts.on``).
+    own_use: Use | None = None
 
 
 # ── the record facts ───────────────────────────────────────────────────────────

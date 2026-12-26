@@ -38,7 +38,7 @@ into a graveyard (a ``Dig``: the draws family's selection).
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
@@ -52,7 +52,13 @@ from mtg_utils._analysis.links.boosts import (
 from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.creature_body import _buried
 from mtg_utils._analysis.links.deaths import ability_key
-from mtg_utils._analysis.links.draws import take_arms
+from mtg_utils._analysis.links.draws import (
+    cards_piled,
+    cards_shown,
+    shown_in_piles,
+    take_arms,
+    unchosen_to,
+)
 from mtg_utils._analysis.links.holds import asked
 from mtg_utils._analysis.links.how_often import Event
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
@@ -81,6 +87,7 @@ from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
+    from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
     from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
 
@@ -116,6 +123,7 @@ _GRAVEYARD = "Graveyard"
 #: A look at the top of a library (CR 701.20e), whose rest goes to a graveyard.
 LOOK = "Dig"
 RULE_LOOK = "CR 701.20e"
+RULE_PILES = "CR 700.3"
 #: Manifest dread: two cards looked at, one manifested, the other put into your
 #: graveyard (CR 701.62a: phase writes it with no count): one card a use.
 DREAD = "ManifestDread"
@@ -201,6 +209,15 @@ class MillLink:
     optional: bool = False
     opponent_decides: bool = False
     branch: tuple[Branch, ...] = ()
+    #: Which printed instruction of its ability it was read from (``terms.place_of``):
+    #: two links of one ability with two instructions both happen in the one use (CR
+    #: 608.2c), two of one instruction are two readings of it ("any target"). No fact
+    #: two links are compared by.
+    instruction: str = field(default="", compare=False)
+    #: The instruction that names the object it acts on (``terms.acts_on``): its own, or
+    #: an earlier one's ("that creature"), so two instructions on one creature are known
+    #: from two on two.
+    acts_on: str = field(default="", compare=False)
     #: For the arm of an "Otherwise, mill two cards": what the condition it hangs on
     #: asks (``holds.asked``), so this arm happens the rest of the time.
     otherwise: tuple[str, int, bool] | None = None
@@ -247,6 +264,8 @@ class MillLink:
     needs_copy: bool = False
     random_modes: int = 0
     chapter: int = 0
+    #: Its line's own count, on a board that reads them (``own_counts.on``).
+    own_use: Use | None = None
 
 
 def _side(unit: AbilityUnit, node: TypedMirrorNode) -> tuple[str, bool]:
@@ -468,7 +487,39 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[MillLi
                 },
             )
         )
+    out += _piles(tree, unit, base, nodes)
     return out
+
+
+def _piles(
+    tree: ConceptTree, unit: AbilityUnit, base: MillLink, nodes: list
+) -> list[MillLink]:
+    """The cards of the top of your library split into two piles, the one not taken put
+    into your graveyard (CR 700.3): a look that keeps the smaller half, as the draw
+    family reads the pile taken (``how_many.pile_kept``). In phase's older form
+    (``draws.shown_in_piles``) the look itself holds how many."""
+    look = shown_in_piles(unit)
+    split = [
+        (node, cards_shown(node)) if node is look else (node, cards_piled(node))
+        for node in nodes
+        if node is look or unchosen_to(node) == _GRAVEYARD
+    ]
+    return [
+        replace(
+            base,
+            verb=LOOK,
+            rule=RULE_PILES,
+            option=option_of(tree, unit, node=node),
+            side="yours",
+            count=many,
+            how_many=FIXED,
+            keeps=how_many.pile_kept(many),
+            conditional=_stated_condition(tree, node),
+            **_record_facts(tree, node),
+        )
+        for node, many in split
+        if many
+    ]
 
 
 def _otherwise(unit: AbilityUnit, node: object) -> tuple[str, int, bool] | None:

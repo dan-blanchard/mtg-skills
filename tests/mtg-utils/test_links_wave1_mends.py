@@ -76,10 +76,10 @@ def test_the_class_curve_is_the_scripts_byte_for_byte():
         ("Rictus Robber", "tokens", "yours", 0.39, 0.48),
         # a creature of YOURS: 1.93 turns x .95 x .14, on your own turn
         ("Faramir, Field Commander", "card draw", "yours", 0.23, 0.29),
-        # level 3 at {5}: 3.0 turns x .14 standing there x .42 attacks x .95 x 1.8 points
-        # (+2.4/+2.4 on one creature for half a round)
+        # level 3 at {5}: 3.0 turns x .14 standing there x .42 attacks x .95 x half a round
+        # of +2.4/+2.4 on one creature, the points past size 6 bent
         # (a Class stays as counted for a Class: mends-a, x 1.3 to 1.7)
-        ("Party Dude", "boosts", "yours", 0.42, 0.62),
+        ("Party Dude", "boosts", "yours", 0.29, 0.41),
         # two cards x .52 of the seen copies come to level 2 x .95
         ("Wizard Class", "card draw", "yours", 1.14, 1.4),
         # an activated haste once: the number before it was read in two places
@@ -87,8 +87,8 @@ def test_the_class_curve_is_the_scripts_byte_for_byte():
         ("Hanweir Battlements", "boosts", HASTE, 1.2, 1.4),
         # creatures tapped by an attack, on every turn: 2.88 turns x .44 for .78
         ("Lost in the Maze", "protection", "yours", 0.7, 0.9),
-        # +2/+2's .35, and flying and lifelink's .5 at 1 - (1 - .2) ** 2.1 = .4
-        ("Revelation of Power", "boosts", "theirs, a trick's damage", 0.47, 0.62),
+        # +2/+2's .352, with flying .360, at 1 - (1 - .2) ** 2.1 = .4
+        ("Revelation of Power", "boosts", "theirs, a trick's damage", 0.34, 0.38),
         # an artifact gone: 2.27 turns x (.10 yours + .10 theirs + .13 his outlet's) x .7
         ("Krenko, Baron of Tin Street", "tokens", "yours", 0.47, 0.62),
         # 2.77 turns x (.056 discards + .22 of its own loot) x .7 paid x .7 a creature
@@ -105,8 +105,8 @@ def test_the_class_curve_is_the_scripts_byte_for_byte():
         ("History of Benalia", "tokens", "yours", 1.4, 1.65),
         # .81 + .71 + .60, a copy of the token still there taken as sure (HIGH)
         ("Three Blind Mice", "tokens", "yours", 1.9, 2.2),
-        # the exile bought with a token: .378 x .34 / .7
-        ("Shire Shirriff", "removal", "theirs", 0.165, 0.202),
+        # the exile bought with a token: .378 x .44 / .7, LTR's tokens
+        ("Shire Shirriff", "removal", "theirs", 0.213, 0.262),
         # hexproof for .27 of the round it came, 1.12 for half of it
         ("Zurgo and Ojutai", "protection", "yours", 0.53, 0.66),
         ("Crew Captain", "protection", "yours", 0.45, 0.56),
@@ -133,8 +133,10 @@ def test_a_haste_an_ability_gives_is_the_ability_numbers_alone(name):
     assert _figure(name, "boosts", HASTE) == pytest.approx(alone)
 
 
+# invariant: read before too; the haste of a creature that is gone with the turn is not
+# its own (``test_links_returns_and_arrival_fights``)
 def test_a_haste_a_trigger_gives_stays_the_boost_numbers():
-    assert bi.boosted(testkit.test_card("Swift Warkite"), LIMITED).life > 0
+    assert bi.boosted(testkit.test_card("Rapid Augmenter"), LIMITED).life > 0
 
 
 def test_when_a_death_is_looked_at_decides_its_chance():
@@ -217,8 +219,9 @@ def test_a_land_that_grows_is_worth_more_than_its_first_size():
     link = next(lk for lk in bodies.card_made_body_links(card) if lk.grows)
     grown = made_body_impact._grown(card, link, LIMITED)
     still = made_body_impact._grown(card, replace(link, grows=0), LIMITED)
-    # a 3/3 that attacks as a 4/4 the first time, a 5/5 the next
-    assert 1.3 * still < grown < 1.7 * still
+    # a 3/3 that attacks as a 4/4 the first time, a 5/5 the next: past size 6 a counter
+    # is a turn's .55, of a body's 5.4
+    assert 1.08 * still < grown < 1.25 * still
 
 
 def test_a_price_its_trigger_asks_names_its_row():
@@ -231,7 +234,9 @@ def test_an_event_of_a_kind_asks_that_you_have_one():
     """ "Whenever a Rat you control becomes blocked, it gets +2/+0": the stated rate on
     the turns you have a Rat (.05 to .3 by turn), never on every turn (.264)."""
     card = testkit.test_card("Tattered Ratter")
-    assert 0.03 < ab.ability_boosts(card, LIMITED).parts[0].value < 0.07
+    assert (
+        0.0163 < ab.ability_boosts(card, LIMITED).parts[0].value < 0.0381
+    )  # the step on the same creature, 2026-12-25
 
 
 # invariant: a search that names no card; the card's own name is counted now

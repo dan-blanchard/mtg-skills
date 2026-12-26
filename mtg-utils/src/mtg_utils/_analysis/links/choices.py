@@ -13,13 +13,16 @@ families' links alike), so a reader can tell alternatives from effects that all 
 ``None`` is a part that happens whatever is chosen (a static or triggered ability of the
 card, a spell's instruction outside its modes, a cost).
 
-A mark is a FACT and moves no number: every option keeps its FULL number (never divided
-by how many there are), and what a card is worth over its options is no family's to say.
-The figures by option are ``value_readout.option_readouts``.
+A mark is a FACT: every option keeps its FULL number (never divided by how many there
+are). How many of them one use takes together, and a family's figure over them, is
+:mod:`taken_together`'s; what a card is worth over options that do different things is
+no family's to say. The figures by option are ``value_readout.option_readouts``.
 
 How many one use takes (:attr:`Option.chosen`) is what it takes for its own cost alone
-(``core.modal_choices``): a kicker's, a condition's, a spree's, an escalate's or an
-entwine cost's further modes are not in it, a lower end; a mode chosen at random is
+(``core.modal_choices``): a kicker's, a spree's, an escalate's or an entwine cost's
+further modes are not in it, each a way to cast the card (``ways``). What a stated
+condition adds, what a mode takes of a budget and a mode taken once in a game stand
+beside it (:attr:`Option.more`, ``budget``, ``once``); a mode chosen at random is
 chance, no choice (the links' ``random_modes``); a choice another player makes (CR
 700.2e) is one its controller takes none of (0). A walker's plus and zero loyalty
 abilities are the options of one choice a turn; each of its minus abilities, used once a
@@ -39,6 +42,9 @@ A creature token that sacrifices itself for mana (an Eldrazi Spawn) is a choice 
 it stays a body, or it is given up and is mana (CR 111.10 does not name it, its own
 ability does). The body's links are the first option, the mana's the second
 (:func:`is_given_up`), where no other choice holds the token (Warping Wail's mode).
+Endure is one too: +1/+1 counters or a token (:func:`_endure_options`); so are an offer
+of yours that opens its line and what comes "if you don't"
+(:func:`_if_you_dont_options`).
 
 Not read: a face whose modes are not one spell unit each (Bind to Secrecy's rider beside
 its two modes: :func:`spell_modes`), an "X or Y" within one instruction (phase's
@@ -53,8 +59,14 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.links.fed import spends_itself
 from mtg_utils._analysis.links.supplies import loyalty_cost
-from mtg_utils._card_ir.crosswalk.core import modal_choices, tag_of
+from mtg_utils._card_ir.crosswalk.core import (
+    ModeLimits,
+    modal_choices,
+    mode_limits,
+    tag_of,
+)
 from mtg_utils._card_ir.crosswalk.reads import (
+    effect_wrapper_field,
     filter_core_types,
     is_self_enters_trigger,
     iter_cost_leaves,
@@ -91,6 +103,23 @@ class Option(NamedTuple):
     chosen: int
     #: How many are printed.
     printed: int
+    #: How many one use takes where a stated condition holds ("if you control a Wizard
+    #: as you cast this spell, you may choose two instead"), 0 with none.
+    more: int = 0
+    #: What one use may spend on modes that may be taken more than once, and what this
+    #: one takes of it ("up to five {P} worth of modes", CR 700.2i; "choose three. You
+    #: may choose the same mode more than once": three, one each), 0 where none may.
+    budget: int = 0
+    price: int = 0
+    #: Whether each mode is taken once in a game, one after another over the ability's
+    #: uses ("choose one that hasn't been chosen").
+    once: bool = False
+
+    @property
+    def times(self) -> int:
+        """How often one use may take this option: its figures are read at so many (CR
+        700.2d: "as if that mode appeared that many times in sequence")."""
+        return max(1, self.budget // self.price) if self.price else 1
 
 
 #: The choice of how an additional cost is paid: ``<face>|price``.
@@ -126,9 +155,11 @@ CASTINGS = ("face up", "face down")
 #: (``cost_text.face_down_rows``).
 _FACE_UP = " (face up)"
 #: The trigger of a card's own turning face up.
-_TURNED_UP = "turnfaceup"
+TURNED_UP = "turnfaceup"
 #: The replacement's event of the same ("As this is turned face up, ...").
 _TURNING_UP = "TurnFaceUp"
+#: ... and of its own entering ("As this creature enters, ...").
+_MOVING = "Moved"
 #: The static mode of "This spell can't be countered".
 _UNCOUNTERABLE = "CantBeCountered"
 
@@ -138,11 +169,10 @@ _REVEALS = "Reveal "
 
 
 def turning_cost(tree: ConceptTree) -> tuple[str, str] | None:
-    """(its keyword, the mana that turns it face up) of a creature card that can be cast
-    face down, ``""`` where it only reveals a card from your hand (Ruthless Ripper);
-    ``None`` for any other card and any other cost ("Morph—Pay 5 life")."""
-    if not tree.is_type("Creature"):
-        return None
+    """(its keyword, the mana that turns it face up) of a card that can be cast face
+    down, a creature or not (a land, an Equipment: CR 702.37a says "this card"), ``""``
+    where it only reveals a card from your hand (Ruthless Ripper); ``None`` for any
+    other card and any other cost ("Morph—Pay 5 life")."""
     return next(
         (
             (
@@ -200,9 +230,16 @@ def is_casting(option: object) -> bool:
     return isinstance(option, Option) and option.choice.endswith(f"|{_CAST}")
 
 
+def casting_of(option: object) -> int | None:
+    """Which of a card's two castings (:data:`CASTINGS`) alone has what ``option``
+    marks, ``None`` for what both have."""
+    return cast("Option", option).option if is_casting(option) else None
+
+
 def _cast_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
-    """A card cast face up or face down. The face-up casting alone has "when this
-    creature enters" (CR 708.8: turned face up, it has already entered) and "this spell
+    """A card cast face up or face down. The face-up casting alone has "when" or
+    "as this creature enters" (CR 708.8: turned face up, it has already entered; face
+    down it entered with no text, CR 708.3) and "this spell
     can't be countered" (cast face down it has no text: CR 702.37c, 708.4). The
     face-down casting alone has what happens when or as it is turned face up. Every
     other ability happens whatever is chosen."""
@@ -223,15 +260,16 @@ def _cast_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
 def _casting_of(unit: AbilityUnit, up: Option, down: Option) -> Option | None:
     """The casting ``unit`` belongs to, ``None`` for one that both have."""
     if unit.origin == "trigger":
-        if triggers_once_an_object(unit) and unit.trigger_event == _TURNED_UP:
+        if triggers_once_an_object(unit) and unit.trigger_event == TURNED_UP:
             return down
         return up if is_self_enters_trigger(unit) else None
-    if (
-        unit.origin == "replacement"
-        and replacement_event_tag(unit.node) == _TURNING_UP
-        and watches_itself(unit.node)
-    ):
-        return down
+    if unit.origin == "replacement" and watches_itself(unit.node):
+        event = replacement_event_tag(unit.node)
+        if event == _TURNING_UP:
+            return down
+        zone = getattr(unit.node, "destination_zone", None)
+        # as it enters: cast face down it has no text then (CR 708.3, 708.8)
+        return up if event == _MOVING and zone == "Battlefield" else None
     if (
         unit.origin == "static"
         and static_mode_tag(unit.node) == _UNCOUNTERABLE
@@ -239,6 +277,36 @@ def _casting_of(unit: AbilityUnit, up: Option, down: Option) -> Option | None:
     ):
         return up
     return None
+
+
+def unit_castings(tree: ConceptTree) -> tuple[int | None, ...]:
+    """Of each unit of a face-down card, which casting alone has it (:data:`CASTINGS`),
+    ``None`` for one that both have; ``()`` for a card never cast face down."""
+    made = dict(_cast_options(tree))
+    if not made:
+        return ()
+    ends = made[_CAST, 0], made[_CAST, 1]
+    return tuple(
+        None if (one := _casting_of(unit, *ends)) is None else one.option
+        for unit in tree.units
+    )
+
+
+def held_by_casting(tree: ConceptTree) -> tuple[frozenset, ...]:
+    """The options of the lines a face-up copy has and of those a turned-up one has
+    (:data:`CASTINGS`), ``None`` among both for a line of no option: a choice a line
+    prints goes with its line. ``()`` where no line is one casting's alone."""
+    castings = unit_castings(tree)
+    if not any(one is not None for one in castings):
+        return ()
+    made = dict(_cast_options(tree))
+    held: list[set] = [{None, made[_CAST, 0]}, {None, made[_CAST, 1]}]
+    for unit, casting in zip(tree.units, castings, strict=True):
+        alone = _options(replace(tree, units=(unit,)))
+        named = {option for option in alone.values() if not is_casting(option)}
+        for at in (0, 1) if casting is None else (casting,):
+            held[at] |= named
+    return tuple(map(frozenset, held))
 
 
 #: The choice of the half or face a card is cast as (:func:`halves`).
@@ -339,6 +407,14 @@ def own_choice(option: Option | None) -> Option | None:
     return option
 
 
+def another_option(one: object, other: object) -> bool:
+    """Whether two links are two options of one choice: no use does both for that."""
+    first, second = (own_choice(getattr(lk, "option", None)) for lk in (one, other))
+    if first is None or second is None:
+        return False
+    return first.choice == second.choice and first.option != second.option
+
+
 def of_its_half[L: Any](tree: ConceptTree, links: Iterable[L]) -> tuple[L, ...]:
     """The ``links`` of one face, those with no option of their own marked with the
     face's half (:func:`halves`): a keyword's and a land's entry have no unit to ask."""
@@ -348,6 +424,23 @@ def of_its_half[L: Any](tree: ConceptTree, links: Iterable[L]) -> tuple[L, ...]:
     return tuple(
         replace(link, option=half) if link.option is None else link for link in links
     )
+
+
+def as_often[L: Any](links: Iterable[L], *fields: str) -> tuple[L, ...]:
+    """``links``, each of a mode one use may take more than once read at as many as the
+    use can buy of it (:attr:`Option.times`): its whole-number ``fields`` that many
+    times ("{P} - Create a 1/1 white Rabbit creature token", five times). One whose
+    amount is counted stays as one instruction: LOW."""
+
+    def often(link: L) -> L:
+        option = getattr(link, "option", None)
+        if option is None or option.times == 1:
+            return link
+        held = {name: getattr(link, name) for name in fields}
+        more = {k: n * option.times for k, n in held.items() if isinstance(n, int)}
+        return replace(link, **more)
+
+    return tuple(often(link) for link in links)
 
 
 def first_half(card: dict) -> Option | None:
@@ -378,7 +471,37 @@ def _spell_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
     if _ESCALATE in tree.card_keywords:
         chosen = min(chosen, 1)
     for unit, mode in modes.items():
-        yield unit, Option(f"{tree.name}|modes", mode, chosen, len(modes))
+        plain = Option(f"{tree.name}|{_MODES}", mode, chosen, len(modes))
+        yield unit, _limited(plain, tree.card_mode_limits)
+
+
+#: The choice of a modal spell's modes: ``<face>|modes``.
+_MODES = "modes"
+
+
+def _limited(option: Option, limits: ModeLimits) -> Option:
+    """``option`` with what its text says beside the count (``core.mode_limits``)."""
+    return option._replace(
+        more=limits.more if limits.more > option.chosen else 0,
+        budget=limits.budget,
+        price=limits.prices[option.option] if limits.budget else 0,
+        once=limits.once,
+    )
+
+
+def raised_when(tree: ConceptTree, option: Option) -> object:
+    """The condition on which one use takes :attr:`Option.more` of the options of
+    ``option``'s choice, ``None`` for a choice of another face or with none."""
+    face, _, which = option.choice.rpartition("|")
+    if face != tree.name or not option.more:
+        return None
+    if which == _MODES:
+        return tree.card_mode_limits.when
+    for node in iter_typed_nodes(tree.units[int(which)].node):
+        limits = mode_limits(getattr(node, "modal", None))
+        if limits.more:
+            return limits.when
+    return None
 
 
 def _loyalty_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
@@ -404,12 +527,23 @@ def _ability_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
             if nodes is None:
                 nodes = {id(n): n for n in iter_typed_nodes(unit.node)}
             modes = [id(m) for m in list_field(parent, "mode_abilities")]
-            option = Option(
+            plain = Option(
                 f"{tree.name}|{index}", modes.index(wrapper), chosen, len(modes)
             )
+            option = _limited(plain, mode_limits(getattr(parent, "modal", None)))
             yield (id(unit), option.option), option
             for node in iter_typed_nodes(nodes.get(wrapper)):
                 yield id(node), option
+
+
+def _grants_a_keyword(effect: object) -> bool:
+    """Whether an instruction gives a keyword and nothing else."""
+    changes = [
+        tag_of(change)
+        for static in list_field(effect, "static_abilities")
+        for change in list_field(static, "modifications")
+    ]
+    return bool(changes) and set(changes) == {"AddKeyword"}
 
 
 def _either_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
@@ -429,7 +563,11 @@ def _either_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
             # +1/+1 counters or Servos (CR 702.123a)
             kinds = {tag_of(e) for e in effects}
             tokens = len(effects) > 1 and kinds in ({"Token"}, {"Token", "PutCounter"})
-            if not (tapping or tokens):
+            # "gains your choice of double strike or lifelink" (Practiced Offense); an
+            # ability's own reads the best of them (``BoostLink.picked``)
+            spell = unit.origin == "ability" and unit.kind == "Spell"
+            keywords = spell and all(map(_grants_a_keyword, effects))
+            if not (tapping or tokens or keywords):
                 continue
             for at, effect in enumerate(effects):
                 yield (
@@ -559,6 +697,25 @@ def price_arms(tree: ConceptTree, unit: AbilityUnit) -> tuple[tuple[str, ...], .
     return tuple(read) if len(read) == len(arms) > 1 else ()
 
 
+#: Endure's two arms in the table: the counters on the permanent, the Spirit token.
+_ENDURED = "endured"
+
+
+def _endure_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
+    """Endure N (CR 701.63a: its controller "creates an N/N white Spirit creature token
+    unless they put N +1/+1 counters on that permanent"): the counters are the first
+    option, the token the second."""
+    for index, unit in enumerate(tree.units):
+        for node in iter_typed_nodes(unit.node):
+            if tag_of(node) == "Endure":
+                arms = (False, True)
+                for at, body in enumerate(arms):
+                    yield (
+                        (_ENDURED, id(node), body),
+                        Option(f"{tree.name}|{index}|endure", at, 1, len(arms)),
+                    )
+
+
 def counters_or_body(
     unit: AbilityUnit,
 ) -> tuple[TypedMirrorNode, TypedMirrorNode, int] | None:
@@ -628,8 +785,13 @@ def _whose_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
     """ "Return target permanent to its owner's hand. If you controlled that permanent,
     draw a card": one use takes an opponent's permanent, or one of yours and what the
     rider gives. The two exclude each other: the instructions that aim at a permanent
-    whoever's it is are the first option, what the rider gives the second."""
+    whoever's it is are the first option, what the rider gives the second. What happens
+    as the card is turned face up is its face-down casting's alone
+    (:func:`_cast_options`): a link names one choice, and that one stands."""
+    castings = dict(_cast_options(tree))
     for index, unit in enumerate(tree.units):
+        if id(unit) in castings:
+            continue
         nodes = list(iter_typed_nodes(unit.node))
         riders = {
             id(getattr(node, "effect", None))
@@ -649,6 +811,59 @@ def _whose_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
                 and getattr(target, "controller", None) is None
             ) or tag_of(target) == "ParentTarget":
                 yield id(concept.node), Option(choice, 0, 1, 2)
+
+
+def whose_target(tree: ConceptTree, index: int) -> tuple[Option, ...]:
+    """The two options of whose permanent the target of ``tree``'s unit ``index`` is
+    (:func:`_whose_options`), an opponent's first; none where no rider asks it."""
+    choice = f"{tree.name}|{index}|{_WHOSE}"
+    return tuple(
+        sorted({one for one in _options(tree).values() if one.choice == choice})
+    )
+
+
+_IF_NOT = "if you don't"
+#: What an offer brings you: a card put onto the battlefield, a spell cast.
+_BRINGS = frozenset({"ChangeZone", "CastFromZone"})
+
+
+def _if_you_dont_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
+    """ "You may put a Hero creature card from your hand onto the battlefield. If you
+    don't, draw a card": the offer is the first option, what comes where it is not taken
+    up the second (ruling G722 (1)). Only an offer of YOURS that opens its line: one
+    after a look at a card has that card's kind for its reason, a share and no
+    choice."""
+    for index, unit in enumerate(tree.units):
+        nodes = [concept.node for concept in unit.effects[: 1 + 1]]
+        if len(nodes) <= 1 or tag_of(nodes[0]) not in _BRINGS:
+            continue
+        may, whose, asked = (
+            effect_wrapper_field(unit.node, node, name)
+            for node, name in (
+                (nodes[0], "optional"),
+                (nodes[0], "optional_player"),
+                (nodes[1], "condition"),
+            )
+        )
+        outcome = getattr(asked, "condition", None) if tag_of(asked) == "Not" else None
+        if (
+            may is True
+            and tag_of(whose) in (None, "Controller")
+            and tag_of(outcome) == "EffectOutcome"
+            and getattr(outcome, "signal", "") == "OptionalEffectPerformed"
+        ):
+            for at, node in enumerate(nodes):
+                yield (
+                    id(node),
+                    Option(f"{tree.name}|{index}|{_IF_NOT}", at, 1, len(nodes)),
+                )
+
+
+def offered(tree: ConceptTree, node: object) -> Option | None:
+    """The option an instruction is of an offer of yours and what comes "if you don't"
+    (:func:`_if_you_dont_options`); ``None`` outside one."""
+    found = _options(tree).get(id(node))
+    return found if found and found.choice.endswith(f"|{_IF_NOT}") else None
 
 
 def aimed_at_yours(option: object) -> bool:
@@ -675,6 +890,7 @@ def _options(tree: ConceptTree) -> dict[object, Option]:
     def walked(t: ConceptTree) -> dict[object, Option]:
         held = {
             **dict(_whose_options(t)),
+            **dict(_if_you_dont_options(t)),
             **dict(_aura_options(t)),
             **dict(_cast_options(t)),
             **dict(_hand_options(t)),
@@ -685,6 +901,7 @@ def _options(tree: ConceptTree) -> dict[object, Option]:
             **dict(_entered_options(t)),
             **dict(_price_options(t)),
             **dict(_target_options(t)),
+            **dict(_endure_options(t)),
             **dict(_half_option(t)),
         }
         return {**dict(_given_up_options(t, held)), **held}
@@ -699,17 +916,20 @@ def option_of(
     mode: int | None = None,
     node: object = None,
     given_up: bool = False,
+    body: bool = False,
 ) -> Option | None:
     """The option an instruction of ``unit`` is part of (its ``node``, or the ``mode``
     its link names), ``None`` for one that happens whatever is chosen. ``given_up``: the
-    mana of a creature token sacrificed for it."""
+    mana of a creature token sacrificed for it; ``body``: the token of an endure, whose
+    counters are its other option (inside a choice of its own, that one stands)."""
     table = _options(tree)
     for key in (id(node) if node is not None else None, (id(unit), mode), id(unit)):
         found = table.get(key)
         if found is not None:
             return found
+    endured = table.get((_ENDURED, id(node), body))
     used = (_GIVEN_UP, id(unit if given_up else node))
-    return table.get(_HALF) or table.get(used)
+    return table.get(_HALF) or endured or table.get(used)
 
 
 def card_options(card: dict) -> tuple[Option, ...]:

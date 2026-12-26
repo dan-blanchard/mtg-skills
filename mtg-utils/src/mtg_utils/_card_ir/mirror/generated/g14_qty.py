@@ -109,6 +109,7 @@ class T_qty__BattlefieldEntriesThisTurn(TypedMirrorNode):
     _tag: ClassVar[str | None] = "BattlefieldEntriesThisTurn"
     filter: U_filter
     player: U_player
+    window: str = MISSING
 
 
 @dataclass(frozen=True)
@@ -236,6 +237,12 @@ class T_qty__DescendedThisTurn(TypedMirrorNode):
 class T_qty__Devotion(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Devotion"
     colors: U_colors
+
+
+@dataclass(frozen=True)
+class T_qty__DevouredCount(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "DevouredCount"
+    filter: U_filter = MISSING
 
 
 @dataclass(frozen=True)
@@ -638,6 +645,12 @@ class T_qty__TurnsTaken(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_qty__UnlockedDoorCount(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "UnlockedDoorCount"
+    filter: U_filter
+
+
+@dataclass(frozen=True)
 class T_qty__UnspentMana(TypedMirrorNode):
     _tag: ClassVar[str | None] = "UnspentMana"
     color: str | None
@@ -789,6 +802,7 @@ type U_qty = (
     | T_qty__DamageDealtThisTurn
     | T_qty__DescendedThisTurn
     | T_qty__Devotion
+    | T_qty__DevouredCount
     | T_qty__DistinctCardTypes
     | T_qty__DistinctColorsAmong
     | T_qty__DistinctCounterKindsAmong
@@ -854,6 +868,7 @@ type U_qty = (
     | T_qty__TriggeringScryBottomCount
     | T_qty__TriggeringScryLookCount
     | T_qty__TurnsTaken
+    | T_qty__UnlockedDoorCount
     | T_qty__UnspentMana
     | T_qty__Variable
     | T_qty__VoteCount

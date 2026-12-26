@@ -4,31 +4,56 @@ an object, the zone it goes to, and how it enters."""
 from __future__ import annotations
 
 from dataclasses import replace
+from itertools import combinations
 
 from mtg_utils._card_ir import _combinators as comb
-from mtg_utils._card_ir.oracle.context import EXILED, SELF, Named, ParseContext
+from mtg_utils._card_ir.oracle.context import (
+    EXILED,
+    SELF,
+    UNTOLD,
+    Named,
+    ParseContext,
+    kinds_of,
+)
 from mtg_utils._card_ir.oracle.oracle_effect.body import Arm, Body, on
-from mtg_utils._card_ir.oracle.oracle_nom import lit, map_opt, one_of, say
+from mtg_utils._card_ir.oracle.oracle_nom import (
+    AMOUNT,
+    ARTICLE,
+    COLORS,
+    COUNT,
+    COUNTER_NOUN,
+    fixed,
+    lit,
+    map_opt,
+    one_of,
+    say,
+)
+from mtg_utils._card_ir.oracle.oracle_quantity import OF_TWO_COLORS
 from mtg_utils._card_ir.oracle.oracle_target import (
     CARD_OF,
+    KINDS_OF_CARD,
     Filter,
     Thing,
     already_named,
+    filters,
     group,
+    joined,
+    lies_in,
     one_thing,
 )
 
 
 def _moved(thing: Thing, to: str, ctx: ParseContext, **said: object) -> dict:
-    """Phase's zone change, from the graveyard where the words say "card" or where the
-    event put the object there."""
+    """Phase's zone change, from the zone the words say the card lies in or where the
+    event put the object."""
     itself = ctx.event is not None and ctx.event.itself and thing.node == SELF
-    yard = thing.said != "named" and "card" in thing.kinds
-    yard = yard or (itself and ctx.zone == "Graveyard")
+    lies = lies_in(thing.node) if thing.said != "named" else None
+    if itself and ctx.zone == "Graveyard":
+        lies = ctx.zone
     stands = ctx.stands if thing.node == SELF else None
     return {
         "type": "ChangeZone",
-        "origin": "Graveyard" if yard else stands,
+        "origin": lies or stands,
         "destination": to,
         "target": thing.node,
         "owner_library": False,
@@ -60,6 +85,124 @@ def exile(ctx: ParseContext) -> comb.Parser[Body]:
     return map_opt(say("exile", what, until), body)
 
 
+def exile_the_top(_ctx: ParseContext) -> comb.Parser[Body]:
+    """ "exile the top two cards of your library"."""
+
+    def body(read: list) -> Body:
+        many = read[0]
+        you = {"type": "Controller"}
+        top = {"player": you, "count": fixed(many), "position": {"type": "Top"}}
+        return Body({"type": "ExileTop", **top}, acted_on=UNTOLD)
+
+    one = comb.value(1, lit("card"))
+    several = say(AMOUNT, "cards").map(lambda read: read[0])
+    return say("exile the top", comb.alt(one, several), "of your library").map(body)
+
+
+# ── One for each color, card type or color pair ──────────────────────────────
+
+#: How a card is said to be of the color, the type or the pair in turn (CR 105.1,
+#: 205.2a, 105.5), and phase's ``IterationCategory``, which has no color pair.
+_CATEGORIES = {
+    "color": ("of that color", "Color"),
+    "card type": ("of that type", "CardType"),
+    "color pair": ("that's exactly those colors", None),
+}
+_ANY_CARD = Filter(("Card",), None, ()).node()
+
+
+def _of_each(word: str, act: comb.Parser) -> comb.Parser:
+    return comb.preceded(comb.seq(lit(f"for each {word}"), comb.tag(", ")), act)
+
+
+def _one_of_it(word: str) -> comb.Parser[dict]:
+    """ "A card of that color from among them": the kind of card, of the cards shown."""
+    where = one_of({"them": None, "the revealed cards": None})
+    of_it, _category = _CATEGORIES[word]
+    said = say(ARTICLE, KINDS_OF_CARD, of_it, "from among", where)
+    return said.map(lambda read: read[1])
+
+
+def for_each_category(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "for each color, you may exile a card of that color from among them", "for each
+    color, put a +1/+1 counter on a Dragon you control of that color"."""
+
+    def one(word: str) -> comb.Parser[Body]:
+        of_it, category = _CATEGORIES[word]
+
+        def body(action: dict) -> Body | None:
+            said = {"category": category, "chooser": "Controller", "action": action}
+            effect = {"type": "ForEachCategory", **said}
+            return Body(effect, acted_on=UNTOLD) if category else None
+
+        def exiled(kinds: dict) -> dict | None:
+            pool = {"type": "exile_from_pool", "zone": "Library", "up_to": True}
+            return pool if ctx.revealed and kinds == _ANY_CARD else None
+
+        def counters_on(read: list) -> dict | None:
+            many, counter, _one, (kinds, _joints) = read
+            if len(kinds) != 1 or kinds[0].controller != "You":
+                return None
+            held = {"target": joined(kinds), "counter_type": counter}
+            return {"type": "put_counter", **held, "count": fixed(many)}
+
+        yours = say("put", COUNT, COUNTER_NOUN, "on", ARTICLE, filters(ctx), of_it)
+        gone = say("you may exile", _one_of_it(word)).map(lambda read: read[0])
+        act = comb.alt(map_opt(gone, exiled), map_opt(yours, counters_on))
+        return map_opt(_of_each(word, act), body)
+
+    return comb.alt(*map(one, _CATEGORIES))
+
+
+_CHOSEN = {"type": "TrackedSetFiltered", "id": 0, "filter": {"type": "Any"}}
+#: What was chosen last: the cards shown are a set too, that nobody chose.
+_TO_HAND = {"destination": "Hand", "target": {**_CHOSEN, "caused_by": "Chosen"}}
+
+
+def _one_a_pair(kinds: dict) -> list[dict] | None:
+    """A card of exactly two colors is of one pair (CR 105.5), so a choice for each of
+    the ten, whose card is taken before the next is made, ends as the text does."""
+    if kinds["type"] != "Typed":
+        return None
+    out: list[dict] = []
+    for pair in combinations(COLORS, 2):
+        colors = [OF_TWO_COLORS, *({"type": "HasColor", "color": c} for c in pair)]
+        of_it = {**kinds, "properties": [*kinds["properties"], *colors]}
+        shown = {"type": "And", "filters": [{"type": "LastRevealed"}, of_it]}
+        yours = {"zone": "Library", "zone_owner": "Controller", "filter": shown}
+        who = {"chooser": "Controller", "candidate_source": "Direct", "up_to": False}
+        out.append({"type": "ChooseFromZone", "count": 1, **yours, **who})
+        out.append({"type": "ChangeZoneAll", "origin": "Library", **_TO_HAND})
+    return out
+
+
+def _chosen_of_each(word: str) -> comb.Parser[list[dict]]:
+    """ "For each color pair, choose a card that's exactly those colors from among
+    them". A card may be of several colors or types: ten choices would not end as the
+    text does for those, and "choose" is not read of them."""
+    kinds = say("choose", _one_of_it(word)).map(lambda read: read[0])
+    pairs = _CATEGORIES[word][1] is None
+    return _of_each(word, map_opt(kinds, lambda of: _one_a_pair(of) if pairs else None))
+
+
+ONE_A_PAIR = comb.alt(*map(_chosen_of_each, _CATEGORIES))
+#: What is left of the cards shown: phase's own words for it (Amplifire).
+CHOSEN_AND_THE_REST = say(
+    say("put", one_of({"the chosen cards": None, "those cards": None})),
+    say("into your hand", "and the rest", "on the bottom", "of your library"),
+    say("in", one_of({"a random": True, "any": False}), "order"),
+).map(
+    lambda read: {
+        "type": "ChangeZoneAll",
+        "origin": "Library",
+        "destination": "Library",
+        "target": {"type": "LastRevealed"},
+        "library_position": {"type": "Bottom"},
+        "random_order": read[-1][0],
+    }
+)
+
+
 _HOME = one_of({"to its owner's hand": 1, "to their owners' hands": 2})
 #: Whose control a card returned to the battlefield enters under. Where nothing is
 #: said it is the player's the effect instructs (CR 110.2a).
@@ -68,27 +211,32 @@ _UNDER = one_of({"under your control": "You", "under its owner's control": None}
 
 def return_to_hand(ctx: ParseContext) -> comb.Parser[Body]:
     """ "return it to its owner's hand", "return target creature card from your
-    graveyard to your hand"."""
+    graveyard to your hand", "... from a graveyard to its owner's hand"."""
 
     def home(read: list) -> Body | None:
         thing, hands = read
         many = thing.said == "group" or not thing.one
-        if "card" in thing.kinds or many != (hands == 2):
+        kinds = thing.node.get("filters") or [thing.node]
+        lies_elsewhere = all(kinds_of(kind) >= {"card"} for kind in kinds)
+        if lies_elsewhere or many != (hands == 2):
             return None
         if thing.said == "group":
             return on(thing, {"type": "BounceAll", "target": thing.node})
         return on(thing, {"type": "Bounce", "target": thing.node, "destination": None})
 
     def from_the_yard(read: list) -> Body | None:
-        thing = read[0]
+        thing, yours = read
         if "card" not in thing.kinds or thing.said != "target":
+            return None
+        if not (yours or thing.one):
             return None
         return on(thing, _moved(thing, "Hand", ctx))
 
     what = comb.alt(one_thing(ctx), group(ctx))
+    to_hand = one_of({"to your hand": True, "to its owner's hand": False})
     return comb.alt(
         map_opt(say("return", what, _HOME), home),
-        map_opt(say("return", one_thing(ctx), "to your hand"), from_the_yard),
+        map_opt(say("return", one_thing(ctx), to_hand), from_the_yard),
     )
 
 
@@ -146,6 +294,8 @@ def each_returns_all(_ctx: ParseContext) -> comb.Parser[Body]:
 
 ARMS: tuple[Arm, ...] = (
     exile,
+    exile_the_top,
+    for_each_category,
     return_to_hand,
     return_to_battlefield,
     put_the_card,

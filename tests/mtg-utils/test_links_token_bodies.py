@@ -42,10 +42,10 @@ def test_a_token_is_worth_its_body(name, limited, brawl):
 def test_a_tokens_own_boost_is_read_as_a_cards():
     # {T}: +1/+0, used on .154 of the turns, half a round each, two of them
     pair = tb.token_bodies(test_card("Hellspur Posse Boss"), LIMITED)
-    assert 0.10 < pair.boost < 0.22
-    # a land a turn half the time, +1/+0 on a 2/2 that crosses a band
+    assert 0.0538 < pair.boost < 0.118  # the step on the same creature, 2026-12-25
+    # a land a turn half the time, a point of power on a 2/2 for half a round
     bird = tb.token_bodies(test_card("Gysahl Greens"), LIMITED)
-    assert 0.40 < bird.boost < 0.70
+    assert 0.07 < bird.boost < 0.13
     assert "TK.3" in bird.rows
 
 
@@ -134,7 +134,10 @@ def test_a_token_of_an_unread_size_leaves_its_line_open(name, open_):
 @pytest.mark.parametrize(
     # the Germ's whole body, no small body's rent taken off a 0/0 (shapes-4)
     ("name", "limited"),
-    [("Mandibular Kite", 8.784), ("Colossal Dreadmask", 8.096)],
+    [
+        ("Mandibular Kite", 6.898),
+        ("Colossal Dreadmask", 7.662),
+    ],  # the step on the same creature, 2026-12-25
 )
 def test_a_living_weapons_germ_is_held_by_its_equipment(name, limited):
     # a 0/0 its maker attaches itself to (CR 702.92a): read, its body the boost's
@@ -144,3 +147,24 @@ def test_a_living_weapons_germ_is_held_by_its_equipment(name, limited):
     abilities = ac.classify(fm.card_row(card, LIMITED))
     assert ac.card_class(abilities) == "covered"
     assert boosted(card, LIMITED).yours == pytest.approx(limited, rel=CLOSE)
+
+
+@pytest.mark.parametrize(
+    ("board", "damage", "body"), [(LIMITED, 1.037, 9.67), (BRAWL, 0.735, 7.26)]
+)
+def test_tokens_a_sneaked_spell_makes_attacking_deal_their_damage(board, damage, body):
+    """The Last Ronin's Technique: three 1/1s, attacking after blocks where its sneak
+    cost was paid (CR 702.190a, 508.4d). By hand: 3 x the .468 of casts sneaked x the
+    share of copies cast (.738 on limited, .523 on Brawl), one opponent's life; as many
+    lose their first block, half a round, of the three bodies' 10.67 and 7.98 points."""
+    card = test_card("The Last Ronin's Technique")
+    read = _family().read
+    assert read is not None
+    got = {f.part: f for f in read(card, board, None)}
+    attack = got[fm.ARRIVAL_ATTACK]
+    assert (attack.unit, attack.status) == (fm.LIFE_POINTS, fm.QUICK)
+    assert attack.value == pytest.approx(damage, abs=0.02)
+    assert got["yours"].value == pytest.approx(body, rel=0.02)
+    # a token put in as attackers are declared may be blocked: no such figure
+    garrison = test_card("Hanweir Garrison")
+    assert fm.ARRIVAL_ATTACK not in {f.part for f in read(garrison, board, None)}

@@ -122,4 +122,19 @@ def places(rec: dict) -> Iterator[Place]:
         for node in rec.get(name) or ():
             spell = name == "abilities" and node.get("kind") == "Spell"
             paid = {"mana": rec.get("mana_cost"), "more": rec.get("additional_cost")}
+            if spell and (mode := _mode(rec, node)) is not None:
+                yield from _chain(node, mode, None, behind=False, cost=paid, own=True)
+                continue
             yield from _under(node, words, paid if spell else None)
+
+
+def _mode(rec: dict, node: dict) -> str | None:
+    """The words of the mode ``node`` is of a modal spell: phase has them on the card,
+    in the order of its abilities, and none on the ability."""
+    said = (rec.get("modal") or {}).get("mode_descriptions") or ()
+    modes = rec.get("abilities") or ()
+    if len(said) != len(modes) or node.get("description"):
+        return None
+    return next(
+        (str(w) for w, mode in zip(said, modes, strict=True) if mode is node), None
+    )

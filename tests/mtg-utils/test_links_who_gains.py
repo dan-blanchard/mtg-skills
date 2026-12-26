@@ -13,10 +13,11 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils._analysis.links.draw_impact import (
-    UNCOUNTED,
+    MAY_BE_NONE,
     cards_gained,
     inputs,
     link_draws,
+    unread_word,
 )
 from mtg_utils._analysis.links.draw_impact import counted_links as draw_links
 from mtg_utils._analysis.links.draws import card_draw_links
@@ -250,9 +251,9 @@ def test_an_each_player_wheel_nets_your_own_hand(board, name):
 
 
 GRANDEUR = {
-    "limited": -1.1430,
-    "brawl": -0.853,  # repinned: hold's level (slice H)
-    "commander": -0.927,  # repinned: hold's level (slice H)
+    "limited": -1.7836,
+    "brawl": -1.2822,
+    "commander": -1.4524,
 }  # repinned: Brawl length 8.225 (slice L)
 
 
@@ -260,20 +261,18 @@ GRANDEUR = {
 def test_imposing_grandeur_gains_you_nothing_at_the_count_no_board_holds(board):
     """Imposing Grandeur ({4}{R}): "Each player may discard their hand and
     draw cards equal to the greatest mana value of a commander they own on the
-    battlefield or in the command zone." No board holds that count, so it is
-    read at the stated uncounted amount, one card (``UNCOUNTED``), against a
-    hand of 2.37 or more less the spell itself: every use loses cards. The
-    link reads -1.1430 / -1.2946 / -1.3686 (one card less the hand, at 0.95,
-    over 0.6744 / 0.7278 / 0.8173 casts a game) and the card, its only
-    gaining ability, 0 (``draw_impact`` never gives a card less than
-    nothing). Read as yours it was one card for nothing: 0.6407 / 0.6914 /
-    0.7764."""
+    battlefield or in the command zone." No board holds that count, and it can
+    be none: no card is read (ruling G795 (4)), against a hand of 2.37 or more
+    less the spell itself: every use loses cards, the hand at 0.95 over the
+    casts a game, and the card, its only gaining ability, reads 0 with the word
+    (``draw_impact`` never gives a card less than nothing)."""
     card = test_card("Imposing Grandeur")
     (wheel,) = draw_links(card)
     assert (wheel.whose, wheel.hand) == ("each", "graveyard")
-    hand = _wheel(5, board, "spell", UNCOUNTED, cast=True)
+    hand = _wheel(5, board, "spell", 0, cast=True)
     assert hand == pytest.approx(GRANDEUR[board.name], abs=WITHIN)
     assert link_draws(wheel, card, board).worth == pytest.approx(hand, rel=WITHIN)
+    assert unread_word(wheel, card, board) == MAY_BE_NONE
     assert cards_gained(card, board) == pytest.approx(0.0, abs=WITHIN)
 
 
@@ -392,9 +391,9 @@ def test_a_plain_each_player_draw_still_counts_yours(board):
 
 
 KNOLLSPINE = {
-    "limited": -1.5221,  # from the code
-    "brawl": -0.825,  # repinned: hold's level (slice H)
-    "commander": -1.072,  # repinned: hold's level (slice H)
+    "limited": -2.1099,
+    "brawl": -1.1430,
+    "commander": -1.5039,
 }  # repinned: Brawl length 8.225 (slice L)
 
 
@@ -403,18 +402,19 @@ def test_your_own_may_discard_your_hand_and_draw_is_still_yours(board):
     """Knollspine Dragon ({5}{R}{R}): "When this creature enters, you may
     discard your hand and draw cards equal to the damage dealt to target
     opponent this turn." It names only you: yours, the hand netted, as before
-    the fix. The damage is a count no board holds, read at the stated one
-    card, so a use loses cards: one card less the hand at the turn it enters,
-    0.95, over the board's arrivals of a 7-mana creature: -1.5105 / -1.6427 /
-    -1.9441 the link, 0 the card. Its "may" is the discard's, carried to the
+    the fix. The damage is a count no board holds, and it can be none: no card
+    is read (ruling G795 (4)), so a use loses cards: the hand at the turn it
+    enters, 0.95, over the board's arrivals of a 7-mana creature the link, 0 the
+    card, with the word. Its "may" is the discard's, carried to the
     draw, which is no option of its own since the table step's C13 deleted
     DRAW L45 (which wrote the trigger's "may" on every instruction)."""
     card = test_card("Knollspine Dragon")
     (link,) = card_draw_links(card)
     assert (link.whose, link.hand, link.optional) == ("yours", "graveyard", False)
-    hand = _wheel(7, board, "creature", UNCOUNTED, cast=False)
+    hand = _wheel(7, board, "creature", 0, cast=False)
     assert hand == pytest.approx(KNOLLSPINE[board.name], abs=WITHIN)
     assert link_draws(link, card, board).worth == pytest.approx(hand, rel=WITHIN)
+    assert unread_word(link, card, board) == MAY_BE_NONE
     assert cards_gained(card, board) == pytest.approx(0.0, abs=WITHIN)
 
 

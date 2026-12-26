@@ -26,7 +26,7 @@ HELIOD = "Heliod, the Radiant Dawn // Heliod, the Warped Eclipse"
 DELVER = "Delver of Secrets // Insectile Aberration"
 
 #: By hand: 0.623 of the card's 1.925 turns on limited, 0.656 of 1.757 on Brawl.
-LEARNED_TURNS = [(im.LIMITED, 0.60, 0.65), (im.BRAWL, 0.63, 0.68)]
+LEARNED_TURNS = [(im.LIMITED, 0.78, 0.83), (im.BRAWL, 0.81, 0.86)]
 
 
 def _figures(name: str, board: im.Board, family: str) -> dict[str, float]:
@@ -42,10 +42,11 @@ def _turns(read: faces.FaceRead, card: dict) -> float:
 @pytest.mark.parametrize(
     ("name", "board", "back"),
     [
-        (FIORA, im.LIMITED, 0.538),
-        (FIORA, im.BRAWL, 0.496),
-        (KYOSHI, im.LIMITED, 0.477),
-        (KYOSHI, im.BRAWL, 0.431),
+        # its own share: .785 of the Sieges' turns up, 1.215 of the five Legends'
+        (FIORA, im.LIMITED, 0.422),
+        (FIORA, im.BRAWL, 0.392),
+        (KYOSHI, im.LIMITED, 0.577),
+        (KYOSHI, im.BRAWL, 0.536),
     ],
 )
 def test_a_back_holds_on_the_counted_turns(name, board, back):
@@ -151,10 +152,10 @@ def test_no_protection_stops_a_turn_over(board, yours):
     assert got["yours|points of win chance"] == pytest.approx(yours, abs=0.002)
 
 
-@pytest.mark.parametrize(("board", "events"), [(im.LIMITED, 0.158), (im.BRAWL, 0.151)])
+@pytest.mark.parametrize(("board", "events"), [(im.LIMITED, 0.122), (im.BRAWL, 0.117)])
 def test_a_back_arrives_as_its_front_was_cast(board, events):
     """Marchesa comes from a Siege, cast as another permanent, not as a creature: her
-    attacks by hand, the turns up after the turn it turns (0.376, 0.359) x 0.42."""
+    attacks by hand, the turns up after the turn it turns (0.290, 0.279) x 0.42."""
     fam = next(f for f in fm.FAMILIES if f.label == "effect events")
     got = fm.read_by_face(fam, snapshot_card(FIORA), board, None)
     assert [f.value for f in got if f.value] == [pytest.approx(events, abs=0.002)]

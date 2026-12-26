@@ -36,13 +36,14 @@ def figure(name: str, family: str, part: str) -> float:
         # -X/-X, X its power, a 1/1: .84 casts x .59 that leave, a creature of toughness 1
         # there .4 of the time (LOW: the connive's counter comes before)
         ("Raffine's Silencer", "removal", "theirs", 0.18, 0.22),
-        # A TOKEN'S OWN DEATH: .81 Imps, about .37 of them die in time, 2 damage
+        # A TOKEN'S OWN DEATH: .43 Imps, about .35 of them die in time, 2 damage; MKM
+        # casts .78 of the average deck's instants and sorceries
         (
             "Judith, Carnage Connoisseur",
             "life",
             "theirs",
-            0.261,
-            0.324,
+            0.212,
+            0.26,
         ),  # casts counted (G731; worked: Archmage of Runes)
         # .76 Devils made, .43 of them die: beside the spell's own damage of .725
         ("Make Mischief", "life", "aimed", 0.96, 1.16),
@@ -58,7 +59,13 @@ def figure(name: str, family: str, part: str) -> float:
         ("Frontier Seeker", "card draw", "yours", 0.60, 0.73),
         ("Floriferous Vinewall", "card draw", "yours", 1.01, 1.24),
         # two creature cards in your graveyard: .05 .17 .33 .50 on turns 4 to 7
-        ("Undercover Skrull", "boosts", "yours", 1.37, 1.67),
+        (
+            "Undercover Skrull",
+            "boosts",
+            "yours",
+            0.983,
+            1.20,
+        ),  # the step on the same creature, 2026-12-25
         # the second Ally of a turn: .1 of turns, 1.9 turns out and the arrival's
         ("South Pole Voyager", "card draw", "yours", 0.20, 0.30),
         ("Harvestrite Host", "card draw", "yours", 0.12, 0.17),

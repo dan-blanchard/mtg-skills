@@ -11,7 +11,8 @@ trailing comment on each edited line. A literal shared with a case that passes, 
 two cases want differently, a parametrize list another test function also reads, a row
 whose value a second assert reads that this round did not check, a helper whose body does
 not say which argument is the expected one, a computed expected value, an unknown form:
-LISTED (reason in the table), never guessed. ``--dry-run`` writes no test file.
+LISTED (reason in the table), never guessed. A test or a row marked ``xfail`` pins a value the
+code does not give yet: it is named and left alone, for today's value there is a known fault. ``--dry-run`` writes no test file.
 ``--rounds N`` re-runs the touched files to reach asserts behind a first failure. Run
 ``ruff format`` on the files afterwards. No network; an empty HOME and cache per run.
 """
@@ -30,6 +31,7 @@ from pathlib import Path
 from mtg_utils._slice_kit import isolation
 
 PROBES = isolation.PROBES
+EXPECTED = "expected to fail"  # how ``probes/repin_plugin.py`` begins an xfail's reason
 
 
 def run_tests(W, repo, targets, out):
@@ -223,5 +225,8 @@ def repin(
         f"LISTED (not rewritten): {len(total_listed)} tests"
         + "".join(f"\n  {v:4} {k}" for k, v in why.most_common(8))
     )
+    waiting = [n for n, w in total_listed if w.startswith(EXPECTED)]
+    if waiting:
+        say(f"{EXPECTED} (xfail), left alone: " + ", ".join(waiting))
     say(f"table: {table}")
     return 0

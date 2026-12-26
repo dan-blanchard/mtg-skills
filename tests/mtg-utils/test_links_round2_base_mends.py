@@ -72,8 +72,8 @@ def _near(value: float, hand: float) -> bool:
         ("Escape Tunnel", "effect_events", "GenericEffect/AddStaticMode: yours", 0.04),
         # 9: {2} x .60 cast x .33 to .44 (three opposing creatures, turns 6 to 8)
         ("Lashwhip Predator", "cost", "own_arrival", 0.46),
-        # {2} x .76 cast x .30 (a creature of two colours, by your own count)
-        ("Ghostfire Slice", "cost", "own_arrival", 0.46),
+        # {2} x .76 cast x .34 (a creature of two colours, by your own count in TDM)
+        ("Ghostfire Slice", "cost", "own_arrival", 0.51),
         # {U} x .76 x .22 (a second spell in a turn, turn 5)
         ("Ertai's Scorn", "cost", "own_arrival", 0.167),
         # {2} x .738 cast x .09: your life at 5 or less, .036 to .16 on turns 6 to 9
@@ -83,8 +83,8 @@ def _near(value: float, hand: float) -> bool:
         # .20 were it never turned over; its front is up on about .6 of those turns
         ("Conduit of Storms", "mana", "had a use", 0.12),
         ("Flamecache Gecko", "mana", "had a use", 0.571),
-        # 10: a static land play .30 x .085, the counted chance of another Elf
-        ("Thranduil's Company", "mana", "had a use", 0.0255),
+        # 10: a static land play .30 x .12, the counted chance of another Elf in HOB
+        ("Thranduil's Company", "mana", "had a use", 0.0365),
         # 11: .7 of the keyword read 3.39, 2.93 and 2.13; .12, 0 and .5 of it
         ("Niv-Mizzet, Guildpact", "protection", "yours", 3.39 / 0.7 * 0.12),
         ("Yawgmoth, Thran Physician", "protection", "yours", 0),
@@ -92,10 +92,10 @@ def _near(value: float, hand: float) -> bool:
         # 2: .187 for the next spell, and the raid copy at .7 of it
         ("Howl of the Horde", "effect_events", "CopySpell: yours", 0.318),
         # 13: .434 attacks x .32, the counted Equipment on the turns a seen copy attacks
-        # (mostly 7 and later: .29 to .36)
-        ("Barret Wallace", "life", "theirs", 0.139),
-        # as many others as the board holds, counted before this slice
-        ("Valley Rotcaller", "life", "theirs", 0.424),
+        # (mostly 7 and later: .29 to .36), twice as many in FIN
+        ("Barret Wallace", "life", "theirs", 0.29),
+        # as many others as BLB's boards hold
+        ("Valley Rotcaller", "life", "theirs", 0.51),
         # 14: each player's Lander: theirs beside yours, never netted
         # .018 x the 1.145 of a one-drop's own death
         ("Edge Rover", "mana", "had a use", 0.0206),
@@ -164,8 +164,9 @@ def test_a_cut_for_four_draws_of_theirs_saves_almost_nothing() -> None:
 
 
 @pytest.mark.parametrize(
-    ("name", "part"), [("Dai Li Agents", "yours"), ("Momentum Breaker", "yours")]
+    ("name", "part"), [("Luminollusk", "yours"), ("Momentum Breaker", "yours")]
 )
+# invariant: a count whose least is one keeps row WW.9's status
 def test_an_amount_read_as_one_is_a_quick_reading(name: str, part: str) -> None:
     # 12: row WW.9's own status, which the figure prints
     from mtg_utils._analysis.links import life_impact
@@ -187,13 +188,15 @@ def test_what_is_given_up_buys_the_stun_alone() -> None:
 
 
 @pytest.mark.parametrize(
-    ("name", "hand"), [("Ghostly Dancers", 0.355), ("Gremlin Tamer", 0.74)]
+    ("name", "hand"),
+    [("Ghostly Dancers", 0.355 + 0.044), ("Gremlin Tamer", 0.74 + 0.095)],
 )
 def test_an_enchantment_entering_makes_a_token_as_often_as_it_is_counted(
     name: str, hand: float
 ) -> None:
     """The enchantments of yours that enter while it is out, in the decks of the sets
-    that play them (``data/turn_events.json``); a Room unlocked whole hardly ever."""
+    that play them (``data/turn_events.json``); a Room unlocked whole hardly ever: the
+    line's second event, added."""
     assert im.bodies(test_card(name), LIMITED) == pytest.approx(hand, rel=0.1)
 
 
@@ -218,7 +221,7 @@ def test_a_card_cycled_kills_as_often_as_it_is_cycled(
         for link in card_leave_links(card, 0.5)
         if link.creature and link.delivery == "triggered:cycled"
     ]
-    assert (im._as_cycled(card, link) == cycled_share(card)) == cycled
+    assert (im.as_cycled(card, link, LIMITED) == cycled_share(card)) == cycled
     assert im.impact(card, LIMITED, "theirs")[0] < 0.4
 
 

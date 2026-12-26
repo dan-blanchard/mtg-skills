@@ -89,13 +89,15 @@ def _within(value: float, hand: float) -> bool:
 
 @pytest.mark.parametrize("board", BOARD_NAMES)
 @pytest.mark.parametrize("row", list(EXAMPLES))
+# invariant: the kind's hand figure, on the board without a card's own counts
 def test_a_rows_example_reads_its_hand_value(row, board):
     """The row's example card through ``arrivals``: its event part and its
     presence at the hand value within 1%, both sides; status QUICK PASS; no
     word left."""
     name, _word, part = EXAMPLES[row]
     events, presence = HAND[(row, board)]
-    got = ar.arrivals(test_card(name), BOARDS[board])
+    # the row's own reading: a card's own count is not in it (``own_counts``)
+    got = ar.arrivals(test_card(name), {**BOARDS, "limited": LIMITED}[board])
     assert _within(getattr(got, part).value, events), (row, board)
     assert _within(got.presence.value, presence), (row, board)
     assert getattr(got, part).status == qp.QUICK
@@ -146,7 +148,7 @@ def test_a_rows_example_is_covered_by_a_quick_pass_reading(row):
         ("Zimone's Experiment", ar.LIBRARY, ar.LAND_PUT),
         ("Archdruid's Charm", ar.LIBRARY, ar.LAND_PUT),
         # every graveyard's noncreature cards
-        ("Breach the Multiverse", ar.ALL_GRAVEYARDS, ar.NONCREATURE_PUT),
+        ("Open the Vaults", ar.ALL_GRAVEYARDS, ar.NONCREATURE_PUT),
         # every graveyard, repeating: a loyalty ability's "all" (the review's R1)
         ("Liliana Vess", ar.ALL_GRAVEYARDS, ar.ALL_GRAVEYARDS),
         # a narrowing the noncreature supply does not read (a Cave)
@@ -176,7 +178,9 @@ def test_a_word_the_batch_leaves_keeps_it(name, word, why):
 
 def test_a_count_the_text_names_is_put_each_use():
     """Tooth and Nail ("up to two creature cards from your hand"): two a use at
-    hold share 1; a dig's kept cards (Turntimber Symbiosis) one a use, marked."""
+    hold share 1; a dig's kept card (Turntimber Symbiosis: "a creature card from
+    among" the top seven) as often as one of them is of its kind: at .343 creatures of
+    a limited deck, .947 of its .5 uses."""
     card = test_card("Tooth and Nail")
     (link,) = (lk for lk in card_enter_links(card) if ar.link_word(lk) == ar.HAND)
     plan = ar.use_plan(link, card, LIMITED)
@@ -188,7 +192,8 @@ def test_a_count_the_text_names_is_put_each_use():
     dig = ar.arrivals(
         test_card("Turntimber Symbiosis // Turntimber, Serpentine Wood"), LIMITED
     )
-    assert ar.ONE_A_USE in dig.yours_creature.why
+    assert ar.ONE_A_USE not in dig.yours_creature.why
+    assert 0.45 < dig.yours_creature.value < 0.495
 
 
 def test_a_quick_reading_is_the_worst_status():
@@ -281,17 +286,14 @@ def test_a_typed_graveyard_reanimation_stays_read():
     assert got.yours_creature.status == qp.QUICK
 
 
-def test_the_battlefield_arm_of_a_return_to_hand_holds_its_word():
-    """G302: Doctor Jane Foster's "instead" arm is no put from the hand: its word,
-    no quick part on three boards; Sneak Attack's chosen hand put stays read."""
+def test_the_battlefield_arm_of_a_return_to_hand_comes_from_the_graveyard():
+    """Doctor Jane Foster's "instead" arm is no put from the hand: the replaced return
+    never happens (CR 614.6), so it is read off the graveyard, at its share; Sneak
+    Attack's chosen hand put stays read."""
     card = test_card("Doctor Jane Foster")
-    links = [lk for lk in card_enter_links(card) if ar.link_word(lk) == ar.HAND]
-    assert links
-    for link in links:
-        assert ar.left_word(link) == ar.BATTLEFIELD_ARM
+    assert [lk.from_zone for lk in card_enter_links(card)] == ["graveyard"]
     for board in (LIMITED, BOARDS["brawl"], COMMANDER):
         got = ar.arrivals(card, board)
-        assert not got.yours_creature.value
-        assert got.yours_creature.status != qp.QUICK
-        assert any(w == ar.BATTLEFIELD_ARM for w, _u in got.left)
+        assert 0 < got.yours_creature.value < 0.6
+        assert not got.left
     assert ar.arrivals(test_card("Sneak Attack"), LIMITED).yours_creature.value

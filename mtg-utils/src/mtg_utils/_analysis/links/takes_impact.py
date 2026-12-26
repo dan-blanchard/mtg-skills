@@ -25,11 +25,12 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links import body_presence as bp
-from mtg_utils._analysis.links import gates
+from mtg_utils._analysis.links import own_counts
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import stock
 from mtg_utils._analysis.links.boost_impact import (
     _attack_life,
+    _kind,
     _turn_key,
     boost_inputs,
     size_in,
@@ -55,7 +56,7 @@ from mtg_utils._analysis.links.takes import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
@@ -73,12 +74,11 @@ TAKEN_TURN = "quick pass: the average opposing creature's one attack"
 NO_CREATURE = "unsized: what is taken is not simply a creature"
 A_NARROWING = "unsized: a narrowing of whom it takes, unread"
 A_DURATION = "unsized: how long the creature is held: unread"
-A_SAGA = "unsized: held while a Saga stays: its last chapter ends it"
 NO_HASTE = "unsized: taken for a turn with no haste: it cannot attack"
 _POWER_AT_MOST, _COUNTED = "Power:LE:", ":counted"
 _AT_MOST = (_POWER_AT_MOST, "Cmc:LE:")
 _FLIES, _REACH = ("flying", _NEITHER), "reach"
-WORDS: tuple[str, ...] = (NO_CREATURE, A_NARROWING, A_DURATION, A_SAGA, NO_HASTE)
+WORDS: tuple[str, ...] = (NO_CREATURE, A_NARROWING, A_DURATION, NO_HASTE)
 
 
 @dataclass(frozen=True)
@@ -96,11 +96,15 @@ class Taken:
 
 def _asked(card: dict, link: TakeLink) -> tuple[str, ...]:
     """The narrowing of ``link``, a power told against the card's own
-    (``TakeLink.over_own``) read at its printed power."""
+    (``TakeLink.over_own``) read at its printed power, one against the Army its line
+    has just amassed (``TakeLink.army``) at that Army's counters."""
     printed = str(card.get("power"))
-    if link.over_own is None or not printed.isdigit():
+    if link.army is not None:
+        most = link.army
+    elif link.over_own is None or not printed.isdigit():
         return link.narrowed
-    most = int(printed) + link.over_own
+    else:
+        most = int(printed) + link.over_own
     return tuple(
         f"{_POWER_AT_MOST}{most}" if token.endswith(_COUNTED) else token
         for token in link.narrowed
@@ -155,26 +159,31 @@ def zero_word(card: dict, link: TakeLink, board: Board) -> str:
         return A_NARROWING
     if link.lasts == UNREAD:
         return A_DURATION
-    if link.lasts == WHILE_HOST and "Saga" in str(card.get("type_line")):
-        return A_SAGA
     if link.lasts == ONE_TURN and not link.hasty:
         return NO_HASTE
     return ""
 
 
-def _rows(card: dict, link: TakeLink, board: Board) -> tuple[tuple[int, float], ...]:
+def _rows(
+    card: dict, link: TakeLink, board: Board, holds_on: Callable[[int], float]
+) -> tuple[tuple[int, float], ...]:
     """The takes by own turn: a card held for a target on the removal spells' turns
-    (an Aura, an instant, a sorcery), an ability's on its uses."""
+    (an Aura, an instant, a sorcery), an ability's on its uses, at its line's own count
+    where ``board`` reads one; ``holds_on``: the chance a turn :func:`link_taken` still
+    takes off them."""
     if stays_as(card) == "spell" or link.lasts == WHILE_AURA:
         return _removal_rows(card, board)
     read = reading(cast("LifeLink", link), card, board)
-    return uses(read, printed_value(card), board, stays_as(card))
+    profile = uses(read, printed_value(card), board, stays_as(card))
+    return own_counts.level(read, profile, own_counts.left_of(link, holds_on))
 
 
 def held_share(card: dict, link: TakeLink, board: Board, turn: int) -> float:
     """``H(a)``: the share of the taken creature's turns you hold it: all of them; an
     Aura's counted share (``data/lock_auras.json``); while the card that took it
-    stays, both stays multiplied over the creature's own."""
+    stays, both stays multiplied over the creature's own. A Saga is gone in the first
+    main phase of its final chapter's turn (CR 715.3c, 715.4), as a Saga creature's own
+    body is read (``body_presence``): held at the ends of the own turns before it."""
     if link.lasts == WHILE_AURA:
         return float(lock_inputs()["held_share"]["value"])
     if link.lasts != WHILE_HOST:
@@ -184,7 +193,28 @@ def held_share(card: dict, link: TakeLink, board: Board, turn: int) -> float:
     out = board.reaches[turn:]
     alone = [b * go for b, go in zip(body, out, strict=False)]
     both = [b * h for b, h in zip(alone, host, strict=False)]
+    if link.last_chapter:
+        both = both[: max(0, link.last_chapter - max(1, link.chapter))]
     return sum(both) / sum(alone) if sum(alone) else 0.0
+
+
+def _lessened(link: TakeLink, mix: Mapping[str, Any], turn: int) -> float:
+    """What the creature taken is worth as yours, smaller by what the card takes off it
+    and, its abilities lost, no longer a flier (the other abilities it loses are in no
+    figure of a creature: HIGH)."""
+    if not (link.less or link.blank):
+        return _on_cell(mix, {k: stock(k, turn) for k in _kinds()})
+    held = [(fly, key, share) for fly in _FLIES for key, share in mix[fly].items()]
+    # one with reach has no size in the mix: it stays what it is
+    reach = float(mix[_REACH]) * stock(_REACH, turn)
+    return reach + sum(
+        share
+        * stock(
+            _kind(max(0, size_in(key) - link.less), _NEITHER if link.blank else fly),
+            turn,
+        )
+        for fly, key, share in held
+    )
 
 
 def link_taken(card: dict, link: TakeLink, board: Board) -> Taken:
@@ -193,14 +223,15 @@ def link_taken(card: dict, link: TakeLink, board: Board) -> Taken:
     if word:
         return Taken(left=(word,))
     found = board.timed_takes(((_THEIRS, board.opponents),), 1, 1) * board.kill_level
-    link, holds_on = gates.by_turn(link, card, board)
-    if link.narrowed:
+    link, holds_on = own_counts.by_turn(card, link, board)
+    counted = link.own_use is not None and link.own_use.holds
+    if link.narrowed and not (counted and own_counts.aimed(card, link)):
         found *= _there(card, link, board) or 0.0
     kept_row = NAMED_ROW if link.narrowed else KEPT_ROW
     row = qp.row(TURN_ROW if link.lasts == ONE_TURN else kept_row)
     found *= qp.factor(row)
     events = gone = gained = life = 0.0
-    for turn, share in _rows(card, link, board):
+    for turn, share in _rows(card, link, board, holds_on):
         took = share * holds_on(turn) * found
         events += took
         mix = boost_inputs()["mix"]["board"][_turn_key(turn)]
@@ -213,7 +244,7 @@ def link_taken(card: dict, link: TakeLink, board: Board) -> Taken:
         if not link.fights:
             continue
         if link.left_size is None:
-            gained += kept * _on_cell(mix, {k: stock(k, turn) for k in _kinds()})
+            gained += kept * _lessened(link, mix, turn)
         else:
             left = bp.size_worth("yours", _NEITHER, link.left_size, turn, stock=True)
             gained += kept * left

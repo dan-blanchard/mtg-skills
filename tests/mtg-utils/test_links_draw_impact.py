@@ -11,6 +11,7 @@ copy, a 1-drop creature 0.9017, and so on: ``impact.cast_by``)."""
 from __future__ import annotations
 
 import ast
+import dataclasses
 import hashlib
 import inspect
 from importlib.resources import files
@@ -33,6 +34,7 @@ from mtg_utils._analysis.links.draw_impact import (
 from mtg_utils._analysis.links.draw_impact import (
     draw_impact as card_draw_impact,
 )
+from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import (
     BOARDS,
     BRAWL,
@@ -103,10 +105,11 @@ def test_the_data_file_is_the_scripts_byte_for_byte():
     ``impact/general_inputs.py`` (slice C, over E37's re-derived
     ``impact/e37/draws.json``; slice 2b stated the condition's unit gap in
     its ``reads_rule``), copied unchanged but for ``their_choice`` and
-    ``card_to_discard`` (``impact/counts3-b/make_*.py``): its digest is pinned."""
+    ``card_to_discard`` (``impact/counts3-b/make_*.py``) and ``given_up``
+    (``impact/mend-body-step/given_up.py``): its digest is pinned."""
     raw = files("mtg_utils").joinpath("data/general_inputs.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "4f492746e9623a9e6eb8fa41651330d08f35523d2d8514225f91cae2dfe2b766"
+        "4d2d28c585e7058967fccc6cd948d8f79f75f1c004e3aab5a96052618bc20bf5"
     )
 
 
@@ -823,3 +826,46 @@ def test_an_input_is_carried_outside_its_measured_population(name, read, status)
         link_draws(link, card, LIMITED, note=seen.append)
         reads |= {(r, input_status(r, LIMITED, link)) for r in seen}
     assert (read, status) in reads
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "low", "high"),
+    [
+        # by hand .7 to .8: out for about two of your upkeeps, a creature card there on
+        # three of four; one use alone was .25
+        ("Ravos, Soultender", COMMANDER, 0.65, 0.88),
+        # by hand .2 to .45: .47 upkeeps with four creature cards there by its own count
+        ("Oversold Cemetery", LIMITED, 0.15, 0.45),
+        # mills four before it returns one, so it finds what it milled: 1.02 uses and
+        # the attacks after them, .9 cards; the average deck's stock would hold it to .72
+        ("Overlord of the Balemurk", COMMANDER, 0.8, 1.0),
+        # a use every turn, by hand .85: cast on .6 of its copies with 1.1 creature
+        # cards there and .3 more a round; 1.05 were more than lie there
+        ("Liliana, Death Mage", LIMITED, 0.7, 0.92),
+    ],
+)
+def test_a_return_takes_no_more_creature_cards_than_lie_there(name, board, low, high):
+    assert low < cards_gained(test_card(name), board) < high
+
+
+def test_the_card_on_top_is_taken_as_often_as_its_price_is_paid():
+    """Stronghold Arena: by hand .91 to .96 cards on limited, 1.64 life lost at 1.7 to
+    1.8 a card (its mana value, a land's 0)."""
+    card = test_card("Stronghold Arena")
+    assert 0.88 < cards_gained(card, LIMITED) < 1.0
+
+
+# invariant: nothing held the reading, and it stands as it was
+def test_a_land_off_the_top_is_played_but_never_cast():
+    """Etali's attack exiles two cards off the top; it may CAST them, and .425 of a
+    deck is lands (CR 305.9): .575 of what a "play" of the same cards gives."""
+    card = test_card("Etali, Primal Storm")
+    (link,) = card_draw_links(card)
+    assert link.unsorted_top
+    assert link.play_mode == "cast"
+    played = dataclasses.replace(link, play_mode="play")
+    cast = link_draws(link, card, LIMITED).gained
+    share = cast / link_draws(played, card, LIMITED).gained
+    assert 0.55 < share < 0.60
+    # about .44 attacks a copy, the two spells cast free on about half of them
+    assert 0.20 < cast < 0.32

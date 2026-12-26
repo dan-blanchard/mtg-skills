@@ -209,6 +209,7 @@ _READ_WITHOUT_A_LINK = frozenset(
         "TK.3",
         "TK.4",
         "TK.5",
+        "TK.6",  # a sneaked spell's tokens: the counted share of casts, no condition value
         # a put asked in a way the supply holds no cell for: a condition the card does
         # not bring is refused by the link's own field (``own_condition``)
         "S3.1",
@@ -245,6 +246,7 @@ _READ_WITHOUT_A_LINK = frozenset(
         # an amount of life the card counts: a factor of 1 on the life link's own reading
         "LA.1",
         "LA.2",
+        "LA.3",
         # a turned card's body (``back_face``): the body presence reads no link
         "BB.1",
         "BB.2",
@@ -295,7 +297,6 @@ _READ_WITHOUT_A_LINK = frozenset(
         "B6.9",
         "B6.10",
         "B6.11",
-        "B6.12",
         "B6b.1",
         "B6b.2",
         "B6b.3",
@@ -308,7 +309,7 @@ _READ_WITHOUT_A_LINK = frozenset(
         *("B1.1", "B1.2", "B1.3", "B1.4", "B1.5"),
         *("BD.1", "BD.2"),
         # the made bodies' and the locks' rows of batch B3, read by id as A5's are
-        *(f"B3.{i}" for i in range(1, 7)),
+        *(f"B3.{i}" for i in range(1, 8)),
         "SF.1",
         "SF.2",
         "B10.1",
@@ -348,7 +349,12 @@ _READ_WITHOUT_A_LINK = frozenset(
         *("FI.1", "FI.2"),
         # a spell that pumps every creature of yours: read by what it gives and to whom,
         # by id (``trick_impact._of_all``)
-        *(f"PA.{i}" for i in range(1, 8)),
+        *(f"PA.{i}" for i in range(1, 9)),
+        # the stand-ins of a pump by what it gives (test_links_what_a_pump_gives.py)
+        *(f"PG.{i}" for i in range(1, 7)),
+        # which of two modes is the better one: read by id once each mode's own links are
+        # read (``trick_impact._rank``)
+        "B6.13",
         # a power lowered beside a card drawn: read by its facts, by id
         # (``trick_impact._lowered``)
         "W3.lowered",
@@ -359,9 +365,28 @@ _READ_WITHOUT_A_LINK = frozenset(
         # (``ability_boost_impact._with_the_rest``)
         "W3.beside",
         "W3.own_tap",  # one untapped creature of yours: ``tap_impact.is_own_price``
+        "W5.handed_tap",  # a tap handed to a creature of yours: ``TapLink.handed``
+        "W5.own_line",  # what the line has just done: ``BoostLink.line_asks``
+        # how large a counted body is: the direction alone, by ``MadeBodyLink.counts``
+        *("W5.spare_damage", "W5.swept"),
         "W3.given",
         # a free cast: read by the link's own facts, by id (``cost_impact._free_cast``)
         "FC.1",
+        # a creature card back for one turn: read by the enter link's own facts, and what
+        # it waits for is the reading (``arrivals_impact.one_turn_return``)
+        *("W8.1", "W8.2"),
+        # a save brought by a cycling: its condition asked first, by id
+        # (``save_impact._cycled_cell``)
+        "W7.cycled",
+        # yours out of the spell's own sweep: read by its kicks, by id
+        # (``save_impact.from_its_sweep``)
+        "W7.sweep",
+        # haste as a creature arrives: its condition answered before the row is asked
+        # (``boost_impact.haste_part``), a static's by its own word
+        *("W7.enters", "W7.worn", "W7.given_up"),
+        # a sorcery's keyword beside its counter: its condition asked first, by id
+        # (``ability_boost_impact.spell_keyword``)
+        "W7.keyword",
     },
 )
 

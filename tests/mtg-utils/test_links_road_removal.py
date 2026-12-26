@@ -62,6 +62,12 @@ def test_an_x_you_choose_is_no_counted_size(name):  # invariant: paid in mana
     assert "quick pass" not in _status(name)
 
 
+def test_an_x_at_one_creature_of_each_opponent_reads_as_one_at_a_target():
+    """Shellshock for {X}{R}, Blaze's mana: one opponent's creature is taken (.684)."""
+    assert 0.6 < _kills("Shellshock") < 0.77
+    assert _kills("Shellshock") == pytest.approx(_kills("Blaze"), rel=0.01)
+
+
 def test_a_sweep_of_a_targets_power_reads_as_its_sister():
     """Chandra's Ignition and Nibelheim Aflame say the same thing two ways."""
     ignition, aflame = _link("Chandra's Ignition"), _link("Nibelheim Aflame")

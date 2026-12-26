@@ -47,9 +47,11 @@ its creatures kept stay 0.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+from mtg_utils._analysis.links import own_casts
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.body_presence import ambush_inputs, band, usual
 from mtg_utils._analysis.links.choices import own_choice
@@ -92,8 +94,9 @@ CASTS = (
 )
 
 # ── the words: why the ambush, or one of its parts, reads 0 ──────────────────────────
-#: A body that enters tapped on the opponent's turn alone can block nothing there (CR
-#: 509.1a: the chosen blockers must be untapped): its ambush is 0, a stated answer.
+#: A body that enters tapped, always or on the opponent's turn alone, can block nothing
+#: there (CR 509.1a: the chosen blockers must be untapped): its ambush is 0, a stated
+#: answer.
 ENTERS_TAPPED_THERE = "enters tapped on the opponent's turn: it can block nothing there"
 NONCREATURE = (
     "flash on a noncreature or a face that is not the front: M-F read front creature"
@@ -237,7 +240,7 @@ def ambush_row(card: dict) -> tuple[str, str, frozenset[str]]:
     if front is None or not body.creature or not flash:
         return "", NONCREATURE, frozenset()
     face = front.name
-    if body.tapped_entry.on_theirs:
+    if body.enters_tapped or body.tapped_entry.on_theirs:
         return "", ENTERS_TAPPED_THERE, frozenset()
     if _kill_counted(card):
         return "", COUNTED_KILL, frozenset()
@@ -263,11 +266,19 @@ def _per_seen(row: str, event: str, share: str) -> tuple[float, bool]:
     return total, pooled
 
 
-def _on_board(card: dict, board: Board) -> tuple[float, tuple[tuple[str, str], ...]]:
+def _on_board(
+    card: dict, board: Board, row: Mapping[str, Any]
+) -> tuple[float, tuple[tuple[str, str], ...]]:
     """What limited's events are times on ``board`` (1 on limited; elsewhere the
-    board's casts of a seen copy over limited's) and the inputs that stand there."""
+    board's casts of a seen copy over limited's) and the inputs that stand there. A card
+    cast as its own copies were (``own_casts.are_read``) is divided by the casts of the
+    cards ``row`` was counted on (``own_casts`` of the row): flash cards, which are cast
+    less often than their kind."""
     mv, stays = printed_value(card), stays_as(card)
-    here, there = cast_by(mv, board, stays), cast_by(mv, LIMITED, stays)
+    here = cast_by(mv, board, stays)
+    there = (
+        row["own_casts"] if own_casts.are_read(board) else cast_by(mv, LIMITED, stays)
+    )
     if ambush_inputs()["meta"]["boards"].get(board.name) == MEASURED:
         return here / there if there else 1, (
             (PER_ARRIVAL, MEASURED),
@@ -304,7 +315,7 @@ def _counted_kill(card: dict, board: Board, face: str) -> Ambush | None:
         return None
     row = ambush_inputs()[_INFO_ROWS][_KILL_ROW]
     life = row["per_seen"][_LIFE]
-    ratio, inputs = _on_board(card, board)
+    ratio, inputs = _on_board(card, board, row)
     return Ambush(
         face,
         _KILL_ROW,
@@ -348,7 +359,7 @@ def ambush(card: dict, board: Board) -> Ambush:
     else:
         life, thin = _per_seen(row, _LIFE, _SHARE_NOLINK)
         pooled = pooled or thin
-    ratio, inputs = _on_board(card, board)
+    ratio, inputs = _on_board(card, board, ambush_inputs()["rows"][row])
     marks = (AS_PLAYED, POOLED) if pooled else (AS_PLAYED,)
     status = STATED
     if (asks := asked_flash(card)) is not None:

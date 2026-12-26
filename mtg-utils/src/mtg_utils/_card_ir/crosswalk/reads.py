@@ -71,9 +71,6 @@ if TYPE_CHECKING:
 #: ``SelfRef`` target is such an object (phase's own ``Anaphoric`` quantity scope
 #: is the same back-reference).
 ANAPHORIC = "Anaphoric"
-#: The ``ConceptNode.subject`` mark for an effect whose target also admits a
-#: suspended card (CR 702.62b), the alternative phase dropped.
-SUSPENDED_CARD = "suspended card"
 
 
 # ── scalar/typed-node helpers ─────────────────────────────────────────────────
@@ -108,6 +105,36 @@ def spells_cast_this_turn(node: object) -> bool:
         and _present(getattr(node, "scope", None))
         and not _present(getattr(node, "window", None))
     )
+
+
+#: Two values of phase's ``TurnWindow`` that are slots of ours (``oracle.slots``).
+_SINCE_YOUR_LAST = frozenset({"SinceYourLastTurnBegan", "SinceYourLastTurnEnded"})
+
+
+def since_your_last_turn(node: object) -> bool:
+    """Whether ``node`` counts what happened since your last turn began, or since it
+    ended ("if you haven't been dealt combat damage since your last turn"): every
+    opponent's turn between is in it, and no figure of ours is of more turns than one,
+    so nothing that counts one turn may answer it."""
+    window = getattr(node, "window", MISSING)
+    return isinstance(window, str) and window in _SINCE_YOUR_LAST
+
+
+def entries_turn(node: object) -> str | None:
+    """The turn whose entries onto the battlefield ``node`` counts: ``"ThisTurn"``,
+    phase's ``BattlefieldEntriesThisTurn``, or ``"LastTurn"``, a slot of ours on it ("if
+    you had another creature enter the battlefield under your control last turn":
+    ``oracle.slots``); ``None`` for any other node. Whoever has a figure of this turn
+    asks :func:`entered_this_turn`; what a card wants to enter is the same for both."""
+    if tag_of(node) != "BattlefieldEntriesThisTurn":
+        return None
+    window = getattr(node, "window", MISSING)
+    return window if isinstance(window, str) else "ThisTurn"
+
+
+def entered_this_turn(node: object) -> bool:
+    """Whether ``node`` counts what entered the battlefield THIS turn."""
+    return entries_turn(node) == "ThisTurn"
 
 
 def life_gained_by(node: object) -> object:
@@ -513,11 +540,11 @@ def scoped_player_scope(unit: AbilityUnit | None) -> str | None:
     keeps the opponent default. The player a creature of yours dealt combat damage
     to is an opponent (:func:`combat_damage_hits_opponent` — Demon of Loathing's
     "that player sacrifices a creature of their choice"), as is the one who took
-    a choice only an opponent is offered (:func:`_an_opponent_may`).
+    a choice only an opponent is offered (:func:`an_opponent_may`).
     """
     if unit is None or getattr(unit, "origin", None) != "trigger":
         return "opponents"
-    if combat_damage_hits_opponent(unit.node) or _an_opponent_may(unit.node):
+    if combat_damage_hits_opponent(unit.node) or an_opponent_may(unit.node):
         return "opponents"
     c = trigger_turn_constraint(unit.node)
     if c == "OnlyDuringOpponentsTurn":
@@ -527,7 +554,7 @@ def scoped_player_scope(unit: AbilityUnit | None) -> str | None:
     return "each"
 
 
-def _an_opponent_may(trigger: object) -> bool:
+def an_opponent_may(trigger: object) -> bool:
     """Whether a trigger offers its choice to an opponent ("Any opponent may
     have you put that card into your graveyard. If a player does, ~ deals
     damage to that player" — Sin Prodder): the player who took it is one."""
@@ -2406,11 +2433,25 @@ _ONE_COMBAT_SUBJECTS: frozenset[str] = frozenset(
 )
 
 
+def partner_kind(prop: object) -> object | None:
+    """The kind of creature a ``CombatRelation`` names as the partner in the block
+    ("that blocked or was blocked by a legendary creature this turn": a slot of ours,
+    ``AnyMatching``), or ``None``: its partner is one object of the ability's own
+    (:data:`_ONE_COMBAT_SUBJECTS`), or it is another predicate. The kind says nothing of
+    the creature the predicate stands on."""
+    subject = getattr(prop, "subject", None)
+    a_kind = isinstance(subject, MirrorVariant) and subject.key == "AnyMatching"
+    if tag_of(prop) != "CombatRelation" or not a_kind:
+        return None
+    return cast("MirrorVariant", subject).inner
+
+
 def _in_combat_with_one_object(filt: object) -> bool:
     return any(
         tag_of(prop) == "BlockingSource"
         or (
             tag_of(prop) == "CombatRelation"
+            and partner_kind(prop) is None
             and getattr(prop, "subject", None) in _ONE_COMBAT_SUBJECTS
         )
         for prop in list_field(filt, "properties")
@@ -2807,6 +2848,22 @@ def ki_counter_kind_refs(root: object) -> tuple[str, ...]:
     per-concept-node walk's ``Unimplemented(name='flip')`` effect node.
     CR 122.1."""
     return _counter_kind_refs(root, "ki")
+
+
+def chooses_from_your_library(node: object) -> bool:
+    """Whether ``node`` chooses cards of your own library."""
+    held = (getattr(node, "zone", None), getattr(node, "zone_owner", None))
+    return tag_of(node) == "ChooseFromZone" and held == ("Library", "Controller")
+
+
+def chooses_of_the_shown(node: object) -> bool:
+    """Whether ``node`` chooses among the cards revealed just before, by what they are
+    ("for each color pair, choose a card that's exactly those colors from among
+    them")."""
+    held = getattr(node, "filter", None)
+    if tag_of(node) != "ChooseFromZone" or tag_of(held) != "And":
+        return False
+    return any(tag_of(f) == "LastRevealed" for f in list_field(held, "filters"))
 
 
 def color_count_preds(filt: object) -> tuple[tuple[str, int], ...]:
@@ -4580,9 +4637,9 @@ PARKED_UNLESS = "Unsupported unless clause"
 #: The escapes of a parked discard's "unless" read as a condition at the one
 #: condition value (the coordinator's G110 as revised, under the owner's
 #: delegation, by the owner's ONE-VALUE: "An additional-cost condition reads
-#: the same value"): an additional cost of the card's paid, a state of this
-#: turn (``clause_grammar.UnlessEscape``).
-UNLESS_CONDITIONS: frozenset[str] = frozenset({"additional_cost", "this_turn"})
+#: the same value"): an additional cost of the card's paid
+#: (``clause_grammar.UnlessEscape``).
+UNLESS_CONDITIONS: frozenset[str] = frozenset({"additional_cost"})
 #: The escapes of a parked discard's "unless" that are an action of the
 #: controller's own as the ability resolves ("unless you waterbend {2}" —
 #: Waterbending Lesson; CR 701.67a: "Waterbend [cost]" means "Pay [cost]"),
@@ -5886,6 +5943,17 @@ def keyword_counter_placements(
         for c, (kind,) in _recovered_reads(unit, "counter")
     )
     return actions + printed + recovered
+
+
+def cast_with_keyword_amount(static_node: TypedMirrorNode) -> int | None:
+    """The number of a keyword a ``CastWithKeyword`` static confers ("has casualty 1",
+    CR 702.153a), ``None`` for a keyword with none."""
+    mode = getattr(static_node, "mode", MISSING)
+    if not (isinstance(mode, MirrorVariant) and mode.key == "CastWithKeyword"):
+        return None
+    kw = _variant_field(mode.inner, "keyword")
+    amount = kw.inner if isinstance(kw, MirrorVariant) else None
+    return amount if isinstance(amount, int) else None
 
 
 def cast_with_keyword_name(static_node: TypedMirrorNode) -> str | None:
@@ -7462,8 +7530,9 @@ ANY_PLAYER_SCOPE = "AnyPlayer"
 
 #: a player the card picks out — the players who chose a vote's outcome (Master of
 #: Ceremonies' "for each player who chose money"), a villainous choice's "that
-#: player" (Damocles Base). Nobody is targeted; reach reads it as ``"target"`` (a
-#: player the card chooses) and an edict as opponents.
+#: player" (Damocles Base), nobody a target; or the target players an earlier clause
+#: chose. Reach reads it as ``"target"`` (a player the card chooses) and an edict as
+#: opponents.
 CHOSEN_PLAYER_SCOPE = "ChosenPlayer"
 
 
@@ -7506,9 +7575,11 @@ def _owner_scope_tag(ps: object, root: object) -> str | None:
         and _player_scope_tag(getattr(ps, "relation", None)) in OPPONENT_ACTOR_TAGS
     ):
         return "Opponent"
-    if tag == "VotedFor":
+    if tag in ("VotedFor", "DeclaredPlayers"):
         # the players who chose a vote's outcome, outside friend-or-foe (whose
-        # side the owner walk reads off its label).
+        # side the owner walk reads off its label); or the target players an
+        # earlier clause chose ("Choose two target players. Each of them searches
+        # their library" — Scheming Symmetry).
         return CHOSEN_PLAYER_SCOPE
     return "Opponent" if _is_others(ps, root) else player_scope_tag(ps)
 
@@ -7881,6 +7952,16 @@ def effect_reflexive_condition(root: object, effect_node: object) -> object:
                 return cond
         parent = index.sub_parents.get(id(parent))
     return None
+
+
+def effect_scope_deed(root: object, effect_node: object) -> str:
+    """What each of the players ``effect_node`` is done by did this turn, by phase's
+    action ("each player who tapped a land for mana this turn": ``TapLandForMana``, one
+    of ours), else ``""``."""
+    scope = getattr(_find_owner_wrapper(root, effect_node), "player_scope", None)
+    did = getattr(scope, "attr", None)
+    asked = tag_of(did) == "PlayerActionsThisTurn"
+    return str(getattr(did, "action", "")) if asked else ""
 
 
 def effect_owner_player_scope(root: object, effect_node: object) -> str | None:
@@ -8339,8 +8420,11 @@ _SAME_COPY_CASTS: Mapping[str, str] = MappingProxyType({"foretell": "Exile"})
 #: may cast it from your graveyard by paying [cost] rather than paying its
 #: mana cost", as long as you discarded it this turn) and escape (CR
 #: 702.138a: "You may cast this card from your graveyard by paying [cost]
-#: rather than paying its mana cost"). "If this spell's mayhem cost was
-#: paid" and "unless it escaped" are then conditions on the cast's zone
+#: rather than paying its mana cost"). Madness is not one: its card goes from
+#: the hand to exile and is cast from there in the same discard (CR 702.35a),
+#: so that cast is among those the numbers count, at its counted share
+#: (``holds.PAID_COST``; ruling G787). "If this spell's mayhem cost
+#: was paid" and "unless it escaped" are then conditions on the cast's zone
 #: (:func:`cast_zone_holds`), never met on the cast from the hand the
 #: per-card numbers count, as a flashback cast's is not (the owner's rulings
 #: of 2026-12-06: "Never, like flashback"; "Never, like mayhem").
@@ -8945,7 +9029,9 @@ def free_decline(root: object, wrapper: object) -> bool:
     )
 
 
-def choice_before(root: object, owner: object) -> object | None:
+def choice_before(
+    root: object, owner: object, *, conditioned: bool = False
+) -> object | None:
     """:func:`_after_your_choice` for the wrapper ``owner``: phase's "if you
     do" (``EffectOutcome``'s ``OptionalEffectPerformed``) and "when you do"
     refer to the last optional instruction before them in the chain, past
@@ -8953,7 +9039,8 @@ def choice_before(root: object, owner: object) -> object | None:
     do" — Wolf of Devil's Breach) and past one under an "if you do" of its
     own ("When you do, put a +1/+1 counter on ~, then it fights" — Ace,
     Fearless Rebel). That instruction, where it is the controller's and under
-    no condition; else ``None``."""
+    no condition (``conditioned``: or under one of its own, "If you control a Raccoon,
+    you may discard a card. If you do"); else ``None``."""
     chain: list[TypedMirrorNode] = []
     wrapper = getattr(root, "execute", None) or root
     while isinstance(wrapper, TypedMirrorNode) and wrapper is not owner:
@@ -8971,7 +9058,7 @@ def choice_before(root: object, owner: object) -> object | None:
         mine = (
             effect is not None
             and offered_to_controller(before)
-            and not _present(condition)
+            and (conditioned or not _present(condition))
             and effect_owner_player_scope(root, effect) in YOUR_ACTORS
             and not effect_decided_by_another(root, effect)
         )
@@ -9284,6 +9371,14 @@ def effect_takes_any_number(root: object, effect_node: object) -> bool:
     no sweep, and no fixed number (:func:`effect_target_count` reads 1)."""
     taken = _owner_multi_target(root, effect_node)
     return isinstance(taken, TypedMirrorNode) and getattr(taken, "max", None) is None
+
+
+def effect_targets_deeds(root: object, effect_node: object) -> bool:
+    """Whether ``effect_node``'s wrapper takes as many targets as a player did something
+    this turn ("up to X other target creatures, where X is the number of Attractions
+    you've visited this turn"): :func:`effect_target_count` reads 1."""
+    most = getattr(_owner_multi_target(root, effect_node), "max", None)
+    return tag_of(getattr(most, "qty", None)) == "PlayerActionsThisTurn"
 
 
 def effect_targets_x(root: object, effect_node: object) -> bool:
@@ -9748,7 +9843,12 @@ def filter_non_types(filt: object) -> tuple[str, ...]:
 
 
 def has_filter_property(
-    root: object, tag: str, value: str | None = None, *, negated: bool = True
+    root: object,
+    tag: str,
+    value: str | None = None,
+    *,
+    negated: bool = True,
+    partners: bool = True,
 ) -> bool:
     """Whether ANY typed node under ``root`` carries the property ``tag``
     (optionally with ``value``) — the whole-card predicate scan behind the
@@ -9758,13 +9858,18 @@ def has_filter_property(
     / 700.6.
 
     ``negated=False`` leaves out a property a ``Not`` denies ("each noncommander
-    creature" names no commander)."""
+    creature" names no commander), ``partners=False`` one that is asked of the creature
+    another one fought (:func:`partner_kind`), as "destroy target creature that blocked
+    a legendary creature" destroys no legendary one by its words."""
     left_out = {
         id(m)
         for n in _iter_typed_nodes(root)
         if not negated and tag_of(n) == "Not"
         for m in _iter_typed_nodes(getattr(n, "prop", None))
     }
+    if not partners:
+        kinds = map(partner_kind, _iter_typed_nodes(root))
+        left_out |= {id(m) for kind in kinds for m in _iter_typed_nodes(kind)}
     for n in _iter_typed_nodes(root):
         if tag_of(n) != tag or id(n) in left_out:
             continue
@@ -9797,8 +9902,9 @@ def zone_change_count_reads(
 def entered_this_turn_filters(root: object) -> Iterator[object]:
     """The ``filter`` of every entered-this-turn QTY node under ``root`` —
     the "if a creature entered the battlefield under your control this turn"
-    condition family (Bellowing Elk; CR 603.6a-adjacent state check). A
-    filterless node (Cactuar's self-check) yields nothing.
+    condition family (Bellowing Elk; CR 603.6a-adjacent state check), and "last
+    turn" of the same (Ephara, God of the Polis): what is wanted to enter is the
+    same. A filterless node (Cactuar's self-check) yields nothing.
 
     Two shapes: the legacy ``EnteredThisTurn`` qty (controller rides the
     filter itself), and phase v0.32.0's entry-ledger ``BattlefieldEntries
@@ -9813,7 +9919,7 @@ def entered_this_turn_filters(root: object) -> Iterator[object]:
             f = getattr(n, "filter", MISSING)
             if _present(f):
                 yield f
-        elif t == "BattlefieldEntriesThisTurn":
+        elif entries_turn(n) is not None:
             if tag_of(getattr(n, "player", None)) != "Controller":
                 continue
             f = getattr(n, "filter", MISSING)
@@ -10092,26 +10198,6 @@ def _searcher_is_self(tp: object) -> bool | None:
     return None
 
 
-def _players_you_chose(unit: AbilityUnit, tp: object) -> bool:
-    """Whether a search's ``target_player`` is the players the ability's
-    controller chose as its heading targets ("Choose two target players. Each
-    of them searches their library" — Scheming Symmetry, its searchers written
-    by ``misparsed_shapes``): a ``DeclaredPlayer`` of the group a heading
-    ``TargetOnly`` of players declares. The target is any ``Player``, no
-    filter keeping you out (CR 115.1: targets are "object(s) and/or
-    player(s)"), so such a search can be of your own library: read as yours,
-    the reading the card had before its searchers were written."""
-    if tag_of(tp) != "DeclaredPlayer":
-        return False
-    head = unit.node
-    first = getattr(head, "effect", None)
-    return (
-        tag_of(first) == "TargetOnly"
-        and tag_of(getattr(first, "target", None)) == "Player"
-        and getattr(head, "declares_chosen_group", None) == getattr(tp, "group", None)
-    )
-
-
 def _unit_search_vetoed(unit: AbilityUnit) -> bool:
     """The whole-unit vetoes on a self search: a symmetric/opponent-scoped
     ability (``player_scope`` on the execute body -- Old-Growth Dryads'
@@ -10161,7 +10247,7 @@ def unit_is_self_tutor(unit: AbilityUnit) -> bool | None:
     saw_self = False
     for c in tutors:
         tp = getattr(c.node, "target_player", MISSING)
-        verdict = True if _players_you_chose(unit, tp) else _searcher_is_self(tp)
+        verdict = _searcher_is_self(tp)
         if verdict is False:
             return False
         if verdict is True or tp is MISSING or tp is None:
@@ -10942,6 +11028,23 @@ _SELF_REMOVALS: frozenset[str] = frozenset(
 )
 
 
+def after_its_own_end(root: object) -> list[object]:
+    """The effects ``root``'s chain reaches behind the instruction that sacrifices or
+    destroys its own card ("Then if it has no counters on it, sacrifice it and you
+    gain 4 life"): they come with the card's end."""
+    wrapper = getattr(root, "execute", None) or root
+    ended, after = False, []
+    while wrapper is not None:
+        effect = getattr(wrapper, "effect", None)
+        if ended:
+            after.append(effect)
+        ended = ended or (
+            tag_of(effect) in ("Sacrifice", "Destroy") and _removes_self(effect)
+        )
+        wrapper = getattr(wrapper, "sub_ability", None)
+    return after
+
+
 def removes_its_card(unit: AbilityUnit) -> bool | None:
     """Whether an ability removes its own card from the battlefield, and
     under a condition: its cost sacrifices or exiles it ("{5}, {T}, Exile
@@ -11085,10 +11188,47 @@ def once_with_its_removal(unit: AbilityUnit) -> frozenset[int]:
     condition (:func:`removes_its_card` ``True``, :func:`with_its_removal`):
     "At the beginning of your upkeep, you may discard a card. If you don't,
     sacrifice this creature and draw a card." (Lim-Dûl's Paladin: the draw).
+    So does each of an ability whose removal waits on the ability's own
+    condition alone: "When one or more of your opponents are dealt combat
+    damage during your turn, draw two cards. ... Fblthp's owner shuffles him
+    into their library" (the draw); not Tellah, Great Sage's draw at four mana
+    beside a sacrifice at eight.
     The one read the removal links and the card-draw links make of it; an
     ability that always removes its card does not repeat at all
     (:func:`unit_repeats`)."""
-    return with_its_removal(unit) if removes_its_card(unit) else frozenset()
+    if not removes_its_card(unit):
+        return frozenset()
+    return with_its_removal(unit) | _gone_the_first_time(unit)
+
+
+def _gone_the_first_time(unit: AbilityUnit) -> frozenset[int]:
+    """The ``id`` of each instruction of an ability that removes its card each time
+    it is done: a removal nobody may decline or pay to prevent asks nothing but the
+    ability's own condition, or, at a step, nothing the instruction does not ask as
+    well (Eye of Jace's 2 damage beside its sacrifice at seven cards in the graveyard:
+    waited for turn after turn, done once)."""
+    root, arms = unit.node, effect_arms(unit.node)
+    own = [getattr(head, "condition", None) for head in _ability_heads(root)]
+
+    def asked(node: object) -> list[object]:
+        return [cond for _by, cond in _gating_pairs(root, node, as_written=True)]
+
+    certain = [
+        asked(c.node)
+        for c in unit.effects
+        if _removes_self(c.node)
+        and not arms.get(id(c.node))
+        and not _unless_paid(root, c.node)
+        and getattr(root, "optional", None) is not True
+        and effect_wrapper_field(root, c.node, "optional") is not True
+    ]
+    waits = unit.trigger_event == "phase"
+    always = [gone for gone in certain if waits or all(cond in own for cond in gone)]
+    return frozenset(
+        id(c.node)
+        for c in unit.effects
+        if any(all(cond in asked(c.node) for cond in gone) for gone in always)
+    )
 
 
 def _ability_heads(root: object) -> tuple[object, ...]:
@@ -11369,8 +11509,7 @@ def self_searches(unit: AbilityUnit) -> list[TypedMirrorNode]:
         if t == "SearchLibrary":
             close()
             current = c.node
-            tp = getattr(c.node, "target_player", MISSING)
-            pending = True if _players_you_chose(unit, tp) else _searcher_is_self(tp)
+            pending = _searcher_is_self(getattr(c.node, "target_player", MISSING))
         elif t == "Shuffle" and current is not None and pending is None:
             tgt = tag_of(getattr(c.node, "target", None))
             if tgt in _TUTOR_DIRECTED_PLAYER_TAGS:
@@ -14775,6 +14914,47 @@ def moves_it_either_way(root: object, node: object) -> bool:
     return False
 
 
+#: The name of a place counted from the top of a library.
+_FROM_THE_TOP: Mapping[int, str] = {1: "top", 2: "second", 3: "third", 4: "fourth"}
+#: A place in a library no name above says: deeper than the fourth card, beneath a
+#: counted number of cards, somewhere among the top ones.
+DEEPER = "deeper"
+#: The top or the bottom as another player than the card's owner likes.
+ANOTHERS_CHOICE = "another's choice"
+
+
+def _in_a_library(position: object) -> str:
+    """The name of phase's ``LibraryPosition``, ``""`` where the node holds none."""
+    tag = tag_of(position)
+    if tag in ("Top", "Bottom"):
+        return tag.lower()
+    if tag == "NthFromTop":
+        return _FROM_THE_TOP.get(getattr(position, "n", 0), DEEPER)
+    return DEEPER if tag else ""
+
+
+def library_place(node: object) -> str:
+    """Where in its owner's library an instruction puts a card: ``top``, ``second``,
+    ``third`` or ``fourth`` from the top, ``bottom`` or :data:`DEEPER`
+    (``PutAtLibraryPosition``); ``top_or_bottom`` or ``second_or_bottom``, as its owner
+    likes ("The owner of target nonland permanent puts it into their library second from
+    the top or on the bottom": Temporal Cleansing), or :data:`ANOTHERS_CHOICE`
+    (``PutOnTopOrBottom``: phase leaves its ``chooser`` out where the owner chooses);
+    ``shuffled`` for a move that names no position (what phase means by one: the
+    library is shuffled as the card enters it). ``""`` for any other instruction."""
+    tag = tag_of(node)
+    if tag == "PutAtLibraryPosition":
+        return _in_a_library(getattr(node, "position", None))
+    if tag == "PutOnTopOrBottom":
+        if tag_of(getattr(node, "chooser", None)) not in (None, "ParentTargetOwner"):
+            return ANOTHERS_CHOICE
+        upper = _in_a_library(getattr(node, "top_position", None)) or "top"
+        return f"{upper}_or_bottom"
+    if getattr(node, "destination", None) == "Library":
+        return _in_a_library(getattr(node, "library_position", None)) or "shuffled"
+    return ""
+
+
 def declining_removes_its_card(unit: AbilityUnit, node: TypedMirrorNode) -> bool:
     """Whether declining a punisher sacrifice (:func:`punisher_choice`) removes
     the ability's own card: the decline's instruction happens only as the
@@ -15095,6 +15275,31 @@ def chosen_group(unit: AbilityUnit, node: object) -> TypedMirrorNode | None:
     what kind they are, :func:`chosen_count` how many. ``None`` where the set was
     made otherwise (tokens created, cards exiled)."""
     return just_chosen(unit, node) or chosen_into_the_set(unit, node)
+
+
+#: What an instruction acts on that takes the place of no set chosen before it: nobody,
+#: its controller, or that same set.
+_LEAVES_THE_SET = frozenset({None, "Controller", "ParentTarget", "TrackedSet"})
+
+
+def set_it_names(
+    unit: AbilityUnit, node: object, held: object
+) -> TypedMirrorNode | None:
+    """The choice of a set (phase's ``ChooseObjectsIntoTrackedSet``) whose objects an
+    "it" or a "those" (``held``) of ``node`` names, an effect or a static it confers. A
+    ``ParentTarget`` is the whole set where no instruction between them acts on an
+    object of its own ("Choose any number of creatures with different powers. Those
+    creatures gain double strike" — Sigarda's Vanguard): phase resolves it so
+    (``game/effects/mod.rs``, ``chain_references_tracked_set``). ``None`` where the
+    words name one target, or a set made otherwise."""
+    if tag_of(held) not in ("ParentTarget", "TrackedSet"):
+        return None
+    for before in reversed(_instructions_before(unit, node) or ()):
+        if tag_of(before) == "ChooseObjectsIntoTrackedSet":
+            return before
+        if tag_of(getattr(before, "target", None)) not in _LEAVES_THE_SET:
+            return None
+    return None
 
 
 def chosen_filter(choice: object) -> object | None:
@@ -17454,12 +17659,13 @@ def unless_pay_of(root: object, node: object) -> object | None:
 def bought_with_a_card(root: object, node: object) -> bool:
     """Whether ``node``'s instruction comes only where its player gave up any one card
     of their hand as the line resolved ("you may discard a card. If you do, draw a
-    card"; :func:`choice_before`); not for two cards, or one of a kind."""
+    card"; :func:`choice_before`, whatever the offer itself asks first); not for two
+    cards, or one of a kind."""
     for wrap in _iter_typed_nodes(root):
         if tag_of(getattr(wrap, "condition", None)) not in _DONE_CONDITIONS:
             continue
         if any(inside is node for inside in _iter_typed_nodes(wrap)):
-            paid = choice_before(root, wrap)
+            paid = choice_before(root, wrap, conditioned=True)
             return (
                 tag_of(paid) == "Discard"
                 and fixed_count(getattr(paid, "count", None)) == 1

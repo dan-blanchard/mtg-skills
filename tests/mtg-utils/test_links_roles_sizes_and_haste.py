@@ -24,7 +24,7 @@ from mtg_utils._analysis.links import token_counts
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.creature_body import CreatureBody
 from mtg_utils._analysis.links.enters import card_enter_links
-from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
 from mtg_utils._analysis.links.token_bodies import card_token_body_links
 
 LIMITED, BRAWL = BOARDS["limited"], BOARDS["brawl"]
@@ -57,8 +57,10 @@ def _not_read(name: str, board=LIMITED) -> bool:
 @pytest.mark.parametrize(
     ("name", "hand", "by"),
     [
-        ("Monstrous Rage", 2.901, 0.02),  # +1/+1 and trample from its cast
-        ("Royal Treatment", 1.696, 0.02),  # +1/+1; its ward {1} is read by nothing
+        ("Monstrous Rage", 1.915, 0.02),  # +1/+1 and trample from its cast
+        # +1/+1 from the turn after: its save holds the cast's own turn; its ward {1} is
+        # read by nothing
+        ("Royal Treatment", 0.985, 0.02),
         # their creature is 1/1 for as long as it stays: the hand takes one kind's stay
         ("Vantress Transmuter // Croaking Curse", 1.315, 0.12),
     ],
@@ -79,13 +81,13 @@ def test_a_role_on_the_card_put_there_is_in_that_bodys_size():
     later = arb.link_arrived(put, returned, LIMITED)
     assert 0.05 < now.events.presence - later.events.presence < 0.11
     presence = _figure("Return Triumphant", "arrivals", "yours, the arrivals' presence")
-    assert _near(presence, 5.340 + 1.211, 0.03)
+    assert _near(presence, 5.340 + 0.938, 0.03)
     assert not _not_read("Return Triumphant")
 
 
 # invariant: these Roles name their creature themselves, or every Rat at once
 def test_the_other_roles_stay():
-    assert _near(_figure("Curse of the Werefox", "boosts", "yours"), 2.928)
+    assert _near(_figure("Curse of the Werefox", "boosts", "yours"), 1.910)
     witch = card("Twisted Sewer-Witch")
     (role,) = [link for link in card_boost_links(witch) if link.token_unread]
     assert bi.link_boosted(role, witch, LIMITED).value == 0
@@ -96,14 +98,15 @@ BODIES = "creature tokens' bodies"
 
 
 # each by hand from the file's curve: the sum over the own turns it is made on (its
-# casts there, .95 a spell resolves) of the sizes counted there, each at its share, of a
-# token's rents over the turns it stays (``curve``: ``token rent``, the token's own step,
+# casts there) of the sizes counted there, each at its share, of a token's rents over the turns it stays (``curve``: ``token rent``, the token's own step,
 # power less toughness where they differ)
 # invariant: the figure the base's code reads, by hand from the curve
 @pytest.mark.parametrize(
     ("name", "hand", "by"),
     [
-        ("Zimone, All-Questioning", 8.87, 0.03),  # as many as your lands
+        # as many as your lands; one token, .84 cast x .85 that a land came that turn x .7
+        # that their number is prime = .50 (.59 without the land)
+        ("Zimone, All-Questioning", 7.53, 0.03),
         # as many as your differently named lands; the uses' turns are the code's own
         ("Emil, Vastlands Roamer", 1.13, 0.03),
         ("Wild Hypothesis", 9.60, 0.03),  # X: every land but one
@@ -190,7 +193,7 @@ def test_no_token_is_worth_more_than_a_creature_card_of_its_size(name):
 # invariant: a printed number is the boost number's, a count no file holds stays open
 def test_the_counters_that_are_not_a_counted_size():
     assert _near(_figure("Additive Evolution", BODIES, "yours"), 4.391)
-    assert _near(_figure("Additive Evolution", "boosts", "yours"), 7.012)
+    assert _near(_figure("Additive Evolution", "boosts", "yours"), 5.130)
     assert _near(
         _figure("Snarl Song", BODIES, "yours"), 8.67
     )  # two 2/2 tokens, at a token's rents
@@ -210,10 +213,10 @@ def test_a_token_whose_number_no_file_holds_keeps_its_word(name):
 
 
 def test_counters_on_the_card_itself_for_what_it_mills_and_what_left():
-    """Ooze Patrol: the creature cards buried and those of the two it mills (without the
-    mill 3.67). Kutzil's Flanker: the creatures that died, of those that left."""
-    assert _near(_figure("Ooze Patrol", "boosts", "yours"), 4.33)
-    assert _near(_figure("Kutzil's Flanker", "boosts", "yours"), 0.392)
+    """Ooze Patrol: the creature cards buried and those of the two it mills, 1.47
+    counters. Kutzil's Flanker: the creatures that died, of those that left."""
+    assert _near(_figure("Ooze Patrol", "boosts", "yours"), 2.226)
+    assert _near(_figure("Kutzil's Flanker", "boosts", "yours"), 0.157)
 
 
 # ── haste for the turn, given to another body ────────────────────────────────────
@@ -231,7 +234,8 @@ OWN_ATTACK = "theirs, its own haste's arrival attack"
         ("Song of Totentanz", 1.328),  # as many Rats as the X paid
         # half of the artifacts lost go on a turn of yours, three in four spells
         ("Krenko, Baron of Tin Street", 0.103),
-        ("Baral and Kari Zev", 0.321),
+        # (MOM casts .76 of the average deck's instants and sorceries)
+        ("Baral and Kari Zev", 0.247),
     ],
 )
 def test_the_tokens_a_line_makes_attack_the_turn_it_gives_them_haste(name, hand):
@@ -244,17 +248,9 @@ def test_haste_beside_a_card_drawn_waits_for_a_creature_of_that_turn():
     assert not _not_read("Expedite")
 
 
-# invariant: the tokens of an ability were read, and so was a card put there for the
-# turn
-@pytest.mark.parametrize(
-    ("name", "part", "before"),
-    [
-        ("Mardu Monument", ATTACKS, 0.733),
-        ("Push // Pull", OWN_ATTACK, 0.418),
-    ],
-)
-def test_the_haste_read_before_stays(name, part, before):
-    assert _near(_figure(name, "boosts", part), before)
+# invariant: the tokens of an ability were read
+def test_the_haste_read_before_stays():
+    assert _near(_figure("Mardu Monument", "boosts", ATTACKS), 0.733)
 
 
 # invariant: the figure the base's code reads, by hand from the curve

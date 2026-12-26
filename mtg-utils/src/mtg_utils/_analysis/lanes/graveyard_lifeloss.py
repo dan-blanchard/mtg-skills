@@ -188,10 +188,8 @@ def _graveyard_makers(tree: ConceptTree) -> list[Signal]:
       comment);
     * a ``graveyard_return``-recovered node (:mod:`~mtg_utils._card_ir.
       recovery`'s ALLOWLIST) — a for-each-loop graveyard recursion phase
-      drops entirely (All Suns' Dawn / Rogues' Gallery's "for each color,
-      return ... from your graveyard to your hand"; Travel Through
-      Caradhras's per-vote "For each Mines of Moria vote, return a card
-      from your graveyard to your hand");
+      drops entirely (Travel Through Caradhras's per-vote "For each Mines
+      of Moria vote, return a card from your graveyard to your hand");
     * a ``Mill`` unit whose OWN ``unless_pay`` field carries a return-
       unless-pay rider phase attaches NO effect node for at all (Sivriss,
       Nightmare Speaker: "you mill a card, then return that card from your
@@ -478,8 +476,8 @@ def graveyard_return_direction(tree: ConceptTree) -> bool:
 
     task #np_gyfam adds a ``graveyard_return``-recovered node (a for-each
     loop's "return ... from your graveyard to your hand" phase drops
-    entirely — All Suns' Dawn, Rogues' Gallery, Travel Through Caradhras's
-    Mines-of-Moria vote): trusted unconditionally, the same recovery-
+    entirely — Travel Through Caradhras's Mines-of-Moria vote): trusted
+    unconditionally, the same recovery-
     provenance trust :func:`_graveyard_makers`'s own arm extends it; and a
     Mill-then-return-unless-pay unit (Sivriss, Nightmare Speaker) — the SAME
     whole-unit structural+text gate :func:`_graveyard_makers` runs for it.

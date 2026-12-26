@@ -13,12 +13,20 @@ condition alone.
   times the row's step for the first.
 - AN ADVENTURE: "you own a card in exile that has an Adventure": the row's step.
 - AN OFFER NOT TAKEN UP: "you may put a noncreature, nonland card from among them into
-  your hand. If you don't, put a +1/+1 counter on it": the step of row R2B.G3.o3.
+  your hand. If you don't, put a +1/+1 counter on it": the step of row R2B.G3.o3, where
+  nobody counts the offer's own share (``gates.missed`` reads what that leaves).
+- COLOURED SYMBOLS: "if it has three or more colored mana symbols in its mana cost", of
+  a card looked at: the counted share of limited's nonland cards that show so many
+  (``data/coloured_symbols.json``), where the card is no land.
 - EVIDENCE of a total mana value (:func:`evidence`, a price and no condition): the
   counted share of your turns on which it can be paid; a total nobody counted by your
   graveyard's counted cards, as many as it takes at your casts' mean mana value, at the
   rate the counted total stands to its own such reading. FORAGE (:func:`forage`): three
   cards there.
+- WHAT THE LINE ITSELF HAS JUST DONE (:func:`of_its_own_line`, row W5.own_line: a
+  placement "if you do", "when you discard a card this way"): the chance that you have
+  what it takes, or every use.
+- THE THIRD TIME THIS TURN, and THREE COLOURS of mana spent on one use: the row's step.
 - AN OPPONENT'S OFFER NOT TAKEN UP (row R2B.G8.o4): what the offer leaves
   (:func:`left_by_them`).
 
@@ -27,19 +35,24 @@ This module holds no number but 0 and 1.
 
 from __future__ import annotations
 
+import functools
+import json
 import math
-from typing import TYPE_CHECKING
+from importlib.resources import files
+from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.links import having
 from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
+    filter_controller,
+    filter_core_types,
     filter_inzone_zones,
     filter_predicates,
     list_field,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping, Sequence
 
     from mtg_utils._analysis.links.impact import Board
 
@@ -49,7 +62,19 @@ THEIR_LIFE = "an opponent's life at most"
 MUCH_LIFE = "your life high, an opponent's at most"
 ADVENTURE = "a card with an Adventure in exile"
 DECLINED = "an offer of the same ability not taken up"
-KEYS = frozenset({BOTH_SPELLS, THEIR_LIFE, MUCH_LIFE, ADVENTURE, DECLINED})
+A_BATTLE = "an attack on a battle"
+THIRD_TIME = "the third time or later this turn"
+THREE_COLOURS = "mana of three colours spent on one use"
+#: What the same line's instruction just before always brings about.
+DONE = "done by the line itself"
+COLOURED = "a card looked at with several coloured symbols in its cost"
+#: The things nobody counts at all: the ladder's step alone.
+_BY_STEP = frozenset({ADVENTURE, DECLINED, A_BATTLE, THIRD_TIME, THREE_COLOURS, DONE})
+KEYS = _BY_STEP | {BOTH_SPELLS, COLOURED, THEIR_LIFE, MUCH_LIFE}
+#: The row of a condition on what the same line has just done.
+OWN_LINE_ROW = "W5.own_line"
+#: The instructions that take a creature: yours, where you have one.
+_TAKES = frozenset({"Bounce", "Sacrifice", "Destroy", "ChangeZone"})
 #: The row of the same offer made to an opponent.
 THEIR_OFFER_ROW = "R2B.G8.o4"
 #: The general input of what another player gives to be spared a line.
@@ -99,6 +124,11 @@ def asks(cond: object) -> tuple[str, int, bool] | None:
     other."""
     if _life(cond) == ("Opponent", "LE"):
         return (THEIR_LIFE, _number(cond), False)
+    asked = _qty(cond)
+    if tag_of(asked) == "ManaSymbolsInManaCost" and _number(cond) > 1:
+        many = getattr(cond, "comparator", "") == "GE"
+        any_colour = getattr(asked, "color", None) is None
+        return (COLOURED, _number(cond), False) if many and any_colour else None
     if tag_of(cond) == "Not":
         done = getattr(cond, "condition", None)
         taken = getattr(done, "signal", None) == "OptionalEffectPerformed"
@@ -117,6 +147,56 @@ def asks(cond: object) -> tuple[str, int, bool] | None:
         and set(filter_inzone_zones(filt)) == {"Exile"}
     ):
         return (ADVENTURE, 1, False)
+    return None
+
+
+def attacks_a_battle(trig: object) -> tuple[str, int, bool] | None:
+    """The key of a trigger that waits for an attack on a battle ("Whenever this
+    creature attacks a battle"), ``None`` for one on whatever is attacked."""
+    asked = getattr(trig, "attack_target_filter", None) == "Battle"
+    return (A_BATTLE, 1, False) if asked else None
+
+
+def _three() -> int:
+    """The least number of times or of colours the step "seldom" is stated for."""
+    from mtg_utils._analysis.links import quick_pass as qp
+
+    return int(qp.row(OWN_LINE_ROW)["three"])
+
+
+def of_its_own_line(
+    cond: object, before: Sequence[object], *, may: bool
+) -> tuple[str, int, bool] | None:
+    """What a condition on what the instructions ``before`` it have just done, or on how
+    often or with what mana the line is used, asks: the creature of yours the last one
+    takes ("return another creature you control. If you do": Mistbreath Elder), nothing
+    where a card just drawn is discarded (Talion's Messenger); ``None`` for any other.
+    ``may``: the last one is optional."""
+    cond = getattr(cond, "inner", cond) if tag_of(cond) == "ConditionInstead" else cond
+    tag, last = tag_of(cond), before[-1] if before else None
+    if tag == "AbilityUseCountThisTurn":
+        return (THIRD_TIME, 1, False) if getattr(cond, "n", 0) >= _three() else None
+    if tag_of(_qty(cond)) == "ManaSpentToCast":
+        colours = tag_of(getattr(_qty(cond), "metric", None)) == "DistinctColors"
+        many = colours and _number(cond) >= _three()
+        return (THREE_COLOURS, 1, False) if many else None
+    taken = getattr(last, "target", None)
+    of_yours = filter_core_types(taken) == ("Creature",) and tag_of(last) in _TAKES
+    if tag == "EffectOutcome":
+        took = getattr(cond, "signal", None) == "OptionalEffectPerformed" and not may
+        mine = filter_controller(taken) == "You"
+        plain = set(filter_predicates(taken)) == {"Another"}
+        found = took and of_yours and mine and plain
+        return (having.CREATURE, 1, True) if found else None
+    both = (
+        {tag_of(c): c for c in list_field(cond, "conditions")} if tag == "And" else {}
+    )
+    if set(both) == {"WhenYouDo", "ZoneChangedThisWay"}:
+        drew = [tag_of(one) for one in before[-2:]] == ["Draw", "Discard"]
+        gone = getattr(both["ZoneChangedThisWay"], "filter", None)
+        # "a nonland card this way" (Teo, Spirited Glider) is not every use
+        every = [str(t) for t in list_field(gone, "type_filters")] == ["Card"]
+        return (DONE, 1, False) if drew and every and not may else None
     return None
 
 
@@ -155,9 +235,13 @@ def a_card_to_discard(link: object) -> float | None:
     """Of the times a line of yours lets you discard a card for what follows, the
     counted share with a card in hand to discard, by what brings the line; ``None``
     for a line that asks for none, or one no kind of line was counted for (an activated
-    ability, a step of another player's turn). That you may refuse is no condition."""
+    ability, a step of another player's turn), or whose own count holds the share that
+    was taken. That you may refuse is no condition."""
     from mtg_utils._analysis.links.impact import inputs
 
+    counted = getattr(link, "own_use", None)
+    if counted is not None and counted.holds and counted.accepted is not None:
+        return None
     delivery = getattr(link, "delivery", "")
     event = delivery == "loyalty" or delivery.startswith("triggered:")
     asks = getattr(link, "card_first", False) or getattr(link, "price", "") == "card"
@@ -211,6 +295,14 @@ def forage(turn: int) -> float:
     return having.buried_at_least(_BURIED, FORAGED, turn) or 0.0
 
 
+@functools.cache
+def coloured_symbols() -> Mapping[str, Any]:
+    """How many coloured mana symbols the nonland cards of limited's decks show
+    (``data/coloured_symbols.json``)."""
+    path = files("mtg_utils").joinpath("data/coloured_symbols.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def chance(key: str, number: int, board: Board) -> Callable[[int], float] | None:
     """The share of own turns ``turn`` on which the condition holds; ``None`` where
     its counted part is not counted on ``board``."""
@@ -223,8 +315,11 @@ def chance(key: str, number: int, board: Board) -> Callable[[int], float] | None
         return lambda turn: (
             board.conditional * (having.buried_at_least(_SPELLS, number, turn) or 0.0)
         )
-    if key in (ADVENTURE, DECLINED):
+    if key in _BY_STEP:
         return lambda _turn: rest
+    if key == COLOURED:
+        shown = float(coloured_symbols()["at_least"].get(str(number), 0))
+        return lambda _turn: shown * (1 - board.hand_land_share)
     if having.life_at_most(number, board, 1) is None:
         return None
     return lambda turn: rest * (having.life_at_most(number, board, turn) or 0.0)

@@ -48,11 +48,11 @@ def test_those_creatures_fight_each_other_names_the_one_you_dont_control():
         assert (fight.fights_theirs, fight.whose) == (True, "either")
 
 
-# invariant: holds on the base too; the card is another since Savage Punch, a spell's
-# fight, has a figure. It fails when an arriving creature's own fight reads a cell
+# invariant: holds on the base too; the card is another since Affectionate Indrik's own
+# fight has a figure. It fails when an arriving creature reads another body's cell
 def test_a_fights_line_says_its_word_and_no_bare_zero():
-    """An arriving creature's own fight: a spell's has a figure since the count of it."""
-    row = f.card_row(load_card("Affectionate Indrik"), im.LIMITED)
+    """An arriving creature of a body nobody counted: a cell serves its own shape."""
+    row = f.card_row(load_card("Foe-Razer Regent"), im.LIMITED)
     links = [k for u in row["units"] for k in u["links"] if k["verb"] == "Fight"]
     why = {k["side"]: (bool(k["value"]), k.get("why")) for k in links}
     assert why["theirs"][0]
@@ -82,9 +82,9 @@ def test_a_draw_for_everyone_has_the_opponents_half(board):
     assert theirs.words == (draw_impact.FOR_EVERYONE,)
 
 
+# invariant: a plain draw, and a draw a creature is given (its controller's alone)
 def test_your_own_draw_and_one_handed_to_a_permanent_are_not_for_everyone():
-    # invariant: a plain draw, and a draw a creature is given (its controller's alone)
-    for name in ("Divination", "Blitzball Stadium"):
+    for name in ("Divination", "Hunter's Prowess"):
         got = _figures("draw", name)
         assert got["yours"].value > 0
         theirs = got.get(f.DRAW_THEIRS_GAINED)
@@ -152,7 +152,14 @@ def test_the_clue_or_map_you_alone_make_is_no_part_of_their_half(name):
     got = _figures("draw", name)
     theirs = got[f.DRAW_THEIRS_GAINED].value
     assert theirs == pytest.approx(_everyones(name, im.LIMITED))
-    assert theirs < got["yours"].value
+    # as many as nonland cards were shown, and that can be none: no size (G795 (4))
+    [alone] = [
+        link
+        for link in draws.card_draw_links(testkit.test_card(name))
+        if link.verb in ("Clue", "Map")
+    ]
+    assert not draw_impact.for_everyone(alone)
+    assert theirs == pytest.approx(got["yours"].value)
 
 
 @pytest.mark.parametrize("name", ["Gix", "Edric", "Breena"])

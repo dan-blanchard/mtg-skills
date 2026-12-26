@@ -16,6 +16,7 @@ import pytest
 from click.testing import CliRunner
 
 from mtg_utils import _phase, phase_bump, testkit
+from mtg_utils._card_ir.open_lines import reading
 from mtg_utils.phase_bump import (
     STEPS,
     BridgeReach,
@@ -27,6 +28,7 @@ from mtg_utils.phase_bump import (
     TreeLossKind,
     bridge_reach,
     card_facts,
+    changed_slot_lines,
     classify_loss,
     dead_bridges,
     dead_impostor_rows,
@@ -34,6 +36,7 @@ from mtg_utils.phase_bump import (
     graduation_rows,
     impostor_census,
     narrow_gap_breadth,
+    new_members,
     parse_effect_enum,
     pinned_by,
     render_bridge_reach,
@@ -48,6 +51,7 @@ from mtg_utils.phase_bump import (
     rewrite_between_markers,
     rewrite_pin,
     run,
+    rust_members,
     signal_diff,
     triage,
     wide_gaps,
@@ -89,6 +93,66 @@ def test_parse_effect_enum_reads_names_in_order_past_attributes_and_comments():
         "Draw",
         "Token",
         "Unimplemented",
+    )
+
+
+def test_rust_members_name_what_a_type_holds_and_a_bump_the_new_ones():
+    """Every enum and struct of a source, a variant's own fields with it: what a slot
+    of ours may be named by one day (``QuantityRef::BattlefieldEntriesThisTurn.window``)."""
+    source = """
+        #[serde(tag = "type", content = "data")]
+        pub enum Qty {
+            /// CR 603.4: how many { entered }
+            Entries { player: Scope, #[serde(default = "x")] window: Option<Turn> },
+            Fixed(i32),
+        }
+        #[derive(Debug)]
+        pub struct Body {
+            pub kind: Kind, // spell, or not
+            #[serde(default, skip_serializing_if = "Vec::is_empty")]
+            pub(crate) steps: BTreeMap<String, Vec<(u8, Step)>>,
+        }
+        pub enum Turn { This }
+        pub struct Id(pub u64);
+        impl Body { pub fn enum_like(&self) -> bool { true } }
+    """
+    members = rust_members(source)
+    assert members == {
+        "Qty": ("Entries", "Entries.player", "Entries.window", "Fixed"),
+        "Body": ("kind", "steps"),
+        "Turn": ("This",),
+    }
+    before = {"Qty": ("Entries", "Entries.player", "Fixed"), "Turn": ("This",)}
+    assert new_members(before, members) == {
+        "Qty": ("Entries.window",),
+        "Body": ("kind", "steps"),
+    }
+
+
+def test_a_slots_line_that_phase_reads_otherwise_is_told_with_both_nodes():
+    parked = {"type": "Unimplemented", "name": "unknown", "description": "draw"}
+    typed = {"type": "Draw", "count": 2}
+    fly, other = {"mode": "Attacks"}, {"mode": "Dies"}
+
+    def data(*parts: object, **held: object) -> list[dict]:
+        return [{"name": "Test Relic", "triggers": [*parts], **held}]
+
+    rows = [{"slot": "Qty::New", "card": "Test Relic", "reading": reading(parked)}]
+    old = data(fly, {"mode": "Enters", "execute": parked})
+    # the same node, moved to another place: phase reads it as before
+    assert changed_slot_lines(rows, old, data(parked, fly, other)) == ()
+    [line] = changed_slot_lines(rows, old, data(fly, {"execute": typed}))
+    assert (line.slot, line.card) == ("Qty::New", "Test Relic")
+    assert json.loads(line.old or "") == parked
+    assert [json.loads(part) for part in line.new] == [{"execute": typed}]
+    text = "\n".join(phase_bump.render_slots([line], {"Qty": ("New",)}))
+    assert "- Qty::New: Test Relic\n  - was: {" in text
+    assert "types (1)\n- Qty: New" in text
+    # the file beside the tests is a pin behind: said, not passed over
+    [stale] = changed_slot_lines(rows, data(fly), data(fly))
+    assert stale.old is None
+    assert "`slot_lines.json` is behind" in "\n".join(
+        phase_bump.render_slots([stale], {})
     )
 
 
@@ -497,6 +561,7 @@ def _fake_repo(tmp_path: Path) -> Path:
         f"{phase_bump.COUNTS_END}\n"
         "def test_x(): ...\n"
     )
+    (repo / phase_bump.SLOT_LINES_FIXTURE).write_text("[]\n")
     (repo / phase_bump.SCHEMA_FIXTURE).write_text(
         json.dumps({"tagged": [{}, {}, {}], "structs": [{}]})
     )
@@ -565,7 +630,10 @@ def test_dry_run_executes_every_step_in_order_and_writes_the_report(
 
     def fetch(url: str) -> bytes:
         fetched.append(url)
-        return ABILITY_RS.encode()
+        if url.endswith("/mod.rs"):
+            return b"pub mod ability;\npub use ability::Effect;\n"
+        old = ABILITY_RS.replace("StartYourEngines,", "")
+        return (old if "/v0.66.0/" in url else ABILITY_RS).encode()
 
     monkeypatch.setattr(_phase, "PHASE_TAG", "v0.66.0")
     ctx = BumpContext(
@@ -593,7 +661,12 @@ def test_dry_run_executes_every_step_in_order_and_writes_the_report(
     )
     assert _phase.PHASE_TAG == "v0.70.0"
     # step 2: roster from ability.rs at the new tag
-    assert fetched == [f"{phase_bump.PHASE_RAW}/v0.70.0/{phase_bump.ABILITY_RS}"]
+    raw, sources = phase_bump.PHASE_RAW, ("TYPES_MOD_RS", "ABILITY_RS")
+    assert fetched == [f"{raw}/v0.70.0/{phase_bump.ABILITY_RS}"] + [
+        f"{raw}/{tag}/{getattr(phase_bump, source)}"
+        for tag in ("v0.66.0", "v0.70.0")
+        for source in sources
+    ]
     variants = (repo / phase_bump.VARIANTS_FILE).read_text()
     assert '"DealDamage",\n' in variants
     assert '"Old"' not in variants
@@ -638,6 +711,9 @@ def test_dry_run_executes_every_step_in_order_and_writes_the_report(
         phase_bump.CANARY_MARKER,
     ]
     assert "- _grants_only_to_self" in text
+    # what a slot of our own is read against: its cards' lines and the types' members
+    assert "- phase reads every line of a slot as before" in text
+    assert "types (1)\n- Effect: StartYourEngines" in text
     # the triage sections: every loss bucketed, the reach pass over the corpus
     assert "## Needs a verdict" in text
     assert "## Gains to check" in text
@@ -819,6 +895,8 @@ def test_a_resumed_run_reports_the_rosters_and_census_an_earlier_run_found(
     )
     ctx.report.variants_before, ctx.report.variants_after = 240, 241
     ctx.report.zero_instance = ("Cascade",)
+    ctx.report.slot_lines = (phase_bump.SlotLine("Qty::New", "Test", None, ("{}",)),)
+    ctx.report.new_members = {"Qty": ("New",)}
     ctx.report.census = (row,)
     ctx.report.dead_impostors = (("oid-play", "Draw two."),)
     phase_bump._save_early_findings(ctx)
@@ -829,17 +907,19 @@ def test_a_resumed_run_reports_the_rosters_and_census_an_earlier_run_found(
     assert resumed.report.census == (row,)
     text = phase_bump._write_report(resumed).read_text()
     assert "- EFFECT_VARIANTS: 240 → 241" in text
+    assert "- Qty::New: Test\n" in text
+    assert "types (1)\n- Qty: New" in text
     assert "LIKELY IMPOSTOR — the text of Test Sheath" in text
     assert "DEAD `_IMPOSTOR_RECORDS` row: `oid-play`" in text
     assert (
-        "variants, substrate, impostor-census: as an earlier run of this bump "
-        "found them"
+        "variants, card-data, substrate, impostor-census: as an earlier run of this "
+        "bump found them"
     ) in text
 
     fresh = dataclasses.replace(ctx, report_dir=tmp_path / "other-report")
     phase_bump._recall_early_findings(fresh, phase_bump._step_number("rebuild"))
     text = phase_bump._write_report(fresh).read_text()
-    assert text.count("not run in this pass") == 2
+    assert text.count("not run in this pass") == 4
 
 
 def test_run_keeps_the_early_findings_and_a_resume_reads_them_back(

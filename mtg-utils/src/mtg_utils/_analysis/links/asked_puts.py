@@ -44,6 +44,8 @@ LIFE_GAINED = "LifeGained"
 ANOTHERS_VALUE = "ObjectManaValue"
 BURIED = "ZoneCardCount"
 OWN_POWER = "Power"
+#: The lands you control, which phase counts as it does any kind of permanent.
+_PERMANENTS, LANDS_OUT = "ObjectCount", "ObjectCount:Land"
 #: What a condition asks (:attr:`EnterLink.asks_for`) that this module reads.
 DUNGEON = "CompletedDungeon"
 #: The narrowing tokens that leave hardly a card out, by kind; a card other than the one
@@ -55,6 +57,12 @@ _CMC, _TOTAL = "Cmc", "TotalManaValue"
 _YOURS, _THEIRS = "yours", "theirs"
 
 
+def _your_lands(filt: object) -> bool:
+    """Whether a counted kind is the lands you control and asks nothing else."""
+    words = [*list_field(filt, "type_filters"), *list_field(filt, "properties")]
+    return words == ["Land"] and getattr(filt, "controller", None) == "You"
+
+
 def facts(filt: object, conditions: Iterable[object]) -> dict[str, Any]:
     """:attr:`EnterLink.bound_on` and :attr:`EnterLink.asks_for`: the tag of what a
     bound on the put card counts, and of the one condition the put stands under."""
@@ -62,7 +70,10 @@ def facts(filt: object, conditions: Iterable[object]) -> dict[str, Any]:
     for arm in or_arms(filt):
         for prop in list_field(arm, "properties"):
             qty = getattr(getattr(prop, "value", None), "qty", None)
-            counted = counted or str(tag_of(qty) or "")
+            tag = str(tag_of(qty) or "")
+            if tag == _PERMANENTS and _your_lands(getattr(qty, "filter", None)):
+                tag = LANDS_OUT
+            counted = counted or tag
     asked = [c for c in conditions if tag_of(c)]
     first = asked[0] if len(asked) == 1 else None
     inside = getattr(getattr(first, "lhs", None), "qty", None)
@@ -99,6 +110,10 @@ def _under(
     from mtg_utils._analysis.links import arrivals_impact as ar
 
     keys = ar._bound_keys()  # noqa: SLF001
+    if ar._was_there(link, card):  # noqa: SLF001
+        # the line's count holds a card under the bound: the kinds of the nearest cell
+        at = max(bound, keys[0])
+        return 1.0, (f"{_CMC}:LE:{at}",) if at <= keys[-1] else ()
     if bound < 1:
         return 0.0, ()
     if bound > keys[-1]:
@@ -132,7 +147,12 @@ def _thinned(
     share: float, bound: int | None, link: EnterLink, card: dict, board: Board
 ) -> float:
     """How often a graveyard that holds a card under ``bound`` holds one of the
-    ``share`` of them that is asked for, on the mean turn of the card's casts."""
+    ``share`` of them that is asked for, on the mean turn of the card's casts; always
+    where the line's own count holds that it did."""
+    from mtg_utils._analysis.links import arrivals_impact as ar
+
+    if ar._was_there(link, card):  # noqa: SLF001
+        return 1.0
     held = _held(bound, link, card, board)
     return (1 - (1 - held) ** share) / held if held else 0.0
 
@@ -216,8 +236,6 @@ def arms(
     """(the row's id, the readings of ``link`` that add up); ``("", ())`` where nothing
     here reads it."""
     none = ("", ())
-    if "M1M1" in link.counters:  # the smaller body it comes back as is unread (Persist)
-        return none
     row, factor = ROW, 1.0
     if link.conditional and not link.own_condition:
         if link.asks_for == DUNGEON:

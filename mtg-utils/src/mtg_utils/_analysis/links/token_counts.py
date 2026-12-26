@@ -24,23 +24,31 @@ holds no number but 0 and 1."""
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import TYPE_CHECKING, cast
+from enum import IntEnum, auto
+from functools import cache
+from typing import TYPE_CHECKING, NamedTuple, cast
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import fed, gates, having, how_many, how_often
-from mtg_utils._analysis.links.holds import of_a_turn
+from mtg_utils._analysis.links.holds import NOT, of_a_turn
 from mtg_utils._card_ir.crosswalk import tag_of
-from mtg_utils._card_ir.crosswalk.core import _iter_typed_nodes
-from mtg_utils._card_ir.crosswalk.reads import list_field
+from mtg_utils._card_ir.crosswalk.core import ConceptTree, _iter_typed_nodes
+from mtg_utils._card_ir.crosswalk.reads import (
+    fixed_count,
+    list_field,
+    normalised_keyword_name,
+    unit_repeats,
+)
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping, Sequence
+    from collections.abc import Callable, Iterable, Mapping, Sequence
     from typing import Any
 
     from mtg_utils._analysis.links.bodies import BodyLink, PricedEvent
     from mtg_utils._analysis.links.boosts import BoostLink
     from mtg_utils._analysis.links.creature_body import CreatureBody
+    from mtg_utils._analysis.links.deaths import DeathLink
     from mtg_utils._analysis.links.how_many import Spread
     from mtg_utils._analysis.links.impact import Board, Stays
     from mtg_utils._analysis.links.token_bodies import TokenBodyLink
@@ -76,6 +84,15 @@ PLUS_COUNTER = "P1P1"
 PLUS_COUNTED = f"Counters:GE:1:{PLUS_COUNTER}"
 #: A noncreature permanent of a type entered under your control, by its row.
 ENTERED = {"Artifact": "enters_artifact", "Enchantment": "enters_enchantment"}
+#: Why a second maker is not added to the first, as a sheet says it: the card's
+#: alternative (``impact.sum_key``).
+NOT_ADDED = "a second maker on an event nobody counted: not added to the first"
+#: Two makers of one legendary token (``token_body_impact``).
+ONE_AT_A_TIME = (
+    "two makers of one legendary token, one of which stays (CR 704.5j): the better one"
+)
+#: What a removal's own side does not charge (:func:`counted_with_the_tokens`).
+GIVEN_FOR_A_TOKEN = "given up for a token of its own: counted off the tokens it makes"
 _EVENTS = {having.GAINED, LEFT, SECOND_SPELL, *ENTERED.values()}
 #: The counts of an own turn's end a condition asks a number of: what happened that
 #: turn, the cards in your hand, the creature cards in your graveyard.
@@ -89,6 +106,10 @@ COUNTED_AT_THE_END = (
     having.BURIED,
 )
 _CREATURES = ("creatures", "creatures:others")
+#: The core types a token's own line may give it beside "creature" (CR 111.10).
+_CORE_TYPES = frozenset({"Artifact", "Creature", "Enchantment", "Land"})
+#: The narrowing that names a creature type, as the removal links write it.
+_OF_KIND = "Subtype:"
 
 
 def _own_x(card: dict, link: BodyLink) -> tuple[int, float]:
@@ -184,13 +205,31 @@ def makes_token(card: dict, subtype: str) -> bool:
 
 
 def gives_kind(card: dict, subtype: str) -> bool:
-    """Whether the card's own text makes other permanents of ``subtype``: a token, or
-    one of yours that becomes one of the kind beside its other types."""
-    return makes_token(card, subtype) or any(
-        tag_of(node) == "AddSubtype" and getattr(node, "subtype", None) == subtype
+    """Whether the card's own text makes other permanents of ``subtype``: a token, one
+    of yours that becomes one of the kind beside its other types, or a second of the
+    card itself (:func:`_copied_as_cast`)."""
+    return (
+        makes_token(card, subtype)
+        or _copied_as_cast(card, subtype)
+        or any(
+            tag_of(node) == "AddSubtype" and getattr(node, "subtype", None) == subtype
+            for tree in trees_for(dict(card))
+            for unit in tree.units
+            for node in _iter_typed_nodes(unit.node)
+        )
+    )
+
+
+def _copied_as_cast(card: dict, subtype: str) -> bool:
+    """Whether the card is a permanent of ``subtype`` that copies its own spell as it is
+    cast: the copy becomes a token beside it (CR 608.3f)."""
+    return any(
+        subtype in tree.card_subtypes
+        and unit.trigger_event == "cast_spell"
+        and tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
+        and any(tag_of(effect.node) == "CopySpell" for effect in unit.effects)
         for tree in trees_for(dict(card))
         for unit in tree.units
-        for node in _iter_typed_nodes(unit.node)
     )
 
 
@@ -208,9 +247,8 @@ def _own_supply(card: dict, link: BodyLink) -> bool:
         return True
     if gates.brings_its_own(asked, card, link):
         return True
-    return any(
-        key.startswith(how_many.PERMANENT) and makes_token(card, key.split(":")[-1])
-        for key in (asked, link.counts)
+    return asked.startswith(how_many.PERMANENT) and makes_token(
+        card, asked.split(":")[-1]
     )
 
 
@@ -264,7 +302,9 @@ def levels(card: dict, link: BodyLink, board: Board, turn: int) -> Spread:
         found = board.spread("yours", turn, out=False)
     else:
         _out, itself = standing(card, link, key)
-        found = how_many.levels_of(key, card, board, turn, out=out, itself=itself)
+        found = how_many.levels_of(
+            key, card, board, turn, out=out, itself=itself, asker=link
+        )
         found = how_many.at_least_one(found, key, card)
     return tuple((n * link.count_times, share) for n, share in found)
 
@@ -511,33 +551,42 @@ def holds(card: dict, link: BodyLink, board: Board) -> OnTurn | None:
         # "you may pay {1}. When you do", as the card itself arrives; the death this
         # turn of the creature the same card pumps
         return gates.when(counted, cast_for(card, link), board, "")
+    # "you may pay {1}. If you do" beside it: nobody counts how often that is paid
+    paid = board.conditional if link.price else 1.0
     if link.conditional and link.asks and link.asks[0] == having.BURIED:
         # "if there are two or more creature cards in your graveyard": counted by turn,
         # for a maker that goes off once too
         kind, least, _others = link.asks
-        return lambda turn: sum(
-            share
-            for n, share in how_many.levels_of(
-                kind, card, board, turn, out=False, itself=False
+        return lambda turn: (
+            paid
+            * sum(
+                share
+                for n, share in how_many.levels_of(
+                    kind, card, board, turn, out=False, itself=False
+                )
+                if n >= least
             )
-            if n >= least
         )
     if link.conditional and link.asks and link.asks[0] in gates.DIED:
         # "if a creature died this turn", for a maker that goes off once too
         kind, least, _others = link.asks
         at = gates.moment(link)
-        return lambda turn: gates.died(kind, least, turn, at)
+        return lambda turn: paid * gates.died(kind, least, turn, at)
     if not (link.repeatable and link.conditional) or link.opponent_decides:
         return None
     # an arm of an exclusive choice: its chance is ``outcomes_chance``'s
-    if link.branch or link.price or link.asks is None or _own_supply(card, link):
+    if link.branch or link.price or link.asks is None:
+        return None
+    if (its_own := _one_of_its_own(card, link, board)) is not None:
+        return its_own
+    if _own_supply(card, link):
         return None
     kind, least, others = link.asks
     if of_a_turn(kind):
         gate = gates.Gate(kind, least, when=gates.looked_at(link, kind))
         return gates.when(gate, printed_value(card), board, stays_as(card))
     counted_here = kind in _EVENTS or having.enters(kind)
-    row = having.event_curves(kind) if counted_here else None
+    row = having.event_curves(kind, board) if counted_here else None
     if kind in (DISCARDED, ANY_DISCARDED):
         own_row = event_rates()["events"][DISCARDED]
         row = {**own_row, "after": own_row["own"]} if kind == ANY_DISCARDED else own_row
@@ -566,6 +615,72 @@ def holds(card: dict, link: BodyLink, board: Board) -> OnTurn | None:
         return having.chance(kind, least, board, turn, out=out, itself=itself)
 
     return None if there(1) is None else cast("OnTurn", there)
+
+
+def _one_of_its_own(card: dict, link: BodyLink, board: Board) -> OnTurn | None:
+    """How often "if you control one or more Eggs" holds on a card whose own lines make
+    the Eggs, as its line comes on own turn N: one of them stands beside it
+    (:func:`own_tokens`, for the copies that came on each turn, those just made with
+    them), or one of the average deck's where a file counts the kind. What the line
+    gives up itself ("sacrifice an Egg, then create ...") is gone for its later
+    comings, for as long as it would have stood. ``None`` for more than one asked, for
+    a condition that names no kind ANOTHER line of the card makes (one that asks for
+    what it makes itself, Sliver Hive's "only if you control a Sliver", waits for a
+    first from elsewhere)."""
+    from mtg_utils._analysis.links.body_presence import read_on
+    from mtg_utils._analysis.links.boost_impact import _stays
+    from mtg_utils._analysis.links.token_bodies import AVERAGE, card_token_body_links
+
+    kind, least, _others = cast("tuple[str, int, bool]", link.asks)
+    named = tuple(t for t in kind.split(having.AND) if t != having.CREATURE)
+    subtypes = [t for t in named if t.startswith("Subtype:")]
+    others = any(
+        made.ability != link.ability
+        and made.source != AVERAGE
+        and is_named(card, made, named)
+        for made in card_token_body_links(card)
+    )
+    if least != 1 or kind.startswith(NOT) or not subtypes or not others:
+        return None
+    paid = sum(
+        one.paid.amount or 1
+        for one in _given_up(card)
+        if one.paid.ability == link.ability
+    )
+    copies, there_too = _copies(card, board), _there(card, link)
+
+    def beside(came: int, turn: int) -> float:
+        """The chance for the copies that ``came`` on that turn."""
+        used: dict[int, float] = {}
+        for on in range(came, turn + 1):
+            made = own_tokens(
+                card,
+                named,
+                board,
+                on,
+                at=moment(link),
+                face=link.card,
+                came=came,
+                but=link.ability,
+            )
+            own = sum(one.count for one in made)
+            for before, times in used.items():
+                there = _stays(before, read_on(board), "creature", None)
+                own -= paid * times * there.get(on, 0.0)
+            used[on] = min(1.0, max(0.0, own))
+        return used[turn]
+
+    def there(turn: int) -> float:
+        out = copies.out(turn)
+        its_own = sum(
+            row.get(turn, 0.0) * beside(came, turn)
+            for came, row in copies.rows.items()
+            if row.get(turn)
+        )
+        decks = having.chance(kind, least, board, turn, out=there_too, itself=False)
+        return 1 - (1 - (decks or 0.0)) * (1 - its_own / out) if out else 0.0
+
+    return cache(there)
 
 
 def saddled_share(link: BodyLink) -> float:
@@ -604,20 +719,85 @@ def _uncounted(card: dict, link: BodyLink, board: Board) -> bool:
         # "you may have an opponent gain control of ... When you do": your own act, made
         # anew each time the trigger comes (Iroh, Tea Master), at the condition value
         return False
+    if gates.reads_all(link, card, board):
+        return False
     return holds(card, link, board) is None
 
 
 def once_if_uncounted(card: dict, link: BodyLink, board: Board) -> BodyLink:
     """``link`` as ``impact.body_worth`` reads it, for the count and for the points: a
     repeating maker under a condition no file counts goes off ONCE, at the one
-    condition value (the owner's decision 220), and never more often than its repeating
-    reading (as ``impact.count_once_ceiling`` holds the other numbers)."""
+    condition value (the owner's decision 220), times the counted share of a part a file
+    does count (``gates.settled``), and never more often than its repeating reading (as
+    ``impact.count_once_ceiling`` holds the other numbers)."""
     from mtg_utils._analysis.links.impact import body_worth
 
     if (link.price and not link.gated) or not _uncounted(card, link, board):
         return link
-    once = replace(link, repeatable=False, conditional=True)
+    if link.own_use is not None and link.own_use.holds:
+        return link  # its line's own count says how often it goes off
+    once = replace(link, repeatable=False, conditional=True, held_share=None)
+    once = gates.settled(once, card, board)
     return min((once, link), key=lambda one: body_worth(card, one, board, held=False))
+
+
+def _asked_by_the_line(card: dict, link: BodyLink) -> bool:
+    """Whether what ``link`` asks (``BodyLink.asks``) is its whole line's condition,
+    without which that is never used (``gates.conditions_of_the_line``)."""
+    from mtg_utils._analysis.links.bodies import what_is_asked
+
+    at = gates.unit_of(card, link)
+    if at is None or link.asks is None:
+        return False
+    tree, index = at
+    return link.asks in map(
+        what_is_asked, gates.conditions_of_the_line(tree.units[index])
+    )
+
+
+def _left_by_its_count(card: dict, link: BodyLink, board: Board) -> OnTurn:
+    """The share of the uses of ``link``, one with its line's own count on it, that the
+    count does not hold, by own turn: what is asked as the ability resolves (CR 608.2c)
+    and another player's decision at their chance, the outcomes it sits in weighed.
+    Where the condition is the line's own (``Use.asked``), the outcomes alone; where an
+    offer follows it ("if a creature died this turn, you may pay {1}. If you do"), the
+    offer alone: every count, a ceiling too, holds the line's event and its own
+    condition (CR 603.4)."""
+    from mtg_utils._analysis.links.impact import body_chance
+
+    counted = cast("Any", link.own_use)
+    if counted.asked and not link.opponent_decides:
+        link = replace(link, conditional=False)
+    link = replace(link, priced_event=None, later_event="")
+    if _asked_by_the_line(card, link):
+        link = replace(link, asks=None, held_share=None)  # (its counted share with it)
+    there = holds(card, link, board) if link.conditional else None
+    if there is not None:
+        link = replace(link, conditional=False)
+    chance = body_chance(link, board)
+    return lambda turn: chance * (1 if there is None else there(turn))
+
+
+def at_its_count(
+    card: dict, link: BodyLink, board: Board, used: Sequence[tuple[int, float]]
+) -> tuple[tuple[int, float], ...]:
+    """``used``, ``(own turn, uses)`` of ``link`` by our own reading, at its line's own
+    count (``own_counts.on``, ``own_counts.level``), beside which only what the count
+    does not hold is taken off (:func:`_left_by_its_count`). Tokens "for each muster
+    counter on this enchantment" its own line puts there grow by the counted uses."""
+    from mtg_utils._analysis.links import own_counts
+    from mtg_utils._analysis.links.growing import grown, of_line
+    from mtg_utils._analysis.links.impact import stays_as
+
+    if link.own_use is None:
+        return tuple(used)
+    left = _left_by_its_count(card, link, board)
+    before = tuple((turn, n / left(turn)) for turn, n in used if left(turn))
+    level = own_counts.level(link, before)
+    grows = of_line(card, link.line) if link.count is None else None
+    if link.own_use.holds and grows is not None:
+        level = grown(level, grows, cast_for(card, link), board, stays_as(card))
+    return tuple((turn, n * left(turn)) for turn, n in level)
 
 
 def reads_once(card: dict, links: Sequence[BodyLink], board: Board) -> bool:
@@ -637,6 +817,75 @@ def asks_price(link: BodyLink) -> bool:
     return bool(link.price) and link.repeatable and not link.branch
 
 
+def beside_words(links: Sequence[BodyLink]) -> tuple[str, ...]:
+    """Why a card's second maker is not added to its first (:data:`NOT_ADDED`)."""
+    from mtg_utils._analysis.links.impact import sum_key
+
+    keys = {sum_key(link) for link in links}
+    waits = [(face, key) for face, key in keys if key.startswith("alt:")]
+    beside = any(face == other and key != a for face, key in waits for other, a in keys)
+    return (NOT_ADDED,) if beside else ()
+
+
+class _Given(NamedTuple):
+    """An ability of the card that gives up a token of a kind it names for tokens of
+    its own: the leave link of what it gives up, the links of what it makes, and those
+    of the lines that made what it gives up."""
+
+    paid: DeathLink
+    buys: tuple[TokenBodyLink, ...]
+    fed_by: tuple[TokenBodyLink, ...]
+
+
+def _given_up(card: dict) -> tuple[_Given, ...]:
+    from mtg_utils._analysis.links.deaths import card_leave_links
+    from mtg_utils._analysis.links.token_bodies import card_token_body_links
+
+    makers = card_token_body_links(card)
+    if len({link.ability for link in makers}) <= 1:
+        return ()
+    out: list[_Given] = []
+    for paid in card_leave_links(card, "you"):
+        kinds = {
+            k.removeprefix(_OF_KIND) for k in paid.narrowed if k.startswith(_OF_KIND)
+        }
+        if not (paid.route == "sacrifice" and paid.whose == "yours" and kinds):
+            continue
+        buys = tuple(link for link in makers if link.ability == paid.ability)
+        others = (link for link in makers if link.ability != paid.ability)
+        fed_by = tuple(link for link in others if kinds <= set(link.kinds))
+        if buys and fed_by:
+            out.append(_Given(paid, buys, fed_by))
+    return tuple(out)
+
+
+def counted_with_the_tokens(card: dict, paid: DeathLink) -> bool:
+    """Whether what a leave link of ``card`` gives up is off the tokens the card makes
+    already (:func:`given_to_another`), so no removal's loss (G770 (3), G777 (3): one
+    price, one family)."""
+    paid = replace(paid, own_use=None)  # its count is no other link
+    return any(one.paid == paid for one in _given_up(card))
+
+
+def given_to_another(card: dict, board: Board) -> Mapping[str, float]:
+    """PER TOKEN MADE, by the ability that makes it: how often another of the card's
+    makers gives it up for its own ("sacrifice an Egg, then create a 3/3 green Dinosaur
+    creature token"): so many a use, at the buying line's own uses, over the tokens of
+    the kind the card makes. Only a kind the line names: what gives up any creature
+    takes one of the average deck's, which the removal number charges. LOW: the turns
+    the token stood first."""
+    from mtg_utils._analysis.links.impact import body_worth
+
+    given: dict[str, float] = {}
+    for paid, buys, fed_by in _given_up(card):
+        made = sum(body_worth(card, link, board) for link in fed_by)
+        uses = max(body_worth(card, replace(link, count=1), board) for link in buys)
+        gone = uses * (paid.amount or 1)
+        for ability in {link.ability for link in fed_by} if made > 0 else ():
+            given[ability] = min(1.0, given.get(ability, 0.0) + gone / made)
+    return given
+
+
 def lives_by_more(link: TokenBodyLink) -> bool:
     """A 0/0 its maker puts counters on, or raises by a static of its own, lives (CR
     704.5f)."""
@@ -650,6 +899,527 @@ def alive(link: TokenBodyLink) -> CreatureBody:
     if lives_by_more(link):
         return replace(link.body, unread="", toughness=1)
     return link.body
+
+
+class OwnToken(NamedTuple):
+    """The creature tokens one line of a card makes that stand beside it on an own turn:
+    how many, and the body each has."""
+
+    made: TokenBodyLink
+    count: float
+
+
+class Moment(IntEnum):
+    """When in your own turn a line comes (CR 500.1, 506.1)."""
+
+    #: On an earlier turn: no line's, but what a creature that can attack was made at.
+    OLDER = auto()
+    MAIN = auto()
+    #: A step before the attack.
+    BEFORE = auto()
+    ATTACK = auto()
+    DAMAGE = auto()
+    END = auto()
+
+
+_AT_STEP = {"BeginCombat": Moment.BEFORE, "End": Moment.END}
+_AT_EVENT = {
+    "triggered:attacks": Moment.ATTACK,
+    "triggered:enters or attacks": Moment.ATTACK,
+    "triggered:deals_damage": Moment.DAMAGE,
+}
+
+
+def moment(link: object) -> Moment:
+    """When in your own turn a line of the card comes (a main phase for any act of
+    yours and any event that names no step)."""
+    if step := getattr(link, "step", ""):
+        return _AT_STEP.get(step, Moment.MAIN)
+    return _AT_EVENT.get(getattr(link, "delivery", ""), Moment.MAIN)
+
+
+def on_your_turn(made: BodyLink) -> bool:
+    """Whether the line makes its tokens on your own turn before you attack: as the card
+    comes, by an act of yours in a main phase, at a step before the attack, or by a land
+    played; of any other event no file says when (LOW)."""
+    if made.step:
+        return moment(made) <= Moment.BEFORE and made.turns in ("", "yours")
+    return made.landfall or made.delivery in (
+        "spell",
+        "on_resolution",
+        "activated",
+        "triggered:enters",
+    )
+
+
+def makes_of(card: dict, narrowed: Sequence[str], *, chosen: bool = True) -> bool:
+    """Whether a line of the card's own makes a token ``narrowed`` names that a count of
+    it reads (:func:`own_number`); ``chosen``: one an option of a choice makes, which
+    the count leaves out, is one too."""
+    from mtg_utils._analysis.links.token_bodies import AVERAGE, card_token_body_links
+
+    return any(
+        made.source != AVERAGE
+        and (chosen or _whatever_chosen(made))
+        and is_named(card, made, narrowed)
+        for made in card_token_body_links(card)
+    ) or bool(_things(card, narrowed) or _twin(card, narrowed))
+
+
+def _whatever_chosen(made: TokenBodyLink) -> bool:
+    """Whether a token is made whatever its controller chooses: by no mode, and by none
+    of a planeswalker's abilities, of which one is used a turn (CR 606.3)."""
+    from mtg_utils._analysis.links.choices import is_given_up
+
+    return made.option is None or is_given_up(made.option)
+
+
+def makes_things(card: dict, narrowed: Sequence[str]) -> bool:
+    """Whether what the card makes of a kind is no creature (:func:`_things`)."""
+    return bool(_things(card, narrowed))
+
+
+def _twin(card: dict, narrowed: Sequence[str]) -> bool:
+    """Whether the card came with a second of itself of the one kind ``narrowed`` names
+    (:func:`_copied_as_cast`), there as long as it is."""
+    one = narrowed[0] if len(narrowed) == 1 else ""
+    return one.startswith(_OF_KIND) and _copied_as_cast(
+        card, one.removeprefix(_OF_KIND)
+    )
+
+
+def _things(
+    card: dict, narrowed: Sequence[str]
+) -> tuple[tuple[ConceptTree, int, object, int], ...]:
+    """The instructions of the card's lines that make a predefined token that is no
+    creature (a Food, a Clue: CR 111.10) of the one kind ``narrowed`` names: its face,
+    its line, the instruction, how many a use."""
+    if len(narrowed) != 1:
+        return ()
+    kinds = {
+        arm.rpartition(":")[-1]
+        for arm in narrowed[0].removeprefix("Either:").split("|")
+    }
+    return tuple(
+        (
+            tree,
+            index,
+            effect.node,
+            fixed_count(getattr(effect.node, "count", None)) or 1,
+        )
+        for tree in trees_for(dict(card))
+        for index, unit in enumerate(tree.units)
+        for effect in unit.effects
+        if (made := fed.token_made(tree, effect.node))
+        and made & fed.PREDEFINED
+        and "Creature" not in made
+        and made & kinds
+    )
+
+
+def turns_into(tree: ConceptTree, narrowed: Sequence[str]) -> bool:
+    """Whether a line of ``tree``'s card turns a creature of yours into the kind
+    ``narrowed`` names (:func:`_turns`)."""
+    return bool(_turns(trees_for({"oracle_id": tree.oracle_id}) or (tree,), narrowed))
+
+
+def _turns(
+    trees: Iterable[ConceptTree], narrowed: Sequence[str]
+) -> tuple[tuple[ConceptTree, int, object], ...]:
+    """The instructions of a card's lines that turn a creature of yours they target
+    into the one creature type ``narrowed`` names, for good ("It becomes a Bear in
+    addition to its other types"): its face, its line, the instruction. The card's own
+    change is its body's."""
+    if len(narrowed) != 1 or not having.is_creature_type(narrowed[0]):
+        return ()
+    kind = narrowed[0].removeprefix(_OF_KIND)
+    return tuple(
+        (tree, index, effect.node)
+        for tree in trees
+        for index, unit in enumerate(tree.units)
+        for effect in unit.effects
+        if tag_of(effect.node) == "GenericEffect"
+        and getattr(effect.node, "duration", None) == "Permanent"
+        for static in list_field(effect.node, "static_abilities")
+        if tag_of(getattr(static, "affected", None)) == "ParentTarget"
+        and any(
+            tag_of(mod) == "AddSubtype" and str(getattr(mod, "subtype", "")) == kind
+            for mod in list_field(static, "modifications")
+        )
+    )
+
+
+def turned_into(
+    card: dict, narrowed: Sequence[str], board: Board, turn: int, *, at: Moment
+) -> float:
+    """How many creatures of yours the card's own lines turned into the kind
+    ``narrowed`` names (:func:`_turns`) are there on own turn ``turn``, for each copy
+    out then: one a use, each staying as a creature does, no more than your others."""
+    from mtg_utils._analysis.links.body_presence import read_on
+    from mtg_utils._analysis.links.boost_impact import _stays
+    from mtg_utils._analysis.links.deaths import event_facts
+    from mtg_utils._analysis.links.effect_events_impact import unit_use_turns
+
+    found = _turns(trees_for(dict(card)), narrowed)
+    if not found:
+        return 0.0
+    copies, total = _copies(card, board), 0.0
+    for tree, index, node in found:
+        unit = tree.units[index]
+        again = unit_repeats(unit, tree, attacks_again=True)
+        when = _AT_STEP.get(str(event_facts(tree, unit).get("step")), Moment.MAIN)
+        for on, times in unit_use_turns(card, tree.name, index, board, node):
+            if on < turn or (on == turn and when < at):
+                there = _stays(on, read_on(board), "creature", None).get(turn, 0.0)
+                total += times * there * copies.share(on, turn, 0, again=again)
+    others = sum(n * p for n, p in board.spread("yours", turn, out=True))
+    return min(total, others)
+
+
+def _things_alive(
+    card: dict,
+    narrowed: Sequence[str],
+    board: Board,
+    turn: int,
+    *,
+    at: Moment,
+    but: str,
+    came: int | None,
+    waits: bool,
+) -> float:
+    """How many predefined tokens of a kind the card's own lines have made are still
+    there on own turn ``turn``, for each copy out then (:func:`_Copies`): made at their
+    line's uses on an earlier turn, or earlier in this one (``at``), each used as often
+    as a made one is counted used (``general_inputs.json``'s ``token_cracked``), spread
+    evenly over the turns the game has left (stated)."""
+    from mtg_utils._analysis.links.deaths import event_facts
+    from mtg_utils._analysis.links.effect_events_impact import unit_use_turns
+    from mtg_utils._analysis.links.impact import PASSED_STEPS, _figure
+
+    copies, total = _copies(card, board, came, waits=waits), 0.0
+    used = float(_figure("token_cracked", "value"))
+    for tree, index, node, many in _things(card, narrowed):
+        if f"{tree.name}|{index}" == but:
+            continue
+        unit = tree.units[index]
+        facts = cast("dict[str, Any]", event_facts(tree, unit))
+        lag = max(0, (facts.get("chapter") or 0) - 1)
+        begins = facts.get("step") in PASSED_STEPS
+        when = _AT_STEP.get(facts.get("step", ""), Moment.MAIN)
+        again = unit_repeats(unit, tree, attacks_again=True)
+        for on, times in unit_use_turns(
+            card, tree.name, index, board, node, unfed=True
+        ):
+            if on > turn or (on == turn and not (begins or when < at)):
+                continue
+            if not board.reaches[on]:
+                continue  # no game of the board's lasts so long (Brawl's last turn)
+            left = sum(board.reaches[on:]) / board.reaches[on]
+            there = 1 - used * min(1.0, (turn - on) / left)
+            total += times * many * there * copies.share(on, turn, lag, again=again)
+    return total
+
+
+class _Copies(NamedTuple):
+    """The copies of a card by the turn each came, each with its weight on every later
+    own turn (``impact.arrival_profiles``), and the arrival a question is asked of
+    (``None``: every one; with ``waits`` those of an earlier turn alone, for a use that
+    a creature new that turn can't make, CR 302.6)."""
+
+    rows: Mapping[int, Mapping[int, float]]
+    came: int | None
+    reaches: tuple[float, ...]
+    waits: bool = False
+
+    def out(self, turn: int) -> float:
+        held = self.rows if self.came is None else (self.came,)
+        return sum(self._of(a).get(turn, 0.0) for a in held if self._able(a, turn))
+
+    def _able(self, came: int, turn: int) -> bool:
+        return not (self.waits and came == turn)
+
+    def _of(self, came: int) -> Mapping[int, float]:
+        return self.rows.get(came) or {}
+
+    def share(self, on: int, turn: int, lag: int, *, again: bool) -> float:
+        """For what a line does on own turn ``on``, how much of it stands beside each
+        copy asked of that is out on ``turn``: a line that comes ``again`` is every
+        copy's that was out, one that comes once, ``lag`` turns after its card, those
+        copies' alone (a chapter's uses are not scaled by its Saga's stay,
+        ``impact.at_chapter``: what they brought is there beside the Sagas that are)."""
+        first = on - lag
+        if not self.reaches[on]:
+            return 0.0  # no game lasts so long, so no copy is out
+        went = tuple(self.rows) if again else (first,)
+        asked = went
+        if self.came is not None:
+            asked = (self.came,) if again or first == self.came else ()
+        then = sum(self._of(a).get(on, 0.0) for a in went)
+        if lag and not again and first > 0:
+            then = self._of(first).get(first, 0.0)
+            then *= self.reaches[on] / self.reaches[first]
+        out = self.out(turn)
+        still = sum(
+            self._of(a).get(turn, 0.0)
+            for a in asked
+            if self._of(a).get(on) and self._able(a, turn)
+        )
+        return still / then / out if then and out else 0.0
+
+
+#: What comes as the card itself does: the spell, and its entering.
+_WITH_THE_CARD = frozenset({"spell", "triggered:enters"})
+
+
+def _once_as_it_comes(link: object) -> bool:
+    """Whether a line comes once, as the card itself does."""
+    return getattr(link, "delivery", "") in _WITH_THE_CARD and not getattr(
+        link, "repeatable", False
+    )
+
+
+def _made_with_the_card(made: TokenBodyLink) -> bool:
+    """Whether a token is made as the card comes or by a chapter of it: a line that
+    enters and attacks makes its first ones so."""
+    return bool(
+        made.chapter
+        or _once_as_it_comes(made)
+        or made.delivery == "triggered:enters or attacks"
+    )
+
+
+def came_on(asker: object, turn: int) -> int | None:
+    """The turn the copies came whose line ``asker`` comes on own turn ``turn``: a
+    chapter is asked of those that came so many turns before (CR 715.3c), a line that
+    comes once as the card does of those of that very turn; ``None``: of every copy
+    out."""
+    chapter = getattr(asker, "chapter", 0)
+    if chapter:
+        return None if getattr(asker, "read_ahead", 0) else turn - chapter + 1
+    return turn if _once_as_it_comes(asker) else None
+
+
+def comes_alone(card: dict, asker: object) -> bool:
+    """Whether a permanent's line ``asker`` comes as the card does, beside nothing the
+    card makes later (:func:`own_tokens`, ``with_the_card``)."""
+    from mtg_utils._analysis.links.impact import stays_as
+
+    return stays_as(card) != "spell" and _once_as_it_comes(asker)
+
+
+def waits(asker: object, board: Board) -> bool:
+    """Whether a use of a line waits out the summoning sickness of its card
+    (``impact.sick_wait``), so that no copy new that turn makes it."""
+    from mtg_utils._analysis.links.impact import sick_wait
+
+    return bool(
+        getattr(asker, "sick", False) and sick_wait(cast("Any", asker), board)[0]
+    )
+
+
+def _copies(
+    card: dict, board: Board, came: int | None = None, *, waits: bool = False
+) -> _Copies:
+    from mtg_utils._analysis.links.impact import (
+        arrival_profiles,
+        printed_value,
+        stays_as,
+    )
+
+    held = arrival_profiles(printed_value(card), board, stays_as(card))
+    return _Copies({a: dict(r) for a, r in held}, came, board.reaches, waits)
+
+
+def own_number(
+    card: dict, narrowed: Sequence[str], asker: object, board: Board, turn: int
+) -> float:
+    """How many tokens ``narrowed`` names the card's own lines have made that stand
+    beside it as its line ``asker`` counts them (:func:`own_tokens`,
+    :func:`_things_alive`). A line that counts what it makes itself is followed once
+    (G756): what it made before at the number it reads without its own, and what
+    another counting line makes at that number too."""
+    link = cast("Any", asker)
+    unit, ability = getattr(link, "unit", ""), getattr(link, "ability", "")
+    came = came_on(link, turn)
+    later = waits(asker, board)
+    own = own_tokens(
+        card,
+        narrowed,
+        board,
+        turn,
+        at=moment(link),
+        unit="",
+        face=str(getattr(link, "card", "")),
+        ability=ability,
+        followed=bool(getattr(link, "followed", False)),
+        came=came,
+        waits=later,
+        with_the_card=comes_alone(card, link),
+    )
+    at = moment(link)
+    things = _things_alive(
+        card, narrowed, board, turn, at=at, but=unit, came=came, waits=later
+    )
+    return sum(one.count for one in own) + things + int(_twin(card, narrowed))
+
+
+def _face_of(card: dict, made: TokenBodyLink) -> tuple[ConceptTree, tuple[str, ...]]:
+    """What a token is as a face of its own, and its colours: a copy of the card is the
+    card (CR 707.2)."""
+    from mtg_utils._analysis.links.impact import _face_colours
+    from mtg_utils._analysis.links.token_bodies import ITSELF
+
+    if made.source == ITSELF:
+        for tree in trees_for(dict(card)):
+            if tree.name == made.card:
+                return tree, _face_colours(card, tree.name) or ()
+    cores = tuple(k for k in made.kinds if k in _CORE_TYPES)
+    face = ConceptTree(
+        name=made.card,
+        oracle_id="",
+        card_types=tuple(dict.fromkeys(("Creature", *cores))),
+        card_subtypes=tuple(k for k in made.kinds if k not in _CORE_TYPES),
+        card_supertypes=("Legendary",) if made.one_of_a_name else (),
+        power=made.body.power,
+        toughness=made.body.toughness,
+    )
+    return face, made.colours
+
+
+def is_named(card: dict, made: TokenBodyLink, narrowed: Sequence[str]) -> bool:
+    """Whether a token of the card's own is what a group's narrowing asks, token by
+    token, "Goblin or Orc" by either; ``False`` where the read can't tell (a state no
+    maker says)."""
+    from mtg_utils._analysis.links.deaths import card_meets_narrowing
+
+    left: list[str] = []
+    for token in narrowed:
+        kind, _, rest = token.partition(":")
+        if kind in ("Another", "Token", "Attacking"):
+            continue  # an attack's share is its reader's
+        if kind == "NonToken":
+            return False
+        if kind in ("WithKeyword", "WithoutKeyword"):
+            has = normalised_keyword_name(rest) in made.body.keywords
+            if has != (kind == "WithKeyword"):
+                return False
+            continue
+        left.append(token)
+    face, colours = _face_of(card, made)
+    return card_meets_narrowing(face, tuple(left), colours, types=True) is True
+
+
+def own_tokens(
+    card: dict,
+    narrowed: Sequence[str],
+    board: Board,
+    turn: int,
+    *,
+    at: Moment = Moment.END,
+    unit: str = "",
+    face: str = "",
+    ability: str = "",
+    followed: bool = False,
+    came: int | None = None,
+    waits: bool = False,
+    but: str = "",
+    with_the_card: bool = False,
+) -> tuple[OwnToken, ...]:
+    """The creature tokens of the kind ``narrowed`` names that the card's own lines have
+    made and that stand beside it on own turn ``turn``, FOR EACH COPY OUT THEN (a spell:
+    for each cast that turn): the one reader of what a card's group, amount or event
+    finds of its own (G770 (2)). Each is made at the turn and as often as the token
+    count reads it (``impact.body_worth``), stays as a made token does, and is counted
+    on the copies still out: for a line that comes once as the card comes, those that
+    came that turn, for one that repeats, all that were out. One made on ``turn``
+    itself is there where its line comes no later in the turn than ``at``
+    (:func:`moment`); a line of the unit ``unit`` makes one use's before it asks.
+    ``with_the_card``: the line asking comes as the card does, so only what comes with
+    the card is there (not asked of a spell, whose tokens are of that cast);
+    ``face``: the face that asks; ``ability``: the ability that counts them, whose own
+    of that very turn come after its count; ``came``: the arrival turn of the copies
+    asked of, where the asker says it; ``waits``: of those that came on an earlier turn
+    alone (:func:`waits`); ``but``: an ability whose tokens are left out. A maker whose
+    number is itself such a count
+    makes what it reads without the card's own (``TokenBodyLink.followed``), and none
+    for one so read; what feeds a maker's own event is left out: a loop is followed once
+    (G756; LOW). None of a token gone at its
+    turn's end but on that turn, none its card's own end makes, none of a copy of an
+    unknown creature (LOW)."""
+    from mtg_utils._analysis.links.token_bodies import AVERAGE, card_token_body_links
+
+    out: list[OwnToken] = []
+    for made in card_token_body_links(card):
+        if (
+            made.source == AVERAGE
+            or made.own_death
+            or made.cast_elsewhere
+            or (face and made.card != face)
+            or (followed and made.counts)
+            or (but and made.ability == but)
+            or (with_the_card and not _made_with_the_card(made))
+            or not _whatever_chosen(made)
+            or not is_named(card, made, narrowed)
+        ):
+            continue
+        counts_first = bool(ability) and made.ability == ability
+        this_use = made.unit == unit
+        same = not this_use and moment(made) <= at and not counts_first
+        once = fed.unfed(replace(made, followed=True) if made.counts else made)
+        count = _of_one_use(card, once, board, turn) if this_use else 0.0
+        if made.repeatable or not this_use:
+            count += alive_on(
+                card, once, board, turn, same=same, came=came, waits=waits
+            )
+        if count:
+            out.append(OwnToken(made, count))
+    return tuple(out)
+
+
+def _of_one_use(card: dict, made: TokenBodyLink, board: Board, turn: int) -> float:
+    """How many tokens one use on own turn ``turn`` makes."""
+    if made.count:
+        return float(made.count)
+    return sum(n * share for n, share in levels(card, made, board, turn))
+
+
+def alive_on(
+    card: dict,
+    made: TokenBodyLink,
+    board: Board,
+    turn: int,
+    *,
+    same: bool = True,
+    came: int | None = None,
+    waits: bool = False,
+) -> float:
+    """How many of the tokens ``made`` makes are alive on own turn ``turn``, for each
+    copy of the card out then (those that ``came`` on that turn, where given; with
+    ``waits`` those of an earlier one);
+    ``same``: one made that very turn is."""
+    from mtg_utils._analysis.links.body_presence import read_on
+    from mtg_utils._analysis.links.boost_impact import _stays
+    from mtg_utils._analysis.links.impact import body_worth, stays_as
+
+    copies = _copies(card, board, came, waits=waits)
+    if stays_as(card) == "spell":
+        # its tokens are those of this very cast
+        casts = copies.rows.get(turn, {}).get(turn, 0.0)
+        made_now = body_worth(card, made, board, lambda on: float(on == turn))
+        return made_now / casts if casts and same else 0.0
+    if not copies.out(turn):
+        return 0.0
+    lag = max(0, made.chapter - 1)
+
+    def stands(on: int) -> float:
+        if on > turn or (on == turn and not same) or (made.one_turn and on < turn):
+            return 0.0
+        alive = _stays(on, read_on(board), "creature", None).get(turn, 0.0)
+        return alive * copies.share(on, turn, lag, again=made.repeatable)
+
+    alive = body_worth(card, made, board, stands)
+    # a line that comes once makes no more than its number
+    return min(alive, made.count) if made.count and not made.repeatable else alive
 
 
 def size_levels(card: dict, link: TokenBodyLink, board: Board, turn: int) -> Spread:
@@ -672,7 +1442,9 @@ def size_levels(card: dict, link: TokenBodyLink, board: Board, turn: int) -> Spr
         found = tuple((n + 1, share) for n, share in having.buried(turn))
     else:
         out, itself = standing(card, link, key)
-        found = how_many.levels_of(key, card, board, turn, out=out, itself=itself)
+        found = how_many.levels_of(
+            key, card, board, turn, out=out, itself=itself, asker=link
+        )
     return tuple((n * link.size_times, s) for n, s in found) or ((1, 1.0),)
 
 

@@ -7,7 +7,7 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
   formulas, the edits, the tests, the checks in order, the stop conditions (the template is
   [`work-order-template.md`](work-order-template.md)).
 - **PRE-REVIEW**: the mechanical check `slice-kit pre-review` runs before any review.
-- **HARD FINDING**: one of the pre-review's three findings that send a slice back (exit 3).
+- **HARD FINDING**: one of the pre-review's findings that send a slice back (exit 3).
 - **MERGE GATE**: the coordinator's `proof-kit gate`: the whole pool against the baseline, the
   coverage rows and CI's checks on a frozen copy (never "the gate" bare: the tuner keeps its
   own "card gate" and "upgrade gate").

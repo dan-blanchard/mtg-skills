@@ -783,12 +783,13 @@ STILL = [
     # "Whenever a Ninja you control deals combat damage to a player, reveal
     # the top card of your library and put that card into your hand": the
     # creatures of yours that hit on its later turns out, 1.0052 / 0.9816 /
-    # 0.9186, x 0.70 (a Ninja, a kind nobody counted), and its own body's, a Ninja's,
-    # .315 a turn: over every hit, so all of them, x 0.95 (no wait to weigh)
+    # 0.9186, at the share that are Ninjas (limited's count; half of them on Brawl and
+    # Commander, G800: .491 and .459), and the rest of its own body's, .461 and .429, a
+    # Ninja's for certain: .721 and .674, x 0.95 (no wait to weigh)
     (
         "Yuriko, the Tiger's Shadow",
         cards_gained,
-        (0.5390, 0.4459, 0.4217),
+        (0.5390, 0.6851, 0.6434),
     ),
     # waits on its one route (above)
     (

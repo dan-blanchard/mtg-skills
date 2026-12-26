@@ -51,10 +51,12 @@ from mtg_utils._analysis.links import (
     how_many,
     how_often,
     legacy,
+    rare_conditions,
     terms,
 )
 from mtg_utils._analysis.links.choices import (
     Option,
+    as_often,
     of_its_half,
     option_of,
     whose_creature,
@@ -103,9 +105,11 @@ from mtg_utils._card_ir.crosswalk.boosts import (
     generic_effect_boosts,
     in_delayed_trigger,
     named_object,
+    object_recipient,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
     ABILITY_GRANT_MOD_TAGS,
+    ANAPHORIC,
     OBJECT_FILTER_TAGS,
     PROTECTIVE_KEYWORDS,
     ability_cost,
@@ -114,19 +118,23 @@ from mtg_utils._card_ir.crosswalk.reads import (
     attachment_kinds,
     attacking_player_side,
     bought_with_a_card,
+    chosen_filter,
     chosen_x_sign,
     condition_reads,
     counter_keyword,
     counter_kind,
+    counter_kind_any,
     damage_from_toughness,
     delayed_trigger_conditions,
     earthbend_effects,
+    effect_arms,
     effect_owner_duration,
     effect_owner_rebinds_kind,
     effect_reflexive_condition,
     effect_target_count,
     effect_targets,
     effect_wrapper_field,
+    entered_this_turn,
     filter_can_name_creature,
     filter_controller,
     filter_core_types,
@@ -150,12 +158,14 @@ from mtg_utils._card_ir.crosswalk.reads import (
     normalised_keyword_name,
     permanents_given_up,
     pt_mod_signs,
+    set_it_names,
     settap_state,
     static_mode_tag,
     tag_of,
     trigger_constraint_comparator,
     trigger_constraint_n,
     trigger_constraint_tag,
+    trigger_counter_filter,
     trigger_def_event,
     trigger_gates,
     triggers_once_an_object,
@@ -173,6 +183,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
 
     from mtg_utils._analysis.links.gates import Gate
+    from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._card_ir.crosswalk.core import (
         AbilityUnit,
         ConceptNode,
@@ -449,6 +460,12 @@ class BoostLink:
     #: An ability the card hands out does it (Sunbond's "Enchanted creature has
     #: 'Whenever you gain life, put that many +1/+1 counters on this creature'").
     granted: bool = False
+    #: What the trigger its line hands to the creature the card is on waits for
+    #: (``life.LifeLink.given_event``), where the boost is that trigger's.
+    given_event: Event | None = None
+    #: That ability triggers as a counter is put on its holder and puts one more of the
+    #: kind on it (:func:`_one_more`).
+    one_more: bool = False
     #: For an ``Attach``: ``itself`` (the card attaches itself: equip, or its own
     #: trigger's "attach it to" — Embercleave, :func:`_attaches_itself`; its bearer
     #: boosts are copied onto this link from the card's own statics) or
@@ -470,6 +487,9 @@ class BoostLink:
     #: nothing else: (the kind, how many, whether the card itself is left out), the
     #: kind as :mod:`having` names it; ``None`` for any other condition.
     asks: tuple[str, int, bool] | None = None
+    #: The same of a condition on what the ability's own line has just done, which no
+    #: board answers alone (``rare_conditions.of_its_own_line``).
+    line_asks: tuple[str, int, bool] | None = None
     #: The kind whose second entering in a turn the effect waits for ("If this is the
     #: second time this ability has resolved this turn": ``draws.DrawLink.second_of``).
     second_of: str = ""
@@ -522,6 +542,10 @@ class BoostLink:
     #: this creature: ..."): the same counters are spent and kept, so no number
     #: sizes their stay (G210).
     spends_own_counters: bool = False
+    #: Whether every one of them is a number its ability's cost takes off
+    #: (:func:`_taken_off_at_a_price`): ``prices`` charges those a use, so what a line
+    #: puts on is read whole.
+    counters_priced: bool = False
     #: An attachment's own boost whose granted ability sacrifices the attachment
     #: (Sunfire Torch): it ends with the one use.
     spent: bool = False
@@ -538,8 +562,10 @@ class BoostLink:
     #: The most creatures ONE effect of the ability's units chooses as targets
     #: (not added up).
     chosen_by_one: int = 0
-    #: The creatures ONE placement of counters puts its ``count`` on EACH of ("on each
-    #: of up to two target creatures"); 1 for any other link, and for counters divided
+    #: The creatures ONE placement, pump or grant is put on EACH of ("on each of up to
+    #: two target creatures", "up to two target creatures each get +1/+0": Coordinated
+    #: Assault), never the targets of its ability's other instructions
+    #: (:attr:`targets`); 1 for any other link, and for counters divided
     #: among their targets (``distribute``, CR 601.2d: ``count`` is what they share).
     each_of: int = 1
     #: The effect tags (phase's) of the units holding the ability key, in order,
@@ -656,6 +682,11 @@ class BoostLink:
     event_after: bool = False
     #: The event is narrower than its row ("that targets a creature").
     event_narrowed: bool = False
+    #: The kind of creature the event is asked of, its share of your creatures counted
+    #: (``how_often.Event.of``): the row is read at that share, never as narrowed.
+    event_of: str = ""
+    #: No token brings it (``how_often.Event.nontoken``).
+    event_nontoken: bool = False
     # ── the use facts (slice B1): what the shared use machinery reads of the
     # ability (``life_impact.uses`` / ``reading``, ``impact.use_turns`` /
     # ``paced``), by name, as the enter and graveyard links carry them: the
@@ -674,6 +705,15 @@ class BoostLink:
     optional: bool = False
     opponent_decides: bool = False
     branch: tuple[Branch, ...] = ()
+    #: Which printed instruction of its ability it was read from (``terms.place_of``):
+    #: two links of one ability with two instructions both happen in the one use (CR
+    #: 608.2c), two of one instruction are two readings of it ("any target"). No fact
+    #: two links are compared by.
+    instruction: str = dataclasses.field(default="", compare=False)
+    #: The instruction that names the object it acts on (``terms.acts_on``): its own, or
+    #: an earlier one's ("that creature"), so two instructions on one creature are known
+    #: from two on two.
+    acts_on: str = dataclasses.field(default="", compare=False)
     tap: bool = False
     spends_itself: bool = False
     from_hand: bool = False
@@ -730,6 +770,8 @@ class BoostLink:
     #: The mana its card's own arrival asks beside the cast (``gates.beside``: set by
     #: the number).
     beside_cast: tuple[Gate, ...] = ()
+    #: Its line's own count, on a board that reads them (``own_counts.on``).
+    own_use: Use | None = None
 
 
 @dataclass(frozen=True)
@@ -839,6 +881,12 @@ def _boost_count(q: object) -> tuple[str, int]:
         return (how_many.POWER_OVER, 1) if over else ("", 0)
     if tag == "Multiply":
         key, each = _boost_count(node.inner)
+        qty = cast("Any", getattr(node.inner, "qty", None))
+        if node.factor < 0 and tag_of(qty) == "GraveyardSize":
+            # "-X/-0, where X is the cards in its controller's graveyard": a creature
+            # you lower is an opponent's
+            lowered = tag_of(qty.player) == "RecipientController"
+            key, each = (f"{having.GRAVEYARD}theirs:all", 1) if lowered else (key, each)
         return key, node.factor * each if key else 0
     if tag == "Offset":
         key, each = _boost_count(node.inner)
@@ -912,7 +960,7 @@ def _record_key(qty: object) -> str:
         filt = getattr(q.source, "filter", None)
         yours = filter_controller(filt) == "You" and not filter_predicates(filt)
         return "colours" if yours else ""
-    if tag == "BattlefieldEntriesThisTurn":
+    if entered_this_turn(q):
         plain = filter_core_types(q.filter) == ("Land",)
         plain = plain and not filter_predicates(q.filter)
         yours = tag_of(q.player) == "Controller"
@@ -969,18 +1017,8 @@ def _count_key(q: object) -> tuple[str, int]:
                 return "creatures:others" if arm[1] else "creatures", times
     if (new := how_many.key_of(qty)) in how_many.BEFORE_A_KIND:
         return new, times
-    if tag_of(qty) == "ObjectCount" and (kind := kind_held(qty.filter)):
-        name, others = kind
-        subtypes = {
-            t.removeprefix("Subtype:")
-            for t in name.split(" & ")
-            if t.startswith("Subtype:")
-        }
-        counted_kind = (
-            name in having.PERMANENTS or name in having.kinds_of_land()["lands"]
-        )
-        if counted_kind or not {t for t in subtypes if t.lower() not in CREATURE_TYPES}:
-            return (having.OTHERS if others else having.YOURS) + name, times
+    if tag_of(qty) == "ObjectCount" and (kept := kind_key(qty.filter)):
+        return kept, times
     if (
         tag_of(qty) == "ZoneCardCount"
         and (qty.zone, tag_of(qty.scope) or qty.scope) == ("Graveyard", "Controller")
@@ -989,6 +1027,26 @@ def _count_key(q: object) -> tuple[str, int]:
         return having.BURIED, times
     key = key or new
     return key, times if key else 0
+
+
+def kind_key(filt: object) -> str:
+    """The key of how many permanents of yours a filter names (``having.YOURS``: a kind
+    of permanent, or creatures of a kind), ``""`` for any other."""
+    kind = kind_held(filt)
+    if not kind:
+        return ""
+    name, others = kind
+    # an outlaw is one kind of five types, written "A|B|..." (CR 700.12)
+    subtypes = {
+        one
+        for t in name.split(" & ")
+        if t.startswith("Subtype:")
+        for one in t.removeprefix("Subtype:").split("|")
+    }
+    counted_kind = name in having.PERMANENTS or name in having.kinds_of_land()["lands"]
+    if counted_kind or not {t for t in subtypes if t.lower() not in CREATURE_TYPES}:
+        return (having.OTHERS if others else having.YOURS) + name
+    return ""
 
 
 def _stated_count(qty: object) -> str:
@@ -1572,10 +1630,16 @@ def _static_links(
             for mod in mods:
                 if tag_of(mod) not in ABILITY_GRANT_MOD_TAGS:
                     continue
+                event = how_often.of_another(
+                    tree,
+                    None,
+                    getattr(mod, "trigger", None),
+                    borne=whom["who"] == "bearer",
+                    theirs=whom["side"] == "theirs",
+                )
                 for n in _granted_growth(mod):
-                    out.append(
-                        _granted_link(base, mod, n, whom, conditional=conditional)
-                    )
+                    given = _granted_link(base, mod, n, whom, conditional=conditional)
+                    out.append(replace(given, given_event=event))
 
 
 def _line_kind(tree: ConceptTree, affected: object) -> str:
@@ -1676,6 +1740,24 @@ def _arm_whom(tree: ConceptTree, arm: object) -> dict | None:
     return {"who": "unknown", "side": ""}
 
 
+def _taken_off_at_a_price(tree: ConceptTree, kind: str) -> bool:
+    """Whether the counters of ``kind`` a card takes off itself are all costs of its
+    abilities that say how many ("Remove two +1/+1 counters from this creature: ..."),
+    none an effect of its own (:func:`deaths.removes_own_counters`)."""
+    taken = [
+        one for one in terms.terms(tree).payments.values() if one.what == "own_counters"
+    ]
+    return all(
+        one.count is not None and one.when == "activation" for one in taken
+    ) and not any(
+        tag_of(effect.node) == "RemoveCounter"
+        and tag_of(getattr(effect.node, "target", None)) in (None, "SelfRef")
+        and counter_kind_any(effect.node) in (kind.upper(), "ANY")
+        for unit in tree.units
+        for effect in unit.effects
+    )
+
+
 def _spends_granter(mods: list) -> bool:
     """Whether a trigger the static grants, on the bearer's own attack, sacrifices
     the permanent that grants it (Sunfire Torch's "whenever this creature attacks,
@@ -1720,6 +1802,7 @@ def _granted_link(
             count=count,
             held=COUNTER,
             granted=True,
+            one_more=_one_more(mod, kind),
             delivery=_granted_delivery(mod),
             conditional=conditional,
             **whom,
@@ -1766,6 +1849,17 @@ def _granted_link(
         delivery=_granted_delivery(mod),
         conditional=conditional,
         **whom,
+    )
+
+
+def _one_more(mod: object, kind: str) -> bool:
+    """Whether a trigger handed out answers a counter of ``kind`` put on its holder
+    (CR 122.6) with a counter of ``kind``: one more counter each time one is put."""
+    trig = getattr(mod, "trigger", None)
+    return (
+        str(getattr(trig, "mode", "")) == "CounterAdded"
+        and tag_of(getattr(trig, "valid_card", None)) == "SelfRef"
+        and trigger_counter_filter(cast("Any", trig))[0] == kind
     )
 
 
@@ -1822,6 +1916,18 @@ def _entering_counters(node: object) -> TypedMirrorNode | None:
     return put if entering and tag_of(put) == "PutCounter" else None
 
 
+#: A counter that gives the creature an Equipment is attached to +1/+0 (CR 122.1j), and
+#: that Equipment as :mod:`having` names it.
+_HONE = "hone"
+RULE_HONE = "CR 122.1j"
+_AN_EQUIPMENT = "Subtype:Equipment"
+
+
+def _equipment_of_yours(target: object) -> bool:
+    """Whether a counter goes on the Equipment you control, each of them or one."""
+    return filter_controller(target) == "You" and "Equipment" in filter_subtypes(target)
+
+
 def _placement_link(
     tree: ConceptTree,
     unit: AbilityUnit,
@@ -1857,6 +1963,9 @@ def _placement_link(
             return
         made = (*size, many)
     recipient = _recipient(unit, c) if entering is None else "yours"
+    hones = kind == _HONE and _equipment_of_yours(target)
+    if hones:
+        power, toughness = 1, 0
     if not (power > 0 or toughness > 0 or keyword):
         if power < 0 or toughness < 0:
             if recipient != "opponents":
@@ -1887,13 +1996,28 @@ def _placement_link(
         # counter" (Metallic Mimic): each entering creature the replacement watches
         obj = getattr(unit.node, "valid_card", None)
     whom = _whom(tree, unit, node, obj, recipient, group=acts_on_a_group(node, unit))
+    asks, conditional = _unit_asks(unit, node), _conditional(unit, node)
+    if hones and asks is None and not conditional:
+        whom = {"who": "one", "side": "yours"}
+        if tag == "PutCounterAll" and count == 1:
+            # "on each Equipment you control": as many as you have, the creature with
+            # one more each
+            count, how, times = None, "counted", 1
+            counts = f"{how_many.PERMANENT}{_AN_EQUIPMENT}"
+        else:
+            # the creature the Equipment is on, where you have one
+            asks, conditional = (_AN_EQUIPMENT, 1, False), True
     if whom is None:
         leave(NO_CREATURE)
         return
     out.append(
         replace(
             base,
-            rule=RULE_KEYWORD_COUNTER if keyword else RULE_COUNTER,
+            rule=RULE_HONE
+            if hones
+            else RULE_KEYWORD_COUNTER
+            if keyword
+            else RULE_COUNTER,
             verb=tag,
             power=power,
             toughness=toughness,
@@ -1907,14 +2031,15 @@ def _placement_link(
             enters_with=enters,
             delayed=_past_combat(unit, node),
             on_its_return=_on_its_return(unit, node),
-            conditional=_conditional(unit, node),
+            conditional=conditional,
             condition=_condition(unit, node),
             price=price_of(unit, node),
             price_kind=price_kind_of(unit),
             condition_reads=_condition_reads(unit, node),
-            asks=_unit_asks(unit, node),
+            asks=asks,
+            line_asks=_line_asks(unit, node),
             on_made=made,
-            each_of=_each_of(unit, c),
+            each_of=_each_of(unit, c.node),
             **whom,
             **_record_facts(tree, node),
         )
@@ -1957,6 +2082,8 @@ def _record_facts(tree: ConceptTree, node: object) -> dict[str, Any]:
         "spends": terms.supplies_given(site),
         "counter_uses": terms.counters_given(site),
         "branch": legacy.branches(site),
+        "instruction": terms.place_of(tree, node),
+        "acts_on": terms.acts_on(tree, node),
     }
 
 
@@ -2077,14 +2204,23 @@ def _conditions(
     double strike": phase writes it on the static), its owning wrapper's, the
     trigger's, the reflexive clause it sits inside (``reads.
     effect_reflexive_condition``: a later sentence of "When you do, if ...");
-    ``None`` for each that is unset."""
+    ``None`` for each that is unset. An instruction further down an "instead"
+    ("instead put a +1/+1 counter on it and it gets +1/+1") has the "instead"'s."""
     return (
         getattr(static, "condition", None),
         effect_wrapper_field(unit.node, node, "condition"),
+        _of_its_instead(unit, node),
         getattr(unit.node, "condition", None),
         effect_reflexive_condition(unit.node, node),
         _restriction(unit),
     )
+
+
+def _of_its_instead(unit: AbilityUnit, node: object) -> object | None:
+    """The condition of the "instead" ``node`` is a part of (``reads.effect_arms``)."""
+    arms = effect_arms(unit.node).get(id(node), ())
+    taken = [a.group for a in arms if (a.kind, a.arm) == ("instead", "taken")]
+    return getattr(taken[-1], "condition", None) if taken else None
 
 
 def _restriction(unit: AbilityUnit) -> object | None:
@@ -2114,7 +2250,20 @@ def _unit_asks(
     for cond in _conditions(unit, node, static):
         if cond is not None and cond is not MISSING:
             return turn_asks(cond)
-    return None
+    if unit.origin != "trigger":
+        return None
+    return rare_conditions.attacks_a_battle(unit.node)
+
+
+def _line_asks(unit: AbilityUnit, node: object) -> tuple[str, int, bool] | None:
+    """:attr:`BoostLink.line_asks` of the placement ``node``."""
+    before = [one.node for one in unit.effects]
+    at = next((i for i, one in enumerate(before) if one is node), 0)
+    may = at > 0 and effect_wrapper_field(unit.node, before[at - 1], "optional") is True
+    cond = effect_wrapper_field(unit.node, node, "condition")
+    if cond in (None, MISSING):
+        return None
+    return rare_conditions.of_its_own_line(cond, before[:at], may=may)
 
 
 def _condition(unit: AbilityUnit, node: object, static: object = None) -> str:
@@ -2135,6 +2284,33 @@ def _pump_held(unit: AbilityUnit, c: ConceptNode, duration: str, delivery: str) 
     return TURN if dropped and delivery in (ENLISTED, "spell") else held
 
 
+def _named_before(unit: AbilityUnit, c: ConceptNode) -> object | None:
+    """The instruction before ``c`` in its ability that names the object ``c``'s "it" is
+    ("Target creature gets +2/+2 ... instead put a +1/+1 counter on it and it gets
+    +1/+1"); ``None`` where the tree names none ("If target creature has toughness 5 or
+    greater, it gets +4/-4": the target is in the condition's words alone)."""
+    named = None
+    for one in unit.effects:
+        if one.node is c.node:
+            break
+        if tag_of(getattr(one.node, "target", None)) in OBJECT_FILTER_TAGS:
+            named = one.node
+    return named
+
+
+def _whom_it_names(
+    tree: ConceptTree, unit: AbilityUnit, first: object | None
+) -> dict | None:
+    """:func:`_whom` of an "it" phase writes on the card itself and our overlay marks
+    (``reads.ANAPHORIC``): the object of ``first`` (:func:`_named_before`), and unknown
+    where none is named, never the spell, which is no creature on the battlefield."""
+    if first is None:
+        return {"who": "unknown", "side": ""}
+    target = getattr(first, "target", None)
+    side = object_recipient(unit, target, first)
+    return _whom(tree, unit, first, target, side, group=acts_on_a_group(first, unit))
+
+
 def _pump_link(
     tree: ConceptTree,
     unit: AbilityUnit,
@@ -2149,15 +2325,20 @@ def _pump_link(
         [(f, getattr(node, f, MISSING)) for f in ("power", "toughness")]
     )
     duration = effect_owner_duration(unit.node, node) or node_duration(node) or ""
-    recipient = _recipient(unit, c)
-    whom = _whom(
-        tree,
-        unit,
-        node,
-        _object(unit, node),
-        recipient,
-        group=acts_on_a_group(node, unit),
-    )
+    if ANAPHORIC in c.subject:
+        first = _named_before(unit, c)
+        whom = _whom_it_names(tree, unit, first)
+        if first is not None:
+            base = replace(base, acts_on=terms.acts_on(tree, first))
+    else:
+        whom = _whom(
+            tree,
+            unit,
+            node,
+            _object(unit, node),
+            _recipient(unit, c),
+            group=acts_on_a_group(node, unit),
+        )
     if whom is None:
         gone.append(LeftOut(base.card, base.unit, tag_of(node) or "", NO_CREATURE))
         return
@@ -2291,6 +2472,10 @@ def _generic_links(
             # "those creatures gain flying" after a placement on each creature you
             # control (Elspeth, Storm Slayer): that group, its side the filter's
             obj, group, reach = tracked, True, "group"
+        elif (chosen := set_it_names(unit, st, affected)) is not None:
+            # "Choose any number of creatures with different powers. Each of them gets
+            # +X/+X": every creature of that set
+            obj, group, reach = chosen_filter(chosen), True, "group"
         elif tag_of(affected) in _IT:
             obj = own if own is not None and tag_of(own) not in _IT else None
             obj = obj if obj is not None else named_object(unit, node)
@@ -2325,6 +2510,9 @@ def _generic_links(
                 conditional=_conditional(unit, node, st),
                 condition=_condition(unit, node, st),
                 second_of=_second_of(unit, node),
+                instruction=terms.place_of(tree, node),
+                acts_on=terms.acts_on(tree, node, affected),
+                each_of=_each_of(unit, node),
                 price=price_of(unit, node),
                 price_kind=price_kind_of(unit),
                 condition_reads=_condition_reads(unit, node, st),
@@ -2642,14 +2830,14 @@ def _double_link(
                     (factor - 1) * (toughness is None),
                 ),
             }
-    whom = _whom(
-        tree,
-        unit,
-        node,
-        _object(unit, node),
-        recipient,
-        group=acts_on_a_group(node, unit),
-    )
+    obj, group = _object(unit, node), acts_on_a_group(node, unit)
+    if recipient == "unknown" and tag_of(getattr(node, "target", None)) in _IT:
+        # "double the number of counters on each creature that had one put on it this
+        # way" after a placement on every creature (Fangs of Kalonia, overloaded)
+        before = _group_before(unit, node)
+        if before is not None:
+            obj, group, recipient = before, True, "group"
+    whom = _whom(tree, unit, node, obj, recipient, group=group)
     if whom is None:
         gone.append(LeftOut(base.card, base.unit, tag, NO_CREATURE))
         return
@@ -2706,10 +2894,12 @@ def _unit_links(
         base = replace(base, option=option_of(tree, unit))
         _static_links(tree, unit, base, out, gone)
         return out, gone
-    for c in unit.effects:
+    for at, c in enumerate(unit.effects):
         tag = tag_of(c.node) or ""
         base = replace(
             base,
+            instruction=terms.place_of(tree, c.node) or f"{unit.origin}|{index}|{at}",
+            acts_on=terms.acts_on(tree, c.node) or f"{unit.origin}|{index}|{at}",
             option=option_of(tree, unit, node=c.node),
             either=_branch_of(unit, c.node),
         )
@@ -2724,7 +2914,8 @@ def _unit_links(
             if c.recovered_by:
                 out.append(_parked_link(base, c))
             else:
-                _pump_link(tree, unit, c, base, out, gone)
+                each = replace(base, each_of=_each_of(unit, c.node))
+                _pump_link(tree, unit, c, each, out, gone)
         elif tag == "Attach":
             _attach_link(tree, unit, c, base, out, gone)
         elif tag == "Token" and (token := _token_link(tree, unit, c.node, base)):
@@ -2879,7 +3070,7 @@ def _by_a_card_link(
             price_kind=price_kind_of(unit),
             condition_reads=_condition_reads(unit, node),
             asks=_unit_asks(unit, node),
-            each_of=_each_of(unit, c),
+            each_of=_each_of(unit, c.node),
             **whom,
         )
     )
@@ -2998,6 +3189,8 @@ UNCOUNTED = "uncounted"
 #: ``valid_card``): a narrower event's filter may be missing ("both white and
 #: black", a colour pair), so it is not read as any cast.
 UNNAMED = "unnamed"
+#: The words that stand where no row holds a trigger's event (``how_often.row_holds``).
+NOBODY_COUNTED = frozenset({"", NO_ROW, KICKED, UNCOUNTED, UNNAMED})
 _PERMISSIONS = frozenset({"GrantCastingPermission", "CastFromZone"})
 #: (a trigger's event, the watched permanent's types) -> the row of
 #: ``data/event_rates.json`` that counts it on your side.
@@ -3096,9 +3289,15 @@ _LEGENDARY = frozenset({"HasSupertype:Legendary"})
 
 
 def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
+    """:func:`event_read`'s facts, the fields a link holds."""
+    return event_read(tree, unit)[0]
+
+
+def event_read(tree: ConceptTree, unit: AbilityUnit) -> tuple[dict[str, Any], bool]:
     """How often a trigger's event happens (:attr:`BoostLink.event_row`,
     ``event_once``, ``event_narrowed``, ``event_after``), read from the typed
     trigger: the event it names, never wider or narrower where a row holds it."""
+    from mtg_utils._analysis.links import fed
     from mtg_utils._analysis.links.cost_impact import (
         kind_of,
         least_kind,
@@ -3116,6 +3315,10 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
     types = tuple(t for t in filter_core_types(watched) if t != "Permanent")
     narrowed = bool(_watch_narrowed(unit))
     row, known = _EVENT_ROWS.get((event, types), ""), []
+    if how_often.or_a_kind(watched) or how_often.enters_face_down(event, watched):
+        # "another Villain and/or artifact": two arms, each with its own row; "a
+        # face-down creature": a step of its own, no share of every creature
+        row = ""
     if waits := unit_cast_waits(tree, 0, unit, _CAST_EVENTS):
         wait = waits[0]
         kinds = tuple(t for t in wait.types if t != "Card")
@@ -3194,8 +3397,9 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
             second = how_often.of_players("second_spell", wait.whose)
             row = row if first else second if plain else many or NO_ROW
             narrowed = False
-        paid = tag_of(getattr(getattr(trig, "execute", None), "condition", None))
-        if "WasKicked" in wait.narrowed or paid == "AdditionalCostPaid":
+        both = (trig, getattr(trig, "execute", None))
+        paid = {tag_of(getattr(one, "condition", None)) for one in both}
+        if "WasKicked" in wait.narrowed or "AdditionalCostPaid" in paid:
             row = KICKED
         elif "HasXInManaCost" in wait.narrowed or (
             (wait.origin or wait.owner) and not _gives_a_cast(tree)
@@ -3209,7 +3413,9 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
                 row = NO_ROW
     elif event == "drawn" and limit.startswith("Nth"):
         who = how_often.whose_event(trig)
-        row = how_often.of_players("second_draw", who) if nth == _SECOND else NO_ROW
+        so_many = how_often.nth_draw(nth) if nth > _SECOND else ""
+        row = "second_draw" if nth == _SECOND else so_many
+        row = how_often.of_players(row, who) or NO_ROW
     elif event == "drawn" and tag_of(getattr(trig, "condition", None)) == _PAST_FIRST:
         # each draw past the step's own: the turns with a second one, a floor
         row = how_often.of_players("second_draw", how_often.whose_event(trig))
@@ -3243,6 +3449,9 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
         # what the other arm asks (``_narrowing`` keeps what BOTH arms ask: nothing)
         kinds_named = tuple(t for t in _narrowing(other) if t not in _WATCH_PLAIN)
         narrowed = narrowed or bool(kinds_named)
+    elif event in _BY_A_KIND:
+        kinds_named = kinds_watched(unit) or _watch_narrowed(unit)
+        narrowed = narrowed or bool(kinds_named)
     else:
         kinds_named = _watch_narrowed(unit)
     kind = having.ENTERS + " & ".join(kinds_named)
@@ -3253,7 +3462,7 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
         kind = having.ENTERS + " & ".join(nontoken)
     if at := aimed.event_of(unit):
         # a spell of yours aimed at a creature: its own count, never a share of .7
-        row, narrowed = at, False
+        row, narrowed = how_often.beside_the_aimed(watched, at), False
     if event == _FULLY_UNLOCK:
         row, narrowed = UNLOCKS, False  # the event names its one kind, a Room
     if attacks_you(trig) or _attacked_later(trig):
@@ -3279,14 +3488,32 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
         others = _beside_itself(watched) or watched
         row = how_often.widened(tree, unit, others)
         narrowed = narrowed and not how_often.names(row, kinds_named)
-    if row and not (narrowed or how_often.is_placed(row)):
+    of = how_often.asked_kind(row, kinds_named) if narrowed and not waits else None
+    # a deck that casts the card plays its colour (CR 202.2): every deck's share of
+    # that colour is not its share
+    own_colour = bool(of) and _names_its_colour(tree, of)
+    of = None if own_colour else of
+    # "an attacking Elf is put into your graveyard": on your own turn (HIGH: by the
+    # others that die there)
+    attacking = row.startswith(how_often.DYING) and all(
+        "Attacking" in filter_predicates(arm)
+        for arm in how_often.arms_of(_watched_by(unit))
+    )
+    if row in _FOUGHT and fed.fights_unread(tree, kinds_named):
+        # no count of the average deck's creatures holds what its lines bring: an attack
+        # by it is read as the card's own, by the delivery
+        row, of = "" if row == how_often.ATTACKERS else row, None
+    if row and (of is not None or not (narrowed or how_often.is_placed(row))):
         # what the row was not read from is a narrowing still, never let go in silence
         seen = known if waits else [*kinds_named, *_watch_narrowed(unit)]
-        seen += how_often.held_by(row, watched)
+        seen += [
+            *how_often.held_by(row, watched),
+            *(["Attacking"] if attacking else []),
+        ]
         narrowed = how_often.let_go(_watched_by(unit), trig, seen) or (
             row.startswith(how_often.COMBAT) and how_often.asked_of_the_other(trig)
         )
-    return {
+    facts = {
         "event_row": row,
         "event_itself": row == how_often.ENTERS_OR_ATTACKS
         or (
@@ -3296,12 +3523,23 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
             and watches_itself(trig, among_others=True)
         ),
         "event_colours": colours,
-        "event_own": limit == "OnlyDuringYourTurn" or whose == holds.YOUR_TURN,
+        "event_own": limit == "OnlyDuringYourTurn"
+        or whose == holds.YOUR_TURN
+        or attacking,
         "event_once": once,
         "event_narrowed": narrowed,
+        "event_of": of or "",
+        "event_nontoken": bool(waits) or "NonToken" in kinds_named,
         "event_after": limit == "OnlyDuringOpponentsTurn"
         or whose == holds.NOT + holds.YOUR_TURN,
     }
+    return facts, own_colour
+
+
+def _names_its_colour(tree: ConceptTree, kind: str) -> bool:
+    """Whether a counted ``kind`` names a colour the card itself is."""
+    named = kind.replace(having.AND, "|").removeprefix("Either:").split("|")
+    return any(f"HasColor:{one}" in named for one in tree.card_colours)
 
 
 def _gives_a_cast(tree: ConceptTree) -> bool:
@@ -3327,6 +3565,12 @@ def _colour_count(token: str) -> int:
 #: "your second card / spell each turn".
 _SECOND = 2
 
+#: The rows of an attack or a hit by a creature of a kind.
+_FOUGHT = frozenset({how_often.HITS, YOU_ATTACK, how_often.ATTACKERS})
+
+#: The events a creature type's counted share is read of (G764, G781).
+_BY_A_KIND = frozenset({"dies", "leaves", "attacks", "deals_damage"})
+
 #: A watched attacker's predicates the attack rows already hold.
 _WATCH_PLAIN = frozenset({"Attacking", "Another"})
 
@@ -3339,6 +3583,29 @@ def _watch_narrowed(unit: AbilityUnit) -> tuple[str, ...]:
     if watched is None:
         return ()
     return tuple(t for t in _narrowing(watched) if t not in _WATCH_PLAIN)
+
+
+def kinds_watched(unit: AbilityUnit) -> tuple[str, ...]:
+    """:func:`_watch_narrowed` of the permanents a trigger watches beside its own card
+    ("this creature or another Goblin you control"): what several arms of an "or" all
+    ask, and what they differ by: one creature type each as either of them ("another
+    nontoken Elf or Berserker"), anything else as it stands; nothing where one arm asks
+    no more than all do."""
+    watched = _watched_by(unit)
+    if tag_of(watched) != "Or":
+        return _watch_narrowed(unit)
+    each = [
+        [token for token in _narrowing(arm) if token not in _WATCH_PLAIN]
+        for arm in how_often.arms_of(watched)
+    ]
+    shared = [t for t in each[0] if all(t in arm for arm in each)] if each else []
+    apart = [[t for t in arm if t not in shared] for arm in each]
+    if not all(apart):
+        return tuple(shared)
+    named = [t for arm in apart for t in arm]
+    if len(named) == len(apart) and all(having.is_creature_type(t) for t in named):
+        return (*shared, "Either:" + "|".join(named))
+    return (*shared, *dict.fromkeys(named))
 
 
 def _watched_by(unit: AbilityUnit) -> object:
@@ -3527,7 +3794,7 @@ def _on_its_return(unit: AbilityUnit, node: object) -> bool:
     return tag_of(waits) == "WhenEntersBattlefield"
 
 
-def _targets_of(unit: AbilityUnit, node: TypedMirrorNode) -> int:
+def _targets_of(unit: AbilityUnit, node: object) -> int:
     """The creatures one effect of ``unit`` targets, at least two where its ability's
     count is variable; 0 where it targets none."""
     if tag_of(getattr(node, "target", None)) not in _TARGET_DESCRIPTIONS:
@@ -3540,15 +3807,15 @@ def _targets_of(unit: AbilityUnit, node: TypedMirrorNode) -> int:
     return count
 
 
-def _each_of(unit: AbilityUnit, c: ConceptNode) -> int:
-    """:attr:`BoostLink.each_of` of a placement."""
-    if tag_of(effect_wrapper_field(unit.node, c.node, "distribute")) == "Counters":
+def _each_of(unit: AbilityUnit, node: object) -> int:
+    """:attr:`BoostLink.each_of` of a placement, a pump or a grant."""
+    if tag_of(effect_wrapper_field(unit.node, node, "distribute")) == "Counters":
         return 1
-    most = getattr(effect_wrapper_field(unit.node, c.node, "multi_target"), "max", None)
+    most = getattr(effect_wrapper_field(unit.node, node, "multi_target"), "max", None)
     if tag_of(most) not in (None, "", "Fixed"):
         # "each of up to X": X unread, so the first alone (low)
         return 1
-    return max(1, _targets_of(unit, c.node))
+    return max(1, _targets_of(unit, node))
 
 
 def _unit_targets(tree: ConceptTree, unit: AbilityUnit, *, most: bool = False) -> int:
@@ -3595,18 +3862,27 @@ def _paid_as_counted(link: BoostLink) -> BoostLink:
 
 def _untaps_attacker(unit: AbilityUnit) -> bool:
     """Whether a trigger ``unit`` grants untaps an attacking creature of the attack it
-    waits for, the creature that holds it among them (CR 508.1f, 701.26b)."""
+    waits for, the creature that holds it among them (CR 508.1f, 701.26b), or the
+    creature that holds it as it deals its combat damage (CR 510.2)."""
     for granted in iter_granted_triggers(unit):
         trigger = cast("Any", granted.trigger)
         effect = getattr(getattr(trigger, "execute", None), "effect", None)
         if (
-            trigger_def_event(trigger) != "attacks"
-            or tag_of(getattr(trigger, "valid_card", None)) != "SelfRef"
-            or tag_of(effect) != "SetTapState"
+            tag_of(effect) != "SetTapState"
             or str(settap_state(cast("Any", effect))) != "Untap"
         ):
             continue
-        target = getattr(effect, "target", None)
+        target, event = getattr(effect, "target", None), trigger_def_event(trigger)
+        if (
+            event == "deals_damage"
+            and getattr(trigger, "damage_kind", None) == "CombatOnly"
+            and tag_of(getattr(trigger, "valid_source", None)) == "SelfRef"
+            and tag_of(target) == "SelfRef"
+        ):
+            return True
+        held = tag_of(getattr(trigger, "valid_card", None)) == "SelfRef"
+        if event != "attacks" or not held:
+            continue
         if tag_of(target) == "SelfRef" or "Attacking" in filter_predicates(target):
             return True
     return False
@@ -3727,7 +4003,11 @@ def _tree_read(tree: ConceptTree) -> tuple[tuple[BoostLink, ...], tuple[LeftOut,
     }
     links = [_paid_as_counted(replace(link, **facts[link.ability])) for link in links]
     links = [
-        replace(link, spends_own_counters=True)
+        replace(
+            link,
+            spends_own_counters=True,
+            counters_priced=_taken_off_at_a_price(tree, link.counter),
+        )
         if link.who == "self"
         and link.held == COUNTER
         and link.counter
@@ -3786,6 +4066,13 @@ def left_out(tree: ConceptTree) -> tuple[LeftOut, ...]:
     return _read(tree)[1]
 
 
+def _mode_as_often(link: BoostLink) -> BoostLink:
+    """``link`` of a mode one use may take more than once (``choices.as_often``): that
+    many counters, or that much of a pump's power and toughness, on one creature."""
+    fields = ("count",) if link.count is not None else ("power", "toughness")
+    return as_often((link,), *fields)[0]
+
+
 @card_read("boost_links")
 def card_boost_links(card: dict) -> tuple[BoostLink, ...]:
     """:func:`boost_links` over every face's tree of ``card``; a link on a face the
@@ -3801,7 +4088,7 @@ def card_boost_links(card: dict) -> tuple[BoostLink, ...]:
         if turned and tree.name != front
         else link
         for tree in trees_for(dict(card))
-        for link in of_its_half(tree, boost_links(tree))
+        for link in map(_mode_as_often, of_its_half(tree, boost_links(tree)))
     )
 
 

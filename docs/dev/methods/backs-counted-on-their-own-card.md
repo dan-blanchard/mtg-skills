@@ -3,9 +3,9 @@ title: How often the back of one card is up, counted on that card
 files:
   - mtg-utils/src/mtg_utils/data/back_faces.json
 kind: measured
-script: outside the repo, beside the measurements under impact/: back-faces/inputs.py (the kinds), counts3-e/add_backs.py with counts3-e/cells.py (the block `cards`), from the saved cells run-counts-3/back_faces.json and run-counts-3b/cells.json; then mend-counts-e/add_cells.py, from its own counts (count.py, count.<SET>.json)
+script: outside the repo, beside the measurements under impact/: back-faces/inputs.py (the kinds), counts3-e/add_backs.py with counts3-e/cells.py (the block `cards`), from the saved cells run-counts-3/back_faces.json and run-counts-3b/cells.json; then mend-counts-e/add_cells.py, from its own counts (count.py, count.<SET>.json); the rows `by_card` of a kind: left-numbers-2/add_own_shares.py from the same cells, mend-left-numbers-2/add_siege_shares.py from siege-backs/cells.MOM.json
 sha256:
-  - 25781de28b1c979a46080b6a7992c6aa66045b33671d237daff97c55cc2f2745
+  - a340a210605e358f999633f8f1e220745ea0bf767f3c218d585981d306b0ede7
 ---
 
 ## WHAT IT DOES
@@ -68,6 +68,11 @@ cast (.13 .15 .12 counted).
 The seven kinds of the same file are pooled over cards alike in what turns them; read on these thirty they would be a
 figure borrowed from another kind. `turn_counts.json` and `event_rates.json` count a condition or an event by turn over all decks, and
 these cards are played in decks built to meet theirs. Before, the backs were opened with a word and gave no number.
+
+A card whose turning IS of one of the kinds reads its own row of the same count (`by_card` in the kind; ruling G758): of the same
+copies and at the same turns, from 500 casts on, a row stopping before a cell of fewer than 100. For the Sieges whose back is no
+creature the cells are casts by own turn of the cast (`meta.by_siege`): a cell of 500 copies or more is read, twelve of the
+thirteen have enough of them, and Invasion of Arcavios, with two, keeps the pooled curve and says so.
 
 ## WHAT THE OWNER SAID ABOUT IT
 

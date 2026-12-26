@@ -111,8 +111,8 @@ def test_an_omen_is_marked_by_half(name: str) -> None:
 @pytest.mark.parametrize(
     ("part", "low", "high"),
     [
-        # .8 casts x the trample row's kills, keeps and damage for a +2/+2
-        ("theirs, killed by a trick", 0.08, 0.12),
+        # .8 casts x the kills, keeps and damage counted on trample with +2/+2
+        ("theirs, killed by a trick", 0.115, 0.155),
         ("yours, kept by a trick", 0.2, 0.26),
         ("theirs, a trick's damage", 0.75, 0.95),
     ],
@@ -125,13 +125,16 @@ def test_a_pump_beside_a_granted_trigger(part: str, low: float, high: float) -> 
 def test_tokens_under_a_threshold_nobody_counts_get_no_boost() -> None:
     # five soul counters, a spell of each value in order: its own Spirits' +3/+3 is
     # left out (5.0 with it at the one condition value); what is left is other Spirits'
-    assert 0.9 <= figure("Obscura Ascendancy", "boosts", "yours") <= 1.2
+    assert (
+        0.448 <= figure("Obscura Ascendancy", "boosts", "yours") <= 0.598
+    )  # the step on the same creature, 2026-12-25
 
 
 def test_mana_for_a_dear_spell_is_counted_not_assumed() -> None:
     # "five or more mana was spent": .1165 casts while it is out, three mana each (.45 of
-    # it used on turn 6), never the .7 (0.41): .12 by hand
-    assert 0.1 <= figure("Molten-Core Maestro", "mana", "had a use") <= 0.135
+    # it used on turn 6), never the .7 (0.41): .12 by hand over every set, and SOS casts
+    # 1.7 times the instants and sorceries: .19
+    assert 0.17 <= figure("Molten-Core Maestro", "mana", "had a use") <= 0.21
 
 
 def test_a_half_of_a_modal_card_is_no_mode_of_a_modal_spell() -> None:
@@ -153,10 +156,14 @@ def test_a_crafted_back_that_is_no_creature_makes_its_tokens(
 
 def test_tokens_under_a_counted_threshold_are_weighed_by_the_count() -> None:
     # delirium is counted: its Insects' +1/+1 on the turns you have four card types
-    assert 0.9 <= figure("The Swarmweaver", "boosts", "yours") <= 1.25
+    assert (
+        1.47 <= figure("The Swarmweaver", "boosts", "yours") <= 2.04
+    )  # the step on the same creature, 2026-12-25
 
 
 def test_a_treasure_for_a_dear_spell_is_counted_too() -> None:
     # "at least four mana was spent": the stock's chance is the count's, not certain:
-    # .325 Treasures, .54 of them used in the turns left: .177 by hand
-    assert 0.16 <= figure("Prompto Argentum", "mana", "had a use") <= 0.2
+    # .325 Treasures, .54 of them used in the turns left: .177 by hand; FIN casts 1.3
+    # times the noncreature spells: .24; its casts of four or more are 1.15 times the
+    # joined share: .28
+    assert 0.25 <= figure("Prompto Argentum", "mana", "had a use") <= 0.305

@@ -33,6 +33,7 @@ def _near(got: float, hand: float) -> bool:
     return hand * 0.995 <= got <= hand * 1.005
 
 
+# invariant: an option holds more fields; a walker's choice reads as it did
 @pytest.mark.parametrize(
     ("name", "expected"),
     [
@@ -61,7 +62,7 @@ def test_the_choice_is_read_from_the_tree(
 ) -> None:
     """(the ability's loyalty cost, which option, how many a turn, how many printed)."""
     got = [
-        (cost, *option[1:])
+        (cost, option.option, option.chosen, option.printed)
         for tree in trees_for(dict(testkit.test_card(name)))
         for unit in tree.units
         if (cost := ch.loyalty_of(unit)) is not None
@@ -108,7 +109,7 @@ BEFORE_THE_SHARES = [
     ),  # from the code: the +1 casts the card off the top, .575 of them spells (CR 305.9)
     # the 0's +1/+1 counter on each creature you control (the boost number), before
     # the attack of the turn it is used
-    ("Elspeth, Storm Slayer", "boost points", 12.0890814, 5.5281784),  # from the code
+    ("Elspeth, Storm Slayer", "boost points", 8.7831084, 4.0829252),  # from the code
     ("Elspeth, Storm Slayer", "counters placed", 5.2307091, 2.2486816),  # from the code
 ]
 FIGURES = {

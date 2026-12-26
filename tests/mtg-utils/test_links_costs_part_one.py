@@ -17,14 +17,22 @@ Thomil, the Destroyer's repeating [0] and Cavalier of Night are worked in full i
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 from test_links_count_once_ceiling import to_give
 
 from mtg_utils._analysis.links.draw_impact import cards_gained
-from mtg_utils._analysis.links.impact import BOARDS, cast_turns, impact
+from mtg_utils._analysis.links.impact import BOARDS as ALL_BOARDS
+from mtg_utils._analysis.links.impact import LIMITED, cast_turns, impact
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils._analysis.value_readout import card_readout
 from mtg_utils.testkit import test_card
+
+#: The limited board as it reads a KIND of card (its counts of single cards off): the
+#: figures here are worked by hand from the kinds; a card's own count is
+#: ``test_links_own_door.py``'s.
+BOARDS = {**ALL_BOARDS, "limited": LIMITED}
 
 BOARD_NAMES = ("limited", "brawl", "commander")
 #: Narrower than every move here (each is 1/0.70, +43%).
@@ -262,6 +270,7 @@ def _value(name: str, value: str, board: str) -> float:
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+# invariant: the kinds' reading, which no card's own count moves
 def test_item_2_an_optional_creature_cost_on_any_unit(name, value, hand, board):
     """Each value of a use, on the turns a creature is there to give (:func:`_there`)."""
     there = _there(name, BOARD_NAMES[board])
@@ -341,6 +350,7 @@ def test_item_2_an_optional_creature_cost_on_any_unit(name, value, hand, board):
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+# invariant: the kinds' reading, which no card's own count moves
 def test_item_3_a_mandatory_cost_priced_by_its_supply(name, value, hand, board):
     assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
         hand[board], rel=WITHIN
@@ -395,40 +405,28 @@ def test_item_3_the_record_errors_another_players_choice():
 @pytest.mark.parametrize(
     ("name", "value", "hand"),
     [
-        # Ambergris, Agent of Tyranny: "Whenever Ambergris, Agent of Tyranny
-        # attacks, you may discard your hand and draw two cards. When you do,
-        # target creature an opponent controls gets -X/-X until end of turn,
-        # where X is the number of cards you've discarded this turn."
-        # main: 0.5528, 0.4219, 0.8217
-        (
-            "Ambergris, Agent of Tyranny",
-            "theirs",
-            (
-                0.2328,  # from the code
-                0.1985,
-                0.3837,
-            ),  # repinned: hold's level (slice H)  ; shapes-7: a counted amount comes at every use
-        ),  # repinned: Brawl length 8.225 (slice L)
-        # Gilded Ambusher: "Whenever Gilded Ambusher attacks, you may sacrifice
-        # another nonland permanent. When you do, each opponent exiles a
-        # nonland, nontoken permanent they control ..." main: 0.3342, 0.2853,
-        # 0.5510
-        (
-            "Gilded Ambusher",
-            "theirs",
-            (
-                0.1473,
-                0.1366,
-                0.2478,
-            ),  # repinned: hold's level (slice H)  ; shapes-7: a counted amount comes at every use
-        ),  # repinned: Brawl length 8.225 (slice L)
+        # Cornered Crook: "When this creature enters, you may sacrifice an
+        # artifact. When you do, this creature deals 3 damage to any target."
+        ("Cornered Crook", "theirs", (0.4337, 0.2934, 0.3429)),
+        # Old Man Willow: "Whenever Old Man Willow attacks, you may sacrifice
+        # another creature or a token. When you do, target creature an opponent
+        # controls gets -2/-2 until end of turn."
+        ("Old Man Willow", "theirs", (0.1681, 0.1177, 0.2290)),
+        # Ambergris, Agent of Tyranny: "... gets -X/-X until end of turn, where X
+        # is the number of cards you've discarded this turn": of a hand that can
+        # be empty, no size (G795 (4))
+        ("Ambergris, Agent of Tyranny", "theirs", (0.0, 0.0, 0.0)),
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
+# invariant: the kinds' reading, which no card's own count moves
 def test_item_4_an_option_the_board_cannot_price(name, value, hand, board):
-    assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
-        hand[board], rel=WITHIN
-    )
+    got = _value(name, value, BOARD_NAMES[board])
+    assert got == pytest.approx(hand[board], rel=WITHIN, abs=1e-6)
+    # at the one condition value of what it reads where the price is always paid
+    paid = replace(BOARDS[BOARD_NAMES[board]], conditional=1.0)
+    always = impact(test_card(name), paid, value)[0]
+    assert got == pytest.approx(0.70 * always, rel=WITHIN, abs=1e-6)
 
 
 def test_item_4_a_mandatory_creature_before_when_you_do_is_carried():
@@ -458,6 +456,7 @@ def test_item_4_a_mandatory_creature_before_when_you_do_is_carried():
         ("Redcap Gutter-Dweller", 1.1854 * 0.837, 1),  # from the code
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_what_if_you_do_buys_and_its_creature_are_counted_alike(name, uses, a_use):
     """The creature given up IS the "if you do": no condition value beside its counted
     chance, on what it buys as on what it costs."""
@@ -471,6 +470,7 @@ def test_what_if_you_do_buys_and_its_creature_are_counted_alike(name, uses, a_us
     assert rows["boosts", "counters placed"] == pytest.approx(placed, rel=WITHIN)
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_line_at_the_one_condition_value_keeps_it_alone():
     """Tiger-Tribe Hunter: "Whenever this creature attacks, if you attacked with creatures
     with total power 6 or greater this combat, you may sacrifice another creature. When

@@ -16,7 +16,7 @@ beside an alternative or of no number is not read by fix 1.
 Fix round 1 (the coordinator's G110): a discard phase parked under an "unless" (CR
 118.12a: "[Do something] unless [a player does something else]" means "[A player may do
 something else]. If [that player doesn't], [do something]") whose escape is an
-additional cost paid or a state of this turn is the arm that
+additional cost paid is the arm that
 escape's condition does not give: the shared walk puts it in an "otherwise"'s rest arm,
 card draw reads the gain once in each arm, the discard in the rest only, and the number
 weighs the arms (the arm the condition gives at the one condition value, the rest at the
@@ -27,7 +27,7 @@ Fix round 2 (G110 as revised): an escape that is the controller's own payment as
 ability resolves ("unless you waterbend {2}") is the controller's option, declined (the
 owner's G58): the discard is read in full, no outcome. A condition's escape on a
 repeating ability gets no twins; Oblivious Bookworm's is a loss under the one condition
-value (its line waits for our parser).
+value (our parser reads its line).
 """
 
 from __future__ import annotations
@@ -38,7 +38,8 @@ from mtg_utils._analysis.links import legacy
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
-from mtg_utils._analysis.links.impact import BOARDS, impact
+from mtg_utils._analysis.links.impact import BOARDS as ALL_BOARDS
+from mtg_utils._analysis.links.impact import LIMITED, impact
 from mtg_utils._card_ir.clause_grammar import (
     UnlessDiscard,
     parked_discard_count,
@@ -47,6 +48,11 @@ from mtg_utils._card_ir.clause_grammar import (
 from mtg_utils._card_ir.crosswalk.reads import effect_arms
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
+
+#: The limited board as it reads a KIND of card (its counts of single cards off): the
+#: figures here are worked by hand from the kinds; a card's own count is
+#: ``test_links_own_door.py``'s.
+BOARDS = {**ALL_BOARDS, "limited": LIMITED}
 
 # ── fix 1: a recovered discard is a card taken ─────────────────────────────────
 
@@ -136,6 +142,7 @@ def test_another_players_parked_discard_is_no_card_of_yours():
         ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_fix_1_numbers(name, board, hand):
     assert cards_gained(test_card(name), BOARDS[board]) == pytest.approx(
         hand, abs=0.002
@@ -207,6 +214,7 @@ def test_a_creatures_combat_trigger_carries_none():
         ("Restless Spire", "commander", 1.0538 * 0.42 * 0.95 * 0.25),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_fix_2_numbers(name, board, hand):
     assert cards_gained(test_card(name), BOARDS[board]) == pytest.approx(
         hand, abs=0.002
@@ -236,6 +244,7 @@ def test_the_triggers_own_object_given_up_is_priced():
         ("commander", 0.1285),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_ib_halfheart_keeps_its_reading(board, hand):
     # main's reading, no number moving (G107: no condition; 0.127 on
     # Commander at the condition value, out of the limited and Brawl
@@ -328,6 +337,7 @@ def test_another_players_may_is_aligned_by_whose_gain(name, aligned):
         ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_intets_play_waits_on_its_payment(board, hand):
     assert cards_gained(
         test_card("Intet, the Dreamer"), BOARDS[board]
@@ -337,6 +347,7 @@ def test_intets_play_waits_on_its_payment(board, hand):
 # ── fix round 1: a discard "unless ..." (G110) ─────────────────────────────────
 
 
+# invariant: the ways out it reads still; a state of this turn went to our parser
 @pytest.mark.parametrize(
     ("clause", "read"),
     [
@@ -352,14 +363,6 @@ def test_intets_play_waits_on_its_payment(board, hand):
             UnlessDiscard(1, "additional_cost"),
         ),
         ("discard a card unless you waterbend {2}", UnlessDiscard(1, "paid")),
-        (
-            (
-                "discard a card unless a permanent entered the battlefield face"
-                " down under your control this turn or you turned a permanent"
-                " face up this turn"
-            ),
-            UnlessDiscard(1, "this_turn"),
-        ),
         (
             "discard a card unless that land had a nonbasic land type",
             UnlessDiscard(1, "that_object", "land"),
@@ -498,10 +501,10 @@ _ESCAPED = 1 - 0.30 * 0.75
             "commander",
             0.4615,
         ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
-        # its loot read: 2.77 end steps x .95 x
+        # its loot read: 2.78 end steps on limited (2.77 when it was first read) x .95 x
         # (1 - .7 x .75: a chosen discard at the one condition value); the other
         # boards at their own end steps
-        ("Oblivious Bookworm", "limited", 1.2503),
+        ("Oblivious Bookworm", "limited", 1.2549),
         ("Oblivious Bookworm", "brawl", 1.1672),
         ("Oblivious Bookworm", "commander", 1.0795),
         # met: main's reading (0.5447 / 0.6536 / 0.5409)
@@ -509,6 +512,7 @@ _ESCAPED = 1 - 0.30 * 0.75
         ("Wonderscape Sage", "commander", 0.4549),  # repinned: hold's level (slice H)
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_fix_round_1_numbers(name, board, hand):
     assert cards_gained(test_card(name), BOARDS[board]) == pytest.approx(
         hand, abs=0.002

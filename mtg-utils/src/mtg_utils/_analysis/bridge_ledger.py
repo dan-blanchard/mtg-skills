@@ -4342,13 +4342,6 @@ BRIDGES.update(
 
 
 # ── Item (o): the pattern-free theme pages' parse gaps (2026-10-25) ──────────────
-# A "where X is …" burn whose damage clause phase drops: only the binding
-# survives, as a ``where_x_binding`` residue (Power Surge's "deals X damage to
-# that player, where X is the number of untapped lands …").
-_WHERE_X_PLAYER_BURN_RX = re.compile(
-    r"\bdeals X damage to (?:that player|target opponent)\b[^.]*, where X is\b",
-    re.IGNORECASE,
-)
 # Builder's Bane's "deals damage to each player equal to the number of artifacts
 # they controlled …" parks whole as an ``unparsed_quantity`` residue.
 _EACH_PLAYER_EQUAL_DAMAGE_RX = re.compile(
@@ -4468,21 +4461,6 @@ def _secret_choice_edict_parked(tree: ConceptTree) -> bool:
     return _says(_SECRET_CHOICE_EDICT_RX, tree.residues("unrecognized_clause_head"))
 
 
-# Desolation's "each player who tapped a land for mana this turn sacrifices a land
-# of their choice": phase v0.133.0 parks the clause as an ``unbound_subject``
-# residue, and the links read a parked sacrifice of creatures only, so no edict
-# link carries it (``links.labels.edicts``) — though every player it names
-# sacrifices a land they pick (CR 701.21a, 101.4).
-_TAPPED_LAND_EDICT_RX = re.compile(
-    r"\bwho tapped a land for mana this turn sacrifices a land\b",
-    re.IGNORECASE,
-)
-
-
-def _tapped_land_edict_parked(tree: ConceptTree) -> bool:
-    return _says(_TAPPED_LAND_EDICT_RX, tree.residues("unbound_subject"))
-
-
 # Choice of Damnations' "that player sacrifices all but that many permanents of
 # their choice" (its ruling: "that opponent chooses that many permanents and then
 # sacrifices the rest"): phase v0.133.0 types the sacrifice as one permanent of
@@ -4535,29 +4513,6 @@ BRIDGES.update(
     {
         b.bridge_id: b
         for b in (
-            Bridge(
-                bridge_id="where_x_player_burn_dropped",
-                key="direct_damage",
-                kind="dropped_clause",
-                todo=(
-                    "upstream phase-rs report candidate (Dan posts): a 'deals X "
-                    "damage to that player / target opponent, where X is …' burn "
-                    "keeps only the where_x_binding residue, its damage clause "
-                    "dropped. The recovery stage reads the burn from the "
-                    "binding's sentence since 2026-11-25 (Dwarven Shrine, Power "
-                    "Surge, Psychic Allergy); Concert Kaboomist's 'is turned face "
-                    "up' twin stays out of that read. Retires on the bump that "
-                    "types the damage"
-                ),
-                census=(
-                    "1 hit / the legal corpus's where-X player burns no read "
-                    "serves (Concert Kaboomist), MTGJSON 2026-11-24 @ phase "
-                    "v0.131.0, 2026-11-25"
-                ),
-                pins=("Concert Kaboomist",),
-                gap=_no_player_reaching_damage_node,
-                match=_oracle_match(_WHERE_X_PLAYER_BURN_RX),
-            ),
             Bridge(
                 bridge_id="each_player_equal_damage_parse_failure",
                 key="direct_damage",
@@ -4729,27 +4684,6 @@ BRIDGES.update(
                 match=_secret_choice_edict_parked,
                 scope="opponents",
             ),
-            Bridge(
-                bridge_id="tapped_land_edict_parse_failure",
-                key="edict_makers",
-                kind="upstream_parse_failure",
-                todo=(
-                    "upstream phase-rs report candidate (Dan posts): Desolation's "
-                    "'each player who tapped a land for mana this turn sacrifices "
-                    "a land of their choice' parks as unbound_subject, so no edict "
-                    "link carries it; retires on the bump that types the sacrifice "
-                    "with its per-player condition (or once the links read a parked "
-                    "land sacrifice)"
-                ),
-                census=(
-                    "1 hit / the legal corpus (Desolation), MTGJSON @ phase "
-                    "v0.133.0, 2026-12-11"
-                ),
-                pins=("Desolation",),
-                gap=_tapped_land_edict_parked,
-                match=_tapped_land_edict_parked,
-                scope="each",
-            ),
             *_with_crime_twin(
                 Bridge(
                     bridge_id="all_but_that_many_sacrifice_misparse",
@@ -4861,46 +4795,6 @@ BRIDGES.update(
                 ),
                 gap=_protective_grant_parked,
                 match=_protective_grant_parked,
-            ),
-        )
-    }
-)
-
-
-# Grave Scrabbler's enters trigger "if its madness cost was paid, you may return
-# target creature card from a graveyard to its owner's hand" parks as an
-# ``unparsed_condition`` residue.
-_MADNESS_PAID_RETURN_RX = re.compile(
-    r"\bif its madness cost was paid, you may return target creature card from a "
-    r"graveyard\b",
-    re.IGNORECASE,
-)
-
-
-def _madness_paid_return_parked(tree: ConceptTree) -> bool:
-    return _says(_MADNESS_PAID_RETURN_RX, tree.residues("unparsed_condition"))
-
-
-BRIDGES.update(
-    {
-        b.bridge_id: b
-        for b in (
-            Bridge(
-                bridge_id="madness_paid_etb_return_parse_failure",
-                key="self_etb_payload",
-                kind="upstream_parse_failure",
-                todo=_residue_todo(
-                    "Grave Scrabbler's enters trigger 'if its madness cost was "
-                    "paid, you may return target creature card'",
-                    "unparsed_condition",
-                ),
-                census=(
-                    "1 hit / the legal corpus (Grave Scrabbler), MTGJSON "
-                    "2026-10-17 @ phase v0.104.0, 2026-10-25"
-                ),
-                pins=("Grave Scrabbler",),
-                gap=_madness_paid_return_parked,
-                match=_madness_paid_return_parked,
             ),
         )
     }
@@ -5046,17 +4940,12 @@ def _hellbent_double_hollow(tree: ConceptTree) -> bool:
 # Double strike handed to creatures of yours in clauses phase parks or loses:
 # Sylvia Brightspear's "Dragons your team controls have double strike" (a
 # static_structure residue), Aradesh's "the creature that attacked gains double
-# strike", Sigarda's Vanguard's chosen creatures (the "choose any number of
-# creatures with different powers" clause parked, so the grant has no target),
-# Jin Sakai's modal "It gains double strike" (dropped behind a parked
+# strike", Jin Sakai's modal "It gains double strike" (dropped behind a parked
 # intervening-if), Urdnan's "it gains double strike … instead".
 _PARKED_DOUBLE_STRIKE_RX = re.compile(
     r"\b(?:your team controls have|the creature that attacked gains) "
     r"double strike\b",
     re.IGNORECASE,
-)
-_CHOSEN_CREATURES_RX = re.compile(
-    r"\bchoose (?:any number of )?creatures with different powers\b", re.IGNORECASE
 )
 _LONE_ATTACKER_DOUBLE_STRIKE_RX = re.compile(
     r"\bif no other creatures are attacking that player\b[^•]*•[^•]*\bit gains "
@@ -5093,17 +4982,6 @@ _FACE_EACH_PLAYER_DRAW_RX = re.compile(
     r"\beach player\b[^.]*\bdraws (?:two|three|four|five|six|seven) cards\b",
     re.IGNORECASE,
 )
-
-
-def _chosen_creatures_parked(tree: ConceptTree) -> bool:
-    """The parked "choose any number of creatures with different powers" whose
-    typed follow-up grants double strike (Sigarda's Vanguard's "Those creatures
-    gain double strike"). The choice parks alike on Sigardian Zealot, whose
-    chosen creatures gain vigilance: the keyword is read off the typed grant,
-    never assumed from the choice."""
-    return _parked_says(tree, _CHOSEN_CREATURES_RX) and not _no_double_strike_grant(
-        tree
-    )
 
 
 def _no_double_strike_grant(tree: ConceptTree) -> bool:
@@ -5281,27 +5159,6 @@ BRIDGES.update(
                 match=_double_strike_parked,
             ),
             Bridge(
-                bridge_id="chosen_creatures_double_strike_parked",
-                key="team_boost_or_grant",
-                subject="double strike",
-                kind="upstream_parse_failure",
-                todo=_upstream(
-                    "Sigarda's Vanguard's 'choose any number of creatures with "
-                    "different powers' parks, so 'Those creatures gain double "
-                    "strike' has no target. Retires on the bump that types the "
-                    "choice"
-                ),
-                # Sigardian Zealot parks the same choice but grants vigilance:
-                # out since 2026-11-25 (it read double strike before).
-                census=(
-                    "1 hit / the legal corpus (Sigarda's Vanguard), MTGJSON "
-                    "2026-11-17 @ phase v0.131.0, 2026-11-25"
-                ),
-                pins=("Sigarda's Vanguard",),
-                gap=_chosen_creatures_parked,
-                match=_chosen_creatures_parked,
-            ),
-            Bridge(
                 bridge_id="lone_attacker_double_strike_dropped",
                 key="keyword_grant_target",
                 subject="double strike",
@@ -5448,15 +5305,11 @@ BRIDGES.update(
 # match too), so either way a bump that types the clause retires the row. A type
 # the card grants pages the tribe's main page only (scope ``any``): a grant is
 # the enabler, not a payoff.
-_GOBLINS_DEVOURED_RX = re.compile(r"\bnumber of Goblins it devoured\b", re.IGNORECASE)
 _ELF_CARD_TO_HAND_RX = re.compile(
     r"\bup to one Elf card from among them into your hand\b", re.IGNORECASE
 )
 _ZOMBIE_REFERENCE_PARKED_RX = re.compile(r"\bZombies you control gain\b", re.IGNORECASE)
 _ZOMBIE_GRANT_DROPPED_RX = re.compile(r"\band is a black Zombie\b", re.IGNORECASE)
-_BLOCKED_BY_ZOMBIE_RX = re.compile(
-    r"\bthat blocked or was blocked by a Zombie\b", re.IGNORECASE
-)
 _PERPETUAL_DRAGON_GRANT_RX = re.compile(
     r"\bperpetually becomes a Dragon\b", re.IGNORECASE
 )
@@ -5484,10 +5337,6 @@ def _names_yours(tree: ConceptTree, subtype: str) -> bool:
 
 def _names_any(tree: ConceptTree, subtype: str) -> bool:
     return subtype in subtype_refs(tree).any_side
-
-
-def _goblins_devoured_parked(tree: ConceptTree) -> bool:
-    return _parked_says(tree, _GOBLINS_DEVOURED_RX)
 
 
 def _no_elf_reference(tree: ConceptTree) -> bool:
@@ -5561,17 +5410,6 @@ BRIDGES.update(
     {
         b.bridge_id: b
         for b in (
-            # A Goblin sacrifice outlet (CR 702.82a devour) whose payoff counts
-            # the Goblins it devoured.
-            _reference_row(
-                "goblins_devoured_parked",
-                "Goblin",
-                "upstream_parse_failure",
-                "Voracious Dragon's 'twice the number of Goblins it devoured'",
-                ("Voracious Dragon",),
-                _goblins_devoured_parked,
-                _oracle_match(_GOBLINS_DEVOURED_RX),
-            ),
             _reference_row(
                 "elf_card_to_hand_dropped",
                 "Elf",
@@ -5600,19 +5438,6 @@ BRIDGES.update(
                 ("Nim Deathmantle",),
                 _no_zombie_reference_any_side,
                 _oracle_match(_ZOMBIE_GRANT_DROPPED_RX),
-                scope="any",
-            ),
-            _reference_row(
-                "blocked_by_zombie_dropped",
-                "Zombie",
-                # dropped whole through v0.118.0; phase v0.131.0 parks the whole
-                # spell as a ``block_history_partner`` residue (the exile itself
-                # recovered, the Zombie reference not)
-                "upstream_parse_failure",
-                "Time to Reflect's 'that blocked or was blocked by a Zombie this turn'",
-                ("Time to Reflect",),
-                _no_zombie_reference_any_side,
-                _oracle_match(_BLOCKED_BY_ZOMBIE_RX),
                 scope="any",
             ),
             _reference_row(
@@ -5922,19 +5747,6 @@ _KEYWORD_BODY_ROWS: tuple[tuple[str, str, str, str, tuple[str, ...], str], ...] 
         ),
         ("Sinister Concierge",),
         r"\byou may exile it and put three time counters on it\b",
-    ),
-    (
-        "graveyard_card_suspended_owner_dropped",
-        "haste",
-        "dropped_clause",
-        (
-            "Soovril, Patient Antiquarian's 'target nonland card in exile that was "
-            "put there from your graveyard this turn' (typed with no owner, so "
-            "``crosswalk.suspends_own_card`` can't tell it's yours) that 'gains "
-            "suspend' (CR 702.62a: a creature spell cast this way gains haste)"
-        ),
-        ("Soovril, Patient Antiquarian",),
-        r"\bput there from your graveyard this turn\. If it doesn't have suspend\b",
     ),
     (
         "each_other_player_dragon_flying",
@@ -6599,23 +6411,20 @@ BRIDGES.update(
                     key="exile_removal",
                     kind="upstream_parse_failure",
                     todo=_upstream(
-                        "four single-target exiles parked whole (unparsed conditions, "
-                        "a secret choice, a per-player target): Kaya, Spirits' "
-                        "Justice, O-Kagachi, Vengeful Kami, Stalking Leonin, Time to "
-                        "Reflect. Retires card by card on the bump that "
+                        "three single-target exiles parked whole (unparsed "
+                        "conditions, a secret choice, a per-player target): Kaya, "
+                        "Spirits' Justice, O-Kagachi, Vengeful Kami, Stalking "
+                        "Leonin. Retires card by card on the bump that "
                         "types each exile, or once the leave walk reads a recovered "
                         "exile of a target permanent (the link then carries it)"
                     ),
                     census=(
-                        "4 hits / every card the bulk holds, one a clause (Kaya, "
+                        "3 hits / every card the bulk holds, one a clause (Kaya, "
                         "Spirits' Justice, O-Kagachi, Vengeful Kami, Stalking "
-                        f"Leonin, Time to Reflect), {_CENSUS_V148}"
+                        f"Leonin), {_CENSUS_V148}"
                     ),
-                    pins=(
-                        "O-Kagachi, Vengeful Kami",
-                        "Stalking Leonin",
-                        "Time to Reflect",
-                    ),
+                    # (Our own parser reads Time to Reflect.)
+                    pins=("O-Kagachi, Vengeful Kami", "Stalking Leonin"),
                     gap=_parked_target_exile_unlinked,
                     match=_parked_target_exile,
                 ),
@@ -7258,27 +7067,24 @@ def _event_opened_parked_damage_unlinked(tree: ConceptTree) -> bool:
     return _event_opened_parked_damage(tree) and _no_removal_link(tree)
 
 
-# Nine burns to any target phase v0.133.0 parks with an amount it cannot bind (a
-# power, a count, an X "where X is ..."): the leave walk reads a parked damage
-# only where its clause states a fixed amount (``deaths._recovered_amount``, over
+# Burns to any target phase v0.133.0 parks with an amount it cannot bind (a power, a
+# count, an X "where X is ..."): the leave walk reads a parked damage only where its
+# clause states a fixed amount (``deaths._recovered_amount``, over
 # ``clause_grammar.stated_damage``) and holds the rest rather than read them as a
 # kill of any creature. Ian the Reckless ("deal damage equal to its power to you
 # and any target"), Morgue Burst, Rumbling Aftershocks, Sentinel Tower and
-# Voracious Dragon park the damage clause; Mount Velus Manticore, Niv-Mizzet,
-# Guildpact, Porcuparrot and Zenith Flare park the "where X is ..." their damage
-# deals. The read is of the clause the recovery stage reads as damage
-# (``recovered_by`` "damage"), so the same "where X" parked on another verb is
-# none of these (Archipelagore's tap, Insatiable Hemophage's life loss).
+# Voracious Dragon park the damage clause; Mount Velus Manticore, Porcuparrot and
+# Zenith Flare park the "where X is ..." their damage deals. The read is of the
+# clause the recovery stage reads as damage (``recovered_by`` "damage"), so the same
+# "where X" parked on another verb is none of these (Archipelagore's tap, Insatiable
+# Hemophage's life loss).
 _COUNTED_PARKED_DAMAGE_RX = re.compile(
     r"^(?:deal damage equal to its power to you and any target"
     r"|deal damage to any target equal to the power of the card returned this way"
     r"|deal damage to any target equal to the number of times that spell was kicked"
     r"|deal damage to any target equal to 1 plus the number of instant and sorcery "
     r"spells cast before that spell"
-    r"|deal damage to any target equal to twice the number of goblins it devoured"
     r"|where X is the number of card types the discarded card has"
-    r"|where X is the number of different color pairs among permanents you control "
-    r"that are exactly two colors"
     r"|where X is the number of times ~ has mutated"
     r"|where X is the number of cards with a cycling ability in your graveyard)$",
     re.IGNORECASE,
@@ -7294,23 +7100,6 @@ def _counted_parked_damage(tree: ConceptTree) -> bool:
 
 def _counted_parked_damage_unlinked(tree: ConceptTree) -> bool:
     return _counted_parked_damage(tree) and _no_removal_link(tree)
-
-
-# Shackles of Treachery: "Until end of turn, it gains haste and 'Whenever this
-# creature deals damage, destroy target Equipment attached to it.'" Phase parks
-# the granted trigger's destroy ("destroy target Equipment attached to it"); the
-# leave walk reads no parked clause inside a granted body.
-_GRANTED_PARKED_DESTROY_RX = re.compile(
-    r"^destroy target equipment attached to it$", re.IGNORECASE
-)
-
-
-def _granted_parked_destroy(tree: ConceptTree) -> bool:
-    return _says(_GRANTED_PARKED_DESTROY_RX, tree.residues())
-
-
-def _granted_parked_destroy_unlinked(tree: ConceptTree) -> bool:
-    return _granted_parked_destroy(tree) and _no_removal_link(tree)
 
 
 # Callidus Assassin's "except it has 'When this creature enters, destroy up to one
@@ -7612,7 +7401,7 @@ BRIDGES.update(
                     key="removal",
                     kind="upstream_parse_failure",
                     todo=_upstream(
-                        "nine burns to any target parked with an amount phase cannot "
+                        "burns to any target parked with an amount phase cannot "
                         "bind (a power, a count, an X). Retires card by card on the "
                         "bump that types each amount, or once the leave walk reads a "
                         "parked damage of a counted amount (``deaths."
@@ -7627,36 +7416,16 @@ BRIDGES.update(
                     ),
                     pins=(
                         "Ian the Reckless",
-                        # Morgue Burst and Zenith Flare are read by our own parser.
+                        # Our own parser reads Morgue Burst, Voracious Dragon and Zenith
+                        # Flare.
                         "Mount Velus Manticore",
                         "Porcuparrot",
                         "Rumbling Aftershocks",
                         "Sentinel Tower",
-                        "Voracious Dragon",
                     ),
                     gap=_counted_parked_damage_unlinked,
                     match=_counted_parked_damage,
                 ),
-            ),
-            *_removal_rows(
-                Bridge(
-                    bridge_id="granted_parked_destroy_unread",
-                    key="removal",
-                    kind="upstream_parse_failure",
-                    todo=_upstream(
-                        "Shackles of Treachery's granted 'destroy target Equipment "
-                        "attached to it', parked. Retires on the bump that types it, "
-                        "or once the leave walk reads a parked clause inside a "
-                        "granted body"
-                    ),
-                    census=(
-                        "1 hit / every card the bulk holds (Shackles of Treachery), "
-                        f"{_REMOVAL_KEYS_CENSUS}"
-                    ),
-                    pins=("Shackles of Treachery",),
-                    gap=_granted_parked_destroy_unlinked,
-                    match=_granted_parked_destroy,
-                )
             ),
             *_removal_rows(
                 Bridge(

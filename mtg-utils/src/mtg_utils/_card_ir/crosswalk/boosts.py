@@ -51,6 +51,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     names_attached_object,
     pt_mod_signs,
     pump_raises,
+    set_it_names,
     tag_of,
     targets_the_card,
     trigger_damage_kind,
@@ -396,6 +397,8 @@ def trigger_referent(unit: AbilityUnit, static_def: object) -> object | None:
         "ParentTarget"
     ):
         return None
+    if set_it_names(unit, static_def, getattr(static_def, "affected", None)):
+        return None
     found = _anaphora(unit)
     if id(static_def) in found.threaded or id(static_def) in found.delayed:
         return None
@@ -508,6 +511,9 @@ def object_recipient(
             # +X/+X" (Spry and Mighty): the objects a choice named
             group = chosen_filter(chosen_group(unit, node))
         return "unknown" if group is None else object_recipient(unit, group)
+    if (choice := set_it_names(unit, node, target)) is not None:
+        chosen = chosen_filter(choice)
+        return "unknown" if chosen is None else object_recipient(unit, chosen)
     if tag in ("ParentTarget", "ParentTargetSlot"):
         found = _anaphora(unit)
         threaded = found.threaded.get(id(node))
