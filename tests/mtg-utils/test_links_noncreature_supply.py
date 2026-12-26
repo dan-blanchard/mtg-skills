@@ -27,7 +27,7 @@ def _data() -> dict:
 def test_the_data_file_is_the_scripts_byte_for_byte():
     raw = files("mtg_utils").joinpath("data/noncreature_supply.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "302ed3c8e8cfc3fc7d5c3777d26e36b9a7e97c929ad4f58aa449061ad5bd6f54"
+        "457afb08bf83ef48a028adb80a848bdd554f6868fae75342785bcc1e246fa8c5"
     )
 
 

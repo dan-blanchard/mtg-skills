@@ -787266,6 +787266,259 @@
     "type_line": "Instant"
    }
   },
+  "Fiery Annihilation": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "~ deals 5 damage to target creature. Exile up to one target Equipment attached to that creature. If that creature would die this turn, exile it instead.",
+       "duration": null,
+       "effect": {
+        "amount": {
+         "type": "Fixed",
+         "value": 5
+        },
+        "target": {
+         "controller": null,
+         "properties": [],
+         "type": "Typed",
+         "type_filters": [
+          "Creature"
+         ]
+        },
+        "type": "DealDamage"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "destination": "Exile",
+         "enter_tapped": false,
+         "enter_transformed": false,
+         "enters_attacking": false,
+         "origin": null,
+         "owner_library": false,
+         "target": {
+          "controller": null,
+          "properties": [
+           {
+            "to": {
+             "slot": 0,
+             "type": "DeclaredTarget"
+            },
+            "type": "AttachedTo"
+           }
+          ],
+          "type": "Typed",
+          "type_filters": [
+           {
+            "Subtype": "Equipment"
+           }
+          ]
+         },
+         "type": "ChangeZone"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "multi_target": {
+         "max": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "min": 0
+        },
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": {
+         "condition": null,
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "replacement": {
+           "condition": null,
+           "consume_on_apply": true,
+           "description": null,
+           "destination_zone": "Graveyard",
+           "event": "Moved",
+           "execute": {
+            "condition": null,
+            "cost": null,
+            "description": null,
+            "duration": null,
+            "effect": {
+             "destination": "Exile",
+             "enter_tapped": false,
+             "enter_transformed": false,
+             "enters_attacking": false,
+             "origin": "Battlefield",
+             "owner_library": false,
+             "target": {
+              "type": "SelfRef"
+             },
+             "type": "ChangeZone"
+            },
+            "forward_result": false,
+            "kind": "Spell",
+            "optional": false,
+            "optional_targeting": false,
+            "sub_ability": null,
+            "target_prompt": null
+           },
+           "expiry": {
+            "type": "EndOfTurn"
+           },
+           "mode": {
+            "type": "Mandatory"
+           },
+           "valid_card": {
+            "type": "SelfRef"
+           }
+          },
+          "target": {
+           "index": 0,
+           "type": "ParentTargetSlot"
+          },
+          "type": "AddTargetReplacement"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": null,
+         "target_prompt": null
+        },
+        "sub_link": "SequentialSibling",
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Instant"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Red"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "standard": "legal",
+      "standardbrawl": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [
+       "Red"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "54fe00aa-d284-48f9-b5a2-1bd4c5fa8e58"
+      ]
+     },
+     "name": "Fiery Annihilation",
+     "non_ability_text": null,
+     "oracle_text": "Fiery Annihilation deals 5 damage to target creature. Exile up to one target Equipment attached to that creature. If that creature would die this turn, exile it instead.",
+     "power": null,
+     "printings": [
+      "FDN"
+     ],
+     "rarities": [
+      "uncommon"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2024-11-08",
+       "text": "Fiery Annihilation can target a creature that has no Equipment attached to it."
+      },
+      {
+       "date": "2024-11-08",
+       "text": "Fiery Annihilation's replacement effect will exile the target creature if it would die this turn for any reason, not just due to lethal damage."
+      },
+      {
+       "date": "2024-11-08",
+       "text": "If the target Equipment is no longer attached to the target creature when Fiery Annihilation resolves, it won't be exiled."
+      },
+      {
+       "date": "2024-11-08",
+       "text": "If the target creature is an illegal target when Fiery Annihilation begins to resolve, the target Equipment (if any) won't be exiled."
+      }
+     ],
+     "scryfall_oracle_id": "d44f3724-17b7-48f0-885d-75292669f971",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 3.0,
+    "color_identity": [
+     "R"
+    ],
+    "colors": [
+     "R"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "legal",
+     "standardbrawl": "legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2}{R}",
+    "name": "Fiery Annihilation",
+    "oracle_id": "d44f3724-17b7-48f0-885d-75292669f971",
+    "oracle_text": "Fiery Annihilation deals 5 damage to target creature. Exile up to one target Equipment attached to that creature. If that creature would die this turn, exile it instead.",
+    "type_line": "Instant"
+   }
+  },
   "Fiery Confluence": {
    "phase_records": [
     {

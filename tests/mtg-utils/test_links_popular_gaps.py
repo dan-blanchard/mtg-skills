@@ -56,13 +56,28 @@ def _learned(name: str) -> dict[str, float]:
 
 # ── the Equipment on the creature a removal names ────────────────────────────────
 def test_the_equipment_on_the_creature_goes_with_it():
-    """Two in three copies are cast, at five mana round turn 6 or 7, where 8 to 9 in a
-    hundred opponents have an Equipment (``data/noncreature_supply.json``)."""
+    """FIN's log: an opponent has an Equipment at 45 in a hundred casts of Light of
+    Judgment and loses it at 23, .70 casts a copy: .16. FDN's, at Fiery Annihilation's:
+    7 and 5, .83 casts: .04."""
+    part = "theirs: artifact"
+    assert 0.13 < _printed("Light of Judgment", "removal", part) < 0.19
+    assert 0.03 < _printed("Fiery Annihilation", "removal", part) < 0.05
     got = nc.permanents_removed(test_card("Light of Judgment"), LIMITED)
-    assert 0.045 < got.theirs.kinds.artifact < 0.07
     assert nc.RIDES_ALONG in got.theirs.words
     assert nc.TIMED_FLOOR not in got.theirs.words
     assert not _silent("Light of Judgment")
+
+
+def test_an_equipment_counted_in_no_set_of_the_card_has_a_word():
+    """Turn to Slag ("destroy all Equipment attached to that creature") is in none of
+    the counted sets, and Commander's decks are not Final Fantasy's."""
+    slag = nc.permanents_removed(test_card("Turn to Slag"), COUNTED)
+    assert slag.theirs.kinds.total == 0
+    assert nc.ALONG_ELSEWHERE in {word for word, _verb in slag.left}
+    table = COUNTED_BOARDS["commander"]
+    light = nc.permanents_removed(test_card("Light of Judgment"), table)
+    assert light.theirs.kinds.total == 0
+    assert nc.ALONG_ELSEWHERE in light.theirs.words
 
 
 # ── any number of your lands tapped for what follows ─────────────────────────────

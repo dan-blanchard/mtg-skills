@@ -16391,6 +16391,90 @@
    }
   }
  },
+ "attached": {
+  "what": "an Equipment that goes with the creature a removal names ('destroy up to one Equipment attached to that creature'), by the set the removal is played in. there: the share of the user's own turns t (start; 15 and later the last) on which the opponent has an Equipment out, tokens in. taken: the opponents' Equipment gone on the turn of a cast of counted_on, less those gone on the same turns without it (own turn, whose turn, one there), over the casts by turn times `there`; so casts by turn x there x taken is what the log has",
+  "script": "~/mtg/tuner-work/cause-graph/impact/mend-popular-gaps/c2_equipment.py + write_attached.py",
+  "sets": {
+   "FDN": {
+    "there": {
+     "1": 0.006419,
+     "2": 0.022872,
+     "3": 0.042113,
+     "4": 0.056469,
+     "5": 0.068576,
+     "6": 0.078449,
+     "7": 0.086057,
+     "8": 0.091867,
+     "9": 0.095814,
+     "10": 0.099463,
+     "11": 0.102317,
+     "12": 0.105255,
+     "13": 0.108643,
+     "14": 0.111718,
+     "15": 0.117256
+    },
+    "states": {
+     "1": 790010,
+     "2": 789910,
+     "3": 789188,
+     "4": 784884,
+     "5": 769072,
+     "6": 725992,
+     "7": 642450,
+     "8": 528200,
+     "9": 406706,
+     "10": 296632,
+     "11": 207922,
+     "12": 141874,
+     "13": 94732,
+     "14": 62756,
+     "15": 118979
+    },
+    "taken": 0.632483,
+    "casts": 34223,
+    "counted_on": "Fiery Annihilation"
+   },
+   "FIN": {
+    "there": {
+     "1": 0.004106,
+     "2": 0.075782,
+     "3": 0.194755,
+     "4": 0.282328,
+     "5": 0.347315,
+     "6": 0.396715,
+     "7": 0.433775,
+     "8": 0.46063,
+     "9": 0.480543,
+     "10": 0.493682,
+     "11": 0.505691,
+     "12": 0.516103,
+     "13": 0.523846,
+     "14": 0.53397,
+     "15": 0.550265
+    },
+    "states": {
+     "1": 766034,
+     "2": 765943,
+     "3": 765398,
+     "4": 762433,
+     "5": 751438,
+     "6": 719081,
+     "7": 645590,
+     "8": 530715,
+     "9": 399400,
+     "10": 277450,
+     "11": 180648,
+     "12": 112094,
+     "13": 66657,
+     "14": 38549,
+     "15": 49856
+    },
+    "taken": 0.527678,
+    "casts": 37977,
+    "counted_on": "Light of Judgment"
+   }
+  }
+ },
  "known_answers": [
   "PASS  1. theirs, start of own turn 5, ae_nt: 5,303,599 of 16,625,212 = 0.319009 (the blind re-derivation's answer.txt: equal)",
   "PASS  2. the run's noncreature-supply.json, every share, mean, token and states cell against this recomputation (rounded to 6): 0 differences of 4,000 cells",
