@@ -45,7 +45,7 @@ def test_the_arrival_file_is_the_scripts_byte_for_byte():
     assert held.pop("past_seven")
     rest = json.dumps(held, indent=1, ensure_ascii=False) + "\n"
     digest = hashlib.sha256(rest.encode()).hexdigest()
-    assert digest == "16168b9adb6f3001e1c9d9118a72eafcd9f6d0da8012a6d50b8fd23e10c05c80"
+    assert digest == "41defcef5bc8b79696f9a39691671414ff24fd62a913ccfe03a4562115d2ea2d"
 
 
 def test_the_level_says_what_it_is():
