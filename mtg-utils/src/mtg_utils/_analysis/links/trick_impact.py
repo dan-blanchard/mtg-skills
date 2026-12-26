@@ -652,6 +652,17 @@ def _of_its_use(lk: BoostLink, link: BoostLink) -> bool:
     return lk.unit == link.unit and not another_option(lk, link)
 
 
+def _of_one_cast(lk: BoostLink, link: BoostLink, card: dict) -> bool:
+    """:func:`_of_its_use`, or another mode of a cast that takes them all (``card`` read
+    as a way with more modes than one, ``ways.card_casts``: escalate, entwine, spree):
+    its modes are then instructions of one spell, done one after another (CR 608.2c),
+    and may name one creature (CR 115.3)."""
+    kind, taken = picks_of(split_id(str(card.get("oracle_id") or ""))[1])
+    both = kind == MODES and len(taken) > 1 and lk.ability == link.ability
+    apart = own_choice(lk.option) or own_choice(link.option)
+    return _of_its_use(lk, link) or (both and not apart)
+
+
 def _in_reach(link: BoostLink, card: dict, *, alone: bool) -> list[BoostLink]:
     """The boost links the run's rules look at for ``link``: its faces', or with
     ``alone`` its own use's (:func:`_of_its_use`)."""
@@ -1388,7 +1399,10 @@ def _unit_trick(
         if (freed := _freed(link, card, board)) is not None:
             return freed
     if not row:
-        got = _alone(link, card, board, met=met) if word in _ALONE else None
+        # modes taken together: on one creature or on one each (:func:`_wide`)
+        several = word == MODAL and len(_each_creatures(link, card)) > 1
+        alone = word in _ALONE and not several
+        got = _alone(link, card, board, met=met) if alone else None
         if got is None and word in _WIDE:
             got = _wide(link, card, board, word)
         if got is None and word == HASTE_WORD and link.base_set:
@@ -1714,7 +1728,9 @@ def _wide_pump(link: BoostLink, card: dict) -> tuple[BoostLink, ...]:
     held = [
         lk
         for lk in card_boost_links(card)
-        if _of_its_use(lk, link) and one_turn(lk) and not (lk.conditional or lk.parked)
+        if _of_one_cast(lk, link, card)
+        and one_turn(lk)
+        and not (lk.conditional or lk.parked)
     ]
     if (
         any(lk.delivery != _SPELL for lk in held)
@@ -1889,16 +1905,18 @@ def _on_another(link: BoostLink, card: dict, board: Board) -> float:
 
 
 def _each_creatures(link: BoostLink, card: dict) -> tuple[tuple[BoostLink, ...], ...]:
-    """What a spell with no modes gives each creature it pumps, a creature for each
-    object its instructions name (``BoostLink.acts_on``); one for a pump-all, and none
-    where the wide reading does not read the unit."""
+    """What a spell with no modes, or a cast that takes more than one of them, gives
+    each creature it pumps, a creature for each object its instructions name
+    (``BoostLink.acts_on``); one for a pump-all, and none where the wide reading does
+    not read the unit."""
     pump = _wide_pump(link, card)
-    if not pump or pump[0].who == _GROUP or link.key_units > 1:
+    modal = link.key_units > 1 and len({lk.unit for lk in pump}) == 1
+    if not pump or pump[0].who == _GROUP or modal:
         return (pump,) if pump else ()
     by: dict[str, list[BoostLink]] = {}
     for lk in card_boost_links(card):
         if (
-            _of_its_use(lk, link)
+            _of_one_cast(lk, link, card)
             and one_turn(lk)
             and lk.who == _ONE
             and lk.side in _SIDES

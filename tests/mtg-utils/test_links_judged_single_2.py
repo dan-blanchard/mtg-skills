@@ -8,6 +8,7 @@ from mtg_utils import testkit
 from mtg_utils._analysis import value_readout as vr
 from mtg_utils._analysis.links import arriving_bodies, how_many, ways
 from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.learned import learned_lines
@@ -261,3 +262,29 @@ def test_an_it_of_a_spell_is_the_creature_it_named_before():
     # "If target creature has toughness 5 or greater, it gets +4/-4": no target is typed
     lust = card_boost_links(testkit.test_card("Blood Lust"))
     assert {lk.who for lk in lust} == {"unknown"}
+
+
+def test_two_modes_taken_together_are_one_pump_on_one_creature():
+    """Borrowed Hostility's cast with escalate paid: "Target creature gets +3/+0" and
+    "Target creature gains first strike" may name one creature (CR 115.3): the row of +3/+0
+    and first strike (.0857 killed, .308 kept, .314 damage) on the .377 of the casts that
+    pay four mana. It read the first mode alone (.033, -.029, .133). The page takes each
+    figure's best way, which stays one mode's."""
+    card = testkit.test_card("Borrowed Hostility")
+    first, _second, both = ways.card_casts(card)
+    paid = ways._pays_too(card, im.LIMITED, first, both)
+    got = tr.tricks(*ways.cast_on(card, im.LIMITED, first, both, paid))
+    for part, by_hand in (
+        (got.kills, 0.0857 * 0.377),
+        (got.kept, 0.308 * 0.377),
+        (got.damage, 0.314 * 0.377),
+    ):
+        assert near(part, by_hand)
+
+
+def test_two_modes_for_all_your_creatures_are_one_pump_of_all():
+    """Borrowed Grace, +2/+0 and +0/+2 for {1}{W} more: the toughness keeps a little more
+    on the casts that pay both (.2258 for .2235)."""
+    assert near(
+        value("Borrowed Grace", "boosts", "yours, kept by a trick"), 0.2258, by=0
+    )
