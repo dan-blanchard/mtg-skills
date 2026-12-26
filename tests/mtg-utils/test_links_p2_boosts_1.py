@@ -25,16 +25,16 @@ from mtg_utils._analysis.links.impact import LIMITED
         ("Cursed Courtier", -4.40, -2.60),
         (
             "Honored Dreyleader",
-            0.235,
-            0.392,
+            0.469,  # the step on the same creature, 2026-12-25
+            0.782,  # the step on the same creature, 2026-12-25
         ),  # event counted (worked: Dreyleader, Torgal, Wildgrowth)
         ("Mutagen Man, Living Ooze", 2.60, 4.40),
-        ("Goblin Morningstar", 2.40, 4.00),
-        ("Cryptic Coat", 2.10, 3.50),
+        ("Goblin Morningstar", 1.24, 2.07),  # the step on the same creature, 2026-12-25
+        ("Cryptic Coat", 0.453, 0.756),  # the step on the same creature, 2026-12-25
         (
             "Ultros, Obnoxious Octopus",
-            0.06,
-            0.10,
+            0.0825,  # the step on the same creature, 2026-12-25
+            0.138,  # the step on the same creature, 2026-12-25
         ),  # eight mana spent on .015 of turn 7's casts (.083 of six x .43 x .43)
     ],
 )
@@ -45,11 +45,21 @@ def test_a_boost_is_near_its_hand_figure(name, low, high):
 @pytest.mark.parametrize(
     ("name", "at", "low", "high"),
     [
-        ("Longshot Squad", 1, 0.17, 0.28),
+        (
+            "Longshot Squad",
+            1,
+            0.222,
+            0.366,
+        ),  # the step on the same creature, 2026-12-25
         ("Diminisher Witch", 0, 1.10, 1.84),
         ("Gadwick's First Duel", 0, 1.35, 2.25),
         # on another small creature of yours where one is there (.41 to .70 of turns)
-        ("Spiteful Hexmage", 0, -1.20, -0.60),
+        (
+            "Spiteful Hexmage",
+            0,
+            -2.00,
+            -0.999,
+        ),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_one_line_is_near_its_hand_figure(name, at, low, high):
@@ -104,7 +114,9 @@ def test_artifacts_tapped_are_the_artifacts_you_have():
     assert (link.amount, link.counts) == ("counted", f"{having.YOURS}Type:Artifact")
     # its own Robot, made at five mana, is an artifact more on a few late turns: .31 of
     # the average deck's alone
-    assert 0.32 <= ab.ability_boosts(card, LIMITED).yours <= 0.38
+    assert (
+        0.173 <= ab.ability_boosts(card, LIMITED).yours <= 0.206
+    )  # the step on the same creature, 2026-12-25
 
 
 def test_two_kinds_no_file_counts_as_one_are_counted_apart():

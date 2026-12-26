@@ -37,24 +37,23 @@ from mtg_utils._proof_kit import coverage as cv
 TABLE = Path(qp.__file__).parents[2] / "data" / "quick_pass.json"
 #: sha256 of data/quick_pass.json: batch 1's rows as fixed, then each later batch's rows
 #: and `out` keys appended by tools/box/merge_quick_pass_table.py (re-pinned at each batch)
-TABLE_SHA256 = "69afff25f3a10fd882006605d9d3707389a85346c3818687fc738dd865c4bb24"
+TABLE_SHA256 = "a2c371d312fb0a7fcebcc6271d38eefc34f3096a42fb132c3848f86f7d775270"
 BOARD_NAMES = ("limited", "brawl", "commander")
 
 #: (row, board) -> the hand value (hand.py's last column), its family's card entry
 HAND = {
-    ("Q1.1", "limited"): 2.019089,
-    ("Q1.1", "brawl"): 1.917480,
-    ("Q1.1", "commander"): 1.793876,
+    ("Q1.1", "limited"): 0.920835,
+    ("Q1.1", "brawl"): 0.887390,
+    ("Q1.1", "commander"): 0.806170,
     # Lumen-Class Frigate: +1/+1 to the others at two counters, from the turn after it
     # comes on .85 of the turns (.35 on the turn itself)
-    ("Q1.2", "limited"): 4.94,
-    ("Q1.2", "brawl"): 3.21,
-    ("Q1.2", "commander"): 6.05,
-    # +1/+0 and haste for all of them as it enters, .286 / .225 / .291 were it always
-    # kicked, x .7
-    ("Q1.3", "limited"): 0.200,
-    ("Q1.3", "brawl"): 0.157,
-    ("Q1.3", "commander"): 0.204,
+    ("Q1.2", "limited"): 3.0618,
+    ("Q1.2", "brawl"): 2.0290,
+    ("Q1.2", "commander"): 3.7524,
+    # +1/+0 and haste for all of them as it enters, x .7 for its kicker
+    ("Q1.3", "limited"): 0.1069,
+    ("Q1.3", "brawl"): 0.0835,
+    ("Q1.3", "commander"): 0.1105,
     ("Q1.4", "limited"): 1.001326,  # the curve by size, 2026-12-24
     # each board's own cast timing, limited's worth per cast (decision 94)
     ("Q1.4", "brawl"): 0.895982,

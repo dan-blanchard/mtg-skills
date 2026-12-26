@@ -5565,13 +5565,14 @@ def link_boosted(
                 marks.append(THEIRS)
             elif link.side == "either":
                 marks.append(EITHER)
-    if not value and not life:
-        if kind == ON_ITSELF and any(w for _turn, w in profile):
+    unread = bool(link.narrowed) and _mostly_unread(link)
+    if unread or (not value and not life):
+        if unread:
+            word = UNREAD_GROUP
+        elif kind == ON_ITSELF and any(w for _turn, w in profile):
             word = NO_GAIN
         elif not events:
             word = NO_USE
-            if link.narrowed and _mostly_unread(link):
-                word = UNREAD_GROUP
         elif repeats_unread(link, card, board):
             word = REPEATS_UNREAD
         else:

@@ -1504,14 +1504,6 @@ def _as_read(side: str, body: CreatureBody) -> CreatureBody:
     return replace(body, toughness=min(body.toughness or 0, most))
 
 
-def _own_half() -> float:
-    """The share of a round's worth your own turn is (``boost_impact``'s ``half_round``,
-    G223.1)."""
-    from mtg_utils._analysis.links import boost_impact as bi
-
-    return bi.ability_boost_rates()["read"]["half_round"][bi.TURN]["own"]
-
-
 def _rents(
     side: str,
     body: CreatureBody,
@@ -1551,7 +1543,7 @@ def _rents(
         # power as toughness: over a round a point of toughness is worth the more, but
         # as it blocks, and nothing says how much of either is the attack's (LOW)
         more = (sum(body.own_turn) - (body.size or 0)) / len((POWER, TOUGHNESS))
-        points = step_of(side, body, more, more, turn) * _own_half()
+        points = step_of(side, body, more, more, turn) * qp.factor(qp.row(OWN_TURN_ROW))
         rows.append((OWN_TURN_SOURCE, STATED, points * (1 - held_back)))
     why, lost = _blocks_lost(body, condition)
     if lost:

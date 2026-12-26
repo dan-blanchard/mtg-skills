@@ -175,7 +175,7 @@ def test_a_mode_that_makes_one_keeps_its_own_mark():
 def test_the_mark_moves_no_figure_of_the_tokens_own_anthem():
     # her own tokens at the counted casts of noncreature spells, as on the readers' line
     figures = _family("boost").read(card("Vraska, Soul of Stone"), LIMITED, None)
-    assert [_near(f.value, 1.0471) for f in figures if f.part == "yours"] == [True]
+    assert [_near(f.value, 0.6122) for f in figures if f.part == "yours"] == [True]
 
 
 # ── the mana an opponent gets ────────────────────────────────────────────────────

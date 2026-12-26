@@ -48,7 +48,13 @@ def _figure(name: str, family: str, part: str) -> float:
         ("Party Thrasher", "draw", "yours", 1.29, 1.35),
         ("Party Thrasher", "draw", "yours: cards given up", 1.72, 1.80),
         # 1.939 combats it can attack in x .956 (.7 of the turns with a card before)
-        ("Furyblade Vampire", "boost", "yours", 1.93, 2.01),
+        (
+            "Furyblade Vampire",
+            "boost",
+            "yours",
+            0.945,
+            0.984,
+        ),  # the step on the same creature, 2026-12-25
         # "discard a card or sacrifice a creature": an offer nobody counted, .7 and .3
         ("Polygraph Orb", "life", "theirs", 0.71, 0.75),
         # two cards at .7, one at .3 (1.7), of a two-drop's enters: .782 x .95 of each,

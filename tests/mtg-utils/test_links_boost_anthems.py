@@ -38,17 +38,19 @@ def _sized(name: str, board) -> bi.Part:
 # hold's level (decision 45); the LIMITED values are the work order's hand values, unchanged.
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 7.4751), (BRAWL, 4.2717), (COMMANDER, 7.8377)],  # own-turns
+    [
+        (LIMITED, 4.8225),
+        (BRAWL, 2.7201),
+        (COMMANDER, 5.0874),
+    ],  # own-turns  ; the step on the same creature, 2026-12-25
 )
 def test_a_plain_anthem_reads_your_creatures_rent_difference_while_it_stays(
     board, hand
 ):
     """Glorious Anthem ("Creatures you control get +1/+1."): each own turn it is
     out, E[N] = P(N >= 1) E[N | N >= 1] creatures of yours (an enchantment is not
-    among them), each the band difference of the kinds' RENTS for P+T + 2 over
-    the entry-weighted mix, times the delivered share; stated (decision 29).
-    Excludes: no delivered share (7.1437 / 5.4588 / 9.3290), E[N | N >= 1] for a
-    noncreature (7.1231 / 7.1550 / 9.6209)."""
+    among them), each a turn of one point of power and one of toughness over the
+    entry-weighted mix, times the delivered share; stated (decision 29)."""
     got = bi.boosted(testkit.test_card("Glorious Anthem"), board)
     assert _between(got.yours, hand)
     assert got.status == bi.STATED
@@ -61,7 +63,11 @@ def test_a_plain_anthem_reads_your_creatures_rent_difference_while_it_stays(
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 4.5278), (COMMANDER, 4.8077)]
+    ("board", "hand"),
+    [
+        (LIMITED, 2.2915),
+        (COMMANDER, 2.0835),
+    ],  # the step on the same creature, 2026-12-25
 )  # own-turns
 def test_a_keyword_static_reads_the_printed_keywords_rent_on_creatures_without_it(
     board, hand
@@ -82,7 +88,11 @@ def test_a_keyword_static_reads_the_printed_keywords_rent_on_creatures_without_i
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 1.3260), (COMMANDER, 1.7005)]
+    ("board", "hand"),
+    [
+        (LIMITED, 1.3904),
+        (COMMANDER, 1.7005),
+    ],  # the step on the same creature, 2026-12-25
 )  # own-turns
 def test_a_narrowed_anthem_reads_its_groups_share_and_own_mix(board, hand):
     """Intangible Virtue ("Creature tokens you control get +1/+1 and have
@@ -98,10 +108,26 @@ def test_a_narrowed_anthem_reads_its_groups_share_and_own_mix(board, hand):
 @pytest.mark.parametrize(
     ("name", "board", "hand"),
     [
-        ("Elvish Archdruid", LIMITED, 0.2041),  # own-turns and own-kinds
-        ("Elvish Archdruid", COMMANDER, 0.2523),  # own-turns and own-kinds
-        ("Elesh Norn, Grand Cenobite", LIMITED, 7.3712),  # own-turns
-        ("Elesh Norn, Grand Cenobite", COMMANDER, 7.2126),  # own-turns
+        (
+            "Elvish Archdruid",
+            LIMITED,
+            0.1411,
+        ),  # own-turns and own-kinds  ; the step on the same creature, 2026-12-25
+        (
+            "Elvish Archdruid",
+            COMMANDER,
+            0.1735,
+        ),  # own-turns and own-kinds  ; the step on the same creature, 2026-12-25
+        (
+            "Elesh Norn, Grand Cenobite",
+            LIMITED,
+            4.0373,
+        ),  # own-turns  ; the step on the same creature, 2026-12-25
+        (
+            "Elesh Norn, Grand Cenobite",
+            COMMANDER,
+            3.9582,
+        ),  # own-turns  ; the step on the same creature, 2026-12-25
     ],
 )
 def test_a_lord_reads_the_other_creatures_of_yours(name, board, hand):
@@ -123,11 +149,15 @@ def test_a_lords_shrink_of_their_creatures_is_left_unsized():
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 11.7417), (COMMANDER, 15.5572)]
+    ("board", "hand"),
+    [
+        (LIMITED, 9.9203),
+        (COMMANDER, 13.3962),
+    ],  # the step on the same creature, 2026-12-25
 )  # own-turns
 def test_a_flying_grant_moves_a_body_to_the_flying_kind(board, hand):
     """Eldrazi Monument (+1/+1, flying, indestructible): every creature of yours
-    read as a flier of its grown band (flying is a kind, not a column; a flier
+    read as a flier of its grown size (flying is a line, not a column; a flier
     gains no flying, CR 702.9c); indestructible marked, the protection slice's."""
     part = _sized("Eldrazi Monument", board)
     assert _between(part.value, hand)
@@ -136,7 +166,10 @@ def test_a_flying_grant_moves_a_body_to_the_flying_kind(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 13.9262), (COMMANDER, 21.7109)],  # from the code
+    [
+        (LIMITED, 10.4386),
+        (COMMANDER, 16.1753),
+    ],  # from the code  ; the step on the same creature, 2026-12-25
 )  # own-turns
 def test_many_keywords_read_each_column_on_the_body_after_the_grant(board, hand):
     """Akroma's Memorial (flying, first strike, vigilance, trample, haste,
@@ -154,7 +187,10 @@ def test_many_keywords_read_each_column_on_the_body_after_the_grant(board, hand)
     ("board", "hand"),
     # own-turns and own-kinds; the Skeletons are among the others, a Zombie is none
     # (0.5739 and 0.4461 with it in their count)
-    [(LIMITED, 0.5371), (COMMANDER, 0.3977)],
+    [
+        (LIMITED, 0.3392),
+        (COMMANDER, 0.2467),
+    ],  # the step on the same creature, 2026-12-25
 )  # own-turns
 def test_the_arms_of_one_static_add(board, hand):
     """Death Baron ("Skeletons you control and other Zombies you control get +1/+1
@@ -170,9 +206,9 @@ def test_the_arms_of_one_static_add(board, hand):
 @pytest.mark.parametrize(
     ("board", "anthem"),
     [
-        (LIMITED, 3.7236),
-        (BRAWL, 2.6521),
-        (COMMANDER, 3.6493),
+        (LIMITED, 2.4225),  # the step on the same creature, 2026-12-25
+        (BRAWL, 1.7053),  # the step on the same creature, 2026-12-25
+        (COMMANDER, 2.3839),  # the step on the same creature, 2026-12-25
     ],  # own-turns  ; from the code
 )
 def test_an_anthem_and_counters_on_one_card_add_and_never_count_twice(board, anthem):

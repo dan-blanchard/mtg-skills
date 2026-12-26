@@ -38,20 +38,40 @@ def _between(value: float, hand: float) -> bool:
 POINTS = {
     # Q2.1, the card's own entering, one use an arrival, on your OTHER creatures (CR
     # 302.6): excludes the reading on every creature, 0.1714 / 0.1217 / 0.1543
-    ("Daybreak Charger", ab.ARRIVAL): (0.202429, 0.108731, 0.163064),
+    ("Daybreak Charger", ab.ARRIVAL): (
+        0.114139,
+        0.062712,
+        0.091738,
+    ),  # the step on the same creature, 2026-12-25
     # Q2.3, a step's trigger, one use an own turn out: excludes the event rate, x 0.5
-    ("Kamahl, Heart of Krosa", ab.STEP): (7.062737, 4.124157, 7.058859),
+    ("Kamahl, Heart of Krosa", ab.STEP): (
+        3.959572,
+        2.308308,
+        3.910375,
+    ),  # the step on the same creature, 2026-12-25
     # Q2.4, a cast trigger at Board.event_rate: excludes one use a turn, x 2
-    ("Balmor, Battlemage Captain", ab.EVENT_RULE): (0.984374, 0.872190, 0.860853),
+    ("Balmor, Battlemage Captain", ab.EVENT_RULE): (
+        0.563434,
+        0.521953,
+        0.460225,
+    ),  # the step on the same creature, 2026-12-25
     # Q2.4, another creature entering, at its counted rate
-    ("Ogre Battledriver", ab.EVENT_RULE): (0.466702, 0.465973, 0.467892),
+    ("Ogre Battledriver", ab.EVENT_RULE): (
+        0.272999,
+        0.262756,
+        0.265034,
+    ),  # the step on the same creature, 2026-12-25
     # Q2.5, a thin cell read anyway: T1 (an attack trigger on itself) and A2 (an
     # activation on one creature); excludes 0, the word
-    ("Lightfoot Rogue", ab.THIN_ROW): (1.721990, 1.578792, 1.480641),
+    ("Lightfoot Rogue", ab.THIN_ROW): (
+        1.233912,
+        1.128081,
+        1.039918,
+    ),  # the step on the same creature, 2026-12-25
     ("Wildheart Invoker", ab.THIN_ROW): (
-        0.223139,
-        0.179867,
-        0.192606,
+        0.201948,  # the step on the same creature, 2026-12-25
+        0.160959,  # the step on the same creature, 2026-12-25
+        0.173234,  # the step on the same creature, 2026-12-25
     ),  # trigger-rates-2
 }
 #: (card, its row) -> per board the hand's (kills, kept, damage) per seen copy
@@ -331,7 +351,9 @@ def test_a_progress_toward_a_count_on_its_own_card_is_out():
         assert got.value == 0.0
         assert got.word == ab.CONDITIONAL
     near = ab.ability_boosts(testkit.test_card("Akoum Hellhound"), BOARDS["limited"])
-    assert _between(near.yours, 0.96)  # .98 by hand (test_links_own_turns)
+    assert _between(
+        near.yours, 0.70
+    )  # .98 by hand (test_links_own_turns)  ; the step on the same creature, 2026-12-25
     assert ab.EVENT_RULE in _rows_of(near.parts)
 
 
@@ -351,7 +373,7 @@ def test_a_trigger_on_the_cards_own_event_off_the_battlefield_is_one_use():
     """F5: "When this card becomes plotted" fires once, from the hand, and no turn out
     reads it: one use at the counted share of casts plotted (row R2B.G10.p2)."""
     aloe = ab.ability_boosts(testkit.test_card("Aloe Alchemist"), BOARDS["limited"])
-    assert 0.32 < aloe.yours < 0.45
+    assert 0.174 < aloe.yours < 0.245  # the step on the same creature, 2026-12-25
     assert aloe.parts[0].status == qp.QUICK
 
 

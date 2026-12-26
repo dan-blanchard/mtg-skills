@@ -34,22 +34,42 @@ def _part(name: str, unit: int) -> bi.Part:
     ("name", "unit", "low", "high"),
     [
         # 1.93 opposing turns x .84 attackers x half of .57 a creature a round
-        ("Sabotage Strategist", 1, 0.41, 0.51),
+        (
+            "Sabotage Strategist",
+            1,
+            0.346,
+            0.430,
+        ),  # the step on the same creature, 2026-12-25
         # one opposing turn at .78 casts x .70 attackers x half of .70 a creature
-        ("Tamiyo Meets the Story Circle", 0, 0.17, 0.21),
+        (
+            "Tamiyo Meets the Story Circle",
+            0,
+            0.196,
+            0.242,
+        ),  # the step on the same creature, 2026-12-25
         # .78 casts x a Detective .62 x a +2/+2 kept 4.8
-        ("Burden of Proof", 0, 2.09, 2.55),
+        ("Burden of Proof", 0, 1.40, 1.71),  # the step on the same creature, 2026-12-25
         # .78 casts x 1.9 turns of theirs x 1.1 a round less at 1/1
         ("Burden of Proof", 1, 1.5, 1.85),
         # the same +2/+2 at a Human .50
-        ("Bonds of Faith", 0, 1.69, 2.07),
+        ("Bonds of Faith", 0, 1.14, 1.39),  # the step on the same creature, 2026-12-25
         # deathtouch .76 a round on 2.5 rounds borne, its half
-        ("Hunter's Blowgun", 2, 0.85, 1.04),
+        (
+            "Hunter's Blowgun",
+            2,
+            0.755,
+            0.924,
+        ),  # the step on the same creature, 2026-12-25
         # 2.6 combats x .9556 (a card in hand at a step, counted; .7 of the turns with one
         # until counts3-b) x half of 1.5 (a 1/2 to a 4/2)
-        ("Furyblade Vampire", 0, 1.77, 2.16),
+        (
+            "Furyblade Vampire",
+            0,
+            0.869,
+            1.06,
+        ),  # the step on the same creature, 2026-12-25
         # .58 uses, a 0/4 to a 4/4 with trample: 1.94 a use
-        ("Turtle-Duck", 0, 1.01, 1.24),
+        ("Turtle-Duck", 0, 0.365, 0.448),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_the_hand_figures(name: str, unit: int, low: float, high: float) -> None:

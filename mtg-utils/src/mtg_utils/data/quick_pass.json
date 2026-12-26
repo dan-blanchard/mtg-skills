@@ -2556,8 +2556,8 @@
    "formula": "its size on your turn",
    "lift": null,
    "factor": {
-    "value": 1,
-    "what": "none: the body presence's own rents"
+    "value": 0.5,
+    "what": "half a round: your own turn of its two (G223.1)"
    },
    "status": "quick pass",
    "direction": "low",

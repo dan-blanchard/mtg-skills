@@ -39,36 +39,90 @@ def _links(name: str) -> tuple[BoostLink, ...]:
     [
         # +1/+0 (1.38 before) and vigilance: a two-mana artifact's 2.3 to 3.1 turns out,
         # worn from the first, at a rent of .6 x .95
-        ("Sage's Nouliths", BOOSTS, "yours", 2.6, 3.2),
+        (
+            "Sage's Nouliths",
+            BOOSTS,
+            "yours",
+            1.47,
+            1.81,
+        ),  # the step on the same creature, 2026-12-25
         # a two-drop's 1.94 turns x .165 second draws a turn x .95
         ("Jaded Analyst", EVENTS, "GenericEffect/RemoveKeyword", 0.27, 0.33),
         # any player's second spell: 1.0 turn (vanishing) x (.22 + .22) x .84 cast share
         ("Dreamtide Whale", EVENTS, "Proliferate", 0.19, 0.25),
         # one use of (4.85 -> 7.05 and trample) for half a round, x .871 x .95 x .483
-        ("Aloe Alchemist", BOOSTS, "yours", 0.32, 0.45),
+        (
+            "Aloe Alchemist",
+            BOOSTS,
+            "yours",
+            0.174,
+            0.245,
+        ),  # the step on the same creature, 2026-12-25
         # 2.28 turns x .062 casts of yours aimed at it x 2.3 creatures x .8 points = .26,
         # x 1.12 in PIO
-        ("Anax and Cymede", BOOSTS, "yours", 0.255, 0.31),
+        (
+            "Anax and Cymede",
+            BOOSTS,
+            "yours",
+            0.158,
+            0.192,
+        ),  # the step on the same creature, 2026-12-25
         # two creatures and a half, +2/+2 and trample, half a round, once
-        ("Decimator of the Provinces", BOOSTS, "yours", 1.95, 2.6),
+        (
+            "Decimator of the Provinces",
+            BOOSTS,
+            "yours",
+            1.06,
+            1.42,
+        ),  # the step on the same creature, 2026-12-25
         # 3.86 for its own two counters; 2.12 turns after its first x .42 x .7 x .95 =
         # .59 more at 2.7 points
-        ("Case of the Trampled Garden", BOOSTS, "yours", 4.9, 6.0),
+        (
+            "Case of the Trampled Garden",
+            BOOSTS,
+            "yours",
+            3.24,
+            3.97,
+        ),  # the step on the same creature, 2026-12-25
         # 2.33 turns after its first x 1.6 (flying, double strike and vigilance, half a
         # round of the best creature) x .7^5 x .95
-        ("Case of the Shattered Pact", BOOSTS, "yours", 0.53, 0.65),
+        (
+            "Case of the Shattered Pact",
+            BOOSTS,
+            "yours",
+            0.441,
+            0.541,
+        ),  # the step on the same creature, 2026-12-25
         # the first of its .47 uses suspects it, and the .31 later than turn 6 follow
         # an earlier one a third of the time: .1 counters at 3.2 points
-        ("Repeat Offender", BOOSTS, "yours", 0.29, 0.37),
+        (
+            "Repeat Offender",
+            BOOSTS,
+            "yours",
+            0.121,
+            0.154,
+        ),  # the step on the same creature, 2026-12-25
         ("Repeat Offender", EVENTS, "Suspect", 0.42, 0.51),
         # one mode of two alone: flying on one creature, half a round, at 1.48 turns
         # x .16 second draws: .2 uses at .35
-        ("Graviton, Fundamental Force", BOOSTS, "yours", 0.06, 0.08),
+        (
+            "Graviton, Fundamental Force",
+            BOOSTS,
+            "yours",
+            0.0711,
+            0.0948,
+        ),  # the step on the same creature, 2026-12-25
         # 1.84 Slivers x 2.6 rounds (2.1 out and the turn they come: made at an upkeep,
         # they attack at once) x double strike's 1.75 on a small body x .95 = 8.0
         # 1.8 Slivers x 2.8 turns x the Hivepool's own .75 there x 1.5 (shapes-4: 8.0
         # read it as out for as long as they are)
-        ("Thrumming Hivepool", BOOSTS, "yours", 4.7, 6.1),
+        (
+            "Thrumming Hivepool",
+            BOOSTS,
+            "yours",
+            3.61,
+            4.69,
+        ),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_the_figures(name, family, part, low, high):

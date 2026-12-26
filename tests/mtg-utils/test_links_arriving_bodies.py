@@ -393,7 +393,7 @@ def test_persistent_marshstalkers_priced_return_in_events():
 @pytest.mark.parametrize(
     ("name", "points"),
     [
-        ("Evil Reawakened", 8.13),
+        ("Evil Reawakened", 7.276),  # the step on the same creature, 2026-12-25
         ("Infernal Vessel", 6.50),
     ],  # from the code  ; the curve by size, 2026-12-24
 )

@@ -31,11 +31,27 @@ def _near(value: float, hand: float) -> bool:
     ("name", "limited", "brawl"),
     [
         # a 0/0 Germ, +1/+1: the whole 1/1 is the Equipment's (shapes-4), as below
-        ("Flayer Husk", 7.165, 7.994),
-        ("Batterskull", 11.007, 10.156),  # a 0/0 Germ, +4/+4, vigilance, lifelink
-        ("Iron Hills Blacksmith", 1.509, 0.913),  # an Axe token, +1/+0
-        ("Charmed Clothier", 1.48, 0.83),  # a Royal Role on another creature
-        ("Michelangelo, Weirdness to 11", 1.305, 1.156),  # a Mutagen
+        ("Flayer Husk", 5.528, 6.230),  # the step on the same creature, 2026-12-25
+        (
+            "Batterskull",
+            8.249,
+            7.695,  # the step on the same creature, 2026-12-25
+        ),  # a 0/0 Germ, +4/+4, vigilance, lifelink; the step on the same creature, 2026-12-25
+        (
+            "Iron Hills Blacksmith",
+            0.784,
+            0.474,  # the step on the same creature, 2026-12-25
+        ),  # an Axe token, +1/+0; the step on the same creature, 2026-12-25
+        (
+            "Charmed Clothier",
+            1.08,
+            0.601,  # the step on the same creature, 2026-12-25
+        ),  # a Royal Role on another creature; the step on the same creature, 2026-12-25
+        (
+            "Michelangelo, Weirdness to 11",
+            0.972,
+            0.862,  # the step on the same creature, 2026-12-25
+        ),  # a Mutagen; the step on the same creature, 2026-12-25
     ],
 )
 def test_what_a_card_brings_reads_its_hand_figure(name, limited, brawl):
@@ -49,7 +65,9 @@ def test_what_a_card_brings_reads_its_hand_figure(name, limited, brawl):
 # invariant: a plain Equipment (Bonesplitter) keeps its stated figure
 def test_an_equipment_that_brings_nothing_does_not_move():
     got = bi.boosted(testkit.test_card("Bonesplitter"), LIMITED)
-    assert _near(got.yours, 2.321)  # own-turns
+    assert _near(
+        got.yours, 1.320
+    )  # own-turns  ; the step on the same creature, 2026-12-25
     assert got.status == bi.STATED
 
 
@@ -109,18 +127,34 @@ def test_the_rule_tokens_file_is_pinned():
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
     [
-        ("Curse of the Werefox", 2.928, 1.705),  # a Monster Role: +1/+1 and trample
-        ("Faunsbane Troll", 1.23, 0.91),  # nothing without the trample
+        (
+            "Curse of the Werefox",
+            1.910,
+            1.129,  # the step on the same creature, 2026-12-25
+        ),  # a Monster Role: +1/+1 and trample; the step on the same creature, 2026-12-25
+        (
+            "Faunsbane Troll",
+            1.81,
+            1.39,  # the step on the same creature, 2026-12-25
+        ),  # nothing without the trample; the step on the same creature, 2026-12-25
         (
             "Cori-Steel Cutter",
-            4.235,
-            2.998,
+            2.579,  # the step on the same creature, 2026-12-25
+            1.839,  # the step on the same creature, 2026-12-25
         ),  # its Monk comes at a flurry, not on arrival
         # its Elf is paid for: a plain Equipment; its reach .455 a turn on the body +1/+2
         # leaves x 3.01 turns x .95 = 1.3 beside the boost (row R2B.reach.p1)
-        ("Elven Bow", 5.058, 4.054),
-        ("Valkyrie's Sword", 4.317, 3.009),  # its Angel is paid for
-        ("U.S.Agent, John Walker", 4.53, 3.36),  # a Shield token on its maker
+        ("Elven Bow", 3.500, 2.806),  # the step on the same creature, 2026-12-25
+        (
+            "Valkyrie's Sword",
+            2.285,
+            1.593,  # the step on the same creature, 2026-12-25
+        ),  # its Angel is paid for; the step on the same creature, 2026-12-25
+        (
+            "U.S.Agent, John Walker",
+            2.10,
+            1.48,  # the step on the same creature, 2026-12-25
+        ),  # a Shield token on its maker; the step on the same creature, 2026-12-25
     ],
 )
 def test_the_reviewed_cards_read_their_hand_figure(name, limited, brawl):

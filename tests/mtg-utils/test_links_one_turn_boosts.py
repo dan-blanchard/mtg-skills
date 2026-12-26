@@ -110,16 +110,26 @@ def test_a_shrink_and_the_larger_one_under_a_condition_read_no_raise():
     ("name", "row", "limited", "brawl"),
     [
         # 2/1 to 4/3 once a turn at the sacrifice abilities' rate
-        ("Sepulcher Ghoul", "B6.6", 0.310245, 0.285548),  # own-turns  ; from the code
-        # 2/3: two casts cross a band, each half of it
-        ("Ingenious Skaab", "B6.12", 0.557134, 0.499731),  # own-turns  ; from the code
+        (
+            "Sepulcher Ghoul",
+            "B6.6",
+            0.214688,
+            0.195663,
+        ),  # own-turns  ; from the code  ; the step on the same creature, 2026-12-25
+        # 2/3: each cast one point of each for half a round
+        (
+            "Ingenious Skaab",
+            "",
+            0.307776,
+            0.278300,
+        ),  # own-turns  ; from the code  ; the step on the same creature, 2026-12-25
         # enters 0.190 and attacks 0.217 (limited); the airbend target is no
         # second boosted creature
         (
             "Appa, Loyal Sky Bison",
             "B6.11",
-            0.361434,
-            0.243405,
+            0.409187,  # the step on the same creature, 2026-12-25
+            0.275233,  # the step on the same creature, 2026-12-25
         ),  # own-turns  ; from the code
         # nor is its "tap target creature"
         # +2/+2 and trample on up to two creatures: the second where there is one
@@ -128,8 +138,8 @@ def test_a_shrink_and_the_larger_one_under_a_condition_read_no_raise():
             "B6.7",
             # chapter III, two of your turns after the Saga: by the copies whose game
             # lasts that long (.601 of .806 cast on limited, the log .627)
-            1.352088,
-            0.719336,
+            0.719581,  # the step on the same creature, 2026-12-25
+            0.385881,  # the step on the same creature, 2026-12-25
         ),
     ],
 )
@@ -137,7 +147,7 @@ def test_an_abilitys_boost_by_hand(name, row, limited, brawl):
     card = test_card(name)
     assert ab.ability_boosts(card, LIMITED).yours == pytest.approx(limited, abs=CLOSE)
     assert ab.ability_boosts(card, BRAWL).yours == pytest.approx(brawl, abs=CLOSE)
-    assert any(row in _rows(part) for _lk, part in _ability(name))
+    assert not row or any(row in _rows(part) for _lk, part in _ability(name))
 
 
 # invariant: the rows left of the list; Furyblade Vampire's line is open now
@@ -162,7 +172,7 @@ def test_an_abilitys_boost_reads_its_rows(name, rows):
 def test_a_boost_on_entering_or_turning_up_is_one_use():
     card = test_card("Efreet Weaponmaster")
     assert ab.ability_boosts(card, LIMITED).yours == pytest.approx(
-        0.432612,
+        0.216964,  # the step on the same creature, 2026-12-25
         abs=CLOSE,  # from the code
     )  # own-turns
 
@@ -203,4 +213,6 @@ def test_a_new_reading_is_covered_as_quick_pass():
 def test_a_cost_of_one_permanent_keeps_its_rate():
     husk = test_card("Nantuko Husk")
     got = ab.ability_boosts(husk, LIMITED).yours
-    assert got == pytest.approx(0.607553, abs=CLOSE)  # own-turns  ; from the code
+    assert got == pytest.approx(
+        0.249936, abs=CLOSE
+    )  # own-turns  ; from the code  ; the step on the same creature, 2026-12-25

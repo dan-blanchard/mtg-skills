@@ -29,9 +29,18 @@ def _within(value: float, hand: float, share: float = 0.01) -> bool:
 @pytest.mark.parametrize(
     ("name", "hand"),
     [
-        ("Monastery Swiftspear", (1.130291, 0.986464, 0.876856)),
-        ("Monastery Mentor", (0.944830, 0.856650, 0.813263)),
-        ("Abbot of Keral Keep", (1.032693, 0.947814, 0.867651)),
+        (
+            "Monastery Swiftspear",
+            (0.408151, 0.353459, 0.312912),  # the step on the same creature, 2026-12-25
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Monastery Mentor",
+            (0.336281, 0.305964, 0.290359),  # the step on the same creature, 2026-12-25
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Abbot of Keral Keep",
+            (0.373490, 0.339548, 0.309587),  # the step on the same creature, 2026-12-25
+        ),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_a_printed_prowess_reads_your_noncreature_casts(name, hand):
@@ -86,7 +95,9 @@ def test_adapt_puts_its_counters_once():
         False,
     )
     for board, want in zip(
-        BOARD_NAMES, (5.896177, 4.166424, 4.635262), strict=True
+        BOARD_NAMES,
+        (3.389310, 2.463534, 2.682430),  # the step on the same creature, 2026-12-25
+        strict=True,  # the step on the same creature, 2026-12-25
     ):  # from the code
         got = bi.boosted(card, BOARDS[board])
         assert _within(got.yours, want), (board, got.yours, want)
@@ -96,7 +107,11 @@ def test_adapt_puts_its_counters_once():
 def test_endure_reads_its_counter_arm_on_itself():
     """Endure N on itself (CR 701.63a): its counter arm, quick pass (row A1.2)."""
     card = testkit.test_card("Fortress Kin-Guard")
-    for board, want in zip(BOARD_NAMES, (3.577808, 3.066969, 3.026008), strict=True):
+    for board, want in zip(
+        BOARD_NAMES,
+        (1.514165, 1.334825, 1.305262),  # the step on the same creature, 2026-12-25
+        strict=True,  # the step on the same creature, 2026-12-25
+    ):  # the step on the same creature, 2026-12-25
         got = bi.boosted(card, BOARDS[board])
         assert _within(got.yours, want), (board, got.yours, want)
         assert got.status == qp.QUICK
@@ -125,23 +140,23 @@ def test_the_rows_name_their_words():
         "Elsha, Threefold Master",
     ],
 )
-def test_a_prowess_that_stacks_across_a_band_reads_its_share(name):
-    """One cast crosses no band but two in a turn would: each cast reads its
-    share of that step (row B6.12), so the unit is covered, as a quick reading."""
+def test_a_prowess_reads_each_cast_by_itself(name):
+    """Each cast is worth a turn's point of power and one of toughness on the body it
+    is printed on, whatever its size, so the unit is covered, as a quick reading."""
     card = testkit.test_card(name)
     for board in BOARD_NAMES:
         got = ab.ability_boosts(card, BOARDS[board])
-        assert ab.PROWESS_STACKS not in got.words, (name, board)
-        assert any((ab.STACK_ROW, "quick pass") in p.inputs for p in got.parts)
+        (part,) = (p for p in got.parts if p.ability.endswith("kw:Prowess"))
+        assert not part.word, (name, board)
+        assert 0 < part.value < 1.5
     rows = [a for a in ac.classify(fm.card_row(card)) if a.keyword == "Prowess"]
     assert rows
     assert all(a.cls == "A" for a in rows), [a.cls for a in rows]
 
 
-def test_a_top_band_prowess_keeps_its_zero_answer():
-    """Two casts gain a top-band body nothing either: a true zero answer."""
+def test_a_prowess_on_a_large_body_is_worth_a_little():
+    """Thor Odinson: past size 6 a turn's two points are worth less, never nothing."""
     card = testkit.test_card("Thor Odinson")
     got = ab.ability_boosts(card, BOARDS["limited"])
-    words = {p.word for p in got.parts if p.word}
-    assert ab.PROWESS_STACKS not in words
-    assert words & ac.ZERO_ANSWERS, words
+    assert got.yours > 0
+    assert not {p.word for p in got.parts} & ac.ZERO_ANSWERS

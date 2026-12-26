@@ -51,9 +51,17 @@ def test_a_land_that_fights_for_a_turn_has_no_body_for_good():
     ("name", "limited", "brawl"),
     [
         # one +1/+1 a turn after the Role, times the share an effect is delivered
-        ("Protective Parents", 0.694, 0.369),  # by hand
+        (
+            "Protective Parents",
+            0.511,
+            0.270,  # the step on the same creature, 2026-12-25
+        ),  # by hand; the step on the same creature, 2026-12-25
         # the same once {1} and the Veteran are paid, on ANOTHER creature
-        ("Embereth Veteran", 1.02, 0.89),  # from the code
+        (
+            "Embereth Veteran",
+            0.753,
+            0.657,  # the step on the same creature, 2026-12-25
+        ),  # from the code; the step on the same creature, 2026-12-25
     ],
 )
 def test_a_young_hero_role_is_its_first_counter(name, limited, brawl):
@@ -76,9 +84,17 @@ def test_a_cursed_role_on_its_own_card_is_a_loss():
         # .16 such turns a seen copy (hand2.py), half a round each: about 2.6 of your
         # creatures +1/+1 (1.35 a use), or one attacker +2/+0
         # (the three ranges: from the code)
-        ("Restless Prairie", 0.18, 0.25),
-        ("Restless Ridgeline", 0.05, 0.09),
-        ("Restless Vinestalk", 0.03, 0.07),
+        ("Restless Prairie", 0.113, 0.156),  # the step on the same creature, 2026-12-25
+        (
+            "Restless Ridgeline",
+            0.0273,
+            0.0492,
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Restless Vinestalk",
+            0.0170,
+            0.0396,
+        ),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_the_attack_trigger_of_a_land_that_fights(name, least, most):
@@ -97,7 +113,7 @@ def test_a_choice_among_keywords_reads_the_best_alone():
     # menace or lifelink on a crime (.3 of 1.475 later turns): one keyword's half round,
     # not two, .11 by hand and .10 for the creatures without it
     got = ability_boosts(test_card("Rattleback Apothecary"), LIMITED)
-    assert 0.085 < got.yours < 0.12
+    assert 0.0646 < got.yours < 0.0913  # the step on the same creature, 2026-12-25
 
 
 def test_a_single_attacking_creature_of_your_attack_trigger_is_yours():
@@ -125,7 +141,7 @@ def test_a_counter_a_use_is_paid_no_more_often_than_it_entered_with():
     assert {lk.counter_uses for lk in bo.card_boost_links(card)} == {3}
     # the first three turns of each copy: 1.67 of 2.27 uses, about .60 of .822
     got = ability_boosts(card, LIMITED).yours
-    assert 0.54 < got < 0.66, got
+    assert 0.483 < got < 0.591, got  # the step on the same creature, 2026-12-25
 
 
 def test_the_line_of_two_boosts_with_one_link_is_opened():

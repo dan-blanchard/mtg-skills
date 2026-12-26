@@ -42,9 +42,9 @@ def _parts(name: str, board) -> tuple[bi.Boosted, list[bi.Part], list[bi.Part]]:
 @pytest.mark.parametrize(
     ("board", "hand", "asked"),
     [
-        (LIMITED, 2.3206, 0.5553),
-        (BRAWL, 1.8460, 0.3416),
-        (COMMANDER, 2.8280, 0.4874),
+        (LIMITED, 1.3205, 0.5553),  # the step on the same creature, 2026-12-25
+        (BRAWL, 1.0538, 0.3416),  # the step on the same creature, 2026-12-25
+        (COMMANDER, 1.6042, 0.4874),  # the step on the same creature, 2026-12-25
     ],  # own-turns
 )
 def test_an_equipment_reads_rents_on_your_average_creature_while_it_is_out(
@@ -52,13 +52,9 @@ def test_an_equipment_reads_rents_on_your_average_creature_while_it_is_out(
 ):
     """Bonesplitter: "Equipped creature gets +2/+0. Equip {1}" (CR 702.6a; CR
     301.5c: it stays when its creature leaves). Each own turn it is out, one
-    creature of yours (P(N >= 1)) of the board-weighted mix gains the rents' band
-    difference for +2 P+T (stated); the equip reads the same worth, counted once;
-    its equips' mana that had a use beside, never added. Limited turn 5: 0.3729 x
-    0.9433 x 1.0300 = 0.3623 (summed 2.0603 x 0.95). Excludes: no P(N >= 1) 1.9010
-    / 2.3919 / 2.7674; the entry-weighted mix 1.9225 / 1.8212 / 2.6672; no
-    delivered share 2.0603 / 1.9530 / 2.8623; stocks for rents 5.3757; no
-    re-equips 0.3255 / 0.2197 / 0.2364."""
+    creature of yours (P(N >= 1)) of the board-weighted mix gains the rents' step
+    for two points of power (stated); the equip reads the same worth, counted once;
+    its equips' mana that had a use beside, never added."""
     got, (static,), (mirror,) = _parts("Bonesplitter", board)
     assert static.kind == bi.EQUIPMENT
     assert _between(static.value, hand)
@@ -76,7 +72,10 @@ def test_an_equipment_reads_rents_on_your_average_creature_while_it_is_out(
 
 @pytest.mark.parametrize(
     ("board", "hand", "asked"),
-    [(LIMITED, 2.9415, 1.1107), (COMMANDER, 4.0920, 0.9749)],  # own-turns
+    [
+        (LIMITED, 2.5518, 1.1107),
+        (COMMANDER, 3.3190, 0.9749),
+    ],  # own-turns  ; the step on the same creature, 2026-12-25
 )
 def test_an_equipment_granting_keywords_reads_their_rents_on_creatures_without_them(
     board, hand, asked
@@ -96,17 +95,17 @@ def test_an_equipment_granting_keywords_reads_their_rents_on_creatures_without_t
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 2.8549), (BRAWL, 1.8433), (COMMANDER, 2.0601)],  # own-turns
+    [
+        (LIMITED, 1.8785),
+        (BRAWL, 1.2877),
+        (COMMANDER, 1.2800),
+    ],  # own-turns  ; the step on the same creature, 2026-12-25
 )
 def test_an_aura_reads_stocks_from_its_cast_turn_on_your_average_creature(board, hand):
     """Rancor: "Enchant creature / Enchanted creature gets +2/+0 and has trample."
-    It goes with its creature (CR 704.5m): a STOCK at its cast turn, the band
-    difference of the kinds' stocks and trample's stock on the share without it;
-    "enchant creature" either side's, read as aimed at your own. Limited turn 5:
-    0.1062 x 0.9433 x 4.1459 = 0.4152 (summed 2.5984 x 0.95). Excludes: rents
-    for stocks 0.8503 / 0.5789 / 0.6845; trample's rent for its stock 1.7685 /
-    1.2368 / 1.3596; no without-share 2.4998 / 1.7687 / 1.8921; no delivered
-    share 2.5984 / 1.8398 / 1.9658; no P(N >= 1) 3.4721 / 3.5653 / 3.5536."""
+    It goes with its creature (CR 704.5m): a STOCK at its cast turn, two
+    points of power for good and trample's stock on the share without it;
+    "enchant creature" either side's, read as aimed at your own."""
     got, (static,), mirrors = _parts("Rancor", board)
     assert static.kind == bi.AURA
     assert not mirrors
@@ -115,12 +114,16 @@ def test_an_aura_reads_stocks_from_its_cast_turn_on_your_average_creature(board,
     assert got.asked == 0
     assert bi.EITHER in static.marks
     inputs = dict(static.inputs)
-    assert inputs[bi.BAND] == inputs[bi.KEYWORD_READ] == "stated"
+    assert inputs[bi.STEP] == inputs[bi.KEYWORD_READ] == "stated"
     assert bi.KEYWORD_STOCKS in inputs
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 7.6241), (COMMANDER, 6.2748)]
+    ("board", "hand"),
+    [
+        (LIMITED, 6.2532),
+        (COMMANDER, 5.1986),
+    ],  # the step on the same creature, 2026-12-25
 )  # own-turns
 def test_a_flying_aura_moves_its_creature_to_the_flying_kind(board, hand):
     """Angelic Destiny: "Enchanted creature gets +4/+4, has flying and first
@@ -136,7 +139,10 @@ def test_a_flying_aura_moves_its_creature_to_the_flying_kind(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand", "asked"),
-    [(LIMITED, 7.3551, 0.3839), (COMMANDER, 7.4046, 0.3930)],  # own-turns
+    [
+        (LIMITED, 4.9220, 0.3839),
+        (COMMANDER, 5.0587, 0.3930),
+    ],  # own-turns  ; the step on the same creature, 2026-12-25
 )
 def test_an_equipment_attaching_itself_on_arrival_asks_no_first_equip(
     board, hand, asked
@@ -163,7 +169,9 @@ def test_an_equip_reads_its_statics_never_its_own_copy_of_them():
     got, statics, (mirror,) = _parts("Eater of Virtue", LIMITED)
     (static,) = statics
     assert static.status == bi.STATED
-    assert _between(static.value, 2.3206)  # own-turns
+    assert _between(
+        static.value, 1.3205
+    )  # own-turns  ; the step on the same creature, 2026-12-25
     rest = [p for p in got.parts if p.kind in (bi.AURA, bi.EQUIPMENT) and not p.value]
     assert bi.CONDITIONAL_STATIC in {p.word for p in rest}
     assert all(p.status != qp.QUICK for p in got.parts)
