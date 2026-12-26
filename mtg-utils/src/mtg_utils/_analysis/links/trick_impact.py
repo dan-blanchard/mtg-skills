@@ -1125,6 +1125,9 @@ def _power_given(link: BoostLink, card: dict, board: Board) -> int:
         (_raised(lk, card, board).power or 0) * (lk.count or 1)
         for lk in card_boost_links(whole(card))
         if lk.ability == link.ability
+        # the loyalty abilities of a planeswalker share one key and one use a turn (CR
+        # 606.3): no use does two
+        and (lk.unit == link.unit or not link.loyalty_ability)
         and not another_option(lk, link)
         and lk.side in _SIDES
         and (not lk.conditional or lk.condition == link.condition)

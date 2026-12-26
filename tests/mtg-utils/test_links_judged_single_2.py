@@ -288,3 +288,12 @@ def test_two_modes_for_all_your_creatures_are_one_pump_of_all():
     assert near(
         value("Borrowed Grace", "boosts", "yours, kept by a trick"), 0.2258, by=0
     )
+
+
+def test_a_loyalty_abilitys_lifelink_has_no_raise_of_another_one():
+    """Ajani Steadfast's +1 gives +1/+1 and lifelink; the +1/+1 counters are his -2's, and
+    a turn takes one of the two (CR 606.3). No figure reads it yet: only a spell's lifelink
+    for the turn has one."""
+    card = testkit.test_card("Ajani Steadfast")
+    (lifelink,) = (lk for lk in card_boost_links(card) if "lifelink" in lk.keywords)
+    assert tr._power_given(lifelink, card, im.LIMITED) == 1
