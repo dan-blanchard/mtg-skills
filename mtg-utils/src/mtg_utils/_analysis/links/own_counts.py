@@ -782,7 +782,8 @@ def _comes_once(unit: AbilityUnit, link: object) -> bool:
     if unit.kind == "Activated" and not getattr(link, "repeatable", True):
         from mtg_utils._analysis.links.mana import transforms_itself
 
-        return transforms_itself(root)
+        if transforms_itself(root):
+            return True
     after = after_its_own_end(root)
     if after and any(gates.does(link, part) for part in after):
         return True
@@ -828,6 +829,15 @@ def _named(card: dict, tree: ConceptTree, index: int) -> str:
     entry = _entry(card)
     name = "" if entry is None else entry["name"]
     return _line(name, tree.name, _keys(tree)[index])
+
+
+def was_read_before(card: dict, link: object, board: Board) -> bool:
+    """Whether the count of ``link``'s line was read on another way to cast ``card``
+    (``Board.read_before``): it holds what this way brings, whose own reading is 0."""
+    if not board.read_before or _another_objects(link):
+        return False
+    at = gates.unit_of(card, link)
+    return at is not None and _named(card, *at) in board.read_before
 
 
 #: What a number notes as the input of uses that are the line's own count.

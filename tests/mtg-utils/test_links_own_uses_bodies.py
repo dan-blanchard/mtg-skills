@@ -625,3 +625,23 @@ def test_a_counted_return_is_not_said_to_come_once():
     }
     assert arb.REPEATS in words[False]
     assert arb.REPEATS not in words[True]
+
+
+# ── What a line does once, and what another cast already read ────────────────
+
+
+def test_a_mode_that_gives_up_its_card_comes_once_a_copy():
+    """Three Bowls of Porridge was used 1.43 times a copy cast .869 times; the mode
+    that sacrifices it for 3 life comes once from each."""
+    life = _figure("Three Bowls of Porridge", "life", "yours")
+    assert 2.2 < life <= 3 * 0.869
+
+
+def test_a_line_read_on_the_cast_face_up_is_not_unread_face_down():
+    """Ashcloud Phoenix is cast face up or face down (CR 702.37a); the first reading of
+    its return takes the whole count, .611 a copy."""
+    card = testkit.test_card("Ashcloud Phoenix")
+    readout = value_readout.card_readout(card, COUNTED)
+    assert not readout.not_read
+    back = _figure("Ashcloud Phoenix", "arrivals", "yours creature")
+    assert back == pytest.approx(0.611, abs=0.01)

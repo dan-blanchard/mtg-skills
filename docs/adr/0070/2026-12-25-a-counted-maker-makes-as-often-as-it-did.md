@@ -45,6 +45,8 @@ ability itself (CR 605.1b, 605.4a: "whenever you tap a creature for mana, add an
   that counts what is there (a Treasure for each Villain) is still read off each cast of the card.
 - What an ability makes as it turns its own card over comes once a copy cast (CR 701.27a). Treasure Map asks three uses first,
   so its Treasures are HIGH.
+- A mode that gives up its card comes once a copy, however often the line was used (Three Bowls of Porridge's life).
+- A line whose count was read on another way to cast the card answers 0 there and says so (Ashcloud Phoenix, face down).
 - A land put from the hand by a counted tap comes as often as it was used, with nothing taken off for a price or an event.
 - Two counted lines of one card both happened, and add, also where one of them is used from the hand or ends the card.
 

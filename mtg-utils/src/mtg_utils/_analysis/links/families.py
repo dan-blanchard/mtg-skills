@@ -3865,6 +3865,10 @@ def _link_rows(
                     own = (
                         fam.why(card, counted[i], board) if fam.why is not None else ""
                     )
+                    if not value and own_counts.was_read_before(
+                        card, counted[i], board
+                    ):
+                        own = ct.IN_ITS_OWN_COUNT
                     row["value"] = value
                     if value:
                         row["state"] = "sized"
