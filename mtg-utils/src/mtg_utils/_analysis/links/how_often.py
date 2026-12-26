@@ -68,7 +68,9 @@ if TYPE_CHECKING:
 
 #: The quick pass's row of the events nobody counted, a step of the ladder each.
 LADDER_ROW = "R2E.G717.h4"
-#: Rows that are no file's: a land of yours entering (the board's land drops), a land an
+#: Rows that are no file's: a land of yours entering (the board's land drops; one of a
+#: named type, ``land_enters:Swamp:B``, its share of them in the decks that play a card
+#: of the colours after it: ``having.of_a_land_type``), a land an
 #: opponent plays, your attack with any creature, the card's own entering and each of
 #: its
 #: attacks, the card becoming tapped, its own combat (``deaths.COMBAT_EVENTS``).
@@ -541,8 +543,10 @@ def held_by(row: str, watched: object) -> set[str]:
     """The narrowing tokens the kinds that enter in ``row`` answer: those a file counts
     (their tokens too: HIGH for "nontoken"), and any subtype where a step stands."""
     parts = row.split(_JOINED)
-    named = [one.partition(having.ENTERS)[2] for one in parts]
+    lands = [one for one in parts if one.startswith(f"{LANDS}:")]
+    named = [one.partition(having.ENTERS)[2] for one in parts if one not in lands]
     held = {token for kinds in named if kinds for token in kinds.split(" & ")}
+    held |= {f"{_SUBTYPE}{one.split(':')[1]}" for one in lands}
     if _ladder(ONE_KIND) in parts:
         arms = arms_of(watched)
         held |= {f"{_SUBTYPE}{one}" for arm in arms for one in filter_subtypes(arm)}
@@ -577,16 +581,27 @@ def _is_a_creature(watched: object, types: Collection[str]) -> bool:
     return not types and bool(named) and named <= CREATURE_TYPES
 
 
-def _of_a_kind(narrowed: Iterable[str]) -> str:
+def _of_a_kind(narrowed: Iterable[str], colours: Iterable[str] = ()) -> str:
     """The row of a permanent of one of several subtypes entering: those a file counts
     added, and the ladder's step, once, for those it counts none of ("another Dwarf or
-    Equipment"); ``""`` where no subtype is named."""
+    Equipment"); ``""`` where no subtype is named. A land type's names the asking
+    card's ``colours`` (phase's words) beside it (:data:`LANDS`)."""
+    from mtg_utils._analysis.links.cost_impact import _COLOUR_LETTERS
+
     named = [t for t in narrowed if _SUBTYPE in t]
     if len(named) != 1:
         return ""
-    rows = [having.ENTERS + arm for arm in _split(named[0])]
-    held = [row if having.enters(row) else _ladder(ONE_KIND) for row in rows]
-    return _JOINED.join(dict.fromkeys(held))
+    letters = "".join(_COLOUR_LETTERS[one] for one in colours)
+
+    def row_of(arm: str) -> str:
+        if having.enters(row := having.ENTERS + arm):
+            return row
+        land = arm.removeprefix(_SUBTYPE)
+        if having.lands_counted(land):
+            return f"{LANDS}:{land}:{letters}"
+        return _ladder(ONE_KIND)
+
+    return _JOINED.join(dict.fromkeys(row_of(arm) for arm in _split(named[0])))
 
 
 def of_a_kind_cast(subtypes: Iterable[str], whose: str, beside: str) -> str:
@@ -668,7 +683,7 @@ def widened(tree: ConceptTree, unit: AbilityUnit, others: object) -> str:
             if event == "sacrificed":
                 return _ladder(ONE_KIND_GIVEN)
             if event == "enters":
-                return _of_a_kind(kinds)
+                return _of_a_kind(kinds, tree.card_colours)
             if any(_kinds(one) != ("Creature",) for one in arms_of(others)):
                 return ""  # "a Clue is put into a graveyard"
         moved = "leaves" if event in _GONE else event
@@ -678,7 +693,7 @@ def widened(tree: ConceptTree, unit: AbilityUnit, others: object) -> str:
         # an arm of creature types keeps its own count ("or another Nightmare": never
         # every creature), and so does "or a Vehicle"
         found = [
-            (_of_a_kind(_narrowing(one)) if of_yours else "")
+            (_of_a_kind(_narrowing(one), tree.card_colours) if of_yours else "")
             or (
                 _of_a_side(moved, kind, side if one is others else side_named(one))
                 if kind or not of_yours
@@ -1123,6 +1138,13 @@ def _sides(row: str, board: Board, turn: int, *, once: bool, colours: int) -> Si
         )
     elif row == LANDS:
         counted = board.land_drop_on(turn), 0.0
+    elif who == LANDS:
+        named, _, colours_of = kind.partition(":")
+        share = having.of_a_land_type(named, colours_of, turn, board)
+        # a type its own sets alone play has no count on another board: the step of
+        # one kind entering, a turn of yours
+        own = _stated(ONE_KIND) if share is None else board.land_drop_on(turn) * share
+        counted = own or 0.0, 0.0
     elif row == THEIR_LAND:
         counted = 0.0, board.land_drop_on(turn)
     elif row.startswith(_MIRRORED) and row not in turn_events.known():

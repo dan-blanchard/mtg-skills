@@ -278,3 +278,32 @@ def test_a_door_that_sweeps_is_asked_apart() -> None:
 def test_two_halves_without_a_sweep_fill_no_row() -> None:
     card = testkit.test_card("Callous Sell-Sword // Burn Together")
     assert not any(labels.sweeps_for_a_row(card, board) for board in BOARDS)
+
+
+# A LAND OF A NAMED TYPE ENTERING: your land drops at the share of your lands that have
+# the type in the decks that play the card. On limited beside a card of one colour (1.76
+# of 3.88 lands on turn 4, 2.69 of 6.42 on turn 8: .45 to .42); .6 of a deck's lands
+# elsewhere.
+@pytest.mark.parametrize(
+    ("board", "least", "most"),
+    [(LIMITED, 0.42, 0.46), (BRAWL, 0.59, 0.61), (COMMANDER, 0.59, 0.61)],
+)
+def test_a_plains_entering_is_a_share_of_the_lands(
+    board: Board, least: float, most: float
+) -> None:
+    any_land = figure("Koth of the Homestead", "life", "yours", board)
+    plains = figure("Koth of the Homestead", "boosts", "counters placed", board)
+    assert least * any_land <= plains <= most * any_land
+
+
+def test_a_swamp_entering_draws_and_a_gate_only_where_gates_are_played() -> None:
+    # Dread Presence: about .57 land drops a game past its cast, .44 of them Swamps
+    assert 0.23 <= figure("Dread Presence", "card draw", "yours", LIMITED) <= 0.28
+    (gate,) = (e for e in events("Guild Summit") if e and "Gate" in e.row)
+    assert gate.row.startswith(f"{how_often.LANDS}:Gate:")
+    # .93 Gates among 4.67 lands on turn 5, in the sets that play them
+    lands = how_often.sides(how_often.LANDS, LIMITED, 5)[0]
+    assert 0.18 * lands < how_often.sides(gate.row, LIMITED, 5)[0] < 0.22 * lands
+    # no share off limited: the ladder's step, as any one kind that enters
+    step = how_often.sides(how_often.ONE_KIND, COMMANDER, 5)
+    assert how_often.sides(gate.row, COMMANDER, 5) == step

@@ -65,6 +65,23 @@ LANDS = "Type:Land"
 #: A counted amount's key: your lands of a basic land type, this and the type.
 BASIC = "basic:"
 _BASIC_OF = {"W": "Plains", "U": "Island", "B": "Swamp", "R": "Mountain", "G": "Forest"}
+#: The land types that are not basic (CR 205.3i).
+_NONBASIC = frozenset(
+    {
+        "Cave",
+        "Desert",
+        "Gate",
+        "Lair",
+        "Locus",
+        "Mine",
+        "Planet",
+        "Power-Plant",
+        "Sphere",
+        "Tower",
+        "Town",
+        "Urza's",
+    }
+)
 #: The event row of a kind of creature entering under your control
 #: (``turn_counts.json``'s ``enters``): this and the kind.
 ENTERS = "enters:"
@@ -190,6 +207,31 @@ def of_your_lands(kind: str, turn: int) -> float:
     lands you control (``data/kinds_of_land.json`` over ``data/turn_counts.json``)."""
     held = cast("list[float]", _on(kinds_of_land()["lands"][f"{_SUBTYPE}{kind}"], turn))
     return sum(held) / sum(n * share for n, share in lands_out(turn))
+
+
+def lands_counted(kind: str) -> bool:
+    """Whether a file counts how many of your lands have the land type ``kind``: every
+    basic one, and of the others (CR 205.3i) those some set's decks play."""
+    return is_basic(kind) or (kind in _NONBASIC and land_kind(kind))
+
+
+def of_a_land_type(kind: str, colours: str, turn: int, board: Board) -> float | None:
+    """The share of your lands on own turn ``turn`` that have the land type ``kind``, in
+    the decks that play a card of ``colours`` (their letters). A basic type: the lands
+    counted beside a card of that one colour (:func:`own_basics`) over the lands you
+    control; for a card of other or more colours, and off limited, the stated part of a
+    deck's lands (``mana_impact.BASIC_LAND_SHARE``), one over the card's colours. Any
+    other type as its own sets play it, ``None`` off limited (G471 (2)) and for a type
+    no file counts."""
+    from mtg_utils._analysis.links.mana_impact import BASIC_LAND_SHARE
+
+    if not is_basic(kind):
+        counted = _counts(board) and lands_counted(kind)
+        return of_your_lands(kind, turn) if counted else None
+    held = own_basics(BASIC + kind, colours, turn, board)
+    if not held:
+        return BASIC_LAND_SHARE / max(1, len(colours))
+    return sum(n * p for n, p in held) / sum(n * p for n, p in lands_out(turn))
 
 
 def moved_is(kind: str, looks: int, turn: int) -> float:
