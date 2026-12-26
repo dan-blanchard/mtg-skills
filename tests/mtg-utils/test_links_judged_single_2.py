@@ -6,8 +6,9 @@ import pytest
 
 from mtg_utils import testkit
 from mtg_utils._analysis import value_readout as vr
+from mtg_utils._analysis.links import how_many, ways
 from mtg_utils._analysis.links import impact as im
-from mtg_utils._analysis.links import ways
+from mtg_utils._analysis.links.draws import card_draw_links
 
 
 def figures(name: str, family: str, board: im.Board = im.LIMITED) -> dict:
@@ -67,3 +68,37 @@ def test_a_body_of_nine_mana_is_there_for_fewer_turns():
 def test_a_card_whose_cost_is_cut_keeps_the_tables_last_row(name):
     """Counted .666 and .651 of the copies seen."""
     assert 0.6 < sum(q for _turn, q in casts(name)) < 0.68
+
+
+# ── how many cards ────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    ("name", "by_hand"),
+    [
+        # "draw that many cards": .282 hits a copy seen, each its printed power of two
+        ("Fear of Failed Tests", 0.282 * 2),
+        # any creature of yours hits: .463 hits, each an average creature's 2.22 power
+        ("Starwinder", 0.463 * 2.22),
+        # .443 hits, two cards drawn and one discarded after them, a filter's quarter
+        ("April, Reporter of the Weird", 0.443 * (2 - 1 + 0.25)),
+    ],
+)
+def test_that_many_cards_of_a_hit_are_the_power_that_hit(name, by_hand):
+    """A creature deals combat damage equal to its power (CR 510.1a); each read ONE."""
+    assert near(value(name, "card draw", "yours"), by_hand)
+
+
+def test_a_hand_given_up_for_as_many_cards_but_one_costs_each_player_a_card():
+    """Dark Deal: .763 of the copies seen are cast, .95 of them resolve; each player is a
+    card down (CR 701.9a), where the draw of one card beside a hand of 2.4 read 0."""
+    got = figures("Dark Deal", "card draw")
+    assert near(got["yours: cards given up"].value, 0.725)
+    assert near(got["theirs: cards lost"].value, 0.725)
+    assert "yours" not in got or not got["yours"].value
+
+
+# invariant: the die's result, and what an earlier instruction discards, are no hit's
+@pytest.mark.parametrize("name", ["Ancient Silver Dragon", "Book Devourer"])
+def test_that_many_after_an_amount_of_the_abilitys_own_is_that_amount(name):
+    card = testkit.test_card(name)
+    (link,) = [x for x in card_draw_links(card) if x.delivery.endswith("deals_damage")]
+    assert link.amount_at == (how_many.SOME, 1)

@@ -2615,9 +2615,12 @@ FAMILIES: tuple[Family, ...] = (
         turns=lambda card, link, _side, board: tuple(
             UseTurn(*use) for use in di.card_use_turns(link, card, board)
         ),
-        # "that many cards plus one": the draw makes good what is discarded
+        # "that many cards plus one": the draw makes good what is discarded; "minus
+        # one": the discard is what it does not
         folds=lambda link: (
-            ("Discard",)
+            ("Draw",)
+            if link.route == "discard" and link.counts == "Offset"
+            else ("Discard",)
             if link.discards != 0 or link.hand or link.counts == "Offset"
             else ()
         ),

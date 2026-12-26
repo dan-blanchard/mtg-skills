@@ -302,16 +302,27 @@ def amount_key(
     return "", 0
 
 
-def of_its_own_hit(key: str, trigger: object) -> str:
+def of_its_own_hit(key: str, trigger: object, before: tuple[object, ...] = ()) -> str:
     """``key``, or the card's own power for "that much" of the combat damage the card
     itself has just dealt ("Whenever this creature deals combat damage to a player, it
     deals that much damage to each creature that player controls": Balefire Dragon): a
     creature deals combat damage equal to its power (CR 510.1a). What it is raised by
-    then is unread (LOW)."""
+    then is unread (LOW). Of any other creature's hit (Starwinder) that creature's
+    power. After an instruction with an amount of its own (``before``: a die, cards
+    discarded) "that many" is that one's."""
     node = cast("Any", trigger)
-    own = tag_of(getattr(node, "valid_source", None)) == "SelfRef"
     hits = str(getattr(node, "damage_kind", "")) == "CombatOnly"
-    return having.OWN_POWER if key == SOME and own and hits else key
+    if key != SOME or not hits or any(map(_has_an_amount, before)):
+        return key
+    own = tag_of(getattr(node, "valid_source", None)) == "SelfRef"
+    return having.OWN_POWER if own else POWER
+
+
+def _has_an_amount(node: object) -> bool:
+    """Whether an instruction says how many or how much, so that a later "that many" of
+    the same ability is its own."""
+    said = (getattr(node, name, None) for name in ("count", "amount"))
+    return tag_of(node) == "RollDie" or any(one is not None for one in said)
 
 
 def _puts_one(before: tuple[object, ...]) -> bool:
