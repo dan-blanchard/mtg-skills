@@ -332,11 +332,14 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
 def _its_own_count(card: dict, link: Any, unit: str, board: Board) -> float | None:  # noqa: ANN401
     """How often the line ``unit`` of ``link``, a payment, was paid by its own count:
     every logged use was paid for (CR 602.2b), whatever it then found. ``None`` where
-    the count does not hold that, or no number of what it buys reads it (G793)."""
+    the count does not hold that (an offer whose accepted share nobody counted), or no
+    number of what it buys reads it (G793)."""
     from mtg_utils._analysis.links import prices
 
     held = getattr(own_counts.where_read(card, link, board), "own_use", None)
     if held is None or not held.holds:
+        return None
+    if held.accepted is None and _on_resolution(link):
         return None
     if not prices.bought_by_its_count(card, unit, board):
         return None
