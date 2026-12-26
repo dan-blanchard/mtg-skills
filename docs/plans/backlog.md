@@ -46,10 +46,10 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   paid for .81 times a copy, her count, and gives haste 1.44 times: boosts read no counts yet (G793 (2)); so do Furyblade Vampire,
   Hardened Academic, Possessed Goat and Lotleth Troll.
 - **A card's own counts: what the slice `own-door` left** (2026-12-25; ADR-0070's amendment "a counted line is used as often as it
-  was"; tables in `~/mtg/tuner-work/cause-graph/impact/own-door/`). Removal, bodies, tokens, mana, boosts and counters do not read
-  the counts yet: each adds its link to `own_counts.READ_BY` and reads `on` and `level`. Until then a price and what it buys
-  can stand on two counts where they are two families' (Haunted Fengraf's land beside its return; the pump of Furyblade
-  Vampire beside its discard).
+  was"; tables in `~/mtg/tuner-work/cause-graph/impact/own-door/`). Removal, boosts and counters do not read the counts yet: each
+  adds its link to `own_counts.READ_BY` and reads `on` and `level`. Until then a price and what it buys can stand on two
+  counts where they are two families' (Haunted Fengraf's land beside its return; the pump of Furyblade Vampire beside its
+  discard).
   (a) The families that read no counts still take the better of a use that repeats and one that ends the card, though both
   were counted. (b) A misread of what ONE use does, and a condition nobody counts, weigh more now that the uses are right. The
   conditions read at .7 on counted uses, all HIGH: Tannuk, Memorial Ensign (the second landfall of a turn: 1.53 cards),
@@ -63,6 +63,25 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   you do" follows (Frenzied Goblin). (e) A step's own price is paid by the first firings, which the count cannot tell from
   the rest, so such a line keeps its kind's uses (Electrozoa). (f) A line both ways to cast a card hold is read at the plain
   way's worth alone.
+- **A card's own counts: what the slice `own-uses-bodies` left** (2026-12-25; ADR-0070's amendment "a counted maker makes as
+  often as it did"; tables in `~/mtg/tuner-work/cause-graph/impact/own-uses-bodies/`). (a) An ability made cheaper is used
+  more, and both the further uses and the mana of the cut are counted: HIGH where the cut is deep (Jodah's Codex 1.9 mana that
+  had a use, Nemesis of Mortals). What the printed price would have had is counted nowhere. (b) Mana that costs the card does
+  not lose the copies still out unused at the end (Courier's Briefcase .24 of them): HIGH; and a ceiling on another tap
+  (Potioner's Trove) takes no turn off the mana beside it. (c) A line that turns its card over at its third use (Treasure Map)
+  comes once a cast, HIGH: 2.10 uses are at most .70 of them. (d) A counted search of the library keeps the deck's own chance
+  to find the card, though the log does not say whether it found one (Honored Knight-Captain). (e) A creature put from the hand
+  with "lesser power" or a bound on its cost (Shadowfax, Lord of Horses) asks only for a creature card in hand: HIGH. (f) A
+  card that comes back after it was discarded or milled had no first body to give up, and gives one up: LOW. (g) The paying of
+  a copy that has paid is shared out by the copies out on that turn, no closer. (h) Counts that look wrong in the file: Ayara,
+  Widow of the Realm is turned .0005 times and her back hits .33 times; Mouser Foundry makes 1.92 tokens for .87 casts. (i) A
+  back face's boosts now stand as long as the counted turning says (Bloodline Keeper .4 to 9.8 points), which nobody checked
+  against the back's own use. (j) The X of a land that wakes for X (Lair of the Hydra) is the kind's lands on that turn, no
+  card's. (k) Two token makers still lose what their count holds a second time, LOW: Death-Priest of Myrkul's "if a creature
+  died this turn" stands before an offer (.69 uses counted, .20 read), Wharf Infiltrator's discard of a creature card (.42 and
+  .06). (l) A mana line, an arrival or a cost cut whose link stands for several abilities of a card (`<card>|host`, `|tap`,
+  `|ends`) names none of them, so it reads no count: Mines of Moria's token (.33 counted), Fountainport's Treasure (.17), The
+  Gold Saucer's token (.96), the mana of planeswalkers' loyalty abilities.
 - **A card's own counts: what the slice `mend-own-data` left** (2026-12-25; tables in
   `~/mtg/tuner-work/cause-graph/impact/mend-own-data/`). (a) Kinds of trigger nobody laid beside their events, which the older
   sets surely list short too: a draw, becoming tapped or the target, a sacrifice, life gained, leaving, a block, counters put, a

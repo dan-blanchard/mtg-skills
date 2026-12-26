@@ -1,8 +1,8 @@
 # A counted line is used as often as it was
 
 On limited, cards drawn, seen and lost, life, permanents tapped, cards milled, cards moved out of graveyards and the events
-of no number of their own now read a card's own counts (the amendment "a card's own counts"). Removal, bodies, tokens, mana,
-boosts and counters do not yet.
+of no number of their own now read a card's own counts (the amendment "a card's own counts"). Tokens, bodies, arrivals, mana and
+costs followed ("a counted maker makes as often as it did"); removal, boosts and counters do not yet.
 
 **The count stands in the place of the uses, and only what it does not hold is taken off.** Lifted: the chance of the event,
 the line's own condition (CR 603.4, 602.5), and, for a line that must choose a target, that one was there (CR 603.3d; one of
@@ -33,8 +33,7 @@ serves the player whose turn it is (Academy Loremaster) is counted on every turn
 up: the decks that hold such a card are built round it, and what they add is its fit. The ceiling holds after the line's own
 condition is taken off, once. `silent` moves nothing. `at least` lifts only a line the card sets off itself. A trigger other
 cards set off can still rise where another line of its own card feeds it and that line is counted (Bag of Holding); it stays
-under its own count, where the families that feed it read one (Crawling Sensation's does not: its mill reads a count and
-its Insects do not yet, so they rise over it, 1.63 to 2.61 on a count of 1.99).
+under its own count, where the families that feed it read one (Crawling Sensation's Insects, 1.99 a copy).
 
 **Two counted lines of one card that both happened are added** (G769 (3)): uses of one copy counted apart are shares of the
 same copies, so an ability that ends the card, a use from the hand and a second ability of one tap stand beside the others.
@@ -61,8 +60,8 @@ With the counts off no figure moves, on limited or any other board.
 
 ## BEFORE ANYTHING READS THESE NUMBERS
 
-1. The families without the counts (removal, bodies, tokens, mana, boosts, counters) must read them too, or a price and what it
-   buys stand on two counts where they are two families'.
+1. The families without the counts (removal, boosts, counters) must read them too, or a price and what it buys stand on two
+   counts where they are two families'.
 2. 69 readings of 63 cards stand at the one condition value on a line used more than once a cast: most of what is still far
    from the card (Tannuk, Memorial Ensign draws at .7 of 2.299 landfalls, though it asks for the second of a turn).
 3. Kain, Traitorous Dragoon's 1.109 hits a copy stand in the file though the first gives him away.
