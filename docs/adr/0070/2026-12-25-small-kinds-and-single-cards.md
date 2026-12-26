@@ -49,10 +49,9 @@ Steadfast's +1 gives 1 power, not 2; no figure reads it yet.
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
-- HIGH: a creature of exactly seven mana that nothing makes cheaper: counted .52 of the copies seen, the table's row says .62 (about 65
-  cards). Brawl's and Commander's tables end at seven as well and have no block `past_seven`.
+- HIGH by 7%: a creature of exactly seven mana that nothing makes cheaper: counted .577 of the copies seen, the table's row says .619 (60
+  cards; the eight that cycle are cast on .39 and are cycled instead). Brawl's and Commander's tables end at seven as well and have no block `past_seven`.
 - HIGH: a strike keyword that a sorcery gives still keeps what an instant's did (Assault Strobe). Kills and damage of a sorcery's pump
   read the instants' cells.
-- LOW: a creature sneaked in in combat with a pump that reads as a sorcery's (Karai's Technique).
 - "That many cards" that an effect GRANTS to a creature ("Whenever this creature deals combat damage", Hunter's Prowess) is still one card: LOW.
 - A card that returns itself (Haunted Dead) does not count its own "when this enters" again, and says so: LOW.

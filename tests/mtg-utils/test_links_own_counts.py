@@ -37,6 +37,7 @@ from mtg_utils._analysis.links import (
     trick_impact,
 )
 from mtg_utils._analysis.links import own_counts as oc
+from mtg_utils._analysis.links.arrivals_impact import arrival_rows
 from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.deaths import card_death_links, card_leave_links
@@ -46,6 +47,7 @@ from mtg_utils._analysis.links.impact import BOARDS, BRAWL, COMMANDER, LIMITED
 from mtg_utils._analysis.links.life import card_life_links
 from mtg_utils._analysis.links.taps import card_tap_links
 from mtg_utils._analysis.links.token_bodies import card_token_body_links
+from mtg_utils._analysis.links.ways import card_ways
 from mtg_utils._card_ir.trees import trees_for
 
 COUNTED = BOARDS["limited"]
@@ -599,7 +601,7 @@ def test_every_familys_link_can_carry_its_count():
 #: sha256 of data/own_counts.json, written by ``impact/counts-file-3/by-deck/attach.py``
 #: and, for what a card hands to its bearer, ``impact/granted-lines/attach.py``, then
 #: ``impact/mend-popular-gaps/write_down.py`` (``casts_down``) and ``write_done.py``
-FILE_SHA256 = "c2f0d044213b860e41c317fd9000b78a2e77d922f1b5a23d18c9b840ee9727eb"
+FILE_SHA256 = "78ecdd82f87d9d102d5fa4c66933b046effad7217b37bfeff641db03785bcf8f"
 
 
 def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():
@@ -616,6 +618,17 @@ def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():
 def test_the_file_is_pinned():
     held = files("mtg_utils").joinpath("data/own_counts.json").read_bytes()
     assert hashlib.sha256(held).hexdigest() == FILE_SHA256
+
+
+@pytest.mark.parametrize("name", ["Craterhoof Behemoth", "Ureni, the Song Unending"])
+def test_casts_the_logs_lose_are_no_casts(name):
+    """The logs hold no record of the turn it is cast on, so its own .08 and .19 are what
+    is left: it is cast as a creature of eight mana is, on .503 of the copies seen."""
+    card = testkit.test_card(name)
+    assert oc.of(card) is None
+    ((_way, board),) = card_ways(card, COUNTED)
+    rows = arrival_rows(card, board)
+    assert 0.47 < sum(share for _turn, share in rows) < 0.54
 
 
 @pytest.mark.parametrize(

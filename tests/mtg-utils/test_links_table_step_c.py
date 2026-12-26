@@ -315,9 +315,11 @@ def test_c7_an_instead_upgrade_is_weighed(board, side, hand):
         (
             "Palace Siege",
             BRAWL,
-            0.8407,
-        ),  # repinned: the graveyard's share (G594)
-        ("Palace Siege", COMMANDER, 1.3335),  # repinned: the graveyard's share (G594)
+            0.7926,
+        ),
+        # one creature card an upkeep, by the graveyard's share (.8407, 1.3335), and no
+        # more than lie there: what one upkeep took is not there at the next (.88)
+        ("Palace Siege", COMMANDER, 1.1694),
         # Struggle for Project Purity: "• Brotherhood — At the beginning of
         # your upkeep, each opponent draws a card. You draw a card for each
         # card drawn this way." Your draw, one card a use as the number counts

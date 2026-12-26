@@ -3,9 +3,9 @@ title: A card's own counts in limited: its casts, the uses of its abilities, its
 files:
   - mtg-utils/src/mtg_utils/data/own_counts.json
 kind: measured
-script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/)
+script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/)
 sha256:
-  - c2f0d044213b860e41c317fd9000b78a2e77d922f1b5a23d18c9b840ee9727eb
+  - 78ecdd82f87d9d102d5fa4c66933b046effad7217b37bfeff641db03785bcf8f
 ---
 
 ## WHAT IT DOES
@@ -134,6 +134,13 @@ the question whose use it is was settled as above, and someone else counted 24 c
 scale every figure is within 1.2%.
 
 The programs that wrote the file as it stands, by sha256 (first 16): listed.py 86fb9e7e0f29c83a, events.py 57f775ced457c4c5, count.py cfdb1e49b91d1515, put_together.py 15dd1807b137e5b6, attach.py 823f3fb141bd52b0; for `handed`, mend-granted-lines/count.py 83f1bfadbc448483 and mend-granted-lines/attach.py b5f3a66c6e01841d, run after attach.py each time.
+
+`casts_lost` stands beside four cards (Ugin, Eye of the Storms, Craterhoof Behemoth, Ureni, the Song Unending, Death Begets Life):
+the logs of their set hold no record at all of the turn such a card is cast on. Of the permanents, the share of a copy's first
+sights on its owner's board that fall on a turn with nothing logged and lands enough for it: .60, .57, .28 (every nonland permanent
+of every set was looked through; no other of 500 sights loses a quarter that way but those that begin the game in play). Death
+Begets Life is never seen lying there; it was cast on .07 of its copies, limited's other noncreature cards of its cost on .48. Their
+`casts` are what is left and nothing reads them: they are cast as often as their kind. Their lines stand for the turns after.
 
 ## HOW IT ENDS
 

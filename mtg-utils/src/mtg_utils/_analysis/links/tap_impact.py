@@ -321,15 +321,22 @@ def _bearer_taps(card: dict) -> list[TapLink]:
 
 def _its_own_tap(card: dict, board: Board) -> float:
     """The share of an Aura lock's casts whose creature the card taps itself: all, or
-    the one condition value where the tap asks something ("if enchanted creature is
-    red, tap it" — Ray of Frost; "if you control a token" — So Shiny)."""
-    return max(
-        (
-            board.conditional if legacy.A_CONDITION in link.unpriced else 1.0
-            for link in _bearer_taps(card)
-        ),
-        default=0.0,
-    )
+    where the tap asks something the chance the tap's own figure reads: its line's own
+    count a cast ("if enchanted creature is red, tap it": Ray of Frost), the counted
+    share of the casts ("if there are five or more cards in your graveyard":
+    ``gates.share``), the one condition value where nobody counts it."""
+
+    def tapped(link: TapLink) -> float:
+        if legacy.A_CONDITION not in link.unpriced:
+            return 1.0
+        own = own_counts.on(card, link, board).own_use
+        casts = sum(share for _turn, share in arrival_rows(card, board))
+        if own is not None and own.holds and casts:
+            return min(1.0, sum(own.uses) / casts)
+        counted = gates.share(link, card, board)
+        return board.conditional if counted is None else counted
+
+    return max(map(tapped, _bearer_taps(card)), default=0.0)
 
 
 def bearer_tapped(card: dict, link: TapLink, board: Board) -> float:

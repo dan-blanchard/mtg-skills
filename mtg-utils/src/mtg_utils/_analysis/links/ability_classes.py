@@ -492,6 +492,9 @@ COUNTED_ELSEWHERE: dict[str, Elsewhere] = {
     "N20": Elsewhere(
         "an action another line waits on", "the line that waits on that action"
     ),
+    "N28": Elsewhere(
+        "an attach of the card as it turns over", "the boosts of its other side"
+    ),
     "N27": Elsewhere(
         "an ability that untaps the creature an Aura locks",
         "the lock, which falls on the turns they pay for it",
@@ -604,6 +607,7 @@ NO_VALUE_LINKS = {
     mu.COMBAT: "N9",
     # THE SWEEP (the amendment "the long tail, first sweep"): each word's kind
     bi.NOTHING_HELD: "N19",
+    bi.TURNED_OVER: "N28",
     tap_impact.STOLEN: "N22",
     lock_impact.STOLEN: "N22",
     bi.ON_THE_TAKEN: "N22",
@@ -1126,6 +1130,10 @@ THE_TAP = frozenset({"SetTapState"})
 TAPS_NOTHING_MORE = frozenset({tap_impact.STOLEN, tap_impact.ALREADY_REMOVED})
 
 
+#: "transform this enchantment, then attach it": the turn, on the attach's own line
+THE_TURN = frozenset({"Transform"})
+
+
 def _only_the_move(
     excused: list[dict],
     effects: list[str] | None,
@@ -1162,6 +1170,8 @@ def _only_the_move(
         allowed |= BODY_TAKEN_OFF
     if all(lk["why"] == ck.NO_SECOND_COPY for lk in excused):
         allowed |= {SEARCH}  # the search that finds none, on a line that puts one out
+    if all(lk["why"] == bi.TURNED_OVER for lk in excused):
+        allowed |= THE_TURN
     if SEARCH in allowed:
         allowed |= SEARCH_TAIL
     if cr and section(cr) in KEYWORD_SECTIONS:

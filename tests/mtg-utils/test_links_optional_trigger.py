@@ -156,14 +156,15 @@ def test_a_free_option_reads_at_its_rate(name, value):
 @pytest.mark.parametrize(
     ("flag", "name", "verb", "value"),
     [
-        # W1 "At the beginning of your upkeep, you may return target creature
-        # card from your graveyard to your hand." (1.474 with L2a deleted)
+        # W1 "Whenever a creature an opponent controls dies, you may return target
+        # artifact card from your graveyard to your hand.": how many lie there is
+        # nobody's count, as creature cards' is
         (
             "L2a",
-            "Ravos, Soultender",
+            "Glissa, the Traitor",
             "ChangeZone",
-            0.2516,
-        ),  # repinned: the graveyard's share (G594)
+            0.0651,
+        ),
         # W2 "At the beginning of your upkeep, you may put a card you own
         # exiled with this enchantment into your hand." (2.445)
         (

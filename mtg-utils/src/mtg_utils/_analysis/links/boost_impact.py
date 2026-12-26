@@ -552,6 +552,9 @@ OPPONENTS_BEARER = (
 #: that much smaller (``takes_impact``).
 ON_THE_TAKEN = "not counted here: on the creature the card takes, in its worth as yours"
 NOTHING_HELD = "attaches a card whose statics change no power, toughness or keyword"
+#: "transform this enchantment, then attach it to a creature you control": the statics
+#: are the other side's, and so is their number
+TURNED_OVER = "attached as it turns over: the boost is read on its other side"
 CREATURE_OR_ATTACHED = (
     "a creature or attached (bestow, reconfigure): which it is, turn by turn, unread"
 )
@@ -619,6 +622,7 @@ WORDS: tuple[str, ...] = (
     TOKEN_COUNTER,
     OPPONENTS_BEARER,
     NOTHING_HELD,
+    TURNED_OVER,
     CREATURE_OR_ATTACHED,
 )
 
@@ -4560,6 +4564,14 @@ def equip_mana(card: dict, board: Board) -> float:
     return min(filter(None, each), default=0.0)
 
 
+def _turned_over(link: BoostLink, card: dict) -> bool:
+    """Whether the line that attaches the card turns it over first."""
+    from mtg_utils._analysis.links.back_face import turns_over
+
+    at = gates.unit_of(card, link)
+    return at is not None and turns_over(at[0].units[at[1]])
+
+
 def _mirror(link: BoostLink, card: dict, board: Board, kind: str) -> Part:
     """An attach of the card itself: its statics' worth (its facts are their
     copy), counted once on them (:func:`boosted`), and an equip's asked mana."""
@@ -4575,6 +4587,8 @@ def _mirror(link: BoostLink, card: dict, board: Board, kind: str) -> Part:
         )
         if word == NOTHING_HELD and kind == AURA and link.delivery == "activated":
             word = MOVES_ITSELF
+        if word == NOTHING_HELD and _turned_over(link, card):
+            word = TURNED_OVER
         return Part(kind, link.unit, link.ability, word=word)
     if kind == AURA and link.graveyard and link.delivery == "activated":
         return _put_back(link, card, board, statics)

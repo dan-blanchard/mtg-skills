@@ -16,7 +16,15 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.card_reads import card_read, of_part
-from mtg_utils._analysis.links import boosts, gates, holds, how_many, legacy, terms
+from mtg_utils._analysis.links import (
+    boosts,
+    gates,
+    having,
+    holds,
+    how_many,
+    legacy,
+    terms,
+)
 from mtg_utils._analysis.links.choices import (
     Option,
     aimed_at_yours,
@@ -72,7 +80,9 @@ from mtg_utils._card_ir.crosswalk.reads import (
     entered_this_turn,
     filter_controller,
     filter_core_types,
+    filter_inzone_zones,
     filter_named_zones,
+    filter_owned_controller,
     filter_predicates,
     filter_subtypes,
     fixed_count,
@@ -701,8 +711,7 @@ def links_of(
                 "each",
                 "opponents",
             ) and _held_once_a_round(tree, unit, node, count_asks)
-            fixed = has_fixed_count(node, "count")
-            counts, times = ("", 1) if fixed else number_by(node, tree.name)
+            count, counts, times = _how_many(unit, node, tree.name)
             conditional = bool(facts["conditional"])
             price = boosts.price_of(unit, node) if conditional else ""
             priced = _priced_event(tree, unit) if price and not later else None
@@ -714,11 +723,7 @@ def links_of(
             link = BodyLink(
                 made_in=f"{tree.name}|{index}",
                 card=tree.name,
-                count=(
-                    amount_factor(node, "count")
-                    if has_fixed_count(node, "count")
-                    else None
-                ),
+                count=count,
                 delivery=delivery,
                 # a use that ends the card goes off once, as a removal
                 # link of the same instruction does
@@ -899,11 +904,51 @@ def _own_copies(qty: object, name: str) -> bool:
     )
 
 
-def number_by(node: object, name: str) -> tuple[str, int]:
+def _how_many(
+    unit: AbilityUnit, node: TypedMirrorNode, name: str
+) -> tuple[int | None, str, int]:
+    """(how many tokens one use of a maker makes, ``None`` for a number no text
+    prints; what that number counts; how many times each). "For each creature you
+    control, create a token" makes its printed number for each of a group
+    (:func:`_for_each`); a counted number for each of one is nobody's count."""
+    printed = amount_factor(node, "count") if has_fixed_count(node, "count") else None
+    each = _for_each(unit, node, name)
+    if each is None:
+        return (None, *number_by(node, name)) if printed is None else (printed, "", 1)
+    (key, times), repeat = each
+    if printed is None:
+        return None, "", 1
+    fixed = _fixed_repeat(repeat)
+    return (None, key, times * printed) if fixed is None else (printed * fixed, "", 1)
+
+
+def _for_each(
+    unit: AbilityUnit, node: TypedMirrorNode, name: str
+) -> tuple[tuple[str, int], object] | None:
+    """What a maker is done once for each of, as :func:`number_by` says it, with the
+    number itself: the count phase sets beside the instruction (``repeat_for``), or the
+    group a copy with no target copies every one of (``source_filter``: "for each
+    nontoken creature you control, create a token that's a copy of that creature").
+    ``None`` for an instruction done once."""
+    repeat = effect_wrapper_field(unit.node, node, "repeat_for")
+    if repeat is not None:
+        return number_by(node, name, repeat), repeat
+    group = getattr(node, "source_filter", None)
+    if tag_of(getattr(node, "target", None)) != "None" or tag_of(group) is None:
+        return None
+    cards = filter_core_types(group), filter_inzone_zones(group)
+    if cards == (("Creature",), ("Graveyard",)):
+        mine = filter_owned_controller(group) == "You"
+        return (having.BURIED if mine else "", 1), None
+    return (boosts.kind_key(group), 1), None
+
+
+def number_by(node: object, name: str, number: object = None) -> tuple[str, int]:
     """(what a maker's counted number counts, how many times each): an ``{X}`` its
     cost asks (CR 107.3), each opponent, a deed no file counts, or what
-    ``boosts._count_key`` names."""
-    amount, times = getattr(node, "count", None), 1
+    ``boosts._count_key`` names. ``number``: the count to read, else the node's own."""
+    amount, times = number or getattr(node, "count", None), 1
+    whole = amount
     if tag_of(amount) == "Quantity":
         amount = getattr(amount, "value", None)
     if tag_of(amount) == "Multiply":
@@ -919,7 +964,8 @@ def number_by(node: object, name: str) -> tuple[str, int]:
         return OWN_COPIES, times
     if tag_of(qty) == "PlayerActionsThisTurn":
         return how_many.DEEDS, times
-    return _counted_by(node)
+    key, times = boosts._count_key(whole)  # noqa: SLF001
+    return (key, times) if key else ("", 1)
 
 
 def _names(players: object) -> bool:

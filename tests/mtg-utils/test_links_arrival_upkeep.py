@@ -82,7 +82,7 @@ def test_your_own_upkeep_is_gone_on_the_turn_the_card_arrives(board, hand):
     [
         # eight mana: .445 of the copies seen are cast, not the .619 of seven, and
         # turns 8.6 on hold .945 of the upkeeps turns 7.9 on do (it read 1.7158)
-        (LIMITED, 1.1657),
+        (LIMITED, 1.3180),  # 1.1657 x .5033 / .4449: eight mana's casts counted anew
         (BRAWL, 0.8657),  # repinned: hold's level (slice H)
         (COMMANDER, 4.1417),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)

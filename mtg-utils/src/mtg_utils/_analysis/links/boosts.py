@@ -1017,20 +1017,8 @@ def _count_key(q: object) -> tuple[str, int]:
                 return "creatures:others" if arm[1] else "creatures", times
     if (new := how_many.key_of(qty)) in how_many.BEFORE_A_KIND:
         return new, times
-    if tag_of(qty) == "ObjectCount" and (kind := kind_held(qty.filter)):
-        name, others = kind
-        # an outlaw is one kind of five types, written "A|B|..." (CR 700.12)
-        subtypes = {
-            one
-            for t in name.split(" & ")
-            if t.startswith("Subtype:")
-            for one in t.removeprefix("Subtype:").split("|")
-        }
-        counted_kind = (
-            name in having.PERMANENTS or name in having.kinds_of_land()["lands"]
-        )
-        if counted_kind or not {t for t in subtypes if t.lower() not in CREATURE_TYPES}:
-            return (having.OTHERS if others else having.YOURS) + name, times
+    if tag_of(qty) == "ObjectCount" and (kept := kind_key(qty.filter)):
+        return kept, times
     if (
         tag_of(qty) == "ZoneCardCount"
         and (qty.zone, tag_of(qty.scope) or qty.scope) == ("Graveyard", "Controller")
@@ -1039,6 +1027,26 @@ def _count_key(q: object) -> tuple[str, int]:
         return having.BURIED, times
     key = key or new
     return key, times if key else 0
+
+
+def kind_key(filt: object) -> str:
+    """The key of how many permanents of yours a filter names (``having.YOURS``: a kind
+    of permanent, or creatures of a kind), ``""`` for any other."""
+    kind = kind_held(filt)
+    if not kind:
+        return ""
+    name, others = kind
+    # an outlaw is one kind of five types, written "A|B|..." (CR 700.12)
+    subtypes = {
+        one
+        for t in name.split(" & ")
+        if t.startswith("Subtype:")
+        for one in t.removeprefix("Subtype:").split("|")
+    }
+    counted_kind = name in having.PERMANENTS or name in having.kinds_of_land()["lands"]
+    if counted_kind or not {t for t in subtypes if t.lower() not in CREATURE_TYPES}:
+        return (having.OTHERS if others else having.YOURS) + name
+    return ""
 
 
 def _stated_count(qty: object) -> str:

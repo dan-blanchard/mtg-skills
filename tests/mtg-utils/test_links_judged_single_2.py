@@ -44,7 +44,7 @@ def casts(name: str) -> list[tuple[int, float]]:
     ("name", "counted"),
     [
         # 64,962 of 146,002 copies seen of the 33 cards of eight mana nothing makes cheaper
-        ("Armaggon, Future Shark", 0.445),
+        ("Armaggon, Future Shark", 0.503),
         # 9,219 of 24,474 of the ten of nine; warped, this is its cast at the full price
         ("Bygone Colossus", 0.377),
     ],
@@ -210,6 +210,14 @@ def test_a_creature_that_enters_tapped_ambushes_nothing(name):
 def test_a_sorcerys_pump_answers_no_spell(name, kept):
     """An instant of the same size keeps .22 to .23 (+3/+3) and .13 (+1/+1)."""
     assert near(value(name, "boosts", "yours, kept by a trick"), kept)
+
+
+def test_a_sorcery_sneaked_in_after_blocks_keeps_what_an_instant_does():
+    """Karai's Technique, +3/+3: .468 of its casts come after blocks at the sneak cost
+    (CR 702.190a) and keep an instant's .22, the others a sorcery's .055: .13 a cast of
+    the row's, and it is cast 1.15 times as often: .15, where all of them kept .063."""
+    kept = figures("Karai's Technique", "boosts")["yours, kept by a trick"].value
+    assert 0.13 < kept < 0.17
 
 
 # invariant: the row the run counted

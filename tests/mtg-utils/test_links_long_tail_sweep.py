@@ -54,6 +54,15 @@ def test_a_line_another_line_carries_names_it(name, unit, key):
     assert ac.COUNTED_ELSEWHERE[key].carrier
 
 
+def test_an_enchantment_that_turns_into_an_equipment_boosts_on_its_back():
+    """ "Transform this enchantment, then attach it to a creature you control": its back
+    gives +2/+0 and double strike, and that is where the boost is read."""
+    row = fm.card_row(test_card("Sidequest: Play Blitzball"), LIMITED)
+    got = {(a.face, a.unit): (a.cls, a.key) for a in ac.classify(row)}
+    assert got["Sidequest: Play Blitzball", 1] == (ac.N, "N28")
+    assert got["World Champion, Celestial Weapon", 1][0] == ac.A
+
+
 @pytest.mark.parametrize(
     ("name", "kind", "low", "high"),
     [

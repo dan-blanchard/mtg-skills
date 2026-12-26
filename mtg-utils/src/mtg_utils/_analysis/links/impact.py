@@ -5984,27 +5984,13 @@ def bodies(card: dict, board: Board) -> float:
     a Saga's chapters together (:func:`ends_added`), and the sum over its separate
     abilities (:func:`makers_added`), as every number. ``legacy.BODY`` turns back
     to none each fact the token count does not read yet."""
-    from mtg_utils._analysis.links import back_face, faces
+    from mtg_utils._analysis.links import faces
 
-    if card.get("layout") == "adventure" or is_split(card):
-        # each half at its own counted casts, of the same copies (``faces.reads``)
-        halves = faces.reads(card, board)
-        if halves:
-            return faces.joined(halves, [bodies(h.card, h.board) for h in halves])
-    printed = whole(card)
-    if (
-        back_face.siege_back(printed)
-        or back_face.crafted_thing(printed)
-        or back_face.counted(printed)
-        or back_face.walker(printed)
-        or faces.is_room(printed)
-    ):
-        # its back's lines on the counted turns its Siege has fallen, it has been
-        # crafted, or its front has turned to the planeswalker, not at every cast; a
-        # Room's doors each as it opens (CR 709.5)
-        turned = faces.reads(card, board)
-        if turned:
-            return sum(bodies(one.card, one.board) for one in turned)
+    # as the card's sheet reads it (``families.read_by_face``): a card that turns over
+    # each face on its own turns, one of two halves each at its own counted casts
+    read_as = faces.reads(card, board)
+    if read_as:
+        return faces.joined(read_as, [bodies(one.card, one.board) for one in read_as])
     from mtg_utils._analysis.links.opened import as_read
     from mtg_utils._analysis.links.ways import best_ways
 
@@ -6142,7 +6128,10 @@ def body_worth(
 
     body, used = _body_as_used(card, body, board, held=held)
     number = number_on(card, body, as_it_ends(card, body, board))
-    return (body.count or 1) * sum(
+    # of a number nobody counts one is taken ("for each opponent who controlled a
+    # creature returned this way, you create two"), and that one makes its two
+    made = body.count or (1 if body.counts else body.count_times)
+    return made * sum(
         uses * (number(turn) if number else 1.0) * (price(turn) if price else 1.0)
         for turn, uses in used
     )

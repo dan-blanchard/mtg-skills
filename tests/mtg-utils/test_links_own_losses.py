@@ -151,7 +151,7 @@ def test_a_saga_back_face_does_not_end_the_front_body(name, board, hand):
 
 # a front face that is a Saga creature still ends (the curve by size, 2026-12-24)
 # eight mana on limited: .445 of the copies seen are cast, .685 of the turn ends (it was 6.07)
-@pytest.mark.parametrize(("board", "hand"), [("limited", 4.09), ("brawl", 3.31)])
+@pytest.mark.parametrize(("board", "hand"), [("limited", 4.625), ("brawl", 3.31)])
 # invariant: the kinds' reading, which no card's own count moves
 def test_a_saga_creature_of_five_chapters_reads_its_stay(board, hand):
     assert _near(_body("Summon: Knights of Round", board), hand)

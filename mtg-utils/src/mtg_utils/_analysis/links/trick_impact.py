@@ -694,6 +694,21 @@ def _is_slow(card: dict, link: BoostLink) -> bool:
     return not instant and not _thrown(link)
 
 
+def _slowly(card: dict, link: BoostLink) -> float:
+    """The share of the pump's casts made at sorcery speed: none of an instant's, all of
+    a sorcery's but those sneaked in after blocks (CR 702.190a), at the counted share of
+    casts at that cost (``data/cheaper_casts.json``)."""
+    from mtg_utils._analysis.links.cost_changes import card_cost_links
+    from mtg_utils._analysis.links.cost_impact import cheaper_casts_input
+    from mtg_utils._analysis.links.token_body_impact import SNEAK
+
+    if not _is_slow(card, link):
+        return 0.0
+    if any(cost.verb == SNEAK for cost in card_cost_links(card)):
+        return 1 - cheaper_casts_input()["keyword"][SNEAK]["share"]
+    return 1.0
+
+
 def _thrown(link: BoostLink) -> bool:
     """Whether the card itself is discarded for the boost, at instant speed (a creature
     card's bloodrush, an ability word: CR 207.2c): what an instant of that cost is."""
@@ -1545,15 +1560,15 @@ def _brought(kws: frozenset[str]) -> tuple[str, ...]:
     )
 
 
-def _kept(row: str, given: Given, *, slow: bool = False) -> tuple[float, str]:
+def _kept(row: str, given: Given, *, slow: float = 0) -> tuple[float, str]:
     """(your creatures kept by what the pump gives, a copy seen of ``row``; the quick
     row of a stand-in). A row cut by strike keyword too reads the cell of the keyword,
     double strike before first strike, at the nearest toughness counted with it. Else
     the row's own toughness cell, its row pooled's, a plain pump's where neither was
-    counted, or a pump of all's (``kept_from``). ``slow``, a sorcery, answers no spell
-    and comes before blocks (CR 307.1): its toughness keeps what it was counted to on
-    the sorceries that pump all, no creature where fewer were kept (:data:`SORCERY_ROW`,
-    its word)."""
+    counted, or a pump of all's (``kept_from``). ``slow`` of its casts, a sorcery's,
+    answer no spell and come before blocks (CR 307.1): their toughness keeps what it was
+    counted to on the sorceries that pump all, no creature where fewer were kept
+    (:data:`SORCERY_ROW`, its word)."""
     rows, edges = trick_inputs()["rows"], trick_inputs()["read"]["steps"]
     toughness = given.toughness
     at = str(max(e for e in edges if toughness is None or e <= toughness))
@@ -1568,16 +1583,19 @@ def _kept(row: str, given: Given, *, slow: bool = False) -> tuple[float, str]:
         if near < int(at):
             stand = GAVE_LESS_ROW
         return cells[str(near)]["saved"], stand
-    if slow and at != str(min(edges)):
-        whole = rows[trick_inputs()["read"]["all"]["sorcery"]]["saved_by_toughness"]
-        return max(whole[at]["saved"], 0.0), ""
+    slow = slow if at != str(min(edges)) else 0
+    of_sorceries = rows[trick_inputs()["read"]["all"]["sorcery"]]["saved_by_toughness"]
+    slowly = slow * max(of_sorceries[at]["saved"], 0.0) if slow else 0.0
+    if slow == 1:
+        return slowly, ""
     name = rows[row]["split"]["kept_from"][at]
     holder = rows[name]
     of_all = "split" not in holder
     cells = (holder if of_all else holder["split"])["saved_by_toughness"]
     # a row of another kind stands in; a band's row pooled is its own kind
     borrowed = of_all or not row.startswith(name)
-    return cells[at]["saved"], KEPT_OF_PLAIN_ROW if borrowed else ""
+    kept = slowly + (1 - slow) * cells[at]["saved"]
+    return kept, KEPT_OF_PLAIN_ROW if borrowed else ""
 
 
 def _dealt(row: str, given: Given) -> tuple[Mapping[str, Any], str]:
@@ -1623,7 +1641,7 @@ def _dealt(row: str, given: Given) -> tuple[Mapping[str, Any], str]:
 
 
 def _events(
-    row: str, given: Given, parts: Collection[str], *, slow: bool = False
+    row: str, given: Given, parts: Collection[str], *, slow: float = 0
 ) -> tuple[dict[str, float], tuple[str, ...]]:
     """(``parts`` of the three events a copy seen of ``row``, for what the pump gives,
     0 for the others; the quick rows of the stand-ins they read). A pump of no power
@@ -1659,7 +1677,7 @@ def _read(
     ones (1 on limited for a card with no cut of its own; less for a mode that asks more
     mana than the card, :func:`_as_printed`); a card's own casts (``own_casts``) over
     the casts inside the row's events."""
-    events, stands = _events(row, given, parts, slow=_is_slow(card, link))
+    events, stands = _events(row, given, parts, slow=_slowly(card, link))
     inputs: list[tuple[str, str]] = [(PER_CAST, MEASURED), (CARRIED_CASTS, STATED)]
     measured = _measured(board)
     noted: list[str] = []

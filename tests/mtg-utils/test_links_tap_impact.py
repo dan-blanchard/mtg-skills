@@ -260,6 +260,26 @@ def test_a_lock_that_taps_under_a_condition_keeps_down_the_share_it_taps(
     assert _between(_parts(name, LIMITED).kept, hand)
 
 
+def test_a_lock_and_its_tap_read_one_condition_at_one_chance():
+    """ "If there are five or more cards in your graveyard, tap enchanted creature": the
+    tap .166 a copy (.2 of the casts), so .2 + .8 x .65 (a creature that is tapped
+    already) = .72 of the locks hold, 1.66 steps, where the condition value held 2.08."""
+    got = _parts("Locked in the Cemetery", LIMITED)
+    assert _between(got.tapped, 0.166)
+    assert _between(got.kept, 1.66)
+
+
+def test_a_locks_tap_that_is_counted_is_read_at_its_count():
+    """Ray of Frost's tap went off .254 times a copy that was cast .735 times: a red
+    creature on .35 of its casts, so 1.29 steps where .7 held 1.50."""
+    counted = dataclasses.replace(LIMITED, own_counts=True)
+    card = test_card("Ray of Frost")
+    (keeps,) = [k for k in tp.card_tap_links(card) if k.verb == tp.KEEPS_DOWN]
+    by_count = ta.bearer_tapped(card, keeps, counted)
+    assert 0.7 < by_count < 0.8
+    assert by_count < 0.9 * ta.bearer_tapped(card, keeps, LIMITED)
+
+
 # ── the registry and the readout ─────────────────────────────────────────────────
 # invariant: a sized tap and an own one that is no price, whichever card shows it
 def test_the_taps_row_sizes_a_tap_and_words_the_rest():

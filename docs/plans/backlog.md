@@ -8947,12 +8947,11 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - Unyielding Gatekeeper's leave links carry the option `|target` where its unit's option is `|cast`, so `test_every_link_of_an_option_carries_it` would fail with the card in the snapshot (seen on d99f271dd too).
 - Basking Broodscale's adapt mana reads .553 where .262 is right.
 - Zimone, All-Questioning makes Primo only on a prime number of lands, and `token_counts.size_levels` reads the plain spread of lands, so 4/4 and 6/6 stand in it: 8.87 on limited since the body curve, about half a point too high.
-- "For each creature you control, create a token" makes ONE where phase types the count as `repeat_for` (`bodies.py` reads it for Incubate alone): Moogles' Valor .674 tokens, Multiversal Incursion, Oko's copies, Twisted Sewer-Witch, Ocelot Pride, Grist, Rhys and five more.
+- One token for each of a group nobody counts is read as ONE: Valduk, Keeper of the Flame's attached Auras and Equipment (HIGH: 2.3 Elementals), Release to Memory, Foggy Swamp Visions, Clone Legion. Copies of permanents that need be no creature (Oko, the Ringleader's -5, Second Harvest), the Roles of Twisted Sewer-Witch and Asinine Antics' count, and Ocelot Pride's copies under the city's blessing are made by no number.
 - A land of a named type that ANY player's land may be (Baru, Fist of Krosa: "a Forest enters") reads the uncounted event, and so does "whenever you play a land" or "an Island" (Horn of Greed, Jokulmorder; about 17 cards): `how_often` has no row for a land PLAYED. LOW.
 - Valakut, the Molten Pinnacle's "at least five other Mountains" is at the one condition value, though your lands of a type are counted: HIGH, most of all on Brawl (1.7 life aimed).
 - The Mycotyrant's size counts himself and his set's Fungi and Saprolings, not the 2.3 Fungi a game his own line makes: LOW.
-- One use at two rates: Gorbag of Minas Morgul gives up .611 creatures for .481 Treasures or .457 cards (`families._leave_value` hands on a link its card's own lines were not filled into; `impact.impact` puts `fed.on` round it); Stronghold Arena's cards at .776 uses and its life at 1.167 of the same trigger: the hold to one use takes the TOP card for a named kind.
-- A trigger held to one use because no stock of its kind was counted: for creature cards in a graveyard the stock IS counted (`graveyard_supply.json`, which already bounds repeated returns): Overlord of the Balemurk, Paleoloth; "one use" is a floor there. A library's named kinds and artifacts have no count.
+- A trigger held to one use because no stock of its kind was counted: a library's named kinds, artifact cards and mixed kinds in a graveyard, a card's own exile pile (rows L2a to L2c of `legacy.DRAW_HOLDS`). Creature cards in a graveyard are bound by their counted stock; a card whose OTHER lines fill the graveyard (a deck of its own mills) reads LOW there.
 - Swift Warkite: one attack counted in two figures; Push // Pull, Saheeli, the Sun's Brilliance and Blastoneuron the same.
 - Breaching Dragonstorm reads 1.005 cards and .383 mana where 1.436 and .547 are right by hand ("mana value 8 or less" is as good as sure).
 - Brilliant Ultimatum's piles count no lands.
@@ -8974,7 +8973,6 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - Not now (2026-12-24, the review of the skills' facts test): `tests/mtg-utils/test_skills_are_true.py` holds a second copy of readers `test_guides_are_true.py` has (`told`, `commands`, `kind`, `missing_path`, `FENCE` and four tests), and the older file should take the newer ones; a step moved on cube-wizard's page would not be noticed, since it says step numbers without their titles.
 - Five guards of the readers' line that no test holds, and no limited figure moves with all five out: `lk.spent` and a mill's side in `how_many.feeds_its_own`, `open_conditions` in `draws._waits_on_the_price`, `_sick` in `_buys_nothing_as_it_comes`, the supertype in `land_uses._second`. A card that needs each, or the guard goes.
 - `data/stay.json` and `data/narrowing_presence.json` have no digest pinned by a test.
-- No test fails with `draws.unsorted_top` turned off.
 - `tests/fixtures/oracle_restore.tsv`: a sentence pinned as different can change again unseen, and a card that leaves the snapshot is not named.
 - `_proof_kit/score.py` types the list of test suites by hand and splits them by file size: it could take the split of `tests/ci_parts.py`.
 - `uncounterable_impact.py` does not read through `opened.as_read`.
@@ -9013,8 +9011,6 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 
 ### Left by `rules-2a`, `rules-3a` and their reviews (2026-12-24)
 
-- Locked in the Cemetery: the tap's own figure asks the graveyard, the lock behind it takes the one condition value (kept down 2.08 for 1.66; the
-  body 5.69 for 4.53).
 - Brightflame and Cleansing Beam read LOW, one creature each where they hit every creature that shares a color; Heart Wolf and Kjeldoran Elite
   Guard read HIGH.
 - What a card counts by its X is counted as ONE by several families: Bounding Felidar (.30 life for about .66), Tangled Colony (.56 tokens for
@@ -9058,12 +9054,8 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   one arm"): Projektor Inspector (.050% of limited's play), Corruption of Towashi (.020%), Case File Auditor (.008%), The
   Endstone (.005%). Which of them both come is to be read event by event (cast or cycled, or Market Gnome's own leaving, is one
   way only).
-- **The tuner's token count reads a back turned over for mana as always there**: `impact.bodies` shares out only some backs
-  by `faces.reads`, the card's sheet all of them (Blightreaper Thallid 1.43 against .56).
 - **`deaths.ability_key` joins two lines by the event's name alone**: "whenever a Bat you control attacks" has the key of
   "whenever Zoraline enters or attacks" (Zoraline, Cosmos Caller; Vengeful Ancestor). No figure moves by it today.
-- **30 cards with a back are read otherwise by `impact.bodies` than by their sheets** (the tuner's side of the line above):
-  Tetzin, Gnome Champion 2.84 against .59, Polukranos Reborn 2.28 against .45.
 - **Gorilla Tactics is cast OR discarded**, one copy goes one way, and the two are added (.78 to 1.18): its discard has the key
   `1`, Metrognome's same words `hand:1`.
 - **Syr Vondam's exile event** stands on the row "put into a graveyard", a step of the ladder (.1), no count of its own.
@@ -9349,14 +9341,27 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   exiles itself and comes back front face up.
 - **Another creature's fight as yours arrives, and later fights by an ability**: two counts of the loss differ, or there is no count.
 
+### Left by the small faults of the last looks (2026-12-26)
+
+- **A step's trigger whose condition nobody counts is held to one use** (decision 220), LOW where the condition mostly holds or comes back each
+  turn: Shadowborn Demon ("fewer than six creature cards in your graveyard", .28 where nearly every upkeep asks it: .94), Targ Wrangler (it
+  attacked), Spider-Man 2099 (a card played from elsewhere), Keldon Twilight (no creature attacked), Court of Ire (the monarch), Pyroclast
+  Consul, Raka Sanctuary, Syrix, Carrier of the Flame. None is played in limited.
+- **The turn a copy was cast on is lost for five cards of one set** (`casts_lost`): the uses of that turn are in no count either (Ugin, Eye of the
+  Storms' first loyalty ability: LOW by up to one use a cast).
+- **A planeswalker's mana reads no count of its own**: its loyalty abilities share one key, so the mana number reads the kind's uses and the word
+  beside it says LOW where the kind's reading is far above the count (Ugin, Eye of the Storms 4.02 made, its line used .09 times for three:
+  .26; Chandra, Flameshaper, Karn, Living Legacy, Xenagos, the Reveler). Eleven of limited's cards, none with .01% of its play: the
+  link's `instruction` names the ability, and `gates.unit_of` could ask it.
+
 ### Left by "small kinds and single cards" (2026-12-25)
 
 - **Costs of more than seven mana not read as they are paid**: an aftermath card stands in the arrival table at both halves' cost
   (Dusk // Dawn at nine mana, its first half costs four; LOW, as before); a prototype's cheaper cast is no way of its card yet
   (Skitterbeam Battalion, {3}{R}{R} for a 2/2: LOW); offering (Patron of the Orochi) is no cost feature (LOW). None is in limited's pool.
-- **A creature of seven mana that nothing makes cheaper** was cast on .523 of the copies seen (about 65 cards, 26 sets), and the arrival
-  table's last row says .619, for it holds the cards whose cost is cut: HIGH by a fifth. The block `past_seven` of `arrival.json` begins at
-  eight; a row for seven would move every such body. Brawl's and Commander's tables end at seven too, with no counts of their own.
+- **A creature of seven mana that nothing makes cheaper** was cast on .577 of the copies seen (60 cards; the eight that cycle, on .39, are
+  cycled instead), and the arrival table's last row says .619, for it holds the cards whose cost is cut: HIGH by 7%. A row for seven would
+  move every such body by that. Brawl's and Commander's tables end at seven too, with no counts of their own.
 - **"Draw that many cards" granted by an effect** (Hunter's Prowess, Subterfuge; Kosei, Penitent Warlord to itself) reads one card, not the
   power that hits: LOW. The Treasures and the life lost of the same words (Kain, Traitorous Dragoon) read one and none.
 - **A Role's own scry** (Unassuming Sage, Living Lectern, Splashy Spellcaster, Spellbook Vendor: the Sorcerer Role) is a token's text, which no link
@@ -9364,7 +9369,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **A card that returns itself and makes something as it enters** (Haunted Dead; Grafted Butcher, Haunt of the Dead Marshes) says that the second
   time is not counted. LOW: Haunted Dead returns .28 times, a 1/1 flyer each.
 - **Thrasios, Triton Hero's land** asks the whole {4} of the land arm alone, and the card it draws otherwise none. One card.
-- **A pump sneaked in in combat** (Karai's Technique) keeps what a sorcery's does: LOW. **A strike keyword on a sorcery** (Assault Strobe)
+- **A strike keyword on a sorcery** (Assault Strobe)
   keeps what an instant's does: HIGH.
 - **Elspeth Resplendent's +1** has four options and one +1/+1 counter, and `trick_impact._power_given` counts the counter four times. No figure
   reads a loyalty ability's lifelink yet.

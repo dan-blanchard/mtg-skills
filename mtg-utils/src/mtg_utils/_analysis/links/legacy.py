@@ -1401,12 +1401,24 @@ def _returns_from(zone: str) -> Callable[[DrawRead], bool]:
     return test
 
 
+def _returns_an_uncounted_kind(d: DrawRead) -> bool:
+    """W1: a return from a graveyard of another kind of card than a creature card: a
+    graveyard's creature cards are counted, and bound the uses of such a return
+    (``draw_impact._left_of_the_stock``)."""
+    return _returns_from("Graveyard")(d) and _link_of(d).grave_kind != "creature"
+
+
 def _found_in_library(d: DrawRead) -> bool:
     """W3: a search or reveal of a library for a named kind, put into a hand
-    (a typed dig keeps its own reading: read as found)."""
+    (a typed dig keeps its own reading: read as found). The card on top, whatever it is
+    (Stronghold Arena), is no named kind, and there is always one."""
     link = _link_of(d)
+    top = link.verb == "ChangeZone" and not link.takes
     return (
-        link.route == "to_hand" and link.from_zone == "Library" and link.verb != "Dig"
+        link.route == "to_hand"
+        and link.from_zone == "Library"
+        and link.verb != "Dig"
+        and not top
     )
 
 
@@ -1547,7 +1559,7 @@ _SUPPLY_NOT_MEASURED = (
 #: draw reads the shared ``reads.once_with_its_removal``; W9, a noncreature's
 #: trigger on its own combat, with L2i: the link carries the card's own
 #: animation, ``deaths.animated_by``, and repeats at its use rate).
-_W1 = _returns_from("Graveyard")
+_W1 = _returns_an_uncounted_kind
 _W2 = _returns_from("Exile")
 _W3 = _found_in_library
 _W4 = _parked_in_its_unit
@@ -1574,19 +1586,18 @@ DRAW_HOLDS: tuple[Departure, ...] = (
     Departure(
         "L2a",
         ("unpriced",),
-        "an optional repeating trigger returning a card from a graveyard ('At"
-        " the beginning of your upkeep, you may return target creature card"
-        " from your graveyard to your hand.' — Ravos, Soultender) is held to"
-        " one use",
-        # 21 since four more cards' events have a counted rate (Glissa, the Traitor,
-        # Overlord of the Balemurk, Paleoloth, Veinwitch Coven): until then the word
-        # of an event without one stood on them and hid this row's
-        21,
+        "an optional repeating trigger returning a card of another kind than a"
+        " creature card from a graveyard ('Whenever a creature an opponent"
+        " controls dies, you may return target artifact card from your graveyard"
+        " to your hand.' — Glissa, the Traitor) is held to one use",
+        # 21 until a return of creature cards was bound by the counted stock of them
+        8,
         _held_optional(_W1),
         words=_r6,
         blocked_by=_SUPPLY_NOT_MEASURED
-        + "the count of cards of the named kind in your graveyard by turn (the"
-        " board's graveyard_per_turn is a flow of every card, no stock by kind)",
+        + "the count of cards of the named kind in your graveyard by turn (creature"
+        " cards have one, ``graveyard_supply.json``; the board's graveyard_per_turn"
+        " is a flow of every card)",
     ),
     Departure(
         "L2b",
@@ -1608,10 +1619,8 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         "an optional repeating trigger searching or revealing a library for a"
         " named kind ('you may search your library for a Rat card' —"
         " Ratcatcher) is held to one use",
-        # 14 since four more cards' events have a counted rate (Growth-Chamber
-        # Guardian, Pantlaza, Sun-Favored, Stronghold Arena, Trail of Mystery), as in
-        # L2a
-        14,
+        # 14 until the card on top of the library was no named kind (Stronghold Arena)
+        13,
         _held_optional(_W3, _W1, _W2),
         words=_r6,
         blocked_by=_SUPPLY_NOT_MEASURED

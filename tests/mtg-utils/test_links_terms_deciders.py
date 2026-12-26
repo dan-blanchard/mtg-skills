@@ -371,9 +371,9 @@ SWITCH_MOVERS = {
     ),  # repinned: hold's level (slice H): main's reading scaled by the code's hand ratio; back-solved, no derivation
     "Possessed Portal": (
         (0.0783, 0.0534, 0.0884),
-        # limited's is a card's of eight mana: .739 of the turns out by hand, 1.97 of the
+        # limited's is a card's of eight mana: .832 of the turns out by hand, 2.22 of the
         # 2.6619 it read; the others from the code
-        (1.9943, 1.9218, 5.0432),
+        (2.2466, 1.9218, 5.0432),
     ),  # repinned: hold's level (slice H): main's reading scaled by the code's hand ratio; back-solved, no derivation
 }
 

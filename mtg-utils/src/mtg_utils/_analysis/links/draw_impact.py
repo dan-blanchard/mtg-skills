@@ -1980,6 +1980,7 @@ def _over_a_game(
     # a once-only use's turns are alternatives: no search came before it
     again = _repeats(link, board, stays_as(card))
     countered = _as_it_counters(link, card, board, note)
+    stock = _stock(link, card, board) if again else None
     for turn, used in _use_profile(link, card, board, note=note):
         count = used * _met(link, card, board, turn, note) * countered
         lost = _made(link, card, board, turn)
@@ -2010,6 +2011,11 @@ def _over_a_game(
             if own_counts.return_was_there(card, link)
             else _found(link, board, turn, note=note)
         )
+        if stock is not None and count:
+            there, out = stock(turn)
+            left = max(0.0, there - before) / (got.gained or 1)
+            found = min(found, left / out if out else 0.0, left / count)
+            before += got.gained * found * count
         if link.route == "to_hand" and link.grave_kind and link.discard_when == "after":
             # a return, THEN a discard: the discard is made whatever was there. One
             # paid as a cost, or made first as the return's price, is paid only where
@@ -2018,6 +2024,25 @@ def _over_a_game(
         else:
             total += got.times(count * found)
     return total.times(_delivered(link, board, note=note))
+
+
+def _stock(
+    link: DrawLink, card: dict, board: Board
+) -> Callable[[int], tuple[float, float]] | None:
+    """The bound on a repeating return of creature cards from your graveyard to your
+    hand: the creature cards that have reached it while the card is out, and the games
+    it is out in, by own turn, as the arrivals number bounds a repeated return to the
+    battlefield (``arrivals_impact._cap``: what lies there as the card comes and the
+    refill of each round since; LOW for a card whose other lines fill it). ``None`` for
+    any other link, for an ability that mills first (its own cards lie there: Overlord
+    of the Balemurk), and for one whose counted uses had their card."""
+    from mtg_utils._analysis.links.arrivals_impact import _END, _END_STEP, _MOMENT, _cap
+
+    if link.route != "to_hand" or link.grave_kind != "creature":
+        return None
+    if link.milled or link.mills_first or own_counts.return_was_there(card, link):
+        return None
+    return _cap(card, board, "yours", _END if link.step == _END_STEP else _MOMENT)
 
 
 def _found(link: DrawLink, board: Board, turn: int, *, note: Note = None) -> float:

@@ -324,18 +324,30 @@ def test_a_card_taken_from_the_milled_ones_is_not_held_to_one_use(name):
     """ "Whenever this creature attacks, you may sacrifice a Food. If you do, mill
     three cards. You may put a permanent card from among them into your hand."
     (Bristlebud Farmer): L2a holds an optional repeating RETURN from a graveyard to
-    one use because nothing counts the cards of the kind lying there; a take from
+    one use where nothing counts the cards of the kind lying there; a take from
     the cards just milled asks no such supply, so the row does not hold it."""
     (take,) = _takes(name)
     assert take.milled != 0
     assert legacy.R6 not in take.unpriced
 
 
-# invariant: true on the base on purpose, the fix must not break it
-def test_a_return_from_the_graveyard_is_still_held_to_one_use():
-    (back,) = _takes("Ravos, Soultender")
+@pytest.mark.parametrize(
+    ("name", "held"),
+    [
+        # an artifact card: nothing counts those of a graveyard
+        ("Glissa, the Traitor", True),
+        # creature cards are counted, and bound the uses (``draw_impact._stock``)
+        ("Ravos, Soultender", False),
+        ("Oversold Cemetery", False),
+        # the card on top of the library is always there; a named kind is not
+        ("Stronghold Arena", False),
+        ("Trail of Mystery", True),
+    ],
+)
+def test_a_card_of_a_kind_nobody_counts_is_still_held_to_one_use(name, held):
+    (back,) = _takes(name)
     assert back.milled == 0
-    assert legacy.R6 in back.unpriced
+    assert (legacy.R6 in back.unpriced) is held
 
 
 # ── slice 3: mana ──────────────────────────────────────────────────────────────

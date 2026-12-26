@@ -14,6 +14,9 @@ The file, with one made-up card (own turn 1 first in every list)::
         "cast_from": "the hand, or exile later", where the casts are not the hand's
         "casts_down": [0, 0, 0.1],              those of them made face down, where the
                                                 card is no creature (the log tells)
+        "casts_lost": 0.6,                      the logs lose the turn it is cast on (of
+                                                so many of its first sights): ``casts``
+                                                are not its casts and nothing reads them
         "stay": [[], [1, 0.8], [1]],            by arrival turn: the share still out at
                                                 that turn's end and at each later one's
         "came": [0, 700, 400],                  the copies each row of it stands on
@@ -234,14 +237,23 @@ def _enough(entry: Mapping[str, Any]) -> bool:
     return entry["copies"] >= table()["meta"]["least_copies"]
 
 
+def _casts(entry: Mapping[str, Any] | None) -> Curve:
+    """The entry's own casts, none where they are not counted, or where the logs lose
+    the turns it was cast on (``casts_lost``: what they hold are not its casts)."""
+    if entry is None or "casts_lost" in entry:
+        return ()
+    return tuple(entry.get("casts", ()))
+
+
 def of(card: dict) -> Own | None:
     """The card's own casts, ``None`` where they are not counted. A card read by one of
     its faces is handed the whole card's, a cast as either half: which of them are the
     face's (a Room's share is of both doors) is for the reader of the casts to say."""
     entry = _entry(card)
-    if entry is None or not _enough(entry) or "casts" not in entry:
+    casts = _casts(entry)
+    if entry is None or not _enough(entry) or not casts:
         return None
-    casts, zone = tuple(entry["casts"]), entry.get("cast_from", FROM_HAND)
+    zone = entry.get("cast_from", FROM_HAND)
     down = tuple(entry.get("casts_down", ()))
     return Own(casts, entry["copies"], entry["sets"], zone, down)
 
@@ -372,8 +384,7 @@ def _came_with_its_text(card: dict) -> Curve:
     if (both := by_casting(card, BOARDS[LIMITED.name])) is not None:
         # these count the own turns from 1 (index 0 unused), the file from its first
         return both[0][1:]
-    entry = _entry(card)
-    return tuple(entry.get("casts", ())) if entry else ()
+    return _casts(_entry(card))
 
 
 def _trees(card: dict) -> tuple[ConceptTree, ...]:
@@ -991,7 +1002,7 @@ def _comes_once(unit: AbilityUnit, link: object) -> bool:
 
 def _at_most_once(counted: Use, card: dict) -> Use:
     """``counted`` with no more uses taken than the copy was cast, on its own turns."""
-    casts = math.fsum((_entry(card) or {}).get("casts", ()))
+    casts = math.fsum(_casts(_entry(card)))
     uses = math.fsum(counted.uses) * counted.taken
     if not casts or uses <= casts:
         return counted
