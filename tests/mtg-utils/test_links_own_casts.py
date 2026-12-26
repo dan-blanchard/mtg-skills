@@ -17,6 +17,7 @@ from mtg_utils._analysis.links import counter_impact as ct
 from mtg_utils._analysis.links import face_down as fd
 from mtg_utils._analysis.links import faces as fc
 from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links import how_many as hm
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import life_impact as li
 from mtg_utils._analysis.links import mana_impact as mi
@@ -532,6 +533,27 @@ def test_what_a_counterspell_brings_besides_comes_with_every_logged_cast(
     """Each of its casts had a spell to counter (CR 601.2c): the count holds that, and
     neither the ladder's half nor the counter number's share is taken off it again."""
     assert low < _figure(testkit.test_card(name), ("card draw", "yours")) < high
+
+
+# ── A draw that ends the game ────────────────────────────────────────────────
+
+
+def test_an_x_that_ends_the_game_draws_its_caster_nothing():
+    """Mathemagics, "target player draws 2 to the X cards": 448 of the 489 counted casts
+    with an X of four or more were the game's last turn, aimed at an opponent whose
+    library held fewer (CR 104.3c). By hand on its own .400 casts: 5.3 cards on turn
+    8, 3.2 on turn 14, 1.96 in all; 2.54 with every X. Uncounted on Brawl."""
+    card = testkit.test_card("Mathemagics")
+    assert _figure(card, ("card draw", "yours")) == pytest.approx(1.96, abs=0.03)
+    late = {
+        board.name: hm.levels_of(hm.TWO_TO_X, card, board, 14, out=False, itself=False)
+        for board in (COUNTED, BRAWL)
+    }
+    assert {n for n, share in late["limited"] if share} == {0, 8}
+    assert max(n for n, share in late["brawl"] if share) > 8
+    read = vr.card_readout(card, COUNTED).families
+    words = next(g.words for x in read if x.family == "card draw" for g in x.figures)
+    assert [w.split(" (")[0] for w in words] == ["HIGH", "LOW"]
 
 
 # ── A count, or a share of one by a rule ─────────────────────────────────────

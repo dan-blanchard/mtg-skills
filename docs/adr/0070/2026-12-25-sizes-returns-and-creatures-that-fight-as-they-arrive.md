@@ -132,7 +132,7 @@ over its `{X}`. Of the pool's 569 cards with an `{X}` in the cost four ask one o
 |---|---|---|---|---|
 | Procrastinate | 2X stun counters: untap steps skipped | 2.87 | 2.18 | 2.18 |
 | Marketback Walker | a card for each counter as it dies | .72 | 1.13 | 1.19 |
-| Mathemagics | two to the X cards | 1.14 | 3.18 | 3.35 |
+| Mathemagics | two to the X cards; none from an X of four on | 1.14 | 1.96 | 1.96 |
 | Maga, Traitor to Mortals | life lost for each counter as it enters | .58 | 1.87 | 1.96 |
 
 (Limited, a copy seen. By hand: the casts of each own turn on the arrival curve, times what the counted mana of that turn gives.)
@@ -141,8 +141,12 @@ over its `{X}`. Of the pool's 569 cards with an `{X}` in the cost four ask one o
   played are counted (CR 122.1d: a counter replaces an untap).
 - A creature that enters with X counters has the X of the turn it CAME, not of the turn it dies on (1.50 for the Walker). What its
   other lines add later is not counted: LOW.
-- HIGH for all four: X takes the whole mana of its turn. Over its own logged casts, fewer than the curve gives (.40 a copy against
-  .67), Mathemagics would read 2.68.
+- HIGH for all four: X takes the whole mana of its turn.
+- Mathemagics ("target player draws") is read on its own logged casts, .40 a copy against the curve's .67, and on limited an X of
+  four or more gives its caster no card (row R2D.two_to_x of `data/quick_pass.json`; G798): 448 of 489 such casts were the game's last
+  turn, aimed at an opponent whose library held fewer cards (CR 104.3c). With every X drawn it read 2.54; 3.18 on the curve's casts.
+  The logs draw .98 cards a copy, 1.57 at the most, so it stays HIGH; LOW for the game such a cast ends, which no figure holds. On
+  Brawl and Commander nobody counted it, and every X draws its caster cards.
 
 ## Before anything reads these numbers
 

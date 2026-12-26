@@ -10,7 +10,8 @@ table's order is its row. ``looked``: ``cast`` for a condition looked at as the 
 cast or enters, ``out`` for one looked at later. Of a condition's negation (``not:``)
 the direction turns round; of "this or that" each arm says its own.
 
-One word is no row of the table: :data:`OWN_COLOUR` is built here.
+Two words come otherwise: :data:`OWN_COLOUR` is built here, and a draw of two to the X
+cards says both directions of its own row (``how_many.TWO_TO_X_ROW``, ``says``).
 """
 
 from __future__ import annotations
@@ -18,7 +19,14 @@ from __future__ import annotations
 import functools
 from typing import TYPE_CHECKING, Any, NamedTuple
 
-from mtg_utils._analysis.links import gates, growing, having, holds, how_often
+from mtg_utils._analysis.links import (
+    gates,
+    growing,
+    having,
+    holds,
+    how_many,
+    how_often,
+)
 from mtg_utils._analysis.links import quick_pass as qp
 
 if TYPE_CHECKING:
@@ -141,6 +149,10 @@ def of_link(link: object, card: dict) -> tuple[Err, ...]:
     unread = getattr(link, "amount", None) is None and not getattr(link, "count", 0)
     if unread and growing.of_line(card, gates.line_of(link)):
         found += _met("conditions", [gates.GROWING], looked=_OUT)
+    amount_at = getattr(link, "amount_at", None)
+    if amount_at and amount_at[0] == how_many.TWO_TO_X:
+        row = qp.row(how_many.TWO_TO_X_ROW)
+        found += [Err(str(row["id"]), *one) for one in row["says"].items()]
     return tuple(dict.fromkeys(found))
 
 

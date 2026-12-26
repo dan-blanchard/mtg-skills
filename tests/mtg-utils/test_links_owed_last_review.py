@@ -92,8 +92,9 @@ def test_an_unearthed_body_attacks_once():
             "untap steps an opposing permanent skipped",
             2.18,
         ),
-        # two to the X, X half of what {U}{U} leaves: 1.4 on turn 5, 2.3 on turn 8
-        (test_card("Mathemagics"), "draw", "yours", "cards", 3.35),
+        # two to the X, X half of what {U}{U} leaves: 1.4 on turn 5, 2.3 on turn 8, and
+        # no card from an X of four on (G798): 3.35 with those
+        (test_card("Mathemagics"), "draw", "yours", "cards", 2.91),
         # .495 deaths, and the X of the turn it CAME, 2.4 on average: at the X of the
         # turn it died on, 1.50
         (test_card("Marketback Walker"), "draw", "yours", "cards", 1.185),

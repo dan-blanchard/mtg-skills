@@ -172,6 +172,7 @@ THEIR_HAND = "n:their_hand:"
 SHORT_OF = "n:short_of:"
 #: Two to the power of the X you pay.
 TWO_TO_X = "n:two_to_x"
+TWO_TO_X_ROW = "R2D.two_to_x"
 #: The counters on the card itself, where each use of the asking ability puts one
 #: there first: the uses so far, this one among them.
 OWN_USES = "n:own_uses"
@@ -1010,8 +1011,16 @@ def _with_the_milled(key: str, turn: int) -> Spread:
 
 
 def _two_to_x(card: dict, board: Board, turn: int) -> Spread:
-    """:data:`TWO_TO_X`: two to each X the card's own cost pays on own turn ``turn``."""
-    return _merged((TWO**n, share) for n, share in x_of_the_cost(card, board, turn))
+    """:data:`TWO_TO_X`: two to each X the card's own cost pays on own turn ``turn``;
+    none past the X its row names for ``board``, where such a cast is aimed at the
+    opponent, whose library it ends (CR 104.3c)."""
+    from mtg_utils._analysis.links import quick_pass as qp
+
+    most = qp.row(TWO_TO_X_ROW)["most"].get(board.name)
+    return _merged(
+        (TWO**n if most is None or n <= most else 0, share)
+        for n, share in x_of_the_cost(card, board, turn)
+    )
 
 
 def noncreature_token(board: Board, turn: int) -> float:
