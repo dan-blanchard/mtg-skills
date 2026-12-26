@@ -5469,8 +5469,10 @@ def uses_by_turn(
 def _met_a_use(link: DeathLink, board: Board, stays: Stays, turn: int) -> float:
     """The share of a turn's uses :func:`per_use` still takes off a link whose line's
     count only bounds it, for what that count holds: the line's own condition, and that
-    what it takes was there, a target (CR 603.3d) or the price (CR 602.2b). Off the
-    card's own leaving it takes nothing."""
+    what it takes was there, a target (CR 603.3d) or the creature it is paid with (CR
+    602.2b; whether another permanent is there, a Food or a land, the noncreature number
+    asks its own way, so such a price is held at the count before that). Off the card's
+    own leaving it takes nothing."""
     own = link.own_use
     if own is None or link.whose == "self":
         return 1.0
@@ -5482,6 +5484,8 @@ def _met_a_use(link: DeathLink, board: Board, stays: Stays, turn: int) -> float:
     side: Side = "theirs" if link.whose != "yours" else "yours"
     if link.role != "cost":
         return met * _a_target_there(link, board, side, stays, turn)
+    if not link.creature:
+        return met
     plain = replace(link, own_use=None, conditional=False, held_share=None, branch=())
     return met * per_use(plain, board, side, stays, turn) / _paid_a_use(link)
 

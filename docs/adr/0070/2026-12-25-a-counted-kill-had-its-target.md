@@ -46,9 +46,9 @@ Cryoshatter .411 of its .449 uses. On limited one other card: Syr Vondam, Sunsta
 arrival, the casts are the arrival's part and the delayed trigger has what they leave: Long River Lurker blinks .229, not 1.056.
 One that waits for a step comes each time and keeps the count (the creature Swift Warkite puts out and takes back, .612).
 
-**A ceiling holds that the price was there**, as it holds the target: a reading comes down to it and nothing is taken off below
-(High Market .883, its count). Off the card's own leaving nothing is taken, so nothing is added for it either (Servant of the
-Stinger .239 for .342).
+**A ceiling holds that the creature it is paid with was there**, as it holds the target: a reading comes down to it and nothing
+is taken off below (High Market .883, its count). Off the card's own leaving nothing is taken, so nothing is added for it either
+(Servant of the Stinger .239 for .342).
 
 With the counts off no figure moves, on limited or any other board.
 
