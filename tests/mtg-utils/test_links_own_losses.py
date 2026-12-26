@@ -85,7 +85,9 @@ def test_a_loss_is_the_price_of_what_another_number_counts(name, hand):
         ("Summon: Fenrir", "limited", 6.01),
         ("Summon: Fenrir", "brawl", 4.82),
         ("Summon: Anima", "limited", 7.62),
-        ("Summon: Bahamut", "limited", 14.55),
+        # nine mana: cast on .377 of the copies seen, not .619, and two turns later: .568
+        # of the turn ends it was out for (14.55), each a little less worth
+        ("Summon: Bahamut", "limited", 7.85),
     ],
 )
 def test_a_saga_creature_is_out_until_its_last_chapter(name, board, hand):
@@ -136,7 +138,8 @@ def test_a_saga_back_face_does_not_end_the_front_body(name, board, hand):
 
 
 # a front face that is a Saga creature still ends (the curve by size, 2026-12-24)
-@pytest.mark.parametrize(("board", "hand"), [("limited", 6.07), ("brawl", 3.31)])
+# eight mana on limited: .445 of the copies seen are cast, .685 of the turn ends (it was 6.07)
+@pytest.mark.parametrize(("board", "hand"), [("limited", 4.09), ("brawl", 3.31)])
 def test_a_saga_creature_of_five_chapters_reads_its_stay(board, hand):
     assert _near(_body("Summon: Knights of Round", board), hand)
 

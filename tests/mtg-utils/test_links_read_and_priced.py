@@ -129,9 +129,9 @@ def test_a_plot_or_madness_that_saves_nothing_is_a_zero_answer(name):
 def test_turns_in_force(name, board, turns):
     lines = learned.learned_lines(test_card(name), im.BOARDS[board])
     got = [x.amount for x in lines if x.measure == "turns"]
-    # a ban on both players (Eidolon of Rhetoric) holds yours as long as theirs
-    assert got
-    assert got == [pytest.approx(turns, abs=0.02)] * len(got)
+    # a ban on both players holds yours as long as theirs
+    halves = 1 + (name == "Eidolon of Rhetoric")
+    assert got == [pytest.approx(turns, abs=0.02)] * halves
 
 
 def test_hexproof_for_you_is_learned():

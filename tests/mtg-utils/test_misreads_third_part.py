@@ -126,10 +126,12 @@ def test_what_is_discarded_and_one_more_is_one_card() -> None:
     assert di.cards_gained(celes, BRAWL) == pytest.approx(0.55, rel=0.02)
 
 
-# invariant: "that many cards minus one" is no count of cards gained
-@pytest.mark.parametrize("name", ["Dark Deal", "Sycorax Commander"])
-def test_one_fewer_than_discarded_is_no_card(name: str) -> None:
-    assert all(link.amount is None for link in card_draw_links(test_card(name)))
+# invariant: "that many cards minus one" is no count of cards gained (Dark Deal's one
+# card given up: test_links_judged_single_2)
+def test_one_fewer_than_discarded_is_no_card() -> None:
+    links = card_draw_links(test_card("Sycorax Commander"))
+    assert links
+    assert all(link.amount is None for link in links)
 
 
 # invariant: the line is opened for its tokens' condition; its exile was learned
