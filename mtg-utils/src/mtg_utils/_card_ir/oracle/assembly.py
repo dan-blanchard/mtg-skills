@@ -35,13 +35,15 @@ from mtg_utils._card_ir.oracle.oracle_condition import (
 from mtg_utils._card_ir.oracle.oracle_effect.body import AT_REST
 from mtg_utils._card_ir.oracle.oracle_effect.imperative import who_acts
 from mtg_utils._card_ir.oracle.oracle_effect.sequence import (
-    CHOSEN_AND_THE_REST,
     LOOKED_AT,
-    ONE_A_PAIR,
     TAKEN,
     THE_REST,
     Clause,
     sentence,
+)
+from mtg_utils._card_ir.oracle.oracle_effect.zone_change import (
+    CHOSEN_AND_THE_REST,
+    ONE_A_PAIR,
 )
 from mtg_utils._card_ir.oracle.oracle_nom import (
     ABILITY_WORD,
@@ -467,7 +469,7 @@ def _before_the_rest(place: Place, chain: list[dict], i: int) -> int | None:
     return n if 0 < n < len(spans) - 1 else None
 
 
-def _said_of(place: Place, parser: comb.Parser, at: doc.Span) -> object | None:
+def _said_of[T](place: Place, parser: comb.Parser[T], at: doc.Span) -> T | None:
     """What ``parser`` makes of the whole sentence ``at``."""
     return whole(parser, place.words[slice(*at)].removesuffix("."))
 
@@ -500,9 +502,10 @@ def card_a_pair(place: Place, chain: list[dict], i: int) -> bool:
     the rest on the bottom of your library in a random order.": the choice is parked,
     and of the sentence behind it phase keeps where the rest goes."""
     n = _before_the_rest(place, chain, i)
-    shown = {} if n is None else chain[i - 1]["effect"]
-    yours = shown.get("player") == {"type": "Controller"}
-    if shown.get("type") != "RevealTop" or not yours:
+    if n is None:
+        return False
+    shown = chain[i - 1]["effect"]
+    if (shown["type"], shown.get("player")) != ("RevealTop", {"type": "Controller"}):
         return False
     spans = doc.sentences(place.words)
     taken = _said_of(place, ONE_A_PAIR, spans[n])
