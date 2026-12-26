@@ -66,12 +66,13 @@ EVENTS = {
     # Q2.7, a pump-all x max(1, your creatures x attack rate): excludes no floor on
     # limited and Brawl (x 0.882, x 0.806) and the floor on Commander (1.147 -> 1)
     # (Tromp the Domains, +1/+1 for each basic land type: an amount nobody counts reads
-    # one creature's row of +X/+X, .0930, .2235, .6624 a copy at limited's .658 casts;
-    # .433 on Brawl, .567 x 1.147 on Commander)
+    # one creature's row of +X/+X, .0930, .6624 a copy at limited's .658 casts, and as a
+    # sorcery keeps what the counted sorceries did, .0546; .433 on Brawl, .567 x 1.147 on
+    # Commander)
     ("Tromp the Domains", tr.GROUP_ROW): (
-        (0.093017, 0.223461, 0.662425),
-        (0.061269, 0.147191, 0.436331),
-        (0.091862, 0.220688, 0.654204),
+        (0.093017, 0.0546, 0.662425),
+        (0.061269, 0.035964, 0.436331),
+        (0.091862, 0.053922, 0.654204),
     ),
     # PA.1, every creature of yours +1/+1: the count of a pump of all (G751), on no
     # board times what it reaches: excludes Commander's 1.147

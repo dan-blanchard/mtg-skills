@@ -4091,6 +4091,9 @@ def _static_variant(node: object, origin: str) -> str:
     inner = getattr(getattr(mode, "inner", None), "inner", None)
     if key == "CantBeCast":
         return "yours" if str(inner) == "Controller" else ""
+    if key == "PerTurnCastLimit":
+        who = str(getattr(getattr(mode, "inner", None), "who", ""))
+        return "yours" if who == "Controller" else ""
     if mode == "CantGainLife":
         # "You can't gain life" binds you (Platinum Emperion): a drawback
         bound = getattr(getattr(node, "affected", None), "controller", None)
@@ -4138,6 +4141,32 @@ def _static_variant(node: object, origin: str) -> str:
         player = getattr(getattr(target, "inner", None), "inner", None)
         return "yours" if tag_of(player) == "Controller" else ""
     return ""
+
+
+def _binds_you_too(node: object) -> bool:
+    """Whether a static's ban on spells, abilities or life gained is every player's
+    ("Each player can't cast more than one spell each turn": Rule of Law), so that half
+    of it is yours. A ban on a card you name or on what an Aura is on is meant for
+    theirs."""
+    mode = getattr(node, "mode", None)
+    affected = getattr(node, "affected", None)
+    if mode == "CantGainLife":  # "players can't gain life"
+        return _of_any_player(affected)
+    said = getattr(mode, "inner", None)
+    if str(getattr(said, "who", "")) != "AllPlayers":
+        return False
+    if getattr(mode, "key", None) == "CantBeActivated":
+        whole = affected in (None, MISSING)
+        return whole and _of_any_player(getattr(said, "source_filter", None))
+    return getattr(mode, "key", None) == "PerTurnCastLimit"
+
+
+def _of_any_player(filt: object) -> bool:
+    """Whether a filter names a kind of thing or player with no word on whose."""
+    if tag_of(filt) == "Or":
+        return all(_of_any_player(arm) for arm in cast("Any", filt).filters)
+    whose = getattr(filt, "controller", None)
+    return tag_of(filt) == "Typed" and whose in (None, MISSING)
 
 
 def _animates(unit: AbilityUnit) -> bool:
@@ -4271,6 +4300,7 @@ def unit_row(
         and replacement_shield_kind(node) is not None,
         "optional": bool(getattr(node, "optional", False)),
         "variant": _static_variant(node, unit.origin),
+        "yours_too": unit.origin == "static" and _binds_you_too(node),
         "animates": _animates(unit),
         "turns_itself": _turns_itself(unit),
         "back_turned": _back_turned(unit),

@@ -103,7 +103,7 @@ def test_a_pump_of_power_alone_saves_nobody(name):
     [
         ("Giant Growth", 0.223461),  # +3/+3
         ("Titanic Growth", 0.223461),  # +4/+4
-        ("Killian's Confidence", 0.12592),  # +1/+1
+        ("Killian's Confidence", 0.0),  # +1/+1 by a sorcery: it answers no spell
         ("Yip Yip!", 0.21404 + 0.0130),  # +2/+2 in its own band, and its rider
         ("Uncaged Fury", 0.139375),  # +1/+1 and double strike
         ("Quick Draw", 0.340667),  # +1/+1 and first strike

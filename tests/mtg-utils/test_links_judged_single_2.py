@@ -6,9 +6,10 @@ import pytest
 
 from mtg_utils import testkit
 from mtg_utils._analysis import value_readout as vr
-from mtg_utils._analysis.links import how_many, ways
+from mtg_utils._analysis.links import arriving_bodies, how_many, ways
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links.draws import card_draw_links
+from mtg_utils._analysis.links.learned import learned_lines
 
 
 def figures(name: str, family: str, board: im.Board = im.LIMITED) -> dict:
@@ -102,3 +103,105 @@ def test_that_many_after_an_amount_of_the_abilitys_own_is_that_amount(name):
     card = testkit.test_card(name)
     (link,) = [x for x in card_draw_links(card) if x.delivery.endswith("deals_damage")]
     assert link.amount_at == (how_many.SOME, 1)
+
+
+# ── small kinds, a line each ──────────────────────────────────────────────────────
+def lines(name: str) -> dict[str, tuple[str, float]]:
+    """A card's learned lines on limited: the kind's side and its amount."""
+    held = learned_lines(testkit.test_card(name), im.LIMITED)
+    return {one.kind: (one.side, one.amount) for one in held}
+
+
+@pytest.mark.parametrize(
+    ("name", "ban"),
+    [
+        ("Clarion Conqueror", "static:CantBeActivated"),
+        ("Cursed Totem", "static:CantBeActivated"),
+        ("Eidolon of Rhetoric", "static:PerTurnCastLimit"),
+        ("High Noon", "static:PerTurnCastLimit"),
+        ("Sunspine Lynx", "static:CantGainLife"),
+    ],
+)
+def test_a_ban_on_every_player_is_yours_as_well(name, ban):
+    """ "Each player can't cast more than one spell each turn": as many turns of a
+    drawback of your own as of a limit on the opponent."""
+    held = lines(name)
+    assert held[ban][0] == "benefit"
+    assert held[f"{ban}/yours"] == ("drawback", held[ban][1])
+
+
+# invariant: each names theirs, or a card you name
+@pytest.mark.parametrize(
+    "name", ["Drana and Linvala", "Pithing Needle", "Knight of Dusk's Shadow"]
+)
+def test_a_ban_on_the_opponents_alone_is_no_drawback(name):
+    assert all(side == "benefit" for side, _amount in lines(name).values())
+
+
+def test_a_limit_on_your_own_spells_alone_is_a_drawback():
+    """Yawgmoth's Agenda: "You can't cast more than one spell each turn." """
+    held = lines("Yawgmoth's Agenda")
+    assert held["static:PerTurnCastLimit/yours"][0] == "drawback"
+    assert "static:PerTurnCastLimit" not in held
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "by_hand"),
+    [
+        # a creature that must be blocked by all, and a land that is one: one use, cast
+        # by .782 of the copies seen
+        ("Vengeant Earth", "GenericEffect/AddStaticMode", 0.782),
+        # "creatures your opponents control lose first strike and double strike"
+        ("Quick Draw", "GenericEffect/RemoveKeyword", 0.781),
+    ],
+)
+def test_one_effect_that_says_two_things_is_one_event(name, kind, by_hand):
+    assert near(lines(name)[kind][1], by_hand)
+
+
+def test_damage_to_the_opponent_who_chose_it_is_none_to_you():
+    """Sin Prodder: "Any opponent may have you put that card into your graveyard. If a
+    player does, this creature deals damage to that player"."""
+    held = figures("Sin Prodder", "life")
+    assert set(held) == {"theirs"}
+    assert 0.5 < held["theirs"].value < 0.7
+
+
+@pytest.mark.parametrize("name", ["Ebondeath, Dracolich", "Daring Thunder-Thief"])
+def test_a_creature_that_enters_tapped_ambushes_nothing(name):
+    """Flash and "enters tapped": it can block nothing the turn it comes (CR 509.1a)."""
+    assert not figures(name, "flash ambush")
+
+
+@pytest.mark.parametrize(
+    ("name", "kept"),
+    [
+        # +3/+3 and trample: a pump of all by a sorcery keeps .0546 at +2 and more
+        ("Hunter's Prowess", 0.055),
+        ("Compelled Duel", 0.055),
+        # +1/+1: fewer were kept with it than without
+        ("Killian's Confidence", 0.0),
+    ],
+)
+def test_a_sorcerys_pump_answers_no_spell(name, kept):
+    """An instant of the same size keeps .22 to .23 (+3/+3) and .13 (+1/+1)."""
+    assert near(value(name, "boosts", "yours, kept by a trick"), kept)
+
+
+# invariant: the row the run counted
+def test_an_instants_pump_keeps_what_it_did():
+    assert value("Titanic Growth", "boosts", "yours, kept by a trick") > 0.2
+
+
+def test_a_card_from_outside_the_game_for_this_turn_alone_is_half_a_card():
+    """Wish: "You may play a card you own from outside the game this turn": .725 casts
+    a copy seen, at the .5 of a card to be played this turn."""
+    assert near(value("Wish", "card draw", "yours"), 0.362)
+
+
+def test_a_card_that_returns_says_its_own_enters_line_is_left_out():
+    """Haunted Dead makes a Spirit at each return (a new object, CR 400.7); a card with no
+    such line says nothing."""
+    word = arriving_bodies.ENTERS_AGAIN
+    assert word in figures("Haunted Dead", "arrivals")["yours creature"].words
+    assert word not in figures("Bloodghast", "arrivals")["yours creature"].words

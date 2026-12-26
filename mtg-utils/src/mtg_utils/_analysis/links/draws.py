@@ -2972,6 +2972,13 @@ def _step_links(
     elif tag == "SearchOutsideGame" and getattr(node, "destination", None) == "Hand":
         amount, kind, counts = count_amount(getattr(node, "count", None))
         facts = _base(read, step, "to_hand", tag, "CR 121.5 + 108.3b", "yours")
+        if (lasts := effect_wrapper_field(read.root, node, "duration")) is not None:
+            # "You may play a card you own from outside the game this turn"
+            facts |= {
+                "route": "play",
+                "rule": f"{ROUTES['play']} + 108.3b",
+                "window": _window(lasts),
+            }
         facts["from_zone"] = "Outside"
         yield DrawLink(
             whose="yours",

@@ -978,9 +978,9 @@
     "what": "the run's row as it is"
    },
    "status": "quick pass",
-   "direction": "high",
-   "why": "a sorcery's pump: the instant's row for the same change; HIGH: the opponent sees it before blocks, and it answers nothing outside your own attack",
-   "decision": "decisions 13, 74, 75, 88, 122, 125; G434; slice B6",
+   "direction": "either",
+   "why": "a sorcery's pump: the instant's row for the same change; your creature kept by its toughness is the figure counted on the sorceries that pump all your creatures (+2 and more; none at +1, where fewer were kept: one card), for a sorcery answers no spell and comes before blocks; what a strike keyword keeps and what dies HIGH: the opponent sees it before blocks; what it deals LOW: more of them are left unblocked, or die blocking",
+   "decision": "decisions 13, 74, 75, 88, 122, 125; G434; slice B6; judged-single-2",
    "example": "Compelled Duel"
   },
   {

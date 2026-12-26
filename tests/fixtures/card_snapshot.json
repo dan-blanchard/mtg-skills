@@ -415973,6 +415973,181 @@
     "type_line": "Creature — Lizard Guest"
    }
   },
+  "Clarion Conqueror": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Dragon"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "White"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [
+      "Flying"
+     ],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "standard": "legal",
+      "standardbrawl": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [
+       "White"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "5aa73d25-c887-487a-ba77-0d4ca992f106",
+       "b3aecdfc-9d37-4f1f-9123-fc07b669d747",
+       "d5eada03-eaca-4091-8fa0-f8e996a402ad",
+       "f892d156-371c-4391-8ae6-25513c5032b0"
+      ]
+     },
+     "name": "Clarion Conqueror",
+     "non_ability_text": null,
+     "oracle_text": "Flying\nActivated abilities of artifacts, creatures, and planeswalkers can't be activated.",
+     "power": {
+      "type": "Fixed",
+      "value": 3
+     },
+     "printings": [
+      "PTDM",
+      "TDM"
+     ],
+     "rarities": [
+      "rare",
+      "mythic"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2025-04-04",
+       "text": "Activated abilities contain a colon. They’re generally written “[Cost]: [Effect].” Some keywords are activated abilities and will have colons in their reminder text."
+      }
+     ],
+     "scryfall_oracle_id": "f1266a1b-bae6-4ded-b4d5-7586a5b6c5d0",
+     "static_abilities": [
+      {
+       "active_zones": [],
+       "affected": null,
+       "affected_zone": null,
+       "characteristic_defining": false,
+       "condition": null,
+       "description": "Activated abilities of artifacts, creatures, and planeswalkers can't be activated.",
+       "effect_zone": null,
+       "mode": {
+        "CantBeActivated": {
+         "exemption": "None",
+         "kind": null,
+         "source_filter": {
+          "filters": [
+           {
+            "controller": null,
+            "properties": [],
+            "type": "Typed",
+            "type_filters": [
+             "Artifact"
+            ]
+           },
+           {
+            "controller": null,
+            "properties": [],
+            "type": "Typed",
+            "type_filters": [
+             "Creature"
+            ]
+           },
+           {
+            "controller": null,
+            "properties": [],
+            "type": "Typed",
+            "type_filters": [
+             "Planeswalker"
+            ]
+           }
+          ],
+          "type": "Or"
+         },
+         "who": "AllPlayers"
+        }
+       },
+       "modifications": []
+      }
+     ],
+     "toughness": {
+      "type": "Fixed",
+      "value": 3
+     },
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 3.0,
+    "color_identity": [
+     "W"
+    ],
+    "colors": [
+     "W"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "legal",
+     "standardbrawl": "legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2}{W}",
+    "name": "Clarion Conqueror",
+    "oracle_id": "f1266a1b-bae6-4ded-b4d5-7586a5b6c5d0",
+    "oracle_text": "Flying\nActivated abilities of artifacts, creatures, and planeswalkers can't be activated.",
+    "power": "3",
+    "toughness": "3",
+    "type_line": "Creature — Dragon"
+   }
+  },
   "Clarion Spirit": {
    "phase_records": [
     {
@@ -519133,6 +519308,163 @@
     "power": "2",
     "toughness": "3",
     "type_line": "Creature — Human Rogue"
+   }
+  },
+  "Daring Thunder-Thief": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Turtle",
+       "Rogue"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Blue"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [
+      "Flash"
+     ],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pauper": "legal",
+      "paupercommander": "legal",
+      "pioneer": "legal",
+      "standard": "legal",
+      "standardbrawl": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 3,
+      "shards": [
+       "Blue"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "b41a2bf7-248c-4f8b-92ec-3010d276cb59"
+      ]
+     },
+     "name": "Daring Thunder-Thief",
+     "non_ability_text": null,
+     "oracle_text": "Flash\nThis creature enters tapped.",
+     "power": {
+      "type": "Fixed",
+      "value": 4
+     },
+     "printings": [
+      "OTJ"
+     ],
+     "rarities": [
+      "common"
+     ],
+     "replacements": [
+      {
+       "condition": null,
+       "description": "~ enters tapped.",
+       "destination_zone": "Battlefield",
+       "event": "Moved",
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "scope": {
+          "type": "Single"
+         },
+         "state": {
+          "type": "Tap"
+         },
+         "target": {
+          "type": "SelfRef"
+         },
+         "type": "SetTapState"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": {
+        "type": "Mandatory"
+       },
+       "valid_card": {
+        "type": "SelfRef"
+       }
+      }
+     ],
+     "scryfall_oracle_id": "0f5401c2-0189-4a07-8e7b-a765ccd7c954",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 4
+     },
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 4.0,
+    "color_identity": [
+     "U"
+    ],
+    "colors": [
+     "U"
+    ],
+    "keywords": [
+     "Flash"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "legal",
+     "paupercommander": "legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "legal",
+     "standardbrawl": "legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{3}{U}",
+    "name": "Daring Thunder-Thief",
+    "oracle_id": "0f5401c2-0189-4a07-8e7b-a765ccd7c954",
+    "oracle_text": "Flash\nThis creature enters tapped.",
+    "power": "4",
+    "toughness": "4",
+    "type_line": "Creature — Turtle Rogue"
    }
   },
   "Daring Waverider": {
@@ -1017814,6 +1018146,185 @@
     "type_line": "Creature — Faerie Warlock"
    }
   },
+  "High Noon": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "costs": [
+         {
+          "cost": {
+           "generic": 4,
+           "shards": [
+            "Red"
+           ],
+           "type": "Cost"
+          },
+          "type": "Mana"
+         },
+         {
+          "count": 1,
+          "target": {
+           "type": "SelfRef"
+          },
+          "type": "Sacrifice"
+         }
+        ],
+        "type": "Composite"
+       },
+       "description": "{4}{R}, Sacrifice ~: It deals 5 damage to any target.",
+       "duration": null,
+       "effect": {
+        "amount": {
+         "type": "Fixed",
+         "value": 5
+        },
+        "target": {
+         "type": "Any"
+        },
+        "type": "DealDamage"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Enchantment"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Red",
+      "White"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "standard": "legal",
+      "standardbrawl": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [
+       "White"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "0d69fce2-3307-4518-a196-e0b8155dca73",
+       "9995e0e6-7c9c-4fef-8fd2-8fb1622e6ec8"
+      ]
+     },
+     "name": "High Noon",
+     "non_ability_text": null,
+     "oracle_text": "Each player can't cast more than one spell each turn.\n{4}{R}, Sacrifice this enchantment: It deals 5 damage to any target.",
+     "power": null,
+     "printings": [
+      "OTJ",
+      "POTJ"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2024-04-12",
+       "text": "If you cast High Noon, you’ve already cast at least one spell that turn (High Noon itself) so you won’t be able to cast any more spells until the next turn. If High Noon enters the battlefield on a turn where you haven’t cast any spells, you’ll be able to cast one spell that turn."
+      },
+      {
+       "date": "2024-04-12",
+       "text": "If you cast a spell that was countered, you can’t cast another spell during the same turn while High Noon is on the battlefield."
+      }
+     ],
+     "scryfall_oracle_id": "3c8cbf0f-0288-4b5e-bd4f-0f208670b6b5",
+     "static_abilities": [
+      {
+       "active_zones": [],
+       "affected": null,
+       "affected_zone": null,
+       "characteristic_defining": false,
+       "condition": null,
+       "description": "Each player can't cast more than one spell each turn.",
+       "effect_zone": null,
+       "mode": {
+        "PerTurnCastLimit": {
+         "max": 1,
+         "spell_filter": null,
+         "who": "AllPlayers"
+        }
+       },
+       "modifications": []
+      }
+     ],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 2.0,
+    "color_identity": [
+     "R",
+     "W"
+    ],
+    "colors": [
+     "W"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "legal",
+     "standardbrawl": "legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{1}{W}",
+    "name": "High Noon",
+    "oracle_id": "3c8cbf0f-0288-4b5e-bd4f-0f208670b6b5",
+    "oracle_text": "Each player can't cast more than one spell each turn.\n{4}{R}, Sacrifice this enchantment: It deals 5 damage to any target.",
+    "type_line": "Enchantment"
+   }
+  },
   "High Perfect Morcant": {
    "phase_records": [
     {
@@ -1047881,6 +1048392,219 @@
     "oracle_id": "cf8a0782-f545-445e-abac-d9063dad696b",
     "oracle_text": "Choose target creature you control. Whenever that creature deals combat damage to a player or planeswalker this turn, draw that many cards.",
     "type_line": "Instant"
+   }
+  },
+  "Hunter's Prowess": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Until end of turn, target creature gets +3/+3 and gains trample and \"Whenever ~ deals combat damage to a player, draw that many cards.\"",
+       "duration": "UntilEndOfTurn",
+       "effect": {
+        "duration": "UntilEndOfTurn",
+        "static_abilities": [
+         {
+          "active_zones": [],
+          "affected": {
+           "type": "ParentTarget"
+          },
+          "affected_zone": null,
+          "characteristic_defining": false,
+          "condition": null,
+          "description": "get +3/+3 and gains trample and \"Whenever ~ deals combat damage to a player, draw that many cards.\"",
+          "effect_zone": null,
+          "mode": "Continuous",
+          "modifications": [
+           {
+            "type": "AddPower",
+            "value": 3
+           },
+           {
+            "type": "AddToughness",
+            "value": 3
+           },
+           {
+            "trigger": {
+             "batched": false,
+             "condition": null,
+             "constraint": null,
+             "damage_kind": "CombatOnly",
+             "description": "Whenever ~ deals combat damage to a player, draw that many cards.",
+             "destination": null,
+             "execute": {
+              "condition": null,
+              "cost": null,
+              "description": null,
+              "duration": null,
+              "effect": {
+               "count": {
+                "qty": {
+                 "type": "EventContextAmount"
+                },
+                "type": "Ref"
+               },
+               "target": {
+                "type": "Controller"
+               },
+               "type": "Draw"
+              },
+              "forward_result": false,
+              "kind": "Spell",
+              "optional": false,
+              "optional_targeting": false,
+              "sub_ability": null,
+              "target_prompt": null
+             },
+             "mode": "DamageDone",
+             "optional": false,
+             "origin": null,
+             "phase": null,
+             "secondary": false,
+             "trigger_zones": [
+              "Battlefield"
+             ],
+             "valid_card": null,
+             "valid_source": {
+              "type": "SelfRef"
+             },
+             "valid_target": {
+              "type": "Player"
+             }
+            },
+            "type": "GrantTrigger"
+           },
+           {
+            "keyword": "Trample",
+            "type": "AddKeyword"
+           }
+          ]
+         }
+        ],
+        "target": {
+         "controller": null,
+         "properties": [],
+         "type": "Typed",
+         "type_filters": [
+          "Creature"
+         ]
+        },
+        "type": "GenericEffect"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Sorcery"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Green"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 4,
+      "shards": [
+       "Green"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "2c0e5ac0-48f2-44c2-814e-9bc90ff01760",
+       "40220c41-f70e-49e8-8885-3525d01e0ff1",
+       "64e0f9db-fd82-44d0-9d98-12275e2f05e8",
+       "90555557-995e-4c1f-9680-4cad891b07a7",
+       "cef2323c-3e35-4ac6-9f07-2c0584371f9e"
+      ]
+     },
+     "name": "Hunter's Prowess",
+     "non_ability_text": null,
+     "oracle_text": "Until end of turn, target creature gets +3/+3 and gains trample and \"Whenever this creature deals combat damage to a player, draw that many cards.\"",
+     "power": null,
+     "printings": [
+      "BNG",
+      "C17",
+      "E01",
+      "E02",
+      "PIO",
+      "SCD"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "e1a776d2-fb3a-4215-a14e-4b6e9bda95df",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 5.0,
+    "color_identity": [
+     "G"
+    ],
+    "colors": [
+     "G"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{4}{G}",
+    "name": "Hunter's Prowess",
+    "oracle_id": "e1a776d2-fb3a-4215-a14e-4b6e9bda95df",
+    "oracle_text": "Until end of turn, target creature gets +3/+3 and gains trample and \"Whenever this creature deals combat damage to a player, draw that many cards.\"",
+    "type_line": "Sorcery"
    }
   },
   "Hunter's Talent": {
@@ -1578025,6 +1578749,191 @@
     "power": "2",
     "toughness": "5",
     "type_line": "Creature — Wall"
+   }
+  },
+  "Pithing Needle": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "card_type": {
+      "core_types": [
+       "Artifact"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "banned",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "241616ef-5698-491c-995d-1ff2ca0d455f",
+       "45560d90-fe3a-443e-91f2-2b55ce0255c6",
+       "556ec6ab-a19f-4caa-8bfa-145555402caf",
+       "6e997845-be0e-4130-8d07-5d2963ce8a5e",
+       "776899f8-e977-42b7-8b54-6f726a349e3c",
+       "786c1e91-9d75-46a3-9e0d-56d29fcb01a7",
+       "79d8adbf-37b8-4d69-b25a-57ebd777b53d",
+       "81d82869-bb51-4a66-96ad-1ccd81a9734d",
+       "c300dcb0-1909-47d8-9818-46b2763d2bf9",
+       "e503b59c-df3e-4f52-9a59-195f02a6cb18"
+      ]
+     },
+     "name": "Pithing Needle",
+     "non_ability_text": null,
+     "oracle_text": "As this artifact enters, choose a card name.\nActivated abilities of sources with the chosen name can't be activated unless they're mana abilities.",
+     "power": null,
+     "printings": [
+      "10E",
+      "2X2",
+      "DBL",
+      "M10",
+      "MID",
+      "MPS",
+      "PMID",
+      "PRM",
+      "RTR",
+      "RVR",
+      "SLD",
+      "SOK"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [
+      {
+       "condition": null,
+       "description": "As ~ enters, choose a card name.",
+       "destination_zone": "Battlefield",
+       "event": "Moved",
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "choice_type": "CardName",
+         "persist": true,
+         "type": "Choose"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": {
+        "type": "Mandatory"
+       },
+       "valid_card": {
+        "type": "SelfRef"
+       }
+      }
+     ],
+     "rulings": [
+      {
+       "date": "2005-06-01",
+       "text": "If you name a card that has both a mana ability and another activated ability, the mana ability can be activated but the other ability can't be activated."
+      },
+      {
+       "date": "2005-06-01",
+       "text": "Pithing Needle affects cards regardless of what zone they're in. This includes cards in hand, cards in the graveyard, and exiled cards. For example, a player can't cycle Eternal Dragon or return an Eternal Dragon from their graveyard to hand if Pithing Needle naming Eternal Dragon is on the battlefield."
+      },
+      {
+       "date": "2005-06-01",
+       "text": "You can name any card, even if that card doesn't normally have an activated ability. You can't name a token unless that token has the same name as a card."
+      },
+      {
+       "date": "2009-10-01",
+       "text": "Once Pithing Needle has left the battlefield, activated abilities of sources with the chosen name can be activated again."
+      },
+      {
+       "date": "2012-10-01",
+       "text": "Activated abilities include a colon and are written in the form \"[cost]: [effect].\" Triggered abilities and static abilities of the named card work normally."
+      }
+     ],
+     "scryfall_oracle_id": "a188fe7e-68de-4c7c-806c-bfe8fc7b44bf",
+     "static_abilities": [
+      {
+       "active_zones": [],
+       "affected": null,
+       "affected_zone": null,
+       "characteristic_defining": false,
+       "condition": null,
+       "description": "Activated abilities of sources with the chosen name can't be activated unless they're mana abilities.",
+       "effect_zone": null,
+       "mode": {
+        "CantBeActivated": {
+         "exemption": "ManaAbilities",
+         "kind": null,
+         "source_filter": {
+          "type": "HasChosenName"
+         },
+         "who": "AllPlayers"
+        }
+       },
+       "modifications": []
+      }
+     ],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 1.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "banned",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{1}",
+    "name": "Pithing Needle",
+    "oracle_id": "a188fe7e-68de-4c7c-806c-bfe8fc7b44bf",
+    "oracle_text": "As this artifact enters, choose a card name.\nActivated abilities of sources with the chosen name can't be activated unless they're mana abilities.",
+    "type_line": "Artifact"
    }
   },
   "Pitiless Carnage": {
@@ -2379563,6 +2380472,155 @@
     "type_line": "Instant"
    }
   },
+  "Wish": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "You may play a card you own from outside the game this turn.",
+       "duration": "UntilEndOfTurn",
+       "effect": {
+        "count": {
+         "max": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "type": "UpTo"
+        },
+        "destination": "Hand",
+        "filter": {
+         "type": "Any"
+        },
+        "reveal": false,
+        "type": "SearchOutsideGame"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Sorcery"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Red"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [
+       "Red"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "confirmed_misparse": "missing_effect",
+      "source_printing_ids": [
+       "29c2d90f-bd33-402d-b5fd-ee1ae62b59cf",
+       "345d6907-aebf-43f9-b70e-098b364b2ec5",
+       "3ed021d2-e2bc-44b3-8934-4bd02e0a42ec"
+      ]
+     },
+     "name": "Wish",
+     "non_ability_text": null,
+     "oracle_text": "You may play a card you own from outside the game this turn.",
+     "power": null,
+     "printings": [
+      "AFR",
+      "MB2",
+      "PAFR",
+      "PRM"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2021-07-23",
+       "text": "In a casual game, a card you choose from outside the game comes from your personal collection. In a tournament event, a card you choose from outside the game must come from your sideboard. In Limited events, your sideboard includes an arbitrary number of basic lands. You may look at your sideboard at any time."
+      },
+      {
+       "date": "2021-07-23",
+       "text": "You choose the card to play from outside the game at the time you are playing it, not at the time Wish resolves."
+      },
+      {
+       "date": "2021-07-23",
+       "text": "You still need to pay all costs to play a card this way, and you must follow all normal timing rules."
+      }
+     ],
+     "scryfall_oracle_id": "2ccbf0ee-c856-4f67-8579-811fe8571a2e",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 3.0,
+    "color_identity": [
+     "R"
+    ],
+    "colors": [
+     "R"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2}{R}",
+    "name": "Wish",
+    "oracle_id": "2ccbf0ee-c856-4f67-8579-811fe8571a2e",
+    "oracle_text": "You may play a card you own from outside the game this turn.",
+    "type_line": "Sorcery"
+   }
+  },
   "Wishclaw Talisman": {
    "phase_records": [
     {
@@ -2402940,6 +2403998,221 @@
     "oracle_id": "4c02ee30-8681-45ed-adb5-edf06409eee4",
     "oracle_text": "{TK}{TK} — When this permanent leaves the battlefield, target player discards a card.\n{TK}{TK}{TK}{TK}{TK} — When this permanent leaves the battlefield, create five 1/1 white Clown Robot artifact creature tokens.\n{TK}{TK} — 3/3\n{TK}{TK}{TK}{TK} — 6/5",
     "type_line": "Stickers"
+   }
+  },
+  "Yawgmoth's Agenda": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "card_type": {
+      "core_types": [
+       "Enchantment"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Black"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "oathbreaker": "legal",
+      "premodern": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 3,
+      "shards": [
+       "Black",
+       "Black"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "6e74ccbb-b769-47fc-94e2-9214e818f316"
+      ]
+     },
+     "name": "Yawgmoth's Agenda",
+     "non_ability_text": null,
+     "oracle_text": "You can't cast more than one spell each turn.\nYou may play lands and cast spells from your graveyard.\nIf a card would be put into your graveyard from anywhere, exile it instead.",
+     "power": null,
+     "printings": [
+      "INV",
+      "PLST"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [
+      {
+       "condition": null,
+       "description": "If a card would be put into your graveyard from anywhere, exile it instead.",
+       "destination_zone": "Graveyard",
+       "event": "Moved",
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "destination": "Exile",
+         "enter_tapped": false,
+         "enter_transformed": false,
+         "enters_attacking": false,
+         "origin": null,
+         "owner_library": false,
+         "target": {
+          "type": "SelfRef"
+         },
+         "type": "ChangeZone"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": {
+        "type": "Mandatory"
+       },
+       "valid_card": {
+        "controller": null,
+        "properties": [
+         {
+          "controller": "You",
+          "type": "Owned"
+         },
+         {
+          "type": "RepresentedByCard"
+         }
+        ],
+        "type": "Typed",
+        "type_filters": []
+       }
+      }
+     ],
+     "rulings": [
+      {
+       "date": "2004-10-04",
+       "text": "It will exile itself if it is going to the graveyard from the battlefield."
+      },
+      {
+       "date": "2004-10-04",
+       "text": "The cards in your graveyard are not considered to be in your hand for any reason. For example, you can't discard them."
+      },
+      {
+       "date": "2004-10-04",
+       "text": "You count spells that were cast this turn before this card enters. (The Invasion FAQ is not correct on this point.)"
+      }
+     ],
+     "scryfall_oracle_id": "72177c93-ed1f-47bd-99a6-ad229a292d46",
+     "static_abilities": [
+      {
+       "active_zones": [],
+       "affected": null,
+       "affected_zone": null,
+       "characteristic_defining": false,
+       "condition": null,
+       "description": "You can't cast more than one spell each turn.",
+       "effect_zone": null,
+       "mode": {
+        "PerTurnCastLimit": {
+         "max": 1,
+         "spell_filter": null,
+         "who": "Controller"
+        }
+       },
+       "modifications": []
+      },
+      {
+       "active_zones": [],
+       "affected": {
+        "filters": [
+         {
+          "controller": null,
+          "properties": [],
+          "type": "Typed",
+          "type_filters": [
+           "Land"
+          ]
+         },
+         {
+          "controller": null,
+          "properties": [],
+          "type": "Typed",
+          "type_filters": [
+           "Card"
+          ]
+         }
+        ],
+        "type": "Or"
+       },
+       "affected_zone": null,
+       "characteristic_defining": false,
+       "condition": null,
+       "description": "You may play lands and cast spells from your graveyard.",
+       "effect_zone": null,
+       "mode": {
+        "GraveyardCastPermission": {
+         "frequency": "Unlimited",
+         "play_mode": "Play"
+        }
+       },
+       "modifications": []
+      }
+     ],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 5.0,
+    "color_identity": [
+     "B"
+    ],
+    "colors": [
+     "B"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "not_legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{3}{B}{B}",
+    "name": "Yawgmoth's Agenda",
+    "oracle_id": "72177c93-ed1f-47bd-99a6-ad229a292d46",
+    "oracle_text": "You can't cast more than one spell each turn.\nYou may play lands and cast spells from your graveyard.\nIf a card would be put into your graveyard from anywhere, exile it instead.",
+    "type_line": "Enchantment"
    }
   },
   "Yawgmoth, Thran Physician": {

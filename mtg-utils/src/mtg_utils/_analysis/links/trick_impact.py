@@ -1461,12 +1461,15 @@ def _brought(kws: frozenset[str]) -> tuple[str, ...]:
     )
 
 
-def _kept(row: str, given: Given) -> tuple[float, str]:
+def _kept(row: str, given: Given, *, slow: bool = False) -> tuple[float, str]:
     """(your creatures kept by what the pump gives, a copy seen of ``row``; the quick
     row of a stand-in). A row cut by strike keyword too reads the cell of the keyword,
     double strike before first strike, at the nearest toughness counted with it. Else
     the row's own toughness cell, its row pooled's, a plain pump's where neither was
-    counted, or a pump of all's (``kept_from``)."""
+    counted, or a pump of all's (``kept_from``). ``slow``, a sorcery, answers no spell
+    and comes before blocks (CR 307.1): its toughness keeps what it was counted to on
+    the sorceries that pump all, no creature where fewer were kept (:data:`SORCERY_ROW`,
+    its word)."""
     rows, edges = trick_inputs()["rows"], trick_inputs()["read"]["steps"]
     toughness = given.toughness
     at = str(max(e for e in edges if toughness is None or e <= toughness))
@@ -1481,6 +1484,9 @@ def _kept(row: str, given: Given) -> tuple[float, str]:
         if near < int(at):
             stand = GAVE_LESS_ROW
         return cells[str(near)]["saved"], stand
+    if slow and at != str(min(edges)):
+        whole = rows[trick_inputs()["read"]["all"]["sorcery"]]["saved_by_toughness"]
+        return max(whole[at]["saved"], 0.0), ""
     name = rows[row]["split"]["kept_from"][at]
     holder = rows[name]
     of_all = "split" not in holder
@@ -1533,7 +1539,7 @@ def _dealt(row: str, given: Given) -> tuple[Mapping[str, Any], str]:
 
 
 def _events(
-    row: str, given: Given, parts: Collection[str]
+    row: str, given: Given, parts: Collection[str], *, slow: bool = False
 ) -> tuple[dict[str, float], tuple[str, ...]]:
     """(``parts`` of the three events a copy seen of ``row``, for what the pump gives,
     0 for the others; the quick rows of the stand-ins they read). A pump of no power
@@ -1542,7 +1548,7 @@ def _events(
     got = {_KILLS: pooled["kills"], _KEPT: pooled["saved"], _DAMAGE: pooled["damage"]}
     stands: list[str] = []
     if "split" in pooled:
-        got[_KEPT], stand = _kept(row, given)
+        got[_KEPT], stand = _kept(row, given, slow=slow)
         stands += [stand] if _KEPT in parts else []
         cell, stand = _dealt(row, given)
         dealt = {_KILLS, _DAMAGE} & set(parts)
@@ -1568,7 +1574,8 @@ def _read(
     (:func:`_events`), times ``board``'s casts of a seen copy over limited's printed
     ones (1 on limited for a card with no cut of its own; less for a mode that asks more
     mana than the card, :func:`_as_printed`)."""
-    events, stands = _events(row, given, parts)
+    instant = trick_inputs()["population"]["instant"] in face_types(card, link.card)
+    events, stands = _events(row, given, parts, slow=not instant)
     inputs: list[tuple[str, str]] = [(PER_CAST, MEASURED), (CARRIED_CASTS, STATED)]
     measured = _measured(board)
     noted: list[str] = []

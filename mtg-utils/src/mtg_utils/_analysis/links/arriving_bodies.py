@@ -51,6 +51,7 @@ from mtg_utils._analysis.links.labels import returns_itself
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._analysis.links.protection_impact import kept_worth
 from mtg_utils._card_ir.crosswalk.boosts import counter_pt
+from mtg_utils._card_ir.crosswalk.reads import is_self_enters_trigger
 from mtg_utils._card_ir.paid_costs import split_id
 
 if TYPE_CHECKING:
@@ -120,6 +121,9 @@ GIVES_PERMANENT = "the permanent a cast from the graveyard gives up, its kind no
 RETURN_DISCARDS = "the cards a cast from the graveyard discards"
 RETURN_LIFE = "the life a cast from the graveyard pays"
 REPEATS = "one return a copy: its repeats are not read (reads low)"
+#: A card that returns itself is a new object each time (CR 400.7), so its own "when
+#: this enters" line happens again (Haunted Dead's Spirit): no family counts that.
+ENTERS_AGAIN = "its own line as it enters is not counted again at a return (reads low)"
 PRICED_RETURN = (
     "its return trigger asks a price: its share is logged paid or not (reads high)"
 )
@@ -567,6 +571,7 @@ def link_arrived(
         marks += [PRICED_RETURN] if _share_row(kind, link) == TRIGGER_PAID else []
         marks += [ONE_TURN] if link.one_turn else []
         marks += [MATERIALS] if kind == CRAFT else []
+        marks += [ENTERS_AGAIN] if _enters_again(kind, card) else []
     else:
         events = got.events.yours_creature
         if kind in _GIVEN:
@@ -595,6 +600,15 @@ def link_arrived(
         inputs=inputs,
         presence_inputs=inputs,
     )
+
+
+def _enters_again(kind: str, card: dict) -> bool:
+    """Whether a return of the card itself, as the face it was cast as, meets a trigger
+    of its own on entering."""
+    front = _front_tree(card)
+    if front is None or kind == DOWN or kind in _AS_THE_BACK:
+        return False
+    return any(map(is_self_enters_trigger, front.units))
 
 
 def reads_the_back(card: dict, board: Board) -> bool:

@@ -121,8 +121,13 @@ def _events(
         if lk.get("worth") is not False:
             continue
         for name, unit, amount in lk["learned"]:
-            if events.get(name) == kind:
-                apart[unit] = apart.get(unit, 0.0) + amount
+            if events.get(name) != kind:
+                continue
+            held = apart.get(unit, 0.0)
+            # what one effect confers is one event, however many links say it ("lose
+            # first strike and double strike"), as the family counts it
+            conferred = str(lk["verb"]).startswith(ei.CONFERS)
+            apart[unit] = max(held, amount) if conferred else held + amount
     if not apart and a.cls == ac.W:
         # filed by a boost link's word: its uses
         return (_boost_uses(card, board, a, kind),)
