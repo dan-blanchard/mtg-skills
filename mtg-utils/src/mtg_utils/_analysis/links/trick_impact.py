@@ -1076,8 +1076,10 @@ def _power_given(link: BoostLink, card: dict, board: Board) -> int:
     """The power a creature gets from the use that gives it ``link``'s keyword: every
     raise, for the turn or for good (a counter, a Role), on whichever line of the spell,
     that is on it, may be on it (another "target creature", CR 115.3) or is on
-    all of yours. Left out, LOW: a raise under a condition of its own, an X or a count,
-    and one on a single creature beside a keyword for all."""
+    all of yours; on an option read alone (``card_reads.part_of``) too, for what the use
+    does whatever is chosen comes with each option. Left out, LOW: a raise under a
+    condition of its own, an X or a count, and one on a single creature beside a keyword
+    for all."""
 
     def on_it(lk: BoostLink) -> bool:
         if lk.who == _GROUP:
@@ -1087,7 +1089,7 @@ def _power_given(link: BoostLink, card: dict, board: Board) -> int:
 
     given = sum(
         (_raised(lk, card, board).power or 0) * (lk.count or 1)
-        for lk in card_boost_links(card)
+        for lk in card_boost_links(whole(card))
         if lk.ability == link.ability
         and not another_option(lk, link)
         and lk.side in _SIDES

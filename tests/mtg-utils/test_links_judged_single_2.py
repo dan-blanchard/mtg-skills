@@ -205,3 +205,28 @@ def test_a_card_that_returns_says_its_own_enters_line_is_left_out():
     word = arriving_bodies.ENTERS_AGAIN
     assert word in figures("Haunted Dead", "arrivals")["yours creature"].words
     assert word not in figures("Bloodghast", "arrivals")["yours creature"].words
+
+
+# ── what one use gives one creature, once more ────────────────────────────────────
+def options(name: str, board: im.Board = im.LIMITED) -> list[dict[str, float]]:
+    """The figures of each option of a card's choice, read alone, by part."""
+    read = vr.option_readouts(testkit.test_card(name), board)
+    return [
+        {f"{x.family}: {one.part}": one.value for x in o.families for one in x.figures}
+        for o in read
+        if o.option is not None
+    ]
+
+
+@pytest.mark.parametrize("name", ["Practiced Offense", "Alchemist's Gift"])
+def test_an_options_lifelink_has_the_raise_that_comes_with_every_option(name):
+    """+1/+1 and "your choice of ... or lifelink": 3.22 power and one more, .725 casts at
+    the row's share: 1.677 life on the option's page as within the whole card (1.156 is
+    the lifelink of a creature nothing raises)."""
+    (_other, lifelink) = options(name)
+    assert near(lifelink["boosts: yours, a trick's lifelink"], 1.677)
+    if name == "Practiced Offense":
+        again = (
+            "second cast: second cast (flashback): boosts: yours, a trick's lifelink"
+        )
+        assert near(lifelink[again], 1.427)
