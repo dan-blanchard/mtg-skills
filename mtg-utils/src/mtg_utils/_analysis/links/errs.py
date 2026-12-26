@@ -49,6 +49,12 @@ _NARROWED = "narrowed"
 _BOTH_ARMS = "both arms"
 _CARD_TYPES = frozenset({"enters_artifact", "enters_creature", "enters_enchantment"})
 _CAST, _OUT = "cast", "out"
+#: A tap read at how often its creature attacks: not of a line read at its own count.
+_TAP_BY_ATTACK = "R2E.tapped.j2"
+#: An Equipment is worn on every turn it is out, and its price is paid as often as
+#: counted: where that is under this share of the equips our own reading pays for, the
+#: worn worth is said to be high.
+_WORN_UNDER = 0.7
 
 
 class Err(NamedTuple):
@@ -57,6 +63,15 @@ class Err(NamedTuple):
     row: str
     way: str
     why: str
+
+
+#: The word on an Equipment's equip where its count is far under our reading of it.
+WORN = Err(
+    "own.worn",
+    HIGH,
+    "worn on every turn it is out, though its equip is paid for far less often than the"
+    " boost's own reading pays for it",
+)
 
 
 @functools.cache
@@ -169,6 +184,7 @@ def _counted_by(link: object) -> how_often.Event | None:
 def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     """Every row a link of ``card`` meets on ``board``: its event's, and that of each
     part of its condition the reader answers, beside a part nobody counts too."""
+    from mtg_utils._analysis.links import own_counts
     from mtg_utils._analysis.links.impact import LIMITED
 
     event = getattr(link, "rate_event", None)
@@ -197,7 +213,23 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
         found += [Err(str(row["id"]), *one) for one in row["says"].items()]
     if board.name == LIMITED.name:
         found = [one for one in found if one.row not in _COUNTED_ON_LIMITED]
+    counted = getattr(own_counts.where_read(card, link, board), "own_use", None)
+    if counted is not None and counted.holds:
+        found = [one for one in found if one.row != _TAP_BY_ATTACK]
+    if counted is not None and _worn_past_its_price(link, card, board):
+        found.append(WORN)
     return tuple(dict.fromkeys(found))
+
+
+def _worn_past_its_price(link: object, card: dict, board: Board) -> bool:
+    """Whether ``link`` is an equip (CR 702.6a) paid for under :data:`_WORN_UNDER` of
+    the times our own reading pays for it, by the card's own count."""
+    from mtg_utils._analysis.links import boost_impact as bi
+
+    if not isinstance(link, bi.BoostLink) or not link.delivery.startswith("activated"):
+        return False
+    share = bi.equips_share(card, link.unit, board)
+    return share is not None and share < _WORN_UNDER
 
 
 def said(errs: Iterable[Err]) -> tuple[str, ...]:

@@ -9,7 +9,13 @@ the game from the turn it came, so the count by own turn is read, not its total:
 the Dunes .55 for 1.76 (its exhaust is used by .19 of the copies). What the count holds is not taken off again:
 the chance that a target is there (CR 603.3d, 602.2b), the condition of the line, the row of its event, "once each turn", and
 what the card must be before the ability does anything ("If this creature is a Cleric, put a deathtouch counter on it": the
-player saw that before they paid; our own reading, for an ability all of whose effects ask it). What a use does stays: the
+player saw that before they paid; our own reading, for an ability all of whose effects ask it).
+
+**The ceiling comes last** (`boost_impact.taken_after`, the one way for every chance). A count that only bounds our reading
+(`ceiling`, `printed only`, `at least`) holds only uses that had what they needed (CR 601.2c, 602.2b, 603.3d). So it is laid on
+the finished uses: ours with every chance taken off (the line's condition, the event it watches, and, for one target it must
+choose, a creature of the kind), and the count only where ours stands above it. The price is paid by the same finished uses
+(G793). Where "up to one target" is named, the count holds uses without one, and the chance stays the number's alone. What a use does stays: the
 share of cards discarded that are no land where a creature connives or explores, the creatures a group holds, "up to one
 target", the accepted share of an offer.
 
@@ -43,13 +49,21 @@ Equipment gives its bearer is not the count's: it hangs on who carries it, and s
 and each turn after (`own_stay.on`, `Board.own_stay`), wherever a number asks how long the card is out: Broodheart Engine 2.8
 turns for 3.3, Deconstruction Hammer 4.2 for 3.4, Dead Weight .28 for 2.5. The file counts a copy as gone when its game ends, the board counts the
 games that go on, so each share is divided by the share of games that get that far. A turn of arrival with under 500 copies reads its kind's stay, as much longer or
-shorter as the card's copies of every turn stayed. Whatever took the card is in the count: its own
+shorter as the card's copies of every turn stayed. A copy that comes again (back to hand, or from the graveyard) has that arrival in the count, while a number lays the rows on
+its first casts alone: each share is times the turns the copy's arrivals gave over those its casts give at the same stays
+(`own_counts.turns_again`, never under 1), so the turns out a copy are the file's (Intimidation Campaign 2.3 for 1.0; its
+returns .26 points for .11). Whatever took the card is in the count: its own
 sacrifice, and an Aura's creature (CR 704.5m), so neither is taken off again. NOT read:
 
 - a body's stay, nor what a creature's static gives while it is out: how long a creature lives is part of what winning looks like;
 - an Aura's gift to its bearer, which lasts as long as that body does;
 - a card that turns over (the count ends as it turns, and the face's own share is taken off here), and a Saga, which ends on its last
   chapter's turn (CR 715.4) and does what that chapter says first.
+
+HIGH: an Equipment is worn on every turn it is out, while its equip is paid as often as counted; the sheet says so where the
+counted equips are under .7 of those our own reading pays for.
+
+NOT done of this slice's order: `protection_impact`'s price and `_quick_row` still read no count of their own.
 
 HIGH: a mana rock or an Equipment is kept by a player who is still in the game, and a longer stay is read as more turns of use at the
 kind's rate for every line of it nobody counted. LOW: a line of a card that gives itself up is asked at the end of a turn, when that copy is gone.

@@ -409,6 +409,25 @@ def arrivals(card: dict) -> float | None:
     return sum(entry["came"]) / entry["copies"]
 
 
+def turns_again(card: dict) -> float:
+    """The turns out a copy of ``card`` that came more often than it was cast, over
+    those its first casts alone would give at the same stays: by the own turn, the
+    copies that arrived times the turns out from there (:func:`stay`), over the casts
+    times the same. A permanent that goes back to hand, or comes back from the
+    graveyard, comes again. 1 where it did not come more often than it was cast, or
+    either is not counted."""
+    entry, rows = _entry(card), stay(card)
+    casts, came = _casts(entry), arrivals(card)
+    if entry is None or not rows or not casts or came is None:
+        return 1.0
+    if came <= math.fsum(casts):
+        return 1.0
+    out = [math.fsum(row) for row in rows]
+    cast = math.fsum(n * t for n, t in zip(casts, out, strict=False))
+    every = math.fsum(n * t for n, t in zip(came_on(card), out, strict=False))
+    return max(1.0, every / entry["copies"] / cast) if cast else 1.0
+
+
 def _came_with_its_text(card: dict) -> Curve:
     """The card's casts that set off its "when ~ enters": all of them, or the face-up
     ones of a card its player also casts face down (CR 708.8)."""

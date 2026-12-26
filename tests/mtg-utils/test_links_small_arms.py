@@ -549,9 +549,10 @@ def test_a_creature_that_untaps_as_it_deals_its_damage_has_vigilance():
         # .555 of its .88 arrivals, another creature's attack: .489; 1.73 of both
         ("Bola Slinger", "taps", "theirs: tapped", 1.68, 1.78),
         # cast .881 times, as its kind, and back in its owner's hand after 2.2 turns for
-        # its kind's 3.0: over .591 x .74 = .438; Wrench .916 times, .4 of a turn sooner,
+        # its kind's 3.0: over .591 x .74 = .438, and out again each time it came back,
+        # 1.42 times the turns: .62; Wrench .916 times, .4 of a turn sooner,
         # and there for 4.4 turns for 3.4: about .591 x 1.040 x 1.27 = .78
-        ("Trusty Boomerang", "taps", "theirs: tapped", 0.44, 0.50),
+        ("Trusty Boomerang", "taps", "theirs: tapped", 0.60, 0.70),
         ("Wrench", "taps", "theirs: tapped", 0.72, 0.82),
         # its arrival .738 a copy, the tap taken .396 of the times: .292
         ("Spider-Man, To the Rescue", "taps", "yours: tapped as a price", 0.28, 0.305),

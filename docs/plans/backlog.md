@@ -55,7 +55,14 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Killer Among Us keeps .7 for "if that token is the chosen type", which its player knows before they pay. (g) A keyword
   counter's trigger that "triggers only once" is read as the first of many: Acrobatic Cheerleader .33 for .45, that card alone. (h) A line of a
   card that gives itself up is asked at the end of a turn, when that copy is gone: LOW. (i) A stay is short or long where a card was played in sets
-  whose games go on longer than most: Citizen's Arrest 3.2 turns for 3.5, Suspension Field 3.1 for 3.6, HIGH for the thin Molting Snakeskin (4.1 for 2.6).
+  whose games go on longer than most: Citizen's Arrest 3.3 turns for 3.6, Suspension Field 3.1 for 3.7, Prayer of Binding 2.8 for 3.2, HIGH for the thin Molting
+  Snakeskin (4.2 for 2.7). (j) Not done: `protection_impact`'s price and `_quick_row` read no count.
+- **An Equipment is worn longer than its equip is paid for** (from the review of `own-uses-boosts`; the mend is `own-scale`'s):
+  HIGH, the boost as worn on every turn out against what paying for it as often as counted would give: Goblin Plate Mail 2.67
+  (about 2.2), Mandibular Kite 11.83 (10.7), Bard's Bow 6.47 (5.1), Warrior's Sword 4.24 (3.6), Samurai's Katana 5.42 (4.5),
+  Paladin's Arms 3.23 (2.8) (`impact/review-own-uses-boosts/worn.py`). The sheet says HIGH (`errs.WORN`). Also open from that
+  review: Acrobatic Cheerleader's counters (g), and Trusty Boomerang (.0001 of play), which reads .67 taps where it
+  came back 1.0 times a copy, each a tap.
 
 - **A card's own counts: what the slice `own-uses-removal` left** (2026-12-25; ADR-0070's amendment "a counted kill had its
   target"; tables in `~/mtg/tuner-work/cause-graph/impact/own-uses-removal/`). (a) HIGH: whom an "any target" line was aimed at,

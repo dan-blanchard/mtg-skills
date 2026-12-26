@@ -1612,31 +1612,57 @@ def _is_counted(link: BoostLink) -> bool:
 
 def at_its_count(link: BoostLink, card: dict, board: Board) -> BoostLink:
     """``link`` with its line's own count on it (``own_counts.on``), for a number that
-    takes the chance of its condition off after its uses: a count that only bounds them
-    (a line that asks what else there is, or that other cards set off) is one of the
-    uses the condition left, so it bounds what they are before it at as much more."""
+    takes some chance off after its uses (:func:`taken_after`)."""
     if link.own_use is not None:
         return link
     read = own_counts.on(card, link, board)
     counted = read.own_use
     offered = link.delivery not in ("activated", "loyalty")
-    if counted and counted.holds and counted.accepted is None and offered:
-        if link.energy:
-            # how often its energy was paid is a count of its own (``energy.uses_on``):
-            # no more of those than the line went off
-            most = counted._replace(mark=own_counts.CEILING, asked=False)
-            return replace(link, own_use=most)
+    if not (counted and counted.holds and offered and link.energy):
         return read
-    if counted is None or counted.holds or not counted.asked:
-        return read
-    free = replace(answered(read), own_use=None)
-    rows = _profile(free, card, board, [])[0]
-    left = _left_by_its_condition(read, card, board)
-    whole, kept = sum(n for _t, n in rows), sum(n * left(t) for t, n in rows)
-    if not kept:
-        return read
-    before = tuple(n * whole / kept for n in counted.uses)
-    return replace(read, own_use=counted._replace(uses=before, asked=False))
+    if counted.accepted is None:
+        # how often its energy was paid is a count of its own (``energy.uses_on``):
+        # no more of those than the line went off
+        most = counted._replace(mark=own_counts.CEILING, asked=False)
+        return replace(link, own_use=most)
+    return read
+
+
+def taken_after(
+    link: BoostLink,
+    card: dict,
+    board: Board,
+    when: When | None = None,
+    *,
+    weighed_in: bool = False,
+) -> When | None:
+    """THE CEILING COMES LAST: the share of each own turn's uses a number still takes
+    off after a count that only bounds them (``own_counts.level``'s ``met``). The count
+    holds only uses that had all of these, so it bounds the FINISHED uses: ``when``
+    (the number's own share of the turns; ``weighed_in``: its uses have it already),
+    the line's own condition (``Use.asked``, which ``when`` holds once the link is
+    answered), and the creature its target asks for (:func:`creature_there`). ``None``
+    for a count that stands in place of ours."""
+    counted = link.own_use
+    if counted is None or counted.holds:
+        return None
+    left = (
+        _left_by_its_condition(link, card, board)
+        if counted.asked and (when is None or link.conditional)
+        else None
+    )
+    shares = both(None if weighed_in else when, left)
+    return both(shares, creature_there(link, card, board))
+
+
+def creature_there(link: BoostLink, card: dict, board: Board) -> When | None:
+    """For one target the line must choose (CR 601.2c, 603.3d), the share of each own
+    turn's uses on which a creature of the kind is there (:func:`pick_reach`): the
+    count holds no use without it. ``None`` for any other line, and for "up to one
+    target", which is used and logged without any."""
+    if link.who in (GROUP, "self") or not own_counts.aimed(card, link):
+        return None
+    return lambda turn: min(1.0, pick_reach(link, card, board, turn)[0])
 
 
 def _left_by_its_condition(link: BoostLink, card: dict, board: Board) -> When:
@@ -1649,6 +1675,10 @@ def _left_by_its_condition(link: BoostLink, card: dict, board: Board) -> When:
         return lambda _turn: 1.0
     each = qp.factor(qp.row(FURTHER_ROW))
     return lambda _turn: each ** max(1, things_asked(link))
+
+
+#: Weights by own turn: a number's uses, the turns a card is out.
+Rows = tuple[tuple[int, float], ...]
 
 
 def weighed(
@@ -1687,7 +1717,7 @@ def _profile(
             _as_life(read), printed_value(card), board, stays_as(card), note=note
         )
     unrated = not _is_counted(link) and bool(held_back(_as_life(read), board))
-    level = own_counts.level(link, profile)
+    level = own_counts.level(link, profile, taken_after(link, card, board, when))
     if link.own_use is not None and link.own_use.accepted is None:
         # what an offer costs beside the cast: nobody counted how often it was paid
         level = own_counts.at_its_gates(link, level, card, board)
@@ -2035,7 +2065,7 @@ def _growth_rate(
         return happens
     _worth, _placed, by_turn = _walk(card, board, d, happens)
     ours = tuple(sorted(by_turn.items()))
-    level = own_counts.level(link, ours)
+    level = own_counts.level(link, ours, taken_after(link, card, board))
     if level == ours:
         return happens
     each = _of_the_turns_out(level, card, board)
@@ -2595,7 +2625,8 @@ def haste_part(
         return None
     if link.own_use is not None and row != GIVEN_ONCE_ROW:
         read = sum(n for _on, n in used)
-        used = own_counts.level(link, used)
+        after = taken_after(link, card, board, when, weighed_in=True)
+        used = own_counts.level(link, used, after)
         life *= sum(n for _on, n in used) / read
     mana = link.mana_in + int(land)
     part = Part(
@@ -4659,6 +4690,25 @@ def equips_paid(card: dict, unit: str, board: Board) -> float | None:
     game (:data:`EQUIPS`), each face of a card with two on its own casts: how often a
     price of it that is no mana is. ``None`` where the unit is no attach of the card's
     own, or its creature's gain has no number."""
+    rows = _equips_of(card, unit, board)
+    return None if rows is None else sum(equips for _turn, equips in rows[1])
+
+
+def equips_share(card: dict, unit: str, board: Board) -> float | None:
+    """The equips the line's own count holds (:func:`equips_paid`) over those the
+    number's own reading pays for (the first with a creature there, one more each time
+    its creature left); ``None`` where either is nothing."""
+    rows = _equips_of(card, unit, board)
+    if rows is None:
+        return None
+    ours = sum(equips for _turn, equips in rows[0])
+    return sum(equips for _turn, equips in rows[1]) / ours if ours else None
+
+
+def _equips_of(card: dict, unit: str, board: Board) -> tuple[Rows, Rows] | None:
+    """(the number's own equips of the unit named ``unit``, those at its count), by own
+    turn; ``None`` where the unit is no attach of the card's own, or its creature's gain
+    has no number."""
     from mtg_utils._analysis.links import faces
 
     halves = [(half.card, half.board) for half in faces.reads(card, board)]
@@ -4671,10 +4721,9 @@ def equips_paid(card: dict, unit: str, board: Board) -> float | None:
         )
         if paid and statics and _attached_kind(one) == EQUIPMENT:
             out, _once = _profile(statics[0], one, on, [])
-            rows = _equips_at_count(
-                next(lk for lk in links if lk.unit == unit), one, on, out
-            )
-            return sum(equips for _turn, equips in rows)
+            link = next(lk for lk in links if lk.unit == unit)
+            ours = _equips_of_its_bearer(one, on, out)
+            return ours, own_counts.level(own_counts.on(one, link, on), ours)
     return None
 
 
@@ -4683,9 +4732,15 @@ def _equips_at_count(
 ) -> tuple[tuple[int, float], ...]:
     """The equips by ``link`` paid for on each turn (:func:`_equips_by_turn`), at the
     line's own count where ``board`` reads one."""
-    arrived = dict(arrival_rows(card, board))
-    ours = _equips_by_turn(0 if _put_on(card) else 1, arrived, out, board)
+    ours = _equips_of_its_bearer(card, board, out)
     return own_counts.level(own_counts.on(card, link, board), ours)
+
+
+def _equips_of_its_bearer(card: dict, board: Board, out: Rows) -> Rows:
+    """:func:`_equips_by_turn` of the card's own arrivals: none paid for the first where
+    its arrival puts it on."""
+    arrived = dict(arrival_rows(card, board))
+    return _equips_by_turn(0 if _put_on(card) else 1, arrived, out, board)
 
 
 def _put_on(card: dict) -> bool:

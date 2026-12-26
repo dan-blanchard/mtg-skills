@@ -1386,12 +1386,16 @@ def _at_its_count(
     (``own_counts.on``): on each own turn the count's uses in the place of ours
     (``own_counts.level``), each worth and asking what one of ours does then (of the
     nearest turn with any). What is still asked once the ability was used (a price
-    nobody counted, a condition as it resolves: CR 608.2c) is taken off as before."""
+    nobody counted, a condition as it resolves: CR 608.2c) is taken off as before. A
+    count that only bounds them bounds the FINISHED uses (``boost_impact.taken_after``):
+    the chance that its creature is there is in what each use is worth already."""
     ours, counted = _by_own_turn(got), link.own_use
     if counted is None or not ours:
         return got
     read = tuple((t, row[0]) for t, row in ours.items())
-    level = own_counts.level(link, read)
+    # (the conditions are in the uses of ``got``: what is left is the creature)
+    there = None if counted.holds else bi.creature_there(link, card, board)
+    level = own_counts.level(link, read, there)
     if counted.holds and counted.accepted is None and _asks_still(link):
         whole = _with_nothing_asked(link, card, board, alone=alone)
         if whole:
@@ -1402,14 +1406,17 @@ def _at_its_count(
         else:
             # what it asks is in our uses alone: no more of them than were logged
             most = replace(link, own_use=counted._replace(mark=own_counts.CEILING))
-            level = own_counts.level(most, read)
-    used = value = asked = 0.0
+            level = own_counts.level(most, read, there)
+    used = value = asked = placed = 0.0
     for turn, n in level:
         often, worth, mana = _nearest(ours, turn)
-        used += n
+        # (a price is paid by the finished uses, those that had their creature: G793)
+        had = n if there is None else n * there(turn)
+        placed += n
+        used += had
         value += n * worth / often
-        asked += n * mana / often
-    life = got.life * used / sum(n for _t, n in read)
+        asked += had * mana / often
+    life = got.life * placed / sum(n for _t, n in read)
     return replace(got, value=value, uses=used, asked=asked, life=life, turns=())
 
 

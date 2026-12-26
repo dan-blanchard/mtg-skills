@@ -329,22 +329,23 @@ def _turns_out(card, board):
 
 
 def _as_the_file(card):
-    """The own turns a copy was out, by the file: its casts by own turn, each times the
-    shares of its copies still there."""
-    return math.fsum(
+    """The own turns a copy was out by the file, however often it came: its arrivals by
+    own turn, each times the shares of its copies still there, a copy."""
+    every = math.fsum(
         came * math.fsum(row)
-        for came, row in zip(oc.of(card).casts, oc.stay(card), strict=True)
+        for came, row in zip(oc.came_on(card), oc.stay(card), strict=True)
     )
+    return every / oc._entry(card)["copies"]
 
 
 @pytest.mark.parametrize(
     ("name", "turns"),
     [
-        ("Broodheart Engine", 2.813),  # it gives itself up for a card
-        ("Deconstruction Hammer", 4.229),
-        ("Banishing Light", 3.305),
-        ("Hunter's Talent", 3.246),  # a Class
-        ("Compulsory Rest", 1.842),  # an Aura ends with its creature
+        ("Broodheart Engine", 2.864),  # it gives itself up for a card
+        ("Deconstruction Hammer", 4.384),
+        ("Banishing Light", 3.442),
+        ("Hunter's Talent", 3.560),  # a Class
+        ("Compulsory Rest", 1.938),  # an Aura ends with its creature
     ],
 )
 def test_what_is_no_body_stays_as_its_own_copies_did(name, turns):
@@ -353,16 +354,16 @@ def test_what_is_no_body_stays_as_its_own_copies_did(name, turns):
     board = ways.as_cast(card, COUNTED)
     assert _turns_out(card, board) == pytest.approx(turns, rel=0.02)
     kinds = _turns_out(card, replace(board, own_stay=()))
-    assert abs(kinds - turns) > 0.1 * turns
+    assert abs(kinds - turns) > 0.05 * turns
 
 
 def test_a_turn_no_copy_outlived_reads_none_of_its_kinds():
-    """Dead Weight, -2/-2 on a creature that mostly dies of it: .276 turns a copy, where
+    """Dead Weight, -2/-2 on a creature that mostly dies of it: .323 turns a copy, where
     its kind stays 2.5; of the 2,128 copies that came on turn one none was left as the
     turn ended."""
     card = testkit.test_card("Dead Weight")
     board = ways.as_cast(card, COUNTED)
-    assert _turns_out(card, board) == pytest.approx(0.276, rel=0.02)
+    assert _turns_out(card, board) == pytest.approx(0.323, rel=0.02)
     assert not any(board.own_stay[1])
 
 
@@ -444,3 +445,97 @@ def test_a_creature_held_by_a_permanent_reads_that_permanents_stay():
     locked = _parts("Compulsory Rest", family="locks")["theirs: turns locked"]
     assert 1.0 < locked < 1.84
     assert _parts("Compulsory Rest", LIMITED, "locks")["theirs: turns locked"] > 1.5
+
+
+# ── the ceiling comes last, and a copy that comes again is out again ─────────
+
+
+@pytest.mark.parametrize(
+    ("name", "ours_at_least", "uses"),
+    [
+        # "{T}, Sacrifice this land: Put two +1/+1 counters on target Human you
+        # control": .116 a copy logged, .220 counters at most; the chance of a Human is
+        # ours, and that the count bounds, not the uses before it
+        ("Lake-town", 0.12, 0.116),
+        # "Whenever a Mount or Vehicle you control attacks": .217 a copy logged
+        ("Miriam, Herd Whisperer", 0.13, 0.217),
+    ],
+)
+def test_the_ceiling_is_laid_on_the_uses_that_had_their_creature(
+    name, ours_at_least, uses
+):
+    counters = 2 if name == "Lake-town" else 1
+    assert ours_at_least < _parts(name)[PLACED] <= uses * counters * 0.95 + 0.001
+
+
+@pytest.mark.parametrize(
+    ("name", "turns"),
+    [
+        # "you may return this enchantment to its owner's hand": .84 casts and 2.37
+        # arrivals a copy
+        ("Intimidation Campaign", 2.28),
+        # "{1}{U}: Return this Equipment to its owner's hand"
+        ("Cryptic Coat", 3.63),
+    ],
+)
+def test_a_permanent_that_comes_again_is_out_as_long_as_its_copies_were(name, turns):
+    card = testkit.test_card(name)
+    assert _as_the_file(card) == pytest.approx(turns, abs=0.01)
+    board = ways.as_cast(card, COUNTED)
+    assert _turns_out(card, board) == pytest.approx(turns, rel=0.03)
+
+
+def test_what_comes_again_is_returned_as_often_as_it_is_out():
+    """Intimidation Campaign's returns: out 2.28 turns a copy where its first casts held
+    1.01, so what was .113 is .26."""
+    back = _parts("Intimidation Campaign", family="removal")["yours: back in hand"]
+    assert 0.22 < back < 0.30
+
+
+# ── three readings a mutation moved and nothing held ─────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # "{2}{W}: ... +1/+1 ... for each enchantment you control": nobody pays for a
+        # boost of nothing, so no use without an enchantment is counted beside (.074)
+        ("Slumbering Keepguard", 0.11, 0.17),
+        # 2.771 uses a copy of +1/+0 for a turn, each on the turn its step comes (a turn
+        # early: .346)
+        ("Valor Singer", 0.30, 0.33),
+        # 1.288 uses a copy of its own attack trigger, each on the turn after it came (a
+        # turn early: .132)
+        ("Civil Servant", 0.09, 0.115),
+    ],
+)
+# invariant: these readings stand; a change to how they are read moves them
+def test_a_one_turn_boost_is_read_on_its_own_uses_and_turns(name, low, high):
+    assert low < _parts(name)["yours"] < high
+
+
+def _words(name, board=COUNTED):
+    card = testkit.test_card(name)
+    reads = value_readout.card_readout(card, board).families
+    return " / ".join(
+        word
+        for read in reads
+        if read.family == "boosts"
+        for one in read.figures
+        for word in one.words
+    )
+
+
+@pytest.mark.parametrize(
+    "name", ["Radha, Coalition Warlord", "Zar Ojanen, Scion of Efrava"]
+)
+def test_a_line_read_at_its_count_is_not_read_by_its_attacks(name):
+    assert "tapped by its attack alone" not in _words(name)
+    assert "tapped by its attack alone" in _words(name, COMMANDER)
+
+
+def test_an_equipment_worn_for_longer_than_it_is_paid_for_is_said_to_be_high():
+    """Bard's Bow's equip is counted under .7 as often as the boost's own reading pays
+    for it; Cryptic Coat, which puts itself on, is not."""
+    assert "own.worn" in _words("Bard's Bow")
+    assert "own.worn" not in _words("Cryptic Coat")

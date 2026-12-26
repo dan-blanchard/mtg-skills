@@ -16,6 +16,7 @@ nobody counted, it changes nothing.
 - A turn of arrival with fewer than ``least_copies`` copies says too little by itself:
   it reads its kind's stay, times how much longer (or shorter) than its kind's the
   card's copies of every turn stayed that many turns on.
+- A copy that comes again is out again (``own_counts.turns_again``).
 - Whatever took the card is in its count: its own sacrifice, and of an Aura the end of
   the creature it was on (CR 704.5m). So neither is taken off again.
 - NOT a card that turns over, whose count ends as it turns while its face's share is
@@ -60,7 +61,11 @@ def on(card: dict, board: Board) -> Board:
 
 def _rows(card: dict, board: Board, counted: tuple[own_counts.Curve, ...]) -> StayRows:
     """By the own turn a copy came on (index 0 unused), the share of the copies still
-    out at the end of that turn and of each later one, among the games that go on."""
+    out at the end of that turn and of each later one, among the games that go on.
+
+    A number lays these on the copy's first casts, and a copy that comes again (back
+    to hand and cast once more) has that arrival in the count too: so each share is
+    times ``own_counts.turns_again``, and the turns out a copy are the file's."""
     reaches, stays, value = board.reaches, stays_as(card), printed_value(card)
     # the count's last place holds that own turn and every later one
     last = len(counted)
@@ -92,11 +97,13 @@ def _rows(card: dict, board: Board, counted: tuple[own_counts.Curve, ...]) -> St
         if usual:
             longer[later] = math.fsum(n * share for n, share, _kind in told) / usual
 
+    again = own_counts.turns_again(card)
+
     def share(cast: int, turn: int) -> float:
         enough = cast <= len(came) and came[cast - 1] >= least
         mine = own(cast, turn) if enough else None
         if mine is None:
             mine = kinds(cast, turn) * longer[turn - cast]
-        return min(1.0, mine)
+        return min(1.0, mine) * again
 
     return ((), *(tuple(share(a, t) for t in range(a, len(reaches))) for a in turns))
