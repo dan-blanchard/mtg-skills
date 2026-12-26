@@ -515,6 +515,9 @@ TRIGGER_KEYWORD = "a keyword that is a triggered ability, handed out: learned"
 TRIGGER_KEYWORD_HELD = (
     "a keyword that is a triggered ability, held by a static: learned"
 )
+#: "permanents you control have 'whenever one or more +1/+1 counters are put on this,
+#: put an additional one on it'": what a replacement of the kind says, as a trigger
+ONE_MORE = "one more counter each time one is put on a creature of yours: learned"
 #: an Aura that moves itself to another creature by its own ability and gives it no
 #: boost (the lock it carries is counted once a cast): learned
 MOVES_ITSELF = "an Aura moved to another creature by its own ability: learned"
@@ -600,6 +603,7 @@ WORDS: tuple[str, ...] = (
     TURN_REACH,
     TRIGGER_KEYWORD,
     TRIGGER_KEYWORD_HELD,
+    ONE_MORE,
     MOVES_ITSELF,
     PLAYER_BEARER,
     HASTE_BY_ITS_BODY,
@@ -1309,7 +1313,7 @@ def unsized_word(link: BoostLink, card: dict) -> str:
     ):
         word = kw_word
     elif link.granted or link.delivery.startswith("granted"):
-        word = GRANTED
+        word = granted_word(link)
     elif link.who == "bearer":
         word = BEARER
     elif link.who == "unknown" or not link.who:
@@ -1383,6 +1387,11 @@ def _itself_word(link: BoostLink, card: dict) -> str:
     ):
         return word
     return CONDITIONAL_SELF if link.conditional else ""
+
+
+def granted_word(link: BoostLink) -> str:
+    """:data:`GRANTED`, or the kind of a handed-out growth the refit learns."""
+    return ONE_MORE if link.one_more else GRANTED
 
 
 def no_column(link: BoostLink) -> str:
@@ -1665,7 +1674,7 @@ def _grows(link: BoostLink, card: dict, board: Board) -> Mapping[str, Any] | Non
         or link.enters_with
         or link.keywords
         or link.parked
-        or link.spends_own_counters
+        or (link.spends_own_counters and not link.counters_priced)
         # "choose one that hasn't been chosen": this mode comes once (Gollum)
         or (link.option is not None and link.option.once)
         or link.verb != "PutCounter"
@@ -3553,7 +3562,7 @@ def _static_word(link: BoostLink) -> str:
     if link.conditional:
         return CONDITIONAL_STATIC
     if link.granted:
-        return GRANTED
+        return granted_word(link)
     word = _narrow_cells(link)[1]
     if word:
         return word

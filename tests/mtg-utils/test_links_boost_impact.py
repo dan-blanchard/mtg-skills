@@ -167,7 +167,7 @@ def test_a_repeating_self_grower_crosses_each_band_once(board, hand):
     [
         ("Kalonian Hydra", bi.ITS_BODY),
         ("Korvold, Fae-Cursed King", bi.TOP_BAND),
-        ("Experiment One", bi.CONDITIONAL),
+        ("Mistbreath Elder", bi.CONDITIONAL),
     ],
 )
 def test_a_link_the_number_does_not_size_reads_nothing_with_its_word(name, word):

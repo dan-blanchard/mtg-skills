@@ -107,8 +107,9 @@ def test_a_line_with_nothing_unread_is_read(card):
     assert _words(card) == {}
 
 
-def test_sizzling_soloist_events_word_is_no_answer():
-    assert _words(test_card("Sizzling Soloist"))
+def test_sizzling_soloist_events_figure_is_the_answer():
+    """Its second effect waits for the second creature of a turn: a count since then."""
+    assert not _words(test_card("Sizzling Soloist"))
 
 
 def test_a_token_body_carries_no_blinks_word():

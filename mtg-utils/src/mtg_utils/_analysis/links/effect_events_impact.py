@@ -180,7 +180,7 @@ class LinkEvents:
 
 
 def _admitted(link: EffectEventLink) -> bool:
-    return not link.conditional or qp.admits(link)
+    return not link.conditional or bool(link.second_of) or qp.admits(link)
 
 
 def _own_x(card: dict, link: EffectEventLink) -> tuple[int, float]:
@@ -414,6 +414,12 @@ def _waits_for(
         out.append(_Share(board.second_copy_seen, counted=True))
         if link.pays:
             out.append(_Share(board.conditional, offered))
+    elif link.second_of:
+        # "if this is the second time this ability has resolved this turn": the share of
+        # its uses that are not the turn's first, as a boost under it is read
+        out.append(
+            _Share(lambda t: having.second_share(link.second_of, t), counted=False)
+        )
     elif held is not None:
         # what the condition asks is counted by turn: that share, not the one value
         out.append(_Share(held, asked))

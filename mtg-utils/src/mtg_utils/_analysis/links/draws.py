@@ -3045,17 +3045,6 @@ def _step_links(
             **facts,
         )
     elif tag == "SeparateIntoPiles":
-        pile = getattr(node, "pile_source", None)
-        data = getattr(pile, "data", None)
-        # the count alone (Fact or Fiction), or beside who looks at the cards
-        # (Curator of Destinies: "Look at the top five cards of your library")
-        looked = (
-            data.inner
-            if isinstance(data, MirrorVariant) and data.key == "count"
-            else getattr(data, "count", None)
-        )
-        if tag_of(pile) != "RevealedFromLibraryTop":
-            looked = None
         chosen = getattr(node, "chosen_pile_effect", None)
         for inner in iter_typed_nodes(chosen):
             used.add(id(inner))
@@ -3072,7 +3061,7 @@ def _step_links(
             amount=None,
             amount_kind="unknown",  # another player's split decides it
             counts="",
-            looked=looked if isinstance(looked, int) else None,
+            looked=cards_piled(node),
             chooser=_chooser(node),
             **facts,
         )
@@ -5395,6 +5384,28 @@ def _number_words(link: DrawLink, reads: tuple[legacy.DrawRead, ...]) -> list[st
 
 #: The fields :func:`_tree_links` may set from ``deaths.unit_use_facts``.
 _USE_FIELDS: frozenset[str] = frozenset(USE_FACTS)
+
+
+def cards_piled(node: object) -> int | None:
+    """How many cards of the top of a library a ``SeparateIntoPiles`` splits, ``None``
+    where it splits others: the count alone (Fact or Fiction), or beside who looks at
+    them (Curator of Destinies: "Look at the top five cards of your library")."""
+    pile = getattr(node, "pile_source", None)
+    data = getattr(pile, "data", None)
+    looked = (
+        data.inner
+        if isinstance(data, MirrorVariant) and data.key == "count"
+        else getattr(data, "count", None)
+    )
+    if tag_of(pile) != "RevealedFromLibraryTop" or not isinstance(looked, int):
+        return None
+    return looked
+
+
+def unchosen_to(node: object) -> str:
+    """The zone the pile not taken of a ``SeparateIntoPiles`` goes to."""
+    rest = getattr(getattr(node, "unchosen_pile_effect", None), "effect", None)
+    return str(getattr(rest, "destination", None) or "")
 
 
 def _own_count(unit: AbilityUnit, link: DrawLink) -> DrawLink:

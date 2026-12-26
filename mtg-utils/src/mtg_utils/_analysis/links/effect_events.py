@@ -66,6 +66,7 @@ from mtg_utils._analysis.links.deaths import (
 from mtg_utils._analysis.links.draws import (
     plotted_from_hand,
     repeated_amount,
+    second_of,
     take_arms,
 )
 from mtg_utils._analysis.links.holds import CARD_WORDS
@@ -233,6 +234,9 @@ class EffectEventLink:
     condition_reads: tuple[tuple[str, int], ...] = ()
     #: What it asks you to have, where a file counts it (``boosts._unit_asks``).
     asks: tuple[str, int, bool] | None = None
+    #: The kind that enters where the condition is the second time this ability has
+    #: resolved this turn (``draws.DrawLink.second_of``).
+    second_of: str = ""
     #: The ability unit (``<tree name>|<index>``) and its ability key.
     unit: str = ""
     ability: str = ""
@@ -1396,6 +1400,7 @@ def _unit_links(
                 condition=_condition(unit, node),
                 condition_reads=_condition_reads(unit, node),
                 asks=_unit_asks(unit, node),
+                second_of=second_of(unit, node),
                 **{
                     **_record_facts(tree, node),
                     **untapped,

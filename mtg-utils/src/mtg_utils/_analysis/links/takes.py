@@ -36,6 +36,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     bars_the_fight,
     effect_wrapper_field,
     filter_predicates,
+    final_chapter,
     iter_static_defs,
     iter_typed_nodes,
     list_field,
@@ -71,6 +72,9 @@ class TakeLink(MillLink):
 
     #: How long you hold it (:data:`FOR_GOOD` and its kin).
     lasts: str = UNREAD
+    #: The final chapter of a Saga that takes it, 0 for any other card: on its own turn
+    #: the Saga is sacrificed (CR 715.4).
+    last_chapter: int = 0
     #: Whether it can attack or block for you: the card does not forbid both, nor
     #: keep it tapped (Tractor Beam, Possession Engine).
     fights: bool = True
@@ -180,6 +184,7 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[TakeLi
                 lasts=FOR_GOOD
                 if held is None
                 else _LASTS.get(tag_of(held) or str(held), UNREAD),
+                last_chapter=final_chapter(tree),
                 fights=not _barred(_modes(unit.node)),
                 hasty=_gives_haste(unit),
                 creature=tag_of(target) in ("Typed", "Or") and any_kind,

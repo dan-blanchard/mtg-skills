@@ -131,7 +131,10 @@
    "name": "one more counter, or twice as many, each time",
    "group": "extra",
    "side": "benefit",
-   "measure": "turns"
+   "measure": "turns",
+   "reads": [
+    "PutCounter/size"
+   ]
   },
   "replacement:CreateToken": {
    "name": "one more token, or twice as many, each time",

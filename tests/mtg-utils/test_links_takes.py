@@ -66,7 +66,6 @@ def test_a_creature_taken_for_a_turn_is_one_attack(board, life):
         # power at most the number of creatures you control: a count, unread
         ("Beguiler of Wills", takes_impact.A_NARROWING),
         ("Traumatic Prank", takes_impact.NO_HASTE),
-        ("The Super Hero Civil War", takes_impact.A_SAGA),
     ],
 )
 def test_a_take_the_number_does_not_read_says_why(name, word):

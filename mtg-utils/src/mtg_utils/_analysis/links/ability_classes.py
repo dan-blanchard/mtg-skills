@@ -606,6 +606,7 @@ NO_VALUE_LINKS = {
     bi.TRIGGER_KEYWORD: "GenericEffect/GrantTrigger",
     bi.TRIGGER_KEYWORD_HELD: "static:Continuous/GrantTrigger",
     bi.MOVES_ITSELF: "moves-equipment",
+    bi.ONE_MORE: "replacement:AddCounter",
     pi.NONCREATURE: "protected-stay",
     pr.YOUR_HEXPROOF: "your-hexproof",
     ci.ABILITIES_CUT: "static:AlternativeKeywordCost",
@@ -828,6 +829,8 @@ KEYWORD_NO_VALUE = {
             "Teamwork",
             # paid in place of the card's own cost (702.96a), read on its casts
             "Overload",
+            # the same (702.148a), the words in square brackets removed
+            "Cleave",
             # the same (702.113a), its land a body of the paid way's
             "Awaken",
         )
@@ -1043,6 +1046,9 @@ def _silent(
     ):
         # what the line sets aside is counted where another line hands it out
         names = [name for name in names if name not in _SET_ASIDE]
+    if answers.COPY_AS_IT_ENTERS in names and HANDED_TRIGGER in kinds:
+        # all the rest is the trigger the copy adds, learned whole
+        names = [answers.COPY_AS_IT_ENTERS]
     spent = energy if "GainEnergy" in names else counters
     out = answers.unanswered(names, u["links"], spent=spent, standing=standing)
     # the line's learned kinds answer what they are made of (G568)
@@ -1695,6 +1701,8 @@ STATIC_NO_FAMILY = "E a static no family reads"
 #: The word of a damage line whose source and target the tree both leaves out
 #: (G480 (c)): whose damage it raises is unread.
 ADDED_UNREAD = "E a copy's added ability is unread"
+#: and the learned kind of a triggered ability it adds.
+HANDED_TRIGGER = "static:Continuous/GrantTrigger"
 SIDE_UNREAD = "E who deals the damage and who takes it is left out of the tree"
 
 
@@ -2306,6 +2314,12 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
         if u["unit"] in (bodies.get(u["face"], {}).get("open_units") or ()):
             # a family counts the copy, and the text the copy adds would hide in it
             out.append(Ability(u["face"], u["unit"], E, ADDED_UNREAD, E))
+            continue
+        if u["unit"] in (bodies.get(u["face"], {}).get("handed_units") or ()):
+            # the body presence reads the copy; the trigger it adds is a text handed out
+            sub = HANDED_TRIGGER
+            worth = _worth_of(W, sub, links, u)
+            out.append(Ability(u["face"], u["unit"], W, sub, sub, **worth))
             continue
         if rules.owner_list and _type_rule(u):
             sub = "R a rule of the card's type (an intrinsic ability)"

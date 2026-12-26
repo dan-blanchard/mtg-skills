@@ -664,7 +664,7 @@ def _out_word(
     one boost on several targets and one beside another family's effect pass, but a
     step's boost paid for each time does not (its payment's supply is unread)."""
     if any(lk.granted or lk.delivery.startswith(_GRANTED) for lk in held):
-        return bi.GRANTED
+        return bi.granted_word(link)
     if any(lk.who == _BEARER for lk in held):
         return bi.BEARER
     if link.delivery not in (_ACTIVATED, _LOYALTY, _ATTACKS) and not use_rule(link):
@@ -2217,6 +2217,7 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
 ALL_WORDS: tuple[str, ...] = (
     *WORDS,
     bi.GRANTED,
+    bi.ONE_MORE,
     bi.WHOM_UNREAD,
     bi.X_WORD,
     bi.COUNTED_WORD,

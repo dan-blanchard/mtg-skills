@@ -172,9 +172,6 @@ def test_the_hand_and_one_more_is_one_card(name: str, gained: float) -> None:
     [
         ("Choco, Seeker of Paradise", op.SECOND_KEEP),
         ("Wakanda Forever!", op.SECOND_KEEP),
-        ("Atris, Oracle of Half-Truths", op.PILE_REST),
-        ("Sauron's Ransom", op.PILE_REST),
-        ("Riddles in the Dark", op.PILE_REST),
         ("Sphinx of Clear Skies", op.PILE_REST),
     ],
 )
@@ -193,7 +190,15 @@ def test_an_uncounted_part_of_a_look_opens_its_line(name: str, word: str) -> Non
 )
 def test_what_the_look_reads_stands(name: str, family: str) -> None:
     assert _figures(name, family)
-    assert _words(name)
+
+
+# invariant: the draw's pile stands, and the pile not taken is the mill's now
+@pytest.mark.parametrize(
+    "name", ["Atris, Oracle of Half-Truths", "Sauron's Ransom", "Riddles in the Dark"]
+)
+def test_the_pile_not_taken_is_milled(name: str) -> None:
+    assert _figures(name, "mill")
+    assert op.PILE_REST not in _words(name)
 
 
 # invariant: piles of cards already in graveyards are no cards of your library

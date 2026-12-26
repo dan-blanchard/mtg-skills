@@ -121,6 +121,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     condition_reads,
     counter_keyword,
     counter_kind,
+    counter_kind_any,
     damage_from_toughness,
     delayed_trigger_conditions,
     earthbend_effects,
@@ -161,6 +162,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     trigger_constraint_comparator,
     trigger_constraint_n,
     trigger_constraint_tag,
+    trigger_counter_filter,
     trigger_def_event,
     trigger_gates,
     triggers_once_an_object,
@@ -455,6 +457,9 @@ class BoostLink:
     #: An ability the card hands out does it (Sunbond's "Enchanted creature has
     #: 'Whenever you gain life, put that many +1/+1 counters on this creature'").
     granted: bool = False
+    #: That ability triggers as a counter is put on its holder and puts one more of the
+    #: kind on it (:func:`_one_more`).
+    one_more: bool = False
     #: For an ``Attach``: ``itself`` (the card attaches itself: equip, or its own
     #: trigger's "attach it to" — Embercleave, :func:`_attaches_itself`; its bearer
     #: boosts are copied onto this link from the card's own statics) or
@@ -528,6 +533,10 @@ class BoostLink:
     #: this creature: ..."): the same counters are spent and kept, so no number
     #: sizes their stay (G210).
     spends_own_counters: bool = False
+    #: Whether every one of them is a number its ability's cost takes off
+    #: (:func:`_taken_off_at_a_price`): ``prices`` charges those a use, so what a line
+    #: puts on is read whole.
+    counters_priced: bool = False
     #: An attachment's own boost whose granted ability sacrifices the attachment
     #: (Sunfire Torch): it ends with the one use.
     spent: bool = False
@@ -1698,6 +1707,24 @@ def _arm_whom(tree: ConceptTree, arm: object) -> dict | None:
     return {"who": "unknown", "side": ""}
 
 
+def _taken_off_at_a_price(tree: ConceptTree, kind: str) -> bool:
+    """Whether the counters of ``kind`` a card takes off itself are all costs of its
+    abilities that say how many ("Remove two +1/+1 counters from this creature: ..."),
+    none an effect of its own (:func:`deaths.removes_own_counters`)."""
+    taken = [
+        one for one in terms.terms(tree).payments.values() if one.what == "own_counters"
+    ]
+    return all(
+        one.count is not None and one.when == "activation" for one in taken
+    ) and not any(
+        tag_of(effect.node) == "RemoveCounter"
+        and tag_of(getattr(effect.node, "target", None)) in (None, "SelfRef")
+        and counter_kind_any(effect.node) in (kind.upper(), "ANY")
+        for unit in tree.units
+        for effect in unit.effects
+    )
+
+
 def _spends_granter(mods: list) -> bool:
     """Whether a trigger the static grants, on the bearer's own attack, sacrifices
     the permanent that grants it (Sunfire Torch's "whenever this creature attacks,
@@ -1742,6 +1769,7 @@ def _granted_link(
             count=count,
             held=COUNTER,
             granted=True,
+            one_more=_one_more(mod, kind),
             delivery=_granted_delivery(mod),
             conditional=conditional,
             **whom,
@@ -1788,6 +1816,17 @@ def _granted_link(
         delivery=_granted_delivery(mod),
         conditional=conditional,
         **whom,
+    )
+
+
+def _one_more(mod: object, kind: str) -> bool:
+    """Whether a trigger handed out answers a counter of ``kind`` put on its holder
+    (CR 122.6) with a counter of ``kind``: one more counter each time one is put."""
+    trig = getattr(mod, "trigger", None)
+    return (
+        str(getattr(trig, "mode", "")) == "CounterAdded"
+        and tag_of(getattr(trig, "valid_card", None)) == "SelfRef"
+        and trigger_counter_filter(cast("Any", trig))[0] == kind
     )
 
 
@@ -1844,6 +1883,18 @@ def _entering_counters(node: object) -> TypedMirrorNode | None:
     return put if entering and tag_of(put) == "PutCounter" else None
 
 
+#: A counter that gives the creature an Equipment is attached to +1/+0 (CR 122.1j), and
+#: that Equipment as :mod:`having` names it.
+_HONE = "hone"
+RULE_HONE = "CR 122.1j"
+_AN_EQUIPMENT = "Subtype:Equipment"
+
+
+def _equipment_of_yours(target: object) -> bool:
+    """Whether a counter goes on the Equipment you control, each of them or one."""
+    return filter_controller(target) == "You" and "Equipment" in filter_subtypes(target)
+
+
 def _placement_link(
     tree: ConceptTree,
     unit: AbilityUnit,
@@ -1879,6 +1930,9 @@ def _placement_link(
             return
         made = (*size, many)
     recipient = _recipient(unit, c) if entering is None else "yours"
+    hones = kind == _HONE and _equipment_of_yours(target)
+    if hones:
+        power, toughness = 1, 0
     if not (power > 0 or toughness > 0 or keyword):
         if power < 0 or toughness < 0:
             if recipient != "opponents":
@@ -1909,13 +1963,22 @@ def _placement_link(
         # counter" (Metallic Mimic): each entering creature the replacement watches
         obj = getattr(unit.node, "valid_card", None)
     whom = _whom(tree, unit, node, obj, recipient, group=acts_on_a_group(node, unit))
+    asks, conditional = _unit_asks(unit, node), _conditional(unit, node)
+    if hones and asks is None and not conditional:
+        # the creature the Equipment is on, where you have one
+        whom = {"who": "one", "side": "yours"}
+        asks, conditional = (_AN_EQUIPMENT, 1, False), True
     if whom is None:
         leave(NO_CREATURE)
         return
     out.append(
         replace(
             base,
-            rule=RULE_KEYWORD_COUNTER if keyword else RULE_COUNTER,
+            rule=RULE_HONE
+            if hones
+            else RULE_KEYWORD_COUNTER
+            if keyword
+            else RULE_COUNTER,
             verb=tag,
             power=power,
             toughness=toughness,
@@ -1929,12 +1992,12 @@ def _placement_link(
             enters_with=enters,
             delayed=_past_combat(unit, node),
             on_its_return=_on_its_return(unit, node),
-            conditional=_conditional(unit, node),
+            conditional=conditional,
             condition=_condition(unit, node),
             price=price_of(unit, node),
             price_kind=price_kind_of(unit),
             condition_reads=_condition_reads(unit, node),
-            asks=_unit_asks(unit, node),
+            asks=asks,
             on_made=made,
             each_of=_each_of(unit, c.node),
             **whom,
@@ -3836,7 +3899,11 @@ def _tree_read(tree: ConceptTree) -> tuple[tuple[BoostLink, ...], tuple[LeftOut,
     }
     links = [_paid_as_counted(replace(link, **facts[link.ability])) for link in links]
     links = [
-        replace(link, spends_own_counters=True)
+        replace(
+            link,
+            spends_own_counters=True,
+            counters_priced=_taken_off_at_a_price(tree, link.counter),
+        )
         if link.who == "self"
         and link.held == COUNTER
         and link.counter

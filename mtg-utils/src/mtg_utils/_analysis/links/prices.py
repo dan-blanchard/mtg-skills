@@ -137,7 +137,7 @@ _AFTER_COMBAT = frozenset({"End", "PostCombatMain", "EndCombat", "Cleanup"})
 _MODES = "mode_abilities"
 #: The families whose figure is in points of win chance, as a creature's rent is, and
 #: the draw links that hand over no card.
-_IN_POINTS = ("boost", "token body")
+_IN_POINTS = ("boost", "token body", "protection")
 _LOOKS = frozenset({"Scry", "Surveil"})
 #: What a +1/+1 counter adds to: power and toughness.
 _BOTH = len(("power", "toughness"))
@@ -539,7 +539,7 @@ def _counter(
         optional=one.when == "resolution",
     )
     got = Price(name, one.what, one.leaf, one.count)
-    turns, _points_only = _bought(card, asked, board)
+    turns, points = _bought(card, asked, board)
     if not turns:
         return replace(got, word=_why_not(card, asked, board))
     # "remove a counter" of a card that enters with another kind alone: that kind
@@ -564,7 +564,7 @@ def _counter(
         )
         for turn, n in turns
     )
-    return replace(got, uses=sum(n for _t, n in turns), value=-paid, word=COUNTER)
+    return _charged(replace(got, word=COUNTER), card, turns, paid, board, points=points)
 
 
 def _kept(

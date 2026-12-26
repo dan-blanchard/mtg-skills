@@ -3107,6 +3107,7 @@ def _body(card: dict, board: Board) -> dict | None:
         ),
         # a copy's line whose added ability nobody reads: no family covers it
         "open_units": list(woken.open_units if woken is not None else ()),
+        "handed_units": list(woken.handed_units if woken is not None else ()),
         # a "can attack as though it didn't have defender" under a condition reads the
         # one condition value, stated, whatever the body's own input
         "stated_units": (
