@@ -46,17 +46,18 @@ turn (Circle of the Moon Druid) reads the points it has more; one that trades po
 Mount or Vehicle are read (+.5). A Spacecraft's tier now holds the flying it gives all your creatures and its own raise (Squadron Carrier 0
 to .53, Uthros Research Craft 0 to .48).
 
-**What moved** (limited): the boosts of 1,847 cards, 325 of them up. Of the cards that had a figure, half now read .52 to .75 of it, the
+**What moved** (limited): the boosts of 1,846 cards, 324 of them up. Of the cards that had a figure, half now read .52 to .75 of it, the
 middle one .66. A boost of power alone falls the most (.16 to .36 of what it was: Corpses of the Lost 2.98 to .49, Emissary Escort 3.92
 to .64), for the bands paid a whole step where a point of power for one of your turns is about .3. What rises are counters on small
 creatures (United Front 4.4 to 7.3) and on big ones (Magmablood Archaic 1.3 to 3.5). Of the 158 cards that held one of the three
 answers of 0, 146 have a figure in that place now, the middle one .47; seven are pumps under the smallest measured, three hold theirs on another
 face, Kraul Harpooner's change adds nothing on the turn it arrives, Boommobile is a counter on no creature. Bestowing (Nimbus Naiad, Detective's Phoenix) adds next to nothing beside casting the creature.
 Bodies stand but for Spire Mechcycle, Squadron Carrier, Uthros Research Craft and Dancing Sword (2.5 to 3.3: the bonus it gives up as it
-turns into a creature is smaller). Prices move where they are paid for a boost: one that bought an answer of 0 counted nothing before.
+turns into a creature is smaller). Prices move on 35 limited cards: where they
+are paid for a boost (one that bought an answer of 0 counted nothing before), and a counter taken off, smaller by about two fifths.
 
-**A cap of our own**: no more power is added than a player has life at the start of a limited game, twenty (CR 104.3b). Only Jumbo
-Cactuar's +9999/+0 meets it.
+**A cap of our own**: no more power is added than a player has life at the start of a limited game, twenty (CR 104.3b). It is there for
+Jumbo Cactuar's +9999/+0; the far ends of what some creatures grow to meet it too, for .2 points at most (Scute Mob).
 
 ## BEFORE ANYTHING READS THESE NUMBERS
 
