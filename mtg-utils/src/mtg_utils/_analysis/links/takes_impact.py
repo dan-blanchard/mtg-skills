@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links import body_presence as bp
-from mtg_utils._analysis.links import gates
+from mtg_utils._analysis.links import own_counts
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import stock
 from mtg_utils._analysis.links.boost_impact import (
@@ -55,7 +55,7 @@ from mtg_utils._analysis.links.takes import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
@@ -162,13 +162,18 @@ def zero_word(card: dict, link: TakeLink, board: Board) -> str:
     return ""
 
 
-def _rows(card: dict, link: TakeLink, board: Board) -> tuple[tuple[int, float], ...]:
+def _rows(
+    card: dict, link: TakeLink, board: Board, holds_on: Callable[[int], float]
+) -> tuple[tuple[int, float], ...]:
     """The takes by own turn: a card held for a target on the removal spells' turns
-    (an Aura, an instant, a sorcery), an ability's on its uses."""
+    (an Aura, an instant, a sorcery), an ability's on its uses, at its line's own count
+    where ``board`` reads one; ``holds_on``: the chance a turn :func:`link_taken` still
+    takes off them."""
     if stays_as(card) == "spell" or link.lasts == WHILE_AURA:
         return _removal_rows(card, board)
     read = reading(cast("LifeLink", link), card, board)
-    return uses(read, printed_value(card), board, stays_as(card))
+    profile = uses(read, printed_value(card), board, stays_as(card))
+    return own_counts.level(read, profile, own_counts.left_of(link, holds_on))
 
 
 def held_share(card: dict, link: TakeLink, board: Board, turn: int) -> float:
@@ -193,14 +198,15 @@ def link_taken(card: dict, link: TakeLink, board: Board) -> Taken:
     if word:
         return Taken(left=(word,))
     found = board.timed_takes(((_THEIRS, board.opponents),), 1, 1) * board.kill_level
-    link, holds_on = gates.by_turn(link, card, board)
-    if link.narrowed:
+    link, holds_on = own_counts.by_turn(card, link, board)
+    counted = link.own_use is not None and link.own_use.holds
+    if link.narrowed and not (counted and own_counts.aimed(card, link)):
         found *= _there(card, link, board) or 0.0
     kept_row = NAMED_ROW if link.narrowed else KEPT_ROW
     row = qp.row(TURN_ROW if link.lasts == ONE_TURN else kept_row)
     found *= qp.factor(row)
     events = gone = gained = life = 0.0
-    for turn, share in _rows(card, link, board):
+    for turn, share in _rows(card, link, board, holds_on):
         took = share * holds_on(turn) * found
         events += took
         mix = boost_inputs()["mix"]["board"][_turn_key(turn)]

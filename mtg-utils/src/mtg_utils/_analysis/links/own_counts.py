@@ -595,12 +595,14 @@ def _is_damage_by_a_kind(side: object) -> bool:
 #: reading several families share (``life_impact.reading``) asks for no other's.
 READ_BY = frozenset(
     {
+        "CounteringLink",
         "DeathLink",
         "DrawLink",
         "EffectEventLink",
         "GraveyardLink",
         "LifeLink",
         "MillLink",
+        "TakeLink",
         "TapLink",
     }
 )

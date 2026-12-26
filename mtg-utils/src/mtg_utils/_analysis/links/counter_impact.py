@@ -88,12 +88,13 @@ from ``data/counterspell_inputs.json`` (:func:`impact.counter_input`),
 from __future__ import annotations
 
 import functools
+import math
 from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.links import cost_impact as ci
-from mtg_utils._analysis.links import own_casts
+from mtg_utils._analysis.links import own_casts, own_counts
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cast_turn import cost_feature, mode_cost
 from mtg_utils._analysis.links.countering import (
@@ -114,7 +115,7 @@ from mtg_utils._card_ir.paid_costs import MODES, picks_of, split_id
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Iterable, Mapping, Sequence
 
     from mtg_utils._analysis.links.impact import Board
 
@@ -486,10 +487,38 @@ def lift_curve(
     )
 
 
-def _own_level(link: CounteringLink, board: Board) -> float | None:
+def _own_casts(link: CounteringLink, board: Board) -> float | None:
     """How often a seen copy brings ``link``'s counter by the card's own casts
     (``own_casts``); ``None`` where they are not read, or it is no cast's."""
     return own_casts.in_all(board) if link.delivery in _BY_ITS_CAST else None
+
+
+def _is_counted(link: CounteringLink) -> bool:
+    """Whether the line's own count takes the place of our reading of its uses."""
+    return link.own_use is not None and link.own_use.holds
+
+
+def _a_spell_there(link: CounteringLink, group: str) -> float:
+    """The share of ``group``'s casts the counter had a spell to take in: a permanent
+    that counters as it comes may come with none (CR 603.3d), and its group's stops
+    hold those casts; every cast of a counterspell has one (CR 601.2c)."""
+    if group != PERMANENT or link.option is not None:
+        return 1.0
+    groups = counter_input()["groups"]
+    stops = {
+        name: math.fsum(groups[name]["stop_share_per_cast"]["opp_turn"].values())
+        for name in (HARD, PERMANENT)
+    }
+    return stops[PERMANENT] / stops[HARD]
+
+
+def at_its_count(
+    card: dict, links: Iterable[CounteringLink], board: Board
+) -> list[CounteringLink]:
+    """``links`` of ``card``, each with its line's own count on it where ``board`` reads
+    one (``own_counts.on``): no counter is logged without the spell it is aimed at (CR
+    601.2c, 602.2b, 603.3d)."""
+    return [own_counts.on(card, link, board) for link in links]
 
 
 def curve_here(
@@ -503,11 +532,17 @@ def curve_here(
 ) -> Curve:
     """The curve a counted link reads on ``board``: the rule's (:func:`curve_of`),
     lifted (:func:`lift_curve`); where it is other cards' and the card's own casts
-    were counted, as often as those, on the turns of theirs."""
+    were counted, as often as those, on the turns of theirs; where the counter's own
+    line was, as often as that (``own_counts.level``: a cast may have met no spell)."""
     curve = curve_of(card, group, value, own_curve=own)
-    level = _own_level(link, board)
-    if level is not None and curve.kind != _OWN:
-        times = level / (sum(curve.opp.values()) + sum(curve.own.values()))
+    ours = math.fsum((*curve.opp.values(), *curve.own.values()))
+    casts = None if curve.kind == _OWN else _own_casts(link, board)
+    met = _a_spell_there(link, group)
+    level = own_counts.level(
+        link, ((1, ours if casts is None else casts),), lambda _turn: met
+    )
+    times = math.fsum(uses for _turn, uses in level) / ours
+    if times != 1:
         curve = replace(
             curve,
             opp={turn: n * times for turn, n in curve.opp.items()},
@@ -740,6 +775,8 @@ def link_parts(
     inputs file does not mark measured, over the curve lifted
     (:func:`lifted_casts`), STATED and marked, each with its lower end (INFO,
     :class:`Part`): the same casts lifted with one opponent a round."""
+    if _a_spell_there(link, group) != 1 and _is_counted(link):
+        group = HARD  # a counted use had its spell
     share = counter_input()["groups"][group]["stop_share_per_cast"]
     own_turn = share["own_turn"]
     chance, marks = _chance(link, curve, board)
@@ -748,7 +785,8 @@ def link_parts(
     for held in (curve.opp, curve.own):
         for turn, share_then in held.items():
             casts[int(turn)] = casts.get(int(turn), 0) + share_then
-    chance *= board.arrival.of_casts(casts)
+    if not _is_counted(link):
+        chance *= board.arrival.of_casts(casts)
 
     def terms(opp: float, own: float) -> tuple[float, float]:
         return (
@@ -928,6 +966,7 @@ def held_stops(card: dict, link: CounteringLink, board: Board) -> float | None:
     permanent is given up; ``None``: any other link."""
     if not held_in_play(link):
         return None
+    (link,) = at_its_count(card, (link,), board)
     word = link_word(link, PERMANENT, board, card)
     if word not in (LATER, ABILITIES):
         return None
@@ -979,14 +1018,14 @@ def plain_parts(
         return None
     group, value = HARD, face_value(card, link)
     if word == LATER:
-        if not held_in_play(link):
+        if not (held_in_play(link) or _is_counted(link)):
             return None
         # a card of its cast plus its use, soft where a payment lets the spell go
         group = SOFT if link.unless_cost else HARD
         value += link.mana_in
     curve = curve_here(card, link, group, board, value, own=False)
     measured, inferred = link_parts(link, curve, group, board)
-    if _own_level(link, board) is not None:
+    if _is_counted(link) or _own_casts(link, board) is not None:
         shares = _of_each_cast(shares, measured.value, inferred.value)
     beside = (RETURNS_BESIDE,) if word == RETURNING else ()
     beside += (AIMED_ROW,) if aimed else ()
@@ -1011,7 +1050,7 @@ def spells_stopped(card: dict, board: Board) -> CounterStopped:
     ``board``, per seen copy (:class:`CounterStopped`): the best of its
     counted links (one cast stops at most one spell), each link counted 0 in
     ``left`` with its word."""
-    links = card_countering_links(card)
+    links = at_its_count(card, card_countering_links(card), board)
     if not links:
         return CounterStopped()
     group = _group_of(card, links)
@@ -1083,6 +1122,7 @@ def link_measured(card: dict, link: CounteringLink, board: Board) -> Part:
     """One link's MEASURED part on ``board`` (value 0, status ``unsized`` and
     its word where it carries one): the coverage row's value and input."""
     group = counter_group(card)
+    (link,) = at_its_count(card, (link,), board)
     word = link_word(link, group, board, card)
     if word:
         quick = plain_parts(card, link, board, word)
@@ -1097,6 +1137,7 @@ def link_inferred(card: dict, link: CounteringLink, board: Board) -> Part:
     MEASURED part is 0 by structure (a counter of instants admits no permanent spell,
     G310.3)."""
     group = counter_group(card)
+    (link,) = at_its_count(card, (link,), board)
     word = link_word(link, group, board, card)
     quick = plain_parts(card, link, board, word) if word else None
     return Part(why=(word,)) if quick is None else quick[1]

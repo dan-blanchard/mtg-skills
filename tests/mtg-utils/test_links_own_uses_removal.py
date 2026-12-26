@@ -86,6 +86,14 @@ def test_a_land_given_up_for_a_card_moves_with_the_card():
     assert _parts("Haunted Fengraf", LIMITED)["yours: paid land"] < 0.25
 
 
+def test_a_price_is_paid_whatever_the_use_did():
+    """Diversion Unit, "{U}, Sacrifice this creature: Counter target instant or sorcery
+    spell unless its controller pays {3}": .085 a copy given up, fewer spells stopped."""
+    parts = _parts("Diversion Unit", family="counterspells")
+    assert _parts("Diversion Unit")["yours: paid"] == pytest.approx(0.085, abs=0.001)
+    assert sum(parts.values()) == pytest.approx(0.085 * 0.85, abs=0.002)
+
+
 def test_an_aura_that_exiles_what_it_holds_does_so_as_often_as_it_was_paid():
     """Path to Redemption, "{5}, Sacrifice this Aura: Exile enchanted creature": .259 a
     copy; until then its creature is locked."""
@@ -118,6 +126,46 @@ def test_a_ceiling_brings_no_price_up():
     paid = _parts(name)["yours: paid"]
     assert paid == pytest.approx(1.108, abs=0.005)
     assert paid < sum(use.uses)
+
+
+def test_a_ceiling_brings_a_reading_down():
+    """Infernal Captor takes a creature when it exploits one: .461 a copy at most."""
+    name = "Infernal Captor"
+    assert _use(name, 0).mark == oc.CEILING
+    got = _parts(name, family="creatures taken")["theirs: taken"]
+    assert got <= 0.461 * 0.915 + 0.001
+    assert got < _parts(name, LIMITED, "creatures taken")["theirs: taken"]
+
+
+# ── creatures taken, spells countered ────────────────────────────────────────
+
+
+def test_a_creature_is_taken_as_often_as_the_line_was_logged():
+    """Possession Engine's arrival, .818 a copy, each with its target (CR 603.3d)."""
+    got = _parts("Possession Engine", family="creatures taken")["theirs: taken"]
+    assert got == pytest.approx(0.818 * 0.915, abs=0.002)
+    assert (
+        got > _parts("Possession Engine", LIMITED, "creatures taken")["theirs: taken"]
+    )
+
+
+def test_a_counted_counterspell_was_aimed_at_a_spell():
+    """Hope-Ender Coatl, "When you cast this spell, counter target spell an opponent
+    controls unless they pay {1}": .459 a copy, read as a hard counter with the share
+    of its payers off."""
+    parts = _parts("Hope-Ender Coatl", family="counterspells")
+    stopped = parts["measured"] + parts["inferred"]
+    assert stopped == pytest.approx(0.459 * 0.85, abs=0.01)
+    before = _parts("Hope-Ender Coatl", LIMITED, "counterspells")
+    assert sum(before.values()) < stopped - 0.03
+
+
+def test_a_counter_when_turned_up_is_sized_by_its_count():
+    """Kheru Spellsnatcher, "When this creature is turned face up, counter target
+    spell": .324 a copy; no reading of ours tells when it is turned up."""
+    parts = _parts("Kheru Spellsnatcher", family="counterspells")
+    assert sum(parts.values()) == pytest.approx(0.324 * 0.84, abs=0.02)
+    assert not _parts("Kheru Spellsnatcher", LIMITED, "counterspells")
 
 
 # invariant: a board without the counts reads none of them
