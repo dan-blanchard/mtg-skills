@@ -78,3 +78,10 @@ def test_the_decks_table_shows_the_direction_beside_the_figure():
         if line.startswith("| Dwarfhold Champion")
     )
     assert "q LOW" in row
+
+
+def test_a_counted_part_says_its_word_beside_a_part_nobody_counts():
+    """Glimmer Seeker, "if this creature is tapped, ... if you control a Glimmer": the
+    tapped part is counted and says LOW, though who controls a Glimmer is not."""
+    said = _words(testkit.test_card("Glimmer Seeker"))
+    assert any(w.startswith("LOW (R2E.tapped.j2): ") for w in said)

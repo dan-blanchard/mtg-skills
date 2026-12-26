@@ -134,8 +134,8 @@ def _asks_its_colour(link: object, card: dict) -> bool:
 
 
 def of_link(link: object, card: dict) -> tuple[Err, ...]:
-    """Every row a link of ``card`` meets: its event's, and, where the reader answers
-    all its condition asks, its condition's."""
+    """Every row a link of ``card`` meets: its event's, and that of each part of its
+    condition the reader answers, beside a part nobody counts too."""
     event = getattr(link, "rate_event", None)
     if isinstance(event, how_often.Event):
         row, narrowed = event.row, event.narrowed
@@ -148,7 +148,7 @@ def of_link(link: object, card: dict) -> tuple[Err, ...]:
     if getattr(link, "conditional", False) or gates.in_an_arm(link):
         at = gates.unit_of(card, link)
         held, whole = gates.unit_gates(card, *at, link) if at else ((), False)
-        found += [err for gate in held if whole for err in of_gate(gate)]
+        found += [err for gate in held for err in of_gate(gate)]
         found += [TO_USE] if not whole and gates.uncounted_to_use(link, card) else []
     unread = getattr(link, "amount", None) is None and not getattr(link, "count", 0)
     if unread and growing.of_line(card, gates.line_of(link)):
