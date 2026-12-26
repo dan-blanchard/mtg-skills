@@ -497,6 +497,7 @@ def test_what_is_given_up_goes_as_often_as_the_line_was_used(name, paid):
     assert given == pytest.approx(paid, abs=0.002)
 
 
+# invariant: mana without a count of its own reads as before the counts
 def test_a_mana_ability_the_log_lists_a_few_times_keeps_its_turns():
     """Endrider Catalyzer comes .891 times a copy. A tap under a condition counts once at
     most (stated), and about half the copies are gone before their player's speed has
