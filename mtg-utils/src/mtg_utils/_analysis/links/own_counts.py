@@ -156,6 +156,8 @@ class Use(NamedTuple):
     #: without which the line is never used (``gates.asks_before_its_use``): our
     #: reading is laid beside the count with it taken off.
     asked: bool = False
+    #: Whether what a use takes was there as the line was used (:func:`had_its_object`).
+    there: bool = False
 
     @property
     def word(self) -> str:
@@ -593,6 +595,7 @@ def _is_damage_by_a_kind(side: object) -> bool:
 #: reading several families share (``life_impact.reading``) asks for no other's.
 READ_BY = frozenset(
     {
+        "DeathLink",
         "DrawLink",
         "EffectEventLink",
         "GraveyardLink",
@@ -695,6 +698,8 @@ def on[L](card: dict, link: L, board: Board) -> L:
         return link
     if counted.accepted is not None and _where_refused(link):
         counted = counted._replace(accepted=1 - counted.accepted)
+    if counted.holds and counted.accepted is None and _is_a_loss_offered(link):
+        counted = counted._replace(mark=CEILING)
     if (share := _of_one_player(link, board)) < 1:
         counted = counted._replace(uses=tuple(n * share for n in counted.uses))
     if counted.holds and _comes_once(tree.units[index], link):
@@ -761,6 +766,20 @@ def _where_refused(link: object) -> bool:
     return str(getattr(link, "condition", "")).startswith("Not(EffectOutcome")
 
 
+def _is_a_loss_offered(link: object) -> bool:
+    """Whether what ``link`` reads is a permanent of its player's own that a trigger
+    lets them give up or keep ("you may sacrifice it", "sacrifice ~ unless you pay
+    {E}"): the count is of the offers, so it says no more than how often one can be
+    taken. What comes back is no loss."""
+    one = cast("Any", link)
+    return (
+        getattr(one, "avoidable", False)
+        and one.role == "effect"
+        and one.whose in ("self", "yours")
+        and not (one.back or one.returns)
+    )
+
+
 def _another_objects(link: object) -> bool:
     """Whether what ``link`` reads is an ability its line hands to another object ("a
     1/1 Devil with 'when this token dies, it deals 1 damage to any target'"; a Wicked
@@ -812,6 +831,37 @@ def aimed(card: dict, link: object, zone: str = "") -> bool:
     if any(effect_targets_optional(unit.node, one.node) for one in unit.effects):
         return False
     return _names_a_target(unit, zone)
+
+
+#: The target tags of an object the trigger's own event names, and of "any target".
+_THE_EVENTS = frozenset({"EventTarget", "TriggeringSource"})
+_ANY_TARGET = "Any"
+#: The routes of damage to a planeswalker or a battle, one of the things its ability can
+#: be aimed at.
+_NOT_THE_ONE = frozenset({"loyalty", "defense"})
+
+
+def had_its_object(card: dict, link: object) -> bool:
+    """Whether a use of a removal ``link`` with its line's count on it had what it
+    takes: the permanent it is paid with (CR 602.2b), the object its trigger's event
+    names ("deals damage to a Goblin: destroy that creature"), the target it must
+    choose (:func:`aimed`). Not where the use may have been for something else: one
+    option of a choice, and "any target", which a player answers too (CR 115.4)."""
+    one = cast("Any", link)
+    if one.role == "cost":
+        return True
+    at = gates.unit_of(card, link)
+    if at is None or one.option is not None or one.route in _NOT_THE_ONE:
+        return False
+    unit = at[0].units[at[1]]
+    aims = {
+        tag_of(getattr(it.node, "target", None))
+        for it in unit.effects
+        if gates.does(link, it.node)
+    }
+    if aims and aims <= _THE_EVENTS:
+        return True
+    return one.targeted and _ANY_TARGET not in aims and aimed(card, link)
 
 
 def _names_a_target(unit: AbilityUnit, zone: str) -> bool:

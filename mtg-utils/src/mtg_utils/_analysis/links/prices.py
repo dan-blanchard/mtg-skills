@@ -241,13 +241,14 @@ def _why_not(card: dict, asked: pa.Asked, board: Board) -> str:
 def _line_turns(card: dict, face: str, index: int, board: Board) -> Turns:
     """When one line is used, by the reading its purchases have: its own count only
     where a number of what it buys reads that count (``own_counts.READ_BY``)."""
-    if board.own_counts and not _bought_by_its_count(card, f"{face}|{index}", board):
+    if board.own_counts and not bought_by_its_count(card, f"{face}|{index}", board):
         board = replace(board, own_counts=False)
     return ei.unit_use_turns(card, face, index, board)
 
 
-def _bought_by_its_count(card: dict, unit: str, board: Board) -> bool:
-    """Whether a number of what the line ``unit`` buys reads the line's own count."""
+def bought_by_its_count(card: dict, unit: str, board: Board) -> bool:
+    """Whether a number of what the line ``unit`` buys reads the line's own count: what
+    it is paid with is no purchase."""
     from mtg_utils._analysis.links import families as fa
 
     return any(
@@ -257,6 +258,7 @@ def _bought_by_its_count(card: dict, unit: str, board: Board) -> bool:
         for side in row.sides
         for got in row.counted(card, side)
         if row.unit(got) == unit
+        and not (row.role(got) == "cost" or getattr(got, "paid_on_resolution", False))
     )
 
 

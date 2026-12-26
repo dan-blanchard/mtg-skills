@@ -98,7 +98,6 @@ from mtg_utils._analysis.links import (
     energy,
     fed,
     five_colours,
-    gates,
     how_many,
     nth_event,
     own_counts,
@@ -1015,8 +1014,8 @@ def _leave_value(
     link the removal number counts keeps its reading; any other is the count of
     noncreature removals' (events, every kind and the artifact or enchantment
     creatures added), its input the part's status. What its line waits for reads the
-    card's own figure's chance (``gates.settled``)."""
-    link = gates.settled(link, card, board)
+    card's own figure's chance (``impact.at_its_count``)."""
+    link = im.at_its_count(card, link, board)
     if link.to == im.PHASED_OUT:
         note("stated")
         return ph.link_away(card, link, board)
@@ -1440,12 +1439,16 @@ def times_used(
 
 def _leave_used(card: dict, link: DeathLink, side: str | None, board: Board) -> float:
     """A removal's uses: a use that takes one noncreature permanent waits for one (the
-    held reading), so it is used no more often than it takes one."""
+    held reading), so it is used no more often than it takes one. A counted use had the
+    one it was aimed at (``impact.had_its_object``)."""
+    link = im.at_its_count(card, link, board)
     used = sum(
         use for _t, use, _p in nc.card_use_turns(card, link, board, _sided(side))
     )
     if link.creature or link.reach != "one":
         return used * pa.home_share(link)
+    if im.had_its_object(link):
+        return used
     took = _leave_value(card, link, side, board, lambda _status: None)
     # what comes back from a library was there to be taken all the same
     return min(used, took / (nc.in_a_library(card, link, board, _sided(side)) or 1))

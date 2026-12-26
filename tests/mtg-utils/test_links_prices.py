@@ -144,9 +144,9 @@ def test_a_price_nobody_charged_is_charged(name, part, low, high):
 @pytest.mark.parametrize(
     ("name", "price"),
     [
-        # what it buys (a creature away and back) reads no count, so nor does its price:
-        # .567 attacks after its own casts x 1.915, not the .633 logged (-1.265)
-        ("Fortune, Loyal Steed", -1.086),
+        # it buys a creature away and back, read at the line's own count: .633 attacks
+        # logged, each with its price of tapped creatures, 1.997
+        ("Fortune, Loyal Steed", -1.265),
         # it buys a card, read at the line's own count: .747 logged x 3.435
         ("Gloryheath Lynx", -2.565),
     ],

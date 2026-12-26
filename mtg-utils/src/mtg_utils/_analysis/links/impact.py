@@ -3182,7 +3182,7 @@ def _chance(link: DeathLink, board: Board) -> float:
         chance = _asked(link.branch, board)
         if link.held_share is not None and not (declined or later or paid_off):
             chance = link.held_share
-    if link.colourless:
+    if link.colourless and not is_counted(link):
         from mtg_utils._analysis.links.ways import colourless_share
 
         chance *= colourless_share(link.mana or 0, board)
@@ -3336,6 +3336,10 @@ def per_use(
         yours_to_pick = side == "yours"
     if link.whose == "self":
         return 0.0 if side == "theirs" else 1.0
+    if had_its_object(link):
+        return _of_one_there(
+            link, board, side, stays, turn, yours_to_pick=yours_to_pick, itself=itself
+        )
     sides = _sides(link, side)
     if not sides:
         return 0.0
@@ -3651,6 +3655,64 @@ def per_use(
         # choice"; the table step's B1-3, item 4)
         count *= board.victim_creature
     return count * level * _chance(link, board)
+
+
+def _of_one_there(
+    link: DeathLink,
+    board: Board,
+    side: Side,
+    stays: Stays,
+    turn: float | None,
+    *,
+    yours_to_pick: bool | None,
+    itself: bool | None,
+) -> float:
+    """:func:`per_use` of a use that had its object (``Use.there``): what a use of its
+    kind takes over the chance that a creature it may be aimed at is there, which its
+    line's count holds (CR 603.3d), so all of it that is left is whether it takes that
+    creature. A price is paid in full."""
+    if link.role == "cost":
+        paid = (link.amount or 1) * link.mode_times
+        return paid * _chance(link, board) if _sides(link, side) else 0.0
+    plain = replace(link, own_use=None)
+    got = per_use(
+        plain, board, side, stays, turn, yours_to_pick=yours_to_pick, itself=itself
+    )
+    there = _a_target_there(plain, board, side, stays, turn)
+    return min(got / there, 1.0) * _picked(link) if there else got
+
+
+def _picked(link: DeathLink) -> int:
+    """How many targets a use chooses at the least: one of a damage it divides."""
+    return 1 if link.divided else link.targets * link.mode_times
+
+
+def _a_target_there(
+    link: DeathLink, board: Board, side: Side, stays: Stays, turn: float | None
+) -> float:
+    """The targets a use of ``link`` finds, as :func:`per_use` reads them: what the same
+    use would take of ``side`` if it destroyed each creature it is aimed at."""
+    bare = replace(
+        link,
+        own_use=None,
+        route="destroy",
+        verb="Destroy",
+        certain=True,
+        amount=None,
+        divided=False,
+        targets=1 if link.divided else link.targets,
+        bite=False,
+        refires=False,
+        size_wait=1.0,
+        colourless=False,
+        conditional=False,
+        held_share=None,
+        branch=(),
+    )
+    level = 1.0
+    if _sides(bare, side) == ("theirs",) and _levelled(bare, board):
+        level = board.kill_level
+    return per_use(bare, board, side, stays, turn) / level
 
 
 def _edict_takes(
@@ -5388,7 +5450,47 @@ def uses_by_turn(
     made: float | None = None,
     cast_turn: float | None = None,
 ) -> tuple[float, tuple[tuple[float, float], ...]]:
-    """:func:`uses` and how they fall over your turns, ``(turn, uses)``: the
+    """:func:`uses` and how they fall over your turns, ``(turn, uses)``: the turns
+    its kind gives it (:func:`_kinds_uses`), at its line's own count where the link has
+    one (``own_counts.level``): a kill is worth what it is on the turn it comes."""
+    count, profile = _kinds_uses(link, mana_value, board, side, stays, made, cast_turn)
+    if link.own_use is None:
+        return count, profile
+    from mtg_utils._analysis.links import own_counts
+
+    ours = tuple((int(turn), used) for turn, used in profile)
+    got = own_counts.level(link, ours, lambda turn: _met_a_use(link, board, turn))
+    if got == ours:
+        return count, profile
+    return math.fsum(used for _turn, used in got), got
+
+
+def _met_a_use(link: DeathLink, board: Board, turn: int) -> float:
+    """The share of a turn's uses :func:`per_use` still takes off a link whose line's
+    count only bounds it, for what that count holds: the line's own condition, and that
+    a target was there."""
+    own = link.own_use
+    if own is None:
+        return 1.0
+    met = 1.0
+    if own.asked:
+        met = board.conditional if link.held_share is None else link.held_share
+    if not own.there or link.role == "cost" or link.whose == "self":
+        return met
+    side: Side = "theirs" if link.whose != "yours" else "yours"
+    return met * _a_target_there(link, board, side, "", turn)
+
+
+def _kinds_uses(
+    link: DeathLink,
+    mana_value: float,
+    board: Board,
+    side: Side | None = None,
+    stays: Stays = "",
+    made: float | None = None,
+    cast_turn: float | None = None,
+) -> tuple[float, tuple[tuple[float, float], ...]]:
+    """:func:`uses_by_turn` by the rates of the link's kind: the
     turns of :func:`use_turns`, each scaled to the uses the link's limits
     allow (a one-shot's single turn is the turn it is cast; an instant or a
     flash card is priced at the same turn: the simplest reading, stated)."""
@@ -6191,7 +6293,7 @@ def link_impact(
     count, by_turn = uses_by_turn(
         link, mana_value, board, side, stays, made, cast_turn=cast_turn
     )
-    if link.needs_copy:
+    if link.needs_copy and not is_counted(link):
         # a second copy of the card to discard, only as often as a game sees
         # one (grandeur — Skoa, Embermage; none in a singleton deck)
         count *= board.second_copy()
@@ -6259,7 +6361,7 @@ def _paid_beside(
     (:attr:`DeathLink.pays_beside`) leaves of the effect: in place of the one
     condition value, the share of its arrivals that have the mana of both
     (``gates.beside_share``, the one reading every family asks)."""
-    if not link.pays_beside:
+    if not link.pays_beside or (is_counted(link) and not link.conditional):
         return 1.0
     from mtg_utils._analysis.links import gates
 
@@ -6282,6 +6384,9 @@ def _token_of_yours(
     counted on the one condition value. What the token buys reads the same share
     (:attr:`DeathLink.bought_with`)."""
     if not asks_a_token(link) and not link.bought_with:
+        return 1.0
+    own = link.own_use
+    if own is not None and own.holds and own.accepted is not None:
         return 1.0
     from mtg_utils._analysis.links import having, how_many
 
@@ -6369,7 +6474,8 @@ def _turn_known(link: DeathLink, board: Board, stays: Stays) -> bool:
     empty (the coordinator's call, 2026-12-01). A timed use's turn is its
     cast turn, which only a timed sweep reads (:func:`per_use`)."""
     return (
-        _repeats(link, board)
+        is_counted(link)
+        or _repeats(link, board)
         or on_its_leaving(link, stays)
         or link.chapter > 1
         or timed(link, board)
@@ -6654,11 +6760,14 @@ def card_link_impact(
     nobody's: 0 for the opponents."""
     from mtg_utils._analysis.links.ways import price_share
 
+    link = _with_its_count(card, link, board)
     if its_holders_choice(link) and side != "yours":
         if side == "theirs" or link.on_host:
             return 0.0
         side = "yours"
-    paid = price_share(card, link) * _as_cycled(card, link)
+    paid = 1.0
+    if not is_counted(link):
+        paid = price_share(card, link) * _as_cycled(card, link)
     link, card = as_chosen(card, link, board), whole(card)
     return paid * card_value(
         card,
@@ -6717,6 +6826,50 @@ def card_value(card: dict, key: tuple, read: Callable[[], float]) -> float:
     except KeyError:
         value = memo[key] = read()
         return value
+
+
+def at_its_count(card: dict, link: DeathLink, board: Board) -> DeathLink:
+    """``link`` as a removal number reads it: with its line's own count on it
+    (:func:`_with_its_count`), then with the counted share of what gates it
+    (``gates.settled``) and what the card's own lines bring of its event
+    (``fed.on``)."""
+    link = _with_its_count(card, link, board)
+    return fed.on(gates.settled(link, card, board), card, board)
+
+
+def _with_its_count(card: dict, link: DeathLink, board: Board) -> DeathLink:
+    """``link`` with its line's own count on it where ``board`` reads one
+    (``own_counts.on``), and whether each use had what it takes (``Use.there``). What a
+    line is PAID with is read at the count only where a number of what it buys reads it
+    too: a price and its purchase stand at one number of uses (G793)."""
+    from mtg_utils._analysis.links import own_counts, paid, prices
+
+    if not board.own_counts or link.own_use is not None:
+        return link
+    unit = unit_named_by(card, link) if paid.is_payment(link) else ""
+    if unit and not prices.bought_by_its_count(card, unit, board):
+        return link
+    link = own_counts.on(card, link, board)
+    if (own := link.own_use) is None:
+        return link
+    there = own_counts.had_its_object(card, link)
+    return replace(link, own_use=own._replace(there=there))
+
+
+def unit_named_by(card: dict, link: DeathLink) -> str:
+    """The unit ``link`` reads as ``<face>|<index>``, ``""`` where none is known."""
+    at = gates.unit_of(card, link)
+    return "" if at is None else f"{at[0].name}|{at[1]}"
+
+
+def is_counted(link: DeathLink) -> bool:
+    """Whether the line's own count takes the place of our reading of its uses."""
+    return link.own_use is not None and link.own_use.holds
+
+
+def had_its_object(link: DeathLink) -> bool:
+    """Whether each counted use of ``link`` had what it takes (``Use.there``)."""
+    return link.own_use is not None and link.own_use.holds and link.own_use.there
 
 
 def as_chosen(card: dict, link: DeathLink, board: Board) -> DeathLink:
@@ -6807,7 +6960,8 @@ def _card_link_impact(
     of the card's own stay (:func:`own_stay`) and end (:func:`as_it_ends`)."""
     unlimited = _waits_for_combat(link, side)
     if unlimited is not None:
-        return combat_targets()["share"] * _card_link_impact(
+        there = 1.0 if had_its_object(link) else combat_targets()["share"]
+        return there * _card_link_impact(
             card,
             unlimited,
             board,
@@ -6818,7 +6972,8 @@ def _card_link_impact(
     waiting = waits_for_a_partner(link, side)
     if waiting is not None:
         unlimited, token = waiting
-        return partner_wait(card, token, board) * _card_link_impact(
+        there = 1.0 if had_its_object(link) else partner_wait(card, token, board)
+        return there * _card_link_impact(
             card,
             unlimited,
             board,
@@ -7299,12 +7454,12 @@ def impact(
     card, board = as_read(ways[0][0], "leave"), ways[0][1]
     share = side_share(side)
     links = counted_links(card, dies=dies, blinks=blinks, accepts=accepts, share=share)
-    links = [fed.on(gates.settled(link, card, board), card, board) for link in links]
+    links = [at_its_count(card, link, board) for link in links]
     if side == "any":
         mine = counted_links(
             card, dies=dies, blinks=blinks, accepts=accepts, share="you"
         )
-        mine = [fed.on(gates.settled(link, card, board), card, board) for link in mine]
+        mine = [at_its_count(card, link, board) for link in mine]
         scored = _each_share(card, board, links, mine, blinks=blinks)
     else:
         scored = [
