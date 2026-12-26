@@ -96,8 +96,7 @@ BODIES = "creature tokens' bodies"
 
 
 # each by hand from the file's curve: the sum over the own turns it is made on (its
-# casts there, .95 a spell resolves) of the sizes counted there, each at its share, of a
-# token's rents over the turns it stays (``curve``: ``token rent``, the token's own step,
+# casts there) of the sizes counted there, each at its share, of a token's rents over the turns it stays (``curve``: ``token rent``, the token's own step,
 # power less toughness where they differ)
 # invariant: the figure the base's code reads, by hand from the curve
 @pytest.mark.parametrize(

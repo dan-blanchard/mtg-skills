@@ -195,6 +195,8 @@ KEYWORD_ONLY = "a one-turn keyword with no P/T: M-T (INFO)"
 UNREAD_AMOUNT = "an X, counted or unstated amount: M-T measured fixed pumps (INFO)"
 FIGHTS = "a pump on the creature the same spell has fight: counted in the fight (LOW)"
 PROTECTIVE_RIDER = "a protective rider: the protection slice's (M-T left it out)"
+#: A mode's pump, or one before its own spell's bite, beside another effect.
+SMALL_PUMP = "0: a pump under the smallest the run measured, beside another effect"
 NO_POWER = (
     "a pump of no power beside a keyword that saves: it deals and kills nothing"
     " (CR 510.1a), and the creature kept is the save's"
@@ -221,6 +223,7 @@ WORDS: tuple[str, ...] = (
     UNREAD_AMOUNT,
     PROTECTIVE_RIDER,
     NO_POWER,
+    SMALL_PUMP,
     HASTE_RIDER,
     MULTI_TARGET,
     NO_BAND,
@@ -1300,7 +1303,7 @@ def _before_a_bite(link: BoostLink, card: dict, board: Board, word: str) -> Tric
     if link.back_face or link.parked:
         return replace(none, word=_alone_word(link) or word)
     if _no_band_beside(link, bites=True):
-        return replace(none, word=bi.NO_CROSSING)
+        return replace(none, word=SMALL_PUMP)
     pump = _raised(link, card, board)
     row, sized = _wide_row((pump,))
     parts = _row_parts(sized, folded_keywords(pump))
@@ -1372,7 +1375,7 @@ def _unit_trick(
         if got is None and word == MODAL:
             got = _of_a_chain(link, card, board)
             if got is None and _no_band_beside(link):
-                return Trick("", link.unit, link.ability, word=bi.NO_CROSSING)
+                return Trick("", link.unit, link.ability, word=SMALL_PUMP)
         if got is not None:
             word = _alone_word(link)
         return (

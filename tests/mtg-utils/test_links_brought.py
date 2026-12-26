@@ -155,7 +155,7 @@ def test_an_equipment_token_that_raises_nothing_stays_a_tokens_text():
     got = bi.boosted(testkit.test_card("Toggo, Goblin Weaponsmith"), LIMITED)
     assert got.yours == 0
     assert bo.TOKEN_WORD in got.words
-    assert bi.NO_CROSSING not in got.words
+    assert bi.NO_GAIN not in got.words
 
 
 def test_a_conditional_maker_of_a_token_reads_the_condition_value():

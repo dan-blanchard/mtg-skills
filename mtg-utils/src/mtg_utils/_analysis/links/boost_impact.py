@@ -5,67 +5,67 @@ and the statics it gives a group of yours, are worth, over a game, per seen copy
 boost number: anthems and lasting keyword grants"; the design
 ``drafts/design-boosts.md`` sections 1, 2.1 to 2.4 and 7's B1 and B2).
 
+WHAT A POINT ADDS (G753 (3), G762; ADR-0070's amendment "what a counter adds is measured
+on the same creature"): the body file's ``step`` (``body_presence.step_of``,
+``step_at``) says, by class and own turn, what one more point of power and one more of
+toughness are worth on the SAME creature: for one turn (its rent) and for as long as the
+creature stays (its stock). It is one line up to P+T 6 with a second slope past it, so a
+boost adds something at every size, on a creature with reach too, and never the
+difference of two sizes' own worths, which holds what else larger creatures do.
+:func:`risen` and :func:`body_risen` read it; a granted flight adds what the curve's
+flying line does.
+
 THE ANTHEM (B2, :data:`ANTHEM`: a static of yours on a group, held while its source
 stays, CR 604.2, applying at each moment to whatever its text indicates, CR 611.3a):
-``sum_u w(u) n(u) sum_{s,f} MIX_u(s,f) [rho_{k'}(u) - rho_k(u) + sum_j without_u(j|k)
-rho_{j|k'}(u)]``: ``w(u)`` the shared use machinery's weight of a static on own turn
-``u`` (the source's turns out); ``n(u)`` the creatures its group reaches
-(:func:`group_reach`, a counter group's count); the kinds' RENTS ``rho`` (the body
-file's ``rent``: per turn, not stocks: a creature that leaves loses it) for the body
-grown by the static's P+T change and moved to the flying kind (a flying grant; a
-reach grant is unsized, G212.1), the band difference STATED (decision 29); each granted
-keyword with a measured column ``j`` (``body_presence.columns_of``: haste never) at
-its printed rent on the kind after, on the share of the printed kind without it
-(``boost_inputs.json``' ``kw``), STATED (decision 30). The links of one static unit
-add (its filter's arms). Unsized with a word: protection keywords (the protection
-slice's), haste (the arrival attack: its arriving bodies' power and kind
-unmeasured), keywords with no column, a condition, a count or X, a narrowing the mix
-has no cell for or a thin one, a lowering, a reach grant (its kind pools
-every size: it would read size, not reach), an opponent's side.
+``sum_u w(u) n(u) sum_{s,f} MIX_u(s,f) [step_{s,f}(u) + sum_j without_u(j|k)
+rho_j(u)]``: ``w(u)`` the shared use machinery's weight of a static on own turn ``u``
+(the source's turns out); ``n(u)`` the creatures its group reaches (:func:`group_reach`,
+a counter group's count); the step's RENT (per turn, not its stock: a creature that
+leaves loses it) for the static's P/T change, STATED; each granted keyword with a
+measured column ``j`` (``body_presence.columns_of``: haste never) at its printed rent on
+the kind after, on the share of the printed kind without it (``boost_inputs.json``'
+``kw``), STATED (decision 30). The links of one static unit add (its filter's arms).
+Unsized with a word: protection keywords (the protection slice's), haste (the arrival
+attack: its arriving bodies' power and kind unmeasured), keywords with no column, a
+condition, a count or X, a narrowing the mix has no cell for or a thin one, a lowering,
+an opponent's side.
 
 AURAS AND EQUIPMENT (B3, the design's 2.5: a static of the card on the creature it is
 attached to, ``held`` :data:`~links.boosts.ATTACHED`, ``who`` ``bearer``), the bearer
 your AVERAGE creature (the board-weighted mix, one there: ``P(N >= 1)``; ruling 10,
-stated), the P+T and kind change and the measured keyword columns read as B2 reads
-them. :data:`EQUIPMENT` (a card that moves itself onto a creature of yours: an equip,
-CR 702.6a, or its own arrival's attach; it stays when its creature leaves, CR 301.5c,
+stated), the P/T change and the measured keyword columns read as B2 reads them.
+:data:`EQUIPMENT` (a card that moves itself onto a creature of yours: an equip, CR
+702.6a, or its own arrival's attach; it stays when its creature leaves, CR 301.5c,
 704.5n, and moves on): RENTS each own turn it is out, ``sum_u w(u) P1(u) sum_{s,f}
-MIXb_u(s,f) [rho_{k'}(u) - rho_k(u) + sum_j without_u(j|k) rho_{j|k'}(u)]``; the equip
-link reads the same worth (its facts are the statics' copy, ``boosts._bearer_copy``),
-counted once on the statics; the mana its equips ask that had a use beside it, never
-added: ``c sum_u P1(u) [f a(u) + h (w(u) - a(u))] use(u)``, ``c`` the equip's mana,
-``a(u)`` the copy's arrival, ``f`` 0 where its own arrival attaches it, ``h`` the
-board's first-turn creature hazard (``1 - survives_creature[1]``), ``use(u)`` the
-seam's forced share (``mana_impact.tapped_price_on(u, "use")``, the owner's decision
-24), every factor stated (M-E). :data:`AURA` (no such move: it goes with its creature,
-CR 704.5m): a STOCK from its cast, ``sum_a A(a) P1(a) sum MIXb_a [r_{k'}(a) - r_k(a) +
-sum_j without_a(j|k) R_j(a)]``, ``R_j`` the keyword's stock (``body_presence
-.keyword_stock``). Unsized with a word: a card whose own arrival attaches it to a
-creature it makes (living weapon, CR 702.92a; For Mirrodin!, CR 702.163a: that first
-bearer unread, the owner's decision 13); an attach of another card's Aura or
-Equipment; one to a creature the tree does not name; one to an opponent's creature; a
-shrink or a defender grant (a drawback: the leave family's kill, else opposing bodies
-read by nothing); a creature card that is attached only sometimes (bestow,
-reconfigure: its printed body is the body family's); and B2's
-words for what the static grants.
+MIXb_u(s,f) [step_{s,f}(u) + sum_j without_u(j|k) rho_j(u)]``; the equip link reads the
+same worth (its facts are the statics' copy, ``boosts._bearer_copy``), counted once on
+the statics; the mana its equips ask that had a use beside it, never added: ``c sum_u
+P1(u) [f a(u) + h (w(u) - a(u))] use(u)``, ``c`` the equip's mana, ``a(u)`` the copy's
+arrival, ``f`` 0 where its own arrival attaches it, ``h`` the board's first-turn
+creature hazard (``1 - survives_creature[1]``), ``use(u)`` the seam's forced share
+(``mana_impact.tapped_price_on(u, "use")``, the owner's decision 24), every factor
+stated (M-E). :data:`AURA` (no such move: it goes with its creature, CR 704.5m): a STOCK
+from its cast, ``sum_a A(a) P1(a) sum MIXb_a [STEP_{s,f}(a) + sum_j without_a(j|k)
+R_j(a)]``, ``STEP`` the step's stock and ``R_j`` the keyword's
+(``body_presence.keyword_stock_of``). Unsized with a word: a card whose own arrival
+attaches it to a creature it makes (living weapon, CR 702.92a; For Mirrodin!, CR
+702.163a: that first bearer unread, the owner's decision 13); an attach of another
+card's Aura or Equipment; one to a creature the tree does not name; one to an opponent's
+creature; a shrink or a defender grant (a drawback: the leave family's kill, else
+opposing bodies read by nothing); a creature card that is attached only sometimes
+(bestow, reconfigure: its printed body is the body family's); and B2's words for what
+the static grants.
 
 CR 122.1a: "A +X/+Y counter on a creature ... adds X to that object's power and Y to
 that object's toughness." CR 613.4c (layer 7c): counters that modify power and
 toughness are applied. CR 122.2: counters on an object "cease to exist" when it
 changes zones, so a counter stays with its creature for the creature's stay.
 
-THE UNIT: points of win chance (``links.body_presence``' unit): the change in the
-body family's worth of the creature a counter lands on. The body file's STOCK
-``r_k(t)`` (``data/body_presence.json``' ``kinds.yours``, route B; read through
-``arrivals_impact.stock``: past the last rated turn that turn's, stated) is what one
-more creature of kind ``k`` at the end of own turn ``t`` is worth, its future
-included; a counter that lands on own turn ``t`` and moves a body of printed P+T
-``s`` to ``s + d`` is worth the BAND DIFFERENCE ``r_{k(s+d)}(t) - r_{k(s)}(t)``
-(the owner's decision 29: a printed kind's rate read for a grown body, STATED,
-counted apart). ``d`` is one use's P+T change: (power + toughness) of one counter
-times the counters (CR 122.1a). A flier stays a flier; reach is one kind across
-sizes and the top band holds every size above its edge, so a counter on either gains
-nothing (said, never hidden: :data:`TOP_BAND`, :data:`REACH`).
+THE UNIT: points of win chance (``links.body_presence``' unit): the change in the body
+family's worth of the creature a counter lands on. A counter that lands on own turn
+``t`` stays with its creature: its points at the step's STOCK of that turn (past the
+last rated turn that turn's, stated), its creature's future included. ``d`` is one use's
+P/T change: one counter's times the counters (CR 122.1a). A flier stays a flier.
 
 THE FOUR KINDS (:class:`Part`'s ``kind``), each over the uses the shared machinery
 gives (``life_impact.reading`` with the count-once ceiling, ``life_impact.uses``:
@@ -73,30 +73,30 @@ gives (``life_impact.reading`` with the count-once ceiling, ``life_impact.uses``
 inside), times ``life_impact.chance`` (the delivered share, the owner's G6):
 
 * ANOTHER (one creature of yours, chosen: the owner's decision 32, each counter on a
-  fresh AVERAGE creature of yours): ``sum_t q(t) c(t) sum_{s,f} MIXb_t(s,f) Dr``, the
-  BOARD-weighted mix (one creature picked); ``c(t)`` the chance there is one: 1 for a
-  creature's own ability (it can target itself), ``P(N >= 2 | N >= 1)`` where it says
-  "another", ``P(N >= 1)`` for a spell, a noncreature or a use from the hand.
-* A GROUP (each creature of yours a filter names): ``sum_t q(t) E(t) sum MIXe_t Dr``,
+  fresh AVERAGE creature of yours): ``sum_t q(t) c(t) sum_{s,f} MIXb_t(s,f)
+  STEP_{s,f}``, the BOARD-weighted mix (one creature picked); ``c(t)`` the chance there
+  is one: 1 for a creature's own ability (it can target itself), ``P(N >= 2 | N >= 1)``
+  where it says "another", ``P(N >= 1)`` for a spell, a noncreature or a use from the
+  hand.
+* A GROUP (each creature of yours a filter names): ``sum_t q(t) E(t) sum MIXe_t STEP``,
   the ENTRY-weighted mix; ``E(t)`` the creatures it reaches: ``E[N | N >= 1]`` for a
   creature's own ability, ``E[N - 1 | N >= 1]`` where it says "other", ``P(N >= 1)
   E[N | N >= 1]`` otherwise; a narrowed group (a type, colourless, tokens) times its
   share, its own mix.
-* ITSELF: the card's own printed body moved up its bands, ``sum_t q(t) E_j[r(t; s0 +
-  d(j+1)) - r(t; s0 + d j)]``, ``j`` the placements before ``t``: an exact sum over a
+* ITSELF: the card's own printed body grown, ``sum_t q(t) E_j[STEP(t; d(j+1)) - STEP(t;
+  d j)]`` from its printed size, ``j`` the placements before ``t``: an exact sum over a
   copy's own arrival (``impact.arrival_profiles``) with each own turn's uses taken as
-  independent (stated), its whole part and one more at its fraction; a link counted
-  once (not repeatable, or held back by the conservative rule) places once, ``j = 0``.
-* ENTERS WITH counters (CR 614.1c, its own replacement): ``sum_a A(a) Dr(a; s0 ->
-  s0 + d)``, ``A(a)`` the copy's arrival (``arrivals_impact.arrival_rows``); a
+  independent (stated), its whole part and one more at its fraction; a link counted once
+  (not repeatable, or held back by the conservative rule) places once, ``j = 0``.
+* ENTERS WITH counters (CR 614.1c, its own replacement): ``sum_a A(a) STEP(a; d)``,
+  ``A(a)`` the copy's arrival (``arrivals_impact.arrival_rows``); a
   replacement on its own arrival is delivered with it (no chance).
 
 THE BODY IS NEVER COUNTED TWICE (the design's section 5): ``body_presence.presence``
-prices the PRINTED body (its kind's rents over the copy's own turns out); this number
-prices only the difference between the grown kind's stock and the printed kind's,
-from the turn a counter lands; their sum is the grown body. The kinds' rates are
-GROSS: a band's rate already holds its self-growers' average growth (a partial double
-count, stated, printed beside, netted at the refit).
+prices the PRINTED body (its size's rents over the copy's own turns out); this number
+prices only what the points add to it from the turn a counter lands; their sum is the
+grown body. A size's own rate is GROSS: it already holds its self-growers' average
+growth (a partial double count, stated, printed beside, netted at the refit).
 
 BOARDS (decisions 14, 18): limited reads the mix run's counts and mix (measured);
 Brawl and Commander read their OWN uses, turns out, arrival and creature count
@@ -105,15 +105,13 @@ Brawl and Commander read their OWN uses, turns out, arrival and creature count
 UNSIZED (0, each with its word, :data:`WORDS`): an X, counted or doubled amount; a
 keyword counter; a counter on an opponent's creature or a -1/-1 counter; a move of
 counters; a narrowed pick, or a narrowing the mix has no cell for, or a thin one; a
-conditional placement; a link on the creature an Aura or Equipment is attached to,
-or a granted ability's; each creature entering with counters (your arrivals); a body
-the body family leaves unread (0/0, */*), or no creature; one in the top band or of
-reach; a counter on a card that spends its own counters (a cost or an effect of
-its own removes them: Triskelion; G210: kept here all game, an over-read). Read by
-nothing. This module holds no number but 0 and 1: every value comes
-from ``data/boost_inputs.json``, ``data/body_presence.json``, the shared machinery's
-files and the board.
-"""
+conditional placement; a link on the creature an Aura or Equipment is attached to, or a
+granted ability's; each creature entering with counters (your arrivals); a body the body
+family leaves unread (0/0, */*), or no creature; a counter on a card that spends its own
+counters (a cost or an effect of its own removes them: Triskelion; G210: kept here all
+game, an over-read). Read by nothing. This module holds no number but 0 and 1: every
+value comes from ``data/boost_inputs.json``, ``data/body_presence.json``, the shared
+machinery's files and the board."""
 
 from __future__ import annotations
 
@@ -269,15 +267,13 @@ CARRIED = "carried"
 STATED = "stated"
 
 # ── the inputs a sized part names, each with its own status ───────────────────
-BAND = "the band difference (a printed kind's stock read for a grown body)"
+STEP = "what each point adds to the same creature, for good (body_presence.json)"
 STOCKS = "the kinds' stocks"
 MIX = "your creatures' P+T mix"
 COUNT = "your creature count"
 TAIL = "past the last rated turn, that turn's"
 INDEPENDENT = "each own turn's uses independent"
-RENT_BAND = (
-    "the band difference of rents (a printed kind's rent read for a boosted body)"
-)
+TURN_STEP = "what each point adds to the same creature for a turn"
 RENTS = "the kinds' rents"
 COUNT_LEVELS = (
     "a counted amount at the count the board carries, level by level over the "
@@ -415,7 +411,6 @@ SOURCE_KIND = "damage by a creature of a kind: how often one deals it is uncount
 PRICE_WORD = "a price on its trigger: how often it is paid is not counted"
 UNREAD_BODY = "an unread body (0/0, */* or none): the body family's unread kind"
 NO_CREATURE = "no creature body of its own (a counter on a noncreature)"
-TOP_BAND = "a body in the top band: a counter gains it nothing more"
 #: G12: counters a card holds and is no creature with, where another of its lines puts
 #: them on a creature (modular's, a card that moves them): that line reads their worth.
 HANDED_ON = (
@@ -424,13 +419,14 @@ HANDED_ON = (
 #: A Vehicle's own haste: its arrival turn's attack, where a crew is there for it.
 CREWED_HASTE = "a Vehicle's haste: crewed the turn it comes"
 CREWED_HASTE_ROW = "R2B.crew.o3"
-REACH = "a reach body: one kind across sizes, a counter gains it nothing"
 NO_USE = "no use over a game"
-NO_CROSSING = "crosses no band: the band reading gains it nothing (a step)"
+#: The number's own 0: what little a change does may be worth nothing to a creature (a
+#: toughness more on one of no power, CR 510.1a).
+NO_GAIN = "0: what it changes adds nothing to that creature"
 #: a repeating trigger with no rate of its own, read as ONE use (``impact.held_back``):
-#: the one use crosses no band, and the repeats are unread. Not a zero answer.
+#: the one use gains nothing, and the repeats are unread. Not a zero answer.
 REPEATS_UNREAD = (
-    "a repeating trigger with no rate: one use crosses no band, the repeats unread"
+    "a repeating trigger with no rate: one use gains nothing, the repeats unread"
 )
 SPENT = (
     "spends the counters it puts on itself (a cost or effect of its own removes"
@@ -573,10 +569,8 @@ WORDS: tuple[str, ...] = (
     THEIR_CHOICE,
     UNREAD_BODY,
     NO_CREATURE,
-    TOP_BAND,
-    REACH,
     NO_USE,
-    NO_CROSSING,
+    NO_GAIN,
     REPEATS_UNREAD,
     OUTGROWN,
     KICKED_CAST,
@@ -610,13 +604,15 @@ WORDS: tuple[str, ...] = (
 )
 
 # ── the marks: what a sized part states or leaves out ─────────────────────────
-GROSS = "a self-grower's band rate already holds some of its growth (gross, stated)"
+GROSS = (
+    "a self-grower's printed size's rate already holds some of its growth (gross,"
+    " stated)"
+)
 THEIRS = "theirs: a counter on an opponent's creature read by nothing yet"
 EITHER = "either side's: read as aimed at your own"
-PAST_TOP = "past the top band a counter gains nothing more"
 #: A boost under a condition met late can read above the same boost always held (the
 #: measured rents fall with size on turns 2 and 3): it is read at the always-held one.
-REACH_SHARE = "a reach or unread creature in the mix gains nothing"
+UNREAD_SHARE = "a creature of no printed size in the mix gains nothing"
 ANTHEM_THEIRS = "theirs: the same static on an opponent's creatures read by nothing yet"
 UNREAD_PROTECTION = "a protection keyword it grants: the protection slice's (unread)"
 UNREAD_HASTE = "haste it grants: the arrival attack (unread)"
@@ -639,8 +635,8 @@ CAME_TURN = (
 EQUIP_MIRROR = "the equip's: its statics' worth, counted once on them"
 EQUIP_ASKED = "its equips' mana that had a use beside, never added"
 FIRST_BEARER = (
-    "the creature it brings or is put on, while it stays: the better of its printed"
-    " size's band step and your average creature's"
+    "the creature it brings or is put on, while it stays: the better of its own step"
+    " and your average creature's"
 )
 EVENT_COUNT = "how often a turn the event happens (event_rates.json)"
 #: An input of the attackers a shrink reaches (:func:`_attackers_shrunk`).
@@ -716,8 +712,6 @@ SADDLED, _SADDLER = ("IsSaddled",), ("SaddledSource",)
 _COUNTERED = (("Counters:GE:1:P1P1",), ("Modified",))
 #: The words of a link held back by its condition alone.
 _CONDITIONS = frozenset({CONDITIONAL, CONDITIONAL_STATIC, CONDITIONAL_SELF})
-#: What a boost gains nothing for whatever its condition does (zero answers).
-_NOTHING = frozenset({NO_CROSSING, TOP_BAND, REACH})
 _EVOLVES = "triggered:evolve"
 #: Increment's comparison, as ``terms.condition_leaf`` signs it (CR 702.191a).
 _INCREMENTS = (
@@ -847,10 +841,6 @@ def _turn_key(turn: int) -> str:
 
 def _measured(board: Board) -> bool:
     return boost_inputs()["meta"]["boards"].get(board.name) == MEASURED
-
-
-def _top_band() -> str:
-    return list(bp.body_presence_input()["meta"]["bands"])[-1]
 
 
 def _kind(size: int, fly: str) -> str:
@@ -1203,25 +1193,12 @@ def _counts_itself(link: BoostLink, card: dict) -> bool | None:
 # ── the word of a link the number leaves unsized ─────────────────────────────────
 
 
-def _body_word(body: CreatureBody, gain_p: int, gain_t: int) -> str:
+def _body_word(body: CreatureBody) -> str:
+    """Why what changes the card's own body is worth nothing readable: it is no
+    creature's, or its size is unread; ``""`` where the size is known."""
     if not body.creature:
-        # a Vehicle fights at its printed size: past the top band a counter is nothing
-        printed = (body.power, body.toughness)
-        size = 0 if None in printed else sum(cast("tuple[int, int]", printed))
-        return TOP_BAND if size and bp.band(size) == _top_band() else NO_CREATURE
-    kind = bp.kind_of(body)
-    if kind is None:
-        return UNREAD_BODY
-    if body.reach and not body.flying:
-        return REACH
-    grown = replace(
-        body,
-        power=cast("int", body.power) + gain_p,
-        toughness=cast("int", body.toughness) + gain_t,
-    )
-    if bp.band(cast("int", body.size)) == _top_band() and bp.kind_of(grown) == kind:
-        return TOP_BAND
-    return ""
+        return NO_CREATURE
+    return UNREAD_BODY if bp.kind_of(body) is None else ""
 
 
 def _its_body(link: BoostLink, card: dict) -> bool:
@@ -1347,11 +1324,11 @@ def unsized_word(link: BoostLink, card: dict) -> str:
         word = _arriving_word(link)
     elif link.opponent_decides and link.branch:
         left = link.asks and link.asks[0] == rare_conditions.DECLINED
-        word = _zero_anyway(link, card) or (CONDITIONAL if left else THEIR_CHOICE)
+        word = CONDITIONAL if left else THEIR_CHOICE
     elif link.conditional:
-        word = _zero_anyway(link, card) or CONDITIONAL
+        word = CONDITIONAL
     elif link.watch_narrowed and link.delivery == _ON_DAMAGE:
-        word = _zero_anyway(link, card) or SOURCE_KIND
+        word = SOURCE_KIND
     elif (
         link.who == "one"
         and link.narrowed
@@ -1363,16 +1340,9 @@ def unsized_word(link: BoostLink, card: dict) -> str:
     elif link.who == "group":
         word = _narrow_cells(link)[1]
     elif link.who == "self":
-        count = cast("int", link.count)
-        word = (
-            _body_word(
-                card_body(card),
-                (link.power or 0) * count,
-                (link.toughness or 0) * count,
-            )
-            if gain > 0
-            else ""
-        ) or (SPENT if link.spends_own_counters else "")
+        word = (_body_word(card_body(card)) if gain > 0 else "") or (
+            SPENT if link.spends_own_counters else ""
+        )
     return word
 
 
@@ -1700,8 +1670,7 @@ def _grows(link: BoostLink, card: dict, board: Board) -> Mapping[str, Any] | Non
         )
     ):
         return None
-    d = ((link.power or 0) * link.count, (link.toughness or 0) * link.count)
-    if _body_word(card_body(card), *d):
+    if _body_word(card_body(card)):
         return None
     if link.delivery == _EVOLVES or _INCREMENTS in link.condition:
         counted = replace(link, conditional=False, condition="")
@@ -1879,7 +1848,7 @@ def _growth_part(
     worth, placed = _walk(card, board, d, rate, many)
     share = chance(_as_life(replace(link, conditional=False)), note=noted.append)
     if not worth:
-        word = NO_CROSSING if placed else NO_USE
+        word = NO_GAIN if placed else NO_USE
         return Part(ITSELF, link.unit, link.ability, word=word)
     here = MEASURED if _measured(board) else CARRIED
     how = (
@@ -1893,7 +1862,7 @@ def _growth_part(
         if link.event_row
         else (EVENT_STATED, STATED)
     )
-    inputs = [(BAND, STATED), (STOCKS, here), (INDEPENDENT, STATED), how]
+    inputs = [(STEP, STATED), (STOCKS, here), (INDEPENDENT, STATED), how]
     if row["id"] == GROWTH_ROW and (link.event_narrowed or link.conditional):
         inputs.append((EVENT_CONDITION, STATED))
     inputs += [
@@ -1908,28 +1877,11 @@ def _growth_part(
         events=placed * count * share,
         status=STATED,
         inputs=tuple(inputs),
-        marks=(GROSS, PAST_TOP, NARROWED_HIGH)
+        marks=(GROSS, NARROWED_HIGH)
         if row["id"] == GROWTH_ROW and link.event_row and link.event_narrowed
-        else (GROSS, PAST_TOP),
+        else (GROSS,),
     )
     return qp.marked(part, row)
-
-
-def _zero_anyway(link: BoostLink, card: dict) -> str:
-    """The zero answer a conditional counter on the card's own body has whether or
-    not its condition holds: a body in the top band or a reach body, or one
-    placement that crosses no band; ``""`` where the condition decides."""
-    gain = ((link.power or 0) + (link.toughness or 0)) * cast("int", link.count)
-    if link.who != "self" or gain <= 0:
-        return ""
-    body, count = card_body(card), cast("int", link.count)
-    d = ((link.power or 0) * count, (link.toughness or 0) * count)
-    if (word := _body_word(body, *d)) in (TOP_BAND, REACH):
-        return word
-    once = link.enters_with or not link.repeatable
-    if word or not once or bp.kind_of(body) != bp.kind_of(grown_body(body, 1, d)):
-        return ""
-    return NO_CROSSING
 
 
 def _own_step(
@@ -2789,7 +2741,7 @@ def _part_of_them(
     its narrowing gains nothing with it; ``None`` where nothing reads it."""
     plain = replace(link, narrowed=())
     whole_group = link_boosted(plain, card, board, when)
-    if whole_group.word in _NOTHING:
+    if whole_group.word == NO_GAIN:
         return whole_group
     if (share := share_there(link, card, board)) is None:
         return None
@@ -3430,7 +3382,7 @@ def _anthem_marks(link: BoostLink) -> tuple[str, ...]:
     kws = folded_keywords(link)
     marks: list[str] = []
     if (link.power or 0) + (link.toughness or 0) > 0 or _to_kind(link):
-        marks.append(REACH_SHARE)
+        marks.append(UNREAD_SHARE)
     if any(_protective(k) for k in kws):
         marks.append(UNREAD_PROTECTION)
     if bp.HASTE in kws:
@@ -3923,7 +3875,7 @@ def _on_token(link: BoostLink, card: dict, board: Board) -> Part:
     )
     share = many * chance(_as_life(link), note=noted.append)
     if not value * share:
-        word = NO_CROSSING if share and profile else NO_USE
+        word = NO_GAIN if share and profile else NO_USE
         return Part(ANOTHER, link.unit, link.ability, word=word)
     placed = link.count * sum(q for _t, q in profile)
     part = Part(
@@ -4041,9 +3993,7 @@ def _token_part(link: BoostLink, card: dict, board: Board) -> Part:
             inputs.append((NONLAND_SHARE, STATED))
     share = chance(_as_life(link), note=noted.append)
     if not value * share:
-        return Part(
-            kind, link.unit, link.ability, word=NO_CROSSING if profile else NO_USE
-        )
+        return Part(kind, link.unit, link.ability, word=NO_GAIN if profile else NO_USE)
     part = Part(
         kind,
         link.unit,
@@ -4101,7 +4051,7 @@ def _made_small(link: BoostLink, card: dict, board: Board) -> Part:
             value = board.opponents * _while_theirs_stays(rows, board, less)
     value *= chance(_as_life(link), note=noted.append)
     if not value:
-        word = NO_CROSSING if profile else NO_USE
+        word = NO_GAIN if profile else NO_USE
         return Part(kind, link.unit, link.ability, word=word)
     part = Part(
         kind,
@@ -4110,7 +4060,7 @@ def _made_small(link: BoostLink, card: dict, board: Board) -> Part:
         value=value,
         status=STATED,
         inputs=_inputs(board, kind, profile, noted, link, once=once),
-        marks=(REACH_SHARE,),
+        marks=(UNREAD_SHARE,),
     )
     return qp.marked(part, qp.row(CURSED_ROW))
 
@@ -4290,7 +4240,7 @@ def _inputs(
 ) -> tuple[tuple[str, str], ...]:
     """A sized part's inputs, each with its own status."""
     here = MEASURED if _measured(board) else CARRIED
-    rows: list[tuple[str, str]] = [(BAND, STATED), (STOCKS, here)]
+    rows: list[tuple[str, str]] = [(STEP, STATED), (STOCKS, here)]
     if kind == ANTHEM:
         rows = _static_rows(link, profile, here)
     if kind == ON_ITSELF or (kind in (ITSELF, ENTERS) and link.keywords):
@@ -4337,10 +4287,10 @@ def _static_rows(
     columns = _columns(link)
     if (link.power or 0) + (link.toughness or 0) > 0 or _to_kind(link):
         rows += (
-            [(BAND, STATED), (STOCKS, here)]
+            [(STEP, STATED), (STOCKS, here)]
             if stocks
             else [
-                (RENT_BAND, STATED),
+                (TURN_STEP, STATED),
                 (RENTS, here),
             ]
         )
@@ -4821,7 +4771,10 @@ def _castings(
     creature's stay each."""
     on, body = bp.read_on(board), card_body(card)
     turns = [t for t, reach in enumerate(on.reaches) if t and reach]
-    rents = {t: bp.rents_by_kind(body, on, t) for t in turns}
+    rents = {
+        t: sum(points for _source, _part, points in bp.rents_on(body, on, t))
+        for t in turns
+    }
 
     def stays(since: int, value: float | None) -> dict[int, float]:
         rows = from_turn(since, on, "creature", 0, value, 1 / on.reaches[since])
@@ -5046,7 +4999,7 @@ def _shrunk(link: BoostLink, card: dict, board: Board, on: When | None = None) -
     if link.held == ATTACHED:
         value = _on_their_creature(link, card, board, when or (lambda _turn: 1.0))
     if not value:
-        return Part(kind, link.unit, link.ability, word=NO_CROSSING)
+        return Part(kind, link.unit, link.ability, word=NO_GAIN)
     part = Part(
         kind,
         link.unit,
@@ -5054,7 +5007,7 @@ def _shrunk(link: BoostLink, card: dict, board: Board, on: When | None = None) -
         value=value,
         status=STATED,
         inputs=_inputs(board, kind, rows, noted, link, once=once),
-        marks=(REACH_SHARE,),
+        marks=(UNREAD_SHARE,),
     )
     return qp.quick(part, row)
 
@@ -5073,7 +5026,7 @@ def _their_small(link: BoostLink, card: dict, board: Board) -> Part:
         value=_while_theirs_stays(rows, board, less),
         status=STATED,
         inputs=_inputs(board, AURA, rows, [], link, once=True),
-        marks=(REACH_SHARE,),
+        marks=(UNREAD_SHARE,),
     )
     return qp.quick(part, qp.row(TWO_ARMS_ROW))
 
@@ -5277,7 +5230,7 @@ def link_boosted(
                 share = 1.0 + second * board.with_counter
                 read = replace(read, value=read.value * share)
             return qp.quick(read, qp.row(DOUBLED_ROW))
-        return read if read.word in _NOTHING else replace(read, word=DOUBLING)
+        return replace(read, word=DOUBLING)
     if link.on_its_return:
         kind = _kind_of_link(link, card)
         return Part(kind, link.unit, link.ability, word=ON_ITS_RETURN)
@@ -5357,7 +5310,7 @@ def link_boosted(
         if word in _CONDITIONS and link.conditional and not link.opponent_decides:
             # what gains nothing while its condition holds gains nothing at all
             read = link_boosted(answered(link), card, board, when)
-            if read.word in _NOTHING:
+            if read.word == NO_GAIN:
                 return read
         if word == REPEATED_KEYWORD and link.delivery == _AT_A_STEP:
             read = _first_of_many(link, card, board, when)
@@ -5437,7 +5390,7 @@ def link_boosted(
         if word in _CONDITIONS and (said or fed.tallied(link, card, board)):
             # a haste is worth its arrival turn: the chance on that turn is counted
             read = link_boosted(answered(link), card, board, when)
-            if read.word in _NOTHING:
+            if read.word == NO_GAIN:
                 return read
             if link.opponent_decides and said == rare_conditions.DECLINED:
                 ours = replace(answered(link), opponent_decides=False)
@@ -5503,7 +5456,7 @@ def link_boosted(
         worth, reached = _arrivals(link, card, board, when)
         share = chance(_as_life(link), note=noted.append)
         value, events = worth * share, reached * count * share
-        marks.extend((REACH_SHARE, PAST_TOP))
+        marks.append(UNREAD_SHARE)
     elif kind in (AURA, EQUIPMENT):
         if kind == EQUIPMENT:
             profile, once = _profile(link, card, board, noted, when)
@@ -5607,16 +5560,14 @@ def link_boosted(
                 if came:
                     noted.append(CAME_TURN)
             value, events = worth * share, reached * count * share
-            marks.append(REACH_SHARE)
+            marks.append(UNREAD_SHARE)
             if link.side == "each":
                 marks.append(THEIRS)
             elif link.side == "either":
                 marks.append(EITHER)
-    if kind in (ITSELF, ENTERS):
-        marks.append(PAST_TOP)
     if not value and not life:
         if kind == ON_ITSELF and any(w for _turn, w in profile):
-            word = NO_CROSSING
+            word = NO_GAIN
         elif not events:
             word = NO_USE
             if link.narrowed and _mostly_unread(link):
@@ -5624,7 +5575,7 @@ def link_boosted(
         elif repeats_unread(link, card, board):
             word = REPEATS_UNREAD
         else:
-            word = NO_CROSSING
+            word = NO_GAIN
         return Part(kind, link.unit, link.ability, events=events, word=word)
     inputs = _inputs(board, kind, profile, noted, link, once=once)
     if life:

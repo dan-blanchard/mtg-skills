@@ -166,7 +166,6 @@ def test_only_the_quick_pass_tables_readers_use_the_status():
 @pytest.mark.parametrize(
     ("name", "word", "card_class"),
     [
-        ("Blazing Rootwalla", bi.NO_CROSSING, "covered"),
         ("Crop Rotation", mu.SWAP, "covered"),
         # the copy it makes is silent (``answers``): the line counts, the card is open
         ("Splinter Twin", ac.OWN_TOKENS_CLEANED_UP, "partly"),
@@ -472,16 +471,6 @@ def test_a_repeating_trigger_read_once_has_its_own_word_and_is_not_a_zero_answer
     ]
     assert got
     assert not [a for a in _abilities(name) if a.sub.startswith(ac.ZERO)]
-
-
-def test_a_one_shot_that_crosses_no_band_is_still_a_zero_answer():
-    """A counter put once that crosses no band: the number's own 0."""
-    got = [
-        a
-        for a in _abilities("Blazing Rootwalla")
-        if a.sub == f"{ac.ZERO}: {bi.NO_CROSSING}"
-    ]
-    assert got
 
 
 def test_a_zero_answer_needs_every_effect_of_the_unit_typed_by_its_links():

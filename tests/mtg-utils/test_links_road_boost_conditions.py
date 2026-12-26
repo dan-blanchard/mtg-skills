@@ -180,10 +180,8 @@ def test_an_attachment_given_up_by_choice_keeps_its_boost(name, low, high):
 def test_a_set_base_is_never_a_zero_answer(name):
     """A base of 1/1 rises by nothing and still does something: the word stays."""
     (link,) = (lk for lk in _links(name) if lk.base_set)
-    assert ab.link_ability_boost(link, testkit.test_card(name), LIMITED).word not in (
-        bi.NO_CROSSING,
-        bi.TOP_BAND,
-        bi.REACH,
+    assert ab.link_ability_boost(link, testkit.test_card(name), LIMITED).word != (
+        bi.NO_GAIN
     )
 
 

@@ -292,7 +292,6 @@ def test_the_registry_counts_an_ability_link_and_says_its_inputs():
         ("Massacre Wurm", bo.SHRINK_WORD),
         ("Diamond Faerie", bi.NO_CELL),
         ("Dreadhorde Invasion", ab.NONCREATURE),
-        ("Inferno of the Star Mounts", bi.TOP_BAND),
         # a land that becomes a creature (a creature's own base power is a boost now)
         ("Treetop Village", ab.ANIMATION),
         ("Duskana, the Rage Mother", bi.NARROWED_PICK),

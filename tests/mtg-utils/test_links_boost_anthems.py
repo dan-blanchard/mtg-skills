@@ -54,7 +54,7 @@ def test_a_plain_anthem_reads_your_creatures_rent_difference_while_it_stays(
     assert got.status == bi.STATED
     part = _sized("Glorious Anthem", board)
     assert part.events == 0
-    assert (bi.RENT_BAND, bi.STATED) in part.inputs
+    assert (bi.TURN_STEP, bi.STATED) in part.inputs
     assert (bi.RENTS, bi.MEASURED if board is LIMITED else bi.CARRIED) in part.inputs
     assert (bi.MIX, bi.MEASURED if board is LIMITED else bi.CARRIED) in part.inputs
     assert (bi.COUNT, bi.MEASURED if board is LIMITED else bi.STATED) in part.inputs
@@ -78,7 +78,7 @@ def test_a_keyword_static_reads_the_printed_keywords_rent_on_creatures_without_i
         part.inputs
     )
     assert (bi.CAUTIOUS, bi.STATED) in part.inputs
-    assert (bi.RENT_BAND, bi.STATED) not in part.inputs
+    assert (bi.TURN_STEP, bi.STATED) not in part.inputs
 
 
 @pytest.mark.parametrize(

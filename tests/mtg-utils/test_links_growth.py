@@ -113,19 +113,18 @@ def test_growth_reads_its_hand_figure(name, limited, brawl, row) -> None:
 
 
 @pytest.mark.parametrize(
-    ("name", "word"),
+    "name",
     [
-        # 3/2 to 4/3: both in the middle band, raided or not
-        ("Goblin Boarders", bi.NO_CROSSING),
-        # a 5/4 is in the top band already
-        ("Cruel Administrator", bi.TOP_BAND),
-        # 1/1 entering as a 2/2: one placement, never repeated
-        ("Dockworker Drone", bi.NO_CROSSING),
+        "Goblin Boarders",  # a 3/2, raided
+        "Cruel Administrator",  # a 5/4, raided
+        "Dockworker Drone",  # a 1/1 that enters with one
     ],
 )
-def test_a_zero_whatever_its_condition(name, word) -> None:
+def test_a_counter_adds_something_at_every_size(name) -> None:
     part = _own(name)
-    assert (part.value, part.word) == (0, word)
+    # one counter for good at two arrivals of three: 2.2 at most on a small body
+    assert 0.8 < part.value < 2.3
+    assert not part.word
 
 
 def test_a_creature_type_watched_reads_the_stated_event_rate() -> None:

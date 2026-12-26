@@ -626,9 +626,8 @@ EXILE_ENDS = "N23"
 ATTACH_CARRIED = "N19"
 #: THE ZERO ANSWERS (the quick pass, batch Q0; the Z design's (a) rows): a family's
 #: word for a link its number reads at 0 because 0 IS the number's answer, not a gap:
-#: a counter or band step that crosses no band of the body's rent (the owner's
-#: decisions 29 and 30), a cost reduction the removal number's cast turn already reads,
-#: an other cost (sneak, plot, madness) that saves no mana,
+#: a change that adds nothing to its creature, a cost reduction the removal number's
+#: cast turn already reads, an other cost (sneak, plot, madness) that saves no mana,
 #: a land given up for each land put, a mana ability that makes no net mana, the
 #: cleanup of the card's own tokens, a side that takes nothing (a blink read on the
 #: other side), damage to a battle, a size that is the card's own body's, the attach
@@ -638,7 +637,8 @@ ATTACH_CARRIED = "N19"
 #: :data:`ZERO` ("A-zero: <word>"), number 0, input stated.
 ZERO_ANSWERS = frozenset(
     {
-        bi.NO_CROSSING,
+        bi.NO_GAIN,
+        tr.SMALL_PUMP,
         bi.HANDED_ON,
         bi.PLAYER_BEARER,
         bi.HASTE_BY_ITS_BODY,
@@ -651,8 +651,6 @@ ZERO_ANSWERS = frozenset(
         tr.NO_POWER,
         tr.RIDER_POOLED,
         tr.RIDER_HASTE,
-        bi.TOP_BAND,
-        bi.REACH,
         bi.GRANTER_SPENT,
         bi.ITS_BODY,
         bi.ITS_TOKENS_ATTACH,
@@ -1199,14 +1197,14 @@ def _a_class(
             _only_the_move(links, effects, cr=cr, parked=parked, statics=statics)
             or (
                 not parked
-                and {lk["why"] for lk in reading} <= {bi.NO_CROSSING, bi.TOP_BAND}
+                and {lk["why"] for lk in reading} <= {bi.NO_GAIN, tr.SMALL_PUMP}
             )
         )
     ):
         # every link reads 0 as its number's own answer and the unit's links (of any
-        # role) type every effect it has: counted (the Q0 batch). A raise of no band
-        # beside another effect is counted as a raise of one is, and the other effect
-        # is asked for by name (:func:`_silent`)
+        # role) type every effect it has: counted (the Q0 batch). A raise under the
+        # run's beside another effect is counted as a raise of its own is, and the
+        # other effect is asked for by name (:func:`_silent`)
         fams = ",".join(sorted({lk["family"] for lk in reading}))
         why = min(lk["why"] for lk in reading)
         return A, f"{ZERO}: {why}", fams, 0.0, _worst(map(_zero_input, reading))

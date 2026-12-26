@@ -297,7 +297,6 @@ _READ_WITHOUT_A_LINK = frozenset(
         "B6.9",
         "B6.10",
         "B6.11",
-        "B6.12",
         "B6b.1",
         "B6b.2",
         "B6b.3",

@@ -158,7 +158,6 @@ def test_a_repeating_self_grower_crosses_each_band_once(board, hand):
     part = _sized("Warden of the Grove", board)
     assert part.kind == bi.ITSELF
     assert _between(part.value, hand)
-    assert bi.PAST_TOP in part.marks
 
 
 # invariant: the cases the slice re-pinned stand on the stack's base too
@@ -166,14 +165,12 @@ def test_a_repeating_self_grower_crosses_each_band_once(board, hand):
     ("name", "word"),
     [
         ("Kalonian Hydra", bi.ITS_BODY),
-        ("Korvold, Fae-Cursed King", bi.TOP_BAND),
         ("Experiment One", bi.CONDITIONAL),
     ],
 )
 def test_a_link_the_number_does_not_size_reads_nothing_with_its_word(name, word):
     """A doubling (the counters already there unread); a 0/0 body (the body
-    family's unread kind); a body in the top band (a counter gains it nothing
-    more); a conditional placement (its condition unread)."""
+    family's unread kind); a conditional placement (its condition unread)."""
     got = bi.boosted(testkit.test_card(name), LIMITED)
     assert word in got.words
     assert all(not p.value for p in got.parts if p.word == word)

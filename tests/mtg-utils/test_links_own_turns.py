@@ -1,4 +1,4 @@
-"""On which turn a boost and an attack count (the slice own-turns): the band step is
+"""On which turn a boost and an attack count (the slice own-turns): what a boost adds is
 never below 0, an attack waits out summoning sickness, an own turn's combat is the
 second half of the round that began before it, and an Aura's creature may attack on the
 turn it is cast. Every figure was worked by hand first
@@ -16,7 +16,6 @@ from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import protection_impact as pi
-from mtg_utils._analysis.links.arrivals_impact import stock
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.creature_body import CreatureBody
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED
@@ -34,24 +33,28 @@ def _reads(name: str, limited: float, brawl: float) -> None:
     assert got == pytest.approx([limited, brawl], abs=0.0005)
 
 
-@pytest.mark.parametrize("worth", [bi._rent, stock])
+@pytest.mark.parametrize("stock", [False, True])
 @pytest.mark.parametrize("to_kind", ["", "flying"])
-def test_a_bigger_boost_is_never_worth_less(worth, to_kind):
-    """No boost is worth less than none, nor than a smaller one: on own turns 2 and 3
-    the measured rents fall with size (G487 (2))."""
+def test_a_bigger_boost_is_never_worth_less(stock, to_kind):
+    """No boost is worth less than none, nor than a smaller one: on own turn 1 a point
+    takes from a turn's rent, and past size 6 a flier's does on turn 4 (G487 (2))."""
     for turn in range(1, bp.rated_turns() + 1):
-        for fly in ("flying", "neither"):
+        for fly in ("flying", "neither", "reach"):
             for size in SIZES:
-                steps = [bi.risen(size, g, fly, to_kind, turn, worth) for g in SIZES]
+                steps = [
+                    bi.risen(size, fly, (g, g), to_kind, turn, stock=stock)
+                    for g in range(5)
+                ]
                 assert steps[0] >= 0
                 assert steps == sorted(steps)
 
 
-def test_a_boost_that_passes_a_band_keeps_what_that_band_was_worth():
-    """Own turn 3: small 3.499, medium 4.951, large 2.483: +4/+4 on a 2/2 is worth the
-    1.452 that +2/+1 is, never the 1.016 it would lose."""
-    got = [bi.risen(4, g, "neither", "", 3, bi._rent) for g in (3, 8)]
-    assert got == pytest.approx([1.452, 1.452], abs=0.001)
+def test_a_point_that_takes_is_not_taken():
+    """Own turn 1: a point of toughness takes .013 from a 2/2's rent, and flying on turn
+    4 bends a point past size 6 from .404 to .175: a +1/+4 is worth what its best part
+    is, never less."""
+    assert bi.risen(4, "neither", (0, 4), "", 1) == 0
+    assert bi.risen(4, "neither", (0, 4), "", 4) > 1
 
 
 def _never_down(value, columns) -> None:
@@ -76,9 +79,6 @@ def test_a_keyword_that_comes_with_a_size_takes_neither_away(stocks, monkeypatch
     average creature and on each body (G529)."""
     base = card_boost_links(testkit.test_card("Glorious Anthem"))[0]
     anyone = testkit.test_card("Brokers Initiate")
-    worth, keyword = (
-        (stock, bi._keyword_stock) if stocks else (bi._rent, bi.keyword_rent)
-    )
 
     def link(gain, name):
         keywords = frozenset({name} if name else ())
@@ -93,11 +93,10 @@ def test_a_keyword_that_comes_with_a_size_takes_neither_away(stocks, monkeypatch
             return bi.cell_gain(
                 inputs["mix"]["board"][str(turn)],
                 turn,
-                g,
-                worth,
+                (g, 0),
+                stock=stocks,
                 columns=(c,) if c else (),
                 without=inputs["kw"][str(turn)],
-                keyword=keyword,
             )
 
         _never_down(average, columns)
@@ -114,7 +113,7 @@ def test_a_keyword_that_comes_with_a_size_takes_neither_away(stocks, monkeypatch
 
                 def own(g, c, turn=turn, body=body):
                     lk = link(g, name_of[c])
-                    return bi._own_step(body, turn, (g, 0), lk, worth, keyword)
+                    return bi._own_step(body, turn, (g, 0), lk, stock=stocks)
 
                 def used(g, c, turn=turn):
                     return ab._self_gain(link(g, name_of[c]), anyone, turn, 1)
@@ -133,10 +132,9 @@ def test_an_anthem_is_floored_turn_by_turn():
 
 def test_a_granted_keyword_takes_nothing_away():
     """Deathtouch's measured rent is below 0 on own turns 1 and 2, defender's on most."""
-    rent = bi.keyword_rent
-    assert rent("deathtouch", "neither small", 1) < 0
-    assert bi.keyword_step(rent, {}, "deathtouch", "neither small", 1) == 0
-    assert bi.keyword_step(rent, {}, "defender", "neither small", 2) < 0
+    assert bi.keyword_worth("deathtouch", 2, "neither", 1) < 0
+    assert bi.keyword_step({}, "deathtouch", 2, "neither", 1) == 0
+    assert bi.keyword_step({}, "defender", 2, "neither", 2) < 0
 
 
 def test_an_own_attack_waits_out_the_turn_it_arrives():

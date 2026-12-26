@@ -68,7 +68,7 @@ def test_an_equipment_reads_rents_on_your_average_creature_while_it_is_out(
     assert got.asked == mirror.asked
     assert static.asked == 0
     inputs = dict(static.inputs)
-    assert inputs[bi.RENT_BAND] == inputs[bi.ON_AVERAGE] == "stated"
+    assert inputs[bi.TURN_STEP] == inputs[bi.ON_AVERAGE] == "stated"
     assert inputs[bi.RENTS] == ("measured" if board is LIMITED else "carried")
     assert dict(mirror.inputs)[bi.EQUIPS] == dict(mirror.inputs)[bi.EQUIP_PRICE]
     assert bi.EQUIP_ASKED in mirror.marks
@@ -91,7 +91,7 @@ def test_an_equipment_granting_keywords_reads_their_rents_on_creatures_without_t
     assert got.yours == static.value == mirror.value
     assert _between(got.asked, asked)
     assert dict(static.inputs)[bi.KEYWORD_READ] == "stated"
-    assert bi.RENT_BAND not in dict(static.inputs)
+    assert bi.TURN_STEP not in dict(static.inputs)
 
 
 @pytest.mark.parametrize(

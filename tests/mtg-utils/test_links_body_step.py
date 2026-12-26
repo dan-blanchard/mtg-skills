@@ -9,8 +9,12 @@ import dataclasses
 
 import pytest
 
+from mtg_utils._analysis.links import ability_boost_impact as ab
+from mtg_utils._analysis.links import animated as an
+from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links.body_presence import SIDES, step_at, step_of
 from mtg_utils._analysis.links.creature_body import CreatureBody, card_body
+from mtg_utils._analysis.links.impact import BRAWL, LIMITED
 from mtg_utils.testkit import test_card
 
 _CLASSES = {
@@ -108,3 +112,116 @@ def test_a_creature_with_no_power_gains_by_toughness_as_far_as_the_curve_reads_i
     assert step_of("yours", wall, 1, 1, 6, stock=True) == pytest.approx(1.782779)
     smaller = dataclasses.replace(wall, toughness=3)
     assert step_of("yours", smaller, 0, 2, 6, stock=True) == pytest.approx(0.997314)
+
+
+# ── The boosts read it ────────────────────────────────────────────────────────
+
+
+def _parts(name: str, board=LIMITED) -> list[bi.Part]:
+    card = test_card(name)
+    got = bi.boosted(card, board).parts + ab.ability_boosts(card, board).parts
+    return [part for part in got if part.value]
+
+
+@pytest.mark.parametrize(
+    ("turn", "counter", "anthem"),
+    [
+        # the limited board mix by class and size (reach by its own sizes), each size's
+        # own two points, those past size 6 bent. Of a readable creature, unbent: 2.06,
+        # 1.90 and 1.36 for a counter, .22, .74 and .60 for one turn of an anthem
+        ("3", 1.909, 0.224),
+        ("6", 1.691, 0.630),
+        ("10", 1.215, 0.556),
+    ],
+)
+def test_the_average_creature_gains_by_its_own_size(turn, counter, anthem):
+    cell = bi.boost_inputs()["mix"]["board"][turn]
+    assert bi.average_gain(cell, int(turn), (1, 1)) == pytest.approx(counter, abs=1e-3)
+    assert bi.cell_gain(cell, int(turn), (1, 1)) == pytest.approx(anthem, abs=1e-3)
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # a counter for good on own turns 3 to 9, by the file: 1.4 to 2.25 on a body
+        # under size 6, 1.3 to 1.6 past it
+        ("Goblin Boarders", 1.4, 2.1),  # a 3/2: inside one of the old bands
+        ("Mirkwood Nurturer", 1.4, 2.1),
+        ("Writhing Chrysalis", 1.3, 2.1),  # a 2/3 with reach
+        ("The Thing, Ben Grimm", 1.2, 1.6),  # a 7/7
+    ],
+)
+@pytest.mark.parametrize("board", [LIMITED, BRAWL])
+def test_a_counter_on_its_own_body_is_worth_something_at_every_size(
+    name, low, high, board
+):
+    """The three answers that said 0 (no band crossed, the top band, reach's one kind)
+    are gone: each counter placed is worth a point of power and one of toughness."""
+    (part,) = _parts(name, board)
+    assert low < part.value / part.events < high
+
+
+def test_twice_the_boost_is_no_less_than_one_and_no_more_than_two():
+    """Vulshok Morningstar's +2/+2 beside the same card's at +1/+1, and as a counter."""
+    card = test_card("Vulshok Morningstar")
+    static = next(k for k in bi.card_boost_links(card) if k.who == "bearer")
+    assert (static.power, static.toughness) == (2, 2)
+    one = dataclasses.replace(static, power=1, toughness=1)
+    once, twice = (bi.link_boosted(k, card, LIMITED).value for k in (one, static))
+    assert once < twice <= 2 * once
+    for turn, cell in bi.boost_inputs()["mix"]["board"].items():
+        once, twice = (
+            bi.average_gain(cell, int(turn), gain) for gain in ((1, 1), (2, 2))
+        )
+        assert once < twice <= 2 * once + 1e-9
+
+
+def test_a_pump_of_power_is_power_alone():
+    """Blazing Rootwalla, a 1/1 with "{R}: +2/+0 until end of turn. Activate only once
+    each turn.": half a round of two points of power (.31 to .68 a round on own turns 4
+    to 8) at each of its .58 uses, where it crossed no band and was worth 0."""
+    (part,) = _parts("Blazing Rootwalla")
+    assert 0.15 < part.value / part.uses < 0.35
+
+
+@pytest.mark.parametrize("name", ["Stormcatch Mentor", "Pompous Battlemage"])
+def test_a_prowess_reads_each_cast_as_it_comes(name):
+    """A +1/+1 for the turn is worth its own two points on any body: no cast waits for
+    another to cross a band with."""
+    (part,) = (p for p in _parts(name) if p.ability.endswith("kw:Prowess"))
+    assert part.value > 0
+    assert not any("cross" in said for said, _status in part.inputs)
+
+
+def test_counters_keep_a_token_of_no_toughness_alive():
+    """Additive Evolution makes a 0/0 Fractal and puts three +1/+1 counters on it: its
+    body is read as the 1/1 the first one makes (CR 704.5f), the other two as counters:
+    2.09, where the band step from 0/0 to 3/3 read the whole creature again."""
+    first = next(p for p in _parts("Additive Evolution") if p.ability.endswith("|0"))
+    # the enchantment's one arrival (.64 a copy seen): 2 counters x 1.6 a counter
+    assert 1.9 < first.value < 2.3
+
+
+def test_a_waking_with_a_counter_for_each_other_one():
+    """Spire Mechcycle, a 5/4, awake for good with a +1/+1 counter for each other Mount
+    or Vehicle, the one it taps among them: its body as before (8.03), and half a point
+    for the counters."""
+    card = test_card("Spire Mechcycle")
+    how = an.becomes(card)
+    assert how is not None
+    assert how.counts
+    with_none = dataclasses.replace(how, counts="")
+    body = how.body
+    assert body is not None
+    grown, plain = (an._for_good(card, h, body, LIMITED) for h in (how, with_none))
+    assert 0.4 < grown - plain < 0.7
+
+
+def test_a_spacecraft_counts_itself_among_the_artifacts():
+    """Uthros Research Craft, a 0/8 flier at twelve charge counters with +1/+0 for each
+    artifact you control, itself one: a 1/8 at the least, which is worth what taps for
+    it and a little."""
+    body = card_body(test_card("Uthros Research Craft"))
+    assert body.counted is not None
+    assert (body.counted.power, body.counted.itself) == (1, True)
+    assert 0.2 < an.presence(test_card("Uthros Research Craft"), LIMITED).value < 0.7

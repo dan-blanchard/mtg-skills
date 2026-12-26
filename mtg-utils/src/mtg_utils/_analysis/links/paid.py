@@ -315,13 +315,13 @@ def _worth_nothing(got: Any, why: str) -> bool:  # noqa: ANN401 - any family's l
     from mtg_utils._analysis.links import boost_impact as bi
     from mtg_utils._analysis.links import fight_impact as fi
     from mtg_utils._analysis.links import mana_use as mu
+    from mtg_utils._analysis.links import trick_impact as tr
 
     if why == mu.NO_NET:
         return getattr(got, "kind", "") == "token"
     return why in {
-        bi.NO_CROSSING,
-        bi.TOP_BAND,
-        bi.REACH,
+        bi.NO_GAIN,
+        tr.SMALL_PUMP,
         ab.KEEPS_ITS_SIZE,
         fi.UNHURT,
     }

@@ -10,7 +10,6 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils import testkit
-from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import counter_impact as cn
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import mana_use as mu
@@ -74,7 +73,7 @@ def test_a_bite_with_no_pump_and_a_pump_in_another_mode_stay():
 def test_a_raise_under_the_runs_bands_is_its_zero():
     got = tr.tricks(card("Rabid Gnaw"), LIMITED)  # +1/+0
     assert (got.kills, got.kept, got.damage) == (0, 0, 0)
-    assert got.words == (bi.NO_CROSSING,)
+    assert got.words == (tr.SMALL_PUMP,)
 
 
 # invariant: phase gives the pump the counter's condition, and whose it is is unread

@@ -828,8 +828,8 @@ def step_at(
 def step_of(
     side: str,
     body: CreatureBody,
-    power: int,
-    toughness: int,
+    power: float,
+    toughness: float,
     turn: int,
     *,
     stock: bool = False,
@@ -924,12 +924,6 @@ def keyword_status(side: str, column: str, turn: int) -> str:
         return "stated tail"
     cells = body_presence_input()["keywords"][side][column]["turns"]
     return str(cells[str(turn)]["status"])
-
-
-def status_on(body: CreatureBody, board: Board) -> str:
-    """How a reading of ``body`` on ``board`` stands: quick pass where a row of the
-    quick pass reads it (:func:`quick_rows`), else :func:`board_status`."""
-    return quick_status(body, board_status(board))
 
 
 def _own_status(parts: Mapping[str, float], board: Board) -> str:
@@ -1510,6 +1504,14 @@ def _as_read(side: str, body: CreatureBody) -> CreatureBody:
     return replace(body, toughness=min(body.toughness or 0, most))
 
 
+def _own_half() -> float:
+    """The share of a round's worth your own turn is (``boost_impact``'s ``half_round``,
+    G223.1)."""
+    from mtg_utils._analysis.links import boost_impact as bi
+
+    return bi.ability_boost_rates()["read"]["half_round"][bi.TURN]["own"]
+
+
 def _rents(
     side: str,
     body: CreatureBody,
@@ -1545,15 +1547,12 @@ def _rents(
         points = _premium(side, body, turn, share, token=token)
         rows.append((EVASION_SOURCE, STATED, points))
     if body.own_turn is not None and held_back < 1:
-        # what a kind's attacks bring is its rent less a defender's of that kind: on
-        # your turn the other size's attacks, on theirs the printed size's blocks (by
-        # kind: nothing says how much of one point of size is the attack's)
-        power, toughness = body.own_turn
-        other = _kind(replace(body, power=power, toughness=toughness))
-        attacks = keyword_rent_of(side, defender, kind, turn) - keyword_rent_of(
-            side, defender, other, turn
-        )
-        rows.append((OWN_TURN_SOURCE, STATED, attacks * (1 - held_back)))
+        # on your turn, half of the round, the points its other size has more, as much
+        # power as toughness: over a round a point of toughness is worth the more, but
+        # as it blocks, and nothing says how much of either is the attack's (LOW)
+        more = (sum(body.own_turn) - (body.size or 0)) / len((POWER, TOUGHNESS))
+        points = step_of(side, body, more, more, turn) * _own_half()
+        rows.append((OWN_TURN_SOURCE, STATED, points * (1 - held_back)))
     why, lost = _blocks_lost(body, condition)
     if lost:
         # not blocking costs what not attacking does, and never more than there is
@@ -1677,9 +1676,8 @@ def rents_on(
 def rents_by_kind(body: CreatureBody, board: Board, turn: int) -> float:
     """The rents on own turn ``turn`` of a body of yours by its KIND, at each size it
     can have there, with its keywords' and its evasion's (``gamma`` times the plain
-    band's rent): the scale a boost is read on (a band's step), for the readers that
-    weigh a body against one or add one to it (a card bestowed; a token that lives by
-    its counters). :func:`rents_on` for every other."""
+    band's rent), for a token that lives by its counters, which the boost number adds
+    to it. :func:`rents_on` for every other."""
     gammas = evasion_input()["gamma"].values()
     firsts = [(int(b["turns"].split("-")[0]), float(b["gamma"])) for b in gammas]
     gamma = max(first for first in firsts if first[0] <= turn)[1]
@@ -1768,9 +1766,10 @@ def _charged(
                 rows.append((TAPPED_SOURCE, STATED, -tapped * there * weight))
             if charges >= needed:
                 rows += [
-                    (source, part, points * weight)
+                    (source, part, points * share * weight)
+                    for at, share in bodies_on(body, board, turn)
                     for source, part, points in _rents(
-                        side, body, turn, 0.0, board.conditional
+                        side, at, turn, 0.0, board.conditional
                     )
                 ]
         if charges >= needed and sum(points for _s, _p, points in rows) > 0:

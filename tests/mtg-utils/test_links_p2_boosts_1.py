@@ -85,10 +85,10 @@ def test_every_line_of_the_card_is_read(name):
 
 
 def test_reach_adds_nothing_to_what_blocks_fliers_already():
-    assert bi.keyword_rent("reach", "flying medium", 6) == 0
-    assert bi.keyword_rent("reach", "reach", 6) == 0
+    assert bi.keyword_worth("reach", 5, "flying", 6) == 0
+    assert bi.keyword_worth("reach", 5, "reach", 6) == 0
     # half of 4.8 at the counted fifth of blocks that are blocks of fliers
-    assert 0.4 <= bi.keyword_rent("reach", "neither medium", 6) <= 0.6
+    assert 0.4 <= bi.keyword_worth("reach", 5, "neither", 6) <= 0.6
 
 
 def test_a_counted_condition_weighs_an_event_by_turn():

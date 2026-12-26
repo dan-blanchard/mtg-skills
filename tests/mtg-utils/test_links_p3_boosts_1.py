@@ -162,7 +162,7 @@ def test_a_lowered_base_reads_each_side_as_the_other():
 @pytest.mark.parametrize(
     ("name", "unit", "word"),
     [
-        ("You Come to a River", 1, bi.NO_CROSSING),
+        ("You Come to a River", 1, tr.SMALL_PUMP),
         ("Power Depot", 4, bi.HANDED_ON),
     ],
 )
