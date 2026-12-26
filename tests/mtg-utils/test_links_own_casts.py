@@ -313,6 +313,19 @@ def test_no_more_are_turned_up_than_were_cast_face_down():
         )
 
 
+def test_what_a_turning_up_does_comes_as_often_as_it_was_turned():
+    """Unyielding Gatekeeper, "when this creature is turned face up, exile another target
+    nonland permanent": turned up .518 a copy in the logs, an opponent's creature there
+    on .915 of those turns: .474 gone. Its kind's cards, all turned up, .80. The 2/2 it
+    hands over falls by the same share and by the turns it comes later."""
+    card = testkit.test_card("Unyielding Gatekeeper")
+    assert _figure(card, ("removal", "theirs")) == pytest.approx(0.474, abs=0.01)
+    given = "bodies made (no token)", "theirs"
+    kind = _figures("Unyielding Gatekeeper", LIMITED)
+    was = next(v for (_f, part, _n), v in kind.items() if part == "theirs" and v < 0)
+    assert 0.35 < _figure(card, given) / was < 0.518 / 0.873
+
+
 def test_the_body_of_both_castings_adds():
     """The two castings share out one count, so the body is both together: no longer
     the better one alone."""
