@@ -48,8 +48,8 @@ def test_a_boost_is_near_its_hand_figure(name, low, high):
         (
             "Longshot Squad",
             1,
-            0.222,
-            0.366,
+            0.270,
+            0.330,
         ),  # the step on the same creature, 2026-12-25
         ("Diminisher Witch", 0, 1.10, 1.84),
         ("Gadwick's First Duel", 0, 1.35, 2.25),
@@ -57,8 +57,8 @@ def test_a_boost_is_near_its_hand_figure(name, low, high):
         (
             "Spiteful Hexmage",
             0,
-            -2.00,
-            -0.999,
+            -1.70,
+            -1.30,
         ),  # the step on the same creature, 2026-12-25
     ],
 )

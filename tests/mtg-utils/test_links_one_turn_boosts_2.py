@@ -116,7 +116,7 @@ def test_the_rise_is_from_the_average_creature_of_its_cast_turns():
 def test_a_base_no_larger_than_the_creature_takes_nothing_from_it():
     cell = bi.boost_inputs()["mix"]["board"]["5"]
     # a creature of size 1 gains a point
-    assert 0 <= ab._based((1, 1), cell, 5) < 0.01
+    assert 0 < ab._based((1, 1), cell, 5) < 0.01
     assert ab._based((4, 4), cell, 5) > 0
 
 

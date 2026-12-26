@@ -148,7 +148,8 @@ def test_a_prowess_reads_each_cast_by_itself(name):
         got = ab.ability_boosts(card, BOARDS[board])
         (part,) = (p for p in got.parts if p.ability.endswith("kw:Prowess"))
         assert not part.word, (name, board)
-        assert 0 < part.value < 1.5
+        # two casts that crossed a band together were .47 to .76 on limited
+        assert 0.2 < part.value < 0.45
     rows = [a for a in ac.classify(fm.card_row(card)) if a.keyword == "Prowess"]
     assert rows
     assert all(a.cls == "A" for a in rows), [a.cls for a in rows]

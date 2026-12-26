@@ -118,7 +118,7 @@ def test_target_mount_or_vehicle_reads_the_mounts():
     card = test_card("Daring Mechanic")
     (link,) = card_boost_links(card)
     whole = bi.link_boosted(bi.replace(link, narrowed=()), card, LIMITED).value
-    assert 0.03 < bi.link_boosted(link, card, LIMITED).value < 0.25 * whole
+    assert 0.03 < bi.link_boosted(link, card, LIMITED).value < 0.15 * whole
 
 
 def test_this_or_another_human_is_the_counted_humans():

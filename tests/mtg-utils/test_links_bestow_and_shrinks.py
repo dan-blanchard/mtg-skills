@@ -54,6 +54,7 @@ def test_the_creature_is_the_floor():
     assert bi.BESTOWED_NO_MORE in ac.ZERO_ANSWERS
 
 
+# invariant: a cost no mana pays is no cast, whatever a boost is worth
 def test_a_bestow_cost_no_mana_pays_adds_nothing(monkeypatch):
     monkeypatch.setattr(bi, "bestow_cost", lambda _card: 40)
     assert _part("Chromanticore").word == bi.BESTOWED_NO_MORE

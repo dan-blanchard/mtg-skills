@@ -55,6 +55,7 @@ def test_each_turns_worth_takes_that_turns_chance(name, board, by_hand):
     assert got.status == qp.QUICK
 
 
+# invariant: the turns a condition holds on, never what the boost is worth
 def test_a_condition_met_late_misses_the_early_turns():
     """Six lands: on turns 2 and 3 it never holds. Those turns are worth something too
     (a bigger boost is never worth less than none, G518 (a)), so the figure stays well

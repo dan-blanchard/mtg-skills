@@ -111,9 +111,9 @@ def test_the_creatures_that_attack_with_yours_are_yours():
 
 def test_a_choice_among_keywords_reads_the_best_alone():
     # menace or lifelink on a crime (.3 of 1.475 later turns): one keyword's half round,
-    # not two, .11 by hand and .10 for the creatures without it
+    # not two, .08 for the creatures without it
     got = ability_boosts(test_card("Rattleback Apothecary"), LIMITED)
-    assert 0.0646 < got.yours < 0.0913  # the step on the same creature, 2026-12-25
+    assert 0.070 < got.yours < 0.086  # the step on the same creature, 2026-12-25
 
 
 def test_a_single_attacking_creature_of_your_attack_trigger_is_yours():
@@ -139,9 +139,9 @@ def test_the_kind_a_chosen_target_is_named_by_stays_with_its_keyword():
 def test_a_counter_a_use_is_paid_no_more_often_than_it_entered_with():
     card = test_card("Atraxa's Skitterfang")
     assert {lk.counter_uses for lk in bo.card_boost_links(card)} == {3}
-    # the first three turns of each copy: 1.67 of 2.27 uses, about .60 of .822
+    # the first three turns of each copy: 1.67 of 2.27 uses, about .54 of .73
     got = ability_boosts(card, LIMITED).yours
-    assert 0.483 < got < 0.591, got  # the step on the same creature, 2026-12-25
+    assert 0.51 < got < 0.56, got  # the step on the same creature, 2026-12-25
 
 
 def test_the_line_of_two_boosts_with_one_link_is_opened():
