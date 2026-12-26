@@ -49,6 +49,14 @@ Guzzler .601 -> .123, Cephalid Coliseum .081 -> .118 and Thought Shucker .073 ->
 Barbarian Ring .169 -> .078 creatures. What no file counts keeps the general value and says HIGH (`errs.TO_USE`: Lilypad Village,
 Blitzball, Bonecache Overseer).
 
+**Two mends to these.** An ability that repeats waits for its "activate only if" too (`gates.cut`): nobody can begin to activate
+it on another turn (CR 602.5), so its player picks one that allows it; the figures above for such a line were each turn's share
+alone. What makes mana, a Treasure too, is still taken turn by turn. Read on limited: Minas Tirith .163 -> .345, Potioner's Trove
+1.59 -> 2.50 life, Baxter Building .205 -> .22, Bonders' Enclave .204 -> .225, Rivendell .151 -> .164. The two lands stay low: how
+often such a land is used at all is not counted, and their note says LOW (row R2E.large_creature.j2). And permanents paid as a line
+resolves ("you may sacrifice three other nonland permanents. If you do", CR 118.12) hold back what repeats, as a creature given up
+does: Scavenger's Talent's creature deaths stay .578, not 3.52.
+
 **What rightly keeps both** a counted share and the general value: a payment of mana nobody counts, another player's choice, a
 whole hand given up.
 
