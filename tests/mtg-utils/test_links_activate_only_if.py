@@ -22,10 +22,10 @@ from mtg_utils.testkit import test_card
         # {1}{U}, {T}: Scry 2, .73 uses. A legendary creature .33 .44 .48 .51 .53 of
         # turns 4 to 8: .36 uses, each worth just under half a card: .17
         (test_card("Rivendell"), 0.13, 0.19),
-        # {1}{W}, {T}: Draw a card, .73 uses. Two or more attackers on .18 .30 .35 .37
-        # .38 of turns 4 to 8 in the decks that play it, on .18 .26 .29 .30 .29 in all
-        # decks of its set: .25 uses or .18: .24 cards or .17
-        (test_card("Minas Tirith"), 0.14, 0.25),
+        # {1}{W}, {T}: Draw a card, .73 uses. The player waits for a turn that allows
+        # it: two or more attackers are there on some turn of .47 of games: .34 cards
+        # (two or more attackers on .18 to .38 of turns 4 to 8, turn by turn: .17)
+        (test_card("Minas Tirith"), 0.28, 0.45),
     ],
     ids=lambda x: x["name"] if isinstance(x, dict) else "",
 )
@@ -63,3 +63,12 @@ def test_what_no_file_counts_is_said_to_read_high():
     assert errs.TO_USE in errs.of_link(surveils, village)
     assert errs.TO_USE.way == errs.HIGH
     assert errs.TO_USE not in errs.of_link(draws, building)
+
+
+# invariant: a line that makes mana is taken turn by turn
+def test_a_treasure_behind_an_activate_only_if_is_taken_turn_by_turn():
+    """ "{T}: Create a Treasure token. Activate only if you've cast an instant or sorcery
+    spell this turn": .54 mana that had a use, the turn's own share on each turn; held
+    for the first such turn, as a card is, it would read .85, over its ceiling."""
+    sanar = test_card("Sanar, Unfinished Genius // Wild Idea")
+    assert 0.45 < _figure(sanar, "mana", "had a use") < 0.65

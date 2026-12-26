@@ -2191,8 +2191,14 @@ def cut(
 ) -> Profile:
     """``profile`` at the chance of the link's gates on each of its turns; what a level
     brings ``once`` comes on the turn the Class becomes it, and what waits at a step of
-    each turn the first time all of it is there (:func:`met_first`)."""
+    each turn the first time all of it is there (:func:`met_first`). An "activate only
+    if" waits for its condition though the ability repeats: its player picks a turn that
+    allows it (CR 602.5); what makes mana (a Treasure too) is taken turn by turn."""
+    from mtg_utils._analysis.links.labels import makes_mana
+    from mtg_utils._analysis.links.mana import ManaLink
+
     waits: list[tuple[Gate, When]] = []
+    mana = isinstance(link, ManaLink) and makes_mana(link)
     for gate in _asked_of(link):
         if gate.kind == LEVEL and once:
             profile = gained(gate, mana_value, board, stays)
@@ -2201,7 +2207,8 @@ def cut(
             growth = growing.Growth(gate.least, gate.mana)
             profile = growing.grown(profile, growth, mana_value, board, stays)
             continue
-        there = when(gate, mana_value, board, stays) if once else None
+        waiting = once or (gate.to_use and not mana)
+        there = when(gate, mana_value, board, stays) if waiting else None
         if there is not None and waits_to_be_used(link, (gate,)):
             waits.append((gate, there))
             continue
