@@ -483,14 +483,15 @@ def _tapped(
 def is_own_price(link: TapLink) -> bool:
     """Whether ``link`` taps UNTAPPED creatures you choose of any kind: what asks for an
     untapped one of yours is paid with it (CR 118.12's "if you do", or the instruction
-    that follows)."""
+    that follows). As many of your Gates or artifacts as you like are paid with the
+    same way: nobody taps one for nothing."""
+    paid = link.any_number if not link.creature else link.narrowed == ("Untapped",)
     return (
         link.verb == TAP
         and link.side == "yours"
         and link.who == "one"
-        and link.creature
         and not link.granted
-        and link.narrowed == ("Untapped",)
+        and paid
     )
 
 

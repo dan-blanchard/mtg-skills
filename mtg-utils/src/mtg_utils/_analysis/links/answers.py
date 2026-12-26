@@ -37,7 +37,12 @@ from mtg_utils._analysis.links.effect_events import (
     table,
 )
 from mtg_utils._card_ir.crosswalk.core import iter_nested_granted_effect_concepts
-from mtg_utils._card_ir.crosswalk.reads import counter_keyword, list_field, tag_of
+from mtg_utils._card_ir.crosswalk.reads import (
+    counter_keyword,
+    fixed_count,
+    list_field,
+    tag_of,
+)
 from mtg_utils._card_ir.mirror.runtime import MISSING
 
 if TYPE_CHECKING:
@@ -430,10 +435,22 @@ def _change(unit: AbilityUnit, change: object) -> str:
     return change_name(unit, change)
 
 
+def _as_it_would_have(unit: AbilityUnit, node: object) -> bool:
+    """Whether ``node`` is the one event a replacement replaces, once more ("instead you
+    scry 1, then that creature explores"): what that explore does is the line's that
+    made it, and no gain of this one (CR 614.6)."""
+    if unit.origin != "replacement" or tag_of(node) != getattr(
+        unit.node, "event", None
+    ):
+        return False
+    count = getattr(node, "count", None)
+    return count in (None, MISSING) or fixed_count(count, up_to=False) == 1
+
+
 def typed(unit: AbilityUnit) -> tuple[str, ...]:
-    """Every effect ``unit`` types, by its name, once a kind: its instructions, what a
-    static of it changes, and the effects of the text it hands out (a granted ability,
-    a token's own, an emblem's)."""
+    """Every effect ``unit`` types, by its name, once a kind: its instructions but the
+    event it replaces (:func:`_as_it_would_have`), what a static of it changes, and the
+    effects of the text it hands out (a granted ability, a token's own, an emblem's)."""
     handed = [
         _name(unit, c.node) for c in iter_nested_granted_effect_concepts(unit.node)
     ]
@@ -441,6 +458,7 @@ def typed(unit: AbilityUnit) -> tuple[str, ...]:
         _name(unit, c.node)
         for c in unit.effects
         if tag_of(c.node) != GENERIC
+        and not _as_it_would_have(unit, c.node)
         and not (handed and tag_of(c.node) == EMBLEM)
         and not cast_rider(unit, c.node)
     ]

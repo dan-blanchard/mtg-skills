@@ -758,6 +758,8 @@ def _draw_why(card: dict, link: DrawLink, board: Board) -> str:
     a cast on a face no turning is counted for."""
     if link.own_name and (alone := ck.no_second_copy(card, board)):
         return alone
+    if link.repeats_event and link.amount == 1:
+        return di.AS_IT_WOULD_HAVE
     if link.route != "discard":
         return di.NO_TURNING if di.unturned(link, card) else di.milled_word(link)
     if di.price_only(card, link, board):

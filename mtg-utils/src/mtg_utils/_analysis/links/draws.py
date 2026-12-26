@@ -95,6 +95,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_owner_player_scope,
     effect_player_reach,
     effect_scope_failed,
+    effect_takes_any_number,
     effect_wrapper_field,
     exclusive_arms,
     filter_controller,
@@ -2065,6 +2066,8 @@ def _amount_at(tree: ConceptTree, unit: AbilityUnit, link: DrawLink) -> DrawLink
                 continue
             before = tuple(nodes[: nodes.index(node)])
             key, times = how_many.amount_key(count, before, link.delivery)
+            if before and effect_takes_any_number(unit.node, before[-1]):
+                key = how_many.tapped_this_way(count, before) or key
             # (each mode of a spell is a unit of its own: Season of Loss)
             beside = [u for u in tree.units if link.delivery == "spell"]
             fed = [*nodes, *(c.node for other in beside for c in other.effects)]

@@ -180,7 +180,7 @@ def test_opposing_creatures_made_to_enter_tapped(name, hand, limited_status):
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Yotia Declares War", ta.OWN_TAP),
+        ("Dread Cacodemon", ta.OWN_TAP),
         ("Nature's Will", ta.NONCREATURE_TAP),
         ("Tractor Beam", ta.STOLEN),
         ("Reservoir Kraken", ta.UNREAD_SIDE),
@@ -191,6 +191,7 @@ def test_opposing_creatures_made_to_enter_tapped(name, hand, limited_status):
         ("Web-Shooters", ta.GRANTED),
     ],
 )
+# invariant: the words' cards; the one that taps artifacts as a price left them
 def test_an_unsized_link_reads_nothing_with_its_word(name, word):
     """Each word holds for its card: every part 0 on every board, the word left."""
     for board in BOARDS:
@@ -260,6 +261,7 @@ def test_a_lock_that_taps_under_a_condition_keeps_down_the_share_it_taps(
 
 
 # ── the registry and the readout ─────────────────────────────────────────────────
+# invariant: a sized tap and an own one that is no price, whichever card shows it
 def test_the_taps_row_sizes_a_tap_and_words_the_rest():
     """The coverage rows (Brawl board): a sized tap at this number's value, input
     stated; an own tap unsized with :data:`ta.OWN_TAP`."""
@@ -269,7 +271,7 @@ def test_the_taps_row_sizes_a_tap_and_words_the_rest():
     ((_link, row),) = fm.link_rows(taps, test_card("Dispatch"))
     assert (row["state"], row["input"]) == ("sized", "stated")
     assert _between(row["value"], 0.6484)
-    ((_link, row),) = fm.link_rows(taps, test_card("Yotia Declares War"))
+    ((_link, row),) = fm.link_rows(taps, test_card("Dread Cacodemon"))
     assert (row["state"], row["why"]) == ("unsized", ta.OWN_TAP)
 
 

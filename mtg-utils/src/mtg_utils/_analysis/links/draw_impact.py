@@ -2456,6 +2456,10 @@ AN_OUTCOME = "unsized: an exclusive outcome the quick pass does not weigh"
 OWNER_MAY_PLAY = "unsized: its owner may still play it: taxed, not lost"
 MADE_GOOD = "unsized: a hand discarded and made good card for card"
 PRICE_ONLY = "unsized: its price is read, its effect is not"
+#: "Instead you scry 1, then that creature explores": the explore itself.
+AS_IT_WOULD_HAVE = (
+    "0: the event it replaces comes as it would have: nothing more of it (CR 614.6)"
+)
 #: "Discard a card or pay 3 life": one price, and the way without the card costs less.
 PAID_OTHERWISE = "not counted: the price's other way costs less than a card"
 #: Words: a sized reading's stated choices.

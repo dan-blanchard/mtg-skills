@@ -121,9 +121,10 @@ either side (:data:`NO_LOSS`).
 NOT READ (a link counted 0, with its word, :attr:`NoncreatureRemoved.left`):
 damage of an X paid in cards or of a count nobody counts; a link of no type; a
 narrowing the supply cannot read (a mana value, a land type, a same-name rider); a
-rider on one object; the kinds of an ``Or`` arm whose own narrowing the leave links
-drop (``DeathLink.arms_dropped``: Boseiju, Who Endures's "nonbasic land"). A land
-removed is an event here; its WORTH in mana is a later decision (the design's A.2);
+rider on one object but an Equipment's on a creature (:data:`RIDES_ALONG`); the kinds
+of an ``Or`` arm whose own narrowing the leave links drop
+(``DeathLink.arms_dropped``: Boseiju, Who Endures's "nonbasic land"). A land removed is
+an event here; its WORTH in mana is a later decision (the design's A.2);
 every kind's worth is stated later and counted apart (the owner's decision).
 
 Nothing reads this number yet but the proof kit's coverage row.
@@ -184,6 +185,7 @@ from mtg_utils._analysis.links.impact import (
 )
 from mtg_utils._analysis.links.token_counts import face_x
 from mtg_utils._card_ir.crosswalk.reads import (
+    RIDER_ATTACHED,
     filter_core_types,
     list_field,
     or_arms,
@@ -300,6 +302,13 @@ LOYALTY = "unsized: damage of a size nobody knows to a planeswalker"
 NO_LOSS = "0: damage to a battle takes nothing from its controller (CR 310.12b)"
 UNREAD = "unsized: a narrowing the supply cannot read"
 RIDER = "unsized: a rider on one object"
+#: "Destroy up to one Equipment attached to that creature" (Light of Judgment): the
+#: creature is the line's own choice and the Equipment comes with it, so nobody waits
+#: for one; which of their creatures carries it nobody counted (CR 301.5).
+RIDES_ALONG = (
+    "stated: an Equipment on the creature the same line names is read wherever its"
+    " controller has one, attached to that creature or not: HIGH"
+)
 #: "All permanents attached to creatures": of this number's kinds an Equipment's
 #: (CR 301.5) and an Aura's alone can be, every other being unattached at once
 #: (CR 704.5p); the supply counts no attached one apart.
@@ -555,7 +564,7 @@ def admitted(link: DeathLink) -> Admitted | str:
     :data:`NO_LOSS`."""
     if link.route == _TO_A_BATTLE:
         return NO_LOSS
-    if link.rider:
+    if link.rider and not _rides_along(link):
         return RIDER
     kinds: list[str] = []
     for one in link.types:
@@ -620,6 +629,11 @@ def admitted(link: DeathLink) -> Admitted | str:
         tuple(mana_value),
         uncounted,
     )
+
+
+def _rides_along(link: DeathLink) -> bool:
+    """Whether ``link`` takes the Equipment attached to one creature."""
+    return link.rider == RIDER_ATTACHED and "Subtype:Equipment" in link.narrowed
 
 
 def reads_link(link: DeathLink, side: Side) -> bool:
@@ -772,7 +786,7 @@ def zero_word(link: DeathLink, board: Board) -> str:
     ):
         return UNREAD
     if isinstance(got, Admitted) and _board_status(board) != "measured":
-        if link.reach == "all":
+        if link.reach == "all" and not link.rider:
             return SWEEP_UNSIZED
         if {k for k, _c in got.kinds} == {"battle"} and not got.creatures:
             return NO_BATTLE
@@ -876,7 +890,10 @@ def one_board(
         words.add(NO_BATTLE)
     if carried:
         words.add(FLOOR)
-    if link.reach == "all":
+    if _rides_along(link):
+        words.add(RIDES_ALONG)
+        status = _worse(status, "stated")
+    elif link.reach == "all":
         # a sweep: the mean count of each kind, limited's alone: the counts do
         # not carry (the run's carry marks), so on Brawl and Commander it is
         # unsized (the owner's rule: a figure only where it was measured)
@@ -1040,7 +1057,7 @@ def _players(link: DeathLink, side: str, board: Board) -> int:
     if side == "yours":
         return 1
     every = (
-        (link.reach == "all" and not link.one_player)
+        (link.reach == "all" and not link.one_player and not link.rider)
         or link.each_player
         or link.per_opponent
     )
@@ -1051,7 +1068,12 @@ def _boards(link: DeathLink, side: str, board: Board) -> int:
     """The opponents' boards one target its controller aims is chosen among:
     every opponent's for a use that takes one permanent of one of them (a
     target, an edict of one target player's), else one."""
-    if side == "yours" or link.reach == "all" or _players(link, side, board) > 1:
+    if (
+        side == "yours"
+        or link.reach == "all"
+        or link.rider
+        or _players(link, side, board) > 1
+    ):
         return 1
     return board.opponents
 
@@ -1307,7 +1329,7 @@ def _reading(
             take = _Take(Kinds(), Kinds(), "", frozenset())
         elif known and by_turn:
             moment = "instant" if _at_instant_speed(card, read) else "start"
-            held = hold and _levelled(read, board)
+            held = hold and not read.rider and _levelled(read, board)
 
             parts = [
                 (
@@ -1341,7 +1363,7 @@ def _reading(
             take = _capped(take, got, side, by_turn, board, players, boards)
         if (
             timed(read, board)
-            and not take.words & HELD_WORDS
+            and not take.words & (HELD_WORDS | {RIDES_ALONG})
             and take.kinds.total + take.creatures.total
         ):
             # a one-shot its player times that the held reading does not read
