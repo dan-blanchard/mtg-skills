@@ -408,11 +408,8 @@ def _premium(
     worth back."""
     size = band(body.size or 0)
     plain = replace(body, flying=False, reach=False, keywords=frozenset())
-    flier = replace(plain, flying=True)
-    adds = rent_of(side, flier, turn, token=token) - rent_of(
-        side, plain, turn, token=token
-    )
-    avoided = 1 - _still_blocked(flier, size)
+    adds = flying_adds(side, plain, turn, token=token)
+    avoided = 1 - _still_blocked(replace(plain, flying=True), size)
     return adds * share / avoided * _still_blocked(body, size)
 
 
@@ -724,6 +721,15 @@ def size_worth(
     return sum(points for _status, points in rows)
 
 
+def _stands_at(body: CreatureBody) -> tuple[int, int]:
+    """The power and toughness a body comes with: each -1/-1 counter it enters with
+    takes one from each (CR 122.1a)."""
+    return (
+        max(0, (body.power or 0) - body.counters),
+        max(0, (body.toughness or 0) - body.counters),
+    )
+
+
 def figures_of(
     side: str,
     body: CreatureBody,
@@ -739,9 +745,7 @@ def figures_of(
     power 0 its own step, its toughness read no further than the file says (it assigns
     no combat damage, CR 510.1a). Each with the file's own status, ``stated tail`` past
     the last rated turn, ``carried`` past the size line."""
-    # each -1/-1 counter it enters with takes one from each (CR 122.1a)
-    power = max(0, (body.power or 0) - body.counters)
-    toughness = max(0, (body.toughness or 0) - body.counters)
+    power, toughness = _stands_at(body)
     name, what = class_of(body), "stock" if stock else "rent"
     of = body_presence_input()["curve"][side][name]
     none, skew = of["power 0"], of["skew"]
@@ -773,6 +777,71 @@ def stock_of(side: str, body: CreatureBody, turn: int, *, token: bool = False) -
     turns it still stays included (:func:`figures_of`)."""
     figures = figures_of(side, body, turn, stock=True, token=token)
     return sum(points for _said, points in figures)
+
+
+def flying_adds(
+    side: str,
+    body: CreatureBody,
+    turn: int,
+    *,
+    stock: bool = False,
+    token: bool = False,
+) -> float:
+    """What flying adds to a body of this power and toughness that does not fly: the
+    curve's line for fliers less its own class's, a turn's rent or the ``stock``."""
+    read = stock_of if stock else rent_of
+    flier = replace(body, flying=True)
+    return read(side, flier, turn, token=token) - read(side, body, turn, token=token)
+
+
+def step_at(
+    side: str,
+    name: str,
+    size: float,
+    power: float,
+    toughness: float,
+    turn: int,
+    *,
+    stock: bool = False,
+) -> float:
+    """What ``power`` and ``toughness`` points more add to a creature ALREADY OUT of the
+    class ``name`` whose power and toughness together are ``size``, measured on the same
+    creature with and without them (the inputs file's ``step``, STATED): for the one own
+    turn ``turn`` (an anthem's, an Equipment's), or from it on (``stock``: a counter's).
+    Each point of power and of toughness at its own figure, one that lies past the size
+    the file bends at with the ``bend`` too; a point taken is the same with its sign.
+    NEVER a difference of two bodies' rents (:func:`rent_of`): between two cards the
+    size holds the card, and the bigger one's shorter stay."""
+    block, what = body_presence_input()["step"], "stock" if stock else "rent"
+    of, bends_at = block[side][name], block["meta"]["past size"]
+    past = max(0, size + power + toughness - bends_at) - max(0, size - bends_at)
+    return sum(
+        points * _cell(of[kind][what], turn)
+        for kind, points in (("P", power), ("T", toughness), ("bend", past))
+    )
+
+
+def step_of(
+    side: str,
+    body: CreatureBody,
+    power: int,
+    toughness: int,
+    turn: int,
+    *,
+    stock: bool = False,
+) -> float:
+    """:func:`step_at` for a body of known power and toughness, as it stands without
+    them. No more is taken than it has; one with no power before nor after gains nothing
+    by toughness past what the curve reads of it (``power 0``: it assigns no combat
+    damage, CR 510.1a)."""
+    name = class_of(body)
+    had, held = _stands_at(body)
+    has, holds = max(0, had + power), max(0, held + toughness)
+    if not had and not has:
+        none = body_presence_input()["curve"][side][name]["power 0"]
+        most = none["toughness read as at most"]
+        held, holds = min(held, most), min(holds, most)
+    return step_at(side, name, had + held, has - had, holds - held, turn, stock=stock)
 
 
 def keyword_columns(body: CreatureBody) -> tuple[str, ...]:

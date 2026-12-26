@@ -20529,6 +20529,7 @@
    "recounted": "the CURVE blind, 2026-12-24 (impact/rederive-body-sizes/notes.md): it stands. The two mends made after that, power 0 and `step`, checked by another on the same day (impact/check-mend-body-sizes, drafts/check-mend-body-sizes.md): both stand",
    "decided after figures were seen": "two things in this file (G762, 2026-12-24): power 0 (toughness past 4 adds nothing; never above power 1) and the counter's `step` (X without the event `step`; the modal cards left in it: the note written beforehand had them out, and was changed with the figures in sight, because the saved sums cannot leave a single card out; G763). The curve's own rules were fixed beforehand",
    "what": "+1 power or +1 toughness on a creature ALREADY OUT, by class and own turn: `stock` (a counter: from that turn on), `rent` (one turn of an anthem, an Equipment, a one-turn pump), solved on the class's MEAN stay",
+   "past size": 6,
    "status": "STATED",
    "rule": "H's slope (rarity, other numbers, Vehicles, growth columns held), times X over Y where X is the smaller, never above the curve's own slope on that turn",
    "X leaves out": "the event `step`: a creature that puts a counter on itself every turn (Warden of the Grove; Mister Hyde, Monster Within; Sab-Sunen, Luxa Embodied; Savanti Romero, Time's Exile): its count is its age, there is nothing to hold it against. With it the factors were .739 and .952",
