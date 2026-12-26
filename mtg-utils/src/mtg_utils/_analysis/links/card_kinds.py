@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Mapping
 from dataclasses import replace
-from functools import cache
+from functools import cache, partial
 from importlib import resources
 from typing import TYPE_CHECKING, Any
 
@@ -226,17 +226,27 @@ def own_copies(row: str, before: float, asks: int, card: dict, board: Board) -> 
     return min(found, asks) if asks else found
 
 
+def _of_a_set(names: str, held: Mapping[str, Any]) -> float:
+    """The share of the nonland cards one set's decks play (``held``) that are of the
+    subtypes ``names`` joins, 0 where none of them is there."""
+    if names in held["lines"]:
+        return float(held["lines"][names])
+    return min(1.0, sum(held["subtypes"].get(one, 0.0) for one in names.split("|")))
+
+
 def of_spells(word: str, asker: str = "") -> float:
     """The share of a deck's nonland cards that are of the subtypes ``word`` names
     (``kinds:Dwarf|Equipment``), over the sets that play them; a kind none of the
     counted sets plays reads the middle one of those they do; 0 for land types alone.
-    For a card the file by set holds, of the sets that play it (:func:`in_its_sets`)."""
+    For a card the file by set holds, of the sets that play it (:func:`in_its_sets`):
+    its row of the kind, or of kinds one line names together, else its rows of the
+    single subtypes added (a card of two of them counts twice: high)."""
     names = word.partition(":")[2]
     if set(names.split("|")) <= set(in_decks()["lands"]):
         return 0.0
     if sets_of(asker):
         # none there (Caves are lands, and no row counts them): the pooled reading
-        own = in_its_sets(asker, lambda held: float(held["lines"].get(names, 0)))
+        own = in_its_sets(asker, partial(_of_a_set, names))
         if own:
             return own
     spells = in_decks()["spells"]

@@ -2721,6 +2721,8 @@ FAMILIES: tuple[Family, ...] = (
             and link.delivery not in ("begin_game", "emblem")
             # a number nobody knows how to make is the games' to teach
             and not (link.nobody_counts and not link.itself)
+            else "begins in play"
+            if link.creature and link.delivery == "begin_game"
             else "put into play"
         ),
     ),

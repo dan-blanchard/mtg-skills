@@ -195,7 +195,8 @@ def test_a_look_for_a_kind_no_share_says_is_unsized(name) -> None:
     ("name", "looked", "amount", "takes"),
     [
         ("Break Out", 6, 1, (("creature",),)),
-        ("Zimone's Experiment", 5, 2, (("creature",),)),
+        # "up to two": one of them is the land that goes onto the battlefield
+        ("Zimone's Experiment", 5, 1, (("creature",),)),
         ("Knight-Errant of Eos", 6, 2, (("creature", "unread"),)),
     ],
 )

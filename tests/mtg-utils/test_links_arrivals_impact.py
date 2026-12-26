@@ -570,6 +570,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/cost_impact.py",
         # how many of the casts made the token that holds a counter (R2K.S4.b6)
         "_analysis/links/counter_impact.py",
+        # the small creature cards a return to hand finds in your graveyard (RK.1)
+        "_analysis/links/draw_impact.py",
         "_analysis/links/families.py",
         # its own return, as an event a trigger of the card's waits for
         "_analysis/links/fed.py",

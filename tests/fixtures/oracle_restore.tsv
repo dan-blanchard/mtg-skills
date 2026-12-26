@@ -226,6 +226,7 @@ Alabaster Mage	s
 Alaborn Zealot	r
 Alacrian Armory	sr
 Alania, Divergent Storm	u
+Alchemist's Gift	rrr
 Alchemist's Refuge	rr
 Alchor's Tomb	r
 Aleatory	u
@@ -495,6 +496,7 @@ Aron, Benalia's Ruin	s
 Arrogant Poet	rd
 Arterial Flow	ss
 Artful Dodge	r
+Arthur, Marigold Knight	u
 Artillery Blast	r
 Artist's Talent	rrss
 Artistic Process	sssr
@@ -512,6 +514,7 @@ Ash Zealot	r
 Ash, Party Crasher	s
 Ashad, the Lone Cyberman	s
 Ashcloud Phoenix	rs
+Ashcoat of the Shadow Swarm	rsr
 Ashen Powder	r
 Ashen Rider	ss
 Ashenmoor Liege	r
@@ -1055,6 +1058,7 @@ Bountiful Promenade	rr
 Bounty Agent	r
 Bounty Board	rsr
 Bounty Hunter	ss
+Bounty of Might	ttt
 Bounty of Skemfar	u
 Boxing Ring	sr
 Brackish Blunder	sr
@@ -1216,6 +1220,7 @@ Bygone Bishop	r
 Cabal Coffers	r
 Cabal Pit	rss
 Cabal Ritual	r
+Cabaretti Ascendancy	rrr
 Cabaretti Revels	r
 Cache Grab	u
 Cackling Counterpart	r
@@ -1265,6 +1270,7 @@ Canoptek Spyder	s
 Canoptek Wraith	rsr
 Canopy Stalker	r
 Canopy Vista	uur
+Cantankerous Keepers	r
 Canyon Vaulter	r
 Capenna Express	r
 Capital City	rru
@@ -1453,6 +1459,7 @@ Chaotic Transformation	rr
 Chapel Shieldgeist	r
 Charcoal Diamond	rr
 Charge	s
+Charge the Sanctum	sss
 Charging Griffin	s
 Chariot of the Sun	r
 Charismatic Conqueror	rr
@@ -1665,6 +1672,7 @@ Conspiracy	r
 Constricting Sliver	s
 Construction Arsonist	r
 Consulate Crackdown	s
+Consult the Star Charts	u
 Consuming Aberration	r
 Consuming Ashes	sr
 Consuming Fervor	s
@@ -1916,8 +1924,10 @@ Dance of the Manse	rr
 Dance of the Tumbleweeds	rr
 Dandân	s
 Danitha, Benalia's Hope	r
+Danitha, Sword of Hope	s
 Danny Pink	rs
 Dapper Shieldmate	r
+Daredevil, Man Without Fear	rrr
 Darien, King of Kjeldor	r
 Darigaaz Reincarnated	r
 Darigaaz's Whelp	r
@@ -2289,6 +2299,7 @@ Downwind Ambusher	sr
 Dowsing Dagger	rs
 Dowsing Device	sr
 Dr. Eggman	srrr
+Dr. Leonard "Bones" McCoy	rsr
 Dracoplasm	s
 Drag the Canal	sr
 Drag to the Bottom	r
@@ -2416,6 +2427,7 @@ Eagle's Rescue	r
 Early Harvest	r
 Early Winter	sr
 Earth Village Ruffians	r
+Earth's Mightiest Heroes	u
 Earth-Cult Elemental	r
 Earthbender Ascension	rrsrd
 Earthbending Lesson	r
@@ -2449,6 +2461,7 @@ Edgar, King of Figaro	s
 Edgar, Master Machinist	r
 Edge Rover	r
 Edge of Autumn	ru
+Edgewall Inn	rrrr
 Edgewall Innkeeper	s
 Edgewall Pack	s
 Edric, Spymaster of Trest	r
@@ -3226,6 +3239,7 @@ Generous Plunderer	srr
 Generous Soul	r
 Genesis	rs
 Genesis Storm	ur
+Genesis Ultimatum	u
 Genesis Wave	u
 Genju of the Cedars	rrr
 Genju of the Falls	rrr
@@ -3608,6 +3622,7 @@ Hajar, Loyal Bodyguard	s
 Hakbal of the Surging Soul	rrr
 Hakim, Loreweaver	s
 Hakka, Whispering Raven	d
+Hakoda, Selfless Commander	s
 Halana and Alena, Partners	ss
 Halana, Kessig Ranger	rs
 Haldir, Lórien Lieutenant	rr
@@ -3813,6 +3828,7 @@ High-Society Hunter	rss
 Highway Robbery	sssdu
 Higure, the Still Wind	rur
 Hinder	rr
+Hindering Light	rs
 Hinterland Harbor	rr
 Hinterland Logger	r
 Hire a Crew	s
@@ -4052,6 +4068,7 @@ Inti, Seneschal of the Sun	sssrr
 Into the Fae Court	sr
 Into the Roil	sr
 Into the Story	s
+Intrepid Paleontologist	rs
 Intrepid Stablemaster	ru
 Intrude on the Mind	rrrr
 Intruder Alarm	s
@@ -4090,6 +4107,7 @@ Inverted Iceberg	us
 Inverter of Truth	r
 Investigator's Journal	ssr
 Invigorate	s
+Invigorated Rampage	sr
 Invisible Woman, Sue Storm	r
 Invocation of the Founders	u
 Involuntary Cooldown	sr
@@ -4677,6 +4695,7 @@ Long-Range Sensor	rs
 Longshot Squad	u
 Longtusk Stalker	rrrr
 Lonis, Cryptozoologist	rrrr
+Loot, Exuberant Explorer	u
 Loot, the Anomaly	s
 Loran of the Third Path	rs
 Lord Skitter's Blessing	s
@@ -4988,6 +5007,7 @@ Midnight Clock	rssrs
 Midnight Crusader Shuttle	rrrr
 Midnight Mayhem	ss
 Midnight Reaper	s
+Midnight Scavengers	s
 Might of the Masses	s
 Might of the Meek	srs
 Mightform Harmonizer	r
@@ -5081,6 +5101,7 @@ Mizzix of the Izmagnus	r
 Mizzix's Mastery	rrs
 Mjölnir, Hammer of Thor	rur
 Mjölnir, Storm Hammer	rrr
+Mm'menon, the Right Hand	u
 Mob Justice	s
 Mob Rule	rrrrrr
 Mobile Homestead	rr
@@ -5508,6 +5529,7 @@ Olivia's Wrath	r
 Olivia, Mobilized for War	sr
 Olivia, Opulent Outlaw	ss
 Oloro, Ageless Ascetic	srsr
+Oltec Matterweaver	sr
 Olórin's Searing Light	r
 Omarthis, Ghostfire Initiate	sr
 Omega, Heartless Evolution	rr
@@ -5775,6 +5797,7 @@ Pia and Kiran Nalaar	ss
 Pick Up the Pace	r
 Pick Your Poison	sss
 Piety Charm	ss
+Pillage the Bog	uu
 Pillar Launch	ss
 Pillar Tombs of Aku	rr
 Pillar of the Paruns	u
@@ -6169,12 +6192,14 @@ Razorkin Needlehead	r
 Razzle-Dazzler	sr
 Reach Through Mists	s
 Reactor Raid	ss
+Ready	ss
 Reality Ripple	r
 Reality Scramble	u
 Reality Shift	sr
 Reality Smasher	r
 Reality Twist	r
 Realm of Koh	rrr
+Realmwalker	r
 Realmwright	r
 Reanimate	rs
 Reanimate#2	rs
@@ -6598,6 +6623,7 @@ Savage Ventmaw	u
 Savanti Romero, Time's Exile	sr
 Saving Grasp	r
 Savior of Ollenbock	rrr
+Savior of the Small	s
 Savor	ss
 Savra, Queen of the Golgari	rrs
 Savvy Trader	sr
@@ -6697,6 +6723,7 @@ Sedge Sliver	r
 See the Truth	u
 Seed Guardian	r
 Seedling Charm	drs
+Seeds of Strength	ttt
 Seedship Agrarian	rs
 Seek Thrills	u
 Seeker of Skybreak	s
@@ -6818,6 +6845,7 @@ Sheoldred	rs
 Sheoldred's Edict	sss
 Sheoldred, Whispering One	sr
 Sheoldred, the Apocalypse	sr
+Shepherd of the Clouds	u
 Shield Broker	rr
 Shield Wall	s
 Shield-Wall Sentinel	r
@@ -7842,6 +7870,7 @@ Theorist's Sanctum	ru
 There and Back Again	urrsr
 Thermo-Alchemist	ss
 Thespian's Stage	rr
+They Came from the Pipes	rs
 Thief of Existence	srs
 Thief of Sanity	rr
 Thieves' Tools	s
@@ -8601,6 +8630,7 @@ Wax-Wane Witness	s
 Way of the Cryomancer	ru
 Way of the Mind Sculptor	rr
 Wayfarer's Bauble	r
+Wayspeaker Bodyguard	ss
 Waystone's Guidance	r
 Wayward Angel	s
 We Say Thee Nay!	u
@@ -8697,6 +8727,7 @@ Will, Scion of Peace	r
 Willbender	r
 Willbreaker	r
 Willie Lumpkin, Postman	rr
+Willing	s
 Willow Geist	ss
 Wilt-Leaf Liege	r
 Windbrisk Heights	rrrr

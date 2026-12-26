@@ -13,6 +13,7 @@ from dataclasses import replace
 
 import pytest
 
+from mtg_utils._analysis.links import card_kinds
 from mtg_utils._analysis.links.card_kinds import off_the_top
 from mtg_utils._analysis.links.draw_impact import (
     cards_gained,
@@ -736,10 +737,14 @@ def test_an_ungated_and_a_gated_play_off_the_top_together(board):
     """Augur of Autumn ({1}{G}{G}): "You may play lands from the top of your
     library. As long as you control three or more creatures with different
     powers, you may cast creature spells from the top of your library." The
-    lands each turn it is out, the creatures once at the value:
-    0.5 x 2.2711 + 0.70 x 0.5 x 0.8372 = 1.4286 on limited (it read 1.5542)."""
+    lands each turn it is out, the creatures once at the value, each at what a deck
+    holds of the kind over what it holds of spells (.425 / .575 = .739, and .597):
+    0.5 x .739 x 2.2711 + 0.70 x 0.5 x .597 x 0.8372 = 1.0145 on limited."""
     out = sum(w for _t, w in turn_weights(3, board, "creature", 0))
-    hand = STATED * out + COND * STATED * cast_by(3, board, "creature")
+    lands = inputs()["stated"]["hand_land_share"]["value"]
+    creatures = card_kinds.played(lambda kinds, _mv: "Creature" in kinds)
+    hand = STATED * lands / (1 - lands) * out
+    hand += COND * STATED * creatures * cast_by(3, board, "creature")
     got = cards_gained(test_card("Augur of Autumn"), board)
     assert got == pytest.approx(hand, rel=WITHIN)
 

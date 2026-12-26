@@ -9192,3 +9192,34 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   +2/+2 for the turn either way: phase types "it gets +1/+1" on the spell itself (`SelfRef`) below the "instead" it does mark, and
   `trick_impact._pump` adds every raise of the unit. For our parser: that "it" is the target. No card of limited's pool.
 - **The better mode of a pump is chosen by the life point of own turn 5** (row B6.13), whatever turn it is cast on.
+
+### Left by "what a look, a permission or a return holds of its kind" (2026-12-25)
+
+- **For our own parser**: "legendary and/or enchantment cards" reads as cards that are both (Nashi, Searcher in the Dark: the cards
+  to the hand unread, its count is the combat damage); "and the other into your graveyard" is on no node (Steam Augury, Intrude on
+  the Mind, Epiphany at the Drownyard: what goes to your graveyard is not milled, LOW).
+- **A return of one of two kinds reads the creature cards alone**, LOW: "artifact or creature" (Interceptor Mechan, Pyretic
+  Rebirth), "creature or planeswalker" (Archenemy's Charm), "creature or enchantment" (Neva, Stalked by Nightmares), "creature or
+  battle" (Wildwood Escort), "instant, sorcery, or creature" (Possessed Skaab). A put of "power equal to or less than this" (Body
+  Launderer), "total mana value 4 or less" (Lively Dirge, Joshua, Phoenix's Dominant, The Rise of Sozin) or "mana value X" (Relentless
+  Dead, Fabrication Foundry) reads any card of the kind, HIGH. Every line: `impact/judged-looks/kinds.tsv`.
+- **Terms no file counts stand at the condition value .7**: "historic" (Samwise Gamgee), "that has an Adventure" (Edgewall Inn),
+  "with different mana values" (Long Rest), a mana value under the card's own power in a look (Ayesha Tanaka, Armorer, whose power is
+  printed). HIGH for the rare ones; a count of a deck's cards by those terms would end it. "With no abilities" is the ladder's `seldom`.
+- **Looks whose count nobody holds** keep their old reading: Choco, Seeker of Paradise and Karn, Living Legacy (an event's amount),
+  Sinuous Benthisaur (a sum of two counts). Mikey & Don, Party Planners' permission for lands or three kinds is as good as any.
+- **"Repeat this process" is counted once** outside a search: Zimone and Dina (at eight lands), Grindstone, The Tale of Tamiyo, Ad
+  Nauseam. Claim Jumper's second search is the ladder's `sometimes`: no file counts two lands behind.
+- **The counter number for "that targets you or a permanent you control" is itself low** (Hindering Light and Keep Safe .11 spells
+  stopped; .394 casts a copy in the logs): the draw beside it reads the ladder's `even` instead, .37. HIGH for Teferi's Response,
+  which waits for a spell or ability aimed at a LAND: of what kind the target is stands on no link.
+  Spell Snuff's draw is a line of its own and is not bound to its counter (HIGH).
+- **When a line's own logged uses are read** in place of the general ones, the narrower kind's chance of lying in the graveyard
+  (`draw_impact._narrowed_find`) is to be lifted with the condition: a logged use had its target (CR 603.3d).
+- **Lands put onto the battlefield by a look for "permanent cards"** (Genesis Ultimatum 2.1 a cast, Genesis Wave) are on no figure,
+  LOW: the mark of the arrivals says so, and the mana number reads no such put.
+- **You Meet in a Tavern**, "You may reveal any number of creature cards from among them and put them into your hand": the sentence is
+  `Unimplemented` in phase's tree, yet the meter counts its line as closed, by the look before it (.88 cards; 1.29 is right). For our
+  own parser; until then the line is to be opened.
+- **A creature that begins the game in play** (Quicksilver, Brash Blur) has the event and no points: a copy in the opening hand would
+  be cast on an early turn anyway, so its gain is about its one mana; no reading holds that difference.

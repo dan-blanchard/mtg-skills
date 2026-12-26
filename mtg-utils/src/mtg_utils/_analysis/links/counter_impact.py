@@ -836,7 +836,7 @@ _NO_MANA = "ManaSpentCondition"
 _COSTS_NOTHING = "mv0"
 
 
-def _names_its_target(link: CounteringLink) -> bool:
+def names_its_target(link: CounteringLink) -> bool:
     """Whether the counter takes any spell with a target of a kind ("that targets an
     artifact or creature you control") and asks nothing else of it."""
     arms = link.arms or (CounterArm(link.what, link.types, link.narrowed),)
@@ -926,7 +926,7 @@ def plain_parts(
     if word == LATER and _for_no_mana(link):
         return _free_spells_stopped(card, link, board)
     shares = (1.0, 1.0) if word == RETURNING else arm_shares(link, board)
-    aimed = _names_its_target(link)
+    aimed = names_its_target(link)
     if shares is None and aimed:
         # what an opponent aims at your permanents is an instant or a sorcery (an Aura
         # reads nothing: LOW), at the one condition value: how many are nobody counts

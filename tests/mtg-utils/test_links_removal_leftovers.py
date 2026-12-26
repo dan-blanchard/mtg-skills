@@ -102,8 +102,10 @@ def test_returns_that_do_not_read_the_cast_share(name, limited):
     ("name", "limited", "brawl"),
     [
         # "..., then discard a card": the discard is made whatever the return found
-        # (the instant's return carries it; the sorcery's has none)
-        ("Shreds of Sanity", 0.855, 0.667),
+        # (the instant's return carries it; the sorcery's has none). One of either is
+        # there at .965 of the .725 casts; instants are .46 of them, sorceries .56:
+        # 1 - .035 ** .46 = .79 and .85, less the card discarded, a quarter of one back
+        ("Shreds of Sanity", 0.641, 0.500),
         # "you may discard a card. If you do, return ...": the discard is the
         # return's price, paid only where the return has its card: the whole use
         # takes the found share, as before the mend (targets before costs:

@@ -1675,6 +1675,10 @@ def _route_reads(
         chance = 1.0
         if link.if_it_is_one:
             chance *= ck.off_the_top((ck.LAND,)) * qp.factor(qp.row(LOOKED_LAND_ROW))
+        if read.again:
+            # the second search, where you are still behind with the first one's land:
+            # no file counts two lands behind, so the ladder's step
+            chance *= 1 + qp.step("sometimes")
         if read.in_place:
             chance *= 1 - board.conditional
         elif read.conditional or read.opponent_pays:

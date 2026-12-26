@@ -173,17 +173,17 @@ def test_a_gated_dig_at_the_use_rate(board):
     """Vivien's Grizzly ({2}{G}): "{3}{G}: Look at the top card of your
     library. If it's a creature or planeswalker card, you may reveal it and
     put it into your hand. If you don't put the card into your hand, put it
-    on the bottom of your library." The look is a filtered card each use
-    (0.95 x 0.25 x U, U the uses at the four-mana use rate, 0.2738 on
-    limited); the move to hand is gated and was counted once at the cast
-    (0.8372): it reads the share of a deck's cards that are creatures or
-    planeswalkers (row R2D.G2.c1: .345), not the condition value, and the rest of
-    its own "if you don't" no more: 0.0650 + 0.95 x 0.345 x 0.2738 = 0.155."""
+    on the bottom of your library." The move to hand is gated and was counted once
+    at the cast (0.8372): it reads the share of a deck's cards that are creatures or
+    planeswalkers (row R2D.G2.c1: .345), not the condition value, each use (U, the
+    uses at the four-mana use rate, 0.2738 on limited). The look is a filtered card
+    (0.95 x 0.25 x U) where the card is not taken, .655 of them: one card is taken or
+    left, never both. 0.0426 + 0.95 x 0.345 x 0.2738 = 0.133."""
     used = _used(3, board, 4, "mana")
     once = cast_by(3, board, "creature")
     assert used < once
     top = off_the_top(("Creature", "Planeswalker"))
-    hand = DELIVERED * QUARTER * used + DELIVERED * top * used
+    hand = DELIVERED * QUARTER * (1 - top) * used + DELIVERED * top * used
     got = cards_gained(test_card("Vivien's Grizzly"), board)
     assert got == pytest.approx(hand, rel=WITHIN)
 

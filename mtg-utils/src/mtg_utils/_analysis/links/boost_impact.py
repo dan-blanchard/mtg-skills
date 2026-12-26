@@ -3023,6 +3023,10 @@ def holding(
     if (left := gates.missed(link, card)) is not None:
         return gates.when(left, printed_value(card), board, stays_as(card))
     kind, least, others = link.asks
+    if (top := gates.of_the_top(kind, card, link)) != kind:
+        # "exile the top card of your library. If that card is a Hero card, …"
+        share = gates.on_top(top, str(card.get("name") or ""))
+        return None if share is None else lambda _turn: share
     may_be_it = gates.out_and_named(said or kind, card, link, others=others)
     if not (kind := gates.asked_by(kind, card)):
         return None
@@ -3118,7 +3122,7 @@ def rider_holds(link: BoostLink, card: dict, board: Board) -> When | None:
         # you pick one of your creatures that has a counter, where there is one
         return lambda turn: 1 - board.none_named("yours", board.with_counter, turn=turn)
     said = link.asks[0] if link.asks else ""
-    if link.asks and said.startswith(having.TARGET):
+    if link.asks and gates.of_the_top(said, card, link).startswith(having.TARGET):
         kind = said.removeprefix(having.TARGET)
         if having.CREATURE not in kind.split(_AND):
             kind = f"{having.CREATURE}{_AND}{kind}"

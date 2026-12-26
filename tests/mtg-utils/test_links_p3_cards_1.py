@@ -47,8 +47,9 @@ def _line(name: str, unit: int) -> ac.Ability:
         # twice by the turn after with .26, by the next with .37; .13 uses x .95 x (two
         # cards and two filtered)
         ("Izoni, Center of the Web", "draw", "yours", 0.26, 0.34),
-        # .85 Foods a round, .87 cast: three made by the second turn .24, the third .46
-        ("Samwise Gamgee", "draw", "yours", 0.135, 0.18),
+        # .85 Foods a round, .87 cast: three made by the second turn .24, the third .46,
+        # and a HISTORIC card there to return, which nobody counts: .7 of any card's
+        ("Samwise Gamgee", "draw", "yours", 0.095, 0.125),
         # five mana, one Clue a turn: three by the third turn out, .18 of the copies seen
         # at .6, beside the Clues' own cards .764
         ("Tamiyo's Journal", "draw", "yours", 0.84, 0.98),

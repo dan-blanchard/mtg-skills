@@ -548,6 +548,7 @@ def link_arrived(
 ) -> ar.LinkArrived:
     """``arrivals_impact.link_arrivals`` with the put creature's body where the quick
     pass read the link as events alone; every other reading unchanged."""
+    link = ar.as_it_stands(link)
     got = ar.link_arrivals(link, card, board, timed=timed, repeat=repeat)
     read = not got.status or bool(got.events.presence)
     if read or (got.status != qp.QUICK and not (link.lasts or link.fights_after)):

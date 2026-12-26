@@ -591,26 +591,41 @@ def token_makers(
         node
         for _cnode, node in instructions(unit.effects)
         if makes_creature_tokens(tree, unit, node)
-        or _copies_its_own_token(tree, unit, node)
+        or copies_its_own_token(tree, unit, node)
     )
 
 
-def _copies_its_own_token(
+def copies_its_own_token(
     tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode
 ) -> bool:
     """Whether a Saga's chapter copies "target token you control" after an earlier one
-    made a creature token (Three Blind Mice): that token is there to copy."""
+    made a creature token (Three Blind Mice), or an ability a token of the kind it makes
+    itself (:func:`copies_what_it_makes`): that token is there to copy."""
     target = getattr(node, "target", None)
-    return (
-        tag_of(node) == "CopyTokenOf"
-        and "Saga" in tree.card_subtypes
-        and filter_predicates(target) == ("Token",)
-        and not filter_core_types(target)
-        and any(
-            other is not unit and makes_creature_tokens(tree, other, one)
-            for other in tree.units[: tree.units.index(unit)]
-            for _cnode, one in instructions(other.effects)
-        )
+    if tag_of(node) != "CopyTokenOf" or filter_predicates(target) != ("Token",):
+        return False
+    if filter_core_types(target):
+        return copies_what_it_makes(unit, node)
+    return "Saga" in tree.card_subtypes and any(
+        other is not unit and makes_creature_tokens(tree, other, one)
+        for other in tree.units[: tree.units.index(unit)]
+        for _cnode, one in instructions(other.effects)
+    )
+
+
+def copies_what_it_makes(unit: AbilityUnit, node: object) -> bool:
+    """Whether an ability copies a token you control of card types that another of its
+    instructions gives a creature token ("Create a 1/1 colorless Gnome artifact creature
+    token", or "a token that's a copy of target artifact token you control": Oltec
+    Matterweaver)."""
+    target = getattr(node, "target", None)
+    kinds = set(filter_core_types(target))
+    if not kinds or filter_predicates(target) != ("Token",):
+        return False
+    return any(
+        tag_of(one) == "Token"
+        and {"Creature", *kinds} <= set(map(str, list_field(one, "types")))
+        for _cnode, one in instructions(unit.effects)
     )
 
 

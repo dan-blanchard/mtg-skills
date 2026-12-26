@@ -91,8 +91,10 @@ HAND = {
     ("ghostform", "limited"): (0.524, 5.33, 0, 0),
     ("fortitude", "limited"): (0.494, 4.57, 0, 0),
     ("minion", "limited"): (0.480, 4.19, 0, 0),
-    ("company", "limited"): (0.701, 7.08, 0, 0),
-    ("company", "brawl"): (0.497, 5.14, 0, 0),
+    # of six cards, .222 creatures of mana value 3 or less: one at .778, a second at
+    # .399, so 1.177 a cast for the one that was read (.701 and .497 casts)
+    ("company", "limited"): (0.825, 8.33, 0, 0),
+    ("company", "brawl"): (0.585, 6.05, 0, 0),
     # craft (CR 702.167a): impact/arriving-bodies/hand_craft2.py, at the artifact's
     # own class (its own share 0.857, wait 2); the file's mana value 1, cost 3
     ("landmark", "limited"): (0.518, 7.41, -0.67, 0),
@@ -245,7 +247,7 @@ def test_a_card_that_begins_in_play_is_priced_once():
     assert link.delivery == "begin_game"
     assert _read("quicksilver")[POINTS] == 0
     assert FAMILY.learned is not None
-    assert FAMILY.learned(link, None) == "put into play"
+    assert FAMILY.learned(link, None) == "begins in play"
 
 
 @pytest.mark.parametrize("card", ["kaito", "garruk"])
