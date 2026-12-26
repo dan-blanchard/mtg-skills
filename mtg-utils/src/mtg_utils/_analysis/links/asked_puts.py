@@ -110,6 +110,10 @@ def _under(
     from mtg_utils._analysis.links import arrivals_impact as ar
 
     keys = ar._bound_keys()  # noqa: SLF001
+    if ar._was_there(link, card):  # noqa: SLF001
+        # the line's count holds a card under the bound: the kinds of the nearest cell
+        at = max(bound, keys[0])
+        return 1.0, (f"{_CMC}:LE:{at}",) if at <= keys[-1] else ()
     if bound < 1:
         return 0.0, ()
     if bound > keys[-1]:
@@ -143,7 +147,12 @@ def _thinned(
     share: float, bound: int | None, link: EnterLink, card: dict, board: Board
 ) -> float:
     """How often a graveyard that holds a card under ``bound`` holds one of the
-    ``share`` of them that is asked for, on the mean turn of the card's casts."""
+    ``share`` of them that is asked for, on the mean turn of the card's casts; always
+    where the line's own count holds that it did."""
+    from mtg_utils._analysis.links import arrivals_impact as ar
+
+    if ar._was_there(link, card):  # noqa: SLF001
+        return 1.0
     held = _held(bound, link, card, board)
     return (1 - (1 - held) ** share) / held if held else 0.0
 

@@ -596,6 +596,7 @@ READ_BY = frozenset(
         "BodyLink",
         "DrawLink",
         "EffectEventLink",
+        "EnterLink",
         "GraveyardLink",
         "LifeLink",
         "MadeBodyLink",

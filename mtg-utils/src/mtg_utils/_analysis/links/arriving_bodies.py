@@ -11,6 +11,8 @@ of the games going on, times the share of such creatures still out, times its re
   card's OWN before its kind's (:func:`_share`), from the turns the card leaves play
   (CR 700.4; a new object, CR 400.7), its own printed body; a ``trigger`` that asks a
   price reads its own upper end (G578), a free one the free cards' ratio held at 1;
+  Where the return's line has a count of its own (``own_counts``), the count is the
+  returns, turn by turn, and no share is asked;
 * craft (CR 702.167a, ``craft``): the artifact is cast at its own class's share and
   wait, the return comes at the counted share from the next own turn the mana fits, its
   body is the back face's; the materials given up are not charged;
@@ -34,7 +36,7 @@ from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import creature_body as cb
-from mtg_utils._analysis.links import having
+from mtg_utils._analysis.links import having, own_counts
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import _bound, _mix
 from mtg_utils._analysis.links.boosts import P1P1
@@ -314,7 +316,12 @@ def returns(
                     came * share * (now - before) * reaches[at] / reaches[start]
                 )
             before = now
-    return tuple(sorted(out.items()))
+    ours = tuple(sorted(out.items()))
+    if link is None:
+        return ours
+    return own_counts.level(
+        link, ours, own_counts.left_of(link, lambda _turn: _uncounted(link, board))
+    )
 
 
 def arrives_with(link: EnterLink) -> tuple[int, int]:
@@ -414,6 +421,46 @@ def _after_its_card(card: dict, board: Board, turn: int) -> float:
     return 1 - both / whole if whole else 0.0
 
 
+def _leaves_after(turn: int, card: dict, on: Board) -> list[tuple[int, float]]:
+    """The own turns on which a creature of ``card``'s cost that comes on own turn
+    ``turn`` has left, each with the share of the games that reach it it goes in."""
+    start = 1 / on.reaches[turn] if on.reaches[turn] > 0 else 0.0
+    stay = dict(from_turn(turn, on, "creature", 0, printed_value(card), start))
+    out: list[tuple[int, float]] = []
+    for at, there in stay.items():
+        if at + 1 >= len(on.reaches) or on.reaches[at] <= 0:
+            continue
+        reach = on.reaches[at + 1] / on.reaches[at]
+        out.append((at + 1, max(0.0, there * reach - stay.get(at + 1, 0.0))))
+    return out
+
+
+def _back_too_soon(
+    turns: list[tuple[int, float]], card: dict, board: Board
+) -> list[tuple[int, float]]:
+    """Of the counted ``turns``' returns, those that come while the body number has no
+    copy gone that has not come back: such a copy left sooner than a creature of its
+    cost does, and the body it had is read at that creature's stay (``body_presence``).
+    A copy discarded or milled was never in play: read low by those."""
+    on = bp.read_on(board)
+    gone = dict(leave_turns(printed_value(card), board, "creature"))
+    back, waiting = dict(turns), 0.0
+    out: list[tuple[int, float]] = []
+    for turn in range(1, len(on.reaches)):
+        if on.reaches[turn - 1] > 0:
+            waiting *= on.reaches[turn] / on.reaches[turn - 1]
+        waiting += gone.get(turn, 0.0)
+        count = back.get(turn, 0.0)
+        due = min(count, waiting)
+        waiting -= due
+        if count > due:
+            out.append((turn, count - due))
+        # one that comes too soon leaves in the place of the body it had
+        for at, share in _leaves_after(turn, card, on) if due else ():
+            gone[at] = gone.get(at, 0.0) + due * share
+    return out
+
+
 def _again(
     turns: list[tuple[int, float]], card: dict, board: Board
 ) -> list[tuple[int, float]]:
@@ -426,14 +473,8 @@ def _again(
     for _ in on.reaches:
         after: dict[int, float] = {}
         for turn, count in last.items():
-            start = 1 / on.reaches[turn] if on.reaches[turn] > 0 else 0.0
-            stay = dict(from_turn(turn, on, "creature", 0, printed_value(card), start))
-            for at, there in stay.items():
-                if at + 1 >= len(on.reaches) or on.reaches[at] <= 0:
-                    continue
-                reach = on.reaches[at + 1] / on.reaches[at]
-                gone = max(0.0, there * reach - stay.get(at + 1, 0.0))
-                after[at + 1] = after.get(at + 1, 0.0) + count * gone * share
+            for at, gone in _leaves_after(turn, card, on):
+                after[at] = after.get(at, 0.0) + count * gone * share
         for turn, count in after.items():
             out[turn] = out.get(turn, 0.0) + count
         last = after
@@ -464,7 +505,8 @@ def _own_returns(
     turns = [
         (t, x * held) for t, x in returns(kind, _cost(kind, link), card, board, link)
     ]
-    if link.comes_again:
+    counted = link.own_use is not None and link.own_use.holds
+    if link.comes_again and not counted:
         turns = _again(turns, card, board)
     points = one_turn_share(link, card) * sum(
         x
@@ -479,10 +521,15 @@ def _own_returns(
         )
         for t, x in turns
     )
-    if (twice := _past_its_leavings(kind, card)) > 0:
-        # one card stands once: the first body's rents on the turns after such a death
+    # one card stands once: the first body's rents on the turns after such a death
+    if counted:
+        twice = _back_too_soon(turns, card, board)
+    else:
+        early = _past_its_leavings(kind, card)
+        twice = [(t, early * x) for t, x in turns if early]
+    if twice and arrival_class(stays_as(card)) != "instant or sorcery":
         front = cb.card_body(card)
-        points -= twice * sum(x * body_worth(front, card, board, t) for t, x in turns)
+        points -= sum(x * body_worth(front, card, board, t) for t, x in twice)
     return sum(x for _t, x in turns), points
 
 
@@ -565,7 +612,7 @@ def link_arrived(
 ) -> ar.LinkArrived:
     """``arrivals_impact.link_arrivals`` with the put creature's body where the quick
     pass read the link as events alone; every other reading unchanged."""
-    link = ar.as_it_stands(link)
+    link = ar.as_it_stands(own_counts.on(card, link, board))
     got = ar.link_arrivals(link, card, board, timed=timed, repeat=repeat)
     read = not got.status or bool(got.events.presence)
     if read or (got.status != qp.QUICK and not (link.lasts or link.fights_after)):
@@ -633,7 +680,7 @@ def reads_the_back(card: dict, board: Board) -> bool:
     return any(
         way(link, card) in _AS_THE_BACK
         and link_arrived(link, card, board).events.presence > 0
-        for link in ar.counted_links(card)
+        for link in ar.links_on(card, board)
     )
 
 
@@ -646,7 +693,7 @@ def asked(card: dict, board: Board) -> tuple[float, float]:
     """(the mana that had a use the returns ask, the cards put from your hand), per
     seen copy, the best of an ability's modes and abilities added."""
     units: dict[str, tuple[float, float]] = {}
-    for link in ar.counted_links(card):
+    for link in ar.links_on(card, board):
         got = link_arrived(link, card, board)
         kind = way(link, card)
         if got.status != qp.QUICK or not got.events.presence:
@@ -673,7 +720,7 @@ def price(card: dict, board: Board) -> tuple[float, float, float]:
     """(the cards of your hand, the life, the permanents) a cast from your graveyard
     gives up beside its mana, per seen copy, as often as it is made."""
     cards = life = permanents = 0.0
-    for link in ar.counted_links(card):
+    for link in ar.links_on(card, board):
         if link.route != CAST:
             continue
         returned = link_arrived(link, card, board).events.yours_creature

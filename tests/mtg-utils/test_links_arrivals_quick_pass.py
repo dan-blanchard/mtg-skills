@@ -95,7 +95,8 @@ def test_a_rows_example_reads_its_hand_value(row, board):
     word left."""
     name, _word, part = EXAMPLES[row]
     events, presence = HAND[(row, board)]
-    got = ar.arrivals(test_card(name), BOARDS[board])
+    # the row's own reading: a card's own count is not in it (``own_counts``)
+    got = ar.arrivals(test_card(name), {**BOARDS, "limited": LIMITED}[board])
     assert _within(getattr(got, part).value, events), (row, board)
     assert _within(got.presence.value, presence), (row, board)
     assert getattr(got, part).status == qp.QUICK

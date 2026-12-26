@@ -114,6 +114,7 @@ from mtg_utils._analysis.links import (
     deaths,
     gates,
     having,
+    own_counts,
     taken_together,
 )
 from mtg_utils._analysis.links import body_presence as bp
@@ -793,9 +794,16 @@ def use_plan(link: EnterLink, card: dict, board: Board) -> _Repeat:
         printed_value(card),
         as_it_ends(card, _as_life(read), board),
         stays_as(card),
-        note=noted.append,
+        note=own_counts.told(read, noted.append),
     )
     side = _YOURS if each_player_puts(link) else _ZONE_SIDES[link.zone_whose]
+    if read.own_use is not None and read.own_use.holds:
+        # the Class's level and the card's own death among the count's uses
+        at = own_counts.at_its_gates(read, own_counts.level(read, ()), card, board)
+        seen = tuple(dict.fromkeys(noted))
+        return _Repeat(
+            read, once=False, profile=at, noted=seen, side=side, moment=_moment(link)
+        )
     if link.class_level:
         profile = gates.gained(
             gates.level_gate(card, link.class_level),
@@ -813,12 +821,30 @@ def use_plan(link: EnterLink, card: dict, board: Board) -> _Repeat:
         for turn, count in use_plan(own, card, board).profile:
             both[turn] = both.get(turn, 0.0) + count
         profile = tuple(sorted(both.items()))
+    profile = own_counts.level(read, profile, _left(read, card, board))
     # the reading the ceiling took counts once where the conservative rule
     # still holds it back (``life_impact.uses``)
     once = bool(held_back(_as_life(read), board))
     return _Repeat(
         read, once, profile, tuple(dict.fromkeys(noted)), side, _moment(link)
     )
+
+
+def _left(link: EnterLink, card: dict, board: Board) -> Callable[[int], float] | None:
+    """``own_counts.level``'s ``met``: the share the number takes off the uses of
+    ``link`` afterwards for the line's own condition (:func:`_sized`)."""
+    past, met = gates.lifted(link, card, board)
+    left = met * (board.conditional if past.conditional else 1.0)
+    return own_counts.left_of(link, lambda _turn: left)
+
+
+def _was_there(link: EnterLink, card: dict) -> bool:
+    """Whether the line's own count holds that the card ``link`` takes out of a
+    graveyard was there (``own_counts.aimed``: it is a target)."""
+    counted = link.own_use
+    if counted is None or not counted.holds or link.from_zone != "graveyard":
+        return False
+    return own_counts.aimed(card, link, "Graveyard")
 
 
 def _repeating(links: list[EnterLink], card: dict, board: Board) -> list[_Repeat]:
@@ -857,11 +883,12 @@ def _repeating(links: list[EnterLink], card: dict, board: Board) -> list[_Repeat
                 )
                 left *= _share(cell, bound) / _share(cell, None) if left else 1.0
             found = _read(link, on, turn, board, bound, plan.moment)
-            got = (
-                min(min(found.held * found.count, left / out) * count, left)
-                if out > 0
-                else 0.0
-            )
+            if _was_there(plan.read, card):
+                got = count * found.count
+            elif out > 0:
+                got = min(min(found.held * found.count, left / out) * count, left)
+            else:
+                got = 0.0
             taken[key] = taken.get(key, 0.0) + got
             if on == _ONE:
                 plan.theirs += got
@@ -1021,6 +1048,7 @@ def link_arrivals(
     of the card's links read together (:func:`arrivals`); ``timed`` is a
     one-shot's. A link the number words is read by the quick pass's row for its
     word where one reads it (:func:`quick_reading`), else 0."""
+    link = own_counts.on(card, link, board)
     link = as_it_stands(gates.beside(link, card))
     if link_word(link):
         got = quick_reading(link, card, board) or LinkArrived(Events())
@@ -1082,17 +1110,16 @@ def _sized(
     if repeat is not None:
         cards, points, theirs = repeat.cards, repeat.points, repeat.theirs
     else:
-        rows = gates.cut(
-            link,
-            arrival_rows(card, board),
-            printed_value(card),
-            board,
-            stays_as(card),
-            once=True,
-        )
+        rows = _once(link, card, board)
+        there = _was_there(link, card)
+        timed = timed and not there
 
         def read(on: str):  # noqa: ANN202 — own turn -> _Graveyard
-            return lambda turn: _read(link, on, turn, board, bound)
+            def at(turn: int) -> _Graveyard:
+                found = _read(link, on, turn, board, bound)
+                return found._replace(held=1.0) if there else found
+
+            return at
 
         cards = points = 0.0
         for on, times in sides or ((side, 1),):
@@ -1118,6 +1145,17 @@ def _sized(
         inputs,
         presence_inputs if got.presence else (),
     )
+
+
+def _once(link: EnterLink, card: dict, board: Board) -> tuple[tuple[int, float], ...]:
+    """Own turns and the uses on them of a one-shot used as its card arrives, at its
+    line's own count (``own_counts.level``)."""
+    value, stays = printed_value(card), stays_as(card)
+    rows = arrival_rows(card, board)
+    if link.own_use is not None and link.own_use.holds:
+        return own_counts.at_its_gates(link, own_counts.level(link, ()), card, board)
+    rows = gates.cut(link, rows, value, board, stays, once=True)
+    return own_counts.level(link, rows, _left(link, card, board))
 
 
 def _repeat_marks(link: EnterLink, repeat: _Repeat | None) -> list[str]:
@@ -1309,6 +1347,22 @@ def die_share(link: EnterLink) -> float:
     )
 
 
+def _hand_holds(link: EnterLink, turn: int) -> float:
+    """The chance your hand on own turn ``turn`` holds a card of the types ``link`` puts
+    from it, for a line whose uses are counted: the card is chosen as the ability
+    resolves (CR 608.2c), so a use is logged with none in hand. What else it asks of
+    the card is unread (high)."""
+    from mtg_utils._analysis.links import draw_impact as di
+
+    types = frozenset(link.types)
+    asked = _EVERY_PERMANENT if PERMANENT in types else types - {_LAND}
+    lands = ck.off_the_top((ck.LAND,))
+    of_it = (1 - lands) * ck.played(lambda has, _mv: bool(has & asked))
+    if {PERMANENT, _LAND} & types:
+        of_it += lands
+    return 1 - math.exp(-di._hand_at(turn) * of_it)  # noqa: SLF001
+
+
 def _by_uses(
     link: EnterLink, card: dict, board: Board, row: Mapping[str, Any]
 ) -> LinkArrived:
@@ -1328,7 +1382,13 @@ def _by_uses(
     if link.saddled:
         share *= having.turn_counts()["saddled"]
     used.extend(plan.noted)
-    cards = sum(count for _turn, count in plan.profile) * _per_use(link) * share
+    counted = plan.read.own_use
+    asks_the_hand = counted is not None and counted.holds and link.from_zone == "hand"
+    cards = sum(
+        count * (_hand_holds(link, turn) if asks_the_hand and not link.itself else 1.0)
+        for turn, count in plan.profile
+    )
+    cards *= _per_use(link) * share
     marks = [EVENTS_ONLY]
     if puts_their_own(link):
         marks.append(OPPOSING_BODIES)
@@ -1409,10 +1469,11 @@ def _noncreature(link: EnterLink, card: dict, board: Board) -> LinkArrived:
     most = 1.0 if link.count == _COUNT_ONE else _per_use(link)
     every = link.count not in (_COUNT_ONE, _COUNT_UP_TO)
     cards = 0.0
-    for turn, weight in arrival_rows(card, board):
+    there = 1.0 if _was_there(link, card) else 0.0
+    for turn, weight in _once(link, card, board):
         cell = supply_cell(_YOURS, turn)
         held = max(0.0, float(cell[_NONLAND_PERMANENT][_MEAN]) - float(cell[_MEAN]))
-        cards += weight * (held if every else min(most, held))
+        cards += weight * max(there, held if every else min(most, held))
     inputs = ((SUPPLY, board_status(board)), *_chance_inputs(link, board, used))
     return LinkArrived(_put(link, cards * share), "", "", (UNTIMED,), inputs)
 
@@ -1854,6 +1915,9 @@ def _of_a_kind(link: EnterLink, card: dict, board: Board) -> LinkArrived | None:
     for turn, count in plan.profile:
         if link.from_zone == "graveyard":
             there = _kind_there(asks, supply_cell(_YOURS, turn, plan.moment))
+            if _was_there(plan.read, card):
+                cards += count
+                continue
             each = 1 - math.exp(-there)  # at least one, of a mean of so few
             if link.count in _EVERY and not any(_X in t for t in link.narrowed):
                 each = there
@@ -1898,6 +1962,11 @@ def _of_a_kind(link: EnterLink, card: dict, board: Board) -> LinkArrived | None:
 
 def counted_links(card: dict) -> list[EnterLink]:
     return list(card_enter_links(card))
+
+
+def links_on(card: dict, board: Board) -> list[EnterLink]:
+    """``card``'s links, each with its line's own count on it (``own_counts.on``)."""
+    return [own_counts.on(card, link, board) for link in counted_links(card)]
 
 
 def _by_unit(
@@ -1988,7 +2057,7 @@ def arrivals(
     (:data:`TIMED`); ``False`` the supply at the cast turn alone. ``read``: a link's
     reading in place of :func:`link_arrivals` (``arriving_bodies.link_arrived``,
     which gives a quick put's events their body)."""
-    links = counted_links(card)
+    links = links_on(card, board)
     scored: list[tuple[Events, EnterLink]] = []
     left: list[tuple[str, str]] = []
     by_part: dict[str, list[str]] = {name: [] for name in Events._fields}

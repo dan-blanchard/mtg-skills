@@ -12,6 +12,8 @@ from mtg_utils import testkit
 from mtg_utils._analysis import value_readout
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import animated as an
+from mtg_utils._analysis.links import arrivals_impact as ar
+from mtg_utils._analysis.links import arriving_bodies as arb
 from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import cast_turn as ct
@@ -281,3 +283,102 @@ def test_the_kinds_board_reads_no_payment_of_the_card():
             bare, LIMITED, 3, turn, 3
         )
     assert not an.paid_said(card, LIMITED)
+
+
+# ── What comes back or is put into play ──────────────────────────────────────
+
+
+def _put(name, board=COUNTED):
+    """(what a card's line puts onto the battlefield a game, its bodies' worth)."""
+    card = testkit.test_card(name)
+    got = arb.arrivals(card, ways.as_cast(card, board))
+    return got.yours_creature.value, got.presence.value
+
+
+@pytest.mark.parametrize(
+    ("name", "uses"),
+    [
+        ("Reassembling Skeleton", 1.2815),  # {1}{B} from the graveyard
+        ("Tunnel Rats", 0.4009),
+        ("Unstoppable Slasher", 0.6531),  # it dies and comes back
+        ("Molten Gatekeeper", 0.2847),  # unearth
+        ("Bloodghast", 0.8338),  # a land of yours comes
+        # its return after a return is in the count
+        ("Nine-Lives Familiar", 1.7022),
+    ],
+)
+def test_a_card_comes_back_as_often_as_it_was_logged(name, uses):
+    assert _put(name)[0] == pytest.approx(uses, abs=0.01)
+
+
+@pytest.mark.parametrize(
+    ("name", "uses"),
+    [
+        # "return target creature card": without one there is no use to log
+        ("Broodheart Engine", 0.5156),
+        ("Whip of Erebos", 0.7423),
+        ("Cleric Class", 0.3648),
+        # "with mana value less than or equal to ...": the bound is on the target
+        ("Alesha, Who Laughs at Fate", 1.1436),
+        # two in three of its offers were declined
+        ("Zoraline, Cosmos Caller", 0.5688),
+    ],
+)
+def test_a_counted_return_of_a_target_found_its_card(name, uses):
+    assert _put(name)[0] == pytest.approx(uses * 0.95, abs=0.01)
+
+
+def test_a_put_chosen_as_it_resolves_is_logged_with_none_in_hand():
+    """ "You may put a creature card with lesser power from your hand onto the
+    battlefield" (CR 608.2c): 1.07 attacks, each with a creature card in hand in .7."""
+    puts, _worth = _put("Shadowfax, Lord of Horses")
+    assert 0.6 < puts < 0.85
+
+
+def test_a_condition_asked_as_it_resolves_is_still_asked():
+    """Barrowin attacks .59 times whether or not a dungeon is completed."""
+    assert _put("Barrowin of Clan Undurr")[0] < 0.1
+
+
+def test_a_return_other_cards_set_off_is_only_brought_down():
+    """Three Clues given up in a turn, .017 a game (it read .53)."""
+    assert _put("Briarbridge Patrol")[0] <= 0.017
+    assert _put("Briarbridge Patrol", LIMITED)[0] > 0.4
+    # a combat it did damage in, the opponent at 10 or less: .013
+    assert _put("Bloodfeather Phoenix")[0] <= 0.0128
+
+
+def test_a_card_that_comes_back_too_soon_stands_once():
+    """The Skeleton comes back 1.28 times; a creature of its cost has left and not come
+    back in fewer: the rest came while the body number holds the first one in play."""
+    card = testkit.test_card("Reassembling Skeleton")
+    board = ways.as_cast(card, COUNTED)
+    link = ar.links_on(card, board)[0]
+    turns = list(arb.returns(arb.PAID, 2, card, board, link))
+    soon = math.fsum(n for _turn, n in arb._back_too_soon(turns, card, board))
+    assert 0.3 < soon < 0.8
+    body = bp.usual(arb.cb.card_body(card))
+    whole = math.fsum(n * arb.body_worth(body, card, board, t) for t, n in turns)
+    assert _put("Reassembling Skeleton")[1] < whole
+    # and all of its bodies together are worth no more than one that never leaves
+    once = _figure("Reassembling Skeleton", "body", "creature body")
+    stands = math.fsum(
+        reach * sum(p for _s, _p, p in bp.rents_on(body, board, turn))
+        for turn, reach in enumerate(board.reaches)
+        if turn > 1
+    )
+    assert once + _put("Reassembling Skeleton")[1] < stands
+
+
+def test_a_return_is_paid_as_often_as_it_came():
+    """{1}{B} for each of 1.28 returns, at the share of the mana that had a use."""
+    card = testkit.test_card("Reassembling Skeleton")
+    counted, _cards = arb.asked(card, ways.as_cast(card, COUNTED))
+    kinds, _cards = arb.asked(card, ways.as_cast(card, LIMITED))
+    assert counted / kinds == pytest.approx(1.2815 / 0.62, rel=0.25)
+
+
+def test_the_kinds_board_reads_no_count_of_a_return():
+    """# invariant: Brawl, Commander and the kind's board keep their figures."""
+    assert _put("Reassembling Skeleton", LIMITED)[0] < 0.7
+    assert _put("Whip of Erebos", LIMITED)[0] < 0.4
