@@ -1406,9 +1406,8 @@ def _held_by_cast(
     one stock holding every use of that cast (:func:`_held_tokens` on the board
     of that cast, :func:`_cast_on`), weighted by the share of games that cast it
     then; a card cast on one turn only (on curve) reads as before. A line's own count
-    (:func:`used`) is of all casts: a repeating one raises or lowers each cast's uses
-    alike."""
-    total = 0.0
+    (:func:`used`) is of all casts together: a repeating one raises or lowers each
+    cast's uses alike, so that all of them add up to the count."""
     plain = sum(n for _t, n in uses(link, when, as_it_ends(card, link, board), stays))
     counted = used(link, card, board, when, stays)
     by_cast = link.repeatable or link.counted  # an amount counted by the cast's turn
@@ -1423,15 +1422,21 @@ def _held_by_cast(
             for turn, count in counted
             if count and board.reaches[turn] > 0
         )
-    times = sum(n for _t, n in counted) / plain if plain else 1.0
-    for cast, share in board.arrival.turns(when, board.reaches, arrival_class(stays)):
-        at = _cast_on(board, cast, when)
-        ends = as_it_ends(card, link, at)
-        profile = tuple(
-            (turn, count * times)
-            for turn, count in uses(link, when, ends, stays)
-            if count
+    casts = [
+        (share, at, uses(link, when, as_it_ends(card, link, at), stays))
+        for cast, share in board.arrival.turns(
+            when, board.reaches, arrival_class(stays)
         )
+        for at in (_cast_on(board, cast, when),)
+    ]
+    made = sum(n for _t, n in counted)
+    times = 1.0
+    if made != plain:
+        whole = sum(share * n for share, _at, used_so in casts for _t, n in used_so)
+        times = made / whole if whole else 1.0
+    total = 0.0
+    for share, at, used_so in casts:
+        profile = tuple((turn, n * times) for turn, n in used_so if n)
         if profile:
             total += share * _held_tokens(link, card, at, profile, held, deck, chance)
     return total
@@ -1755,9 +1760,7 @@ def _route_reads(
 
     def made(read: ManaLink) -> float:
         # a second copy of the card to discard, as often as a game sees one
-        # (a counted use had it)
-        held_so = read.own_use is not None and read.own_use.holds
-        copy = board.second_copy() if read.needs_copy and not held_so else 1.0
+        copy = board.second_copy() if read.needs_copy else 1.0
         chance = 1.0
         if link.if_it_is_one:
             chance *= ck.off_the_top((ck.LAND,)) * qp.factor(qp.row(LOOKED_LAND_ROW))
@@ -1804,6 +1807,9 @@ def _route_reads(
         repeating = _at_its_rate(route, board, stays)
         if repeating is not None:
             repeating = own_counts.at_its_rate(route, repeating)
+            if route.own_use and route.own_use.holds and not route.conditional:
+                # the word on "whenever equipped creature ..." is in the count
+                repeating = replace(repeating, conditional=False)
         # counting once is a ceiling (the owner's ruling of 2026-12-02)
         return made(route), (None if repeating is None else made(repeating))
 

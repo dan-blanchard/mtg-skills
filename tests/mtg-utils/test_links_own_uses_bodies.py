@@ -66,6 +66,8 @@ def _makes(name, unit, board=COUNTED):
             0.478,
         ),  # attacks while saddled: no share of attacks on top
         ("Mardu Hordechief", 0, 0.791),  # "if you attacked this turn" (CR 603.4)
+        ("Searslicer Goblin", 0, 2.219),  # the same asked at each end step
+        ("Broodrage Mycoid", 0, 0.642),  # a ceiling, its condition not taken off again
         ("Kavaron Harrier", 0, 0.814),  # 1.162 attacks, "you may pay {2}" at .7
         ("Iroh, Tea Master", 1, 1.928),  # 2.754 combats, "when you do" at .7
     ],
@@ -92,13 +94,15 @@ def test_a_token_for_each_counter_its_own_line_puts_there_grows_by_the_counted_u
 
 def test_two_arms_of_one_paragraph_are_shares_of_the_same_copies():
     """Ponyback Brigade enters face up or is turned up (.514 a copy, both), three
-    Goblins each time; Autarch Mammoth enters or attacks (1.171), one Elephant."""
+    Goblins each time; Autarch Mammoth enters or attacks (1.171), one Elephant; Warped
+    Tusker is cast or cycled (.645), one Spawn."""
     assert _figure("Ponyback Brigade", "tokens", "yours") == pytest.approx(
         1.54, abs=0.02
     )
     assert _figure("Autarch Mammoth", "tokens", "yours") == pytest.approx(
         1.171, abs=0.01
     )
+    assert _figure("Warped Tusker", "tokens", "yours") == pytest.approx(0.645, abs=0.01)
 
 
 def test_a_maker_other_cards_set_off_is_not_raised():
@@ -180,6 +184,13 @@ def test_a_body_other_cards_set_off_is_not_raised():
     for a creature that died: ours stay."""
     for name in ("Bothersome Noisemaker", "Tough Cookie", "Barad-dûr"):
         assert _wakes(name) == pytest.approx(_wakes(name, LIMITED), abs=0.001)
+
+
+def test_each_amass_of_the_count_is_a_body_or_a_counter_more():
+    """Orcish Bowmasters amasses 1.124 times a copy on .869 casts: a 1/1 Army of about 6
+    points made early, 5.2 a copy, and .26 times one counter more, 4 points at most."""
+    points = _figure("Orcish Bowmasters", "bodies made (no token)", "yours")
+    assert 5.5 < points < 6.6
 
 
 def test_a_counted_use_pays_the_x_its_turn_pays():
@@ -344,8 +355,9 @@ def test_a_condition_asked_as_it_resolves_is_still_asked():
 
 
 def test_a_return_other_cards_set_off_is_only_brought_down():
-    """Three Clues given up in a turn, .017 a game (it read .53)."""
-    assert _put("Briarbridge Patrol")[0] <= 0.017
+    """Three Clues given up in a turn, .017 a game (it read .53): the condition is in
+    the count, and the number takes no share of it off again."""
+    assert _put("Briarbridge Patrol")[0] == pytest.approx(0.0169 * 0.95, abs=0.001)
     assert _put("Briarbridge Patrol", LIMITED)[0] > 0.4
     # a combat it did damage in, the opponent at 10 or less: .013
     assert _put("Bloodfeather Phoenix")[0] <= 0.0128
@@ -379,6 +391,13 @@ def test_a_return_is_paid_as_often_as_it_came():
     counted, _cards = arb.asked(card, ways.as_cast(card, COUNTED))
     kinds, _cards = arb.asked(card, ways.as_cast(card, LIMITED))
     assert counted / kinds == pytest.approx(1.2815 / 0.62, rel=0.25)
+
+
+def test_a_return_gives_its_cards_up_as_often_as_it_came():
+    """Haunted Dead: "{1}{B}, Discard two cards: Return this card", .437 a copy, two
+    cards each, .95 of them of worth."""
+    given = _figure("Haunted Dead", "card draw", "yours: cards given up")
+    assert given == pytest.approx(0.437 * 2 * 0.95, abs=0.02)
 
 
 def test_the_kinds_board_reads_no_count_of_a_return():
@@ -458,12 +477,53 @@ def test_a_maker_of_mana_other_cards_set_off_is_not_raised():
         assert _mana(name)[0] < 0.5 * count
 
 
+def test_what_a_logged_line_asks_as_it_resolves_is_asked_on_its_turns():
+    """Embermouth Sentinel's search was logged .874 times; the land comes onto the
+    battlefield "if you control a Dragon", in a fifth of the games at the very most."""
+    assert _mana("Embermouth Sentinel")[0] < 0.2 * 0.874
+
+
+def test_treasures_of_a_hit_come_as_often_as_the_count_lets_them():
+    """Gorbag's offer was taken .188 of .779 times, for a Treasure or a card, .147 at
+    most (its number takes no share off again); Orcrist's bearer hit .995 times, with
+    one creature of a type at least."""
+    assert _figure("Gorbag of Minas Morgul", "mana", "made") == pytest.approx(
+        0.147, abs=0.005
+    )
+    assert _figure("Orcrist, Goblin-cleaver", "mana", "made") > 0.98
+
+
+@pytest.mark.parametrize(
+    ("name", "uses"), [("Goldvein Pick", 1.810), ("Beamtown Beatstick", 1.468)]
+)
+def test_no_more_treasures_are_held_than_the_count_made(name, uses):
+    """ "Whenever equipped creature deals combat damage": the count holds that a creature
+    carries it. The Treasures of all casts together are the count's, none of them
+    twice: each is held from its cast's own turns, and three in five have a use."""
+    assert _figure(name, "mana", "made") == pytest.approx(uses, abs=0.01)
+    assert 0.5 * uses < _figure(name, "mana", "had a use") < 0.85 * uses
+    card = testkit.test_card(name)
+    link = oc.on(card, mi.counted_links(card)[0], COUNTED)
+    held = mi._held_by_cast(
+        link,
+        card,
+        COUNTED,
+        im.printed_value(card),
+        im.stays_as(card),
+        lambda stock: math.fsum(n for _turn, n in stock),
+    )
+    assert held == pytest.approx(uses, abs=0.01)
+
+
 def test_a_land_put_from_the_hand_comes_as_often_as_it_was_used():
-    """{T}: .465 uses of the Herbalist and .533 of the UFO, each an extra land drop at
-    most, worth it early alone (it read two uses a copy)."""
+    """{T}: .465 uses of the Herbalist and .533 of the UFO (it read two a copy), each an
+    extra land: about two in five have a use, and no condition is taken off that."""
     for name, uses in (("Scaled Herbalist", 0.465), ("PuPu UFO", 0.533)):
-        assert _mana(name)[0] == pytest.approx(uses, abs=0.01)
-        assert 0.1 < _mana(name)[1] < 0.5 * _mana(name, counted=False)[1]
+        made, used = _mana(name)
+        assert made == pytest.approx(uses, abs=0.01)
+        assert 0.33 * made < used < 0.47 * made
+    # each use gives a creature up: .72 lands at the very most, at .16 each
+    assert 0.08 < _mana("Zimone and Dina")[1] < 0.17
 
 
 def test_an_amount_counted_on_the_board_is_held_from_each_cast():

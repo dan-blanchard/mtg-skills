@@ -357,10 +357,9 @@ def use_profile(
     card: dict, link: MadeBodyLink, board: Board
 ) -> tuple[tuple[tuple[int, float], ...], bool]:
     """``q(t)``, the uses by own turn per seen copy, and whether it is counted once:
-    the kind's (:func:`_of_its_kind`), at its line's own count where ``board`` reads one
-    (``own_counts.level``): that holds what each use gives up too, a material or a land
-    card of your graveyard (CR 602.2b)."""
-    link = own_counts.on(card, link, board)
+    the kind's (:func:`_of_its_kind`), at its line's own count where ``link`` carries
+    one (``own_counts.on``, ``own_counts.level``): that holds what each use gives up
+    too, a material or a land card of your graveyard (CR 602.2b)."""
     if link.own_use is None:
         return _of_its_kind(card, link, board)
     if link.own_use.holds:

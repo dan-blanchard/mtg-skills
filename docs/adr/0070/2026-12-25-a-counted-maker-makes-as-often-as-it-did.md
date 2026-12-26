@@ -39,8 +39,10 @@ ability itself (CR 605.1b, 605.4a: "whenever you tap a creature for mana, add an
 - **Mana that costs the card itself** gets at most the copies the card's other counted ending leaves: Courier's Briefcase was
   cast .85 times and given up for three cards .16 times, so .70 are left for mana. HIGH by the copies that were still out
   unused at the game's end, which the file does not say.
-- Tokens a counted line makes are held from the turn it was used. An amount that counts what is there (a Treasure for each
-  Villain) is still read off each cast of the card.
+- "Whenever equipped creature deals combat damage" is counted with a creature carrying it: no condition is taken off again
+  (Goldvein Pick 1.81 Treasures a copy, .74 by its kind).
+- Tokens a counted line makes are held from the turn it was used, and those of all casts together are the count's. An amount
+  that counts what is there (a Treasure for each Villain) is still read off each cast of the card.
 - What an ability makes as it turns its own card over comes once a copy cast (CR 701.27a). Treasure Map asks three uses first,
   so its Treasures are HIGH.
 - A land put from the hand by a counted tap comes as often as it was used, with nothing taken off for a price or an event.

@@ -319,9 +319,7 @@ def returns(
     ours = tuple(sorted(out.items()))
     if link is None:
         return ours
-    return own_counts.level(
-        link, ours, own_counts.left_of(link, lambda _turn: _uncounted(link, board))
-    )
+    return own_counts.level(link, ours)
 
 
 def arrives_with(link: EnterLink) -> tuple[int, int]:

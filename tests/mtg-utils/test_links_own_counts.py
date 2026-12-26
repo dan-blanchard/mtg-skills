@@ -40,6 +40,7 @@ from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.deaths import card_death_links, card_leave_links
 from mtg_utils._analysis.links.draws import card_draw_links
+from mtg_utils._analysis.links.enters import card_enter_links
 from mtg_utils._analysis.links.impact import BOARDS, BRAWL, COMMANDER, LIMITED
 from mtg_utils._analysis.links.life import card_life_links
 from mtg_utils._analysis.links.taps import card_tap_links
@@ -745,6 +746,20 @@ def test_two_counted_mana_lines_of_a_card_both_happened(counted):
             links, lambda _link: 1.0, lambda _link: (1.0, None), board, card
         )
         assert total == worth
+
+
+def test_a_put_as_the_card_enters_is_capped_by_its_count(counted):
+    """Swift Warkite puts a creature onto the battlefield as it enters: under a ceiling
+    of .1 uses a copy no more come, by the link alone, whoever asks."""
+    card = testkit.test_card("Swift Warkite")
+    counted("Swift Warkite", mark=oc.CEILING, uses=[0.0, 0.1])
+    link = next(one for one in card_enter_links(card) if one.from_zone != "battlefield")
+    came = [
+        arrivals_impact.link_arrivals(link, card, board).events.yours_creature
+        for board in (COUNTED, LIMITED)
+    ]
+    assert 0.05 < came[0] <= 0.1
+    assert came[1] > 0.35
 
 
 # ── The second board ─────────────────────────────────────────────────────────

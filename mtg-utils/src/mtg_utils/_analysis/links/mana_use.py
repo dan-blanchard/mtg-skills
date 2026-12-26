@@ -1060,17 +1060,15 @@ def _by_word(
             capped = own_counts.level(replace(link, own_use=counted), ((1, ours),))
             comes *= capped[0][1] / ours if ours else 1.0
     elif own_attack and link.amount:
-        attacks = tuple(
-            (turn, weight * board.attack_rate)
-            for turn, weight in mi.turn_weights(
-                mi.printed_value(card), board, mi.stays_as(card), 1
-            )
-        )
-        attacks = own_counts.level(own_counts.on(card, link, board), attacks)
         got = (
             link.amount
             * float(_figure("delivered_share", "value"))
-            * sum(count * shares(turn, link.amount) for turn, count in attacks)
+            * sum(
+                weight * board.attack_rate * shares(turn, link.amount)
+                for turn, weight in mi.turn_weights(
+                    mi.printed_value(card), board, mi.stays_as(card), 1
+                )
+            )
         )
         if note is not None:
             note(qp.QUICK)

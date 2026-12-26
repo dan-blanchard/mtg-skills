@@ -799,7 +799,7 @@ def use_plan(link: EnterLink, card: dict, board: Board) -> _Repeat:
     side = _YOURS if each_player_puts(link) else _ZONE_SIDES[link.zone_whose]
     if read.own_use is not None and read.own_use.holds:
         # the Class's level and the card's own death among the count's uses
-        at = own_counts.at_its_gates(read, own_counts.level(read, ()), card, board)
+        at = own_counts.level(read, ())
         seen = tuple(dict.fromkeys(noted))
         return _Repeat(
             read, once=False, profile=at, noted=seen, side=side, moment=_moment(link)
@@ -1153,7 +1153,7 @@ def _once(link: EnterLink, card: dict, board: Board) -> tuple[tuple[int, float],
     value, stays = printed_value(card), stays_as(card)
     rows = arrival_rows(card, board)
     if link.own_use is not None and link.own_use.holds:
-        return own_counts.at_its_gates(link, own_counts.level(link, ()), card, board)
+        return own_counts.level(link, ())
     rows = gates.cut(link, rows, value, board, stays, once=True)
     return own_counts.level(link, rows, _left(link, card, board))
 
