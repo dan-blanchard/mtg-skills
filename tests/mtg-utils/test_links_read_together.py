@@ -137,6 +137,12 @@ def test_an_options_lifelink_drains_by_what_its_own_use_gives(
         ("Akroma's Will", LIMITED, (0.207, 0.025, 1.672), 0.0),
         # double strike .228 x 9.79 + 1.49 x 1.716 = 4.8; lifelink 2.9
         ("Practiced Offense", LIMITED, (0.089, 0.139, 1.492), 0.0),
+        # invariant: Commander: a life at .858 and a creature at 10.1 points, what one of three
+        # opponents loses a third. The strike (.173 x 10.1 + 1.394 x .858) / 3 + .021 x
+        # 10.1 = 1.2; 2.187 life 1.88
+        ("Akroma's Will", im.COMMANDER, (0.0, 0.0, 0.0), 2.187),
+        # the strike (.079 x 10.1 + 1.334 x .858) / 3 + .125 x 10.1 = 1.9; 1.5 life 1.3
+        ("Practiced Offense", im.COMMANDER, (0.079, 0.125, 1.334), 0.0),
     ],
 )
 def test_the_better_option_is_the_one_worth_more_points(
