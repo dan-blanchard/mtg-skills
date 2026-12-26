@@ -45,5 +45,5 @@ cast.
 ## BEFORE ANYTHING READS
 
 The counts of handed-on triggers (`handed`) wait for a second, blind count by someone who did not make them;
-the reading on every board does not stand on them. What the tuner reads that moved: cards drawn and mana of
-the cards above, on every board; no removal, no token, no signal, job or preset.
+the reading on every board does not stand on them. The tuner reads nothing that moved: it asks for
+removals and made bodies, and neither these nor a signal, a job or a preset changed.
