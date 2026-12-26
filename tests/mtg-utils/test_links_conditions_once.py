@@ -2,6 +2,10 @@
 amendment of 2026-12-25 of that name): one test a shape, on the public figures of real
 cards, each worked by hand from the card's text and the counted share of what it asks."""
 
+import hashlib
+import json
+from importlib.resources import files
+
 from test_links_left_numbers import _figure
 
 from mtg_utils._analysis.links.families import FAMILIES, figures_of
@@ -44,9 +48,13 @@ def test_a_mode_picked_as_it_entered_is_no_condition():
 def test_what_nobody_counts_is_asked_beside_what_a_file_counts():
     """Level 3, reached by .51 of its copies before they are gone, AND three other
     permanents given up, which nobody counts (.7): .30 uses, once, and a creature card
-    in the graveyard for half of them: .14 creatures back. The two are two questions."""
-    talent = test_card("Scavenger's Talent")
+    in the graveyard for half of them: .14 creatures back. The two are two questions.
+    "It deals 1 damage to any target. If a Dragon is dealt damage this way, destroy it":
+    .05 of their creatures are Dragons, the damage nobody counts .7: .84 x .05 x .7 = .03
+    destroyed, less than the .34 the 1 damage kills alone (.52 with all of it at .7)."""
+    talent, arrow = test_card("Scavenger's Talent"), test_card("The Black Arrow")
     assert 0.12 < _figure(talent, "arrivals", "yours creature") < 0.16
+    assert 0.29 < _figure(arrow, "removal", "theirs") < 0.40
 
 
 # ── a line that waits at a step of each turn, and is used once ───────────────────
@@ -96,6 +104,16 @@ def test_an_effect_on_both_arms_asks_nothing():
     assert 0.82 < _figure(omnath, "card draw", "yours") < 0.97
     assert 0.060 < _figure(omnath, "mana", "made") < 0.083
     assert 0.016 < _figure(omnath, "mana", "had a use") < 0.028
+
+
+def test_the_coloured_symbols_are_the_ones_counted():
+    """``impact/join-left-numbers-3/coloured_symbols.py``'s output (2026-12-25)."""
+    raw = files("mtg_utils").joinpath("data/coloured_symbols.json").read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == (
+        "edeaaf704ea8d8b45270a3d29c48df6a3b424a257236fba184c3b27cbe456cf1"
+    )
+    shares = list(json.loads(raw)["at_least"].values())
+    assert shares == sorted(shares, reverse=True)
 
 
 # ── a counted part beside one nobody counts ──────────────────────────────────────
