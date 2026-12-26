@@ -8613,8 +8613,7 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
 
 ### What `road-parser` left (2026-12-23)
 
-- A tapped, attacking or blocking target is read as a plain kill in an Or of targets (Sonar Strike, Radiant Strike, Cut
-  Short): the chance that such a target is there needs a count.
+- Cut Short's two states are dropped by the parser ("planeswalker that was activated this turn", "tapped creature").
 - No count: gifts given (Jolly Gerbils), teamwork paid (Agent Maria Hill), {E} paid in a turn (Izzet Generatorium:
   phase's `EnergyPaidOrLostThisTurn` as an activation condition gives no trees), permanents sacrificed in a turn (The
   Balrog: `SacrificedThisTurn` in a cost change gives no trees).
@@ -8870,8 +8869,9 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - Zimone, All-Questioning makes Primo only on a prime number of lands, and `token_counts.size_levels` reads the plain spread of lands, so 4/4 and 6/6 stand in it: 8.87 on limited since the body curve, about half a point too high.
 - A zero that rests on the bands beside a body that no longer uses them: "crosses no band", "a body in the top band", "one kind across sizes" close a line at 0 on 94 limited cards that count as read (.32 of play, about 1.3 points of the coverage figure): Icecave Crasher, Griffin Protector. The boosts are to read the curve (`body-step`); until then the coverage figure is said with that beside it.
 - "For each creature you control, create a token" makes ONE where phase types the count as `repeat_for` (`bodies.py` reads it for Incubate alone): Moogles' Valor .674 tokens, Multiversal Incursion, Oko's copies, Twisted Sewer-Witch, Ocelot Pride, Grist, Rhys and five more.
-- A land of a NAMED type entering is an event nobody counted (.14 uses a game) though landfall and the basic types by turn are both counted: Koth of the Homestead (any land .82, a Plains .141), Dread Presence .113 cards.
-- An event of cards EXILED from your library is unknown to `fed`: Laelia, the Blade Reforged's own attack does not feed her second line (.141 counters for about 1; her boost .57 for about 1.8).
+- A land of a named type that ANY player's land may be (Baru, Fist of Krosa: "a Forest enters") reads the uncounted event, and so does "whenever you play a land" or "an Island" (Horn of Greed, Jokulmorder; about 17 cards): `how_often` has no row for a land PLAYED. LOW.
+- Valakut, the Molten Pinnacle's "at least five other Mountains" is at the one condition value, though your lands of a type are counted: HIGH, most of all on Brawl (1.7 life aimed).
+- The Mycotyrant's size counts himself and his set's Fungi and Saprolings, not the 2.3 Fungi a game his own line makes: LOW.
 - One use at two rates: Gorbag of Minas Morgul gives up .611 creatures for .481 Treasures or .457 cards (`families._leave_value` hands on a link its card's own lines were not filled into; `impact.impact` puts `fed.on` round it); Stronghold Arena's cards at .776 uses and its life at 1.167 of the same trigger: the hold to one use takes the TOP card for a named kind.
 - A trigger held to one use because no stock of its kind was counted: for creature cards in a graveyard the stock IS counted (`graveyard_supply.json`, which already bounds repeated returns): Overlord of the Balemurk, Paleoloth; "one use" is a floor there. A library's named kinds and artifacts have no count.
 - Swift Warkite: one attack counted in two figures; Push // Pull, Saheeli, the Sun's Brilliance and Blastoneuron the same.
