@@ -5406,8 +5406,9 @@ def shown_in_piles(unit: AbilityUnit) -> object | None:
     """The look at the top of your library whose cards are split into two piles, the one
     chosen going to your hand and the other into your graveyard, in phase's older form
     (Steam Augury): a reveal, a choice, and a move "from the graveyard" to your hand
-    of what was chosen, which is all it writes of the other pile. ``None`` for any other
-    line."""
+    of what was chosen, which is all it writes of the other pile. "Look at the top two
+    cards. Put one into your hand and the other into your graveyard" (Codecracker Hound)
+    is written the same way. ``None`` for any other line."""
     nodes = [c.node for c in unit.effects]
     look = next((n for n in nodes if tag_of(n) in ("Dig", "RevealTop")), None)
     if look is None:

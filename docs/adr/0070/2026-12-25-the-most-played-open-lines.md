@@ -34,13 +34,14 @@ creatures of theirs. An {X} in the cleave cost is not read (Lantern Flare).
 Civil War .75.
 
 **8. A hone counter is +1/+0** on the creature its Equipment is attached to (CR 122.1j), one for "each Equipment you control": as many as the average
-deck of the card's set has out on the turns the line is used (The Hobbit: .1 on turn 2, .42 on turn 6), as often as the log has the line. Dwalin,
+deck of the card's set has out on the turns the line is used (The Hobbit: .1 on turn 2, .42 on turn 6), as often as the log has the line. Any other card that counts your Equipment or Vehicles reads its own
+set's too (Cloudspire Captain .92 points, The Lonely Mountain). Dwalin,
 Weaponmaster .74 counters, 1.0 points. His holders have twice that many, .79 at each use, 1.6 counters: that is fit's.
 
 **9. The pile you do not get is your graveyard's** (CR 700.3): the smaller half of the cards comes to your hand, the larger half
 is milled. Curator of Destinies 1.3 cards and 2.06 milled; Atris, Oracle of Half-Truths, Sauron's Ransom and Riddles in the Dark. phase writes three
 others as a reveal, a choice and a move to your hand (`draws.shown_in_piles`): Steam Augury and Intrude on the Mind 2.0 milled; the X of Epiphany
-at the Drownyard has a word.
+at the Drownyard has a word. "Put one into your hand and the other into your graveyard" is written the same way: Codecracker Hound and Faerie Snoop .9 milled.
 
 **10. A creature card discarded for a boost is the trick an instant is** (bloodrush, an ability word: CR 207.2c), at its own cost and as
 often as that line was used (`own_casts.from_the_hand`): Ghor-Clan Rampager is thrown on .36 of the copies seen and cast on .51, .95 life. A copy is

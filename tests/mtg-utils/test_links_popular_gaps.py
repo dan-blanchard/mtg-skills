@@ -292,6 +292,14 @@ def test_the_pile_an_opponent_leaves_goes_to_the_graveyard(name):
     assert not _silent(name)
 
 
+def test_the_card_of_two_not_taken_goes_to_the_graveyard():
+    """ "Put one into your hand and the other into your graveyard": one card milled as
+    it enters, on the .9 of a copy seen that does."""
+    (link,) = card_mill_links(test_card("Codecracker Hound"))
+    assert (link.count, link.keeps) == (2, 1)
+    assert 0.7 < _printed("Codecracker Hound", "mill", "yours") < 1.0
+
+
 def test_a_pile_of_x_cards_put_into_the_graveyard_keeps_its_word():
     epiphany = test_card("Epiphany at the Drownyard")
     assert card_mill_links(epiphany) == ()
