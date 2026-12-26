@@ -74,6 +74,8 @@ LADDER_ROW = "R2E.G717.h4"
 #: attacks, the card becoming tapped, its own combat (``deaths.COMBAT_EVENTS``).
 LANDS, THEIR_LAND = "land_enters", "their_land"
 YOU_ATTACK, ENTERS_OR_ATTACKS = "attacked", "entersorattacks"
+#: The cards a player draws in a turn, so many or more (:func:`nth_draw`).
+_DRAWN = "drawn"
 #: The creatures of yours that attack, one each ("whenever an Elf you control attacks").
 ATTACKERS = "attackers"
 TAPPED, COMBAT = "becomes_tapped", "combat"
@@ -850,6 +852,14 @@ def nth_spell(whose: str, kind: str, nth: int) -> str:
     return of_players(f"{_NTH[kind]}:{nth}", whose) if kind in _NTH and nth else ""
 
 
+def nth_draw(nth: int) -> str:
+    """The row of the ``nth`` card a player draws in a turn from the third on: their own
+    turns with at least that many drawn (``how_many.board_counts``' ``drawn``; LOW: a
+    draw on another's turn is in no count); ``""`` where no file counts it."""
+    most = max(map(len, how_many.board_counts()[_DRAWN].values()))
+    return f"{_DRAWN}:{nth}" if 0 < nth <= most else ""
+
+
 def of_players(row: str, whose: str) -> str:
     """``row``, which counts a player's own event, for the players ``whose`` names:
     yours; an opponent's (``theirs``), the same count on their turn and on yours after
@@ -1133,6 +1143,9 @@ def _sides(row: str, board: Board, turn: int, *, once: bool, colours: int) -> Si
     elif who == COMBAT:
         blocking = board.combat_rate(kind, attacking=False)
         counted = board.combat_rate(kind) - blocking, blocking
+    elif who == _DRAWN and kind.isdigit():
+        drawn = having.or_more(how_many.board_counts()[_DRAWN], turn)
+        counted = sum(share for n, share in drawn if n >= int(kind)), 0.0
     elif kind.isdigit():
         # so many of an event in the turn
         counted = (

@@ -65,7 +65,7 @@ from typing import TYPE_CHECKING, Any
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import effect_events as ee
-from mtg_utils._analysis.links import having, how_often, nth_event
+from mtg_utils._analysis.links import gates, having, how_often, nth_event
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.bodies import _event_asked
 from mtg_utils._analysis.links.boost_impact import event_uses
@@ -79,6 +79,7 @@ from mtg_utils._analysis.links.impact import (
     Board,
     Face,
     Stays,
+    _is_omen,
     _own_stay,
     arrival_class,
     arrival_profiles,
@@ -690,6 +691,8 @@ def _halves(card: dict, board: Board) -> tuple[FaceRead, ...]:
     if _back_tree(card) is None:
         return ()
     permanent, spell = _views(card, own_value=True)
+    if card.get("layout") == "adventure" and not _is_omen(card):
+        spell = {**spell, gates.OTHER_HALF: permanent}
     return (
         FaceRead(
             permanent,

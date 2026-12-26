@@ -19,6 +19,7 @@ EXAMPLES = {
     "R2E.void_out.j2": testkit.test_card("Interceptor Mechan"),
     "R2E.lands.j2": testkit.test_card("Sunstar Expansionist"),
     "R2E.pack.j2": testkit.test_card("Gnoll Hunter"),
+    "R2E.looked_at.j2": testkit.test_card("Omnath, Locus of All"),
     "R2E.buried.j2": testkit.test_card("Council of Echoes"),
     "R2E.speed.j2": testkit.test_card("Gastal Raider"),
     "R2E.raid.j2": testkit.test_card("Dawnstrike Vanguard"),

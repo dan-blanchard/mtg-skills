@@ -155,8 +155,9 @@ def test_your_creatures_die_on_your_own_turn_less_than_half_the_time(turn, part)
         ("Council of Echoes", 0.040, 0.048),
         # seven cards in your graveyard as a three drop is cast, .102
         ("Tidecaller Mentor", 0.023, 0.029),
-        # you descended this turn, .29 of the turns it is out
-        ("Zoyowa Lava-Tongue", 0.035, 0.042),
+        # you descended this turn, .29 of each of the 3.6 end steps it is out (.039 of an
+        # artifact a time)
+        ("Zoyowa Lava-Tongue", 0.13, 0.153),
     ],
 )
 def test_both_counts_of_a_line_read_one_chance(name, low, high):

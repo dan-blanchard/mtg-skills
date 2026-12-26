@@ -755,7 +755,8 @@ class DrawLink:
     #: turn), ``next_turn`` (until the end of your next turn), ``until_next_turn``,
     #: ``step`` (until a later step), ``host`` (while you control the card),
     #: ``later`` (on a later turn: plot, foretell), ``none`` (no end),
-    #: ``resolving`` (only while the ability resolves — Etali, cascade).
+    #: ``resolving`` (only while the ability resolves — Etali, cascade), ``untyped``
+    #: (a later moment the tree does not say: :func:`_window_left_out`).
     window: str = ""
     #: Whether a play is without paying its mana cost.
     free: bool = False
@@ -1185,6 +1186,14 @@ def _window(duration: object) -> str:
     if not isinstance(key, str) or not key:
         return "resolving"
     return _WINDOWS.get(key, "none")
+
+
+def _window_left_out(window: str, mode: str, *, free: bool) -> bool:
+    """Whether the tree says no moment for a card "you may PLAY", its cost paid ("During
+    any turn you put a lore counter on this Saga, you may play that card", "during your
+    next turn"): no such play is made as the ability resolves, for a land is played only
+    in a main phase with the stack empty (CR 305.1), so the words named a later one."""
+    return window == "resolving" and mode == "play" and not free
 
 
 # ── the ability bodies ─────────────────────────────────────────────────────────
@@ -4225,6 +4234,27 @@ def _plays_at_most(steps: list[_Step], at: int) -> int | None:
     return count if isinstance(count, int) else None
 
 
+def _left_of_a_search(steps: list[_Step], at: int) -> int:
+    """How many cards a search exiled are left to play at ``at`` after a player picks
+    some of them to go elsewhere ("search your library for up to three ... and exile
+    them. An opponent chooses one of those cards. Shuffle that card into your library.
+    You may cast the other cards": two); 0 for any other line."""
+    before = [step.node for step in steps[:at] if _together(step, steps[at])]
+    tags = [tag_of(node) for node in before]
+    if tags.count(SEARCH) != 1 or tags.count("ChooseFromZone") != 1:
+        return 0
+    found = before[tags.index(SEARCH)]
+    choice = tags.index("ChooseFromZone")
+    gone = [n for n, tag in zip(before, tags, strict=True) if tag in _PUTS]
+    gone = [n for n in gone if before.index(n) > choice]
+    away = len(gone) == 1 and getattr(gone[0], "destination", None) == "Library"
+    looked, _kind, _counts = count_amount(getattr(found, "count", None))
+    chosen = getattr(before[choice], "count", None)
+    if not away or looked is None or not isinstance(chosen, int):
+        return 0
+    return max(0, looked - chosen)
+
+
 _SPELLS = frozenset({"Instant", "Sorcery"})
 
 
@@ -4414,6 +4444,8 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
             source = _source(read, earlier)
         else:
             amount, kind, counts = count_amount(getattr(earlier, "count", None))
+            if amount is None and (left := _left_of_a_search(read.steps, at)):
+                amount, kind, counts = left, "up_to", ""
             source = _source(read, earlier)
         # "exile the top card of each player's library" (Etali)
         if effect_owner_player_scope(read.root, earlier) in _EACH_TAGS:
@@ -4451,6 +4483,8 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
         window = _window(duration if duration is not MISSING else None)
         free = getattr(node, "without_paying_mana_cost", False) is True
         mode = str(getattr(node, "mode", "Cast") or "Cast").lower()
+        if _window_left_out(window, mode, free=free):
+            window = "untyped"
         narrowed = tag_of(target) in ("Typed", "Or", "And") and bool(
             list_field(target, "type_filters") or list_field(target, "filters")
         )
@@ -5294,6 +5328,27 @@ def _on_your_discard(tree: ConceptTree, unit: AbilityUnit) -> bool:
     )
 
 
+def _on_both_arms(unit: AbilityUnit, links: Sequence[DrawLink]) -> list[DrawLink]:
+    """``links`` with one effect that stands on BOTH arms of an "if you do" or an
+    "otherwise" read once, for certain: whichever of the two happens brings it ("if you
+    do, add three mana and put it into your hand. If you don't reveal it, put it into
+    your hand"), so it waits only for what the whole line does."""
+    out: list[DrawLink] = []
+    for link in links:
+        last = link.branch[-1] if link.branch else None
+        twin = None
+        if last is not None and last.kind in CONDITIONED:
+            arm = "rest" if last.arm == "taken" else "taken"
+            other = replace(link, branch=(*link.branch[:-1], last._replace(arm=arm)))
+            twin = next((at for at, one in enumerate(out) if one == other), None)
+        if twin is None:
+            out.append(link)
+        else:
+            gated = getattr(unit.node, "condition", None) is not None
+            out[twin] = replace(link, branch=link.branch[:-1], conditional=gated)
+    return out
+
+
 def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
     """Every unit's links, the statics', the keywords'; then each link's
     filters, its ability key and the conservative rule's words. A trigger on
@@ -5336,7 +5391,7 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
             ]
         finally:
             _READS.reset(token)
-        for link in found:
+        for link in _on_both_arms(unit, found):
             # a loyalty ability is priced as the activated ability it is (CR
             # 606.2; the mana family's reading, ``mana._link_words``)
             delivery = "activated" if link.delivery == "loyalty" else link.delivery

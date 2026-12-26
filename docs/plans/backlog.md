@@ -8842,7 +8842,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - Small misreadings: See the Truth, Dawnhand Dissident, Hallowed Respite, Planar Genesis, Overgrown Pest, Starving Revenant.
 - Small burn: kickers and "instead" are not in the count of small creatures; three lines of `ways.cast_for_its_mana_alone` are dead; Sewer Plague.
 - Gifts: Tether Technician, a granted line behind backup, Lorehold; Inti at .82.
-- A discard you may make: Olivia, Mobilized for War reads the stated .7 for the counter it buys and every event for the discard (`boost_impact._rate_in`, row Q1.1; the counted share stands in `rare_conditions.a_card_to_discard`); Highway Robbery (a discard OR a land) and Take Out the Trash (asks for a Raccoon first) read no share.
+- A discard you may make: Olivia, Mobilized for War reads the stated .7 for the counter it buys and every event for the discard (`boost_impact._rate_in`, row Q1.1; the counted share stands in `rare_conditions.a_card_to_discard`); Highway Robbery (a discard OR a land) reads no share.
 - A spell half with {X} reads X as 3 and was counted at its printed cost: Exude Toxin stands in the count of two-mana Omens and reads the pooled row of five; Grove's Bounty the Adventures of four.
 - `life_moved` and `boosted` called straight on a card of two halves read both at the permanent's casts; the registry's own readings add the halves right.
 - Three guards of the two count slices that no test holds and no limited card needs: `bought_with_a_card` on a named kind of discard, the mana family's sum of two halves, a half's `first_cast`.
@@ -9003,7 +9003,6 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   regard to the ten, HIGH.
 - "Frogs you control have {T}: Add ..." on a Frog: the mana family reads the average share of Frogs alone, without
   Clement, the Worrywort itself, LOW.
-- The second arm inside ONE family reads the one condition value, .3, not the rest of the first (Omnath, Locus of All), LOW.
 - The Zombie Havengul Runebinder makes gets the +1/+1 counter for certain (its ruling); the number does not say so, LOW.
 - Wickerfolk Thresher's land arm makes .533 mana whether delirium holds or not: HIGH, about .25 by hand.
 
@@ -9186,3 +9185,19 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   is counted now, and still no number reads what the copies do.
 - **Speedball's own log holds .78 spells a copy** where the average deck's count and the ladder give .32: right for the average
   deck, which is what own value means, and LOW for the player who aims at him on purpose (fit's part). The figure does not say so.
+### Left by `left-numbers-3` (2026-12-25)
+
+- "Activate only if ..." is asked by no family: `gates.conditions_of_the_line` in `gates._way_to`, in place of the trigger's own
+  condition, asks it, and 23 limited cards move (Baxter Building .305 to .205 cards, Rivendell .241 to .124, Minas Tirith .482 to
+  .163, the max-speed Surveyors .294 to .04): HIGH until it is asked and each is read.
+- Conditions nobody counts, at the general .7 though the line's other condition is counted: a number of lands that is prime
+  (Zimone, All-Questioning) and a Glimmer you control (Glimmer Seeker), each ONE token a game; eight artifacts (Golbez, Crystal
+  Collector's life), cards in hand (Bandit's Talent), a counter a permanent had (Leader's Talent). "If it's your main phase" on All-Out Assault's own arrival is always so, LOW. "Dealt
+  damage this way" (The Black Arrow) is nearly always so where the other half is a Dragon, LOW.
+- For our parser: the moment phase leaves out of a paid play ("during any turn you put a lore counter on this Saga", Summon:
+  Brynhildr; "during your next turn", Galvanic Relay; Hedonist's Trove). Read as the longer window until then.
+- Eye of Jace's 2 life at seven cards in the graveyard counts on each upkeep it holds, though it is sacrificed the first time
+  (HIGH). A line used once takes its condition's share on the turn of the cast (`gates._counted`), far too low for a line that
+  waits: it needs the chance that the condition was ever there while the card was out.
+- Birthing Ritual gives up .63 creatures and puts .51 onto the battlefield for them: one use a game stands for how often its player
+  does, which nothing counts, LOW.

@@ -5527,10 +5527,14 @@ def priced_option(tt: TreeTerms, a: After | None) -> bool:
     ):
         return False
     paid = tt.given_with.get(a.on, ())
-    return bool(paid) and all(
-        p.what in PRICED_ON_RESOLUTION
-        and (p.what == "the_card" or p.supply == "measured")
-        for p in paid
+    return bool(paid) and all(map(priced_on_resolution, paid))
+
+
+def priced_on_resolution(p: Payment) -> bool:
+    """Whether the board prices ``p``, paid as an ability resolves, as it prices the
+    same payment in an activation cost (:data:`PRICED_ON_RESOLUTION`)."""
+    return p.what in PRICED_ON_RESOLUTION and (
+        p.what == "the_card" or p.supply == "measured"
     )
 
 

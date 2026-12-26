@@ -15,6 +15,8 @@ condition alone.
 - AN OFFER NOT TAKEN UP: "you may put a noncreature, nonland card from among them into
   your hand. If you don't, put a +1/+1 counter on it": the step of row R2B.G3.o3, where
   nobody counts the offer's own share (``gates.missed`` reads what that leaves).
+- COLOURED SYMBOLS: "if it has three or more colored mana symbols in its mana cost", of
+  a card looked at: the row's step.
 - EVIDENCE of a total mana value (:func:`evidence`, a price and no condition): the
   counted share of your turns on which it can be paid; a total nobody counted by your
   graveyard's counted cards, as many as it takes at your casts' mean mana value, at the
@@ -51,7 +53,10 @@ MUCH_LIFE = "your life high, an opponent's at most"
 ADVENTURE = "a card with an Adventure in exile"
 DECLINED = "an offer of the same ability not taken up"
 A_BATTLE = "an attack on a battle"
-KEYS = frozenset({BOTH_SPELLS, THEIR_LIFE, MUCH_LIFE, ADVENTURE, DECLINED, A_BATTLE})
+COLOURED = "a card looked at with several coloured symbols in its cost"
+#: The things nobody counts at all: the ladder's step alone.
+_BY_STEP = frozenset({ADVENTURE, DECLINED, A_BATTLE, COLOURED})
+KEYS = _BY_STEP | {BOTH_SPELLS, THEIR_LIFE, MUCH_LIFE}
 #: The row of the same offer made to an opponent.
 THEIR_OFFER_ROW = "R2B.G8.o4"
 #: The general input of what another player gives to be spared a line.
@@ -101,6 +106,11 @@ def asks(cond: object) -> tuple[str, int, bool] | None:
     other."""
     if _life(cond) == ("Opponent", "LE"):
         return (THEIR_LIFE, _number(cond), False)
+    asked = _qty(cond)
+    if tag_of(asked) == "ManaSymbolsInManaCost" and _number(cond) > 1:
+        many = getattr(cond, "comparator", "") == "GE"
+        any_colour = getattr(asked, "color", None) is None
+        return (COLOURED, 1, False) if many and any_colour else None
     if tag_of(cond) == "Not":
         done = getattr(cond, "condition", None)
         taken = getattr(done, "signal", None) == "OptionalEffectPerformed"
@@ -232,7 +242,7 @@ def chance(key: str, number: int, board: Board) -> Callable[[int], float] | None
         return lambda turn: (
             board.conditional * (having.buried_at_least(_SPELLS, number, turn) or 0.0)
         )
-    if key in (ADVENTURE, DECLINED, A_BATTLE):
+    if key in _BY_STEP:
         return lambda _turn: rest
     if having.life_at_most(number, board, 1) is None:
         return None

@@ -35,12 +35,12 @@ def test_the_second_arm_comes_where_the_first_found_nothing():
 def test_a_counter_in_place_of_the_card():
     """The counter "if you didn't put a card into your hand this way": five cards seldom
     hold a Spacecraft (.17), so it comes .83 of the time, not a flat .3; and a first arm
-    under a condition of its own is no rest of itself: a creature with a counter .28 of
-    the time, a card drawn .21 a copy (.06, taken twice), the counter the other .72."""
+    under a condition of its own is no rest of itself: a creature with a counter .40 of
+    the time, a card drawn .30 a copy, the counter the other .60 of .754 casts."""
     ace, envoy = test_card("Pulsar Squadron Ace"), test_card("Trade Route Envoy")
     assert 0.62 < _figure(ace, "boosts", "counters placed") < 0.75
-    assert 0.17 < _figure(envoy, "card draw", "yours") < 0.25
-    assert 0.48 < _figure(envoy, "boosts", "counters placed") < 0.6
+    assert 0.27 < _figure(envoy, "card draw", "yours") < 0.34
+    assert 0.41 < _figure(envoy, "boosts", "counters placed") < 0.5
 
 
 def test_the_first_arm_of_another_family():

@@ -1044,6 +1044,19 @@ def as_adventure(board: Board) -> Board:
     )
 
 
+def both_halves(permanent: float, spell: float) -> float | None:
+    """Of the copies whose Adventure of mana value ``spell`` is cast, the counted share
+    whose creature of ``permanent`` is cast too, from exile or before it (limited's
+    count, carried elsewhere); ``None`` for a mana value with no count."""
+    counted = (_ARRIVAL_DATA.get("halves") or {}).get("counted") or {}
+    row = counted.get(f"adventurer|{int(permanent)}")
+    on = as_adventure(LIMITED)
+    first = sum(
+        share * on.reaches[turn] for turn, share in on.arrival.turns(spell, on.reaches)
+    )
+    return min(1.0, row["both_halves"] / first) if row and first else None
+
+
 def _half_rows(board: Board) -> Mapping[str, Sequence[float]]:
     halves = _ARRIVAL_DATA.get("halves") or {}
     return (halves.get("rows") or {}).get(board.name) or {}

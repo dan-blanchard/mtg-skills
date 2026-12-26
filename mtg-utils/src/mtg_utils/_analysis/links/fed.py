@@ -1378,10 +1378,14 @@ def drinks(tree: ConceptTree, unit: AbilityUnit) -> bool:
     life: each time it deals damage it brings one (CR 702.15b, 702.15e)."""
     from mtg_utils._analysis.links.how_often import whose_event
 
+    waits_for_it = _awaited(unit) in _GAINS and whose_event(unit.node) != "theirs"
+    return waits_for_it and gains_as_it_hits(tree)
+
+
+def gains_as_it_hits(tree: ConceptTree) -> bool:
+    """Whether the card is a creature with lifelink and a power to deal damage with."""
     return (
-        _awaited(unit) in _GAINS
-        and whose_event(unit.node) != "theirs"
-        and tree.is_type("Creature")
+        tree.is_type("Creature")
         and tree.power != 0
         and _LIFELINK in {normalised_keyword_name(k) for k in tree.card_keywords}
     )

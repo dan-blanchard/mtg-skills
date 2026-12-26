@@ -8990,7 +8990,9 @@ def free_decline(root: object, wrapper: object) -> bool:
     )
 
 
-def choice_before(root: object, owner: object) -> object | None:
+def choice_before(
+    root: object, owner: object, *, conditioned: bool = False
+) -> object | None:
     """:func:`_after_your_choice` for the wrapper ``owner``: phase's "if you
     do" (``EffectOutcome``'s ``OptionalEffectPerformed``) and "when you do"
     refer to the last optional instruction before them in the chain, past
@@ -8998,7 +9000,8 @@ def choice_before(root: object, owner: object) -> object | None:
     do" — Wolf of Devil's Breach) and past one under an "if you do" of its
     own ("When you do, put a +1/+1 counter on ~, then it fights" — Ace,
     Fearless Rebel). That instruction, where it is the controller's and under
-    no condition; else ``None``."""
+    no condition (``conditioned``: or under one of its own, "If you control a Raccoon,
+    you may discard a card. If you do"); else ``None``."""
     chain: list[TypedMirrorNode] = []
     wrapper = getattr(root, "execute", None) or root
     while isinstance(wrapper, TypedMirrorNode) and wrapper is not owner:
@@ -9016,7 +9019,7 @@ def choice_before(root: object, owner: object) -> object | None:
         mine = (
             effect is not None
             and offered_to_controller(before)
-            and not _present(condition)
+            and (conditioned or not _present(condition))
             and effect_owner_player_scope(root, effect) in YOUR_ACTORS
             and not effect_decided_by_another(root, effect)
         )
@@ -11121,10 +11124,45 @@ def once_with_its_removal(unit: AbilityUnit) -> frozenset[int]:
     condition (:func:`removes_its_card` ``True``, :func:`with_its_removal`):
     "At the beginning of your upkeep, you may discard a card. If you don't,
     sacrifice this creature and draw a card." (Lim-Dûl's Paladin: the draw).
+    So does each of an ability whose removal waits on the ability's own
+    condition alone: "When one or more of your opponents are dealt combat
+    damage during your turn, draw two cards. ... Fblthp's owner shuffles him
+    into their library" (the draw); not Tellah, Great Sage's draw at four mana
+    beside a sacrifice at eight.
     The one read the removal links and the card-draw links make of it; an
     ability that always removes its card does not repeat at all
     (:func:`unit_repeats`)."""
-    return with_its_removal(unit) if removes_its_card(unit) else frozenset()
+    if not removes_its_card(unit):
+        return frozenset()
+    return with_its_removal(unit) | _gone_the_first_time(unit)
+
+
+def _gone_the_first_time(unit: AbilityUnit) -> frozenset[int]:
+    """The ``id`` of each instruction of an ability that removes its card each time
+    it goes off: a removal nobody may decline or pay to prevent asks nothing but the
+    ability's own condition. One with a condition of its own (Eye of Jace's
+    sacrifice at seven cards in the graveyard) is waited for turn after turn."""
+    root, arms = unit.node, effect_arms(unit.node)
+    own = [getattr(head, "condition", None) for head in _ability_heads(root)]
+
+    def asked(node: object) -> list[object]:
+        return [cond for _by, cond in _gating_pairs(root, node, as_written=True)]
+
+    certain = [
+        asked(c.node)
+        for c in unit.effects
+        if _removes_self(c.node)
+        and not arms.get(id(c.node))
+        and not _unless_paid(root, c.node)
+        and getattr(root, "optional", None) is not True
+        and effect_wrapper_field(root, c.node, "optional") is not True
+    ]
+    always = [gone for gone in certain if all(cond in own for cond in gone)]
+    return frozenset(
+        id(c.node)
+        for c in unit.effects
+        if any(all(cond in asked(c.node) for cond in gone) for gone in always)
+    )
 
 
 def _ability_heads(root: object) -> tuple[object, ...]:
@@ -17555,12 +17593,13 @@ def unless_pay_of(root: object, node: object) -> object | None:
 def bought_with_a_card(root: object, node: object) -> bool:
     """Whether ``node``'s instruction comes only where its player gave up any one card
     of their hand as the line resolved ("you may discard a card. If you do, draw a
-    card"; :func:`choice_before`); not for two cards, or one of a kind."""
+    card"; :func:`choice_before`, whatever the offer itself asks first); not for two
+    cards, or one of a kind."""
     for wrap in _iter_typed_nodes(root):
         if tag_of(getattr(wrap, "condition", None)) not in _DONE_CONDITIONS:
             continue
         if any(inside is node for inside in _iter_typed_nodes(wrap)):
-            paid = choice_before(root, wrap)
+            paid = choice_before(root, wrap, conditioned=True)
             return (
                 tag_of(paid) == "Discard"
                 and fixed_count(getattr(paid, "count", None)) == 1
