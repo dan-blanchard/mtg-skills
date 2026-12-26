@@ -8470,17 +8470,20 @@ def _better[V](first: V, second: V, worth: Callable[[V], float]) -> V:
 
 
 def _counted_line(link: object) -> str:
-    """Which counted line of its card ``link`` reads (``own_counts.where_read``), by
-    that line's uses; ``""`` where no count takes the place of our reading."""
+    """Which count of its card ``link`` reads (``own_counts.where_read``), by its unit
+    and the uses that are the unit's; ``""`` where no count takes the place of our
+    reading."""
     own = getattr(link, "own_use", None)
-    return str(own.uses) if own is not None and own.holds else ""
+    return f"{own.unit}:{own.uses}" if own is not None and own.holds else ""
 
 
 def _sum_keys(scored: Sequence[tuple[Any, Any]]) -> list[tuple[str, str]]:
     """The face and the key each link of ``scored`` is summed under (:func:`sum_key`).
     Two lines of a face the log counted apart are shares of the same copies, and both
     happened: each under a key of its own, whatever one use of either takes (G769
-    (3))."""
+    (3)). So are two events of one line ("When enchanted creature becomes tapped or is
+    dealt damage, destroy it"): each holds its share of the line's count, and together
+    they are all of it."""
     lines = [_counted_line(link) for _got, link in scored]
     counted: dict[str, set[str]] = {}
     for (_got, link), line in zip(scored, lines, strict=True):

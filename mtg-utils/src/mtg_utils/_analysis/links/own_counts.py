@@ -159,6 +159,9 @@ class Use(NamedTuple):
     #: Whether what a use takes was there as the line was used (:func:`had_its_object`).
     there: bool = False
 
+    #: The ability unit whose share of its paragraph's count this is
+    #: (``<face>|<index>``).
+    unit: str = ""
     @property
     def word(self) -> str:
         """The mark as a sheet prints it, with what the log left out."""
@@ -255,6 +258,7 @@ def _use_at(card: dict, tree: ConceptTree, index: int) -> Use | None:
         line.get("listed", 1),
         line.get("set_off", line["mark"]),
     )
+        unit=f"{tree.name}|{index}",
 
 
 def arrivals(card: dict) -> float | None:
