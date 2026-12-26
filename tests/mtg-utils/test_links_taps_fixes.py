@@ -10,7 +10,8 @@ from mtg_utils._analysis.links import tap_impact as ta
 from mtg_utils._analysis.links import taps as tp
 from mtg_utils.testkit import test_card
 
-BOARDS = (im.BOARDS["limited"], im.BOARDS["brawl"], im.BOARDS["commander"])
+# (the kinds' reading; a card's own count is ``test_links_own_door.py``'s)
+BOARDS = (im.LIMITED, im.BOARDS["brawl"], im.BOARDS["commander"])
 #: the hand values' tolerance (the fix round's ``hand_fix.py``: four decimals)
 TOL = 0.0005
 
@@ -69,6 +70,7 @@ def test_a_skipped_untap_step_keeps_down():
         ("Lost in the Maze", (0.6699, 0.5121, 0.5927)),  # from the code
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_stun_counter_on_each_of_the_tapped_set_keeps_it_down(name, hand):
     """Hapatra and Lost in the Maze put the stun counter with ``PutCounterAll`` on
     the tapped set: one kept-down step (CR 122.1d) of each tap, as a single-target
@@ -82,6 +84,7 @@ def test_a_stun_counter_on_each_of_the_tapped_set_keeps_it_down(name, hand):
         assert got.kept_status == "stated"
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_x_targets_read_as_one_with_their_word():
     """Lost in the Maze taps X target creatures: one target (a floor), the word on
     every board, the tapped part stated (``fix-round/hand_fix.py``: 0.6687 of one)."""
@@ -97,6 +100,7 @@ def test_x_targets_read_as_one_with_their_word():
         assert got.tapped_status == "stated"
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_condition_the_tap_waits_on_is_read_from_the_terms_record():
     """Aetherstorm Roc: "you may pay {E}{E}. If you do, ... tap up to one target
     creature defending player controls": the tap is conditional (``terms.conditional``,
@@ -128,6 +132,7 @@ DEFENDING = (
 
 
 @pytest.mark.parametrize("name", DEFENDING)
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_defending_players_creature_is_one_players_board(name):
     """ "Defending player" refers to ONE specific defending player (CR 802.2a), the
     controller phase types ``DefendingPlayer``: the link says so and Commander reads
@@ -141,6 +146,7 @@ def test_a_defending_players_creature_is_one_players_board(name):
     assert 0.0 < one < every
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_defending_player_is_one_board_by_hand_on_commander():
     """Aetherstorm Roc on Commander: ``fix-round/hand_fix.py`` 0.2356, the reading
     over every opponent's board (0.2968) no longer."""
@@ -148,6 +154,7 @@ def test_a_defending_player_is_one_board_by_hand_on_commander():
     assert got.tapped == pytest.approx(0.2356, abs=TOL)
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_stun_counter_on_a_target_that_is_already_tapped_reads_the_tapped_share():
     """Cryogen Relic puts a stun counter on "up to one target TAPPED creature" (CR
     122.1d: one kept-down step IF a tapped target exists): the link carries the
@@ -193,6 +200,7 @@ def test_the_arms_and_the_creature_read_are_the_shared_ones():
         ("Blossombind", ((0.8300, 2.3344), (0.7828, 2.2729), (0.8171, 2.9223))),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_an_aura_that_makes_its_creature_unable_to_untap_is_a_lock(name, hand):
     """The tree types "can't become untapped" as a replacement of the enchanted
     creature's untap with nothing instead: a lock link as Capture Sphere's static,
@@ -211,6 +219,7 @@ def test_only_an_untap_replacement_with_nothing_instead_is_a_lock():
     assert len([lk for lk in _links("Blossombind") if lk.verb == tp.KEEPS_DOWN]) == 1
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_narrowed_entry_is_priced_by_the_boards_share_of_what_it_names():
     """Phyrexian Censor ("Non-Phyrexian creatures enter tapped"): every opponent's
     creature arrivals x the share the narrowing names (``Board.names``: one minus the
@@ -227,6 +236,7 @@ def test_a_narrowed_entry_is_priced_by_the_boards_share_of_what_it_names():
         assert (got.tapped, got.kept) == (0.0, 0.0)
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_lock_under_a_condition_is_unsized_with_its_word():
     """Winter's Rest ("As long as you control another snow permanent, enchanted
     creature doesn't untap during its controller's untap step"): the lock holds only

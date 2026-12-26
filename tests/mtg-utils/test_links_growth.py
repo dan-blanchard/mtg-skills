@@ -229,6 +229,16 @@ def test_a_cast_no_file_counts_is_unsized(name, word) -> None:
             assert (part.value, part.word) == (0, word)
 
 
+# invariant: held while phase's record had the "if" on the instruction; the rule that
+# puts it on the trigger must not lose it
+def test_a_boost_that_asks_for_a_kicked_spell_is_no_boost_for_every_cast() -> None:
+    """Bloodstone Goblin, "if that spell was kicked": asked of the trigger's own
+    condition as of its instruction's."""
+    goblin = test_card("Bloodstone Goblin")
+    assert {link.event_row for link in card_boost_links(goblin)} == {"kicked"}
+    assert bi.boosted(goblin, LIMITED).yours == 0
+
+
 def test_a_card_that_gives_the_cast_keeps_its_figure() -> None:
     # invariant: Rocco exiles the cards it lets you cast
     assert bi.boosted(CARDS["Rocco, Street Chef"], LIMITED).yours == pytest.approx(

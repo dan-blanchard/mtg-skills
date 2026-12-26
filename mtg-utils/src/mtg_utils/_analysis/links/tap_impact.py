@@ -71,6 +71,7 @@ from mtg_utils._analysis.links import (
     having,
     how_many,
     legacy,
+    own_counts,
 )
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows
@@ -229,11 +230,16 @@ class LinkTapped:
     words: frozenset[str] = frozenset()
 
 
-def _profile(link: TapLink, card: dict, board: Board) -> tuple[tuple[int, float], ...]:
+def _profile(
+    link: TapLink, card: dict, board: Board, holds_on: Callable[[int], float]
+) -> tuple[tuple[int, float], ...]:
     """``q(t)``: the link's uses by own turn on the reading the count-once ceiling
-    takes (the shared machinery reads the use facts a tap link carries by name)."""
+    takes (the shared machinery reads the use facts a tap link carries by name), at its
+    line's own count where ``board`` reads one; ``holds_on``: the chance a turn its
+    reader still takes off them."""
     read = reading(cast("LifeLink", link), card, board)
-    return uses(read, printed_value(card), board, stays_as(card))
+    profile = uses(read, printed_value(card), board, stays_as(card))
+    return own_counts.level(read, profile, own_counts.left_of(link, holds_on))
 
 
 def _timed(link: TapLink, board: Board) -> bool:
@@ -431,6 +437,10 @@ def _tapped(
     named = board.names(link.narrowed)
     picks = _picks(link)
     held = board.timed_takes(((_THEIRS, players),), named, picks)
+    counted = link.own_use is not None and link.own_use.holds
+    aimed = counted and own_counts.aimed(card, link)
+    if aimed and picks == 1:
+        held = 1.0
     if link.who == "group":
 
         def per(turn: int) -> float:
@@ -445,7 +455,7 @@ def _tapped(
 
         def per(turn: int) -> float:
             there = 1 - board.none_named(_THEIRS, named, players, turn=turn)
-            return there * (held if picks > 1 else 1)
+            return (1 if aimed else there) * (held if picks > 1 else 1)
 
     def kept(turn: int) -> float:
         if riders is None:
@@ -462,7 +472,7 @@ def _tapped(
     gone = as_it_ends(card, cast("LifeLink", link), board)
     return sum(
         q * holds_on(turn) * per(turn) * kept(turn)
-        for turn, q in _profile(link, card, gone)
+        for turn, q in _profile(link, card, gone, holds_on)
     )
 
 
@@ -487,7 +497,13 @@ def _own_price(
     a use, a floor for "one or two" and "any number"; a line that waits for no player
     (an attack, a step) finds one where another creature of yours is there; at the
     chance its condition ``holds_on`` a turn."""
-    once, own = _timed(link, board), card_body(card) is not None
+    counted = link.own_use
+    # (a use it was paid for, or an offer that was taken, had one to tap)
+    found_one = counted is not None and counted.holds
+    if found_one and link.delivery != "activated":
+        found_one = counted is not None and counted.accepted is not None
+    once = found_one or _timed(link, board)
+    own = card_body(card) is not None
 
     def there(turn: int) -> float:
         if once:
@@ -496,7 +512,7 @@ def _own_price(
         return found or 0.0
 
     gone = as_it_ends(card, cast("LifeLink", link), board)
-    turns = _profile(link, card, gone)
+    turns = _profile(link, card, gone, holds_on)
     return sum(q * holds_on(turn) * there(turn) for turn, q in turns)
 
 
@@ -507,7 +523,7 @@ def link_tapped(card: dict, link: TapLink, board: Board) -> LinkTapped:
     word = zero_word(card, link, board)
     if word:
         return LinkTapped(word=word)
-    link, holds_on = gates.by_turn(link, card, board)
+    link, holds_on = own_counts.by_turn(card, link, board)
     if is_own_price(link):
         paid = _own_price(link, card, board, holds_on)
         mark = str(qp.row(OWN_PRICE_ROW)["mark"])
@@ -651,7 +667,8 @@ def permanents_tapped(card: dict, board: Board) -> Tapped:
         if part == "kept":
             # a row of a die that keeps nothing down is a row still: its chance here
             sized = [(v * _row_chance(k, links, board), k) for v, k in sized]
-        both = outcomes_weighed(sized, board, frozenset(), _second_there, card)
+        apart = own_counts.counted_apart(card, sized, board)
+        both = outcomes_weighed(apart, board, frozenset(), _second_there, card)
         totals[part] = sum_by_ability(both, event_rate=board.event_rate)
         statuses[part] = _worst(link_status(link, board, part) for _v, link in sized)
     for _link, got in read:

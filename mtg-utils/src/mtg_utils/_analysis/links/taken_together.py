@@ -30,7 +30,9 @@ every family: which of them a player takes is a matter of worth across families.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from itertools import product
 from typing import TYPE_CHECKING, Any, cast
 
@@ -94,16 +96,24 @@ def always_taken(link: object, card: dict, board: Board) -> float:
 
 def uses_in_all(link: object, card: dict, board: Board) -> tuple[float, float]:
     """(The uses a seen copy has of the ability of ``link``, whose modes are each taken
-    once in a game, over all of them; those that take the first mode)."""
+    once in a game, over all of them; those that take the first mode): by the line's own
+    count where the family of ``link`` reads it, for the figures of its modes do."""
     # that number reads boosts and bodies, which import this module
+    from mtg_utils._analysis.links import own_counts
     from mtg_utils._analysis.links.effect_events_impact import unit_use_turns
 
+    counted = getattr(own_counts.where_read(card, link, board), "own_use", None)
+    if counted is None and board.own_counts:
+        board = replace(board, own_counts=False)
     # an ability's choice is named by its unit (``choices.Option.choice``)
     face, _bar, index = cast("Any", link).option.choice.rpartition("|")
     first, every = (
         sum(n for _t, n in unit_use_turns(card, face, int(index), board, again=again))
         for again in (False, True)
     )
+    if counted is not None and counted.holds:
+        # the count is of every use, and a mode's own of one a cast
+        first = min(first, math.fsum(counted.uses) * counted.taken)
     return max(first, every), first
 
 

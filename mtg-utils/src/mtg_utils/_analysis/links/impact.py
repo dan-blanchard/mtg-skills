@@ -855,6 +855,11 @@ _ARRIVAL_CLASSES: frozenset[str] = frozenset(
 )
 
 
+#: The class :func:`cast_turns` asks by where nobody says what the card is: no cast of
+#: a card, the games that reach the turn its mana is there.
+NO_CLASS = "-"
+
+
 def arrival_class(stays: str) -> str:
     """The arrival class of a card by what it is while out: a creature
     (``creature``, ``mana_creature``), another permanent (``other``,
@@ -1109,17 +1114,54 @@ def _is_omen(card: dict) -> bool:
     return bool(halves(str(card.get("oracle_id") or "")))
 
 
+def _kind_of_half(card: dict) -> str | None:
+    """The counted kind of the permanent of a card with an Adventure or an Omen."""
+    if _is_omen(card):
+        return _OMEN
+    return _ADVENTURERS.get(arrival_class(stays_as(card)))
+
+
+def _of_its_half_cells(card: dict, held: Mapping[str, Any]) -> list:
+    """The cells of ``held`` (``kind|mana value``) ``card``'s permanent is counted in:
+    its own, or all of its kind's where its value has none."""
+    kind = _kind_of_half(card)
+    values = [int(at) for k in held if (at := k.partition("|")[2])]
+    value = min(max(values, default=0), max(0, math.ceil(printed_value(card))))
+    cell = held.get(f"{kind}|{value}")
+    return [cell] if cell else [held[k] for k in held if k[:-1] == f"{kind}|"]
+
+
+def spell_casts_of_its_kind(card: dict) -> float:
+    """The casts a seen copy of the spell half has among the cards of ``card``'s kind
+    and mana value (``data/arrival.json``'s ``spell_casts``), 0 where none is held."""
+    held = (_ARRIVAL_DATA.get("halves") or {}).get("spell_casts") or {}
+    cells = _of_its_half_cells(card, held)
+    copies = sum(one["copies"] for one in cells)
+    return sum(one["copies"] * one["casts"] for one in cells) / copies if copies else 0
+
+
+def after_its_spell(card: dict) -> float:
+    """Of the casts of the permanent of ``card``, a card with an Adventure or an Omen,
+    the share whose copy had been cast as the spell half before (CR 716.3d), as counted
+    on its kind and mana value (``both_halves`` over ``share``), or over all its kind's
+    where that value has no cell."""
+    counted = (_ARRIVAL_DATA.get("halves") or {}).get("counted") or {}
+    cells = _of_its_half_cells(card, counted)
+    casts = sum(one["copies"] * one["share"] for one in cells)
+    both = sum(one["copies"] * one["both_halves"] for one in cells)
+    return both / casts if casts else 0
+
+
 def as_permanent(card: dict, board: Board) -> Board:
     """``board`` as the permanent of ``card`` comes out where the card has an Adventure
     or an Omen (:func:`as_half`): later and less often than a plain card of its mana
     value, since its other half is cast too. ``board`` itself for any other card."""
     if card.get("layout") != "adventure":
         return board
-    cls = arrival_class(stays_as(card))
-    kind = _OMEN if _is_omen(card) else _ADVENTURERS.get(cls)
+    kind = _kind_of_half(card)
     if kind is None:
         return board
-    return as_half(board, kind, cls, _front_name(card))
+    return as_half(board, kind, arrival_class(stays_as(card)), _front_name(card))
 
 
 def as_spell_half(card: dict, board: Board) -> Board:
@@ -1296,6 +1338,9 @@ class Board:
     #: for the board :data:`BOARDS` hands out for limited alone, off for
     #: :data:`LIMITED`, which other boards and the inner readings carry over.
     own_counts: bool = field(default=False, kw_only=True)
+    #: The lines whose own count an earlier reading of the same copy took
+    #: (``own_counts.once``): read a second time, they are used no more.
+    read_before: frozenset[str] = field(default=frozenset(), kw_only=True)
     #: The share of the copies cast that the card's own ability sacrifices
     #: (:func:`as_it_ends`), which :func:`leave_turns` reads where it is more than the
     #: share that leaves; 0 for every other reading.
@@ -2920,17 +2965,18 @@ def plain_kill(board: Board) -> float:
     removes; it is no evidence that a card which takes no level is
     removal). The plain kill spell itself takes the level, as every timed
     kill does."""
-    return link_impact(
-        PLAIN_KILL, PLAIN_KILL_MANA_VALUE, replace(board, kill_level=1.0), "theirs"
-    )
+    from mtg_utils._analysis.links.own_casts import kinds
+
+    plain = replace(board, kill_level=1.0, arrival=kinds(board.arrival))
+    return link_impact(PLAIN_KILL, PLAIN_KILL_MANA_VALUE, plain, "theirs")
 
 
-#: The measured boards by name (``Format.board``). Limited's is a second object, equal
-#: to :data:`LIMITED` but for the cards' own counts: whoever borrows a figure of
-#: limited's for another board reads :data:`LIMITED`, where no card's own count is.
-BOARDS: dict[str, Board] = {
-    board.name: board for board in (replace(LIMITED, own_counts=True), BRAWL, COMMANDER)
-}
+#: The measured boards by name, every card read by the counts of its kind.
+BY_KIND: dict[str, Board] = {board.name: board for board in (LIMITED, BRAWL, COMMANDER)}
+#: The boards a format reads (``Format.board``). Limited's is a second object, equal to
+#: :data:`LIMITED` but for the cards' own counts: whoever borrows a figure of limited's
+#: for another board reads :data:`LIMITED`, where no card's own count is.
+BOARDS: dict[str, Board] = BY_KIND | {"limited": replace(LIMITED, own_counts=True)}
 
 
 def board_under(card: dict, board: Board) -> Board | None:
@@ -3895,7 +3941,7 @@ def cast_turns(
     cast on each own turn (:attr:`Board.arrival`, by the card's class from
     ``stays``; with no class, on curve: the share of games that reach the turn
     it can first be cast). :func:`cast_by` is their sum."""
-    cls = arrival_class(stays) if stays is not None else "-"
+    cls = arrival_class(stays) if stays is not None else NO_CLASS
     return tuple(
         (turn, share * board.reaches[turn])
         for turn, share in board.arrival.turns(mana_value, board.reaches, cls)
@@ -4992,8 +5038,10 @@ def transformed_once(
     ``loyalty_wait`` of your turns more, while the walker is still out, and is
     used as often as :func:`use_turns` reads one; one no plus ability gets to
     is never used."""
+    from mtg_utils._analysis.links.own_casts import no_oftener
+
     turn = board.arrival.first(mana_value) + 1
-    share = cast_by(turn, board)
+    share = no_oftener(cast_by(turn, board), board.arrival)
     if loyalty_wait is None or not share:
         return ()
     if not loyalty_wait:
@@ -8029,7 +8077,7 @@ def outcomes_weighed[L](
     beside: Beside | None = None,
     card: dict | None = None,
 ) -> list[tuple[float, L]]:
-    """``scored`` with the links of each ability (:func:`sum_key`) that does several
+    """``scored`` with the links of each ability (:func:`_sum_keys`) that does several
     things in one use, or one of several outcomes of ``kinds``, taken together as one
     use of it (:func:`use_value`, ``beside`` its reading of what they share, ``card``
     for the modes one use may take): its
@@ -8044,8 +8092,8 @@ def outcomes_weighed[L](
     if not several(scored):
         return scored
     by_key: dict[tuple[str, str], list[tuple[float, L]]] = {}
-    for got, link in scored:
-        by_key.setdefault(sum_key(link), []).append((got, link))
+    for one, key in zip(scored, _sum_keys(scored), strict=True):
+        by_key.setdefault(key, []).append(one)
     out: list[tuple[float, L]] = []
     for items in by_key.values():
         if not several(items):
@@ -8264,6 +8312,33 @@ def _better[V](first: V, second: V, worth: Callable[[V], float]) -> V:
     return second if worth(second) > worth(first) else first
 
 
+def _counted_line(link: object) -> str:
+    """Which counted line of its card ``link`` reads (``own_counts.where_read``), by
+    that line's uses; ``""`` where no count takes the place of our reading."""
+    own = getattr(link, "own_use", None)
+    return str(own.uses) if own is not None and own.holds else ""
+
+
+def _sum_keys(scored: Sequence[tuple[Any, Any]]) -> list[tuple[str, str]]:
+    """The face and the key each link of ``scored`` is summed under (:func:`sum_key`).
+    Two lines of a face the log counted apart are shares of the same copies, and both
+    happened: each under a key of its own, whatever one use of either takes (G769
+    (3))."""
+    lines = [_counted_line(link) for _got, link in scored]
+    counted: dict[str, set[str]] = {}
+    for (_got, link), line in zip(scored, lines, strict=True):
+        if line:
+            counted.setdefault(sum_key(link)[0], set()).add(line)
+    out: list[tuple[str, str]] = []
+    for (_got, link), line in zip(scored, lines, strict=True):
+        face, ability = sum_key(link)
+        if line and len(counted[face]) > 1:
+            after = "graveyard:" if ability.startswith("graveyard:") else ""
+            ability = f"{after}counted:{line}|{ability}"
+        out.append((face, ability))
+    return out
+
+
 def best_by_ability[V](
     scored: Sequence[tuple[V, Any]],
     event_rate: float,
@@ -8300,8 +8375,8 @@ def best_by_ability[V](
     faces: dict[str, dict[str, V]] = {}
     lost: dict[tuple[str, str], V] = {}
     apart: dict[tuple[str, str], bool] = {}
-    for got, link in scored:
-        face, ability = sum_key(link)
+    keys = _sum_keys(scored)
+    for (got, link), (face, ability) in zip(scored, keys, strict=True):
         apart[face, ability] = apart.get((face, ability), True) and beside_its_end(link)
         mine = faces.setdefault(face, {})
         if losses_stay and worth(got) < 0:

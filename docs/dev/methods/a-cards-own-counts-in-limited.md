@@ -5,7 +5,7 @@ files:
 kind: measured
 script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/)
 sha256:
-  - 4e869b992395f6eff4d1f2962931cb2128ebf77f4f2b68da88d920059a9df1da
+  - 06f50bae7ce1da3c19c9c5eb83477ff8f573995e33838332ff7e8c6fc6192016
 ---
 
 ## WHAT IT DOES
@@ -17,6 +17,10 @@ arrived and each later one, with the number of copies each row stands on. Copies
 for, or gained some other way; a copy that comes back to hand is no new one. Each turn's count is divided by the share of the
 card's own copies whose game lasted that long and multiplied by the same share of all nonland copies of its set, so that a
 card that shortens or lengthens games is not paid for that here.
+
+The file also says from how many copies on a card's curve by own turn is its own (`own_curve_copies`, 3,000): the kind's curve
+put at the card's own level misplaces 11% of the casts, where chance alone would misplace 1 to 2% of so many copies. Under it
+only how often the card is cast is its own.
 
 An ability is named by the key of its printed paragraph (`_card_ir/unit_text.paragraph_key`); no words stand in the file.
 Each entry carries its mark, set by `links/own_counts.lines` from the typed unit: `own` (the card itself sets it off: the

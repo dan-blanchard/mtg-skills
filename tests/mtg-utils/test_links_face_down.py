@@ -15,7 +15,7 @@ from mtg_utils._analysis.links import choices as ch
 from mtg_utils._analysis.links import face_down as fd
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links.creature_body import CreatureBody, card_body
-from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
 
 GUDUL = testkit.test_card("Abomination of Gudul")
 GUIDE = testkit.test_card("Abzan Guide")

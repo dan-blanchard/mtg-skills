@@ -20,7 +20,8 @@ from mtg_utils._analysis.links import locks as lk
 from mtg_utils._analysis.links import made_body_impact as mb
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import tap_impact as ta
-from mtg_utils._analysis.links.impact import BOARDS, impact
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
+from mtg_utils._analysis.links.impact import LIMITED, impact
 
 LOCK_AURAS_SHA256 = "e6d7b61b66ddc5c8d79146b4f155f5de47d56a4cbd71a3cf438e72cb6b6d7136"
 
@@ -210,10 +211,11 @@ def test_a_static_beside_a_lock_is_one_event_with_it():
     assert all(a.cls in ("A", "N") for a in row), [(a.cls, a.group) for a in row]
 
 
+# invariant: the kinds' reading (a card's own count is ``test_links_own_door.py``'s)
 def test_an_aura_that_taps_nothing_holds_a_creature_already_tapped():
     """Watery Grasp: the chance its player finds a tapped creature; Cryogen Relic's stun
     counter the same; an Equipment that keeps its bearer tapped is on your own."""
-    board = BOARDS["limited"]
+    board = LIMITED
     grasp = ta.permanents_tapped(testkit.test_card("Watery Grasp"), board)
     river = ta.permanents_tapped(testkit.test_card("Enchanted River's Grasp"), board)
     assert 0 < grasp.kept < river.kept

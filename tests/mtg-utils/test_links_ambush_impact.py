@@ -44,7 +44,7 @@ def _read(name: str, board: im.Board) -> am.Ambush:
 def test_the_data_file_is_the_scripts_byte_for_byte():
     raw = files("mtg_utils").joinpath("data/flash_ambush.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "cdd9aa03ed9da8d50f9216dc2b993b587fb54b70279fb0d5d788297580e27836"
+        "b9deffa3d79f4c9ca2907aab0b1f0790408e6730f050259eea736464f3ab57e1"
     )
 
 
@@ -67,6 +67,9 @@ def test_the_input_says_what_it_is():
         "measure": "2c293ee885c4d00118a51374e9a0cbbc9c5ad569afce49195e83c6472a658b21",
         "report": "4ec71009708890455e14e5ec2a1ffb481cb90ae912b8c112f02cd924eb462974",
         "rederive": "0e7107fd3bccf39dab8c6ce5207cc1482c923821856be68d579a2a3b780d749c",
+        "own_counts": hashlib.sha256(
+            files("mtg_utils").joinpath("data/own_counts.json").read_bytes()
+        ).hexdigest(),
     }
     assert all(line.endswith("PASS") for line in data["known_answers"])
     # the run's bands are the body presence file's own edges (``body_presence.band``)

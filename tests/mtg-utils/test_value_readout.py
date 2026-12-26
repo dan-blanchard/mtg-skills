@@ -21,13 +21,13 @@ from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import noncreature_impact as nc
+from mtg_utils._analysis.links.impact import LIMITED
 from mtg_utils._analysis.links.mana import TAPPED_ENTRY
 from mtg_utils._analysis.links.prices import OPEN
 from mtg_utils._tuner import TuneParams, tune
 from mtg_utils.hydrated_deck import HydratedDeck
 
 COMMANDER = im.BOARDS["commander"]
-LIMITED = im.BOARDS["limited"]
 
 
 def _read(name: str, board: im.Board = COMMANDER) -> vr.CardReadout:
@@ -593,7 +593,7 @@ def test_the_records_hold_no_field_that_sums():
     ]  # fmt: skip
     assert [f.name for f in dataclasses.fields(vr.CardReadout)] == [
         "name", "board", "families", "coverage", "not_read", "errors", "gift",
-        "prices",
+        "prices", "casts",
     ]  # fmt: skip
 
 

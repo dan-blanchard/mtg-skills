@@ -26,7 +26,8 @@ from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import impact as im
 from mtg_utils.testkit import test_card
 
-LIMITED = im.BOARDS["limited"]
+# (the kinds' reading; a card's own count is ``test_links_own_door.py``'s)
+LIMITED = im.LIMITED
 BRAWL = im.BOARDS["brawl"]
 COMMANDER = im.BOARDS["commander"]
 BOARDS = (LIMITED, BRAWL, COMMANDER)
@@ -75,6 +76,7 @@ def test_the_hand_values(name, part, lim, bra, com):
         assert want * 0.9999 < got < want * 1.0001, (name, part, board.name, got)
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_the_count_and_the_side():
     """Full Throttle's two combats each untap every creature that attacked; Final Act's
     counters removed are each opponent's, never yours, and the opponents' part
@@ -90,6 +92,7 @@ def test_the_count_and_the_side():
     assert [(lk.verb, lk.delivery) for lk in speaker] == [("Untap", "activated")]
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_condition_is_lifted_and_read_at_the_condition_value():
     link = next(
         lk
@@ -139,6 +142,7 @@ def test_a_unit_another_family_reads_is_not_read_here():
         assert not any(lk.unit in read for lk in fm.effect_event_links(card)), name
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_the_class_test_reads_itself_once():
     """A spell that can't be countered keeps a part of each of its own numbers
     (the protection number reads every family, this one among them): the class
@@ -157,6 +161,7 @@ class _Fake:
     verb: str = "fake"
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_later_family_takes_its_unit_away(monkeypatch):
     """A family added to the registry with a link on the unit: the events part
     goes by itself (no list of kinds to change)."""
@@ -291,6 +296,7 @@ def _word(name: str, verb: str) -> str:
         ("Ral Zarek", "ExtraTurn", ev.COUNTED, ei.COUNTED_AMOUNT),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_repeat_by_a_count_is_counted_not_one(name, verb, how_many, word):
     link = _link(name, verb)
     assert (link.count, link.how_many) == (None, how_many)
@@ -338,6 +344,7 @@ def test_an_emblem_of_no_maximum_hand_size_is_the_no_value_key():
     assert (unit.cls, unit.sub) == (ac.W, "N15 no maximum hand size")  # learned
 
 
+# invariant: the kinds' reading, which no card's own count moves
 def test_a_meld_is_one_event_at_the_other_card_s_chance():
     """CR 713.1a's counterpart is the deck's other card, seen as seldom as a second
     copy (packet effects-2; before: unsized); once a game, on a land that waits for six
@@ -361,6 +368,7 @@ def test_a_meld_is_one_event_at_the_other_card_s_chance():
         ("Mirrorwing Dragon", "CopySpell", "", False),
     ],
 )
+# invariant: the kinds' reading, which no card's own count moves
 def test_an_effect_on_a_player_takes_its_side_from_the_typed_player(
     name, verb, side, one
 ):

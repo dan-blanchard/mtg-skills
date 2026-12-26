@@ -14,7 +14,8 @@ import pytest
 from mtg_utils._analysis.links import deaths, opened
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.bodies import card_body_links
-from mtg_utils._analysis.links.impact import BOARDS, bodies, impact
+from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
+from mtg_utils._analysis.links.impact import bodies, impact
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 

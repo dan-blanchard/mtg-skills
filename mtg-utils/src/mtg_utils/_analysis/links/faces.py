@@ -65,7 +65,13 @@ from typing import TYPE_CHECKING, Any
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import effect_events as ee
-from mtg_utils._analysis.links import having, how_often, nth_event
+from mtg_utils._analysis.links import (
+    having,
+    how_often,
+    nth_event,
+    own_casts,
+    own_counts,
+)
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.bodies import _event_asked
 from mtg_utils._analysis.links.boost_impact import event_uses
@@ -686,21 +692,26 @@ def _died(card: dict, board: Board) -> tuple[FaceRead, ...]:
 def _halves(card: dict, board: Board) -> tuple[FaceRead, ...]:
     """A permanent with an Adventure or an Omen, each half a card of its own cost: the
     permanent as such permanents are counted to come out (``impact.as_permanent``), the
-    spell as such halves are (``impact.as_spell_half``)."""
+    spell as such halves are (``impact.as_spell_half``); on limited's counted board both
+    by the card's own casts (``own_casts.halves``)."""
     if _back_tree(card) is None:
         return ()
     permanent, spell = _views(card, own_value=True)
+    came, said = own_casts.halves(card, board) or (
+        as_permanent(card, board),
+        as_spell_half(card, board),
+    )
     return (
         FaceRead(
             permanent,
-            as_permanent(card, board),
+            came,
             str(permanent["name"]),
             back=False,
             half=True,
         ),
         FaceRead(
             spell,
-            as_spell_half(card, board),
+            said,
             str(spell["name"]),
             back=True,
             part=HALF_PART,
@@ -802,15 +813,17 @@ def door_first(card: dict, first: dict, second: dict) -> tuple[float, float]:
 
 @cache
 def _door_board(
-    board: Board, own: float, other: float, stays: Stays, cast: float
+    board: Board, own: float, stays: Stays, cast: float, second: tuple[Board, float]
 ) -> Board:
-    """``board`` for the door of price ``own`` of a Room, the other's being ``other``:
-    open from the turn the Room comes where this half is the one cast (the share
-    ``cast`` of the casts), else from the turn its price is paid after the other half
-    was (CR 709.5d, 709.5e); then as long as the Room stays."""
+    """``board`` for the door of price ``own`` of a Room: open from the turn the Room
+    comes where this half is the one cast (the share ``cast`` of its casts on
+    ``board``), else from the turn its price is paid after the other half was (CR
+    709.5d, 709.5e): ``second``, the board that half is cast on, and its price; then as
+    long as the Room stays."""
+    theirs, other = second
     outright = dict(board.arrival.turns(own, board.reaches, arrival_class(stays)))
     how = bf.Turning(bf.PAID, mana=int(own), chosen=True)
-    _until, paid = _boards(how, board, other, stays, of_casts=False)
+    _until, paid = _boards(how, theirs, other, stays, of_casts=False)
     later = dict(paid.arrival.turns(other, board.reaches))
     opens, came = [], []
     for at in range(len(board.reaches)):
@@ -839,18 +852,52 @@ def _doors(card: dict, board: Board) -> tuple[FaceRead, ...]:
     on cards that turn over for mana, carried."""
     pair = _door_views(card)
     shares = door_first(card, *pair)
+    first, second = _own_doors(card, board, pair, shares) or (board, board)
     return tuple(
         FaceRead(
             door,
-            _door_board(board, door["cmc"], other["cmc"], stays_as(door), cast),
+            _door_board(on, door["cmc"], stays_as(door), cast, (theirs, other["cmc"])),
             str(door["name"]),
             back=back,
             part=DOOR_PART if back else TURNED_PART,
         )
-        for door, other, cast, back in zip(
-            pair, reversed(pair), shares, (False, True), strict=True
+        for door, on, cast, theirs, other, back in (
+            (pair[0], first, shares[0], second, pair[1], False),
+            (pair[1], second, shares[1], first, pair[0], True),
         )
     )
+
+
+def _own_doors(
+    card: dict, board: Board, pair: tuple[dict, dict], shares: tuple[float, float]
+) -> tuple[Board, Board] | None:
+    """``board`` as each half of a Room is cast by the card's own copies, the first
+    door's first: the Room's casts shared out by turn between a permanent of each price,
+    at the counted share of that half (:func:`door_first`), and each board's casts over
+    that share again, for :func:`_door_board` takes it. ``None`` where nobody counted
+    the card."""
+    counted = own_counts.of(card) if board.own_counts else None
+    if counted is None:
+        return None
+    on = replace(board, arrival=own_casts.kinds(board.arrival))
+    kinds = [
+        own_casts.of_its_kind(on, door["cmc"], arrival_class(stays_as(door)))
+        for door in pair
+    ]
+    halves = own_casts.shared_out(
+        counted,
+        [
+            tuple(n * share for n in kind)
+            for kind, share in zip(kinds, shares, strict=True)
+        ],
+    )
+    first, second = (
+        own_casts.with_share(
+            on, door["cmc"], tuple(n / share if share else 0 for n in half)
+        )
+        for door, half, share in zip(pair, halves, shares, strict=True)
+    )
+    return first, second
 
 
 def reads(card: dict, board: Board) -> tuple[FaceRead, ...]:

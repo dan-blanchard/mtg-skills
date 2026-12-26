@@ -53,7 +53,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
-from mtg_utils._analysis.links import gates, how_many, quick_pass
+from mtg_utils._analysis.links import how_many, own_counts, quick_pass
 from mtg_utils._analysis.links.body_presence import buried
 from mtg_utils._analysis.links.cost_impact import own_count
 from mtg_utils._analysis.links.counter_impact import share_that_counters
@@ -162,14 +162,19 @@ class LinkMilled:
     words: frozenset[str] = frozenset()
 
 
-def _profile(link: MillLink, card: dict, board: Board) -> tuple[tuple[int, float], ...]:
+def _profile(
+    link: MillLink, card: dict, board: Board, holds_on: Callable[[int], float]
+) -> tuple[tuple[int, float], ...]:
     """``q(t)``: the link's uses by own turn on the reading the count-once ceiling
-    takes (the shared machinery reads the use facts a mill link carries by name)."""
+    takes (the shared machinery reads the use facts a mill link carries by name), at its
+    line's own count where ``board`` reads one; ``holds_on``: the chance a turn its
+    reader still takes off them."""
     if _by_life_lost(link):
         # each turn it is out, at the life that turn took (:func:`_amount`)
         link = replace(link, delivery="triggered:phase", step="End", unpriced=())
     read = reading(cast("LifeLink", link), card, board)
-    return uses(read, printed_value(card), board, stays_as(card))
+    profile = uses(read, printed_value(card), board, stays_as(card))
+    return own_counts.level(read, profile, own_counts.left_of(link, holds_on))
 
 
 def _by_life_lost(link: MillLink) -> bool:
@@ -295,15 +300,17 @@ def over_a_game(
     uses of a game on ``board``, per seen copy: the cards themselves, or how often a
     trigger that waits for them goes off (:mod:`fed`); 0 where the number leaves the
     link unsized."""
-    if zero_word(card, link, board) or link.cast_elsewhere:
+    if zero_word(card, link, board):
         return 0.0
-    link, holds_on = gates.by_turn(link, card, board)
+    link, holds_on = own_counts.by_turn(card, link, board)
+    if link.cast_elsewhere:
+        return 0.0
     each = sum(
         count
         * holds_on(turn)
         * of(_amount(link, card, board, turn))
         * _the_rest(link, card, board, turn)
-        for turn, count in _profile(link, card, board)
+        for turn, count in _profile(link, card, board, holds_on)
     )
     if link.verb == DREAD and link.side in _THEIRS:
         # the countered spell's controller's: only where one is countered
@@ -346,7 +353,8 @@ def link_status(link: MillLink, card: dict, board: Board) -> str:
         return STATED
     noted: list[str] = []
     read = reading(cast("LifeLink", link), card, board)
-    uses(read, printed_value(card), board, stays_as(card), note=noted.append)
+    note = own_counts.told(read, noted.append)
+    uses(read, printed_value(card), board, stays_as(card), note=note)
     if any(input_status(name, board) == STATED for name in noted):
         return STATED
     return MEASURED
@@ -394,8 +402,9 @@ def cards_milled(card: dict, board: Board) -> Milled:
     statuses: dict[str, str] = {}
     for part in ("yours", "theirs", "aimed"):
         sized = [(getattr(got, part), link) for link, got in read if getattr(got, part)]
+        apart = own_counts.counted_apart(card, sized, board)
         totals[part] = sum_by_ability(
-            outcomes_weighed(sized, board, frozenset(), card=card),
+            outcomes_weighed(apart, board, frozenset(), card=card),
             event_rate=board.event_rate,
         )
         statuses[part] = _worst(link_status(link, card, board) for _v, link in sized)
