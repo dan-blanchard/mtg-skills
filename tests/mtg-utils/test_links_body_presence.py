@@ -447,6 +447,9 @@ def test_nothing_reads_the_number():
         # the X a card enters with counters for, spread, never the number
         "_analysis/links/token_counts.py",
         "_analysis/links/token_learned.py",
+        # what a life point is worth on a board, to choose between two modes (B6.13): the
+        # board's scale alone, never the number
+        "_analysis/links/trick_impact.py",
         "_analysis/links/waits.py",
         # what a Vehicle awake brings, for ``animated`` alone (packet p3-bodies)
         "_analysis/links/waking.py",

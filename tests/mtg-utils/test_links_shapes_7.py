@@ -70,10 +70,11 @@ def figure(name: str, family: str, part: str) -> float:
         # near miss: mana value 3 or less is nearly always there
         ("Rangers of Ithilien", "creatures taken", "theirs: taken", 0.54, 0.66),
         # A LIFELINK GIVEN TO ONE KIND: .52 casts of a sorcery that pumps all (its own
-        # counted row since G751; .72 of a trick before) x 2.2 power x the .1 of the
+        # counted row since G751; .72 of a trick before) x 4.2 power, the 2 it gives
+        # beside the creature's own 2.2 (ruling G794; 2.2 alone before), x the .1 of the
         # creatures that are Warriors where Warriors are printed, x .7 that hit, x the
         # 1.7 creatures that attack together
-        ("Rush of Battle", "boosts", "yours, a trick's lifelink", 0.12, 0.17),
+        ("Rush of Battle", "boosts", "yours, a trick's lifelink", 0.25, 0.29),
     ],
 )
 def test_the_mended_readings(

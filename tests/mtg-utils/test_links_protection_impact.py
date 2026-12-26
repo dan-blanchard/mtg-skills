@@ -310,6 +310,9 @@ def test_nothing_reads_the_number():
         "_analysis/links/save_impact.py",
         "_analysis/links/takes_impact.py",
         "_analysis/links/token_body_impact.py",
+        # which of two ways a trick is used: a creature's worth beside a life point's
+        # (row B6.13), itself read by the number code in ``links/`` alone
+        "_analysis/links/trick_impact.py",
     ]
 
 

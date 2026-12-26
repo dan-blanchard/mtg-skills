@@ -353,6 +353,9 @@ _READ_WITHOUT_A_LINK = frozenset(
         *(f"PA.{i}" for i in range(1, 9)),
         # the stand-ins of a pump by what it gives (test_links_what_a_pump_gives.py)
         *(f"PG.{i}" for i in range(1, 7)),
+        # which of two modes is the better one: read by id once each mode's own links are
+        # read (``trick_impact._rank``)
+        "B6.13",
         # a power lowered beside a card drawn: read by its facts, by id
         # (``trick_impact._lowered``)
         "W3.lowered",
