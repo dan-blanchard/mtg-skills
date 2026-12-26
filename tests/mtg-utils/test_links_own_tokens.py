@@ -84,10 +84,10 @@ def test_mana_for_each_of_a_type_counts_its_own(name, low, high):
 
 @pytest.mark.parametrize(
     ("board", "low", "high"),
-    # .60 / .51 / .60 copies' games get to chapter III, half a round of a 2/2 that is a
-    # 4/3 (1.7) for each of 1.36 Knights (.61 of chapter I's, .75 of chapter II's), and
-    # the deck's (.168 / .031 / .043): .8 / .6 / .7
-    [(LIMITED, 0.7, 0.95), (BRAWL, 0.45, 0.65), (COMMANDER, 0.5, 0.75)],
+    # .60 / .51 / .60 copies' games get to chapter III, half a round of +2/+1 on a 2/2
+    # (.85) for each of 1.36 Knights (.61 of chapter I's, .75 of chapter II's), and
+    # the deck's (.168 / .031 / .043): .40 / .27 / .31
+    [(LIMITED, 0.35, 0.48), (BRAWL, 0.23, 0.31), (COMMANDER, 0.26, 0.36)],
     ids=lambda b: getattr(b, "name", ""),
 )
 def test_a_chapter_finds_the_knights_of_the_chapters_before(board, low, high):
@@ -100,10 +100,10 @@ def test_a_chapter_finds_the_knights_of_the_chapters_before(board, low, high):
 
 def test_the_chapters_before_made_no_more_than_they_say():
     # three at each of four chapters: .4, .5, .61 and .75 of them left at the fifth is
-    # 6.8, and 2.4 others; half a round of two bands up (3.7) x the .19 copies whose
-    # game gets to it, not the .62 that come: 2.6
+    # 6.8, and 2.4 others; half a round of +2/+2 (1.15) x the .19 copies whose
+    # game gets to it, not the .62 that come: 1.0
     card = test_card("Summon: Knights of Round")
-    assert 2.2 < ability_boost_impact.ability_boosts(card, LIMITED).yours < 2.9
+    assert 0.75 < ability_boost_impact.ability_boosts(card, LIMITED).yours < 1.05
 
 
 def test_what_one_resolution_makes_stands_as_it_goes_on():
@@ -147,10 +147,10 @@ def test_where_no_file_counts_a_type_half_your_creatures_stays():
 
 def test_a_creature_made_a_bear_each_combat_is_one_of_your_bears():
     # one more each combat: .95, 1.7, 2.2, 2.5, 2.7 at ages 0 to 4, on .75 .47 .30 .18
-    # .10 turns out, 3.2 creature-turns at +2/+2 (2.0) an average creature: 6.4
+    # .10 turns out, 3.2 creature-turns at +2/+2 (.5 to 1.2 a turn, own turns 3 to 7): 3.0
     links = card_boost_links(card := test_card("Beorn the Fierce"))
     (static,) = (lk for lk in links if lk.held == "static")
-    assert 5.0 < boost_impact.link_boosted(static, card, LIMITED).value < 7.5
+    assert 2.5 < boost_impact.link_boosted(static, card, LIMITED).value < 3.4
 
 
 def test_a_spell_that_copies_itself_brings_the_second_equipment():

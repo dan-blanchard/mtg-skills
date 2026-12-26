@@ -207,7 +207,7 @@ def test_a_spell_of_eight_mana_is_rarer_than_the_condition_value_says():
     """Ultros, "if at least eight mana was spent to cast it": casts of six mana or more
     are .083 of your casts on turn 7, .43 of those of five or more; that fall twice more
     is .015 (.040 at .70 a mana). In FIN, its own set, six mana or more are .10 of the casts
-    for .09 and the fall to it .53 for .45: eight counters are worth .16 points."""
+    for .09 and the fall to it .53 for .45: eight counters are worth .22 points."""
     seven = gates.when(gates.Gate(gates.holds.SPENT_ON_IT, 8), 2.0, im.LIMITED, "")
     assert seven(7) == pytest.approx(0.015, abs=0.002)
-    assert 0.14 < figure("Ultros, Obnoxious Octopus", "boosts", "yours") < 0.18
+    assert 0.20 < figure("Ultros, Obnoxious Octopus", "boosts", "yours") < 0.25
