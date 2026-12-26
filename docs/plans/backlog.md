@@ -45,11 +45,28 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Firestorm is kicked by the mana of its turns .125 times a copy, .28 by the mana its casts spent. (e) Olivia, Mobilized for War is
   paid for .81 times a copy, her count, and gives haste 1.44 times: boosts read no counts yet (G793 (2)); so do Furyblade Vampire,
   Hardened Academic, Possessed Goat and Lotleth Troll.
+
+- **A card's own counts: what the slice `own-uses-removal` left** (2026-12-25; ADR-0070's amendment "a counted kill had its
+  target"; tables in `~/mtg/tuner-work/cause-graph/impact/own-uses-removal/`). (a) HIGH: whom an "any target" line was aimed at,
+  and whose creature a line of either side, nobody counted: Everything Pizza's .44 holds the players it was pointed at in its
+  chance of an empty board alone. Requiem Monolith's 1.14 kills of theirs are about 0: "that creature's CONTROLLER may have this
+  artifact deal 1 damage to it", so the opponent decides; no reader asks yet whose "may" a line's damage hangs on. (b) Prices
+  whose purchase reads no count stay at the kind's rate until that family reads counts: a creature for a pump or a Role
+  (Embereth Veteran .98 for .36), a card discarded for a token (Pack Guardian .35 for .53). (c) A token beside a counted kill of
+  one line still reads its kind's rate: Uneasy Alliance's and Path to Redemption's Ninja and Ally (.70 for .32 uses), Joo Dee's
+  copy; and tokens that come as the card is given up follow the price's count and not their own: Mouser Foundry above all (.0206
+  of play: 1.289 Robots for 1.915 logged), Krovod Haunch (.56 for .80). (d) A loss the controller may decline ("sacrifice it
+  unless you return a land") is held at most at its count, since the refusals are not told apart from the uses. (e) "Up to one
+  target" keeps the chance that one was there on the uses counted, and what was named is not known: LOW. (f) A delayed trigger on
+  an event of its own whose line is no arrival (Mistway Spy as it is turned up, Summon: Leviathan's second and third chapter)
+  shares one count with the line that sets it up, and nobody told the two apart.
+- **OVER THE BAR: Pyre-Sledge Arsonist** (.0028 of play) kills .005 creatures on .647 logged uses where about .2 is right: X is
+  "the number of permanents you've sacrificed this turn", read as the average turn's, while whoever paid for the use had given up
+  at least one. A count that a paid use rests on is at least 1 (from the review of `own-uses-removal`).
 - **A card's own counts: what the slice `own-door` left** (2026-12-25; ADR-0070's amendment "a counted line is used as often as it
-  was"; tables in `~/mtg/tuner-work/cause-graph/impact/own-door/`). Removal, bodies, tokens, mana, boosts and counters do not read
+  was"; tables in `~/mtg/tuner-work/cause-graph/impact/own-door/`). Bodies, tokens, mana and boosts do not read
   the counts yet: each adds its link to `own_counts.READ_BY` and reads `on` and `level`. Until then a price and what it buys
-  can stand on two counts where they are two families' (Haunted Fengraf's land beside its return; the pump of Furyblade
-  Vampire beside its discard).
+  can stand on two counts where they are two families' (the pump of Furyblade Vampire beside its discard).
   (a) The families that read no counts still take the better of a use that repeats and one that ends the card, though both
   were counted. (b) A misread of what ONE use does, and a condition nobody counts, weigh more now that the uses are right. The
   conditions read at .7 on counted uses, all HIGH: Tannuk, Memorial Ensign (the second landfall of a turn: 1.53 cards),

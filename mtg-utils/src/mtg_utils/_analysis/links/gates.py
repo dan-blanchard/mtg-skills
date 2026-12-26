@@ -94,8 +94,6 @@ _SEARCHED = "SearchLibrary"
 SINCE_YOUR_LAST = (
     "unsized: a condition on what came since your last turn, which no file holds"
 )
-#: The end of the key a removal link gives what an attachment does to its creature.
-ON_HOST = "|host"
 _EXPLOIT = ":exploited"
 
 
@@ -1475,7 +1473,10 @@ def held_by_its_count[L](link: L, card: dict) -> L:
 
 def unit_of(card: dict, link: object) -> tuple[ConceptTree, int] | None:
     """The tree and the index of the one unit ``link`` reads: its ``unit`` (a token
-    link's ``made_in``), or, for a removal link, the one its ``ability`` key names."""
+    link's ``made_in``), or, for a removal link, the one its ``ability`` key names.
+    Where several share the key (all an Aura does to its creature, the abilities paid
+    with the tap or with the card itself), the link's own place on the key's face says
+    which."""
     from mtg_utils._analysis.links.deaths import ability_key
 
     trees = trees_for(dict(card))
@@ -1494,9 +1495,8 @@ def unit_of(card: dict, link: object) -> tuple[ConceptTree, int] | None:
         if key and ability_key(tree, n, unit) == key
     ]
     at = getattr(link, "unit_index", -1)
-    if at >= 0 and key.endswith(ON_HOST) and cast("Any", link).delivery == "static":
-        # what an attachment does to its creature: its statics share the one key
-        face = key.removesuffix(ON_HOST)
+    if len(found) != 1 and key and at >= 0:
+        face = key.partition("|")[0]
         found = [(t, at) for t in trees if t.name == face and at < len(t.units)]
     return found[0] if len(found) == 1 else None
 

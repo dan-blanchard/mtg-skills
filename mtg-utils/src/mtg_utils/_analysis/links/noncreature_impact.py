@@ -141,7 +141,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import card_kinds as ck
-from mtg_utils._analysis.links import fed, gates, how_many, taken_together
+from mtg_utils._analysis.links import how_many, taken_together
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.body_presence import split_levels
 from mtg_utils._analysis.links.deaths import (
@@ -162,12 +162,15 @@ from mtg_utils._analysis.links.impact import (
     arms_held,
     as_chosen,
     as_it_ends,
+    at_its_count,
     best_by_ability,
     best_use,
     bodies,
     cast_as,
     cast_value,
     done_together,
+    had_its_object,
+    is_counted,
     kept_away,
     library_row,
     one_each,
@@ -1086,7 +1089,7 @@ def _uses(
     over your turns, the reading, and whether its turn is known
     (``impact._turn_known``), as ``impact._card_link_impact`` reads them."""
     card = whole(card)  # a part's link reads the whole card's facts (``as_chosen``)
-    link = fed.on(link, card, board)
+    link = at_its_count(card, link, board)
     board = as_it_ends(card, link, own_stay(card, board))
     made = bodies(card, board) if link.watched_made else None
     value, stays = cast_as(card, link)
@@ -1114,7 +1117,7 @@ def card_use_turns(
     use reads the same chance on every turn (its player holds it for a target:
     ``Board.timed_takes``). ``None`` where the turn a use falls on is not known
     (``impact._turn_known``) and for a link that takes no creature."""
-    link = gates.settled(as_chosen(card, link, board), card, board)
+    link = at_its_count(card, as_chosen(card, link, board), board)
     _count, by_turn, read, known = _uses(card, link, board, side)[0]
     if not read.creature or not known:
         return tuple((turn, used, None) for turn, used in by_turn)
@@ -1441,7 +1444,7 @@ def link_removed(card: dict, link: DeathLink, board: Board, side: Side) -> _Take
     is never held for a target (G195), it keeps the single-turn reading at
     its cast turn, so the held share cannot switch the ceiling over. What the line
     waits for is read at the chance its creature part reads (``gates.settled``)."""
-    link = gates.settled(link, card, board)
+    link = at_its_count(card, link, board)
     kinds, creatures = Kinds(), Kinds()
     status, words = "", frozenset[str]()
     kstatus = cstatus = ""
@@ -1472,7 +1475,7 @@ def link_removed(card: dict, link: DeathLink, board: Board, side: Side) -> _Take
         words |= {LAND_WORTH}
     if _brought_back(link):
         words |= {BACK_TO_HAND}
-    if link.delivery == "triggered:cycled":
+    if link.delivery == "triggered:cycled" and not is_counted(link):
         # "When you cycle this card" (Webstrike Elite): a copy that is cast is not
         # cycled, so the counted cycled share of the copies seen
         from mtg_utils._analysis.links.draw_impact import cycled_share
@@ -1480,7 +1483,29 @@ def link_removed(card: dict, link: DeathLink, board: Board, side: Side) -> _Take
         share = cycled_share(card)
         kinds, creatures = kinds.times(share), creatures.times(share)
     take = _Take(kinds, creatures, status, words, kstatus, cstatus)
-    return _narrowed(take, got, link, board) if isinstance(got, Admitted) else take
+    if isinstance(got, Admitted):
+        take = _narrowed(take, got, link, board)
+    return _one_a_use(take, card, link, board, side)
+
+
+def _one_a_use(
+    take: _Take, card: dict, link: DeathLink, board: Board, side: Side
+) -> _Take:
+    """``take`` of a line whose count holds that what it was aimed at was there
+    (``impact.had_its_object``): one permanent for each target of a use, in the shares
+    ``take`` has of the kinds. A line that may take a creature as well keeps its chance
+    of the other kinds."""
+    took = take.kinds.total + take.creatures.total
+    if not took or link.creature or not had_its_object(link):
+        return take
+    used = sum(
+        weight * _uses(card, read, board, side)[0][0]
+        for weight, read in wait_routes(link, board, link.skip_wait)
+    )
+    more = used * link.targets * _chance(link, board) / took
+    return take._replace(
+        kinds=take.kinds.times(more), creatures=take.creatures.times(more)
+    )
 
 
 def in_a_library(card: dict, link: DeathLink, board: Board, side: Side) -> float:
@@ -1699,12 +1724,12 @@ def _side(
         if word:
             left.append((word, link.verb))
     for one in counted_links(card, side):
-        link = gates.settled(one, card, board)
+        link = at_its_count(card, one, board)
         if accepts is None or accepts(link):
             into = alternative if _beside_a_kill(card, link, built) else mine
             into.append((link_taken(card, link, board, side), link))
     for one in counted_links_of_the_removal_number(card, side):
-        link = gates.settled(one, card, board)
+        link = at_its_count(card, one, board)
         if accepts is not None and not accepts(link):
             continue
         got = link_taken(card, link, board, side)

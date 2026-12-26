@@ -141,6 +141,13 @@ def is_payment(link: DeathLink) -> bool:
     return link.whose in _YOURS and (link.role == "cost" or link.paid_on_resolution)
 
 
+def is_given_up(role: str, got: Any) -> bool:  # noqa: ANN401 - any family's link
+    """Whether ``got``, a link of ``role`` in its family, is part of what a line is paid
+    with: a cost, what an "if you do" waits on, a discard or life of yours."""
+    paid = role == "cost" or getattr(got, "paid_on_resolution", False)
+    return paid or _pays(got) or _life_paid(got)
+
+
 def _pays(link: Any) -> bool:  # noqa: ANN401 - any family's link
     """Whether an effect link is itself something you give up: a discard of yours."""
     return getattr(link, "route", "") == "discard" and link.whose == "yours"
@@ -308,6 +315,10 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
         return Bought(own_uses or None, said, saves=True)
     # beside another effect a save is one more thing a use may be for ("Choose one -")
     does += saves
+    said = tuple(dict.fromkeys(word for _waits, _option, word, *_rest in does))
+    paid = _its_own_count(card, link, unit, board) if does else None
+    if paid is not None:
+        return Bought(paid, said, counted=True)
     most: dict[Any, float] = {}
     kills: dict[Any, float] = {}  # what each option kills
     more: set[Any] = set()  # the options that buy something else too
@@ -324,10 +335,25 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
             most[option] = min(most[option], kills[option] / chance)
     known = does and all(used is not None for *_kind, used, _kills in does)
     return Bought(
-        _any_of(list(most.values()), rate or 0.0) if known else None,
-        tuple(dict.fromkeys(word for _waits, _option, word, *_rest in does)),
-        chance,
+        _any_of(list(most.values()), rate or 0.0) if known else None, said, chance
     )
+
+
+def _its_own_count(card: dict, link: Any, unit: str, board: Board) -> float | None:  # noqa: ANN401
+    """How often the line ``unit`` of ``link``, a payment, was paid by its own count:
+    every logged use was paid for (CR 602.2b), whatever it then found. ``None`` where
+    the count does not hold that (an offer whose accepted share nobody counted), or no
+    number of what it buys reads it (G793)."""
+    from mtg_utils._analysis.links import prices
+
+    held = getattr(own_counts.where_read(card, link, board), "own_use", None)
+    if held is None or not held.holds:
+        return None
+    if held.accepted is None and _on_resolution(link):
+        return None
+    if not prices.bought_by_its_count(card, unit, board):
+        return None
+    return sum(held.uses) * held.taken
 
 
 def _worth_nothing(got: Any, why: str) -> bool:  # noqa: ANN401 - any family's link

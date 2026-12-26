@@ -73,6 +73,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     after_its_own_end,
     change_zone_dirs,
     chapter_number,
+    delayed_trigger_conditions,
     effect_filter,
     effect_targets,
     effect_targets_optional,
@@ -156,6 +157,11 @@ class Use(NamedTuple):
     #: without which the line is never used (``gates.asks_before_its_use``): our
     #: reading is laid beside the count with it taken off.
     asked: bool = False
+    #: Whether what a use takes was there as the line was used (:func:`had_its_object`).
+    there: bool = False
+    #: The ability unit whose share of its paragraph's count this is
+    #: (``<face>|<index>``).
+    unit: str = ""
 
     @property
     def word(self) -> str:
@@ -252,6 +258,7 @@ def _use_at(card: dict, tree: ConceptTree, index: int) -> Use | None:
         line.get("ceiling_times", 1),
         line.get("listed", 1),
         line.get("set_off", line["mark"]),
+        unit=f"{tree.name}|{index}",
     )
 
 
@@ -328,14 +335,50 @@ def _of_the_unit(
     casts = _came_with_its_text(card) if card and arrival is not None else ()
     if not casts:
         return tuple(count / len(mine) for count in uses)
-    cast_on = dict(enumerate(casts))
-    arrived = tuple(min(count, cast_on.get(t, 0)) for t, count in enumerate(uses))
+    arrived, after = _by_the_casts(uses, casts)
     if index == arrival:
         return arrived
-    rest = len(mine) - 1
-    return tuple(
-        (count - came) / rest for count, came in zip(uses, arrived, strict=True)
+    return tuple(count / (len(mine) - 1) for count in after)
+
+
+def _by_the_casts(uses: Curve, casts: Curve) -> tuple[Curve, Curve]:
+    """(the ``uses`` of a line that are its card's arrivals, no more than the ``casts``
+    of the same turn; what they leave)."""
+    cast_on = dict(enumerate(casts))
+    arrived = tuple(min(count, cast_on.get(t, 0)) for t, count in enumerate(uses))
+    return arrived, tuple(n - came for n, came in zip(uses, arrived, strict=True))
+
+
+#: What a delayed trigger waits for where it always comes: a step (CR 603.7a).
+_A_STEP = frozenset({"AtNextPhase", "AtNextPhaseForPlayer"})
+
+
+def _of_its_event(
+    counted: Use, card: dict, tree: ConceptTree, index: int, link: object
+) -> Use:
+    """``counted`` for what ``link`` reads of a line whose arrival sets up a delayed
+    trigger on an event of its own ("When ~ enters, ... Whenever that creature deals
+    combat damage this turn, you may exile it": CR 603.7a), logged under the same line:
+    the arrival's part is no more than the casts, the delayed trigger's what they leave.
+    One that waits for a step ("at the beginning of the next end step") comes each time
+    and keeps the line's count, and so does one of a line that is no arrival by a cast:
+    nobody counted its two events apart."""
+    unit = tree.units[index]
+    if not (_is_its_arrival(unit) and _named(card, tree, index).startswith("0|")):
+        return counted
+    waits = {
+        at: condition
+        for at, condition in delayed_trigger_conditions(unit.node).items()
+        if tag_of(condition) not in _A_STEP
+    }
+    casts = _came_with_its_text(card) if waits else ()
+    if not casts:
+        return counted
+    arrived, after = _by_the_casts(counted.uses, casts)
+    later = getattr(link, "delivery", "") == "delayed" and any(
+        gates.does(link, one) for one in iter_typed_nodes(unit.node) if id(one) in waits
     )
+    return counted._replace(uses=after if later else arrived)
 
 
 class Line(NamedTuple):
@@ -593,11 +636,14 @@ def _is_damage_by_a_kind(side: object) -> bool:
 #: reading several families share (``life_impact.reading``) asks for no other's.
 READ_BY = frozenset(
     {
+        "CounteringLink",
+        "DeathLink",
         "DrawLink",
         "EffectEventLink",
         "GraveyardLink",
         "LifeLink",
         "MillLink",
+        "TakeLink",
         "TapLink",
     }
 )
@@ -693,8 +739,11 @@ def on[L](card: dict, link: L, board: Board) -> L:
     counted = use(card, f"{tree.name}|{index}")
     if counted is None or counted.mark == SILENT:
         return link
+    counted = _of_its_event(counted, card, tree, index, link)
     if counted.accepted is not None and _where_refused(link):
         counted = counted._replace(accepted=1 - counted.accepted)
+    if counted.holds and counted.accepted is None and _is_a_loss_offered(link):
+        counted = counted._replace(mark=CEILING)
     if (share := _of_one_player(link, board)) < 1:
         counted = counted._replace(uses=tuple(n * share for n in counted.uses))
     if counted.holds and _comes_once(tree.units[index], link):
@@ -761,6 +810,20 @@ def _where_refused(link: object) -> bool:
     return str(getattr(link, "condition", "")).startswith("Not(EffectOutcome")
 
 
+def _is_a_loss_offered(link: object) -> bool:
+    """Whether what ``link`` reads is a permanent of its player's own that a trigger
+    lets them give up or keep ("you may sacrifice it", "sacrifice ~ unless you pay
+    {E}"): the count is of the offers, so it says no more than how often one can be
+    taken. What comes back is no loss."""
+    one = cast("Any", link)
+    return (
+        getattr(one, "avoidable", False)
+        and one.role == "effect"
+        and one.whose in ("self", "yours")
+        and not (one.back or one.returns)
+    )
+
+
 def _another_objects(link: object) -> bool:
     """Whether what ``link`` reads is an ability its line hands to another object ("a
     1/1 Devil with 'when this token dies, it deals 1 damage to any target'"; a Wicked
@@ -812,6 +875,37 @@ def aimed(card: dict, link: object, zone: str = "") -> bool:
     if any(effect_targets_optional(unit.node, one.node) for one in unit.effects):
         return False
     return _names_a_target(unit, zone)
+
+
+#: The target tags of an object the trigger's own event names, and of "any target".
+_THE_EVENTS = frozenset({"EventTarget", "TriggeringSource"})
+_ANY_TARGET = "Any"
+#: The routes of damage to a planeswalker or a battle, one of the things its ability can
+#: be aimed at.
+_NOT_THE_ONE = frozenset({"loyalty", "defense"})
+
+
+def had_its_object(card: dict, link: object) -> bool:
+    """Whether a use of a removal ``link`` with its line's count on it had what it
+    takes: the permanent it is paid with (CR 602.2b), the object its trigger's event
+    names ("deals damage to a Goblin: destroy that creature"), the target it must
+    choose (:func:`aimed`). Not where the use may have been for something else: one
+    option of a choice, and "any target", which a player answers too (CR 115.4)."""
+    one = cast("Any", link)
+    if one.role == "cost":
+        return True
+    at = gates.unit_of(card, link)
+    if at is None or one.option is not None or one.route in _NOT_THE_ONE:
+        return False
+    unit = at[0].units[at[1]]
+    aims = {
+        tag_of(getattr(it.node, "target", None))
+        for it in unit.effects
+        if gates.does(link, it.node)
+    }
+    if aims and aims <= _THE_EVENTS:
+        return True
+    return one.targeted and _ANY_TARGET not in aims and aimed(card, link)
 
 
 def _names_a_target(unit: AbilityUnit, zone: str) -> bool:

@@ -40,7 +40,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.card_reads import of_part, whole
-from mtg_utils._analysis.links import animated, having, land_uses, own_counts
+from mtg_utils._analysis.links import animated, gates, having, land_uses, own_counts
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import choices as ch
 from mtg_utils._analysis.links import effect_events_impact as ei
@@ -74,6 +74,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
+    from mtg_utils._analysis.links.deaths import DeathLink
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.terms import Payment, TermsKey
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit
@@ -241,13 +242,14 @@ def _why_not(card: dict, asked: pa.Asked, board: Board) -> str:
 def _line_turns(card: dict, face: str, index: int, board: Board) -> Turns:
     """When one line is used, by the reading its purchases have: its own count only
     where a number of what it buys reads that count (``own_counts.READ_BY``)."""
-    if board.own_counts and not _bought_by_its_count(card, f"{face}|{index}", board):
+    if board.own_counts and not bought_by_its_count(card, f"{face}|{index}", board):
         board = replace(board, own_counts=False)
     return ei.unit_use_turns(card, face, index, board)
 
 
-def _bought_by_its_count(card: dict, unit: str, board: Board) -> bool:
-    """Whether a number of what the line ``unit`` buys reads the line's own count."""
+def bought_by_its_count(card: dict, unit: str, board: Board) -> bool:
+    """Whether a number of what the line ``unit`` buys reads the line's own count: what
+    it is paid with is no purchase."""
     from mtg_utils._analysis.links import families as fa
 
     return any(
@@ -256,8 +258,17 @@ def _bought_by_its_count(card: dict, unit: str, board: Board) -> bool:
         if row.counted is not None
         for side in row.sides
         for got in row.counted(card, side)
-        if row.unit(got) == unit
+        if row.unit(got) == unit and not pa.is_given_up(row.role(got), got)
     )
+
+
+def paid_at_its_kinds_rate(card: dict, link: DeathLink, board: Board) -> bool:
+    """Whether ``link`` is a permanent given up as a price whose purchase reads no count
+    (:func:`bought_by_its_count`): then nor does the price."""
+    at = gates.unit_of(card, link) if pa.is_payment(link) else None
+    if at is None:
+        return False
+    return not bought_by_its_count(card, f"{at[0].name}|{at[1]}", board)
 
 
 def _bought(card: dict, asked: pa.Asked, board: Board) -> tuple[Turns, bool]:
