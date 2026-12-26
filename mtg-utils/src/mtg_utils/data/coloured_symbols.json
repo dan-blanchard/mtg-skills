@@ -1,0 +1,29 @@
+{
+ "meta": {
+  "what": "how many coloured mana symbols the nonland cards of a limited deck show in their mana cost: the share with at least so many",
+  "unit": "a share of the nonland copies in main decks, 0 to 1, each of the 25 sets weighing the same; a card in a deck, never a cast",
+  "population": "the nonland cards of 17Lands main decks (the pool file's play weights); hybrid and Phyrexian symbols are coloured ones (CR 107.4e, 107.4f); a split card's cost is both halves' (CR 709.4b), any other card's its front face's; composition only, no result read",
+  "boards": {
+   "limited": "measured",
+   "brawl": "carried",
+   "commander": "carried"
+  },
+  "unread_weight": 0.0,
+  "written_by": "impact/join-left-numbers-3/coloured_symbols.py",
+  "source": {
+   "limited-pool.jsonl": "e1429526f8a7ec2087981de3c8d6b685845ae31630349334cb1dd550d0339940"
+  }
+ },
+ "at_least": {
+  "1": 0.963305829,
+  "2": 0.209615493,
+  "3": 0.026539219,
+  "4": 0.001784948,
+  "5": 0.000311233,
+  "6": 5.9786e-05,
+  "7": 4.7594e-05,
+  "8": 5.56e-07,
+  "9": 5.56e-07,
+  "10": 5.56e-07
+ }
+}

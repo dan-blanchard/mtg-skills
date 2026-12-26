@@ -88,13 +88,44 @@ def test_a_line_that_sends_its_card_away_at_its_condition_does_it_once():
 def test_an_effect_on_both_arms_asks_nothing():
     """ "If you do, add three mana ... and put it into your hand. If you don't reveal it,
     put it into your hand": the top card is yours either way, one on each first main phase
-    he is out (1.56 a seen copy; .90 as late cards count for less), not two halves at .7
-    and .3 of ONE use (.53). The three mana wait for a card with three coloured symbols,
-    the ladder's least step .1: .47 made, .15 that had a use, not .40."""
+    he is out for: .943 of them a seen copy x .95 = .90, not two halves at .7 and .3 of
+    ONE use (.53). The three mana wait for a card with three coloured symbols, .0265 of
+    limited's nonland cards x .575 that it is no land: 1.56 first main phases on which
+    mana counts x .0153 x 3 = .071 made (.47 at the ladder's step), .02 that had a use."""
     omnath = test_card("Omnath, Locus of All")
     assert 0.82 < _figure(omnath, "card draw", "yours") < 0.97
-    assert 0.40 < _figure(omnath, "mana", "made") < 0.54
-    assert 0.12 < _figure(omnath, "mana", "had a use") < 0.18
+    assert 0.060 < _figure(omnath, "mana", "made") < 0.083
+    assert 0.016 < _figure(omnath, "mana", "had a use") < 0.028
+
+
+# ── a counted part beside one nobody counts ──────────────────────────────────────
+def test_a_target_that_is_there_and_what_it_must_be_are_one_question():
+    """ "Return up to one other target nonland permanent you control to its owner's hand.
+    If it was a token, draw a card": that a target is there at all is no condition beside
+    what it was. A token of yours is out on .07 .11 .16 .22 .29 .33 of turns 2 to 7, .37
+    later: .165 of the .87 cast, x .95 = .16 cards (.12 with a general .7 on top)."""
+    kirin = test_card("Sunpearl Kirin")
+    assert 0.14 < _figure(kirin, "card draw", "yours") < 0.19
+
+
+def test_a_maker_held_to_one_use_keeps_its_counted_part():
+    """ "At the beginning of your second main phase, if this creature is tapped, ... If you
+    don't control a Glimmer, create a 1/1 white Glimmer": .52 copies are there a turn
+    after they came, .66 of them attack on that turn or a later one, x .7 for the Glimmer:
+    .24 (.36 at the general value alone). "If a creature died this turn, you may pay {1}.
+    If you do, create a 1/1 black Skeleton": 1.94 end steps x .28 = .54, x .7 for the
+    mana: .38 (the logs' trigger: .69 at most)."""
+    seeker, priest = test_card("Glimmer Seeker"), test_card("Death-Priest of Myrkul")
+    assert 0.20 < _figure(seeker, "tokens", "yours") < 0.28
+    assert 0.33 < _figure(priest, "tokens", "yours") < 0.43
+
+
+def test_a_copy_beside_max_speed_keeps_the_speeds_share():
+    """ "Max speed - Whenever you cast an artifact spell, you may pay {1}. If you do, copy
+    it": max speed on .097 of the turns he is out x .7 for the mana = .068, of .61 copies
+    that see such a spell .04 (.43 at the general value alone). LOW with max speed."""
+    core = test_card("Mendicant Core, Guidelight")
+    assert 0.03 < _figure(core, "effect events", "CopySpell: yours") < 0.055
 
 
 def test_a_line_that_sends_its_card_away_goes_off_once():

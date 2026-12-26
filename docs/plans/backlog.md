@@ -9205,5 +9205,12 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - A line used once that waits for each ATTACK or cast (Wickerfolk Thresher's land at delirium; Tellah, Great Sage's sacrifice at
   eight mana) or in the graveyard (Flamewake Phoenix, Phoenix Chick, Persistent Marshstalker) still takes its condition's share on
   the turn of the cast, LOW: `gates.waits_each_turn` knows the steps of a turn alone.
+- A card's own end at a counted condition is taken for certain: Tellah, Great Sage loses .74 of herself for a share of .011, Corpses
+  of the Lost beside its own return. Fatal Push's revolt arm keeps the general .7 though a permanent of yours that left is counted
+  (.2 to .3): HIGH.
+- Beyond limited: Aerith, Last Ancient .16 -> .08 on Brawl, by hand about .67 (nobody counts the "instead" at seven life gained, and
+  the first arm is left the rest): LOW. Fblthp, Impossibly Lost 1.66 takes his being sent away as certain, by hand .9 to 1.2: HIGH.
+- Kami of Jealous Thirst: "costs {4}{B} less if you've drawn three or more cards this turn" is asked by no family, LOW.
+- Smog Smasher (digital): "Sacrifice them" is taken for the card's own leaving, so its line goes off once. Read it with `them`.
 - Birthing Ritual gives up .63 creatures and puts .51 onto the battlefield for them: one use a game stands for how often its player
   does, which nothing counts, LOW.

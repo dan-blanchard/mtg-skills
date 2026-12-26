@@ -21,6 +21,7 @@ EXAMPLES = {
     "R2E.pack.j2": testkit.test_card("Gnoll Hunter"),
     "R2E.looked_at.j2": testkit.test_card("Omnath, Locus of All"),
     "R2E.buried.j2": testkit.test_card("Council of Echoes"),
+    "R2E.lost.j2": testkit.test_card("Lunar Convocation"),
     "R2E.speed.j2": testkit.test_card("Gastal Raider"),
     "R2E.raid.j2": testkit.test_card("Dawnstrike Vanguard"),
     "R2E.tapped.j2": testkit.test_card("Acrobatic Cheerleader"),

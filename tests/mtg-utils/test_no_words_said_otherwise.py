@@ -148,7 +148,7 @@ def test_the_open_lines_only_shrink():
 HOLDS: dict[str, str] = {
     "counted or measured figures, each with where it comes from": """
         ability_boost_rates aimed_casts arrival back_faces board_counts board_length
-        body_presence boost_inputs bounce_away casts_by_set cheaper_casts class_levels
+        body_presence boost_inputs bounce_away casts_by_set cheaper_casts class_levels coloured_symbols
         combat_targets connive counter_lift countered_share counterspell_inputs
         enduring_story energy_uses evasion event_rates exile_until fit_average_deck
         fit_shape fit_worths flash_ambush general_inputs graveyard_counts

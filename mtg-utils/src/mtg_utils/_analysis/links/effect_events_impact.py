@@ -384,7 +384,11 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
     )
     if link.paid_first is not None:
         got = _once_unpaid(card, link.paid_first, board)
-    f = board.conditional if link.conditional else 1.0
+    f = 1.0
+    if link.conditional:
+        # a part a file counts beside one nobody does keeps its share (``gates.share``)
+        part = gates.share(link, card, board)
+        f = board.conditional if part is None else part
     held = _held_chance(link, card, board) if link.conditional else None
     if held is not None:
         # what the condition asks is counted by turn: that share, not the one value

@@ -13,7 +13,9 @@ Take Out the Trash and Force Away drew .7 of that. The same holds for a mode pic
 beside what the target must be, and for the half of "artifact or creature" a target choice settles (Pizza Face).
 
 **A counted part keeps its count.** Beside a part nobody counts, the counted share is taken AND the general .7 for the rest; the
-whole line read .7 before (The Black Arrow, Scavenger's Talent).
+whole line read .7 before (The Black Arrow, Scavenger's Talent). So with a token maker held to one use (`token_counts.
+once_if_uncounted`: Zimone, All-Questioning .59 -> .50, Glimmer Seeker .36 -> .24), a price beside a counted condition (Death-Priest
+of Myrkul .54 -> .38 Skeletons, the {1} at .7; row R2T.G9) and an effect event (Mendicant Core, Guidelight .43 -> .04 copies).
 
 **Counted whole, a repeating line repeats.** The one use a line is held to stands for a condition nobody counts; where files count
 all of it the line goes off on each of its turns at that share (recruits, max speed, Tragedy Feaster). A line that gives up a
@@ -52,7 +54,12 @@ whole hand given up.
 
 **One effect on both arms** of an "if you do" or an "otherwise" asks nothing (`draws._on_both_arms`): Omnath, Locus of All puts the
 top card into your hand whether its player shows it or not, on every one of their first main phases. Its three mana ask that card's
-coloured symbols, which no file counts: the ladder's `seldom` (HIGH). Of limited's cards only Omnath prints it so.
+coloured symbols: .0265 of limited's nonland cards show three or more (`data/coloured_symbols.json`; a split card's cost is both
+halves', CR 709.4b), and a land shows none: .47 -> .07 mana made. Of limited's cards only Omnath prints it so.
+
+**Which way two readings err.** An opponent with more lands as a card enters is LOW, no longer HIGH: the logs list the trigger of five
+such cards on .50 to .56 of their casts, the mix says .28 (Claim Jumper; row R2E.lands.j2). Life you lose in a turn is LOW, now said:
+Lunar Convocation's own line pays 2 life (row R2E.lost.j2).
 
 **When a card set aside can be played.** A PAID "you may play that card" whose moment phase left out of the tree is no play as the
 ability resolves (a land is played only in a main phase, CR 305.1): the longer window's stated share (`draws._window_left_out`:
