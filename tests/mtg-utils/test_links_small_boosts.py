@@ -93,7 +93,7 @@ def test_a_power_lowered_with_no_draw_keeps_its_row(name):
 def test_a_whole_sides_loss_of_power_keeps_its_points():
     got = _figures(testkit.test_card("Bewildering Blizzard"))
     assert not got[LOWERED].value if LOWERED in got else True
-    assert _near(got["yours"].value, 0.671)
+    assert _near(got["yours"].value, 0.744)
 
 
 # -- a creature kept from combat damage for the turn -----------------------------------
@@ -104,7 +104,7 @@ def test_a_creature_its_spell_keeps_from_combat_damage_is_kept():
     got = _figures(card)
     assert _near(got[KEPT].value, 0.2326)
     assert got[KEPT].status == "quick pass"
-    assert _near(got["yours"].value, 1.695)
+    assert _near(got["yours"].value, 1.236)
     assert _near(got["theirs, a trick's damage"].value, 0.096)
     assert not got["theirs, killed by a trick"].value
     assert not ac.classify(f.card_row(card, im.LIMITED))[0].silent
@@ -136,9 +136,9 @@ def _uses(name: str, family: str = "boost") -> float:
 def test_a_boost_beside_a_draw_comes_as_often_as_the_draw():
     """Reckless Detective, 0/3: "you may sacrifice an artifact or discard a card. If you
     do, draw a card and this creature gets +2/+0": his draw's .814 uses, each half a
-    round of a 0/3's step to a 2/3 (.71 to .74 of a point over his turns out)."""
+    round of two more power on the same 0/3 (.4 to .6 of a point by his turn out)."""
     got = _figures(testkit.test_card("Reckless Detective"))["yours"]
-    assert 0.55 <= got.value <= 0.63
+    assert 0.17 <= got.value <= 0.23
     assert got.status == "quick pass"
     assert _near(_uses("Reckless Detective"), _uses("Reckless Detective", "draw"))
     assert _near(_uses("Kor, Cause of Vengeance"), 0.657)
@@ -148,13 +148,13 @@ def test_life_paid_is_no_other_effect_of_the_boost_it_buys():
     """Arrogant Poet, "you may pay 2 life. If you do, it gains flying": nothing else
     comes of the 2 life, so how often it is paid is counted by nothing and the boost
     reads 0 (before: .188 points, as often as the life was paid). Reckless Detective's
-    draw still says how often: .814 uses, .55 to .63 points."""
+    draw still says how often: .814 uses, about .2 points."""
     poet = testkit.test_card("Arrogant Poet")
     got = _figures(poet)["yours"]
     assert not got.value
     assert "M-T2 left it out" in got.words[0]
     detective = testkit.test_card("Reckless Detective")
-    assert 0.55 <= _figures(detective)["yours"].value <= 0.63
+    assert 0.17 <= _figures(detective)["yours"].value <= 0.23
 
 
 def test_a_boost_that_a_permanent_alone_buys_is_bought_sometimes():
@@ -166,14 +166,16 @@ def test_a_boost_that_a_permanent_alone_buys_is_bought_sometimes():
     assert _near(paid["yours: paid"].value, _uses("Brawl-Bash Ogre"))
 
 
-def test_a_boost_that_brings_nothing_is_not_paid_for():
-    """Comet Crawler, 2/3: +2/+0 lifts it across no step of a body's worth, a zero of the
-    family's own, and nobody gives up a permanent for it."""
+def test_a_boost_of_power_alone_is_paid_for():
+    """Comet Crawler, 2/3, "you may sacrifice another creature or artifact. If you do,
+    this creature gets +2/+0": power that crossed no step of a body's worth read 0, and
+    nobody gave up a permanent for it. It brings a little, so what is given up counts."""
     card = testkit.test_card("Comet Crawler")
-    assert not _figures(card)["yours"].value
-    assert not ac.classify(f.card_row(card, im.LIMITED))[0].silent
+    got = _figures(card)["yours"].value
+    assert 0.05 < got < 0.1
     paid = f.figures_of(f.by_name("leave"), card, im.LIMITED, None)
-    assert not any(one.value for one in paid)
+    # HIGH: more is given up than the boost is worth, at the counted uses
+    assert sum(one.value for one in paid if one.value) > got
 
 
 @pytest.mark.parametrize(
