@@ -138,6 +138,27 @@ def test_an_if_about_its_players_cards_makes_the_count_a_ceiling(name, family, f
     assert _figure(name, family, "yours") == pytest.approx(figure, abs=0.005)
 
 
+@pytest.mark.parametrize(
+    ("name", "family", "part", "figure"),
+    [
+        # "{T}: Untap another target permanent", .627 a copy, and "{T}: Untap two other
+        # target legendary creatures", .0217
+        (
+            "Ioreth of the Healing House",
+            "effect_events",
+            "Untap: yours",
+            0.6269 + 2 * 0.0217,
+        ),
+        # two cards each of 2.211 times; as many as lie there, 7.3, each of .420
+        ("Riverchurn Monument", "mill", "theirs", 2 * 2.2112 + 7.26 * 0.4204),
+    ],
+)
+def test_two_counted_lines_of_one_tap_both_happened(name, family, part, figure):
+    """Shares of the same copies, so added (G769 (3)); the instructions of one use are
+    put together line by line, never one line laid against the other."""
+    assert _figure(name, family, part) == pytest.approx(figure, abs=0.005)
+
+
 # invariant: the draws are not what comes once
 def test_the_draws_of_a_card_that_ends_itself_stay_counted():
     """Dawn of a New Age's card a hope counter comes before its end."""
