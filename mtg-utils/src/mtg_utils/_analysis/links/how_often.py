@@ -801,9 +801,12 @@ def row_of_a_cast(token: str) -> str:
 def beside_the_aimed(watched: object, at: str) -> str:
     """The row of a cast trigger that waits for a spell aimed at a creature (``at``, one
     of :mod:`aimed`'s), with the casts every other arm of its "or" names beside it ("an
-    Equipment spell or a spell that targets a creature you control")."""
+    Equipment spell or a spell that targets a creature you control"). A trigger on a
+    creature that "becomes the target" watches the creature, no spell: ``at`` alone."""
     from mtg_utils._analysis.links.deaths import _narrowing
 
+    if not aimed.aimed_at(watched):
+        return at
     others = (arm for arm in arms_of(watched) if not aimed.aimed_at(arm))
     rows = (casts_of(filter_core_types(one), _narrowing(one)).row for one in others)
     return _JOINED.join((at, *rows))

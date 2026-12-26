@@ -52,6 +52,7 @@ an Equipment spell or a spell aimed at a creature of yours; the Equipment arm wa
 
 - Seeds of Strength may also put two raises on one creature and the third on another; only the two whole ways are compared: LOW.
 - The life point is the one of own turn 5, whatever turn the pump is cast on.
-- Regent's Authority reads as +3/+3: phase does not mark its "+1/+1 instead" as conditional. HIGH; no card of limited's.
+- Regent's Authority still reads as +3/+3 and is +2/+2 for the turn either way: the counted rows add its "instead" to what it
+  replaces, for phase types "it gets +1/+1" on the spell itself. HIGH; no card of limited's.
 - An X or a counted number of times still brings an event once: LOW.
 - Danitha's Equipment arm is the ladder's tenth a turn, as for every kind that no file counts: HIGH in a deck with none.

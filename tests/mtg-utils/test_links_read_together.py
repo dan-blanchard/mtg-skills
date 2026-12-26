@@ -180,6 +180,20 @@ def test_every_arm_of_an_or_of_casts_brings_its_event() -> None:
     assert 0.23 <= _part("Danitha, Sword of Hope", "card draw", "yours") <= 0.28
 
 
+# invariant: a first form of the reading above gave every such trigger all your casts
+@pytest.mark.parametrize("name", ["Illuminator Virtuoso", "Nettle Guard"])
+def test_a_creature_that_becomes_the_target_waits_for_no_other_cast(name: str) -> None:
+    """ "Whenever this creature becomes the target of a spell you control": the trigger
+    watches the creature, so there is no other arm of casts to add. Illuminator
+    Virtuoso, .69 casts and 2.3 turns out, a spell aimed at it on a twentieth of them:
+    .08 counters (every cast would make it 1.4)."""
+    (tree,) = trees_for(test_card(name))
+    (event,) = [e for u in tree.units if (e := how_often.event_of(tree, u))]
+    assert event.row == "aimed:yours"
+    if name == "Illuminator Virtuoso":
+        assert 0.05 <= _part(name, "boosts", "counters placed") <= 0.12
+
+
 @pytest.mark.parametrize(
     ("name", "board", "low", "high"),
     [
