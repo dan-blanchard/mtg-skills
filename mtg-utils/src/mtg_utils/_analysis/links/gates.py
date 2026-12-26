@@ -2043,11 +2043,14 @@ def settled[L](link: L, card: dict, board: Board) -> L:
     condition that picks its arm (``Branch.counted``): what the removal and token
     numbers read in place of the one condition value. Where files count all of it, no
     word for want of a count holds a repeating line to one use as well; one that gives
-    up a creature of yours stays held: nothing counts how often you do."""
+    up a creature of yours, or pays with permanents as it resolves ("you may sacrifice
+    ... If you do", CR 118.12), stays held: nothing counts how often you do."""
     if (counted := share(link, card, board)) is None:
         return link
     one, arm = cast("Any", link), _arm(link)
-    priced = bool(getattr(one, "sacrifices", 0))
+    priced = bool(
+        getattr(one, "sacrifices", 0) or getattr(one, "paid_on_resolution", False)
+    )
     if one.conditional and arm is None and not priced and reads_all(link, card, board):
         one = replace(_past(one), conditional=True)
     if missed(link, card) is not None:
