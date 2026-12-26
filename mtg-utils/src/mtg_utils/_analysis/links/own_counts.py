@@ -73,6 +73,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     after_its_own_end,
     change_zone_dirs,
     chapter_number,
+    delayed_trigger_conditions,
     effect_filter,
     effect_targets,
     effect_targets_optional,
@@ -158,10 +159,10 @@ class Use(NamedTuple):
     asked: bool = False
     #: Whether what a use takes was there as the line was used (:func:`had_its_object`).
     there: bool = False
-
     #: The ability unit whose share of its paragraph's count this is
     #: (``<face>|<index>``).
     unit: str = ""
+
     @property
     def word(self) -> str:
         """The mark as a sheet prints it, with what the log left out."""
@@ -257,8 +258,8 @@ def _use_at(card: dict, tree: ConceptTree, index: int) -> Use | None:
         line.get("ceiling_times", 1),
         line.get("listed", 1),
         line.get("set_off", line["mark"]),
-    )
         unit=f"{tree.name}|{index}",
+    )
 
 
 def arrivals(card: dict) -> float | None:
@@ -334,14 +335,50 @@ def _of_the_unit(
     casts = _came_with_its_text(card) if card and arrival is not None else ()
     if not casts:
         return tuple(count / len(mine) for count in uses)
-    cast_on = dict(enumerate(casts))
-    arrived = tuple(min(count, cast_on.get(t, 0)) for t, count in enumerate(uses))
+    arrived, after = _by_the_casts(uses, casts)
     if index == arrival:
         return arrived
-    rest = len(mine) - 1
-    return tuple(
-        (count - came) / rest for count, came in zip(uses, arrived, strict=True)
+    return tuple(count / (len(mine) - 1) for count in after)
+
+
+def _by_the_casts(uses: Curve, casts: Curve) -> tuple[Curve, Curve]:
+    """(the ``uses`` of a line that are its card's arrivals, no more than the ``casts``
+    of the same turn; what they leave)."""
+    cast_on = dict(enumerate(casts))
+    arrived = tuple(min(count, cast_on.get(t, 0)) for t, count in enumerate(uses))
+    return arrived, tuple(n - came for n, came in zip(uses, arrived, strict=True))
+
+
+#: What a delayed trigger waits for where it always comes: a step (CR 603.7a).
+_A_STEP = frozenset({"AtNextPhase", "AtNextPhaseForPlayer"})
+
+
+def _of_its_event(
+    counted: Use, card: dict, tree: ConceptTree, index: int, link: object
+) -> Use:
+    """``counted`` for what ``link`` reads of a line whose arrival sets up a delayed
+    trigger on an event of its own ("When ~ enters, ... Whenever that creature deals
+    combat damage this turn, you may exile it": CR 603.7a), logged under the same line:
+    the arrival's part is no more than the casts, the delayed trigger's what they leave.
+    One that waits for a step ("at the beginning of the next end step") comes each time
+    and keeps the line's count, and so does one of a line that is no arrival by a cast:
+    nobody counted its two events apart."""
+    unit = tree.units[index]
+    if not (_is_its_arrival(unit) and _named(card, tree, index).startswith("0|")):
+        return counted
+    waits = {
+        at: condition
+        for at, condition in delayed_trigger_conditions(unit.node).items()
+        if tag_of(condition) not in _A_STEP
+    }
+    casts = _came_with_its_text(card) if waits else ()
+    if not casts:
+        return counted
+    arrived, after = _by_the_casts(counted.uses, casts)
+    later = getattr(link, "delivery", "") == "delayed" and any(
+        gates.does(link, one) for one in iter_typed_nodes(unit.node) if id(one) in waits
     )
+    return counted._replace(uses=after if later else arrived)
 
 
 class Line(NamedTuple):
@@ -702,6 +739,7 @@ def on[L](card: dict, link: L, board: Board) -> L:
     counted = use(card, f"{tree.name}|{index}")
     if counted is None or counted.mark == SILENT:
         return link
+    counted = _of_its_event(counted, card, tree, index, link)
     if counted.accepted is not None and _where_refused(link):
         counted = counted._replace(accepted=1 - counted.accepted)
     if counted.holds and counted.accepted is None and _is_a_loss_offered(link):
