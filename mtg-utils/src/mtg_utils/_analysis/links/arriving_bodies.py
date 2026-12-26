@@ -74,6 +74,8 @@ ATTACHED = "attached"
 AVERAGE = "average"
 #: Another copy of the card itself, found by its name: its own printed body.
 COPY = "copy"
+#: The card itself, in place of its discard by an opponent's effect: the same body.
+DISCARDED = "discarded"
 ANIMATED = "animated"
 #: Its stay ends with the turn: the card itself (unearth, CR 702.84a), another creature.
 UNEARTH = "unearth"
@@ -106,6 +108,7 @@ _ROWS = {
     ATTACHED: "AB.6",
     AVERAGE: "AB.7",
     COPY: ar.NAMED_ROW,
+    DISCARDED: ar.ITS_DISCARD_ROW,
     ANIMATED: "AB.7",
     UNEARTH: "AB.8",
     ONE_TURN_PUT: "AB.9",
@@ -205,6 +208,8 @@ def way(link: EnterLink, card: dict) -> str:
         return TRIGGER
     if link.names:
         return ""  # what a printed name names is on no tree
+    if ar.its_own_discard(link):
+        return DISCARDED
     if link.named_by == "holder":
         front = _front_tree(card)
         return GRANTED if front and front.is_type("Instant") else ARRIVAL
@@ -520,7 +525,7 @@ def _by_profile(
                 if body in bp.body_presence_input()["kinds"]["yours"]
             )
         more = _grown_by(turn, grown) if grown else 0.0
-        if kind == COPY:
+        if kind in (COPY, DISCARDED):
             own = cb.card_body(card)
             tapped = _misses_a_block(link)
             return body_worth(bp.usual(own), card, board, turn, tapped=tapped)

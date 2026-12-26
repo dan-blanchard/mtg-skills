@@ -479,6 +479,7 @@ NONLAND_SHARE = "the share of nonland cards"
 _MAP = "Map"
 #: The verb a counter placed outright has (``boosts._PLACEMENTS``).
 _PLACED = "PutCounter"
+_PLACED_ON_ALL = "PutCounterAll"
 #: The quick pass's batch A1 (``data/quick_pass.json`` row A1.2 reads it): endure
 #: on itself (``boosts.SELF_COUNTER_ACTIONS``, CR 701.63a), its counter arm; its Spirit
 #: token is its other option (``bodies.ENDURE``).
@@ -545,6 +546,9 @@ _EQUIPMENT_TOKEN = "Equipment"
 OPPONENTS_BEARER = (
     "attached to an opponent's creature: opposing bodies are read by nothing yet"
 )
+#: "You control enchanted creature. Enchanted creature gets -3/-0": the body gained is
+#: that much smaller (``takes_impact``).
+ON_THE_TAKEN = "not counted here: on the creature the card takes, in its worth as yours"
 NOTHING_HELD = "attaches a card whose statics change no power, toughness or keyword"
 CREATURE_OR_ATTACHED = (
     "a creature or attached (bestow, reconfigure): which it is, turn by turn, unread"
@@ -1325,7 +1329,15 @@ def unsized_word(link: BoostLink, card: dict) -> str:
         word = _zero_anyway(link, card) or (CONDITIONAL if left else THEIR_CHOICE)
     elif link.conditional:
         word = _zero_anyway(link, card) or CONDITIONAL
-    elif link.watch_narrowed and link.delivery == _ON_DAMAGE:
+    elif (
+        link.watch_narrowed
+        and link.delivery == _ON_DAMAGE
+        # one kind a file counts among your creatures: its share of their hits
+        and not (
+            link.watch_narrowed == (link.event_of,)
+            and having.share_counted(link.event_of)
+        )
+    ):
         word = _zero_anyway(link, card) or SOURCE_KIND
     elif (
         link.who == "one"
@@ -3763,6 +3775,8 @@ def _attached_word(link: BoostLink, card: dict) -> str:
     if link.bearer_is and (word := _narrow_cells(_asked_of_bearer(link))[1]):
         return word
     if lowers(link) or _DEFENDER in folded_keywords(link):
+        if any(map(_stolen, trees_for(dict(card)))):
+            return ON_THE_TAKEN
         return LOWERS if link.side == "yours" else SHRINK_WORD
     return _static_word(link)
 
@@ -4056,16 +4070,22 @@ def _made_body(size: tuple[int, int]) -> CreatureBody:
     return CreatureBody(creature=True, power=size[0], toughness=size[1])
 
 
+def _sizes_its_tokens(link: BoostLink, card: dict) -> bool:
+    """Whether the counters are the size of the tokens the same line makes
+    (``TokenBodyLink.laid``)."""
+    from mtg_utils._analysis.links.token_bodies import card_token_body_links
+
+    return any(t.laid and t.unit == link.unit for t in card_token_body_links(card))
+
+
 def _on_token(link: BoostLink, card: dict, board: Board) -> Part:
     """What +1/+1 counters add to the tokens the same ability just made (row BT.1):
     the band step from the token's printed size, over its stay from the turn it is
     made; the counters placed beside it as events. The token itself is the token
     count's (``impact.bodies``)."""
     if link.amount != "fixed" or not link.count:
-        from mtg_utils._analysis.links.token_bodies import card_token_body_links
-
         word = X_WORD if link.amount == "x" else COUNTED_WORD
-        if any(t.laid and t.unit == link.unit for t in card_token_body_links(card)):
+        if _sizes_its_tokens(link, card):
             word = ITS_SIZE
         return Part(ANOTHER, link.unit, link.ability, word=word)
     noted: list[str] = []
@@ -5110,12 +5130,11 @@ def shrinks(link: BoostLink) -> bool:
 
 
 def _shrinks_its_bearer(link: BoostLink, card: dict) -> bool:
-    """An Aura's fixed loss of POWER alone on a creature of theirs: not one it makes
-    leave, nor one it takes (yours from then on)."""
+    """An Aura's loss of POWER alone, fixed or counted, on a creature of theirs: not one
+    it makes leave, nor one it takes (yours from then on)."""
     return (
-        (link.power or 0) < 0
+        (bool(link.lowered_by) or ((link.power or 0) < 0 and link.amount == "fixed"))
         and not (link.toughness or link.keywords or link.bearer_is)
-        and link.amount == "fixed"
         and link.side in ("theirs", "either")
         and link.held == ATTACHED
         and link.verb == _STATIC_VERB
@@ -5129,9 +5148,15 @@ def _on_their_creature(link: BoostLink, card: dict, board: Board, when: When) ->
     """The worth of an Aura's loss of power: from each turn it is cast with a creature
     of theirs to enchant, a round of that creature's lesser size (:func:`_weaker`) for
     as long as it stays, as a creature of yours does."""
-    lost = -(link.power or 0)
+
+    def weaker(turn: int) -> float:
+        if not link.lowered_by:
+            return _weaker(turn, -(link.power or 0))
+        lost = held_levels(link.lowered_by, link, card, board, turn)
+        return sum(share * _weaker(turn, n) for n, share in lost if n)
+
     return _while_theirs_stays(
-        arrival_rows(card, board), board, lambda t: when(t) * _weaker(t, lost)
+        arrival_rows(card, board), board, lambda t: when(t) * weaker(t)
     )
 
 
@@ -5198,13 +5223,14 @@ def _shrunk(link: BoostLink, card: dict, board: Board, on: When | None = None) -
         given = sum(n * s for n, s in board.spread("theirs", turn, out=True))
         return board.opponents * there * given
 
-    value = sum(
-        uses_on * reached(turn) * _weaker(turn, -cast("int", link.power))
-        for turn, uses_on in rows
-        if uses_on
-    ) * (row["one_turn"] if link.held == TURN else 1)
     if link.held == ATTACHED:
         value = _on_their_creature(link, card, board, when or (lambda _turn: 1.0))
+    else:
+        value = sum(
+            uses_on * reached(turn) * _weaker(turn, -cast("int", link.power))
+            for turn, uses_on in rows
+            if uses_on
+        ) * (row["one_turn"] if link.held == TURN else 1)
     if not value:
         return Part(kind, link.unit, link.ability, word=NO_CROSSING)
     part = Part(
@@ -5469,7 +5495,10 @@ def link_boosted(
         if bestowed is not None:
             return bestowed
     if counted and not _its_body(link, card):
-        return _counted_part(link, card, board, when)
+        read = _counted_part(link, card, board, when)
+        if link.verb == _PLACED_ON_ALL and _sizes_its_tokens(link, card):
+            return replace(read, value=0.0, word=ITS_SIZE)
+        return read
     if row := _grows(link, card, board):
         if link.conditional and (held := holding(link, card, board)) is not None:
             # its condition at the one reader's count, as each other effect's
@@ -5901,7 +5930,7 @@ def _placed(parts: tuple[Part, ...], links: tuple[BoostLink, ...]) -> float:
     total = 0.0
     choices: dict[tuple[str, str], dict[str, float]] = {}
     for p, link in zip(parts, links, strict=True):
-        if not p.value:
+        if not p.value and p.word != ITS_SIZE:
             continue
         if not link.either:
             total += p.events

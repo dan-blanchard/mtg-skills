@@ -30,6 +30,7 @@ from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import stock
 from mtg_utils._analysis.links.boost_impact import (
     _attack_life,
+    _kind,
     _turn_key,
     boost_inputs,
     size_in,
@@ -188,6 +189,25 @@ def held_share(card: dict, link: TakeLink, board: Board, turn: int) -> float:
     return sum(both) / sum(alone) if sum(alone) else 0.0
 
 
+def _lessened(link: TakeLink, mix: Mapping[str, Any], turn: int) -> float:
+    """What the creature taken is worth as yours, smaller by what the card takes off it
+    and, its abilities lost, no longer a flier (the other abilities it loses are in no
+    figure of a creature: HIGH)."""
+    if not (link.less or link.blank):
+        return _on_cell(mix, {k: stock(k, turn) for k in _kinds()})
+    held = [(fly, key, share) for fly in _FLIES for key, share in mix[fly].items()]
+    # one with reach has no size in the mix: it stays what it is
+    reach = float(mix[_REACH]) * stock(_REACH, turn)
+    return reach + sum(
+        share
+        * stock(
+            _kind(max(0, size_in(key) - link.less), _NEITHER if link.blank else fly),
+            turn,
+        )
+        for fly, key, share in held
+    )
+
+
 def link_taken(card: dict, link: TakeLink, board: Board) -> Taken:
     """``link``'s parts over a game on ``board``, per seen copy."""
     word = zero_word(card, link, board)
@@ -214,7 +234,7 @@ def link_taken(card: dict, link: TakeLink, board: Board) -> Taken:
         if not link.fights:
             continue
         if link.left_size is None:
-            gained += kept * _on_cell(mix, {k: stock(k, turn) for k in _kinds()})
+            gained += kept * _lessened(link, mix, turn)
         else:
             left = bp.size_worth("yours", _NEITHER, link.left_size, turn, stock=True)
             gained += kept * left

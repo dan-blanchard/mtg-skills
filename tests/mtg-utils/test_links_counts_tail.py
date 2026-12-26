@@ -115,12 +115,10 @@ def test_the_chosen_type_is_a_share_of_the_same_anthem():
     assert (there.value, there.word) == (0, bi.CHOSEN_UNCOUNTED)
 
 
-# invariant: a parked X reads nothing, before and after
-def test_an_amount_the_parser_left_an_x_stays_unread():
-    # invariant: phase parks "cards in its controller's graveyard" as an X, and a word
-    # that is not true is worse than a gap
+def test_an_amount_of_their_graveyard_is_that_pile_counted():
+    # "cards in its controller's graveyard" of an Aura that lowers power: theirs
     (part,) = bi.boosted(real_card("Disturbing Conversion"), LIMITED).parts
-    assert (part.value, part.word) == (0.0, bi.COUNTED_WORD)
+    assert 0.9 < part.value < 1.7
 
 
 def test_the_graveyard_levels_keep_the_mean_already_pinned():

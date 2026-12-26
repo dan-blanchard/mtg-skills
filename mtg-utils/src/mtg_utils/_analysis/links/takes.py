@@ -27,7 +27,7 @@ from mtg_utils._analysis.links.boosts import (
 from mtg_utils._analysis.links.choices import option_of
 from mtg_utils._analysis.links.deaths import ability_key
 from mtg_utils._analysis.links.life import _unit_way
-from mtg_utils._analysis.links.locks import _leaves
+from mtg_utils._analysis.links.locks import _leaves, host_lessened
 from mtg_utils._analysis.links.mill import MillLink
 from mtg_utils._analysis.links.taps import _object_facts, _stated_condition
 from mtg_utils._card_ir.crosswalk.boosts import named_object
@@ -82,6 +82,11 @@ class TakeLink(MillLink):
     hasty: bool = False
     #: Power plus toughness where the card sets them, else ``None``.
     left_size: int | None = None
+    #: How much power and toughness together the card takes off it for good, and whether
+    #: it loses its abilities (``locks.host_lessened``: "gets -3/-0 and loses all
+    #: abilities").
+    less: int = 0
+    blank: bool = False
     #: Whether what is taken is a creature, and only that.
     creature: bool = True
     #: The narrowing of whom it takes (``taps._narrowing``'s tokens).
@@ -200,6 +205,7 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[TakeLi
         for mod in list_field(static, "modifications")
     ):
         everywhere = {m for u in tree.units for m in _modes(u.node)}
+        less, blank = host_lessened(tree)
         out.append(
             replace(
                 base,
@@ -208,6 +214,8 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[TakeLi
                 fights=not _barred(everywhere),
                 creature=_enchants_a_creature(tree, unit),
                 left_size=_leaves(tree)["left_size"],
+                less=less,
+                blank=blank,
             )
         )
     return out

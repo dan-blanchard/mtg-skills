@@ -258,6 +258,7 @@ RIDER_HASTE = "haste beside a pump, for a creature that is out already: worth no
 RIDER_MARK = "a second effect under a condition: what it adds, at the condition value"
 
 _SPELL = "spell"
+_ACTIVATED = "activated"
 _ONE = "one"
 _GROUP = "group"
 _YOURS = "yours"
@@ -665,6 +666,17 @@ def _in_reach(link: BoostLink, card: dict, *, alone: bool) -> list[BoostLink]:
     ]
 
 
+def _thrown(link: BoostLink) -> bool:
+    """Whether the card itself is discarded for the boost, at instant speed (a creature
+    card's bloodrush, an ability word: CR 207.2c): what an instant of that cost is."""
+    return (
+        link.from_hand
+        and link.delivery == _ACTIVATED
+        and link.other_cost
+        and not link.sorcery_speed
+    )
+
+
 def _pump(
     link: BoostLink, card: dict, *, alone: bool = False, met: bool = False
 ) -> list[BoostLink]:
@@ -694,8 +706,12 @@ def trick_row(
     held = [lk for lk in every if one_turn(lk)]
     pop = trick_inputs()["population"]
     types = face_types(card, link.card)
-    instant, sorcery = pop["instant"] in types, pop["sorcery"] in types
-    if any(lk.delivery != _SPELL for lk in held) or not (instant or sorcery):
+    thrown = _thrown(link)
+    instant = pop["instant"] in types or thrown
+    sorcery = pop["sorcery"] in types and not thrown
+    if any(lk.delivery != _SPELL and not _thrown(lk) for lk in held) or not (
+        instant or sorcery
+    ):
         return "", NOT_A_SPELL
     if any(lk.parked for lk in every) or (
         not alone and (len(held) != len(every) or len({lk.ability for lk in held}) != 1)

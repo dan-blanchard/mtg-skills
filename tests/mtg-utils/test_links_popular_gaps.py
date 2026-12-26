@@ -5,6 +5,8 @@ card's own row of ``data/arrival.json``) times what the test says."""
 
 from __future__ import annotations
 
+import pytest
+
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import draw_impact as di
@@ -17,6 +19,9 @@ from mtg_utils._analysis.links.learned import learned_lines
 from mtg_utils._analysis.links.mill import card_mill_links
 from mtg_utils._analysis.links.prices import prices
 from mtg_utils._analysis.links.takes import card_take_links
+from mtg_utils._analysis.links.token_bodies import card_token_body_links
+from mtg_utils._analysis.links.token_counts import bodies_on
+from mtg_utils._analysis.links.trick_impact import tricks
 from mtg_utils._analysis.links.ways import card_casts
 from mtg_utils._card_ir.crosswalk.reads import filter_predicates
 from mtg_utils._card_ir.paid_costs import way_id
@@ -173,3 +178,128 @@ def test_the_pile_not_taken_goes_to_the_graveyard():
     assert (link.count, link.keeps) == (5, 2)
     assert 1.6 < _learned("Curator of Destinies")["mill"] < 2.3
     assert not _silent("Curator of Destinies")
+
+
+# ── bloodrush ────────────────────────────────────────────────────────────────────
+def test_a_creature_discarded_for_a_boost_is_the_trick_an_instant_is():
+    """{R}{G}, discard it: +4/+4 and trample for the turn, as Larger Than Life gives for
+    the same two mana."""
+    thrown = tricks(test_card("Ghor-Clan Rampager"), LIMITED)
+    spell = tricks(test_card("Larger Than Life"), LIMITED)
+    assert thrown.damage == pytest.approx(spell.damage, rel=0.05)
+    assert 1.5 < thrown.damage < 2.3
+    assert not _silent("Ghor-Clan Rampager")
+
+
+# ── an opponent's effect discards the card itself ────────────────────────────────
+def test_a_card_put_out_in_place_of_its_discard_comes_seldom():
+    """One copy in ten, a 4/4 of some fifteen points: 1.5."""
+    ((_link, got),) = fm.link_rows(
+        fm.by_name("enters"), test_card("Loxodon Smiter"), LIMITED
+    )
+    assert 1.0 < got["value"] < 2.2
+
+
+# ── a creature made smaller for the turn ─────────────────────────────────────────
+def test_a_small_base_size_is_put_on_a_creature_of_theirs():
+    """1/1 for a turn on the average creature, after a completed dungeon (a tenth to a
+    third of the late turns)."""
+    ((_link, got),) = fm.link_rows(
+        fm.by_name("boost"), test_card("Eccentric Apprentice"), LIMITED
+    )
+    assert 0.03 < got["value"] < 0.25
+
+
+# ── damage by a creature of a type ───────────────────────────────────────────────
+def test_a_types_share_of_the_hits_is_the_counted_one():
+    """One creature in twenty-three is a Vampire where the card is played: a tenth of
+    what a Vampire that watches itself too gets (Rakish Heir, 1.0)."""
+    figures = [
+        got["value"]
+        for link, got in fm.link_rows(
+            fm.by_name("boost"), test_card("Stensia Masquerade"), LIMITED
+        )
+        if link.verb == "PutCounter"
+    ]
+    assert len(figures) == 1
+    assert 0.04 < figures[0] < 0.3
+
+
+# ── the creature taken is smaller ────────────────────────────────────────────────
+def test_a_creature_taken_with_its_power_lowered_is_worth_less_as_yours():
+    """-3/-0 and no abilities: theirs is gone whole, yours is a smaller body."""
+    card = test_card("Duskmourn's Domination")
+    got = takes_impact.creatures_taken(card, LIMITED)
+    whole = takes_impact.creatures_taken(test_card("Mind Control"), LIMITED)
+    lessened, plain = got.gained / got.gone, whole.gained / whole.gone
+    assert 0.5 * plain < lessened < 0.9 * plain
+    assert not _silent("Duskmourn's Domination")
+
+
+# ── a card that is no creature, cast face down ───────────────────────────────────
+def test_a_noncreature_card_cast_face_down_is_another_cast():
+    assert "another cast" in _learned("Concealed Weapon")
+    # a creature card's is its body's second casting (CR 702.37a)
+    assert "another cast" not in _learned("Dog Walker")
+
+
+# ── a lock on a bestowed creature card ───────────────────────────────────────────
+def test_a_bestowed_lock_no_better_than_the_creature_adds_nothing():
+    """A creature of theirs made a 3/3 is under one point; the 3/3 itself, cast, is over
+    ten: the better casting is the creature's."""
+    ((_link, got),) = fm.link_rows(
+        fm.by_name("locks"), test_card("Trickster's Elk"), LIMITED
+    )
+    assert (got["value"], got["why"]) == (0.0, bi.BESTOWED_NO_MORE)
+
+
+# ── cards exiled for another line of the card ────────────────────────────────────
+def test_cards_exiled_until_a_nonland_one_are_the_line_that_casts_them():
+    card = test_card("Krang & Shredder")
+    classes = [a.cls for a in ac.classify(fm.card_row(card, LIMITED))]
+    assert classes.count("N") == 2  # as it enters, and as it attacks
+    assert not _silent("Krang & Shredder")
+
+
+# ── every other card of the same name ────────────────────────────────────────────
+def test_the_other_cards_of_a_name_are_a_second_copy():
+    """The first return's arrivals (.38) at the chance of a second copy seen."""
+    rows = fm.link_rows(
+        fm.by_name("enters"), test_card("Rat King, Verminister"), LIMITED
+    )
+    first, others = (got["value"] for _link, got in rows)
+    assert 0 < others < 0.1 * first
+
+
+# ── a loss of power that counts a graveyard ──────────────────────────────────────
+def test_a_loss_of_power_counts_the_cards_of_their_graveyard():
+    """-X/-0: a card or two on the turn it comes, four or five late: under the -5/-0 of
+    Fresh Start from the first turn on (1.7)."""
+    card = test_card("Disturbing Conversion")
+    (link,) = card_boost_links(card)
+    assert link.lowered_by == "graveyard:theirs:all"
+    fixed = next(
+        lk for lk in card_boost_links(test_card("Fresh Start")) if lk.power == -5
+    )
+    top = bi.link_boosted(fixed, test_card("Fresh Start"), LIMITED).value
+    assert 0.5 * top < bi.link_boosted(link, card, LIMITED).value < top
+
+
+# ── tokens sized by the counters their line puts on their kind ───────────────────
+def test_tokens_live_by_the_counters_put_on_every_creature_of_their_kind():
+    """X Fractals with X counters each, X the mana past {U} halved: 1/1 on turn 3, two
+    2/2 on turn 5; and the counters are no second figure."""
+    card = test_card("Jadzi, Steward of Fate // Oracle's Gift")
+    (token,) = card_token_body_links(card)
+    assert (token.sized_by, token.laid) == ("n:x", True)
+    sizes = {
+        turn: sum(
+            body.power * share for body, share in bodies_on(card, token, LIMITED, turn)
+        )
+        for turn in (3, 5, 9)
+    }
+    assert 0.9 < sizes[3] < 1.3
+    assert 1.7 < sizes[5] < 2.2
+    assert 2.7 < sizes[9] < 3.5
+    ((_link, counters),) = fm.link_rows(fm.by_name("boost"), card, LIMITED)
+    assert (counters["value"], counters["why"]) == (0.0, bi.ITS_SIZE)

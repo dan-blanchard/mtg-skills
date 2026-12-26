@@ -166,7 +166,6 @@ def test_an_uncounted_cast_from_the_graveyard_is_no_return(name):
     [
         ("Agency Outfitter", arrivals_impact.NAMED_COPY),
         ("Say Its Name", arrivals_impact.NAMED_COPY),
-        ("Loxodon Smiter", arrivals_impact.ITS_DISCARD),
     ],
 )
 def test_a_put_nobody_counts_says_what_is_uncounted(name, word):

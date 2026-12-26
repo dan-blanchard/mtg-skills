@@ -1076,8 +1076,15 @@ def _gain(unit: BoostLink, card: dict, board: Board, turn: int, k: int) -> float
         # its second target is there where a second creature is
         n += n * _count(board, turn)["p_others_given_1"]
     if unit.base_set:
+        # on a creature you may pick on either side, the better: one of yours raised to
+        # it, one of theirs lowered to it, each a creature of the same average mix
+        ways = (1, -1) if unit.who == _ONE and unit.side == _EITHER else (1,)
         return n * sum(
-            share * _based((unit.base_set[0] + x, unit.base_set[1] + x), cell, turn)
+            share
+            * max(
+                _based((unit.base_set[0] + x, unit.base_set[1] + x), cell, turn, way)
+                for way in ways
+            )
             for x, share in _x_paid(unit, board, turn)[0]
         )
     gain = ((unit.power or 0) + (unit.toughness or 0)) * k
@@ -1108,17 +1115,22 @@ def _x_paid(unit: BoostLink, board: Board, turn: int) -> tuple[how_many.Spread, 
     return spread, other + symbols * sum(x * share for x, share in spread)
 
 
-def _based(base: tuple[int, int], cell: Mapping[str, Any], turn: int) -> float:
+def _based(
+    base: tuple[int, int], cell: Mapping[str, Any], turn: int, way: int = 1
+) -> float:
     """The average creature of a mix cell at a base power and toughness set for the
-    turn: each size its own rise, a creature as large or larger nothing."""
+    turn: each size its own rise, a creature as large or larger nothing. With ``way``
+    -1 an opponent's creature lowered to it: each size its own fall, what the turn's
+    rent loses, a creature as small or smaller nothing."""
     size = sum(base)
     gained = 0.0
     for fly in (_FLYING, _NEITHER):
         for key, share in cell[fly].items():
             rise = size - _size_of(key)
-            if share and rise > 0:
+            if share and rise * way > 0:
                 one = {**dict.fromkeys(cell, 0.0), _FLYING: {}, _NEITHER: {}}
-                gained += bi.cell_gain({**one, fly: {key: share}}, turn, rise, _rent)
+                moved = bi.cell_gain({**one, fly: {key: share}}, turn, rise, _rent)
+                gained += moved * way
     return gained
 
 

@@ -469,7 +469,10 @@ COUNTED_ELSEWHERE: dict[str, Elsewhere] = {
     "N14": Elsewhere("becoming prepared", "the prepared spell's face"),
     "N16": Elsewhere("a choice another unit reads", "that unit"),
     "N17": Elsewhere("a conjured card's prismatic rider", "the conjured card's count"),
-    "N22": Elsewhere("the tap of a creature the same card takes", "the creature taken"),
+    "N22": Elsewhere(
+        "the tap, the shrink or the lost abilities of a creature the same card takes",
+        "the creature taken",
+    ),
     "N23": Elsewhere(
         "the return of what the card's own exile took",
         "the removal, read until the card leaves",
@@ -601,6 +604,8 @@ NO_VALUE_LINKS = {
     # THE SWEEP (the amendment "the long tail, first sweep"): each word's kind
     bi.NOTHING_HELD: "N19",
     tap_impact.STOLEN: "N22",
+    lock_impact.STOLEN: "N22",
+    bi.ON_THE_TAKEN: "N22",
     bi.MOVES_ANOTHER: "moves-equipment",
     bi.TURN_REACH: "turn-reach",
     bi.TRIGGER_KEYWORD: "GenericEffect/GrantTrigger",
@@ -1569,10 +1574,20 @@ def _type_rule(u: dict) -> bool:
 #: printed cast (blitz, CR 702.152a; dash, CR 702.109a): the printed cast carries every
 #: number; that the other cast is there is learned.
 _OTHER_CASTS: frozenset[str] = frozenset({"blitz", "dash"})
+#: and those that cast it face down (CR 702.37a, 702.168a): a creature card's is its
+#: body's second casting (``face_down``); a card that is no creature is a 2/2 until it
+#: is turned up and none after, which no body number reads: learned as well.
+_FACE_DOWN_CASTS: frozenset[str] = frozenset({"morph", "megamorph", "disguise"})
 
 
-def _other_cast_keyword(face: str, kw: str, rules: Rules) -> Ability | None:
-    if not rules.owner_list or norm(kw) not in _OTHER_CASTS:
+def _other_cast_keyword(
+    face: str, kw: str, rules: Rules, units: Iterable[dict]
+) -> Ability | None:
+    if not rules.owner_list:
+        return None
+    types = {t for u in units if u["face"] == face for t in u.get("types") or ()}
+    down = norm(kw) in _FACE_DOWN_CASTS and types and "Creature" not in types
+    if not down and norm(kw) not in _OTHER_CASTS:
         return None
     return _learned_line(face, -1, "another cast", keyword=kw)
 
@@ -1606,6 +1621,9 @@ def _keyword_rule(u: dict, printed: set[str]) -> bool:
 _TAKES_EXILED = frozenset({"draw", "enters"})
 
 
+#: Cards exiled from the top of a library and nothing else: one, a number, or "until
+#: they exile a nonland card".
+_TOP_EXILED = (["ExileTop"], ["ExileFromTopUntil"])
 #: What an instruction types that chooses among the cards the card itself exiled.
 CHOOSE_EXILED = frozenset({"ChooseFromZone", "ExiledBySource"})
 #: The same instruction whole: it chooses one of them and the card remembers which.
@@ -1622,7 +1640,7 @@ def _fuel(u: dict, face_units: list[dict]) -> bool:
     others = [o for o in face_units if (o["face"], o["unit"]) != (u["face"], u["unit"])]
     if eff == ["GainEnergy"]:
         return any(PAY_ENERGY in o["deep"] or PAY_ENERGY in o["costs"] for o in others)
-    if eff == ["ExileTop"]:
+    if eff in _TOP_EXILED:
         # cards exiled "with ~" for another line of the card to play or take (CR
         # 607.2a): that line counts them
         return any(
@@ -2494,7 +2512,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             _body_keyword(card, body, face, kw)
             or _ambush_keyword(card, face, kw, rules)
             or _second_cast_keyword(card, face, kw, rules)
-            or _other_cast_keyword(face, kw, rules)
+            or _other_cast_keyword(face, kw, rules, face_units)
         )
         if priced is not None:
             out.append(priced)

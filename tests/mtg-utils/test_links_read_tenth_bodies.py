@@ -47,7 +47,8 @@ def test_a_damage_trigger_watches_the_damage_source():
         ]
         assert counter.watch_narrowed == (kind,)
         words = {p.word for p in boost_impact.boosted(card, impact.LIMITED).parts}
-        assert boost_impact.SOURCE_KIND in words
+        # a type is counted among your creatures' hits; a keyword on that line is not
+        assert (boost_impact.SOURCE_KIND in words) == (kind != "Subtype:Vampire")
 
 
 def test_a_condition_on_the_static_an_effect_confers_gates_its_keyword():

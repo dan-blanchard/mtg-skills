@@ -91,7 +91,6 @@ def test_an_aura_lock_is_one_event_a_cast(name, board, attack, block, blanked, t
         ("Bedlam", lki.SYMMETRIC),
         ("Glacial Chasm", lki.OWN_LOCK),
         ("Onakke Oathkeeper", lki.CONDITION),
-        ("Trickster's Elk", lki.BESTOW),
         # a steal by designation (the monarch controls it): a steal, not a lock
         ("Fealty to the Realm", lki.STOLEN),
         # an Aura that boosts its bearer is one for your own creature

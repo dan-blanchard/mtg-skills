@@ -46,6 +46,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_controller,
     filter_inzone_zones,
     filter_predicates,
+    filter_subtypes,
     fixed_count,
     has_fixed_count,
     list_field,
@@ -336,7 +337,8 @@ def _laid(
 ) -> tuple[str, int, bool]:
     """(what counts, how many each, whether it is read) of the +1/+1 counters the same
     ability puts on the token it makes, after it is made: "Put six +1/+1 counters on
-    it", "put this creature's counters on that token". A printed number is ``("",
+    it", "put this creature's counters on that token", or on every creature of its kind
+    (:func:`_names_its_kind`). A printed number is ``("",
     number, True)``, none ``("", 0, False)``. ``stated``: what the boost link says the
     number counts."""
     nodes = [one for _cnode, one in instructions(unit.effects)]
@@ -344,7 +346,8 @@ def _laid(
     for i, other in enumerate(nodes[at:], at):
         tag, target = tag_of(other), getattr(other, "target", None)
         on_it = tag_of(target) == "LastCreated"
-        if tag not in ("PutCounter", "MoveCounters") or not on_it:
+        every = tag == "PutCounterAll" and _names_its_kind(node, target)
+        if not every and (tag not in ("PutCounter", "MoveCounters") or not on_it):
             continue
         if tag == "MoveCounters":
             return how_many.SOME, 1, True
@@ -363,6 +366,19 @@ def _laid(
         least = getattr(count, "offset", 0) if tag_of(count) == "Offset" else 0
         return "", max(least, 1), False
     return "", 0, False
+
+
+def _names_its_kind(node: TypedMirrorNode, target: object) -> bool:
+    """Whether a group is every creature of yours of a type the token ``node`` has, and
+    nothing else ("create X 0/0 Fractal creature tokens, then put X +1/+1 counters on
+    each Fractal you control"): the tokens just made are of it."""
+    asked = filter_subtypes(target)
+    return (
+        filter_controller(target) == "You"
+        and not filter_predicates(target)
+        and len(asked) == len(list_field(target, "type_filters")) > 0
+        and set(asked) <= set(map(str, list_field(node, "types")))
+    )
 
 
 def _of_this_line(nodes: list[TypedMirrorNode], at: int) -> str:

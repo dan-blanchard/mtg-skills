@@ -308,7 +308,7 @@ def tapped_this_way(count: object, before: tuple[object, ...]) -> str:
     taps any number of the Gates you control: as many as you have (HIGH: a land tapped
     for mana first is no longer there to tap); ``""`` for a kind no file counts."""
     q = cast("Any", getattr(count, "qty", None))
-    tap = cast("Any", before[-1]) if before else None
+    tap = cast("Any", next(iter(before[-1:]), None))
     if tag_of(q) != "FilteredTrackedSetSize" or tag_of(tap) != "SetTapState":
         return ""
     if tag_of(tap.state) != "Tap" or filter_controller(tap.target) != "You":

@@ -177,7 +177,7 @@ from mtg_utils._card_ir.paid_costs import ANY_NUMBER
 from mtg_utils._card_ir.trees import phase_records_for, trees_for
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Mapping
+    from collections.abc import Iterator, Mapping, Sequence
 
     from mtg_utils._analysis.links.gates import Gate
     from mtg_utils._analysis.links.own_counts import Use
@@ -396,6 +396,9 @@ class BoostLink:
     #: A counted change that lowers ("-1/-1 for each Desert"): phase's negative
     #: factor, which neither ``power`` nor ``toughness`` holds.
     lowered_count: bool = False
+    #: What an Aura's loss of power alone counts ("gets -X/-0, where X is the number of
+    #: cards in its controller's graveyard": an opponent's, whose creature it is on).
+    lowered_by: str = ""
     #: How many counters, where :attr:`amount` is ``fixed``; else ``None``.
     count: int | None = None
     #: Where :attr:`amount` is ``counted``: what it counts where a board carries
@@ -1589,6 +1592,7 @@ def _static_links(
                         count_per=count_per,
                         x_signs=x_signs,
                         lowered_count=-1 in pt_mod_signs(sdef),
+                        lowered_by=_lowered_by(mods) if held == ATTACHED else "",
                         keywords=keywords,
                         held=held,
                         conditional=conditional,
@@ -1607,6 +1611,22 @@ def _static_links(
                     out.append(
                         _granted_link(base, mod, n, whom, conditional=conditional)
                     )
+
+
+def _lowered_by(mods: Sequence[object]) -> str:
+    """:attr:`BoostLink.lowered_by`: the key of the one count of a graveyard's cards a
+    static takes off power, once each; ``""`` for any other change."""
+    counted = [mod for mod in mods if tag_of(mod) in _PT_MODS]
+    if len(counted) != 1 or _PT_MODS[str(tag_of(counted[0]))] != "power":
+        return ""
+    q = getattr(counted[0], "value", None)
+    if tag_of(q) != "Multiply" or getattr(q, "factor", 0) != -1:
+        return ""
+    qty = getattr(getattr(q, "inner", None), "qty", None)
+    whose = tag_of(getattr(qty, "player", None))
+    if tag_of(qty) == "GraveyardSize" and whose == "RecipientController":
+        return f"{having.GRAVEYARD}theirs:all"
+    return buried_kind(qty)
 
 
 def _line_kind(tree: ConceptTree, affected: object) -> str:
