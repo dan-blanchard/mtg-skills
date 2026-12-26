@@ -638,13 +638,12 @@ number: +1/+1 counters", slice B1) has a number for +1/+1 counters:
 value=..., why=..., note=..., read=...)`. Every boost link is counted:
 a counter link the number sizes (`boost_impact.link_boosted`: a counter on another creature
 of yours, on each of a group, on itself, entering with them) reads `state` "sized" with its
-points of win chance and its input "stated" (the band difference, the owner's decision 29),
+points of win chance and its input "stated" (what each point adds to the same creature),
 the inputs line each with its own status; every other link reads 0, `state` "unsized", with
 its word: a counter link the number leaves unsized its own (`boost_impact.WORDS`: an X, a
 counted or doubled amount, a keyword counter, a shrink, a move, a narrowed pick, a thin or
 cell-less narrowing, a conditional placement, an Aura's or Equipment's bearer, a granted
-ability's, each creature entering, an unread body, no creature, the top band, reach, no
-band crossed), any other its word by kind (`boosts.link_word`: anthem, attached, keyword,
+ability's, each creature entering, an unread body, no creature), any other its word by kind (`boosts.link_word`: anthem, attached, keyword,
 one turn (unsized until measured), protection, haste, a static on itself, a shrink,
 perpetual, parked clause, held unread, a token's, other). A unit whose only links are
 unsized boost links is class Z, its reasons ("boost: anthem") listed in "A link no number

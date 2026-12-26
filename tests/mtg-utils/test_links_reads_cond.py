@@ -66,8 +66,8 @@ def test_during_your_turn_takes_the_events_own_turn_whole(name, low, high):
     ("name", "family", "low", "high"),
     [
         # exalted: .90 .71 .60 .53 .51 of the turns you attack on (turns 3 to 7) have one
-        # attacker, never the .48 .63 of one creature's own attacks: .711 x .59
-        ("Noble Hierarch", "boosts", 0.38, 0.46),
+        # attacker, never the .48 .63 of one creature's own attacks: .711 x .37
+        ("Noble Hierarch", "boosts", 0.235, 0.29),
         # half a cast's turns: the trample a spell gives on your turn, .52 of its casts,
         # .352 and .52 x .890 (+3 power and trample)
         ("Stolen Vitality", "boosts", 0.76, 0.88),

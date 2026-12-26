@@ -31,22 +31,57 @@ def _row(name, row, board=LIMITED):
 @pytest.mark.parametrize(
     ("name", "row", "limited", "brawl"),
     [
-        ("Surgical Suite // Hospital Room", "B8.7", 1.2971, 0.9845),
-        ("Nyxborn Unicorn", "B8.7", 0.3030, 0.2819),  # from the code
-        ("Stensia Masquerade", "B8.5", 2.0487, 1.0848),  # own-turns
+        (
+            "Surgical Suite // Hospital Room",
+            "B8.7",
+            0.9134,
+            0.6979,
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Nyxborn Unicorn",
+            "B8.7",
+            0.2175,
+            0.2025,
+        ),  # from the code  ; the step on the same creature, 2026-12-25
+        (
+            "Stensia Masquerade",
+            "B8.5",
+            1.4690,
+            0.7905,
+        ),  # own-turns  ; the step on the same creature, 2026-12-25
         # own-turns, and .57 on the Soldiers she makes herself (shapes-4)
-        ("Okoye, Dora Milaje Leader", "B8.5", 0.8926, 0.7250),  # from the code
+        (
+            "Okoye, Dora Milaje Leader",
+            "B8.5",
+            0.6528,
+            0.5336,
+        ),  # from the code  ; the step on the same creature, 2026-12-25
         # Fuss at its own three mana, not both halves' nine (CR 709.3a): cast .763 for
         # .526 of the copies seen on limited, .595 for .455 on Brawl, and six turns
         # sooner, so its counters attack in more of the game
-        ("Fuss // Bother", "B8.6", 2.8794, 2.2189),
-        ("Throw from the Saddle", "B8.2", 0.4439, 0.0312),  # own-turns
-        ("Swordsworn Cavalier", "B8.1", 0.0427, 0.0386),
+        (
+            "Fuss // Bother",
+            "B8.6",
+            2.1433,
+            1.6596,
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Throw from the Saddle",
+            "B8.2",
+            0.2440,
+            0.0172,
+        ),  # own-turns  ; the step on the same creature, 2026-12-25
+        (
+            "Swordsworn Cavalier",
+            "B8.1",
+            0.0313,
+            0.0282,
+        ),  # the step on the same creature, 2026-12-25
         (
             "Burning Sun Cavalry",
             "B8.1",
-            0.0939,
-            0.0318,
+            0.0337,  # the step on the same creature, 2026-12-25
+            0.0112,  # the step on the same creature, 2026-12-25
         ),  # own-turns and own-kinds  ; event counted (worked: Bark-Knuckle Boxer, Elrond)  ; event counted (worked: Bark-Knuckle Boxer, Elrond)
     ],
 )
@@ -85,9 +120,11 @@ def test_a_goblin_or_orc_is_one_kind():
     assert link.asks == ("Either:Subtype:Goblin|Subtype:Orc", 1, False)
 
 
-def test_a_step_of_nothing_says_so_and_not_its_condition():
-    words = {p.word for p in _parts("Territorial Witchstalker")}
-    assert words == {bi.NO_CROSSING}
+def test_delirium_raises_it_on_its_counted_turns():
+    """Territorial Witchstalker: +1/+0 where there is delirium, a point of power."""
+    parts = _parts("Territorial Witchstalker")
+    assert not {p.word for p in parts} & {bi.CONDITIONAL, bi.NO_GAIN}
+    assert 0 < sum(p.value for p in parts) < 0.5
 
 
 def test_the_counted_chances_of_this_turn_and_of_the_attackers():

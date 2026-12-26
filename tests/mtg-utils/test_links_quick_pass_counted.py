@@ -39,17 +39,25 @@ def _counted(name: str) -> tuple[dict, bo.BoostLink]:
 POINTS = {
     # your lands at their mean between the two levels around it, an Equipment's turns
     # out: excludes the level floored (about 3% lower) and the count read as 1
-    "Blackblade Reforged": ("lands", (1, 1), (7.515454, 5.246811, 8.195756)),
+    "Blackblade Reforged": (
+        "lands",
+        (1, 1),
+        (8.224456, 6.590386, 11.654163),
+    ),  # the step on the same creature, 2026-12-25
     # each OTHER creature you control (the spread given one, one fewer): excludes the
     # card itself counted (about x1.27 on limited)
     "Leonardo, Big Brother": (
         "creatures:others",
         (1, 0),
-        (3.409833, 2.770712, 2.943516),
+        (1.006661, 0.829361, 0.912036),  # the step on the same creature, 2026-12-25
     ),
     # your Forests: your lands x 0.6 / its one colour, an Aura's arrival turns:
     # excludes every land counted (x1.6 the level)
-    "Blanchwood Armor": ("basic:Forest", (1, 1), (3.622685, 2.584276, 3.326254)),
+    "Blanchwood Armor": (
+        "basic:Forest",
+        (1, 1),
+        (2.719429, 2.224318, 3.118376),
+    ),  # the step on the same creature, 2026-12-25
 }
 
 
@@ -117,10 +125,10 @@ def test_a_one_turn_counted_boost_reads_no_figure() -> None:
 
 
 def test_a_counted_boost_under_a_condition_is_never_read_without_it() -> None:
-    # Sardian Cliffstomper asks four Mountains: 4.55 read without the condition, x .7
-    # four times (packet-boosts-1, rows R2B.G2 and R2B.G3) = 1.09
+    # Sardian Cliffstomper asks four Mountains: x .7 four times (packet-boosts-1, rows
+    # R2B.G2 and R2B.G3)
     got = bi.boosted(testkit.test_card("Sardian Cliffstomper"), BOARDS["limited"])
-    assert 0.98 <= got.yours <= 1.20
+    assert 0.307 <= got.yours <= 0.375  # the step on the same creature, 2026-12-25
     assert got.status == "quick pass"
 
 
@@ -133,9 +141,8 @@ def test_a_count_of_one_creature_type_reads_the_kinds_own_count() -> None:
 
 @pytest.mark.parametrize("i", range(len(BOARD_NAMES)))
 def test_a_plain_creature_count_is_read_level_by_level_not_at_the_mean(i: int) -> None:
-    # Horn of Valhalla: the value by hand (hand.txt, Q6a review); the count at its mean
-    # reads 3.386 on limited (6.5% low), outside the 1% range
-    hand = (6.095171, 3.720681, 6.377902)[i]  # cast for {1}{W}, not its spell's {X} too
+    # Horn of Valhalla: each level of the count at its own step, never the mean's
+    hand = (4.336406, 2.777549, 5.284617)[i]  # cast for {1}{W}, not its spell's {X} too
     card, link = _counted("Horn of Valhalla")
     got = bi.link_boosted(link, card, BOARDS[BOARD_NAMES[i]])
     assert hand * 0.99 < got.value < hand * 1.01

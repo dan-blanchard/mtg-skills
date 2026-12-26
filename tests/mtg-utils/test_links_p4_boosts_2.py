@@ -13,8 +13,8 @@ from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
 from mtg_utils._analysis.links import lock_impact as lki
+from mtg_utils._analysis.links import paid, rare_conditions
 from mtg_utils._analysis.links import protection_impact as pi
-from mtg_utils._analysis.links import rare_conditions
 from mtg_utils._analysis.links.impact import LIMITED
 
 
@@ -34,24 +34,37 @@ def _part(name: str, unit: int) -> bi.Part:
     ("name", "unit", "low", "high"),
     [
         # 1.93 opposing turns x .84 attackers x half of .57 a creature a round
-        ("Sabotage Strategist", 1, 0.41, 0.51),
+        (
+            "Sabotage Strategist",
+            1,
+            0.346,
+            0.430,
+        ),  # the step on the same creature, 2026-12-25
         # one opposing turn at .78 casts x .70 attackers x half of .70 a creature
-        ("Tamiyo Meets the Story Circle", 0, 0.17, 0.21),
+        (
+            "Tamiyo Meets the Story Circle",
+            0,
+            0.196,
+            0.242,
+        ),  # the step on the same creature, 2026-12-25
         # .78 casts x a Detective .62 x a +2/+2 kept 4.8
-        ("Burden of Proof", 0, 2.09, 2.55),
+        ("Burden of Proof", 0, 1.40, 1.71),  # the step on the same creature, 2026-12-25
         # .78 casts x 1.9 turns of theirs x 1.1 a round less at 1/1
         ("Burden of Proof", 1, 1.5, 1.85),
         # the same +2/+2 at a Human .50
-        ("Bonds of Faith", 0, 1.69, 2.07),
+        ("Bonds of Faith", 0, 1.14, 1.39),  # the step on the same creature, 2026-12-25
         # deathtouch .76 a round on 2.5 rounds borne, its half
-        ("Hunter's Blowgun", 2, 0.85, 1.04),
-        # 2.6 combats x .9556 (a card in hand at a step, counted; .7 of the turns with one
-        # until counts3-b) x half of 1.5 (a 1/2 to a 4/2)
-        ("Furyblade Vampire", 0, 1.77, 2.16),
+        (
+            "Hunter's Blowgun",
+            2,
+            0.755,
+            0.924,
+        ),  # the step on the same creature, 2026-12-25
         # .58 uses, a 0/4 to a 4/4 with trample: 1.94 a use
-        ("Turtle-Duck", 0, 1.01, 1.24),
+        ("Turtle-Duck", 0, 0.365, 0.448),  # the step on the same creature, 2026-12-25
     ],
 )
+# invariant: Furyblade Vampire's row went to test_a_card_in_hand_is_asked
 def test_the_hand_figures(name: str, unit: int, low: float, high: float) -> None:
     part = _part(name, unit)
     assert part.status == "quick pass"
@@ -104,7 +117,12 @@ def test_a_class_level_and_a_counter_cut_a_granted_ward() -> None:
 
 
 def test_a_card_in_hand_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    # +3/+0 for a turn is worth less than a card, so it is not bought; were a card worth
+    # nothing: 2.6 combats x .9556 (a card in hand at a step, counted) x half of 1.5
+    assert _part("Furyblade Vampire", 0).word == ab.ABOVE_ITS_WORTH
+    monkeypatch.setattr(paid, "_least_price", lambda _card, _unit: None)
     whole = _part("Furyblade Vampire", 0).value
+    assert 0.869 < whole < 1.06
     monkeypatch.setattr(rare_conditions, "a_card_to_discard", lambda _link: 0.5)
     # a card is in hand on .9556 of the steps that ask for one
     assert _part("Furyblade Vampire", 0).value / whole == pytest.approx(0.5 / 0.9556)

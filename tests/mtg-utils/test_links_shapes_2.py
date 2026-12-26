@@ -67,8 +67,8 @@ def test_the_two_way_symbols_file_is_the_counted_one() -> None:
         ("Polukranos Reborn", "tokens", "turned over: yours", 0.12, 0.22),
         # the bite spell's reading, as Rocky Rebuke's: .69
         ("Monstrous Emergence", "removal", "theirs", 0.62, 0.76),
-        # a card for each of the .7 to .8 uses
-        ("Olivia's Dragoon", "card draw", "yours: cards given up", 0.65, 0.9),
+        # a card for each of the .82 uses (.95 of them make a counter)
+        ("Psychic Frog", "card draw", "yours: cards given up", 0.65, 0.9),
         # two cards for each of its .28 returns (counted: .351 a game it was cast in)
         ("Haunted Dead", "card draw", "yours: cards given up", 0.5, 0.62),
         # 8 among three of the X it is paid with, or 4 to each of two:
@@ -76,6 +76,7 @@ def test_the_two_way_symbols_file_is_the_counted_one() -> None:
         ("Meteor Swarm", "removal", "theirs", 0.85, 1.05),
     ],
 )
+# invariant: Psychic Frog stands for Olivia's Dragoon, whose price is no longer paid
 def test_the_mended_shapes(
     name: str, family: str, part: str, low: float, high: float
 ) -> None:

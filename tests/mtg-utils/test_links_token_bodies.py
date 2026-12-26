@@ -42,10 +42,10 @@ def test_a_token_is_worth_its_body(name, limited, brawl):
 def test_a_tokens_own_boost_is_read_as_a_cards():
     # {T}: +1/+0, used on .154 of the turns, half a round each, two of them
     pair = tb.token_bodies(test_card("Hellspur Posse Boss"), LIMITED)
-    assert 0.10 < pair.boost < 0.22
-    # a land a turn half the time, +1/+0 on a 2/2 that crosses a band
+    assert 0.0538 < pair.boost < 0.118  # the step on the same creature, 2026-12-25
+    # a land a turn half the time, a point of power on a 2/2 for half a round
     bird = tb.token_bodies(test_card("Gysahl Greens"), LIMITED)
-    assert 0.40 < bird.boost < 0.70
+    assert 0.07 < bird.boost < 0.13
     assert "TK.3" in bird.rows
 
 
@@ -134,7 +134,10 @@ def test_a_token_of_an_unread_size_leaves_its_line_open(name, open_):
 @pytest.mark.parametrize(
     # the Germ's whole body, no small body's rent taken off a 0/0 (shapes-4)
     ("name", "limited"),
-    [("Mandibular Kite", 8.784), ("Colossal Dreadmask", 8.096)],
+    [
+        ("Mandibular Kite", 6.898),
+        ("Colossal Dreadmask", 7.662),
+    ],  # the step on the same creature, 2026-12-25
 )
 def test_a_living_weapons_germ_is_held_by_its_equipment(name, limited):
     # a 0/0 its maker attaches itself to (CR 702.92a): read, its body the boost's

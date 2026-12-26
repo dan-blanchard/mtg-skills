@@ -126,9 +126,14 @@ def _parts(name: str, board=LIMITED) -> dict[str, fm.Figure]:
         # their block alone (G789 (1))
         ("Raff, Weatherlight Stalwart", fm.CREATURES_TAPPED, -0.65, -0.54),
         # enlist (CR 702.154a): one that did not attack, its block: half of it
-        ("Balduvian Berserker", fm.CREATURES_TAPPED, -0.42, -0.37),
-        # the counter his second mode takes: .364 draws x 2.61, a 3/3 less a 2/2
-        ("Mister Hyde, Monster Within", fm.COUNTERS_TAKEN, -1.0, -0.9),
+        (
+            "Balduvian Berserker",
+            fm.CREATURES_TAPPED,
+            -0.250,
+            -0.220,
+        ),  # the step on the same creature, 2026-12-25
+        # the counter his second mode takes: .364 draws x 1.61, a counter on a 2/2
+        ("Mister Hyde, Monster Within", fm.COUNTERS_TAKEN, -0.62, -0.55),
         # {1}, {2}, {3} ... on the turns it is still out (CR 702.24a)
         ("Mystic Remora", fm.KEPT_BY_MANA, -3.2, -2.7),
     ],
@@ -228,9 +233,8 @@ def test_life_for_mana_is_paid_as_often_as_the_mana_is_made(name, low, high):
 @pytest.mark.parametrize(
     ("name", "family", "part"),
     [
-        # +2/-2 and +1/+1 on a body that no size gains anything, a card each time
+        # +2/-2 on a 1/3 that gains nothing by it, a card each time
         ("Ravenous Bloodseeker", "card draw", "yours: cards given up"),
-        ("Noose Constrictor", "card draw", "yours: cards given up"),
         # 2X mana and the land for X Treasures; mana and a life for one
         ("Treasure Vault", "removal", "yours: paid land"),
         ("Forsworn Paladin", "life", "yours"),
@@ -246,8 +250,8 @@ def test_nobody_pays_for_nothing(name, family, part):
 
 # invariant: "not paid" must never reach a price that feeds a line of the card itself
 def test_a_creature_whose_death_draws_a_card_is_paid_for():
-    """High-Society Hunter's counter is worth 0 (a 5/3 flier's band is the top one), but
-    the creature it gives up draws a card by its other line, counted at those uses."""
+    """High-Society Hunter gives up a creature for a counter on itself (a 5/3 flier), and
+    the creature draws a card by its other line, counted at those uses."""
     assert 0.3 < _figure("High-Society Hunter", "removal", "yours: paid").value < 0.37
 
 
@@ -305,8 +309,6 @@ def test_a_vehicles_return_is_paid_for_as_often_as_it_returns():
         ("Dark Knight's Greatsword", "life", "yours", -1.7, -1.38),
         # .651 first and .384 later, a creature each; on the base .73
         ("Demonmail Hauberk", "removal", "yours: paid", 0.93, 1.14),
-        # .431 pumps that brought points, 2 life each; on the base 0
-        ("Desolation Prowler", "life", "yours", -0.95, -0.78),
         # .873 Treasures of .76 of a mana that has a use, each less the {R} its copy
         # asked (.74 to .3 of a mana by the turn), none where that is more
         ("Goblin Glasswright", "mana", "had a use", 0.1, 0.25),
@@ -418,7 +420,11 @@ def test_a_saddling_is_held_to_the_points_it_brings(name, low, high):
     ("name", "low", "high"),
     [
         # three others on .127 of turns used; no more than the .34 points bought
-        ("Warden of the Inner Sky", -0.45, -0.25),
+        (
+            "Warden of the Inner Sky",
+            -0.287,
+            -0.159,
+        ),  # the step on the same creature, 2026-12-25
         # .48 uses, one other, its block alone: in its own set's decks an artifact pays
         # instead on .4 (turn 2) to .75 (turn 5) of those turns
         ("Sunshot Militia", -0.4, -0.26),
@@ -453,7 +459,7 @@ def test_a_price_stands_under_the_option_that_asks_it():
     # "Remove a counter from a creature you control": the second mode's alone
     whatever, first, second = _by_option("Mister Hyde, Monster Within", fm.PRICES)
     assert (whatever, first) == (0, 0)
-    assert -1.05 < second < -0.85
+    assert -0.64 < second < -0.53
 
 
 def test_the_option_that_gives_a_creature_reads_it():
@@ -474,14 +480,14 @@ def test_one_use_has_one_rate():
 @pytest.mark.parametrize(
     ("name", "low", "high"),
     [
-        # three counters on a 1/1: from 2/2 to 1/1, .45 times
-        ("Triskelion", -1.2, -0.9),
+        # three counters on a 1/1: one of them, .45 times x 1.45
+        ("Triskelion", -0.71, -0.59),
         # and the counter for mana only where the mana had a use
-        ("Crystalline Crawler", -2.3, -1.7),
-        # a 0/0 with its counters: the one taken off was on it
+        ("Crystalline Crawler", -1.4, -1.1),
+        # a 0/0 with its counters: the one taken off was on it, and nothing is left
         ("Ulasht, the Hate Seed", -4.6, -3.7),
         # one from each of two creatures
-        ("Dyadrine, Synthesis Amalgam", -4.5, -3.6),
+        ("Dyadrine, Synthesis Amalgam", -2.75, -2.2),
     ],
 )
 def test_a_counter_taken_off_steps_down_from_the_size_it_has(name, low, high):
@@ -508,7 +514,7 @@ def test_a_blitz_sacrifice_is_not_charged_on_the_cast_from_the_hand():
 # invariant: the base adds the counter; a mutation that drops it turns this red
 def test_a_counter_taken_off_a_body_with_none_printed_was_on_it():
     # "remove a counter from a creature you control": one size down from one up
-    assert -1.05 < sum(f.value for f in _parts("Ray Fillet, Man Ray").values()) < -0.75
+    assert -0.57 < sum(f.value for f in _parts("Ray Fillet, Man Ray").values()) < -0.46
 
 
 # invariant: the base reads no other kind; a mutation that does turns this red

@@ -79,7 +79,7 @@ def test_each_cast_after_the_first_reads_the_counted_second_spell():
     (link,) = (lk for lk in links if lk.delivery == "triggered:cast_spell")
     assert link.event_row == "second_spell"
     read = _part(link, name)
-    assert 1.15 < read.value < 1.45
+    assert 0.477 < read.value < 0.602  # the step on the same creature, 2026-12-25
     assert 0.3 < read.events < 0.38
     assert "B4.5" in _rows(read)
 
@@ -94,13 +94,13 @@ def test_an_event_the_link_marks_as_in_no_file_is_read():
     assert 0.126 < read.events < 0.154
 
 
-def test_what_crosses_no_band_does_so_under_any_condition():
-    """Wax-Wane Witness, a 2/4 flier's +1/+0 on your turn."""
+def test_a_point_of_power_on_your_own_turn_is_worth_a_little():
+    """Wax-Wane Witness, a 2/4 flier's +1/+0 at each life change on your turn."""
     name = "Wax-Wane Witness"
     (link,) = (lk for lk in _links(name) if lk.verb == "Pump")
-    assert ab.link_ability_boost(link, testkit.test_card(name), LIMITED).word == (
-        bi.NO_CROSSING
-    )
+    read = ab.link_ability_boost(link, testkit.test_card(name), LIMITED)
+    assert not read.word
+    assert 0 < read.value < 0.5
 
 
 def test_a_lands_own_boost_reads_the_nonland_rate():
@@ -121,17 +121,19 @@ def test_a_token_made_under_a_condition_carries_it():
     each time (.59 by .7 = .41 points)."""
     (link,) = (lk for lk in _links("Brackish Blunder") if lk.token)
     assert link.conditional
-    assert 0.35 < _part(link, "Brackish Blunder").value < 0.48
+    assert (
+        0.258 < _part(link, "Brackish Blunder").value < 0.354
+    )  # the step on the same creature, 2026-12-25
 
 
 # invariant: the stack's base already leaves a priced trigger unsized
 def test_a_price_on_a_role_is_on_its_link():
     """Unassuming Sage's {2}: paid on the .56 of its arrivals with the mana of both,
-    of the free Role's 3.58 (gates.BESIDE: mends-a)."""
+    of the free Role's 1.46 (gates.BESIDE: mends-a)."""
     (link,) = (lk for lk in _links("Unassuming Sage") if lk.token)
     assert link.price == "mana"
     part = _part(link, "Unassuming Sage")
-    assert part.value == pytest.approx(0.56 * 3.58, abs=0.05)
+    assert part.value == pytest.approx(0.56 * 1.46, abs=0.02)
     assert not part.word
 
 
@@ -163,9 +165,9 @@ def test_a_kicked_rider_opens_nothing():
 @pytest.mark.parametrize(
     ("name", "low", "high"),
     [
-        ("Citizen's Crowbar", 2.2, 2.7),
-        ("Deconstruction Hammer", 2.1, 2.55),
-        ("Trickster's Talisman", 2.1, 2.55),
+        ("Citizen's Crowbar", 1.46, 1.80),  # the step on the same creature, 2026-12-25
+        ("Deconstruction Hammer", 1.29, 1.58),
+        ("Trickster's Talisman", 1.29, 1.58),
     ],
 )
 def test_an_attachment_given_up_by_choice_keeps_its_boost(name, low, high):
@@ -180,10 +182,8 @@ def test_an_attachment_given_up_by_choice_keeps_its_boost(name, low, high):
 def test_a_set_base_is_never_a_zero_answer(name):
     """A base of 1/1 rises by nothing and still does something: the word stays."""
     (link,) = (lk for lk in _links(name) if lk.base_set)
-    assert ab.link_ability_boost(link, testkit.test_card(name), LIMITED).word not in (
-        bi.NO_CROSSING,
-        bi.TOP_BAND,
-        bi.REACH,
+    assert ab.link_ability_boost(link, testkit.test_card(name), LIMITED).word != (
+        bi.NO_GAIN
     )
 
 
@@ -199,8 +199,18 @@ def test_thought_shuckers_draw_asks_its_threshold_beside_its_boost():
 @pytest.mark.parametrize(
     ("name", "kind", "low", "high"),
     [
-        ("Perilous Snare", holds.MAX_SPEED, 0.35, 0.9),
-        ("Hall of Oracles", holds.CAST_THIS_TURN, 1.2, 1.8),
+        (
+            "Perilous Snare",
+            holds.MAX_SPEED,
+            0.180,
+            0.462,
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Hall of Oracles",
+            holds.CAST_THIS_TURN,
+            0.852,
+            1.28,
+        ),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_max_speed_and_a_cast_this_turn_are_counted(name, kind, low, high):

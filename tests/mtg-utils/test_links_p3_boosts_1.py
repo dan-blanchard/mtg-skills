@@ -32,7 +32,11 @@ from mtg_utils._analysis.links.impact import LIMITED
         ("Kellan, Planar Trailblazer", 13.00, 16.00),
         ("Frodo, Sauron's Bane", 12.90, 15.80),
         ("Case of the Gorgon's Kiss", 4.70, 5.90),
-        ("Dancing Sword", 1.85, 3.17),  # the curve by size, 2026-12-24
+        (
+            "Dancing Sword",
+            2.41,
+            4.13,
+        ),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_another_body_for_good_is_near_its_hand_figure(name, low, high):
@@ -92,11 +96,29 @@ def test_a_craft_whose_back_is_no_creature_counts_once_crafted():
     ("name", "unit", "field", "low", "high"),
     [
         ("Howling Galefang", 0, "life", 0.40, 0.55),
-        ("Bloodfire Enforcers", 0, "value", 0.60, 0.90),
-        ("Blood Baron of Vizkopa", 0, "value", 0.06, 0.13),
+        (
+            "Bloodfire Enforcers",
+            0,
+            "value",
+            0.338,
+            0.508,
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Blood Baron of Vizkopa",
+            0,
+            "value",
+            0.147,
+            0.318,
+        ),  # the step on the same creature, 2026-12-25
         ("Bloodghast", 2, "life", 0.08, 0.15),
         ("Mobile Homestead", 1, "life", 0.13, 0.24),
-        ("Spiteful Hexmage", 0, "value", -1.20, -0.60),
+        (
+            "Spiteful Hexmage",
+            0,
+            "value",
+            -2.00,
+            -0.999,
+        ),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_a_conditional_boost_is_near_its_hand_figure(name, unit, field, low, high):
@@ -162,7 +184,7 @@ def test_a_lowered_base_reads_each_side_as_the_other():
 @pytest.mark.parametrize(
     ("name", "unit", "word"),
     [
-        ("You Come to a River", 1, bi.NO_CROSSING),
+        ("You Come to a River", 1, tr.SMALL_PUMP),
         ("Power Depot", 4, bi.HANDED_ON),
     ],
 )
@@ -202,12 +224,22 @@ def _ability(name, unit):
     [
         ("Item Shopkeep", 0, 0.035, 0.070),
         ("Dáin Ironfoot", 1, 0.50, 0.85),
-        ("Fire-Rim Form", 0, 0.09, 0.15),
-        ("Super Speed", 0, 0.09, 0.15),
-        ("Adventuring Gear", 1, 0.72, 1.05),
-        ("Hand of Vecna", 2, 1.90, 3.10),
+        ("Fire-Rim Form", 0, 0.067, 0.112),
+        ("Super Speed", 0, 0.066, 0.110),
+        (
+            "Adventuring Gear",
+            1,
+            0.420,
+            0.612,
+        ),  # the step on the same creature, 2026-12-25
+        ("Hand of Vecna", 2, 1.28, 2.09),  # the step on the same creature, 2026-12-25
         ("Rampaging Geoderm", 0, 0.48, 0.80),
-        ("Triton Wavebreaker", 0, 0.44, 0.73),
+        (
+            "Triton Wavebreaker",
+            0,
+            0.307,
+            0.509,
+        ),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_a_boost_of_the_wearer_is_near_its_hand_figure(name, unit, low, high):
@@ -242,7 +274,7 @@ def test_the_third_level_asks_two_levels_and_your_turn():
     # level 3 as counted (.004 .09 .18 .24 on turns 3, 5, 7, 9), half of each round;
     # a Class still out five turns on .86 of the time where a one-drop is .50 (1.6 to
     # 2.1 times .85 by the turn it is cast)
-    assert 1.35 <= got.value <= 1.8
+    assert 1.10 <= got.value <= 1.47  # the step on the same creature, 2026-12-25
     assert got.value < 0.25 * full.value
     # one of your creatures wears the Sword, not all of them
     every = replace(always, narrowed=())

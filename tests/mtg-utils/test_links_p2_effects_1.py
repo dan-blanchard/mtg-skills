@@ -44,16 +44,40 @@ def _figure(name, family, part):
         # x .67: her Mounts are among the others, she is none herself
         ("Miriam, Herd Whisperer", "protection", "yours", 0.09, 0.13),
         # the same reach, +1/+1: .68 for its Mounts alone, x .67 as a Human Pilot is none
-        ("Cloudspire Captain", "boost", "yours", 0.64, 0.78),
+        (
+            "Cloudspire Captain",
+            "boost",
+            "yours",
+            0.302,
+            0.368,
+        ),  # the step on the same creature, 2026-12-25
         # 1.94 turns out x .09 Dinosaurs entering x the .02 creatures with power enough
         # to make a 3/2 a large body x half a round of the 2.2 between the two
         ("Belligerent Yearling", "boost", "yours", 0.0027, 0.0042),
         # vigilance: 1.61 rounds x 2.6 creatures x .2 with a counter x .72
-        ("Ivorytusk Fortress", "boost", "yours", 0.594, 0.726),  # from the code
+        (
+            "Ivorytusk Fortress",
+            "boost",
+            "yours",
+            0.345,
+            0.422,
+        ),  # from the code  ; the step on the same creature, 2026-12-25
         # 2.5 rounds x 2.2 creatures x .6 x the .93 that print no vigilance
-        ("Dazzling Theater // Prop Room", "boost", "yours", 2.76, 3.38),
+        (
+            "Dazzling Theater // Prop Room",
+            "boost",
+            "yours",
+            1.42,
+            1.74,
+        ),  # the step on the same creature, 2026-12-25
         # on itself: 2.27 rounds x .59
-        ("Thousand Moons Infantry", "boost", "yours", 1.21, 1.48),
+        (
+            "Thousand Moons Infantry",
+            "boost",
+            "yours",
+            0.661,
+            0.809,
+        ),  # the step on the same creature, 2026-12-25
         # .782 cast x .95 x the 2.4 mana value of what it takes, kicked or not
         ("Expel the Unworthy", "life", "theirs", -1.96, -1.6),
         # .902 cast x .7 that pay {2}: one opposing creature tapped, one step kept down

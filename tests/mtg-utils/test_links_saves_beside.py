@@ -229,21 +229,21 @@ def test_a_counter_s_save_holds_the_combat_of_its_turn(card, kills, life):
 @pytest.mark.parametrize(
     ("card", "low", "high"),
     [
-        # by hand 1.58 (the stock at the end of the cast's turn) less .13 (half a round
-        # on the .43 of its casts on their turn), no attack of its own turn (.27), at
-        # the .95 delivered: 1.38; with the cast's own turn 1.76
-        (test_card("Maximum Overdrive"), 1.31, 1.45),
-        # .54 of a hexproof one's casts are on their turn: 1.35, and 1.28 at mana 1
-        (test_card("Warg Tactics"), 1.28, 1.42),
-        (test_card("Snakeskin Veil"), 1.22, 1.35),
+        # by hand 1.18 (.71 casts at the point's stock as the cast's turn ends, 1.94 on
+        # turn 4 to 1.06 on turn 12) less .08 (half a round on the .43 of its casts on
+        # their turn), no attack of its own turn (.12), at the .95 delivered: 1.04
+        (test_card("Maximum Overdrive"), 0.99, 1.09),
+        # .54 of a hexproof one's casts are on their turn: 1.02, and .985 at mana 1
+        (test_card("Warg Tactics"), 0.97, 1.07),
+        (test_card("Snakeskin Veil"), 0.94, 1.03),
         # a Role token attached for good, as the counter
-        (test_card("Royal Treatment"), 1.22, 1.35),
-        # an Aura with flash whose hexproof is the turn's it enters: 1.60 with it
-        (test_card("Shardmage's Rescue"), 1.13, 1.29),
-        # three counters' worth less the ONE saved creature's turn: 4.46 with it
-        (test_card("Duty Beyond Death"), 3.95, 4.25),
-        # it never had the attack of its own turn (a cycling): 3.05 with their turn
-        (test_card("Agonasaur Rex"), 2.60, 2.88),
+        (test_card("Royal Treatment"), 0.94, 1.03),
+        # an Aura with flash whose hexproof is the turn's it enters: 1.13 less .09, x .95
+        (test_card("Shardmage's Rescue"), 0.92, 1.05),
+        # three counters' worth less the ONE saved creature's turn
+        (test_card("Duty Beyond Death"), 2.92, 3.23),
+        # it never had the attack of its own turn (a cycling)
+        (test_card("Agonasaur Rex"), 1.79, 1.98),
     ],
     ids=lambda v: v["name"] if isinstance(v, dict) else "",
 )
@@ -256,7 +256,8 @@ def test_a_counter_beside_a_save_begins_the_turn_after_the_cast(card, low, high)
 
 # invariant: with no counted save beside it a counter's own turn is its own to count
 def test_a_counter_with_no_save_keeps_the_turn_it_is_cast():
-    """Battlegrowth, an instant's +1/+1 counter alone: 1.70, as Snakeskin Veil's was."""
+    """Battlegrowth, an instant's +1/+1 counter alone: 1.24, the 1.04 of one beside a
+    save and the .20 of the turn it is cast."""
     got = boost_impact.boosted(test_card("Battlegrowth"), LIMITED)
-    assert 1.61 < got.yours < 1.79
+    assert 1.17 < got.yours < 1.30
     assert not any(boost_impact.SAVES_TURN in part.marks for part in got.parts)

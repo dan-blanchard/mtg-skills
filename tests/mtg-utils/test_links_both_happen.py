@@ -30,19 +30,19 @@ def _figure(name: str, family: str, part: str) -> float:
 @pytest.mark.parametrize(
     ("name", "family", "part", "low", "high"),
     [
-        # marks on ONE creature: a +1/+1 counter 1.01 and a trample counter .68
-        ("Champion of Dusan", "boosts", "yours", 1.60, 1.72),
-        # two +1/+1 counters 1.99 and a flying counter .85
-        ("Kheru Goldkeeper", "boosts", "yours", 2.70, 2.90),
-        # +1/+1 1.70, reach .66, deathtouch 1.66: no more than a creature with all three
-        ("Gift of the Viper", "boosts", "yours", 3.30, 4.05),
-        # one condition for both: two +1/+1 counters 1.87 and a lifelink counter .79
-        ("Dust Animus", "boosts", "yours", 2.50, 2.80),
+        # marks on ONE creature: a +1/+1 counter .73 and a trample counter .34
+        ("Champion of Dusan", "boosts", "yours", 1.01, 1.12),
+        # two +1/+1 counters 1.26 and a flying counter .95
+        ("Kheru Goldkeeper", "boosts", "yours", 2.10, 2.32),
+        # +1/+1 1.24, reach .76, deathtouch 1.40: no more than a creature with all three
+        ("Gift of the Viper", "boosts", "yours", 2.70, 3.42),
+        # one condition for both: two +1/+1 counters 1.79 and a lifelink counter .65
+        ("Dust Animus", "boosts", "yours", 2.31, 2.56),
         # eleven counters, each on a condition of its own: the best one (double strike
-        # 2.75) and the +1/+1 counter on Kathril 2.95
-        ("Kathril, Aspect Warper", "boosts", "yours", 5.40, 6.00),
+        # 2.37) and the +1/+1 counter on Kathril 1.04
+        ("Kathril, Aspect Warper", "boosts", "yours", 3.23, 3.58),
         # three targets, the second and third where as many creatures are out
-        ("Incremental Growth", "boosts", "yours", 6.30, 8.00),
+        ("Incremental Growth", "boosts", "yours", 4.60, 5.65),
         # six damage .62, two at another creature .34 where a second one is there
         ("Conduct Electricity", "removal", "theirs", 0.75, 0.92),
         # -1/-1 on all .48, and the green and white ones of toughness 2 and 3
@@ -51,8 +51,8 @@ def _figure(name: str, family: str, part: str) -> float:
         ("Fight to the Death", "removal", "theirs", 0.85, 0.94),
         # surveil and a card .93, the void line's own card .36
         ("Hymn of the Faller", "card draw", "yours", 1.25, 1.31),
-        # +1/+1 to the other attackers .38, trample to the red ones .06
-        ("Tori D'Avenant, Fury Rider", "boosts", "yours", 0.42, 0.44),
+        # +1/+1 to the other attackers .23, trample to the red ones .03
+        ("Tori D'Avenant, Fury Rider", "boosts", "yours", 0.243, 0.267),
         # an untap .31 of the Samurai and one of each other attacker of the same use
         ("Godo, Bandit Warlord", "effect events", "Untap: yours", 0.60, 0.64),
         # tap or untap a permanent, then another: .78, and .48 where a second is there
@@ -63,8 +63,8 @@ def _figure(name: str, family: str, part: str) -> float:
             "Moment of Glory",
             "second cast",
             "second cast (flashback): boosts: yours",
-            4.20,
-            4.70,
+            3.10,
+            3.43,
         ),
     ],
 )
@@ -108,10 +108,10 @@ def test_one_use_takes_several_kinds() -> None:
         ("Rally Maneuver", "yours, a trick's lifelink", 0.40, 0.46),
         # +2/+2 .214, and +1/+1 .126 on up to one other, .404 of the time
         ("Mabel's Mettle", "yours, kept by a trick", 0.25, 0.28),
-        # 2.81 cast on one creature; overloaded, two counters on each: 1.12 twice
-        ("Fangs of Kalonia", "yours", 4.80, 5.20),
-        # .33 for one creature's doubling, a second with a counter .14 of the time
-        ("Bristly Bill, Spine Sower", "yours", 3.45, 3.50),
+        # two counters on one creature; overloaded, on each
+        ("Fangs of Kalonia", "yours", 3.48, 3.84),
+        # one creature's doubling, a second with a counter .14 of the time: .27
+        ("Bristly Bill, Spine Sower", "yours", 2.51, 2.56),
     ],
 )
 def test_a_second_creature_is_reached_where_it_is_there(
@@ -209,7 +209,7 @@ def test_a_removal_of_one_side_of_combat_reads_as_it_did() -> None:
 # invariant: an ability's second target was read already, once ("up to two target
 # creatures each get +2/+2 and gain trample": Quickbeam)
 def test_an_abilitys_second_target_is_added_once() -> None:
-    assert 1.34 <= _figure("Quickbeam, Upstart Ent", "boosts", "yours") <= 1.48
+    assert 0.72 <= _figure("Quickbeam, Upstart Ent", "boosts", "yours") <= 0.80
 
 
 # invariant: a creature given up and the removal it pays for, aimed at one of yours,
@@ -231,11 +231,11 @@ def test_a_price_is_not_added_to_what_it_pays_for() -> None:
         # its second line hits an opponent's creatures alone
         ("Seismic Wave", "removal", "yours, if aimed at your own", 0.56, 0.62),
         # it doubles the counters on each GAMMA creature: on itself, for sure
-        ("Hulk, Strongest There Is", "boosts", "yours", 5.90, 6.40),
+        ("Hulk, Strongest There Is", "boosts", "yours", 3.00, 3.31),
         # twelve keywords, each only if the creature that entered has it
         ("Mutable Pupa", "effect events", "ApplyPerpetual: yours", 1.35, 1.49),
         # what each opponent MAY do, and "for each opponent who does"
-        ("Tempt with Glory", "boosts", "yours", 4.20, 4.60),
+        ("Tempt with Glory", "boosts", "yours", 3.05, 3.36),
         # two abilities it hands out share the bearer's tap
         ("Wolfhunter's Quiver", "removal", "theirs", 0.32, 0.36),
         # a second artifact nobody counted

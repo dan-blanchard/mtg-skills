@@ -35,7 +35,14 @@ from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
-from mtg_utils._analysis.links import cast_when, five_colours, having, own_casts, waking
+from mtg_utils._analysis.links import (
+    cast_when,
+    five_colours,
+    having,
+    how_many,
+    own_casts,
+    waking,
+)
 from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import new_shape as ns
 from mtg_utils._analysis.links import quick_pass as qp
@@ -146,6 +153,8 @@ class Becomes:
     counters: int = 0
     #: the use kind of an ability that asks all five colours (``five_colours``)
     five: str = ""
+    #: what is counted for the counters its waking lays on it (a ``how_many`` key)
+    counts: str = ""
 
 
 def _self(node: object) -> bool:
@@ -188,18 +197,17 @@ def _counters(node: object, kind: str) -> int | None:
     return int(getattr(count, "value", 0)) if tag_of(count) == "Fixed" else None
 
 
-def _more_is_no_more(node: object, body: CreatureBody) -> bool:
-    """Whether a counted number of +1/+1 counters laid on the card is left out of its
-    body, which is then read without them: a body in the top band before them (LOW since
-    a body is worth its size: the counters are a boost's, and no number reads them)."""
-    size = bp.band((body.power or 0) + (body.toughness or 0))
-    top = bp.body_presence_input()["meta"]["bands"][size]["hi"] is None
-    return (
-        top
-        and tag_of(node) == "PutCounter"
-        and getattr(node, "counter_type", None) == _PLUS
-        and _self(getattr(node, "target", None))
-    )
+def _counted_counters(node: object) -> str:
+    """The key of the count (``how_many``) of a counted number of +1/+1 counters laid
+    on the card; ``""`` for anything else, or a count nothing answers."""
+    if (
+        tag_of(node) != "PutCounter"
+        or getattr(node, "counter_type", None) != _PLUS
+        or not _self(getattr(node, "target", None))
+    ):
+        return ""
+    key, times = how_many.amount_key(getattr(node, "count", None), (), "")
+    return key if times == 1 else ""
 
 
 def _awake(
@@ -259,7 +267,7 @@ def _awake(
         reach=_REACH in keywords,
         keywords=frozenset(keywords),
     )
-    return body if _pumps_in_its_band(body, mods) else None
+    return body if _only_pumps(mods) else None
 
 
 def _is_no_creature_yet(unit: AbilityUnit) -> bool:
@@ -274,10 +282,9 @@ def _is_no_creature_yet(unit: AbilityUnit) -> bool:
     )
 
 
-def _pumps_in_its_band(body: CreatureBody, mods: Sequence[object]) -> bool:
+def _only_pumps(mods: Sequence[object]) -> bool:
     """Whether every trigger the waking hands the card only makes it bigger until end of
-    turn, inside its band of size: the body is read without it (G12; LOW since a body is
-    worth its size: the raise is a boost's, and no number reads it)."""
+    turn: the body is read without it (LOW: a boost's raise, and no number reads it)."""
     for mod in mods:
         if tag_of(mod) != "GrantTrigger":
             continue
@@ -292,16 +299,9 @@ def _pumps_in_its_band(body: CreatureBody, mods: Sequence[object]) -> bool:
             tag_of(pump) != "Pump"
             or tag_of(getattr(pump, "target", None)) != "SelfRef"
             or not all(isinstance(n, int) for n in sides)
+            or min(cast("list[int]", sides)) < 0
             or not alone
         ):
-            return False
-        power, toughness = cast("list[int]", sides)
-        bigger = replace(
-            body,
-            power=(body.power or 0) + power,
-            toughness=(body.toughness or 0) + toughness,
-        )
-        if bp.kind_of(bigger) != bp.kind_of(body):
             return False
     return True
 
@@ -339,14 +339,15 @@ def _by_ability(tree: ConceptTree) -> Becomes | None:
         if body is None:
             return None
         whole = all(
-            tag_of(node) == "GenericEffect"
-            or n is not None
-            or _more_is_no_more(node, body)
+            tag_of(node) == "GenericEffect" or n is not None or _counted_counters(node)
             for node, n in zip(nodes, laid, strict=True)
         )
+        counts = next(filter(None, map(_counted_counters, nodes)), "")
         kind = FOR_ANOTHER if taps else FOR_GOOD
         units = (index,) if whole else ()
-        return Becomes(kind, mana, body, units=units, taps=taps, five=five)
+        return Becomes(
+            kind, mana, body, units=units, taps=taps, five=five, counts=counts
+        )
     return None
 
 
@@ -596,13 +597,32 @@ def _standing(card: dict, how: Becomes, board: Board, cast_on: int, turn: int) -
     )
 
 
+def _laid(
+    card: dict, how: Becomes, body: CreatureBody, board: Board, turn: int
+) -> float:
+    """What the counted +1/+1 counters its waking lays on it add on own turn ``turn``
+    (``body_presence.step_of``), one for each other permanent of the count: with none
+    there is nothing to tap and no waking."""
+    if not how.counts:
+        return 0
+    held = how_many.levels_of(how.counts, card, board, turn, out=False, itself=False)
+    some = [(n, share) for n, share in held if n]
+    there = sum(share for _n, share in some)
+    return sum(
+        share / there * bp.step_of("yours", body, n, n, turn) for n, share in some
+    )
+
+
 def _for_good(card: dict, how: Becomes, body: CreatureBody, board: Board) -> float:
-    """What the creature's rents bring over the card's as it stands."""
+    """What the creature's rents bring over the card's as it stands, with the counters
+    its waking lays on it (:func:`_laid`)."""
     base = card_body(card)
     total = 0.0
     for cast_on, profile in bp.profiles(card, board):
         for turn, weight in profile:
-            gain = bf._points(body, board, turn) - _crewed(base, board, turn)  # noqa: SLF001
+            awake = bf._points(body, board, turn)  # noqa: SLF001
+            awake += _laid(card, how, body, board, turn)
+            gain = awake - _crewed(base, board, turn)
             share = _standing(card, how, board, cast_on, turn)
             total += weight * share * max(0.0, gain)
     return total

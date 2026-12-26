@@ -198,7 +198,13 @@ def test_a_chapters_answers_come_as_often_as_the_saga_gets_there(
         # "discards three cards" at II, 1.769 as the hands go by then: .1009 comings
         ("Sheoldred", "card draw", "turned over: theirs: cards lost", 0.170, 0.187),
         # +1/+1 and double strike for a turn at II: 1.011 points on every coming, .671
-        ("Elesh Norn", "boosts", "turned over: yours", 0.645, 0.713),
+        (
+            "Elesh Norn",
+            "boosts",
+            "turned over: yours",
+            0.514,
+            0.568,
+        ),  # the step on the same creature, 2026-12-25
         # three Treasures at II, .0155 comings of a hand full of spells: .0465
         ("Urabrask", "mana", MADE, 0.044, 0.049),
     ],
@@ -380,9 +386,9 @@ def test_a_creature_behind_a_curse_is_owed_and_not_uncounted():
         # copy (hand.py, `five`), one card or one Human each. Then +1/+1 on the 1.064,
         # .916 and 1.429 own turns after them: 2.76, 1.59 and 3.57 points at Glorious
         # Anthem's mean turn (7.475 on 2.880), and later turns hold more creatures
-        (LIMITED, 1.816, 2.8, 3.6),
-        (BRAWL, 1.538, 1.6, 2.1),
-        (COMMANDER, 1.709, 3.6, 4.8),
+        (LIMITED, 1.816, 1.85, 2.38),  # the step on the same creature, 2026-12-25
+        (BRAWL, 1.538, 1.04, 1.37),  # the step on the same creature, 2026-12-25
+        (COMMANDER, 1.709, 2.47, 3.29),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_a_turning_the_card_fixes_is_read_by_rule(board, steps, low, high):

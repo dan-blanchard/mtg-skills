@@ -52,18 +52,36 @@ def figure(name: str, family: str, part: str) -> float:
         ("All-Fates Stalker", "second cast", WARP + "removal: theirs", 0.0, 0.0),
         # AN AURA put back from the graveyard is no Equipment: its cast's stock (that of
         # an Embrace without vigilance), .18 returns more, .7 for "power 1 or less"
-        ("Eagle's Rescue", "boosts", "yours", 5.7, 7.0),
+        (
+            "Eagle's Rescue",
+            "boosts",
+            "yours",
+            4.09,
+            5.02,
+        ),  # the step on the same creature, 2026-12-25
         # .18 returns x 4 mana x the .4 of it that had another use
         ("Eagle's Rescue", "boosts", "equips", -0.32, -0.24),
         # 2.3 the cast, .355 returns x 3.4 the stock at turn 7
         ("Gryff's Boon", "boosts", "yours", 3.2, 3.9),
         # A CARD'S OWN TOKEN under its own static: .806 made on turn 4 or so, a 2/2 as a
-        # 3/2 for the turns both are out (3 to 4 of them at .9 to 1.1 a turn)
-        ("Corpses of the Lost", "boosts", "yours", 2.4, 3.6),
+        # 3/2 for the turns both are out (3 to 4 of them at .07 to .34 a turn)
+        (
+            "Corpses of the Lost",
+            "boosts",
+            "yours",
+            0.389,
+            0.583,
+        ),  # the step on the same creature, 2026-12-25
         # .806 cast x the condition value .7
         ("Corpses of the Lost", "removal", "yours: back in hand", 0.53, 0.60),
         # its 2/2 Zombie Rogues (which do not fly) as 3/3s with menace
-        ("Gisa, the Hellraiser", "boosts", "yours", 1.8, 2.7),
+        (
+            "Gisa, the Hellraiser",
+            "boosts",
+            "yours",
+            0.886,
+            1.33,
+        ),  # the step on the same creature, 2026-12-25
         # back tapped AND ATTACKING: the attack for the block, two halves of a round; a
         # 2/2's average turns from its return on, .079 of them (its own count)
         (
@@ -95,7 +113,13 @@ def figure(name: str, family: str, part: str) -> float:
         ("Deeproot Wayfinder", "mana", "had a use", 0.45, 0.68),
         # A 0/0 HELD UP BY ITS OWN EQUIPMENT: the whole 1/1 flier or 6/6 trampler
         ("Colossal Dreadmask", "boosts", "yours", 7.0, 9.3),
-        ("Mandibular Kite", "boosts", "yours", 7.6, 10.0),
+        (
+            "Mandibular Kite",
+            "boosts",
+            "yours",
+            5.96,
+            7.84,
+        ),  # the step on the same creature, 2026-12-25
         # A WARPED BODY has no second stay: its own body once, from its printed cast
         (
             "Haliya, Guided by Light",

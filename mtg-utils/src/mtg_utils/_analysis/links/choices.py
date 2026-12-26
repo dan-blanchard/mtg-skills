@@ -158,6 +158,8 @@ _FACE_UP = " (face up)"
 TURNED_UP = "turnfaceup"
 #: The replacement's event of the same ("As this is turned face up, ...").
 _TURNING_UP = "TurnFaceUp"
+#: ... and of its own entering ("As this creature enters, ...").
+_MOVING = "Moved"
 #: The static mode of "This spell can't be countered".
 _UNCOUNTERABLE = "CantBeCountered"
 
@@ -236,8 +238,9 @@ def casting_of(option: object) -> int | None:
 
 
 def _cast_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
-    """A card cast face up or face down. The face-up casting alone has "when this
-    creature enters" (CR 708.8: turned face up, it has already entered) and "this spell
+    """A card cast face up or face down. The face-up casting alone has "when" or
+    "as this creature enters" (CR 708.8: turned face up, it has already entered; face
+    down it entered with no text, CR 708.3) and "this spell
     can't be countered" (cast face down it has no text: CR 702.37c, 708.4). The
     face-down casting alone has what happens when or as it is turned face up. Every
     other ability happens whatever is chosen."""
@@ -261,12 +264,13 @@ def _casting_of(unit: AbilityUnit, up: Option, down: Option) -> Option | None:
         if triggers_once_an_object(unit) and unit.trigger_event == TURNED_UP:
             return down
         return up if is_self_enters_trigger(unit) else None
-    if (
-        unit.origin == "replacement"
-        and replacement_event_tag(unit.node) == _TURNING_UP
-        and watches_itself(unit.node)
-    ):
-        return down
+    if unit.origin == "replacement" and watches_itself(unit.node):
+        event = replacement_event_tag(unit.node)
+        if event == _TURNING_UP:
+            return down
+        zone = getattr(unit.node, "destination_zone", None)
+        # as it enters: cast face down it has no text then (CR 708.3, 708.8)
+        return up if event == _MOVING and zone == "Battlefield" else None
     if (
         unit.origin == "static"
         and static_mode_tag(unit.node) == _UNCOUNTERABLE

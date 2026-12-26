@@ -528,9 +528,9 @@ def test_an_ambush_is_worth_its_own_casts_over_those_of_the_rows_cards():
         ("Blink Dog", ("protection", "yours"), 0.95, 1.01),
         # .739 casts, .571 creatures a cast (.368 black for good, .203 for a round): .422
         ("Divine Smite", ("removal", "theirs"), 0.40, 0.44),
-        # .854 casts: the counter 2.05 points on turn 3, 2.5 on turns 4 to 6, 1.8 by turn
-        # 12: 1.94; and one use of vigilance, .206 a cast: 2.12
-        ("Dig Site Inventory", ("boosts", "yours"), 2.05, 2.20),
+        # .854 casts: the counter 1.91 points on turn 3, 1.94 to 1.69 on turns 4 to 6,
+        # 1.06 by turn 12: 1.40; and one use of vigilance, .12 a cast: 1.51
+        ("Dig Site Inventory", ("boosts", "yours"), 1.45, 1.57),
     ],
 )
 def test_what_one_cast_brings_comes_as_often_as_the_card_was_cast(
@@ -742,7 +742,8 @@ def test_a_lander_made_too_late_for_its_price_is_read_at_nothing():
         # "when turned face up", on the copies turned up alone (CR 702.37e)
         ("Ruthless Ripper", ("life", "theirs"), 0.6, 0.7),
         ("Alley Assailant", ("life", "yours"), 0.57, 0.67),
-        ("Greenbelt Radical", ("boosts", "yours"), 1.75, 2.05),
+        # .966 counters, turned up at 1.4 points each (turn 8)
+        ("Greenbelt Radical", ("boosts", "yours"), 1.27, 1.41),
         # "when this creature enters", on the face-up casts alone (CR 708.8)
         ("Nightdrinker Moroii", ("life", "yours"), -1.13, -0.93),
         # both, each on its own copies, the counted turnings as they are

@@ -91,26 +91,29 @@ def test_a_price_and_a_death_of_your_own_stay_whole():
 
 
 def test_endure_is_counters_or_a_body_each_at_its_full_number():
-    """Dusyut Earthcarver, "it endures 3" (CR 701.63a): a counter gains a reach body
-    nothing, the 3/3 Spirit is a body beside its own 4/4 (8.03 points): 6.06. The two
+    """Dusyut Earthcarver, "it endures 3" (CR 701.63a): three counters on a 4/4, all
+    past size 6 (2.45 points), the 3/3 Spirit is a body beside its own 4/4 (8.03 points): 6.06. The two
     are options of one choice, never added."""
     card = testkit.test_card("Dusyut Earthcarver")
     whole, counters, token = vr.option_readouts(card, im.LIMITED)
     assert (counters.option.option, token.option.option) == (0, 1)
     assert counters.option.choice == token.option.choice
     held = {
-        one.family: one.figures[0].value for one in (*whole.families, *token.families)
+        one.family: one.figures[0].value
+        for each in (whole, counters, token)
+        for one in each.families
+        if one.figures
     }
     assert near(held["creature body"], 8.03)
     assert near(held["bodies made (no token)"], 6.06)
-    assert not [one for one in counters.families if one.figures]
+    assert near(held["boosts"], 2.45)
 
 
 def test_an_endures_counters_keep_their_number_beside_the_token():
-    """Fortress Kin-Guard endures 1: the counter on its own body as before (3.59), or a
+    """Fortress Kin-Guard endures 1: the counter on its own body (1.51), or a
     1/1 token from turn two or three (6.96)."""
     name = "Fortress Kin-Guard"
-    assert near(value(name, "boost", "yours"), 3.59)
+    assert near(value(name, "boost", "yours"), 1.514)
     assert near(value(name, "made body", "yours"), 6.96)
 
 
@@ -245,15 +248,15 @@ def test_a_spell_any_player_aims_at_it_is_yours_and_theirs():
     name = "Speedball, New Warrior"
     aimed_at_it = value(name, "effect_events", "ChangeTargets: yours")
     assert near(aimed_at_it, 0.17 * 2.1, by=0.1)
-    # +2/+2 on each: 1.8 points
-    assert near(value(name, "boost", "yours"), aimed_at_it * 1.8, by=0.05)
+    # +2/+2 on each, half a round: .53 points
+    assert near(value(name, "boost", "yours"), aimed_at_it * 0.533, by=0.05)
 
 
 def test_an_attack_on_a_battle_is_seldom():
     """Thrashing Frontliner, "Whenever this creature attacks a battle, it gets +1/+1":
-    .96 points were each attack one on a battle, and a battle is seldom there to be
-    attacked: a tenth. It read .7 of them, .671."""
-    assert near(value("Thrashing Frontliner", "boost", "yours"), 0.096)
+    .35 points were each attack one on a battle, and a battle is seldom there to be
+    attacked: a tenth, never .7 of them."""
+    assert near(value("Thrashing Frontliner", "boost", "yours"), 0.0346)
 
 
 def test_a_face_down_creature_is_seldom_the_one_that_dies_or_hits():

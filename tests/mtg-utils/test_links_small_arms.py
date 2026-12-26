@@ -340,10 +340,10 @@ def test_the_army_goes_with_the_creature_that_dies():
     [
         # .8 casts of a one-mana creature, about 2.8 upkeeps out; another creature of
         # yours there as the turn BEFORE ended (.13 of the second turns, .49, .68, .77):
-        # 1.4 returns, a counter each; 3 points a counter on a 2/2 in the first turns
-        ("Mistbreath Elder", (1.25, 1.5), (4.0, 5.1)),
-        # a counter each time it attacks and draws (.61), on one of your creatures: 2.5
-        ("Talion's Messenger", (0.5, 0.75), (1.2, 1.9)),
+        # 1.4 returns, a counter each; 2.2 points a counter on turn 4, 1.4 on turn 8
+        ("Mistbreath Elder", (1.25, 1.5), (2.3, 2.7)),
+        # a counter each time it attacks and draws (.61), on one of your creatures: 1.8
+        ("Talion's Messenger", (0.5, 0.75), (1.1, 1.3)),
         # the third token in one turn, seldom (.1) of half a token's arrival, on each of
         # 2.5 creatures: .13 counters at 2 points
         ("Belladonna Took", (0.08, 0.2), (0.15, 0.4)),
@@ -411,22 +411,22 @@ def test_a_nonland_card_discarded_is_not_every_card_discarded():
 
 # invariant: next-57's reading; only the helper above takes a board now
 def test_mana_of_three_colours_on_one_use_is_seldom_there():
-    """Paragon of Modernity: .5 points of its +1/+1 for a turn, and on a tenth of its
-    .3 uses a counter that stays on a 2/2 flier (4 to 6 points)."""
+    """Paragon of Modernity: .17 points of its +1/+1 for a turn, and on a tenth of its
+    .3 uses a counter that stays on a 2/2 flier (1.4 points)."""
     got = _figures("Paragon of Modernity", "boosts")
     assert 0.02 < got["counters placed"] < 0.05
-    assert 0.55 < got["yours"] < 0.8
+    assert 0.19 < got["yours"] < 0.23
     assert _silent("Paragon of Modernity") == set()
 
 
 # invariant: the kinds' reading of next-57, asked of the kinds' board by name
 def test_a_counter_placed_on_a_cast_from_elsewhere_is_the_second_casts():
     """Antiquities on the Loose: its flashback at six mana comes about .5 times a game;
-    two 2/2 tokens and .8 Spirits there each a band up, at 3.9 points a creature that
-    crosses and is not dead by then: 3.4 to 5.6."""
+    a counter on each of two 2/2 tokens and .8 Spirits there, 1.6 points each by turn
+    8: 2.2."""
     got = _figures("Antiquities on the Loose", "second cast", KINDS)
     parts = {k.partition("): ")[2]: v for k, v in got.items()}
-    assert 3.3 < parts["boosts: yours"] < 5.7
+    assert 2.0 < parts["boosts: yours"] < 2.4
     assert 1.0 < parts["boosts: counters placed"] < 1.8
     assert _silent("Antiquities on the Loose") == set()
 
@@ -519,7 +519,7 @@ def test_a_creature_that_untaps_as_it_deals_its_damage_has_vigilance():
     got = _figures("Quintessential Katana", "boosts", KINDS)["yours"]
     wrench = _figures("Wrench", "boosts", KINDS)["yours"]
     assert got == pytest.approx(wrench, abs=0.001)
-    assert 3.2 < got < 4.4
+    assert 2.1 < got < 2.4
     # its "attach it to the Ninja" keeps its word
     assert _silent("Quintessential Katana") == set()
 
@@ -538,9 +538,9 @@ def test_a_creature_that_untaps_as_it_deals_its_damage_has_vigilance():
         ("Discerning Financier", "card draw", "yours", 0.155, 0.175),
         # .889 casts x 3 cards and at most .815 upkeeps x 3: 5.11
         ("Manic Scribe", "mill", "theirs", 4.95, 5.15),
-        # cast .871 times for its kind's .763, .6 of a turn sooner: over 5.38 x 1.142 =
-        # 6.14 points, and over 1.39 x 1.142 = 1.59 of them by the counters
-        ("Antiquities on the Loose", "second cast", "boosts: yours", 6.1, 6.6),
+        # cast .871 times for its kind's .763, .6 of a turn sooner: over 2.21 x 1.142 =
+        # 2.52 points, and over 1.39 x 1.142 = 1.59 counters
+        ("Antiquities on the Loose", "second cast", "boosts: yours", 2.52, 2.75),
         (
             "Antiquities on the Loose",
             "second cast",
@@ -557,10 +557,10 @@ def test_a_creature_that_untaps_as_it_deals_its_damage_has_vigilance():
         ("Wrench", "taps", "theirs: tapped", 0.61, 0.66),
         # its arrival .738 a copy, the tap taken .396 of the times: .292
         ("Spider-Man, To the Rescue", "taps", "yours: tapped as a price", 0.28, 0.305),
-        # 3.82 points on .881 casts; the Katana's .946, .8 of a turn sooner: over 4.10;
-        # Wrench's .916, .4 sooner: over 3.97
-        ("Quintessential Katana", "boosts", "yours", 4.1, 4.4),
-        ("Wrench", "boosts", "yours", 3.97, 4.15),
+        # 2.26 points on .881 casts; the Katana's .946, .8 of a turn sooner: over 2.43;
+        # Wrench's .916, .4 sooner: over 2.35
+        ("Quintessential Katana", "boosts", "yours", 2.43, 2.6),
+        ("Wrench", "boosts", "yours", 2.35, 2.45),
     ],
 )
 def test_a_logged_card_reads_its_own_count(name, family, part, low, high):

@@ -25,11 +25,17 @@ def _figures(name: str, family: str) -> dict[str, float]:
         ("Terrapact Intimidator", "boosts", "counters placed", 0.45, 0.55),
         # worth no more bestowed than as a creature: never its own size a second time
         ("Nighthowler", "boosts", "yours", 0.0, 0.3),
-        # about 4 points above the creature casting x its casts x evidence 6 there (as
-        # counted: .02, .12, .36, .63 on turns 4 to 7) x a creature .9 = .97
-        ("Detective's Phoenix", "boosts", "yours", 0.85, 1.12),
+        # bestowed 13.1 against 13.6 as a creature on own turn 4, 12.2 against 12.4 on
+        # turn 6: +2/+2 and flying are worth about what its own body is
+        ("Detective's Phoenix", "boosts", "yours", 0.0, 0.05),
         # dies in .42 of the seen copies: that much of a two-mana equip's +1/+1
-        ("Harvest Hand", "boosts", "turned over: yours", 1.0, 1.6),
+        (
+            "Harvest Hand",
+            "boosts",
+            "turned over: yours",
+            0.695,
+            1.11,
+        ),  # the step on the same creature, 2026-12-25
         # 2.77 turns out x .05 to .13 of yours leaving alive a round x .95
         ("Three Tree Scribe", "boosts", "counters placed", 0.19, 0.29),
         # two 1/1s a seen copy, each attacking on its first able turn and not blocked .36
@@ -38,7 +44,13 @@ def _figures(name: str, family: str) -> dict[str, float]:
         # points each
         ("Shardmage's Rescue", "protection", "yours", 0.54, 0.70),
         # half of +1/+1 on each of your creatures x the ladder's .3
-        ("Secret Plans", "boosts", "yours", 0.95, 1.5),
+        (
+            "Secret Plans",
+            "boosts",
+            "yours",
+            0.606,
+            0.957,
+        ),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_the_hand_figures(name, family, part, low, high):
@@ -48,7 +60,9 @@ def test_the_hand_figures(name, family, part, low, high):
 def test_a_token_that_attacks_beside_the_other_grows():
     bodies = _figures("Invasion of Kylem", "creature tokens' bodies")
     # .16 at the share of every such Siege's casts, .58 / .41 of it at Kylem's own
-    assert 0.2 <= bodies["turned over: their own boosts"] <= 0.27
+    assert (
+        0.411 <= bodies["turned over: their own boosts"] <= 0.555
+    )  # the step on the same creature, 2026-12-25
 
 
 def test_a_land_behind_is_no_back_that_comes_as_its_front_dies():

@@ -342,12 +342,12 @@ def _all_read(link: EnterLink) -> bool:
 def _grown_by(turn: int, counters: int) -> float:
     """What ``counters`` +1/+1 counters add, from own turn ``turn`` on, to the average
     creature you have (``boost_impact.average_gain``: the counter number's own step);
-    below 0, what as many -1/-1 counters take: the same step (stated, either way; its
-    player brings back none it would kill, CR 704.5f)."""
+    below 0, what as many -1/-1 counters take (stated, either way; its player brings
+    back none it would kill, CR 704.5f)."""
     mix = bi.boost_inputs()["mix"]["board"]
     at = str(min(max(turn, 1), max(int(t) for t in mix)))
-    step = bi.average_gain(mix[at], int(at), abs(counters) * sum(_PLUS_ONE))
-    return step if counters > 0 else -step
+    power, toughness = _PLUS_ONE
+    return bi.average_gain(mix[at], int(at), (counters * power, counters * toughness))
 
 
 def body_worth(

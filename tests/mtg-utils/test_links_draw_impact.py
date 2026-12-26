@@ -103,10 +103,11 @@ def test_the_data_file_is_the_scripts_byte_for_byte():
     ``impact/general_inputs.py`` (slice C, over E37's re-derived
     ``impact/e37/draws.json``; slice 2b stated the condition's unit gap in
     its ``reads_rule``), copied unchanged but for ``their_choice`` and
-    ``card_to_discard`` (``impact/counts3-b/make_*.py``): its digest is pinned."""
+    ``card_to_discard`` (``impact/counts3-b/make_*.py``) and ``given_up``
+    (``impact/mend-body-step/given_up.py``): its digest is pinned."""
     raw = files("mtg_utils").joinpath("data/general_inputs.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "4f492746e9623a9e6eb8fa41651330d08f35523d2d8514225f91cae2dfe2b766"
+        "4d2d28c585e7058967fccc6cd948d8f79f75f1c004e3aab5a96052618bc20bf5"
     )
 
 

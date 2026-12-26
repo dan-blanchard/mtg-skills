@@ -138,7 +138,6 @@ from mtg_utils._analysis.links.boost_impact import (
     _moves_on,
     _narrow_cells,
     _profile,
-    _rent,
     _size_of,
     _turn_key,
     bearer_word,
@@ -1048,7 +1047,7 @@ def _bearer(
         share = reaches[turn] / reaches[arrived]
         if spread:
             share *= board.untapped_others(1, turn)
-        worth += (held - base) * _rent(kind, turn) * share
+        worth += (held - base) * bp.rent("yours", kind, turn) * share
         stops += saved * share
     return worth, stops
 

@@ -90,12 +90,12 @@ def test_a_card_in_a_graveyard_deals_no_bite() -> None:
 
 
 def test_a_treasure_made_as_it_arrives_is_cracked_later() -> None:
-    # 1.49 turns out after its first (2.28 with it) x half a round of what a 3/2 is worth
-    # over a 2/2 (1.5 to 1.9 points) x the turns with a Treasure given up: .293 of its own
+    # 1.49 turns out after its first (2.28 with it) x half a round of a point of power
+    # (.07 to .34 by the turn) x the turns with a Treasure given up: .293 of its own
     # beside one in ten by the deck's other cards (the ladder's `seldom`), 1 - .707 x .9 =
-    # .364: .35 x .364 / .293 = .43
+    # .364: .07
     got = _figure("Captain Lannery Storm", "boosts", "yours")
-    assert 0.39 <= got <= 0.47, got
+    assert 0.0632 <= got <= 0.0762, got  # the step on the same creature, 2026-12-25
 
 
 def test_a_spell_of_one_kind_or_the_other_reads_both() -> None:
@@ -103,11 +103,13 @@ def test_a_spell_of_one_kind_or_the_other_reads_both() -> None:
     # a one on an own turn from the fifth on, .12 on the other player's, over the 1.2
     # turns it is out per copy seen (the creature is cast from .51 of its copies, the
     # Omen from others), its own cast not among them: .49 uses, each half a round of
-    # what a 4/4 flier is worth over a 2/4 (2.9 points); in TDM twice the Dragons and a
+    # two points of a flier's power, both past size 6; in TDM twice the Dragons and a
     # tenth fewer noncreature spells
     name = "Runescale Stormbrood // Chilling Screech"
     got = _figure(name, "boosts", "yours")
-    assert 0.77 <= got <= 0.94, got  # from the code
+    assert 0.118 <= got <= 0.144, (
+        got
+    )  # from the code  ; the step on the same creature, 2026-12-25
 
 
 def test_mana_paid_beside_an_arrival_is_there_on_the_turns_that_have_both() -> None:

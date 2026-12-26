@@ -408,11 +408,8 @@ def _premium(
     worth back."""
     size = band(body.size or 0)
     plain = replace(body, flying=False, reach=False, keywords=frozenset())
-    flier = replace(plain, flying=True)
-    adds = rent_of(side, flier, turn, token=token) - rent_of(
-        side, plain, turn, token=token
-    )
-    avoided = 1 - _still_blocked(flier, size)
+    adds = flying_adds(side, plain, turn, token=token)
+    avoided = 1 - _still_blocked(replace(plain, flying=True), size)
     return adds * share / avoided * _still_blocked(body, size)
 
 
@@ -724,6 +721,15 @@ def size_worth(
     return sum(points for _status, points in rows)
 
 
+def _stands_at(body: CreatureBody) -> tuple[int, int]:
+    """The power and toughness a body comes with: each -1/-1 counter it enters with
+    takes one from each (CR 122.1a)."""
+    return (
+        max(0, (body.power or 0) - body.counters),
+        max(0, (body.toughness or 0) - body.counters),
+    )
+
+
 def figures_of(
     side: str,
     body: CreatureBody,
@@ -739,9 +745,7 @@ def figures_of(
     power 0 its own step, its toughness read no further than the file says (it assigns
     no combat damage, CR 510.1a). Each with the file's own status, ``stated tail`` past
     the last rated turn, ``carried`` past the size line."""
-    # each -1/-1 counter it enters with takes one from each (CR 122.1a)
-    power = max(0, (body.power or 0) - body.counters)
-    toughness = max(0, (body.toughness or 0) - body.counters)
+    power, toughness = _stands_at(body)
     name, what = class_of(body), "stock" if stock else "rent"
     of = body_presence_input()["curve"][side][name]
     none, skew = of["power 0"], of["skew"]
@@ -773,6 +777,98 @@ def stock_of(side: str, body: CreatureBody, turn: int, *, token: bool = False) -
     turns it still stays included (:func:`figures_of`)."""
     figures = figures_of(side, body, turn, stock=True, token=token)
     return sum(points for _said, points in figures)
+
+
+def flying_adds(
+    side: str,
+    body: CreatureBody,
+    turn: int,
+    *,
+    stock: bool = False,
+    token: bool = False,
+) -> float:
+    """What flying adds to a body of this power and toughness that does not fly: the
+    curve's line for fliers less its own class's, a turn's rent or the ``stock``."""
+    read = stock_of if stock else rent_of
+    flier = replace(body, flying=True)
+    return read(side, flier, turn, token=token) - read(side, body, turn, token=token)
+
+
+#: The two kinds of point the file's ``step`` holds apart.
+POWER, TOUGHNESS = "P", "T"
+
+
+@functools.lru_cache(maxsize=1)
+def _most_power() -> int:
+    """The starting life of the board the file's figures were measured on."""
+    return starting_life(measured_board().name)
+
+
+@functools.cache
+def _each_point(
+    side: str, name: str, turn: int, *, stock: bool
+) -> tuple[float, float, float]:
+    """What the file's ``step`` says of one point of power, of one of toughness and of
+    one past the size it bends at."""
+    of, what = body_presence_input()["step"][side][name], "stock" if stock else "rent"
+    power, toughness, bend = (
+        _cell(of[k][what], turn) for k in (POWER, TOUGHNESS, "bend")
+    )
+    return power, toughness, bend
+
+
+@functools.cache
+def step_at(
+    side: str,
+    name: str,
+    size: float,
+    power: float,
+    toughness: float,
+    turn: int,
+    *,
+    stock: bool = False,
+) -> float:
+    """What ``power`` and ``toughness`` points more add to a creature ALREADY OUT of the
+    class ``name`` whose power and toughness together are ``size``, measured on the same
+    creature with and without them (the inputs file's ``step``, STATED): for the one own
+    turn ``turn`` (an anthem's, an Equipment's), or from it on (``stock``: a counter's).
+    Each point of power and of toughness at its own figure, one that lies past the size
+    the file bends at with the ``bend`` too; a point taken is the same with its sign.
+    NEVER a difference of two bodies' rents (:func:`rent_of`): between two cards the
+    size holds the card, and the bigger one's shorter stay. No more power is
+    added than a player has life at the start of the game it was measured on: no hit
+    takes more (CR 104.3b; the cap is our own decision). Kept: it is the file's own
+    figure for these numbers, whichever card asks."""
+    power = min(power, _most_power())
+    bends_at = body_presence_input()["step"]["meta"]["past size"]
+    past = max(0, size + power + toughness - bends_at) - max(0, size - bends_at)
+    each = _each_point(side, name, turn, stock=stock)
+    return sum(
+        points * one for points, one in zip((power, toughness, past), each, strict=True)
+    )
+
+
+def step_of(
+    side: str,
+    body: CreatureBody,
+    power: float,
+    toughness: float,
+    turn: int,
+    *,
+    stock: bool = False,
+) -> float:
+    """:func:`step_at` for a body of known power and toughness, as it stands without
+    them. No more is taken than it has; one with no power before nor after gains nothing
+    by toughness past what the curve reads of it (``power 0``: it assigns no combat
+    damage, CR 510.1a)."""
+    name = class_of(body)
+    had, held = _stands_at(body)
+    has, holds = max(0, had + power), max(0, held + toughness)
+    if not had and not has:
+        none = body_presence_input()["curve"][side][name]["power 0"]
+        most = none["toughness read as at most"]
+        held, holds = min(held, most), min(holds, most)
+    return step_at(side, name, had + held, has - had, holds - held, turn, stock=stock)
 
 
 def keyword_columns(body: CreatureBody) -> tuple[str, ...]:
@@ -851,12 +947,6 @@ def keyword_status(side: str, column: str, turn: int) -> str:
         return "stated tail"
     cells = body_presence_input()["keywords"][side][column]["turns"]
     return str(cells[str(turn)]["status"])
-
-
-def status_on(body: CreatureBody, board: Board) -> str:
-    """How a reading of ``body`` on ``board`` stands: quick pass where a row of the
-    quick pass reads it (:func:`quick_rows`), else :func:`board_status`."""
-    return quick_status(body, board_status(board))
 
 
 def _own_status(parts: Mapping[str, float], board: Board) -> str:
@@ -1472,15 +1562,12 @@ def _rents(
         points = _premium(side, body, turn, share, token=token)
         rows.append((EVASION_SOURCE, STATED, points))
     if body.own_turn is not None and held_back < 1:
-        # what a kind's attacks bring is its rent less a defender's of that kind: on
-        # your turn the other size's attacks, on theirs the printed size's blocks (by
-        # kind: nothing says how much of one point of size is the attack's)
-        power, toughness = body.own_turn
-        other = _kind(replace(body, power=power, toughness=toughness))
-        attacks = keyword_rent_of(side, defender, kind, turn) - keyword_rent_of(
-            side, defender, other, turn
-        )
-        rows.append((OWN_TURN_SOURCE, STATED, attacks * (1 - held_back)))
+        # on your turn, half of the round, the points its other size has more, as much
+        # power as toughness: over a round a point of toughness is worth the more, but
+        # as it blocks, and nothing says how much of either is the attack's (LOW)
+        more = (sum(body.own_turn) - (body.size or 0)) / len((POWER, TOUGHNESS))
+        points = step_of(side, body, more, more, turn) * qp.factor(qp.row(OWN_TURN_ROW))
+        rows.append((OWN_TURN_SOURCE, STATED, points * (1 - held_back)))
     why, lost = _blocks_lost(body, condition)
     if lost:
         # not blocking costs what not attacking does, and never more than there is
@@ -1604,9 +1691,8 @@ def rents_on(
 def rents_by_kind(body: CreatureBody, board: Board, turn: int) -> float:
     """The rents on own turn ``turn`` of a body of yours by its KIND, at each size it
     can have there, with its keywords' and its evasion's (``gamma`` times the plain
-    band's rent): the scale a boost is read on (a band's step), for the readers that
-    weigh a body against one or add one to it (a card bestowed; a token that lives by
-    its counters). :func:`rents_on` for every other."""
+    band's rent), for a token that lives by its counters, which the boost number adds
+    to it. :func:`rents_on` for every other."""
     gammas = evasion_input()["gamma"].values()
     firsts = [(int(b["turns"].split("-")[0]), float(b["gamma"])) for b in gammas]
     gamma = max(first for first in firsts if first[0] <= turn)[1]
@@ -1695,9 +1781,10 @@ def _charged(
                 rows.append((TAPPED_SOURCE, STATED, -tapped * there * weight))
             if charges >= needed:
                 rows += [
-                    (source, part, points * weight)
+                    (source, part, points * share * weight)
+                    for at, share in bodies_on(body, board, turn)
                     for source, part, points in _rents(
-                        side, body, turn, 0.0, board.conditional
+                        side, at, turn, 0.0, board.conditional
                     )
                 ]
         if charges >= needed and sum(points for _s, _p, points in rows) > 0:

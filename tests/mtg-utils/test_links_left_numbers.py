@@ -199,11 +199,11 @@ def test_a_creature_that_comes_back_smaller_is_read_smaller():
 # invariant: the counters are in the arriving body's points, and no boost beside them
 def test_the_counters_it_comes_with_are_in_its_size():
     """Evil Reawakened is Rise Again ({4}{B}) with two +1/+1 counters: the same .581
-    creatures, 2.56 points more, 2.2 a counter; read once more as a boost they would be
+    creatures, 1.7 points more, 1.5 a counter; read once more as a boost they would be
     counted twice."""
     evil, plain = test_card("Evil Reawakened"), test_card("Rise Again")
     more = _figure(evil, "arrivals", _PRESENCE) - _figure(plain, "arrivals", _PRESENCE)
-    assert 2.2 < more < 2.9
+    assert 1.47 < more < 1.94  # the step on the same creature, 2026-12-25
     assert _figure(evil, "boosts", "yours") == 0
 
 

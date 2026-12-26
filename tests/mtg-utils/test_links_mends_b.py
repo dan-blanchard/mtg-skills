@@ -78,7 +78,7 @@ def test_a_spell_aimed_at_a_creature_is_counted_by_turn():
         # .1 of what a use of 2 damage at will takes (.536 a cast), and its 2 life
         ("Labyrinth Champion", "removal", "theirs", 0.076, 0.092),
         # valiant: a spell or ability of yours, the spells counted
-        ("Nettle Guard", "boosts", "yours", 0.10, 0.135),
+        ("Nettle Guard", "boosts", "yours", 0.037, 0.047),
         # an opponent's spell aimed at it is another event, .1 of its 1.283 rounds x .95
         ("Cactarantula", "card draw", "yours", 0.11, 0.135),
         # "a spell you control", its controller in the tree: .714 x .208 x .95 connives,
@@ -112,7 +112,9 @@ def test_an_enduring_story_stays_once_three_have_stood():
     curve = [gates.with_a_story(turn) for turn in (2, 4, 6, 9, 20)]
     assert curve == sorted(curve)
     assert curve[2] == pytest.approx(0.706, abs=0.01)
-    assert 2.3 < _figure("Óin the Brave", "boosts", "yours") < 2.85
+    assert (
+        0.370 < _figure("Óin the Brave", "boosts", "yours") < 0.458
+    )  # the step on the same creature, 2026-12-25
 
 
 #: level 3 stands on .004 .09 .18 .24 of your turns 3, 5, 7, 9 (two levels bought, one a
@@ -126,7 +128,9 @@ def test_a_class_level_on_your_own_turn_is_counted_not_guessed():
     assert held(3) < 0.02
     assert 0.15 < held(7) < 0.22
     # .85 at a one-drop's stay, 1.6 to 2.1 times that at a Class's own
-    assert 1.35 < boost_impact.link_boosted(level, card, LIMITED).value < 1.8
+    assert (
+        1.10 < boost_impact.link_boosted(level, card, LIMITED).value < 1.47
+    )  # the step on the same creature, 2026-12-25
 
 
 #: "a Hero, Equipment, or Vehicle card from among them" is one card of the seven,

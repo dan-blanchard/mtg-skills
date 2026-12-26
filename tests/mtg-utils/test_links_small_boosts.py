@@ -5,9 +5,11 @@ from its inputs, a copy seen on limited."""
 import pytest
 
 from mtg_utils import testkit
+from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import families as f
 from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.learned import learned_lines
 
 LOWERED = "theirs, power lowered beside a card drawn"
@@ -93,7 +95,7 @@ def test_a_power_lowered_with_no_draw_keeps_its_row(name):
 def test_a_whole_sides_loss_of_power_keeps_its_points():
     got = _figures(testkit.test_card("Bewildering Blizzard"))
     assert not got[LOWERED].value if LOWERED in got else True
-    assert _near(got["yours"].value, 0.671)
+    assert _near(got["yours"].value, 0.744)
 
 
 # -- a creature kept from combat damage for the turn -----------------------------------
@@ -104,7 +106,7 @@ def test_a_creature_its_spell_keeps_from_combat_damage_is_kept():
     got = _figures(card)
     assert _near(got[KEPT].value, 0.2326)
     assert got[KEPT].status == "quick pass"
-    assert _near(got["yours"].value, 1.695)
+    assert _near(got["yours"].value, 1.236)
     assert _near(got["theirs, a trick's damage"].value, 0.096)
     assert not got["theirs, killed by a trick"].value
     assert not ac.classify(f.card_row(card, im.LIMITED))[0].silent
@@ -136,9 +138,9 @@ def _uses(name: str, family: str = "boost") -> float:
 def test_a_boost_beside_a_draw_comes_as_often_as_the_draw():
     """Reckless Detective, 0/3: "you may sacrifice an artifact or discard a card. If you
     do, draw a card and this creature gets +2/+0": his draw's .814 uses, each half a
-    round of a 0/3's step to a 2/3 (.71 to .74 of a point over his turns out)."""
+    round of two more power on the same 0/3 (.4 to .6 of a point by his turn out)."""
     got = _figures(testkit.test_card("Reckless Detective"))["yours"]
-    assert 0.55 <= got.value <= 0.63
+    assert 0.17 <= got.value <= 0.23
     assert got.status == "quick pass"
     assert _near(_uses("Reckless Detective"), _uses("Reckless Detective", "draw"))
     assert _near(_uses("Kor, Cause of Vengeance"), 0.657)
@@ -148,32 +150,117 @@ def test_life_paid_is_no_other_effect_of_the_boost_it_buys():
     """Arrogant Poet, "you may pay 2 life. If you do, it gains flying": nothing else
     comes of the 2 life, so how often it is paid is counted by nothing and the boost
     reads 0 (before: .188 points, as often as the life was paid). Reckless Detective's
-    draw still says how often: .814 uses, .55 to .63 points."""
+    draw still says how often: .814 uses, about .2 points."""
     poet = testkit.test_card("Arrogant Poet")
     got = _figures(poet)["yours"]
     assert not got.value
     assert "M-T2 left it out" in got.words[0]
     detective = testkit.test_card("Reckless Detective")
-    assert 0.55 <= _figures(detective)["yours"].value <= 0.63
+    assert 0.17 <= _figures(detective)["yours"].value <= 0.23
 
 
+# invariant: a Food for the Ogre's creature, which is no longer given up
 def test_a_boost_that_a_permanent_alone_buys_is_bought_sometimes():
-    """Brawl-Bash Ogre, "you may sacrifice another creature. If you do, this creature gets
-    +2/+2": three tenths of its attacks, and one creature given up each time."""
-    card = testkit.test_card("Brawl-Bash Ogre")
-    assert 0.24 <= _uses("Brawl-Bash Ogre") <= 0.30
+    """Provisions Merchant, "whenever this creature attacks, you may sacrifice a Food. If
+    you do, attacking creatures get +1/+1 and gain trample": three tenths of the attacks,
+    and one Food given up each time (what a Food is worth nobody has counted)."""
+    name = "Provisions Merchant"
+    assert 0.20 <= _uses(name) <= 0.30
+    paid = f.figures_of(f.by_name("leave"), testkit.test_card(name), im.LIMITED, None)
+    food = next(one for one in paid if one.part == "yours: paid token")
+    assert _near(food.value, _uses(name))
+
+
+# -- a price worth more than the boost it buys -----------------------------------------
+def _given_up(name: str, board: im.Board) -> float:
+    """Everything of yours a card's lines give up, and the life it loses you."""
+    card = testkit.test_card(name)
+    return sum(
+        abs(one.value or 0)
+        for family in ("leave", "draw", "life")
+        for one in f.figures_of(f.by_name(family), card, board, None)
+        if "paid" in one.part or "given up" in one.part or (one.value or 0) < 0
+    )
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # a use's points against the least its price is worth: +1/+1 .25, a card 6.4
+        "Noose Constrictor",
+        # +2/+0 .24; a creature on seven of ten, 3.8 (a 1/1 token of that turn)
+        "Comet Crawler",
+        # the same for +2/+2
+        "Brawl-Bash Ogre",
+        # +1/+0 .11, a point of life 1.4
+        "Cutthroat Contender",
+        # flying .31, a card
+        "Olivia's Dragoon",
+        # +2/+2 .48, two life 2.8
+        "Desolation Prowler",
+    ],
+)
+def test_a_boost_worth_less_than_its_price_is_not_bought(name):
+    boost = f.by_name("boost")
+    for board in (im.LIMITED, im.BRAWL):
+        card = testkit.test_card(name)
+        words = [boost.why(card, lk, board) for lk in boost.counted(card, None)]
+        assert words == [ab.ABOVE_ITS_WORTH]
+        assert _figures(card, board)["yours"].value == 0
+        assert not _given_up(name, board)
+        # 0 is the line's answer: nothing of it is unread
+        assert all(line.cls == ac.A for line in ac.classify(f.card_row(card, board)))
+
+
+def test_a_boost_worth_less_than_its_price_leaves_the_other_line_its_own():
+    """Nemata, Primeval Warden: "{G}, Sacrifice a Saproling: +2/+2" is not used; "{1}{B},
+    Sacrifice two Saprolings: Draw a card" is, .058 times, two creatures each."""
+    card = testkit.test_card("Nemata, Primeval Warden")
+    assert _figures(card)["yours"].value == 0
     paid = {o.part: o for o in f.figures_of(f.by_name("leave"), card, im.LIMITED, None)}
-    assert _near(paid["yours: paid"].value, _uses("Brawl-Bash Ogre"))
+    assert 0.10 <= paid["yours: paid"].value <= 0.13
 
 
-def test_a_boost_that_brings_nothing_is_not_paid_for():
-    """Comet Crawler, 2/3: +2/+0 lifts it across no step of a body's worth, a zero of the
-    family's own, and nobody gives up a permanent for it."""
-    card = testkit.test_card("Comet Crawler")
-    assert not _figures(card)["yours"].value
-    assert not ac.classify(f.card_row(card, im.LIMITED))[0].silent
-    paid = f.figures_of(f.by_name("leave"), card, im.LIMITED, None)
-    assert not any(one.value for one in paid)
+# invariant: a price that buys more than one turn of a boost stands
+@pytest.mark.parametrize(
+    ("name", "low", "high", "given"),
+    [
+        # a counter for a creature, and the creature's death draws a card
+        ("High-Society Hunter", 0.39, 0.48, 0.32),
+        # two counters for an artifact, whose worth nobody has counted
+        ("Gearbane Orangutan", 1.7, 2.0, 0.56),
+        # a counter and menace for a turn, for a creature or an artifact
+        ("Vito's Inquisitor", 0.75, 0.83, 0.52),
+        # a counter for a card: it lasts, and the card may be a spare land
+        ("Psychic Frog", 1.45, 1.6, 0.78),
+    ],
+)
+def test_a_price_that_buys_more_than_a_turn_stands(name, low, high, given):
+    got = _figures(testkit.test_card(name))["yours"].value
+    assert low <= got <= high
+    assert _near(_given_up(name, im.LIMITED), given)
+
+
+def test_a_permanent_put_back_in_your_hand_as_a_price_is_no_creature_lost():
+    """Mirkwood Nurturer, "return up to one other target permanent you control to its
+    owner's hand. If you do, put a +1/+1 counter on this creature": a land is played
+    again. .558 counters of 1.65 each."""
+    card = testkit.test_card("Mirkwood Nurturer")
+    assert 0.85 <= _figures(card)["yours"].value <= 1.0
+    assert not _given_up("Mirkwood Nurturer", im.LIMITED)
+
+
+def test_as_it_enters_or_is_turned_face_up_puts_its_counters_once():
+    """Crowd-Control Warden, 4/4, "As this creature enters or is turned face up, put X
+    +1/+1 counters on it, where X is the number of other creatures you control": cast
+    face down it enters with no text (CR 708.3), so each casting puts them once, 1.43
+    counters of 1.42 each."""
+    card = testkit.test_card("Crowd-Control Warden")
+    got = _figures(card)
+    assert 1.9 <= got["yours"].value <= 2.15
+    assert 1.35 <= got["counters placed"].value <= 1.5
+    castings = {link.option.option for link in card_boost_links(card)}
+    assert castings == {0, 1}
 
 
 @pytest.mark.parametrize(

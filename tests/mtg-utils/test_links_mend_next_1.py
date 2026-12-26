@@ -125,7 +125,9 @@ def test_a_pump_beside_a_granted_trigger(part: str, low: float, high: float) -> 
 def test_tokens_under_a_threshold_nobody_counts_get_no_boost() -> None:
     # five soul counters, a spell of each value in order: its own Spirits' +3/+3 is
     # left out (5.0 with it at the one condition value); what is left is other Spirits'
-    assert 0.9 <= figure("Obscura Ascendancy", "boosts", "yours") <= 1.2
+    assert (
+        0.448 <= figure("Obscura Ascendancy", "boosts", "yours") <= 0.598
+    )  # the step on the same creature, 2026-12-25
 
 
 def test_mana_for_a_dear_spell_is_counted_not_assumed() -> None:
@@ -154,7 +156,9 @@ def test_a_crafted_back_that_is_no_creature_makes_its_tokens(
 
 def test_tokens_under_a_counted_threshold_are_weighed_by_the_count() -> None:
     # delirium is counted: its Insects' +1/+1 on the turns you have four card types
-    assert 0.9 <= figure("The Swarmweaver", "boosts", "yours") <= 1.25
+    assert (
+        1.47 <= figure("The Swarmweaver", "boosts", "yours") <= 2.04
+    )  # the step on the same creature, 2026-12-25
 
 
 def test_a_treasure_for_a_dear_spell_is_counted_too() -> None:
