@@ -9,8 +9,10 @@ from mtg_utils._analysis.links.families import (
     CARD_FAMILIES,
     FAMILIES,
     figures_of,
+    times_used,
 )
 from mtg_utils._analysis.links.impact import BOARDS, COMMANDER, LIMITED
+from mtg_utils._analysis.links.life import card_life_links
 from mtg_utils.testkit import test_card
 
 #: Limited read by the kinds' rates alone, and limited with the cards' own counts on.
@@ -79,6 +81,22 @@ def test_a_step_of_the_player_who_has_the_bearer():
 )
 def test_a_use_that_ends_it_is_one(name, family, part, low, high):
     assert low < _figure(name, family, part) < high
+
+
+def test_the_uses_a_price_is_paid_at_are_the_uses_the_number_adds_up():
+    """What reads how often a line is used (``families.times_used``: the prices paid at
+    each use) reads the bearer's attacks and spells too, not one a cast (.83)."""
+    life = next(f for f in FAMILIES if f.name == "life")
+    for name, low, high in (
+        ("White Mage's Staff", 0.9, 1.02),
+        ("Black Mage's Rod", 1.1, 1.3),
+        ("Quintessential Katana", 1.25, 1.45),
+    ):
+        card = test_card(name)
+        (line,) = [k for k in card_life_links(card) if k.given_event is not None]
+        used = times_used(life, card, line, "yours", KINDS)
+        assert used is not None
+        assert low < used < high
 
 
 # ── its own count, on limited ────────────────────────────────────────────────────

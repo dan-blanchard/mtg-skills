@@ -982,7 +982,7 @@ def card_use_turns(
     out: dict[int, float] = {}
     for weight, route in _routes(link, card, board):
         read = reading(route, card, board)
-        profile = counted_uses(read, card, board)
+        profile = counted_uses(read, card, as_it_ends(card, read, board))
         if weight == 1:
             return profile
         for turn, used in profile:
