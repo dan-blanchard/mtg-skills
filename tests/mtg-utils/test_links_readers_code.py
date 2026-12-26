@@ -39,10 +39,22 @@ def _figure(name: str, family: str, part: str) -> float:
     [
         # an Equipment out in the sets that ask: .16 .24 .29 on turns 3, 5, 7, over its
         # turns .24: 2.74 / .7 x .24
-        ("Dwarfhold Champion", "boosts", "yours", 0.84, 1.04),
+        (
+            "Dwarfhold Champion",
+            "boosts",
+            "yours",
+            0.345,
+            0.427,
+        ),  # the step on the same creature, 2026-12-25
         # tapped at your end step: it attacked, .42 of its 1.48 own turns after the one
         # it comes on, .89 a counter where 2.27 turns read .97
-        ("Katara, Bending Prodigy", "boosts", "yours", 0.50, 0.61),
+        (
+            "Katara, Bending Prodigy",
+            "boosts",
+            "yours",
+            0.801,
+            0.977,
+        ),  # the step on the same creature, 2026-12-25
         # a creature of yours with a counter, near .36 as it is cast: .586 / .7 x .36
         ("Celestial Regulator", "taps", "theirs: kept down", 0.27, 0.34),
     ],

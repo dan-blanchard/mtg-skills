@@ -244,3 +244,12 @@ def test_a_larger_size_on_your_own_turn_is_half_a_round_of_its_points():
     more = step_of("yours", alone, 1, 1, 5) / 2
     assert more > 0.2
     assert rent(larger) - rent(alone) == pytest.approx(more)
+
+
+def test_no_more_power_is_added_than_a_player_has_life():
+    """Jumbo Cactuar's +9999/+0 is a hit for a player's whole life, twenty on the board
+    the step was measured on (CR 104.3b): .61 attacks of twenty points of about .07."""
+    needles, whole = (step_at("yours", "neither", 8, n, 0, 8) for n in (9999, 20))
+    assert needles == whole > step_at("yours", "neither", 8, 19, 0, 8)
+    got = ab.ability_boosts(test_card("Jumbo Cactuar"), LIMITED).yours
+    assert 1.2 < got < 1.7

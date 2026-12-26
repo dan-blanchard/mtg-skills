@@ -196,7 +196,8 @@ def test_a_tie_between_the_castings_is_face_up(board):
 def test_what_happens_as_it_is_turned_face_up_is_the_face_down_casting():
     got = _by_option(SMUGGLER)
     assert got[1]["boosts"]["yours"] == pytest.approx(
-        6.1471, abs=2e-3
+        5.7154,
+        abs=2e-3,  # the step on the same creature, 2026-12-25
     )  # own-turns  ; from the code
     assert "boosts" not in got[0]
     assert "boosts" not in got[None]

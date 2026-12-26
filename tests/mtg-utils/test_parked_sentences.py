@@ -473,7 +473,9 @@ def test_the_mace_reads_as_a_plus_two_equipment():
         boosted(test_card(n), LIMITED) for n in ("+2 Mace", "Vulshok Morningstar")
     )
     assert 0.98 * star.yours < mace.yours < star.yours
-    assert mace.yours == pytest.approx(5.695, abs=0.01)
+    assert mace.yours == pytest.approx(
+        3.029, abs=0.01
+    )  # the step on the same creature, 2026-12-25
 
 
 # ── The third part: guarded entries, a chosen pair ─────────────────────

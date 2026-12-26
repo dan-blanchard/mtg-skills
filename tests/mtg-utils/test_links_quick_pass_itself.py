@@ -27,7 +27,7 @@ HAND = {
     ("Alpharael, Dreaming Acolyte", "limited"): (
         0.776822,
         0.0,
-    ),  # the step on the same creature, 2026-12-25
+    ),
     ("Alpharael, Dreaming Acolyte", "brawl"): (
         0.710075,
         0.0,
@@ -35,7 +35,7 @@ HAND = {
     ("Alpharael, Dreaming Acolyte", "commander"): (
         0.671272,
         0.0,
-    ),  # the step on the same creature, 2026-12-25
+    ),
     ("Dragon's Rage Channeler", "limited"): (
         1.969290,
         0.0,
@@ -43,7 +43,7 @@ HAND = {
     ("Dragon's Rage Channeler", "brawl"): (
         1.687120,
         0.0,
-    ),  # the step on the same creature, 2026-12-25
+    ),
     ("Dragon's Rage Channeler", "commander"): (
         1.853702,
         0.0,
@@ -51,7 +51,7 @@ HAND = {
     ("Grumgully, the Generous", "limited"): (
         1.480954,
         0.0,
-    ),  # the step on the same creature, 2026-12-25
+    ),
     ("Grumgully, the Generous", "brawl"): (
         1.765823,
         0.0,
@@ -65,7 +65,7 @@ HAND = {
     ("Boot Nipper", "commander"): (
         1.420076,
         0.0,
-    ),  # the step on the same creature, 2026-12-25
+    ),
     ("Renata, Called to the Hunt", "limited"): (
         1.610864,
         0.0,
@@ -73,7 +73,7 @@ HAND = {
     ("Renata, Called to the Hunt", "brawl"): (
         1.879065,
         0.0,
-    ),  # the step on the same creature, 2026-12-25
+    ),
     ("Renata, Called to the Hunt", "commander"): (
         2.944009,
         0.0,

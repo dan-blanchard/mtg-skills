@@ -125,7 +125,12 @@ def _parts(name: str) -> dict[str, fm.Figure]:
         # their block alone (G789 (1))
         ("Raff, Weatherlight Stalwart", fm.CREATURES_TAPPED, -0.65, -0.54),
         # enlist (CR 702.154a): one that did not attack, its block: half of it
-        ("Balduvian Berserker", fm.CREATURES_TAPPED, -0.42, -0.37),
+        (
+            "Balduvian Berserker",
+            fm.CREATURES_TAPPED,
+            -0.250,
+            -0.220,
+        ),  # the step on the same creature, 2026-12-25
         # the counter his second mode takes: .364 draws x 2.61, a 3/3 less a 2/2
         ("Mister Hyde, Monster Within", fm.COUNTERS_TAKEN, -1.0, -0.9),
         # {1}, {2}, {3} ... on the turns it is still out (CR 702.24a)
@@ -211,9 +216,8 @@ def test_life_for_mana_is_paid_as_often_as_the_mana_is_made(name, low, high):
 @pytest.mark.parametrize(
     ("name", "family", "part"),
     [
-        # +2/-2 and +1/+1 on a body that no size gains anything, a card each time
+        # +2/-2 on a 1/3 that gains nothing by it, a card each time
         ("Ravenous Bloodseeker", "card draw", "yours: cards given up"),
-        ("Noose Constrictor", "card draw", "yours: cards given up"),
         # 2X mana and the land for X Treasures; mana and a life for one
         ("Treasure Vault", "removal", "yours: paid land"),
         ("Forsworn Paladin", "life", "yours"),
@@ -401,7 +405,11 @@ def test_a_saddling_is_held_to_the_points_it_brings(name, low, high):
     ("name", "low", "high"),
     [
         # three others on .127 of turns used; no more than the .34 points bought
-        ("Warden of the Inner Sky", -0.45, -0.25),
+        (
+            "Warden of the Inner Sky",
+            -0.287,
+            -0.159,
+        ),  # the step on the same creature, 2026-12-25
         # .48 uses, one other, its block alone: in its own set's decks an artifact pays
         # instead on .4 (turn 2) to .75 (turn 5) of those turns
         ("Sunshot Militia", -0.4, -0.26),

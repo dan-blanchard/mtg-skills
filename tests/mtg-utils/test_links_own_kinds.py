@@ -57,12 +57,36 @@ def test_the_decks_built_round_a_kind_are_not_read():
 @pytest.mark.parametrize(
     ("name", "board", "hand"),
     [
-        ("Elvish Archdruid", LIMITED, 0.2041),  # own-turns and own-kinds
-        ("Elvish Archdruid", BRAWL, 0.2260),  # own-turns and own-kinds
-        ("Goblin King", LIMITED, 0.2428),  # own-turns and own-kinds
-        ("Goblin King", BRAWL, 0.1429),  # own-turns and own-kinds
-        ("Merfolk Mistbinder", LIMITED, 0.2429),  # own-turns and own-kinds
-        ("Merfolk Mistbinder", BRAWL, 0.0881),  # own-turns and own-kinds
+        (
+            "Elvish Archdruid",
+            LIMITED,
+            0.1411,
+        ),  # own-turns and own-kinds  ; the step on the same creature, 2026-12-25
+        (
+            "Elvish Archdruid",
+            BRAWL,
+            0.1539,
+        ),  # own-turns and own-kinds  ; the step on the same creature, 2026-12-25
+        (
+            "Goblin King",
+            LIMITED,
+            0.1442,
+        ),  # own-turns and own-kinds  ; the step on the same creature, 2026-12-25
+        (
+            "Goblin King",
+            BRAWL,
+            0.0835,
+        ),  # own-turns and own-kinds  ; the step on the same creature, 2026-12-25
+        (
+            "Merfolk Mistbinder",
+            LIMITED,
+            0.1122,
+        ),  # own-turns and own-kinds  ; the step on the same creature, 2026-12-25
+        (
+            "Merfolk Mistbinder",
+            BRAWL,
+            0.04073,
+        ),  # own-turns and own-kinds  ; the step on the same creature, 2026-12-25
     ],
 )
 def test_a_lord_reads_its_kind_where_it_is_played(name, board, hand):
@@ -128,7 +152,9 @@ def test_an_arriving_creatures_counters_read_the_kinds_own_share():
     """Giada, Font of Hope: your Angels' share in the sets that play them (the code's
     figure, not by hand; 0.046 at the 24 sets' share)."""
     giada = bi.boosted(testkit.test_card("Giada, Font of Hope"), LIMITED)
-    assert giada.yours == pytest.approx(0.2219, rel=0.01)
+    assert giada.yours == pytest.approx(
+        0.1332, rel=0.01
+    )  # the step on the same creature, 2026-12-25
 
 
 def test_a_line_of_several_kinds_is_one_kind():
@@ -155,7 +181,8 @@ def test_a_line_of_several_kinds_is_one_kind():
     )
     card = testkit.test_card("Spider-Ham, Peter Porker")
     assert bi.boosted(card, LIMITED).yours == pytest.approx(
-        1.424, rel=0.01
+        1.012,
+        rel=0.01,  # the step on the same creature, 2026-12-25
     )  # own-turns and own-kinds
 
 
@@ -166,4 +193,6 @@ def test_a_colourless_card_reads_the_counted_lands_of_its_type():
     assert not having.own_basics("basic:Swamp", ["W"], 5, LIMITED)
     assert not having.own_basics("basic:Swamp", [], 5, BRAWL)
     lash = bi.boosted(testkit.test_card("Nightmare Lash"), LIMITED)
-    assert lash.yours == pytest.approx(4.331, rel=0.01)
+    assert lash.yours == pytest.approx(
+        2.829, rel=0.01
+    )  # the step on the same creature, 2026-12-25

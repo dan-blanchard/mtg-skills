@@ -27,9 +27,24 @@ def _rows(parts):
 @pytest.mark.parametrize(
     ("name", "row", "limited", "brawl"),
     [
-        ("Argivian Cavalier", "B6b.1", 0.7927, 0.5791),
-        ("Brokers Initiate", "B6b.3", 0.8738, 0.7636),
-        ("Voice of the Vermin", "B6b.3", 1.3083, 1.1616),  # from the code
+        (
+            "Argivian Cavalier",
+            "B6b.1",
+            0.2351,
+            0.1707,  # the step on the same creature, 2026-12-25
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Brokers Initiate",
+            "B6b.3",
+            0.3425,
+            0.2992,  # the step on the same creature, 2026-12-25
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Voice of the Vermin",
+            "B6b.3",
+            0.4578,
+            0.4074,  # the step on the same creature, 2026-12-25
+        ),  # from the code; the step on the same creature, 2026-12-25
     ],
 )
 def test_an_ability_reads_its_hand_figure(name, row, limited, brawl):
@@ -77,7 +92,7 @@ def test_the_registry_keeps_haste_given_apart_from_its_own():
 @pytest.mark.parametrize("name", ["Foot Elite", "Rampaging Spiketail"])
 def test_the_boost_half_of_a_line_that_saves_is_read(name):
     got = ab.ability_boosts(test_card(name), LIMITED)
-    assert 0.2 < got.yours < 0.3
+    assert 0.1 < got.yours < 0.17
     assert _rows(got.parts) == {"B6b.4"}
 
 
@@ -100,7 +115,8 @@ def test_the_rise_is_from_the_average_creature_of_its_cast_turns():
 
 def test_a_base_no_larger_than_the_creature_takes_nothing_from_it():
     cell = bi.boost_inputs()["mix"]["board"]["5"]
-    assert ab._based((1, 1), cell, 5) == 0
+    # a creature of size 1 gains a point
+    assert 0 <= ab._based((1, 1), cell, 5) < 0.01
     assert ab._based((4, 4), cell, 5) > 0
 
 

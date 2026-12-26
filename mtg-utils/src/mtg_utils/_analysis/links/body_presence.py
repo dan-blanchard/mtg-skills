@@ -798,6 +798,12 @@ def flying_adds(
 POWER, TOUGHNESS = "P", "T"
 
 
+@functools.lru_cache(maxsize=1)
+def _most_power() -> int:
+    """The starting life of the board the file's figures were measured on."""
+    return starting_life(measured_board().name)
+
+
 def step_at(
     side: str,
     name: str,
@@ -815,7 +821,10 @@ def step_at(
     Each point of power and of toughness at its own figure, one that lies past the size
     the file bends at with the ``bend`` too; a point taken is the same with its sign.
     NEVER a difference of two bodies' rents (:func:`rent_of`): between two cards the
-    size holds the card, and the bigger one's shorter stay."""
+    size holds the card, and the bigger one's shorter stay. No more power is
+    added than a player has life at the start of the game it was measured on: no hit
+    takes more (CR 104.3b; the cap is our own decision)."""
+    power = min(power, _most_power())
     block, what = body_presence_input()["step"], "stock" if stock else "rent"
     of, bends_at = block[side][name], block["meta"]["past size"]
     past = max(0, size + power + toughness - bends_at) - max(0, size - bends_at)

@@ -458,19 +458,13 @@ def test_a_near_miss_stays_open(name, face, unit, cls):
 # ── the review's fixes (G281) ────────────────────────────────────────────────────
 # B4b: a life gain, an exile and a big creature spell are counted or stated now
 # (rows B4.5, B4.6), a watched creature type too (row R1.3)
-# invariant: what stays unread, or takes no event count, is so on the base too
 @pytest.mark.parametrize("name", ["Arcbound Ravager"])
-def test_a_repeating_trigger_read_once_has_its_own_word_and_is_not_a_zero_answer(name):
-    """G281.2: the one use crosses no band and the repeats are unread: Z with the
-    repeats' word, never a zero answer."""
+def test_a_repeating_trigger_read_once_says_so_and_is_not_a_zero_answer(name):
+    """G281.2: the repeats have no rate, so one use is read, and the line says once."""
     assert bi.REPEATS_UNREAD not in ac.ZERO_ANSWERS
-    got = [
-        a
-        for a in _abilities(name)
-        if a.cls == cv.Z and any(bi.REPEATS_UNREAD in r for r in a.reasons)
-    ]
-    assert got
-    assert not [a for a in _abilities(name) if a.sub.startswith(ac.ZERO)]
+    lines = _abilities(name)
+    assert [a.unit for a in lines if a.sub.startswith("A-once")] == [0]
+    assert not [a for a in lines if a.sub.startswith(ac.ZERO)]
 
 
 def test_a_zero_answer_needs_every_effect_of_the_unit_typed_by_its_links():
@@ -486,11 +480,14 @@ def test_a_zero_answer_needs_every_effect_of_the_unit_typed_by_its_links():
         ("Kappa Cannoneer", "GenericEffect/AddStaticMode"),
     ],
 )
-def test_a_raise_of_no_band_leaves_the_effect_beside_it_to_be_learned(name, beside):
-    """A counter past the top band is its number's own 0, as alone (p2-boosts-1): the
-    copy, or "can't be blocked", is asked for by name and learned beside it."""
-    zero = [a for a in _abilities(name) if a.sub.startswith(ac.ZERO)]
-    assert [beside in a.kinds and not a.silent for a in zero] == [True]
+def test_a_counter_on_a_large_body_leaves_the_effect_beside_it_to_be_learned(
+    name, beside
+):
+    """A counter past size 6 has its own number, never the unit's 0: the copy, or "can't
+    be blocked", is asked for by name and learned beside it."""
+    (line,) = [a for a in _abilities(name) if beside in a.kinds]
+    assert not line.sub.startswith(ac.ZERO)
+    assert not line.silent
 
 
 def test_the_classes_read_only_the_numbers_words():

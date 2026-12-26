@@ -36,7 +36,7 @@ from mtg_utils._analysis.links.impact import LIMITED
             "Dancing Sword",
             2.41,
             4.13,
-        ),  # the curve by size, 2026-12-24  ; the step on the same creature, 2026-12-25
+        ),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_another_body_for_good_is_near_its_hand_figure(name, low, high):

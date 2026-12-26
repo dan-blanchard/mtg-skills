@@ -485,7 +485,12 @@ def _points(name: str, family: str) -> float:
         # "as long as there are three or more cards exiled with this creature": it exiles
         # .81 a game over 3.4 turns out, .24 a turn, so three by the sixth turn after it
         # came .18 of the time; over its turns out .05, not the general .5 (6.84, 1.03)
-        ("Veteran Survivor", "boosts", 0.5, 0.75),
+        (
+            "Veteran Survivor",
+            "boosts",
+            0.216,
+            0.325,
+        ),  # the step on the same creature, 2026-12-25
         ("Veteran Survivor", "protection", 0.05, 0.1),
         # five growth counters, one each time you gain life (.09 to .19 a turn): 14.7
         ("Comforting Counsel", "boosts", 0.02, 0.1),
@@ -502,32 +507,43 @@ def test_a_feeding_line_with_a_condition_of_its_own_is_not_counted() -> None:
     card = testkit.test_card("Obscura Ascendancy")
     (tree,) = trees_for(card)
     assert fed.tally_asked(tree.units[1]) == ("soul", 5)
-    assert _points("Obscura Ascendancy", "boosts") == pytest.approx(1.05, abs=0.01)
+    assert _points("Obscura Ascendancy", "boosts") == pytest.approx(
+        0.523, abs=0.01
+    )  # the step on the same creature, 2026-12-25
 
 
 @pytest.mark.parametrize(
-    ("name", "want", "tallied"),
+    ("name", "want"),
     [
         # "as long as this has three (four) or more +1/+1 counters on it": the number of
         # a growing body reads that threshold itself, and the tally leaves it alone
-        ("Skyknight Squire", 3.52, 3.16),
-        ("Vadmir, New Blood", 3.50, 2.13),
+        ("Skyknight Squire", 3.225),
+        ("Vadmir, New Blood", 2.143),
     ],
 )
-def test_a_threshold_of_its_own_plus_one_counters_is_no_tally(name, want, tallied):
-    got = boosted(testkit.test_card(name), LIMITED).yours
-    assert got == pytest.approx(want, rel=0.02)
-    assert abs(got - tallied) > 0.05 * want
+def test_a_threshold_of_its_own_plus_one_counters_is_no_tally(name, want):
+    got = boosted(testkit.test_card(name), LIMITED)
+    assert got.yours == pytest.approx(want, rel=0.02)
+    said = {word for part in got.parts for word in (part.word, *part.marks)}
+    assert not said & {fed.TALLIED, fed.TALLIED_LOW}
 
 
 @pytest.mark.parametrize(
     ("name", "want", "said"),
     [
         # the third card it exiles by itself, one a second main phase it is tapped in
-        ("Veteran Survivor", 0.606, fed.TALLIED),
+        (
+            "Veteran Survivor",
+            0.2704,
+            fed.TALLIED,
+        ),  # the step on the same creature, 2026-12-25
         # a counter each time you gain life: .40 times a copy in the average deck, 3.11
         # in the decks that chose it (2,708 logged copies), so LOW there (G779)
-        ("Comforting Counsel", 0.048, fed.TALLIED_LOW),
+        (
+            "Comforting Counsel",
+            0.0287,
+            fed.TALLIED_LOW,
+        ),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_a_threshold_counted_from_its_own_lines_events_says_so(name, want, said):

@@ -31,15 +31,15 @@ def _within(value: float, hand: float, share: float = 0.01) -> bool:
     [
         (
             "Monastery Swiftspear",
-            (0.408151, 0.353459, 0.312912),  # the step on the same creature, 2026-12-25
+            (0.408151, 0.353459, 0.312912),
         ),  # the step on the same creature, 2026-12-25
         (
             "Monastery Mentor",
-            (0.336281, 0.305964, 0.290359),  # the step on the same creature, 2026-12-25
+            (0.336281, 0.305964, 0.290359),
         ),  # the step on the same creature, 2026-12-25
         (
             "Abbot of Keral Keep",
-            (0.373490, 0.339548, 0.309587),  # the step on the same creature, 2026-12-25
+            (0.373490, 0.339548, 0.309587),
         ),  # the step on the same creature, 2026-12-25
     ],
 )

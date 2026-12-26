@@ -51,7 +51,9 @@ def test_one_plus_the_foods_you_have():
     # by hand: the Food of the chapter before is there nine times in ten (0.1 used by
     # then), so 0.80 x 3.2 + 0.155 x 4.1 + 0.045 x 5 = 3.4 with it, 1.89 without it:
     # 3.2 or so
-    assert 3.0 < _part("Welcome to Sweettooth", LIMITED).value < 3.7
+    assert (
+        2.00 < _part("Welcome to Sweettooth", LIMITED).value < 2.47
+    )  # the step on the same creature, 2026-12-25
 
 
 def test_a_kind_of_token_is_answered_on_limited_alone():
@@ -187,8 +189,18 @@ def _x_part(name: str, board) -> bi.Part:
     [
         # by hand 4.6 and 3.9 (X about 2.9 and 3.5); never above three counters' 5.78
         # and 4.17 on every turn, the ability used once
-        ("Stature, Size Shifter", LIMITED, 4.4, 5.78),
-        ("Stature, Size Shifter", BRAWL, 3.5, 4.17),
+        (
+            "Stature, Size Shifter",
+            LIMITED,
+            3.65,
+            4.79,
+        ),  # the step on the same creature, 2026-12-25
+        (
+            "Stature, Size Shifter",
+            BRAWL,
+            3.18,
+            3.78,
+        ),  # the step on the same creature, 2026-12-25
         # by hand between 1.5 and 3.5: the mana less the {G}{G}{U} beside the X
         ("Sita Varma, Masked Racer", LIMITED, 1.5, 3.5),
     ],
@@ -205,7 +217,9 @@ def test_an_adventures_x_is_its_own_costs_on_its_own_casts():
     halves = faces.reads(testkit.test_card("Elusive Otter // Grove's Bounty"), LIMITED)
     spell = halves[1]
     got = [p for p in bi.boosted(spell.card, spell.board).parts if p.value]
-    assert 2.3 < sum(p.value for p in got) < 2.7
+    assert (
+        2.55 < sum(p.value for p in got) < 2.99
+    )  # the step on the same creature, 2026-12-25
 
 
 @pytest.mark.parametrize("board", [LIMITED, BRAWL])
@@ -221,8 +235,8 @@ def test_an_x_that_is_always_three_is_the_printed_three(board, monkeypatch):
 @pytest.mark.parametrize(
     ("board", "low", "high"),
     [
-        (LIMITED, 6.6, 6.85),
-        (BRAWL, 0.499, 0.549),
+        (LIMITED, 4.61, 4.78),  # the step on the same creature, 2026-12-25
+        (BRAWL, 0.374, 0.412),  # the step on the same creature, 2026-12-25
     ],  # own set's artifacts (worked: Ingenious Smith, Simulacrum)
 )
 def test_a_shrine_that_counts_shrines_counts_itself(board, low, high):

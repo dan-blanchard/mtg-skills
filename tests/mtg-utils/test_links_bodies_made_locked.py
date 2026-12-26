@@ -48,12 +48,12 @@ def _near(value: float, hand: float) -> bool:
             "Dreadhorde Invasion",
             "limited",
             7.258430,
-        ),  # the curve by size, 2026-12-24  ; the step on the same creature, 2026-12-25
+        ),  # the step on the same creature, 2026-12-25
         (
             "Dreadhorde Invasion",
             "brawl",
             7.235617,
-        ),  # the curve by size, 2026-12-24  ; the step on the same creature, 2026-12-25
+        ),  # the step on the same creature, 2026-12-25
     ],
 )
 def test_a_made_body_by_hand(name, board, hand):

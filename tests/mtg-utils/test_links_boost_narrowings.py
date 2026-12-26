@@ -31,13 +31,13 @@ def _part(name: str, board, *, turn: bool = False, held: str = "") -> bi.Part:
             "Civil Servant",
             "NB.7",
             0.0818,
-            0.0119,  # the step on the same creature, 2026-12-25
+            0.0119,
         ),  # the step on the same creature, 2026-12-25
         (
             "Due Diligence",
             "NB.1",
             0.328,
-            0.130,  # the step on the same creature, 2026-12-25
+            0.130,
         ),  # the step on the same creature, 2026-12-25
     ],
 )
@@ -54,13 +54,13 @@ def test_a_one_turn_boost_reads_its_row(name, row, limited, brawl):
         (
             "Acrobatic Cheerleader",
             1.028,
-            0.969,  # the step on the same creature, 2026-12-25
+            0.969,
         ),  # the step on the same creature, 2026-12-25
         ("Nazgûl", 1.961, 1.695),  # the step on the same creature, 2026-12-25
         (
             "Raucous Entertainer",
             0.832,
-            0.802,  # the step on the same creature, 2026-12-25
+            0.802,
         ),  # the step on the same creature, 2026-12-25
         ("Barrensteppe Siege", 9.08, 5.67),  # the step on the same creature, 2026-12-25
     ],

@@ -90,13 +90,13 @@ def test_the_event_counts_are_the_pinned_file() -> None:
         (
             "Celestial Unicorn",
             0.369,
-            0.359,  # the step on the same creature, 2026-12-25
+            0.359,
             "B4.5",
         ),  # the step on the same creature, 2026-12-25
         (
             "Pyre Hound",
             0.720,
-            0.690,  # the step on the same creature, 2026-12-25
+            0.690,
             "B4.5",
         ),  # the step on the same creature, 2026-12-25
         # at least four mana spent on the noncreature spell: a third of them (.32 to .37
@@ -104,7 +104,7 @@ def test_the_event_counts_are_the_pinned_file() -> None:
         (
             "Blazing Bomb",
             0.568,
-            0.492,  # the step on the same creature, 2026-12-25
+            0.492,
             "B4.5",
         ),  # the step on the same creature, 2026-12-25
         # its own forage each combat: .72 of them (the first turn three cards are there,
@@ -112,39 +112,39 @@ def test_the_event_counts_are_the_pinned_file() -> None:
         (
             "Corpseberry Cultivator",
             1.260,
-            1.084,  # the step on the same creature, 2026-12-25
+            1.084,
             "B4.5",
         ),  # the step on the same creature, 2026-12-25
         (
             "Erudite Wizard",
             0.341,
-            0.334,  # the step on the same creature, 2026-12-25
+            0.334,
             "B4.5",
         ),  # the step on the same creature, 2026-12-25
         (
             "Cloudfin Raptor",
             2.852,
-            2.576,  # the step on the same creature, 2026-12-25
+            2.576,
             "B4.6",
         ),  # the step on the same creature, 2026-12-25
         (
             "Textbook Tabulator",
             2.010,
-            1.943,  # the step on the same creature, 2026-12-25
+            1.943,
             "B4.6",
         ),  # the step on the same creature, 2026-12-25
         ("Chasm Skulker", 2.711, 2.649, "B4.5"),
         (
             "Monk of the Open Hand",
             0.749,
-            0.650,  # the step on the same creature, 2026-12-25
+            0.650,
             "B4.5",
         ),  # the step on the same creature, 2026-12-25
         # counted: an own turn with an artifact in its own sets (worked: .668)
         (
             "Ingenious Smith",
             1.0764,
-            1.0216,  # the step on the same creature, 2026-12-25
+            1.0216,
             "B4.5",
         ),  # the step on the same creature, 2026-12-25
     ],
@@ -346,7 +346,7 @@ def test_a_card_that_gives_the_cast_keeps_its_figure() -> None:
             2,
             True,
             0.0770,
-            0.0752,  # the step on the same creature, 2026-12-25
+            0.0752,
         ),  # the step on the same creature, 2026-12-25
         (
             "Titania's Chosen",

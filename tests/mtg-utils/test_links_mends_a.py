@@ -37,11 +37,29 @@ def _figure(card: dict, family: str, part: str) -> float:
         # .902 cast; two mana beside a one-drop: turn 3 or later, .59 of its casts
         ("Snaremaster Sprite", "taps", "theirs: tapped", 0.48, 0.58),
         # "you may pay {2}. If you do", .875 cast, on turn 4 or later: 3.58 x .56
-        ("Unassuming Sage", "boosts", "yours", 1.8, 2.2),
+        (
+            "Unassuming Sage",
+            "boosts",
+            "yours",
+            0.734,
+            0.897,
+        ),  # the step on the same creature, 2026-12-25
         # its {1} is there but on turn 3
-        ("Merry Bards", "boosts", "yours", 1.07, 1.31),
+        (
+            "Merry Bards",
+            "boosts",
+            "yours",
+            0.795,
+            0.973,
+        ),  # the step on the same creature, 2026-12-25
         # .057 uses of TWO Saprolings each
-        ("Nemata, Primeval Warden", "removal", "yours: paid", 0.10, 0.125),
+        (
+            "Nemata, Primeval Warden",
+            "removal",
+            "yours: paid",
+            0.380,
+            0.475,
+        ),  # the step on the same creature, 2026-12-25
         # .12 uses of four Spiders, .95 of them delivered
         ("Izoni, Center of the Web", "removal", "yours: paid", 0.38, 0.50),
         # one token a card drawn: .725 uses x .95

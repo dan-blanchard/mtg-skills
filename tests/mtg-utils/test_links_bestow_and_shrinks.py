@@ -36,32 +36,27 @@ def test_the_bestow_cost(name, cost):
 
 
 def test_a_bestowed_casting_adds_what_it_is_worth_above_the_creature():
-    # Mogis's Warhound by hand, own turn 5: the creature 8.26; +2/+2 on the average
-    # creature 5.09 and the body once it is gone 3.83 (0.35 of it for a creature gone on
-    # the turn of the cast, CR 702.103e): 0.67 above; over the casts of turns 4 to 11
-    # 0.289 a seen copy
-    limited, brawl = _part("Mogis's Warhound"), _part("Mogis's Warhound", BRAWL)
-    assert 0.648 < limited.value < 0.798  # own-turns
-    assert 0.337 < brawl.value < 0.457  # own-turns
+    # Chromanticore on own turn 5: the creature 24.4; +4/+4 with its five keywords on
+    # the average creature and the body once that is gone 25.7: 1.3 above
+    limited, brawl = _part("Chromanticore"), _part("Chromanticore", BRAWL)
+    assert 0.32 < limited.value < 0.40
+    assert 0.24 < brawl.value < 0.31
     assert limited.status == qp.QUICK
 
 
 def test_the_creature_is_the_floor():
-    # Hopeful Eidolon's +1/+1 and lifelink is little above its 1/1 lifelinker on any
-    # turn the bestow cost is paid: never a loss
-    part = _part("Hopeful Eidolon")
-    # its arrival turn's own attack counts (G518 (d)): a little above the creature
-    assert part.value == pytest.approx(0.0215, abs=0.001)
-    brawl = _part("Hopeful Eidolon", BRAWL)
-    assert brawl.value == pytest.approx(0.0149, abs=0.001)
-    assert brawl.word == ""
-    # where it does add nothing, the word is still a zero answer
+    # Mogis's Warhound on own turn 5: the creature 11.7; +2/+2 on another and the body
+    # once that is gone 9.4: never a loss, and the word is a zero answer
+    for board in (LIMITED, BRAWL):
+        part = _part("Mogis's Warhound", board)
+        assert (part.value, part.word) == (0, bi.BESTOWED_NO_MORE)
+        assert _part("Hopeful Eidolon", board).value < 0.001
     assert bi.BESTOWED_NO_MORE in ac.ZERO_ANSWERS
 
 
 def test_a_bestow_cost_no_mana_pays_adds_nothing(monkeypatch):
     monkeypatch.setattr(bi, "bestow_cost", lambda _card: 40)
-    assert _part("Mogis's Warhound").word == bi.BESTOWED_NO_MORE
+    assert _part("Chromanticore").word == bi.BESTOWED_NO_MORE
 
 
 def test_the_castings_of_one_turn():
@@ -69,8 +64,8 @@ def test_the_castings_of_one_turn():
     statics = bi._bearer_statics(card)
     on = {t: (a, b) for t, a, b in bi._castings(card, LIMITED, statics)}
     creature, bestowed = on[5]
-    assert 7.9 < creature < 8.6
-    assert 9.74 < bestowed < 10.02  # own-turns
+    assert 11.4 < creature < 12.0
+    assert 9.1 < bestowed < 9.7
     assert on[3][0] > on[3][1]  # early, a body of its own is worth more
 
 
@@ -84,10 +79,11 @@ def test_a_loss_of_power_on_their_side():
 
 
 def test_a_weaker_creature_is_worth_less_the_more_it_loses():
-    # turn 5 by hand, -2/-0: 0.195 x 1.90 + 0.067 x 4.23 + fliers 0.16 = 0.81
-    assert 0.76 < bi._weaker(5, 2) < 0.86
+    # their side's points of power on own turn 5, .55 and .96 for a flier's, the bent
+    # ones .25 more: -2/-0 takes about 1.06
+    assert 1.0 < bi._weaker(5, 2) < 1.12
     assert bi._weaker(5, 1) < bi._weaker(5, 2) < bi._weaker(5, 4)
-    assert bi._weaker(5, 40) == bi._weaker(5, 8)  # the lowest band is the floor
+    assert bi._weaker(5, 40) == bi._weaker(5, 8)  # no more than its power
     assert bi._weaker(2, 2) >= 0
 
 
