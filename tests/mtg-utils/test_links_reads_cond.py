@@ -145,6 +145,7 @@ def test_one_of_two_things_is_either_of_them():
     assert either > max(alone) + 0.01
 
 
+# invariant: next-57 reads the price as paid at its resolution already
 def test_permanents_paid_as_a_line_resolves_are_not_given_up_each_turn():
     """Scavenger's Talent, level 3: "At the beginning of your end step, you may sacrifice
     three other nonland permanents. If you do, return a creature card ...": a price paid

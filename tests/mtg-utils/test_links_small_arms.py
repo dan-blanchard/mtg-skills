@@ -161,6 +161,7 @@ def test_a_hero_put_from_the_hand_is_counted_by_its_sets_hands():
     assert _silent("Origin of the Avengers") == set()
 
 
+# invariant: the kinds' reading of next-57, asked of the kinds' board by name
 def test_the_hero_put_and_the_card_drawn_are_options_of_one_choice():
     """Origin of the Avengers, chapter II: "If you don't, draw a card": one of the two,
     each at its full number, the card at the .70 chapters its own line has."""
@@ -330,6 +331,7 @@ def test_the_army_goes_with_the_creature_that_dies():
 # --- a counter placed under a condition -----------------------------------------------
 
 
+# invariant: next-57's reading; only the helper above takes a board now
 @pytest.mark.parametrize(
     ("name", "counters", "points"),
     [
@@ -353,6 +355,7 @@ def test_a_counter_placed_where_the_line_has_just_done_something(
     assert _silent(name) == set()
 
 
+# invariant: next-57's reading; only the helper above takes a board now
 def test_what_is_returned_is_paid_as_often_as_the_counter_it_buys():
     """Mistbreath Elder: no other creature there, no return and no counter."""
     paid_for = _figures("Mistbreath Elder", "removal")["yours: paid"]
@@ -360,6 +363,7 @@ def test_what_is_returned_is_paid_as_often_as_the_counter_it_buys():
     assert paid_for == pytest.approx(placed, abs=0.01)
 
 
+# invariant: the kinds' reading of next-57, asked of the kinds' board by name
 def test_an_upkeep_finds_what_the_turn_before_left():
     """Inventors' Fair, "at the beginning of your upkeep, if you control three or more
     artifacts" (CR 503.1a: before your main phase): the third upkeep finds the second
@@ -392,6 +396,7 @@ def test_the_step_of_the_third_time_is_not_read_for_the_second():
     assert link.line_asks is None
 
 
+# invariant: next-57's reading; only the helper above takes a board now
 def test_a_nonland_card_discarded_is_not_every_card_discarded():
     # invariant: Teo, Spirited Glider asks what was discarded: the one condition value
     # (.7) of its half an attack, as before
@@ -401,6 +406,7 @@ def test_a_nonland_card_discarded_is_not_every_card_discarded():
     assert 0.3 < placed < 0.42
 
 
+# invariant: next-57's reading; only the helper above takes a board now
 def test_mana_of_three_colours_on_one_use_is_seldom_there():
     """Paragon of Modernity: .5 points of its +1/+1 for a turn, and on a tenth of its
     .3 uses a counter that stays on a 2/2 flier (4 to 6 points)."""
@@ -410,6 +416,7 @@ def test_mana_of_three_colours_on_one_use_is_seldom_there():
     assert _silent("Paragon of Modernity") == set()
 
 
+# invariant: the kinds' reading of next-57, asked of the kinds' board by name
 def test_a_counter_placed_on_a_cast_from_elsewhere_is_the_second_casts():
     """Antiquities on the Loose: its flashback at six mana comes about .5 times a game;
     two 2/2 tokens and .8 Spirits there each a band up, at 3.9 points a creature that
@@ -432,6 +439,7 @@ def test_a_body_of_what_the_damage_has_over_is_no_use_of_its_own():
 # --- a tap the card hands on, its own tap, and an untap of yours ----------------------
 
 
+# invariant: the kinds' reading of next-57, asked of the kinds' board by name
 def test_the_tap_a_counters_creature_is_handed_is_one_attack_of_it():
     """Bola Slinger: .80 arrivals, a creature of yours attacking on .51 to .59 of those
     turns: .44 taps, beside the .44 of its own attacks."""
@@ -447,6 +455,7 @@ def test_the_tap_a_counters_creature_is_handed_is_one_attack_of_it():
     assert _silent("Bola Slinger") == set()
 
 
+# invariant: next-57's reading; only the helper above takes a board now
 @pytest.mark.parametrize("name", ["Wrench", "Trusty Boomerang"])
 def test_the_tap_an_equipped_creature_has_is_used_as_an_ability_is(name):
     """A one-mana Equipment out from turn 2 or so for about five turns, an ability with
@@ -456,6 +465,7 @@ def test_the_tap_an_equipped_creature_has_is_used_as_an_ability_is(name):
     assert 0.45 < _figures(name, "taps")["theirs: tapped"] < 0.75
 
 
+# invariant: the kinds' reading of next-57, asked of the kinds' board by name
 def test_an_equipments_ability_is_counted_once_whatever_it_costs():
     """Trusty Boomerang's {1} and Wrench's {3} read alike: what an ability on another
     permanent does later has no rate (LOW; row W5.handed_tap says so)."""
@@ -487,6 +497,7 @@ def test_a_tap_a_token_equipment_hands_on_stays_unread():
     assert tap_impact.permanents_tapped(card, LIMITED).tapped == 0
 
 
+# invariant: the kinds' reading of next-57, asked of the kinds' board by name
 def test_a_creature_tapped_for_what_follows_is_one_of_yours_tapped():
     """Spider-Man, To the Rescue: once an arrival (.84 of a three-mana creature's)."""
     card = test_card("Spider-Man, To the Rescue")
@@ -496,6 +507,7 @@ def test_a_creature_tapped_for_what_follows_is_one_of_yours_tapped():
     assert _silent("Spider-Man, To the Rescue") == set()
 
 
+# invariant: the kinds' reading of next-57, asked of the kinds' board by name
 def test_a_creature_that_untaps_as_it_deals_its_damage_has_vigilance():
     """Quintessential Katana: +1/+1 and an untap in every combat it lives through: what
     Wrench's +1/+1 and vigilance is worth (both cost {W} and equip for {2})."""
@@ -510,6 +522,7 @@ def test_a_creature_that_untaps_as_it_deals_its_damage_has_vigilance():
 # --- the same cards by their own logged games -----------------------------------------
 
 
+# invariant: next-57 reads these cards' own counts; the pins are new
 @pytest.mark.parametrize(
     ("name", "family", "part", "low", "high"),
     [
@@ -551,6 +564,7 @@ def test_a_logged_card_reads_its_own_count(name, family, part, low, high):
     assert low < got[part] < high
 
 
+# invariant: next-57 reads these cards' own counts; the pins are new
 def test_a_chapters_option_reads_the_chapters_own_count():
     """Origin of the Avengers came to chapter II .881 times a copy: a card, x .95."""
     card = test_card("Origin of the Avengers")
@@ -577,6 +591,7 @@ def test_what_an_amassed_army_lets_the_card_take_is_as_small_as_that_army():
     assert _silent("Grishnákh, Brash Instigator") == set()
 
 
+# invariant: next-57's reading; only the helper above takes a board now
 def test_vigilance_before_a_bite_adds_no_damage():
     """Diplomatic Relations: what +1/+0 adds to the kill is in the kill's counted share,
     and its one power reads the life of any one power (.176), kills and kept left out; a
