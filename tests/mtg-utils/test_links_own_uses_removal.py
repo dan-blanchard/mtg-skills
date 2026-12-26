@@ -10,6 +10,7 @@ import pytest
 from mtg_utils import testkit
 from mtg_utils._analysis import value_readout
 from mtg_utils._analysis.links import own_counts as oc
+from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.impact import BOARDS, LIMITED
 
 COUNTED = BOARDS["limited"]
@@ -74,6 +75,91 @@ def test_an_offer_taken_pays_and_kills_at_one_number():
     assert parts["theirs"] == pytest.approx(0.857 * 0.679 * 0.915, abs=0.003)
 
 
+# ── a line whose key stands for several abilities ────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "uses", "each"),
+    [
+        ("Cooped Up", 0.293, 0.915),  # "{2}{W}: Exile enchanted creature."
+        ("Utter Insignificance", 0.229, 0.915),
+        # shuffled into its owner's library: .943 of a creature gone for good
+        ("Watery Grasp", 0.373, 0.915 * 0.943),
+        ("Dramatic Accusation", 0.129, 0.915 * 0.943),
+        ("Stay Hidden, Stay Silent", 0.181, 0.915 * 0.943),
+    ],
+)
+def test_what_an_aura_does_to_its_creature_reads_its_own_line(name, uses, each):
+    """An Aura's abilities on the creature it enchants share one key; the link's own
+    unit says which of them was logged."""
+    assert sum(_use(name, 0).uses) == pytest.approx(uses, abs=0.001)
+    assert _parts(name)["theirs"] == pytest.approx(uses * each, abs=0.003)
+    assert _parts(name, LIMITED)["theirs"] > uses + 0.05
+
+
+def test_two_abilities_that_give_up_the_card_each_read_their_line():
+    """Scrap Compactor, "{3}, {T}, Sacrifice this artifact: It deals 3 damage to target
+    creature", .542 a copy (three damage kills .92 of them), and "{6}, {T}, Sacrifice
+    this artifact: Destroy target creature or Vehicle", .226: both happened, each in
+    copies of its own."""
+    hit, destroyed = (sum(_use("Scrap Compactor", n).uses) for n in (0, 1))
+    assert (hit, destroyed) == pytest.approx((0.542, 0.226), abs=0.001)
+    got = _parts("Scrap Compactor")["theirs"]
+    assert got == pytest.approx((0.542 * 0.92 + 0.226) * 0.915, abs=0.01)
+
+
+def test_two_events_of_one_line_are_all_of_its_count():
+    """Cryoshatter, "When enchanted creature becomes tapped or is dealt damage, destroy
+    it": .449 a copy, by the one event or the other, never one half of them."""
+    halves = [sum(_use("Cryoshatter", n).uses) for n in (0, 1)]
+    assert halves == pytest.approx([0.449 / 2] * 2, abs=0.001)
+    assert _parts("Cryoshatter")["theirs"] == pytest.approx(0.449 * 0.915, abs=0.003)
+
+
+def test_a_death_and_an_exile_are_one_lines_two_events():
+    """Syr Vondam, "When Syr Vondam dies or is put into exile while its power is 4 or
+    greater, destroy up to one target nonland permanent": .170 a copy, some of them on
+    no creature."""
+    theirs = _parts("Syr Vondam, Sunstar Exemplar")["theirs"]
+    assert 0.13 < theirs < 0.170 * 0.915 + 0.001
+
+
+# ── a delayed trigger reads what its line's arrivals leave ───────────────────
+
+
+def test_a_delayed_trigger_on_its_own_event_reads_what_the_arrivals_leave():
+    """Long River Lurker, "When this creature enters, target creature you control can't
+    be blocked this turn. Whenever that creature deals combat damage this turn, you may
+    exile it. If you do, return it": 1.056 a copy for the two, .828 casts, so .228
+    blinks (CR 603.7a)."""
+    name = "Long River Lurker"
+    assert sum(_use(name, 0).uses) == pytest.approx(1.056, abs=0.001)
+    assert _parts(name)["yours: re-entered"] == pytest.approx(1.056 - 0.828, abs=0.003)
+    arrived = _parts(name, family="effect events")
+    assert arrived["GenericEffect/AddStaticMode: yours"] == pytest.approx(
+        0.828, abs=0.003
+    )
+
+
+# invariant: at "the next end step" the trigger comes each time: the line's whole count
+@pytest.mark.parametrize(
+    ("name", "uses", "casts"),
+    [("Swift Warkite", 0.612, 0.582), ("Coalstoke Gearhulk", 0.802, 0.731)],
+)
+def test_a_delayed_trigger_at_a_step_keeps_the_count(name, uses, casts):
+    """ "When this creature enters, you may put a creature card ... onto the battlefield.
+    ... Return that creature to your hand at the beginning of the next end step.":
+    never what is left past the casts."""
+    card = testkit.test_card(name)
+    assert sum(oc.of(card).casts) == pytest.approx(casts, abs=0.001)
+    (later,) = {
+        oc.on(card, link, COUNTED).own_use.uses
+        for link in card_leave_links(card)
+        if link.delivery == "delayed"
+    }
+    assert sum(later) == pytest.approx(uses, abs=0.001)
+
+
 # ── a price goes with what it buys ───────────────────────────────────────────
 
 
@@ -130,6 +216,88 @@ def test_any_target_may_have_been_a_player():
     none is there, about a tenth."""
     got = _parts("Everything Pizza")["theirs"]
     assert 0.42 < got < 0.526 * 0.921 - 0.02
+
+
+def test_two_damage_to_any_target_may_have_been_a_players():
+    """Longhorn Sharpshooter, "When this card becomes plotted, it deals 2 damage to any
+    target": .766 a copy. Two damage kills .826 of what it hits, .915 by its turn:
+    .579 if each were a creature's, and about one in seven finds none."""
+    plotted = _use("Longhorn Sharpshooter", 1)
+    assert sum(plotted.uses) == pytest.approx(0.766, abs=0.001)
+    assert 0.45 < _parts("Longhorn Sharpshooter")["theirs"] < 0.54
+
+
+def test_one_option_of_a_choice_may_not_have_been_the_one():
+    """Downwind Ambusher, "choose one: Target creature an opponent controls gets -1/-1;
+    or Destroy target creature an opponent controls that was dealt damage this turn":
+    .812 a copy whichever was chosen, .743 if each destroyed a creature; a damaged one
+    is there on about two turns of three."""
+    name = "Downwind Ambusher"
+    assert sum(_use(name, 0).uses) == pytest.approx(0.812, abs=0.001)
+    assert 0.45 < _parts(name)["theirs"] < 0.56
+
+
+def test_a_line_that_takes_a_creature_too_keeps_its_chance_of_an_artifact():
+    """Mystical Tether, "exile target artifact or creature an opponent controls": .824
+    a copy, a target there each time, but an artifact on three boards of ten."""
+    parts = _parts("Mystical Tether")
+    assert 0.2 < parts["theirs: artifact, alternative to its creature"] < 0.3
+    assert 0.68 < parts["theirs"] < 0.824 * 0.915
+
+
+def test_a_token_given_up_for_an_offer_taken_was_there():
+    """Shire Shirriff, "you may sacrifice a token. When you do, exile target creature":
+    .834 a copy, .621 of them taken, each with a token to give up: .518, nine in ten of
+    them a creature."""
+    parts = _parts("Shire Shirriff")
+    tokens = parts["yours: paid"] + parts["yours: paid token"]
+    assert tokens == pytest.approx(0.834 * 0.621, abs=0.003)
+    assert 0.44 < parts["yours: paid"] < 0.49
+
+
+def test_a_price_of_an_uncounted_purchase_stays_with_it():
+    """Greta, Sweettooth Scourge gives a Food up for a +1/+1 counter, whose number reads
+    no count yet, and for a card, .362 a copy at most, whose number does (G793): the
+    first as often as counters are put, .67."""
+    parts = _parts("Greta, Sweettooth Scourge")
+    counters = _parts("Greta, Sweettooth Scourge", family="boosts")["counters placed"]
+    assert counters == pytest.approx(0.67, abs=0.01)
+    assert parts["yours: paid token"] == pytest.approx(counters + 0.362, abs=0.01)
+
+
+def test_an_offered_loss_nobody_counted_is_a_ceiling():
+    """Rotisserie Elemental, "Whenever this creature deals combat damage to a player,
+    put a skewer counter on it. Then you may sacrifice it": offered 1.574 times a copy,
+    and nobody counted how often it was taken, so it is not given up in each of its .957
+    casts."""
+    name = "Rotisserie Elemental"
+    use = _use(name, 0)
+    assert use.accepted is None
+    assert sum(use.uses) == pytest.approx(1.574, abs=0.001)
+    assert 0.65 < _parts(name)["yours: paid"] < 0.82
+
+
+def test_a_ceiling_on_the_cards_own_end_is_all_of_it():
+    """Servant of the Stinger, "Whenever this creature deals combat damage to a player,
+    if you've committed a crime this turn, you may sacrifice this creature": offered .300
+    times a copy at most, .797 of them taken, and the crime was committed by then."""
+    name = "Servant of the Stinger"
+    use = _use(name, 0)
+    assert use.mark == oc.CEILING
+    assert (sum(use.uses), use.accepted) == pytest.approx((0.300, 0.797), abs=0.001)
+    assert _parts(name)["yours: paid"] == pytest.approx(0.300 * 0.797, abs=0.002)
+
+
+def test_a_ceiling_holds_that_the_price_was_there():
+    """High Market, "{T}, Sacrifice a creature: You gain 1 life", .883 a copy at most,
+    and Susur Secundi, Void Altar, "Sacrifice a creature: Draw cards", .294: each use
+    with a creature to give up (CR 602.2b), so none is taken off below the ceiling."""
+    assert _use("High Market", 1).mark == oc.CEILING
+    assert _use("Susur Secundi, Void Altar", 1).mark == oc.CEILING
+    given = [
+        _parts(n)["yours: paid"] for n in ("High Market", "Susur Secundi, Void Altar")
+    ]
+    assert given == pytest.approx([0.883, 0.294], abs=0.002)
 
 
 # invariant: our reading, 1.11 creatures given up, is under the ceiling, 2.67 uses a copy
