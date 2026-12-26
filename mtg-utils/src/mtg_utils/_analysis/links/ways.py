@@ -57,6 +57,8 @@ from mtg_utils._analysis.links.impact import (
     arrival_class,
     as_permanent,
     cast_turns,
+    past_the_table,
+    printed_value,
     stays_as,
 )
 from mtg_utils._analysis.links.ways_inputs import (
@@ -516,8 +518,22 @@ def as_cast(card: dict, board: Board) -> Board:
     )
 
 
+def _at_its_price(card: dict, board: Board) -> Board:
+    """``board`` as a card dearer than the arrival table's last row comes out
+    (``impact.past_the_table``): a card nothing makes cheaper, a warped one too, whose
+    own figures are the cast at its full price (CR 702.185a). Any other is held by the
+    table's last row, counted on just such cards."""
+    from mtg_utils._analysis.links.cast_turn import WARP, cost_feature
+
+    dear = past_the_table(printed_value(card), board)
+    if dear is board:
+        return board
+    feature = cost_feature(card)
+    return dear if not feature or feature.endswith(f": {WARP}") else board
+
+
 def _as_cast(card: dict, board: Board) -> Board:
-    board = as_permanent(card, board)
+    board = _at_its_price(card, as_permanent(card, board))
     arrival = board.arrival
     cuts = card_cuts(card)
     way = split_id(str(card.get("oracle_id") or ""))[1]

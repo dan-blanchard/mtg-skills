@@ -2444,8 +2444,9 @@ def worst_status(statuses: Iterable[str]) -> str | None:
 
 def on_its_turn(status: str, board: Board) -> str:
     """``status``, no better than stated where the card's own cut gave the cast turn
-    (``ways.as_cast``: the rule is stated; G495 (c))."""
-    if status in RANK and is_read(board.arrival):
+    (``ways.as_cast``: the rule is stated; G495 (c)), or its turns are past the
+    arrival table's last row (``impact.past_the_table``)."""
+    if status in RANK and (is_read(board.arrival) or board.arrival.stated):
         return worst_status((status, "stated")) or status
     return status
 
