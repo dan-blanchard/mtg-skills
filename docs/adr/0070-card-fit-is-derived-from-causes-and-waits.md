@@ -520,6 +520,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-26: [max speed is counted, and a kill spell had its target](0070/2026-12-26-max-speed-counted-and-a-kill-had-its-target.md)
 - 2026-12-26: [small faults the last looks left](0070/2026-12-26-small-faults-the-last-looks-left.md)
 - 2026-12-26: [the line of 2026-12-25 and 26: what was joined, and what the joining settled](0070/2026-12-26-the-line-of-the-25th-and-26th.md)
+- 2026-12-26: [a rule may read a whole line, an event, a chapter and an otherwise](0070/2026-12-26-a-rule-may-read-a-whole-line-and-an-event.md)
 
 ## Consequences
 
