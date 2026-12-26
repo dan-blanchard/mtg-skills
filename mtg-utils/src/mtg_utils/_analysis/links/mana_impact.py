@@ -1903,10 +1903,11 @@ def links_combined(
     combination, shared with the reading in mana that had a use
     (``mana_use``)."""
     scored = [(read(link), link) for link in links]
-    weighed = upgrade_worths(scored, read, once_and_again)
+    weighed = outcomes_weighed(
+        upgrade_worths(scored, read, once_and_again), board, WEIGHED, card=card
+    )
     return scored, sum_by_ability(
-        outcomes_weighed(weighed, board, WEIGHED, card=card),
-        event_rate=board.event_rate,
+        own_counts.counted_apart(card, weighed, board), event_rate=board.event_rate
     )
 
 

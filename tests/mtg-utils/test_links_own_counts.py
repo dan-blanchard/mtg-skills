@@ -731,6 +731,22 @@ def test_a_stay_is_of_the_front_that_came():
     assert [oc.stay(card)[turn][0] for turn in (2, 3)] == [0.957, 0.948]
 
 
+def test_two_counted_mana_lines_of_a_card_both_happened(counted):
+    """Glittering Stockpile taps for {R}, and gives itself up for more: uses counted
+    apart are shares of the same copies and add; our own readings are alternatives."""
+    name = "Glittering Stockpile"
+    card = testkit.test_card(name)
+    links = mana_impact.counted_links(card)
+    (entry,) = counted(name, mark=oc.OWN).values()
+    for n, line in enumerate(entry["lines"].values(), 1):
+        line["uses"] = [0.1 * n]
+    for board, worth in ((COUNTED, 2.0), (LIMITED, 1.0)):
+        _scored, total = mana_impact.links_combined(
+            links, lambda _link: 1.0, lambda _link: (1.0, None), board, card
+        )
+        assert total == worth
+
+
 # ── The second board ─────────────────────────────────────────────────────────
 
 
