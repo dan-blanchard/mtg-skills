@@ -89,13 +89,15 @@ def _within(value: float, hand: float) -> bool:
 
 @pytest.mark.parametrize("board", BOARD_NAMES)
 @pytest.mark.parametrize("row", list(EXAMPLES))
+# invariant: the kind's hand figure, on the board without a card's own counts
 def test_a_rows_example_reads_its_hand_value(row, board):
     """The row's example card through ``arrivals``: its event part and its
     presence at the hand value within 1%, both sides; status QUICK PASS; no
     word left."""
     name, _word, part = EXAMPLES[row]
     events, presence = HAND[(row, board)]
-    got = ar.arrivals(test_card(name), BOARDS[board])
+    # the row's own reading: a card's own count is not in it (``own_counts``)
+    got = ar.arrivals(test_card(name), {**BOARDS, "limited": LIMITED}[board])
     assert _within(getattr(got, part).value, events), (row, board)
     assert _within(got.presence.value, presence), (row, board)
     assert getattr(got, part).status == qp.QUICK

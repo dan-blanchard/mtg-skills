@@ -726,13 +726,17 @@ def test_each_board_keeps_its_own_answers(name):
 
 
 def test_a_lander_made_too_late_for_its_price_is_read_at_nothing():
-    """Seedship Agrarian's first Lander comes on own turn 4 at the earliest by its own
-    casts, too late for a land to give back the {2}: 0 by its number, not unread."""
-    card = testkit.test_card("Seedship Agrarian")
-    got = vr.card_readout(card, COUNTED)
+    """Seedship Agrarian's first Lander comes on own turn 4 but for two copies in a
+    thousand, too late for a land to give back the {2}: next to nothing by its number,
+    not unread; a Treasure for {2} (Collector's Vault) never gives back its price."""
+    got = vr.card_readout(testkit.test_card("Seedship Agrarian"), COUNTED)
     assert got.not_read == ()
     (mana,) = (family for family in got.families if family.family == "mana")
-    assert [figure.part for figure in mana.figures] == ["made"]
+    (used,) = (one.value for one in mana.figures if one.part == "had a use")
+    assert 0 <= used < 0.001
+    got = vr.card_readout(testkit.test_card("Collector's Vault"), COUNTED)
+    assert got.not_read == ()
+    (mana,) = (family for family in got.families if family.family == "mana")
     assert mana.left == (mu.ABOVE_ITS_PRICE,)
 
 
@@ -746,8 +750,8 @@ def test_a_lander_made_too_late_for_its_price_is_read_at_nothing():
         ("Greenbelt Radical", ("boosts", "yours"), 1.27, 1.41),
         # "when this creature enters", on the face-up casts alone (CR 708.8)
         ("Nightdrinker Moroii", ("life", "yours"), -1.13, -0.93),
-        # both, each on its own copies, the counted turnings as they are
-        ("Ponyback Brigade", ("tokens", "yours"), 1.55, 1.8),
+        # both, each on its own copies, at the one paragraph's own count (.514 x 3)
+        ("Ponyback Brigade", ("tokens", "yours"), 1.45, 1.63),
         ("Gadget Technician", ("tokens", "yours"), 0.68, 0.78),
     ],
 )

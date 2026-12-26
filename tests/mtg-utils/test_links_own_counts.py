@@ -7,6 +7,7 @@ import dataclasses
 import hashlib
 import importlib
 import json
+import math
 import pkgutil
 import sys
 from importlib.resources import files
@@ -16,6 +17,8 @@ import pytest
 from mtg_utils import testkit
 from mtg_utils._analysis import links as links_package
 from mtg_utils._analysis.links import (
+    arrivals_impact,
+    arriving_bodies,
     body_presence,
     draw_impact,
     effect_events_impact,
@@ -26,6 +29,8 @@ from mtg_utils._analysis.links import (
     how_often,
     impact,
     life_impact,
+    made_body_impact,
+    mana_impact,
     mill_impact,
     paid,
     tap_impact,
@@ -36,6 +41,7 @@ from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.deaths import card_death_links, card_leave_links
 from mtg_utils._analysis.links.draws import card_draw_links
+from mtg_utils._analysis.links.enters import card_enter_links
 from mtg_utils._analysis.links.impact import BOARDS, BRAWL, COMMANDER, LIMITED
 from mtg_utils._analysis.links.life import card_life_links
 from mtg_utils._analysis.links.taps import card_tap_links
@@ -593,18 +599,18 @@ def test_every_familys_link_can_carry_its_count():
 #: sha256 of data/own_counts.json, written by ``impact/counts-file-3/by-deck/attach.py``
 #: and, for what a card hands to its bearer, ``impact/granted-lines/attach.py``, then
 #: ``impact/mend-popular-gaps/write_down.py`` (``casts_down``) and ``write_done.py``
-FILE_SHA256 = "c63f78eed71949d5b26cffded28ad50308445097538ad3e5533db159f1b5ae94"
+FILE_SHA256 = "c2f0d044213b860e41c317fd9000b78a2e77d922f1b5a23d18c9b840ee9727eb"
 
 
 def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():
     """The file says it, since a number may not ask the lists of what a card asks of its
-    deck: 236 lower bounds, 26 of them the card's own, and 28 lines never logged."""
+    deck: 236 lower bounds, 26 of them the card's own, and 23 lines never logged."""
     rows = [n for card in oc.table()["cards"].values() for n in card["lines"].values()]
     itself = [n for n in rows if n["mark"] in (oc.AT_LEAST, oc.SILENT)]
     assert all(n["set_off"] in oc.MARKS for n in itself)
     assert not [n for n in rows if "set_off" in n and n["mark"] in oc.MARKS]
     bounds = [n["set_off"] for n in itself if n["mark"] == oc.AT_LEAST]
-    assert (len(itself), len(bounds), bounds.count(oc.OWN)) == (264, 236, 26)
+    assert (len(itself), len(bounds), bounds.count(oc.OWN)) == (259, 236, 26)
 
 
 def test_the_file_is_pinned():
@@ -729,6 +735,49 @@ def test_a_stay_is_of_the_front_that_came():
     assert [oc.stay(card)[turn][0] for turn in (2, 3)] == [0.957, 0.948]
 
 
+# invariant: the card of the example is another, the reading is the one of before
+def test_two_counted_mana_lines_of_a_card_both_happened(counted):
+    """Warped Tusker makes a token for mana as it is cast, or is cycled for a land: uses
+    counted apart are shares of the same copies and add; our own readings are
+    alternatives."""
+    name = "Warped Tusker"
+    card = testkit.test_card(name)
+    links = mana_impact.counted_links(card)
+    (entry,) = counted(name, mark=oc.OWN).values()
+    for n, line in enumerate(entry["lines"].values(), 1):
+        line["uses"] = [0.1 * n]
+    for board, worth in ((COUNTED, 2.0), (LIMITED, 1.0)):
+        _scored, total = mana_impact.links_combined(
+            links, lambda _link: 1.0, lambda _link: (1.0, None), board, card
+        )
+        assert total == worth
+
+
+def test_a_ceiling_on_a_maker_holds_its_condition_and_not_its_offer(counted):
+    """Death-Priest of Myrkul, "if a creature died this turn, you may pay {1}": logged .4
+    times, on turns a creature died on, and paid for in .7 of them, whatever share of the
+    turns a creature dies on."""
+    card = testkit.test_card("Death-Priest of Myrkul")
+    counted("Death-Priest of Myrkul", mark=oc.CEILING, uses=[0, 0, 0, 0.2, 0.2])
+    (link,) = card_body_links(card)
+    made = math.fsum(n for _t, n in impact.body_use_turns(card, link, COUNTED))
+    assert made == pytest.approx(0.4 * 0.7)
+
+
+def test_a_put_as_the_card_enters_is_capped_by_its_count(counted):
+    """Extraction Specialist returns a creature card as it enters: under a ceiling of .1
+    uses a copy no more come, by the link alone, whoever asks."""
+    card = testkit.test_card("Extraction Specialist")
+    counted("Extraction Specialist", mark=oc.CEILING, uses=[0.0, 0.1])
+    (link,) = [one for one in card_enter_links(card) if one.from_zone == "graveyard"]
+    came = [
+        arrivals_impact.link_arrivals(link, card, board).events.yours_creature
+        for board in (COUNTED, LIMITED)
+    ]
+    assert 0.03 < came[0] <= 0.1
+    assert came[1] > 0.35
+
+
 # ── The second board ─────────────────────────────────────────────────────────
 
 
@@ -741,7 +790,8 @@ def test_limited_is_handed_out_with_the_counts_on():
 
 
 #: A spell, a creature with a {T} ability, a card that discards; one that taps, one that
-#: mills, one with an event of no number of its own, one that empties graveyards.
+#: mills, one with an event of no number of its own, one that empties graveyards, one
+#: that comes back, one that pays to be a creature, one whose ability costs less.
 CARDS = (
     "Snakeskin Veil",
     "Krenko, Mob Boss",
@@ -755,6 +805,9 @@ CARDS = (
     "Cathar Commando",
     "Possession Engine",
     "Hope-Ender Coatl",
+    "Reassembling Skeleton",
+    "Invasion Submersible",
+    "Plate Armor",
 )
 
 
@@ -811,6 +864,11 @@ NECKS = {
     (tap_impact, "_profile"): 2,
     (mill_impact, "_profile"): 2,
     (effect_events_impact, "_uses"): 2,
+    (impact, "body_use_turns"): 2,
+    (made_body_impact, "use_profile"): 2,
+    (arrivals_impact, "_once"): 2,
+    (arriving_bodies, "returns"): 3,
+    (mana_impact, "used"): 2,
 }
 
 
@@ -820,7 +878,11 @@ def _lowered(real, at):
     def read(*args, **more):
         got = real(*args, **more)
         board = args[at] if len(args) > at else more["board"]
-        return tuple((t, n * 0.7) for t, n in got) if board.own_counts else got
+        if not board.own_counts:
+            return got
+        if got and isinstance(got[-1], bool):  # uses, and whether once a copy
+            return tuple((t, n * 0.7) for t, n in got[0]), *got[1:]
+        return tuple((t, n * 0.7) for t, n in got)
 
     return read
 

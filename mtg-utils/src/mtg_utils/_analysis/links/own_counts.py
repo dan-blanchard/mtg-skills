@@ -72,7 +72,8 @@ from dataclasses import replace
 from importlib.resources import files
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
-from mtg_utils._analysis.links import gates, how_often, wants
+from mtg_utils._analysis.links import gates, how_often, land_uses, wants
+from mtg_utils._analysis.links.choices import loyalty_of
 from mtg_utils._analysis.links.deaths import energy_given
 from mtg_utils._analysis.links.life import LIFE_TOKENS
 from mtg_utils._card_ir.crosswalk.core import (
@@ -82,6 +83,7 @@ from mtg_utils._card_ir.crosswalk.core import (
     trigger_def_unit,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
+    ability_cost,
     after_its_own_end,
     change_zone_dirs,
     chapter_number,
@@ -327,6 +329,31 @@ def _mark_of(line: Mapping[str, Any]) -> str:
     return OWN if "done" in line else line["mark"]
 
 
+def beside_its_mana(card: dict, face: str, *, ends: bool) -> Profile:
+    """By own turn, how often a seen copy of ``card`` was used by the counted abilities
+    of ``face`` that make no mana and that tap the permanent for their price (CR 107.5),
+    or with ``ends`` give the permanent itself up: what its mana, which the log hardly
+    ever lists, does not get. Only a count that stands in our reading's place
+    (:data:`OWN`)."""
+    spent: dict[int, float] = {}
+    for tree in _trees(card):
+        for index, unit in enumerate(tree.units if tree.name == face else ()):
+            if unit.origin != "ability" or unit.kind != "Activated":
+                continue
+            taps = ability_cost(getattr(unit.node, "cost", None)).tap
+            if not (land_uses.gives_itself_up(unit) if ends else taps):
+                continue
+            if any(tag_of(effect.node) == "Mana" for effect in unit.effects):
+                continue
+            counted = _use_at(card, tree, index)
+            if counted is None or counted.mark != OWN:
+                continue
+            for turn, count in enumerate(counted.uses, start=1):
+                if count:
+                    spent[turn] = spent.get(turn, 0.0) + count * counted.taken
+    return tuple(sorted(spent.items()))
+
+
 def arrivals(card: dict) -> float | None:
     """The times an average copy of ``card`` came onto the battlefield, ``None`` where
     the file holds no arrivals of it."""
@@ -372,7 +399,16 @@ def _line(name: str, face: str, key: str) -> str:
 
 def _is_logged(unit: AbilityUnit) -> bool:
     """Whether the log writes a use of the unit down: an ability that goes off or is
-    paid for. A static and a replacement are never used."""
+    paid for. A static and a replacement are never used. A mana ability uses no stack
+    (CR 605.3b, 605.4a) and is hardly ever listed, so the few uses the log has of one
+    say nothing: an activated ability that does nothing but add mana (CR 605.1a; a
+    loyalty ability is none), and what adds mana as something is tapped for mana (CR
+    605.1b)."""
+    of_mana = unit.trigger_event == "tapsformana" or (
+        unit.kind == "Activated" and loyalty_of(unit) is None
+    )
+    if of_mana and unit.effects:
+        return any(tag_of(effect.node) != "Mana" for effect in unit.effects)
     return unit.origin == "trigger" or unit.kind == "Activated"
 
 
@@ -740,15 +776,21 @@ def _is_damage_by_a_kind(side: object) -> bool:
 #: reading several families share (``life_impact.reading``) asks for no other's.
 READ_BY = frozenset(
     {
+        "BodyLink",
+        "CostLink",
         "CounteringLink",
         "DeathLink",
         "DrawLink",
         "EffectEventLink",
+        "EnterLink",
         "GraveyardLink",
         "LifeLink",
+        "MadeBodyLink",
+        "ManaLink",
         "MillLink",
         "TakeLink",
         "TapLink",
+        "TokenBodyLink",
     }
 )
 
@@ -827,6 +869,32 @@ def said(card: dict, link: object, board: Board) -> str:
     )
 
 
+def unread(card: dict, link: object, board: Board) -> str:
+    """The word that the count of ``link``'s line is read by nobody, ``""`` where it is
+    or there is none: the key the link names its ability by stands for several of the
+    card (``gates.unit_of``: all that a land pays its tap for), though the instruction
+    it was read from is one's (``terms.place_of``)."""
+    if not board.own_counts or type(link).__name__ not in READ_BY:
+        return ""
+    place = str(getattr(link, "instruction", "")).split("|")
+    if len(place) < 3 or gates.unit_of(card, link) is not None:
+        return ""
+    counted = use(card, f"{cast('Any', link).ability.partition('|')[0]}|{place[1]}")
+    if counted is None or counted.mark == SILENT:
+        return ""
+    times = math.fsum(counted.uses)
+    return f"LOW: counted {times:.2f} a copy, its count unread: several abilities' key"
+
+
+def said_paid(card: dict, uses: Curve) -> str:
+    """The count of a line that is paid for, ``uses`` by own turn, for a readout; ``""``
+    where there is none."""
+    entry = _entry(card)
+    if entry is None or not any(uses):
+        return ""
+    return f"counted: {math.fsum(uses):.2f} a copy, {' + '.join(entry['sets'])}"
+
+
 def once(first: dict, board: Board) -> Board:
     """``board``, on which ``first`` is read a second time (another way to cast it, its
     second cast, a token copy's lines): the counts of its lines are the whole copy's,
@@ -898,10 +966,16 @@ def _comes_once(unit: AbilityUnit, link: object) -> bool:
     mode of "choose one that hasn't been chosen" (what stands beside the modes comes
     with every one), what a trigger gives for the card itself ("you may sacrifice
     it. If you do, ..."), what comes behind the card's own end in the line's chain,
-    and the one card Hideaway exiles (CR 702.75a)."""
+    the one card Hideaway exiles (CR 702.75a), and what an ability that turns its
+    card over makes as it does (CR 701.27a: each earlier use only laid a counter)."""
     if getattr(link, "verb", "") == "HideawayConceal":
         return True
     root = cast("Any", unit.node)
+    if unit.kind == "Activated" and not getattr(link, "repeatable", True):
+        from mtg_utils._analysis.links.mana import transforms_itself
+
+        if transforms_itself(root):
+            return True
     after = after_its_own_end(root)
     if after and any(gates.does(link, part) for part in after):
         return True
@@ -962,6 +1036,15 @@ def _named(card: dict, tree: ConceptTree, index: int) -> str:
     entry = _entry(card)
     name = "" if entry is None else entry["name"]
     return _line(name, tree.name, _keys(tree)[index])
+
+
+def was_read_before(card: dict, link: object, board: Board) -> bool:
+    """Whether the count of ``link``'s line was read on another way to cast ``card``
+    (``Board.read_before``): it holds what this way brings, whose own reading is 0."""
+    if not board.read_before or _another_objects(link):
+        return False
+    at = gates.unit_of(card, link)
+    return at is not None and _named(card, *at) in board.read_before
 
 
 #: What a number notes as the input of uses that are the line's own count.
@@ -1076,6 +1159,16 @@ def return_was_there(card: dict, link: object) -> bool:
     return not _names_a_target(at[0].units[at[1]], "Graveyard")
 
 
+def search_found(link: object) -> bool:
+    """Whether the count of ``link``'s line, one that searches a library (CR 701.23a),
+    holds that it found its card: a price is paid on each use, which nobody pays to find
+    nothing (as :func:`return_was_there`). A search that comes free is made anyway."""
+    counted: Use | None = getattr(link, "own_use", None)
+    if counted is None or not counted.holds:
+        return False
+    return cast("Any", link).delivery in _PAID_FOR
+
+
 def by_turn[L](card: dict, link: L, board: Board) -> tuple[L, Callable[[int], float]]:
     """``gates.by_turn`` of a link with its line's own count on it (:func:`on`): the
     chance a turn of what the count does not hold, 1 where it holds all."""
@@ -1136,6 +1229,18 @@ def level(
             stands, ours = own, _used(own, met)
         return tuple((turn, n * held / ours) for turn, n in stands) if ours else profile
     most = held * counted.ceiling_times
+    if ours <= most:
+        return profile
+    return tuple((turn, n * most / ours) for turn, n in profile)
+
+
+def at_most(link: object, profile: Profile) -> Profile:
+    """``profile``, some of a line's uses alone (those on the turn its card came),
+    brought down to the line's own count of them all."""
+    counted: Use | None = getattr(link, "own_use", None)
+    if counted is None or not counted.holds:
+        return profile
+    ours, most = _used(profile, None), math.fsum(counted.uses) * counted.taken
     if ours <= most:
         return profile
     return tuple((turn, n * most / ours) for turn, n in profile)

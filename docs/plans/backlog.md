@@ -52,11 +52,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   chance of an empty board alone. Requiem Monolith's 1.14 kills of theirs are about 0: "that creature's CONTROLLER may have this
   artifact deal 1 damage to it", so the opponent decides; no reader asks yet whose "may" a line's damage hangs on. (b) Prices
   whose purchase reads no count stay at the kind's rate until that family reads counts: a creature for a pump or a Role
-  (Embereth Veteran .98 for .36), a card discarded for a token (Pack Guardian .35 for .53). (c) A token beside a counted kill of
-  one line still reads its kind's rate: Uneasy Alliance's and Path to Redemption's Ninja and Ally (.70 for .32 uses), Joo Dee's
-  copy; and tokens that come as the card is given up follow the price's count and not their own: Mouser Foundry above all (.0206
-  of play: 1.289 Robots for 1.915 logged), Krovod Haunch (.56 for .80). (d) A loss the controller may decline ("sacrifice it
-  unless you return a land") is held at most at its count, since the refusals are not told apart from the uses. (e) "Up to one
+  (Embereth Veteran .98 for .36). (d) A loss the controller may decline ("sacrifice it unless you return a land") is held at
+  most at its count, since the refusals are not told apart from the uses. (e) "Up to one
   target" keeps the chance that one was there on the uses counted, and what was named is not known: LOW. (f) A delayed trigger on
   an event of its own whose line is no arrival (Mistway Spy as it is turned up, Summon: Leviathan's second and third chapter)
   shares one count with the line that sets it up, and nobody told the two apart.
@@ -64,9 +61,9 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   "the number of permanents you've sacrificed this turn", read as the average turn's, while whoever paid for the use had given up
   at least one. A count that a paid use rests on is at least 1 (from the review of `own-uses-removal`).
 - **A card's own counts: what the slice `own-door` left** (2026-12-25; ADR-0070's amendment "a counted line is used as often as it
-  was"; tables in `~/mtg/tuner-work/cause-graph/impact/own-door/`). Bodies, tokens, mana and boosts do not read
-  the counts yet: each adds its link to `own_counts.READ_BY` and reads `on` and `level`. Until then a price and what it buys
-  can stand on two counts where they are two families' (the pump of Furyblade Vampire beside its discard).
+  was"; tables in `~/mtg/tuner-work/cause-graph/impact/own-door/`). Boosts do not read the counts yet: they add their link to
+  `own_counts.READ_BY` and read `on` and `level`. Until then a price and what it buys can stand on two counts where they are two
+  families' (the pump of Furyblade Vampire beside its discard).
   (a) The families that read no counts still take the better of a use that repeats and one that ends the card, though both
   were counted. (b) A misread of what ONE use does, and a condition nobody counts, weigh more now that the uses are right. The
   conditions read at .7 on counted uses, all HIGH: Tannuk, Memorial Ensign (the second landfall of a turn: 1.53 cards),
@@ -80,6 +77,32 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   you do" follows (Frenzied Goblin). (e) A step's own price is paid by the first firings, which the count cannot tell from
   the rest, so such a line keeps its kind's uses (Electrozoa). (f) A line both ways to cast a card hold is read at the plain
   way's worth alone.
+- **A card's own counts: what the slice `own-uses-bodies` left** (2026-12-25; ADR-0070's amendment "a counted maker makes as
+  often as it did"; tables in `~/mtg/tuner-work/cause-graph/impact/own-uses-bodies/`). (a) An ability made cheaper is used
+  more, and both the further uses and the mana of the cut are counted: HIGH where the cut is deep (Jodah's Codex 1.9 mana that
+  had a use, Nemesis of Mortals). What the printed price would have had is counted nowhere. (b) Mana that costs the card does
+  not lose the copies still out unused at the end (Courier's Briefcase .24 of them): HIGH; and a ceiling on another tap
+  (Potioner's Trove) takes no turn off the mana beside it. (c) A line that turns its card over at its third use (Treasure Map)
+  comes once a cast, HIGH: 2.10 uses are at most .70 of them. (d) A counted search of the library that comes free ("when ~
+  enters") keeps the deck's own chance to find the card: the log does not say whether it did (Godo, Bandit Warlord). (e) A creature put from the hand
+  with "lesser power" or a bound on its cost (Shadowfax, Lord of Horses) asks only for a creature card in hand: HIGH. (f) A
+  card that comes back after it was discarded or milled had no first body to give up, and gives one up: LOW. (g) The paying of
+  a copy that has paid is shared out by the copies out on that turn, no closer. (h) Counts that look wrong in the file: Ayara,
+  Widow of the Realm is turned .0005 times and her back hits .33 times; Mouser Foundry makes 1.92 tokens for .87 casts. (i) A
+  back face's boosts now stand as long as the counted turning says (Bloodline Keeper .4 to 9.8 points), which nobody checked
+  against the back's own use. (j) The X of a land that wakes for X (Lair of the Hydra) is the kind's lands on that turn, no
+  card's. (l) A mana line, an arrival or a cost cut whose link stands for several abilities of a card (`<card>|host`, `|tap`,
+  `|ends`) names none of them, so it reads no count: Mines of Moria's token (.33 counted), Fountainport's Treasure (.17), The
+  Gold Saucer's token (.96), all three LOW and said on their sheets (`own_counts.unread`), the mana of planeswalkers' loyalty
+  abilities. The link's `instruction` names the unit, so `gates.unit_of` could answer them. (m) A repeating line whose word "a
+  condition" is in
+  its count (most of them "whenever equipped creature ...") still loses .7 of it in the life, draws, events and taps numbers,
+  as mana's did: S.H.I.E.L.D. Spy Kit, Delver's Torch, Repeat Offender's asks as it resolves, Drossclaw and ten more,
+  `held-twice.txt` in the same folder. (n) "Choose one that hasn't been chosen" reads each mode once a copy cast, together more
+  than the line was used (Zuko, Conflicted: 1.89 steps logged): HIGH. (o) Printed firebending has no entry of its own
+  in the file, though the same attacks are counted on another line of the card: Azula, On the Hunt is read at 1.58 mana made,
+  and .59 attacks bring 1.19: HIGH. (p) How many lands "all land cards from your graveyard" (Aftermath Analyst) and "up to X
+  basic land cards, where X is your speed" (Point the Way) put is read by nobody: both lines stay unread.
 - **A card's own counts: what the slice `mend-own-data` left** (2026-12-25; tables in
   `~/mtg/tuner-work/cause-graph/impact/mend-own-data/`). (a) Kinds of trigger nobody laid beside their events, which the older
   sets surely list short too: a draw, becoming tapped or the target, a sacrifice, life gained, leaving, a block, counters put, a

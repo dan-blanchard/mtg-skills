@@ -186,12 +186,14 @@ def test_a_token_given_up_for_a_token_is_no_removal():
 
 
 # invariant: a price whose purchase reads no count stays with it (G793): a Wolf token
-def test_a_discard_for_a_token_stays_at_the_tokens_rate():
+def test_a_discard_for_a_token_comes_as_often_as_the_token():
     """Pack Guardian, "you may discard a land card. If you do, create a 2/2 green Wolf":
-    .740 a copy, .716 of them taken, while the token's own number still reads its
-    kind's."""
+    .740 a copy, .716 of them taken, for the Wolf and for the land alike (the card
+    number's own .95 beside it)."""
     cards = _parts("Pack Guardian", family="card draw")["yours: cards given up"]
-    assert cards < 0.740 * 0.716 - 0.1
+    assert cards == pytest.approx(0.740 * 0.716 * 0.95, abs=0.002)
+    wolves = _parts("Pack Guardian", family="tokens")["yours"]
+    assert wolves == pytest.approx(0.740 * 0.716, abs=0.002)
 
 
 def test_an_aura_that_exiles_what_it_holds_does_so_as_often_as_it_was_paid():

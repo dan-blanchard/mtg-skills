@@ -2,7 +2,7 @@
 
 On limited, creatures and noncreature permanents removed, creatures taken and spells countered now read a card's own counts
 (the amendment "a counted line is used as often as it was"), and so does what is given up for any line whose purchase reads
-them. Bodies, tokens, mana and boosts do not yet. The locks have nothing to read: every lock with a number is a static.
+them. Boosts do not yet. The locks have nothing to read: every lock with a number is a static.
 
 **"A creature to hit is there" is inside the count.** A targeted ability is logged only with its target (CR 602.2b, 603.3d),
 and a trigger that names its event's object ("deals damage to a Goblin or Orc: destroy that creature") has it, so a counted

@@ -689,6 +689,8 @@ def _mana_why(link: ManaLink, board: Board, card: dict) -> str:
         and link.net <= 0
     ):
         return mu.BESIDE_ANOTHER
+    if link.kind == "land" and mu.counted_too_late(link, card, board):
+        return mu.ABOVE_ITS_PRICE
     if link.counted and counts_as_yours(link):
         return mu.COUNTED_NOTHING
     if link.kind == TAPPED_ENTRY and link.unpriced:
@@ -3366,7 +3368,13 @@ def _presence_read(
     waking = an.asked(card, board)
     if waking:
         out.append(
-            Figure("waking's mana", -waking, MANA_WITH_A_USE, qp.QUICK, (TURNING_INFO,))
+            Figure(
+                "waking's mana",
+                -waking,
+                MANA_WITH_A_USE,
+                qp.QUICK,
+                (TURNING_INFO, *an.paid_said(card, board)),
+            )
         )
     again = an.paid_again(card, board)
     if again:
@@ -3374,6 +3382,7 @@ def _presence_read(
             Figure("cast again, its mana", -again, MANA_WITH_A_USE, qp.QUICK, (AGAIN,))
         )
     turning = bf.asked(card, board)
+    paid = bf.paid_said(card, bf.turning(whole(card)), board)
     if turning.mana:
         out.append(
             Figure(
@@ -3381,7 +3390,7 @@ def _presence_read(
                 -turning.mana,
                 MANA_WITH_A_USE,
                 qp.QUICK,
-                (TURNING_INFO,),
+                (TURNING_INFO, *paid),
             )
         )
     if turning.life:
@@ -3517,28 +3526,40 @@ def _second_cast_read(
     card = _from_the_yard(card)
     if bf.counted(whole(card)) is not None:
         card = fc.front_alone(card)
-    out: list[Figure] = []
     reads = [(f.name, f.label or f.name, f.read) for f in FAMILIES if f.read]
     if card.get(PART) is None:
         # its body comes with the card, not with one option of a choice it prints
         body = next(c for c in CARD_FAMILIES if c.read is _presence_read)
         reads.append((body.name, body.label, _presence_read))
-    for name, label, read in reads:
-        # an opened line gives no number at the second cast either
-        for fig in read(as_read(card, name, SECOND_CAST), again, deck):
-            if fig.value:
-                part = f"{head}: {label}: {fig.part}"
-                status = fig.status if _info(fig) else QUICK
-                out.append(replace(fig, part=part, status=status))
-    if not any(not _info(f) for f in out):
-        idle = (
-            got.kind == ct.WARP
-            and bp.card_body(card).creature
-            and not _waits_on_your_turn(card)
+
+    def figures(on: Board) -> tuple[Figure, ...]:
+        return tuple(
+            replace(
+                fig,
+                part=f"{head}: {label}: {fig.part}",
+                status=fig.status if _info(fig) else QUICK,
+            )
+            for name, label, read in reads
+            # an opened line gives no number at the second cast either
+            for fig in read(as_read(card, name, SECOND_CAST), on, deck)
+            if fig.value
         )
-        none = ct.WARPED_NOTHING if idle else NOTHING_AGAIN
-        return (*out, Figure(head, 0, "", None, (none,)))
-    return tuple(out)
+
+    out = figures(again)
+    if any(not _info(f) for f in out):
+        return out
+    idle = (
+        got.kind == ct.WARP
+        and bp.card_body(card).creature
+        and not _waits_on_your_turn(card)
+    )
+    none = ct.WARPED_NOTHING if idle else NOTHING_AGAIN
+    held = again.read_before and not idle
+    if held and any(
+        not _info(f) for f in figures(replace(again, read_before=frozenset()))
+    ):
+        none = ct.IN_ITS_OWN_COUNT
+    return (*out, Figure(head, 0, "", None, (none,)))
 
 
 def _copy_read(
@@ -3897,6 +3918,10 @@ def _link_rows(
                     own = (
                         fam.why(card, counted[i], board) if fam.why is not None else ""
                     )
+                    if not value and own_counts.was_read_before(
+                        card, counted[i], board
+                    ):
+                        own = ct.IN_ITS_OWN_COUNT
                     row["value"] = value
                     if value:
                         row["state"] = "sized"

@@ -22,7 +22,7 @@ from mtg_utils._analysis.links.countering import (
 )
 from mtg_utils._analysis.links.deaths import DeathLink, card_leave_links
 from mtg_utils._analysis.links.effect_events import EffectEventLink
-from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.impact import BOARDS, LIMITED
 from mtg_utils._analysis.links.mana import ManaLink, card_mana_links
 from mtg_utils._analysis.links.noncreature_impact import permanents_removed
 from mtg_utils._analysis.links.protection import ProtectionLink
@@ -177,6 +177,7 @@ _IF_CAST_LIMITED = {
 
 
 @pytest.mark.parametrize("name", ["Iridescent Tiger", "Coal Stoker"])
+# invariant: the kind's hand figure, on the board without a card's own counts
 def test_an_if_you_cast_it_link_is_unconditional_and_keeps_its_figure(name):
     """ "When this creature enters, if you cast it, add ...": the cast meets its own
     condition, so the link is unconditional and carries no facts (an empty
@@ -188,7 +189,7 @@ def test_an_if_you_cast_it_link_is_unconditional_and_keeps_its_figure(name):
     assert link.condition == ""
     assert link.condition_reads == ()
     assert qp.admits(link)
-    got = mu.mana_with_a_use(card, BOARDS["limited"])
+    got = mu.mana_with_a_use(card, LIMITED)  # no count of its own uses
     assert got.status == qp.QUICK
     want = _IF_CAST_LIMITED[name]
     assert want * 0.99 < got.yours < want * 1.01

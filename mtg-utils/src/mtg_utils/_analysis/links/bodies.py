@@ -928,17 +928,22 @@ def _names(players: object) -> bool:
 
 
 def _gate_asks(unit: AbilityUnit, node: object) -> tuple[str, int, bool] | None:
-    """What the condition of ``node`` asks (:attr:`BodyLink.asks`), by the one reader
-    (``holds.turn_asks``); what it names nothing for, of the counts a file holds by turn
-    (:func:`_event_asked`: cards discarded, cards in your hand)."""
+    """What the condition of ``node`` asks (:attr:`BodyLink.asks`)."""
     for cond in (*boosts._conditions(unit, node), *_limits(unit)):  # noqa: SLF001
         if cond is None or cond is MISSING:
             continue
         if terms.condition_leaf(cond) in boosts.PAID_THEN:
             # "you may pay {1}. If you do": what the line before it waits for
             continue
-        return holds.turn_asks(cond) or _event_asked(cond)
+        return what_is_asked(cond)
     return None
+
+
+def what_is_asked(cond: object) -> tuple[str, int, bool] | None:
+    """What a condition asks (:attr:`BodyLink.asks`), by the one reader
+    (``holds.turn_asks``); what it names nothing for, of the counts a file holds by turn
+    (:func:`_event_asked`: cards discarded, cards in your hand)."""
+    return holds.turn_asks(cond) or _event_asked(cond)
 
 
 def _limits(unit: AbilityUnit) -> tuple[object, ...]:

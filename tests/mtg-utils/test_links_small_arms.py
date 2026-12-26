@@ -125,15 +125,11 @@ def test_a_permanent_given_up_as_a_price_is_not_counted_twice():
 @pytest.mark.parametrize(
     ("name", "least", "most"),
     [
-        # .75 uses find a permanent card of 3 or less on .645 of the copies seen (its
-        # hand arm's .563 over .873), a Mount is there on .127, asked once: at most .082,
-        # and the creature cards among them alone are read
-        ("Shepherd of the Clouds", 0.065, 0.083),
-        # .84 arrivals by turn (.26 on turn 3, .12, .11, .09, .08, .06 ...), .468 of them
-        # sneaked in beside the unblocked attacker she takes the place of, so she hits
-        # THAT turn (CR 702.190b); a creature card in your graveyard on .09 of the third
-        # turns, then .27, .47, .65, .78, .86: .185, less the card she sends there
-        ("Karai, Future of the Foot", 0.163, 0.19),
+        # .700 logged uses, each with its target (.95 of it kept), a Mount there on .127
+        ("Shepherd of the Clouds", 0.078, 0.092),
+        # .594 logged hits, each with a creature card to choose (.95 of it kept), .468 of
+        # them by one that was sneaked in this turn (CR 702.190b)
+        ("Karai, Future of the Foot", 0.25, 0.28),
     ],
 )
 def test_the_battlefield_arm_is_its_share_of_the_return(name, least, most):
@@ -154,11 +150,11 @@ def test_an_arm_with_a_condition_of_its_own_beside_the_lines_keeps_it():
 
 
 def test_a_hero_put_from_the_hand_is_counted_by_its_sets_hands():
-    """Origin of the Avengers, chapter II: .70 uses (from turn 3 on), a hand of about
-    five cards, .575 of them no land, .302 x .655 of those a Hero under four mana: .57 a
-    use, less where the hand is spent: .35."""
+    """Origin of the Avengers, chapter II: .881 uses by its own count (from turn 3 on), a
+    hand of about five cards, .575 of them no land, .302 x .655 of those a Hero under
+    four mana: .57 a use, less where the hand is spent, .48: .42."""
     got = ar.arrivals(test_card("Origin of the Avengers"), LIMITED)
-    assert 0.29 < got.yours_creature.value < 0.40
+    assert 0.37 < got.yours_creature.value < 0.47
     assert _silent("Origin of the Avengers") == set()
 
 
@@ -272,9 +268,9 @@ def test_the_price_an_aura_hands_out_with_its_card_stays_its_own():
 @pytest.mark.parametrize(
     ("name", "least", "most"),
     [
-        # .73 arrivals (.19 on turn 5, .14, .11, .09, .06, .04 ...) x .665 (the payment,
-        # and damage to spare), a 1/1 worth 6.4 on turn 5, 5.9, 5.2, 4.7: 2.7
-        ("Bolg of the North", 2.2, 3.2),
+        # .651 arrivals, paid for on .797 of them; "if excess damage was dealt" is not in
+        # that count and is asked at .7; a 1/1 worth 6.4 on turn 5, 5.9, 5.2, 4.7: 1.9
+        ("Bolg of the North", 1.5, 2.3),
         # the same arrivals x .95; an opponent's yard holds .7 of them on turn 5, 1.1 on
         # 6, 1.4 on 7, 1.8 on 8, and three milled cards are .16 each one more: an Army of
         # 1.2, 1.5, 1.9, 2.3, at 6.4 to 6.9 points a use: 4.7

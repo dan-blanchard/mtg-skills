@@ -224,6 +224,23 @@ def _said(
     return {key: tuple(words) for key, words in out.items()}
 
 
+def _counts_unread(fam: fm.Family, card: dict, board: Board) -> tuple[str, ...]:
+    """The words of the card's own counts behind a line ``fam`` reads 0 for because its
+    link does not tell which line it is (``own_counts.unread``). Not of a land that
+    stands in for the card's own (``families.LAND_DROP``), 0 however often it is
+    fetched."""
+    read = as_read(card, fam.name)
+    links = (link for side in fam.sides for link in fam.built(read, side))
+    if not any(own_counts.unread(read, link, board) for link in links):
+        return ()
+    nothing: dict[str, bool] = {}
+    for link, row in fm.rows_by_way(fam, card_ways(card, board))[0]:
+        if word := own_counts.unread(read, link, board):
+            zero = row["state"] != "sized" and row["why"] != fm.LAND_DROP
+            nothing[word] = nothing.get(word, True) and zero
+    return tuple(word for word, zero in nothing.items() if zero)
+
+
 def _not_read(abilities: Iterable[ac.Ability]) -> tuple[NotRead, ...]:
     out = []
     for a in abilities:
@@ -276,10 +293,11 @@ def card_readout(
         try:
             read = fm.figures_of(fam, card, board, deck)
             figures = _figures(read, rows, read_on, _said(fam, card, board, read, deck))
+            left = (*_left(rows), *_counts_unread(fam, card, board))
         except Exception as exc:  # noqa: BLE001
             errors.append(f"{fam.name}: ERR {type(exc).__name__}: {str(exc)[:160]}")
             continue
-        out.append(FamilyReadout(_label(fam), figures, _left(rows)))
+        out.append(FamilyReadout(_label(fam), figures, left))
     for cfam in fm.CARD_FAMILIES:
         if not row.get(cfam.name):
             continue

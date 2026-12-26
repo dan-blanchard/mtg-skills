@@ -679,6 +679,7 @@ ZERO_ANSWERS = frozenset(
         NOTHING_ON_THIS_SIDE,
         LOWERS_ITSELF,
         ct.WARPED_NOTHING,
+        ct.IN_ITS_OWN_COUNT,
         di.PAID_OTHERWISE,
         di.AS_IT_WOULD_HAVE,
         fi.UNHURT,

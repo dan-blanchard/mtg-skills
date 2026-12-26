@@ -4,6 +4,8 @@ stocks; the uses by the shared machinery), on real cards through the public entr
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from mtg_utils._analysis.links import animated as an
@@ -16,6 +18,8 @@ from mtg_utils._analysis.links.opened import ALL, as_read, open_lines
 from mtg_utils.testkit import test_card
 
 LIMITED, BRAWL = BOARDS["limited"], BOARDS["brawl"]
+#: limited with no card's own counts, where a hand figure is the kind's
+KINDS = replace(LIMITED, own_counts=False)
 
 
 def _near(value: float, hand: float) -> bool:
@@ -30,9 +34,10 @@ def _near(value: float, hand: float) -> bool:
         ("Soulstone Sanctuary", 5.227, 6.524),  # the 1.14: from the code
     ],
 )
+# invariant: the kind's hand figure, on the board without a card's own counts
 def test_a_land_that_becomes_a_creature_for_good(name, limited, brawl):
     card = test_card(name)
-    for board, hand in ((LIMITED, limited), (BRAWL, brawl)):
+    for board, hand in ((KINDS, limited), (BRAWL, brawl)):
         got = an.presence(card, board)
         assert _near(got.value, hand), (name, got.value)
         assert got.status == qp.QUICK

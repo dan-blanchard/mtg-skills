@@ -63,7 +63,15 @@ from typing import Any, NamedTuple, cast
 
 from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import cost_impact as ci
-from mtg_utils._analysis.links import fed, gates, having, holds, how_many, how_often
+from mtg_utils._analysis.links import (
+    fed,
+    gates,
+    having,
+    holds,
+    how_many,
+    how_often,
+    own_counts,
+)
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.choices import own_choice
@@ -1014,7 +1022,7 @@ def _by_word(
     )
     if no_row or paid_by_a_land or turned_up or uncounted:
         return 0.0, word
-    comes = 1.0
+    comes, factor = 1.0, qp.factor(row)
     shares: Callable[[int, float], float] = _Shares(board, kinds)
     if word == SYMMETRIC:
         link = replace(link, whose="yours")
@@ -1029,7 +1037,8 @@ def _by_word(
                 arrival_profiles(mi.printed_value(card), board, mi.stays_as(card)),
             )
         there = _mean_chance(link, card, board)
-        comes *= 1.0 if there is None else there / qp.factor(row)
+        comes *= 1.0 if there is None else there / factor
+        counted = own_counts.on(card, link, board).own_use
         link = replace(
             link,
             kind="land_play",
@@ -1041,6 +1050,15 @@ def _by_word(
             conditional=False,
             unpriced=(),
         )
+        if counted is not None and counted.holds:
+            # the event, the condition and the price are in the line's own count
+            comes = factor = 1.0
+        elif counted is not None:
+            board = replace(board, own_counts=False)
+            ours = sum(n for _turn, n in mi.card_use_turns(link, card, board))
+            ours *= comes * factor
+            capped = own_counts.level(replace(link, own_use=counted), ((1, ours),))
+            comes *= capped[0][1] / ours if ours else 1.0
     elif own_attack and link.amount:
         got = (
             link.amount
@@ -1071,7 +1089,7 @@ def _by_word(
         link = replace(link, unpriced=())
     held = shares.held if isinstance(shares, _Shares) else None
     got = mi.link_mana(link, card, board, share=shares, held=held)
-    got *= qp.factor(row) * comes
+    got *= factor * comes
     if got <= 0:
         return 0.0, word
     if note is not None:
@@ -1186,6 +1204,19 @@ def link_used(
     if got and _arrives_untapped(link):
         return got, ARRIVAL
     return got, ""
+
+
+def counted_too_late(link: ManaLink, card: dict, board: Board) -> bool:
+    """Whether ``link`` puts lands on the turns its line was used, each too late to give
+    what its use asks (:data:`ABOVE_ITS_PRICE`; Thrasios, Triton Hero). Not said of a
+    number of lands nobody read ("all land cards from your graveyard"), which the mana
+    here counts as one."""
+    if link.counted and link.amount is None:
+        return False
+    return (
+        own_counts.on(card, link, board).own_use is not None
+        and mi.link_mana(link, card, board, gross=True) > 0
+    )
 
 
 def for_them(link: ManaLink) -> bool:

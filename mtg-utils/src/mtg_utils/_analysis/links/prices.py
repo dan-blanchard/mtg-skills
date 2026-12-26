@@ -253,13 +253,20 @@ def bought_by_its_count(card: dict, unit: str, board: Board) -> bool:
     it is paid with is no purchase."""
     from mtg_utils._analysis.links import families as fa
 
+    def is_of_it(named: str, got: object) -> bool:
+        """A link of mana or of a cost names its line by the ability's key alone."""
+        if named:
+            return named == unit
+        at = gates.unit_of(card, got)
+        return at is not None and f"{at[0].name}|{at[1]}" == unit
+
     return any(
         getattr(own_counts.where_read(card, got, board), "own_use", None) is not None
         for row in fa.FAMILIES
         if row.counted is not None
         for side in row.sides
         for got in row.counted(card, side)
-        if row.unit(got) == unit and not pa.is_given_up(row.role(got), got)
+        if is_of_it(row.unit(got), got) and not pa.is_given_up(row.role(got), got)
     )
 
 

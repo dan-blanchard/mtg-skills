@@ -5,7 +5,7 @@ files:
 kind: measured
 script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/)
 sha256:
-  - c63f78eed71949d5b26cffded28ad50308445097538ad3e5533db159f1b5ae94
+  - c2f0d044213b860e41c317fd9000b78a2e77d922f1b5a23d18c9b840ee9727eb
 ---
 
 ## WHAT IT DOES
@@ -139,4 +139,4 @@ The programs that wrote the file as it stands, by sha256 (first 16): listed.py 8
 
 The same script over more sets replaces the file whole; it is never edited by hand. A move of the pin that cuts a card's
 paragraphs another way leaves entries no unit answers: `own_counts.orphans()` lists them, and their kind's reading serves until
-the file is written again. If players' logs stop being published, the entries stand for the sets they name and no other.
+the file is written again. The few uses the log lists of a mana ability are left out: it uses no stack (CR 605.3b), so they are no count. If players' logs stop being published, the entries stand for the sets they name and no other.

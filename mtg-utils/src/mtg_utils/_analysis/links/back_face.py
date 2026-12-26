@@ -52,7 +52,7 @@ from typing import TYPE_CHECKING, Any
 from mtg_utils._analysis.card_reads import card_read, whole
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import face_down as fd
-from mtg_utils._analysis.links import having, nth_event, walker_turns
+from mtg_utils._analysis.links import having, nth_event, own_counts, walker_turns
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.creature_body import (
     CreatureBody,
@@ -67,6 +67,7 @@ from mtg_utils._analysis.links.impact import (
     Stays,
     _own_stay,
     arrival_class,
+    arrival_profiles,
     from_turn,
     printed_value,
     returns_input,
@@ -191,7 +192,9 @@ class Turning:
     ``taps`` the card, and whether its controller chooses to turn it. ``cell``: the
     oracle id of a card read on its own counted cell; ``again``: how the back of such a
     card leaves again; ``card``: the oracle id of a card whose own share of its kind's
-    turning is counted (a craft's: its own returns, ``material`` in the count)."""
+    turning is counted (a craft's: its own returns, ``material`` in the count);
+    ``uses``: how often a copy paid for it by own turn, from the first
+    (:func:`times_paid`), for a card that ``stays`` as that kind."""
 
     kind: str
     mana: int = 0
@@ -204,6 +207,8 @@ class Turning:
     cell: str = ""
     again: Again | None = None
     card: str = ""
+    uses: own_counts.Curve = ()
+    stays: Stays = ""
 
     @property
     def crafted(self) -> bool:
@@ -434,8 +439,72 @@ def way(card: dict) -> Turning | None:
     where the back is no creature (the games count none), or the way is not read
     (:func:`unread_back`; an instant or sorcery in front). A craft is read, on the
     counted chance of its material (:func:`material_chance`)."""
-    how = _way(card)
-    return None if how is None else _by_its_own(how, card)
+    how, front = _way(card), _front_tree(card)
+    if how is None or front is None:
+        return None
+    turns = [n for n, unit in enumerate(front.units) if turns_over(unit)]
+    how = _by_its_own(how, card)
+    return replace(how, uses=times_paid(card, front, turns), stays=stays_as(card))
+
+
+def times_paid(card: dict, tree: ConceptTree, units: Sequence[int]) -> own_counts.Curve:
+    """How often an average copy of ``card`` paid for the ability at ``units`` of
+    ``tree``, by own turn from the first, by its line's own count, which only a board
+    that reads those (``Board.own_counts``) may read: nothing where it has none, asks
+    what else there is, or is not paid for."""
+    if len(units) != 1 or tree.units[units[0]].kind != "Activated":
+        return ()
+    counted = own_counts.use(card, f"{tree.name}|{units[0]}")
+    if counted is None or not counted.holds:
+        return ()
+    return tuple(count * counted.taken for count in counted.uses)
+
+
+def paid_said(card: dict, how: Turning | None, board: Board) -> tuple[str, ...]:
+    """What a readout says of the counted payments for ``how``, ``()`` for none read."""
+    if how is None or how.kind == AGAIN or not _is_counted(how, board):
+        return ()
+    return (own_counts.said_paid(card, how.uses),)
+
+
+def payments(how: Turning, board: Board) -> float | None:
+    """The counted payments for ``how`` over a game, each at the price of a mana that
+    had a use on its turn, ``None`` where ``board`` reads none: every payment, whatever
+    became of the copy on that turn."""
+    if not _is_counted(how, board):
+        return None
+    return sum(n * tapped_price_on(t, "use") for t, n in enumerate(how.uses, 1))
+
+
+def _is_counted(how: Turning, board: Board) -> bool:
+    """Whether ``board`` reads how often the card itself paid for its turning."""
+    return board.own_counts and any(how.uses)
+
+
+@cache
+def _by_its_uses(
+    how: Turning, board: Board, mana_value: float
+) -> Mapping[int, tuple[float, ...]]:
+    """By the own turn a copy is cast on, the share of such copies that have paid, by
+    the end of each own turn from it on: the counted uses of a turn are of the copies
+    out on it that have not paid before, each of them as likely (stated), and once a
+    copy (LOW on a late turn that counts more of them than our stay leaves out)."""
+    paid: dict[int, float] = {}
+    out: dict[int, list[float]] = {}
+    here = {
+        cast: dict(profile)
+        for cast, profile in arrival_profiles(mana_value, board, how.stays)
+    }
+    for turn in range(len(board.reaches)):
+        there = {cast: row[turn] for cast, row in here.items() if turn in row}
+        free = sum(weight * (1 - paid.get(cast, 0.0)) for cast, weight in there.items())
+        used = how.uses[turn - 1] if 0 < turn <= len(how.uses) else 0.0
+        pays = min(1.0, used / free) if free else 0.0
+        for cast in there:
+            before = paid.get(cast, 0.0)
+            paid[cast] = before + pays * (1 - before)
+            out.setdefault(cast, []).append(paid[cast])
+    return {cast: tuple(shares) for cast, shares in out.items()}
 
 
 def _by_its_own(how: Turning, card: dict) -> Turning:
@@ -849,7 +918,8 @@ def turned(
     counted on its own card: come by then, :func:`_crafted_by`). Paid for: by own turns
     since the mana you have first fits the cost (``Board.your_mana``, split between the
     two whole amounts around its mean), less the card's own on the turn it is cast; a
-    cost with {T} waits a turn (CR 302.6)."""
+    cost with {T} waits a turn (CR 302.6). By the card's own uses where no share of it
+    is counted (:func:`_by_its_uses`)."""
     if how.nth is not None:
         row = back_faces_input()["kinds"][NTH]
         if (how.nth.least, how.nth.event) == (row["least"], row["event"]):
@@ -868,6 +938,9 @@ def turned(
         return _crafted_by(how, board, cast, turn)
     if _CURVES.get(how.kind, how.kind) != PAID:
         return _share(how, turn - cast)
+    if _is_counted(how, board) and not how.card:
+        shares = _by_its_uses(how, board, mana_value).get(cast)
+        return _at(shares, turn - cast) if shares else 0.0
     return since_paid(
         how.mana,
         lambda turns: _share(how, turns),
@@ -1083,6 +1156,9 @@ def asked(card: dict, board: Board) -> Asked:
         return Asked(how.mana * sum(x * tapped_price_on(t, "use") for t, x in come), 0)
     if how is None or not (how.mana or how.life):
         return Asked(0, 0)
+    symbol = back_faces_input()["rules"]["phyrexian_life"]
+    if (spent := payments(how, board)) is not None:
+        return Asked(how.mana * spent, how.life * symbol * sum(how.uses))
     casts = (
         bp.profiles(card, board)
         if card_body(card).creature or not of_every_cast(how)
@@ -1097,8 +1173,7 @@ def asked(card: dict, board: Board) -> Asked:
             used += new * tapped_price_on(turn, "use")
             paid += new
             before = now
-    rules = back_faces_input()["rules"]
-    return Asked(how.mana * used, how.life * rules["phyrexian_life"] * paid)
+    return Asked(how.mana * used, how.life * symbol * paid)
 
 
 def presence(card: dict, board: Board) -> bp.Presence:

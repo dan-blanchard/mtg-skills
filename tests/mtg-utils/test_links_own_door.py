@@ -3,6 +3,7 @@ counted ability goes off as often as it did"): cards drawn, seen and lost, life,
 mill, graveyards and the events of no number of their own. Real cards against the file (``data/own_counts.json``); each range is worked by hand from the
 card's uses a copy there and the general delivered share, .95."""
 
+import math
 from itertools import pairwise
 
 import pytest
@@ -15,9 +16,10 @@ from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import own_counts as oc
 from mtg_utils._analysis.links import paid
+from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.graveyard_impact import graveyard_cards_moved
-from mtg_utils._analysis.links.impact import BOARDS, LIMITED
+from mtg_utils._analysis.links.impact import BOARDS, LIMITED, body_use_turns
 from mtg_utils._analysis.links.life import card_life_links
 from mtg_utils._analysis.links.mill_impact import cards_milled
 from mtg_utils._analysis.links.tap_impact import permanents_tapped
@@ -182,13 +184,20 @@ def test_a_trigger_on_every_turn_serves_the_player_whose_turn_it_is():
 @pytest.mark.parametrize("name", ["Zariel, Archduke of Avernus", "Pestbrood Sloth"])
 def test_an_ability_handed_to_a_token_has_no_count(name):
     """Zariel makes Devils "with 'When this token dies, it deals 1 damage to any
-    target'", 1.668 a copy: the log counts the making, not the deaths."""
+    target'", 1.668 a copy: the log counts the making, not the deaths. As many of those
+    made die as of our own reading's: .42 of them (.40), .60 of the Sloth's (.55), a
+    few more, for the counted ones are made a little sooner."""
     card = testkit.test_card(name)
     link = next(one for one in card_life_links(card) if one.delivery == "granted:token")
     assert oc.use(card, link.unit) is not None
     assert oc.on(card, link, COUNTED) is link
-    turns = lim.card_use_turns(link, card, COUNTED)
-    assert turns == lim.card_use_turns(link, card, LIMITED)
+    (maker,) = card_body_links(card)
+    share = [
+        math.fsum(n for _t, n in lim.card_use_turns(link, card, board))
+        / math.fsum(n * maker.count for _t, n in body_use_turns(card, maker, board))
+        for board in (COUNTED, LIMITED)
+    ]
+    assert share[1] < share[0] < 1.12 * share[1] < 0.65
 
 
 # ── a line whose deck feeds it ───────────────────────────────────────────────
