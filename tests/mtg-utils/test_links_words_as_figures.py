@@ -71,7 +71,7 @@ def test_a_bite_with_no_pump_and_a_pump_in_another_mode_stay():
     assert tr.tricks(card("Bite Down"), LIMITED).damage == 0
     got = tr.tricks(card("Epic Fight"), LIMITED)
     assert _near(got.kills, 0.0930)
-    assert _near(got.kept, 0.2235)
+    assert _near(got.kept, 0.0546)  # a sorcery: what the counted ones kept
     assert _near(got.damage, 0.6624)
 
 

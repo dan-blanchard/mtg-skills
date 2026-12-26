@@ -19,13 +19,13 @@ left out:
 |---|---:|---:|
 | Take Up the Shield | 1.156 | 1.677 |
 | Archenemy's Charm | 1.156 | 2.197 |
-| Archon's Glory | .779 | 1.482 |
+| Archon's Glory | .743 | 1.412 |
 | Revelation of Power | .425 | .807 |
 | Practiced Offense, its lifelink option | 1.156 | 1.677 |
 | Rush of Battle | .143 | .272 |
 
 Worked apart from the code: .744 casts, .7 of whose creatures deal their damage, 2.22 power and the raise. These six are all of
-limited's; outside it, for example, Vampire's Bite .809 to 1.903, and Angelfire Ignition 1.156 to 2.197 with .98 to 1.87 more by
+limited's; outside it, for example, Vampire's Bite .435 to 1.024, and Angelfire Ignition 1.156 to 2.197 with .98 to 1.87 more by
 its flashback. A lifelink for all beside a keyword that the rows of a pump of
 all do not hold is each attacker's too: Ready // Willing 1.115 to 1.869.
 
@@ -37,7 +37,8 @@ the life points". A mode that is worth nothing in that unit is not taken.
 - Fortify takes +2/+0: 3.65 points against 2.19 on limited, 2.35 against 1.56 on Brawl. On Commander it keeps +0/+2: a life
   point there is half of limited's and one of three opponents'.
 - Invigorated Rampage takes +4/+0 on one creature (1.886 damage); Alchemist's Gift takes lifelink (1.677 life).
-- Charge the Sanctum, Akroma's Will and Practiced Offense keep the mode they had.
+- Charge the Sanctum and Practiced Offense keep the mode they had, Akroma's Will on limited and Brawl; on Commander it takes
+  lifelink (2.187 life), and reads LOW there: with a commander both modes are taken.
 
 **A second strike under a condition adds what it adds.** Violent Urge's double strike with delirium deals .530, not .569: the
 first strike's own damage is taken off before the condition's share.
@@ -53,7 +54,5 @@ an Equipment spell or a spell aimed at a creature of yours; the Equipment arm wa
 
 - Seeds of Strength may also put two raises on one creature and the third on another; only the two whole ways are compared: LOW.
 - The life point is the one of own turn 5, whatever turn the pump is cast on.
-- Regent's Authority still reads as +3/+3 and is +2/+2 for the turn either way: the counted rows add its "instead" to what it
-  replaces, for phase types "it gets +1/+1" on the spell itself. HIGH; no card of limited's.
 - An X or a counted number of times still brings an event once: LOW.
 - Danitha's Equipment arm is the ladder's tenth a turn, as for every kind that no file counts: HIGH in a deck with none.

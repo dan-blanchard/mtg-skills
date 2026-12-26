@@ -2436,14 +2436,17 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             out.append(Ability(u["face"], u["unit"], A, sub, A, "boost", 0.0, STATED))
             continue
         if learned:
-            out.append(
-                _learned_line(
-                    u["face"],
-                    u["unit"],
-                    learned,
-                    conditional=bool(u.get("conditional")),
-                )
+            line = _learned_line(
+                u["face"],
+                u["unit"],
+                learned,
+                conditional=bool(u.get("conditional")),
             )
+            half = f"{learned}/yours"
+            if u.get("yours_too") and half in LEARNED:
+                # a ban on every player: the opponent's half and yours, two kinds
+                line = replace(line, kinds=(*line.kinds, half))
+            out.append(line)
             continue
         out.append(Ability(u["face"], u["unit"], E, _e_sub(u), _e_group(u)))
     if rules.owner_list:

@@ -2114,6 +2114,7 @@ def _amount_at(tree: ConceptTree, unit: AbilityUnit, link: DrawLink) -> DrawLink
             own = getattr(unit.node, "valid_card", None)
             if key == how_many.POWER and not before and tag_of(own) == "SelfRef":
                 key = having.OWN_POWER  # "whenever this attacks, ... its power"
+            key = how_many.of_its_own_hit(key, unit.node, before)
             return replace(link, amount_at=(key, times or 1)) if key else link
     if link.counts in ("EventContextAmount", "Toughness"):
         # a handed-out trigger's own event ("deals combat damage to a player, draw that
@@ -3003,7 +3004,8 @@ def _step_links(
             up_to=kind == "up_to",
             also=also,
             per_discarded=counts in _COUNTS_WHAT_LEFT
-            and bool(facts.get("hand") or facts.get("discards")),
+            and bool(facts.get("hand") or facts.get("discards"))
+            and facts.get("discard_when") != "after",
             **facts,
         )
     elif tag == "Connive":
@@ -3088,6 +3090,13 @@ def _step_links(
     elif tag == "SearchOutsideGame" and getattr(node, "destination", None) == "Hand":
         amount, kind, counts = count_amount(getattr(node, "count", None))
         facts = _base(read, step, "to_hand", tag, "CR 121.5 + 108.3b", "yours")
+        if (lasts := effect_wrapper_field(read.root, node, "duration")) is not None:
+            # "You may play a card you own from outside the game this turn"
+            facts |= {
+                "route": "play",
+                "rule": f"{ROUTES['play']} + 108.3b",
+                "window": _window(lasts),
+            }
         facts["from_zone"] = "Outside"
         yield DrawLink(
             whose="yours",
@@ -5502,7 +5511,8 @@ def _own_count(unit: AbilityUnit, link: DrawLink) -> DrawLink:
     cards split into two piles, whoever splits and picks (CR 700.3d: a pile can hold
     none, so stated LOW), none of the rest counted as a choice of yours; the cards
     drawn past those you choose to discard ("that many cards plus one": none need be,
-    and what is discarded is made good)."""
+    and what is discarded is made good); of a hand discarded for as many cards but one,
+    the one it does not give back, a card given up (Dark Deal)."""
     nodes = [c.node for c in unit.effects]
     look = next((n for n in nodes if tag_of(n) in ("Dig", "RevealTop")), None)
     count = getattr(look, "count", None)
@@ -5530,7 +5540,23 @@ def _own_count(unit: AbilityUnit, link: DrawLink) -> DrawLink:
             inner = getattr(getattr(count, "inner", None), "qty", None)
             if tag_of(node) == "Draw" and tag_of(inner) == "EventContextAmount":
                 past = int(getattr(count, "offset", 0))
-                if past <= 0:  # "that many cards minus one": fewer than you gave up
+                everyone = tag_of(getattr(unit.node, "player_scope", None)) == "All"
+                if (
+                    past < 0
+                    and link.hand == "graveyard"
+                    and (everyone or link.whose != "each")
+                ):
+                    return replace(
+                        link,
+                        route="discard",
+                        rule=ROUTES["discard"],
+                        verb="Discard",
+                        amount=-past,
+                        amount_kind="fixed",
+                        discard_when="",
+                        hand="",
+                    )
+                if past <= 0:  # fewer than you gave up
                     return link
                 return replace(
                     link, amount=past, amount_kind="fixed", discard_when="", discards=0

@@ -94,8 +94,9 @@ CASTS = (
 )
 
 # ── the words: why the ambush, or one of its parts, reads 0 ──────────────────────────
-#: A body that enters tapped on the opponent's turn alone can block nothing there (CR
-#: 509.1a: the chosen blockers must be untapped): its ambush is 0, a stated answer.
+#: A body that enters tapped, always or on the opponent's turn alone, can block nothing
+#: there (CR 509.1a: the chosen blockers must be untapped): its ambush is 0, a stated
+#: answer.
 ENTERS_TAPPED_THERE = "enters tapped on the opponent's turn: it can block nothing there"
 NONCREATURE = (
     "flash on a noncreature or a face that is not the front: M-F read front creature"
@@ -239,7 +240,7 @@ def ambush_row(card: dict) -> tuple[str, str, frozenset[str]]:
     if front is None or not body.creature or not flash:
         return "", NONCREATURE, frozenset()
     face = front.name
-    if body.tapped_entry.on_theirs:
+    if body.enters_tapped or body.tapped_entry.on_theirs:
         return "", ENTERS_TAPPED_THERE, frozenset()
     if _kill_counted(card):
         return "", COUNTED_KILL, frozenset()

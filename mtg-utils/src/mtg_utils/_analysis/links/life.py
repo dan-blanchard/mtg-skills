@@ -77,6 +77,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     _iter_typed_nodes,
     ability_cost,
     aggregate_filter,
+    an_opponent_may,
     attacking_player_side,
     chapter_number,
     controller_side,
@@ -1031,9 +1032,10 @@ def _opposing(read: _Read, slot: object) -> str:
     a land an opponent controls enters": Polluted Bonds), the player your own creature
     deals combat damage (CR 506.2: Krydle), the controller of the creature that blocks
     or is blocked by it (Assembled Alphas), each player of a "for each opponent who
-    doesn't" (Braids); ``""`` for any other ("whenever a player casts" is both sides':
-    :func:`_by_caster`). The creature an Equipment or an Aura is on, or that has the
-    trigger from another permanent, is yours unless its holder is an opponent
+    doesn't" (Braids), the opponent who took the choice the trigger offers ("Any
+    opponent may have you ..."); ``""`` for any other ("whenever a player casts" is both
+    sides': :func:`_by_caster`). The creature an Equipment or an Aura is on, or that has
+    the trigger from another permanent, is yours unless its holder is an opponent
     (Quietus Spike, Ninja's Blades)."""
     node, tag = read.trigger, tag_of(slot)
     if node is None:
@@ -1057,7 +1059,7 @@ def _opposing(read: _Read, slot: object) -> str:
             player_scope_tag(getattr(n, "player_scope", None))
             for n in iter_typed_nodes(getattr(node, "execute", None))
         } - {None}
-        return "theirs" if scopes == {"Opponent"} else ""
+        return "theirs" if scopes == {"Opponent"} or an_opponent_may(node) else ""
     return ""
 
 

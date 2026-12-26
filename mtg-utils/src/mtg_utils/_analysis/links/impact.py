@@ -706,6 +706,8 @@ class Arrival:
     #: seven or more) to the share of SEEN copies cast on each own turn
     #: 1..21 (index 0 unused). Empty: on curve.
     rows: tuple[tuple[str, tuple[float, ...]], ...] = ()
+    #: Whether the card's own turns are stated in part (:func:`past_the_table`).
+    stated: bool = False
 
     def first(self, mana_value: float) -> int:
         """The first own turn a card of ``mana_value`` can be cast."""
@@ -1088,20 +1090,55 @@ def _on_half_rows(board: Board, kind: str, cls: str, name: str) -> Board:
         half, value, *whose = key.split("|")
         if half == kind and whose in ([], [name]):
             rows[f"{cls}|{value}"] = tuple(held[key])
-    if not rows:
-        return board
+    return _with_rows(board, tuple(rows.items())) if rows else board
+
+
+@functools.cache
+def _with_rows(
+    board: Board,
+    rows: tuple[tuple[str, tuple[float, ...]], ...],
+    *,
+    stated: bool = False,
+) -> Board:
+    """``board`` with ``rows`` in the place of its arrival table's own (``stated``:
+    not counted whole)."""
 
     def read(arrival: Arrival) -> Arrival:
         if not arrival.rows:
             return arrival
-        table = tuple(sorted({**dict(arrival.rows), **rows}.items()))
+        table = tuple(sorted({**dict(arrival.rows), **dict(rows)}.items()))
         first = getattr(arrival, "first_cast", None)
         if first is None:
-            return replace(arrival, rows=table)
+            return replace(arrival, rows=table, stated=stated)
         # a card cast for less, or again: what it is read against comes out so too
         return replace(arrival, rows=table, first_cast=read(first))
 
     return replace(board, arrival=read(board.arrival))
+
+
+def past_the_table(mana_value: float, board: Board) -> Board:
+    """``board`` for a card of a mana value past the arrival table's last row, which
+    holds every dearer card and those whose cost is cut (``data/arrival.json``'s
+    ``past_seven``): that card's own rows in the place of the last. ``board`` itself
+    for a mana value the table has, and on a board with no such rows."""
+    held = (_ARRIVAL_DATA.get("past_seven") or {}).get("rows") or {}
+    table = held.get(board.name) or {}
+    if not table or not board.arrival.rows:
+        return board
+    values = sorted({int(key.split("|")[1]) for key in table})
+    asked = min(math.ceil(mana_value), values[-1])
+    if asked < values[0]:
+        return board
+    last = values[0] - 1
+    return _with_rows(
+        board,
+        tuple(
+            (f"{cls}|{last}", tuple(row))
+            for cls, value, row in ((*key.split("|"), table[key]) for key in table)
+            if int(value) == asked
+        ),
+        stated=True,
+    )
 
 
 #: The counted arrival of an adventurer's permanent by the class it comes out as

@@ -36,10 +36,16 @@ def _level() -> dict:
 
 
 def test_the_arrival_file_is_the_scripts_byte_for_byte():
-    digest = hashlib.sha256(
-        files("mtg_utils").joinpath("data/arrival.json").read_bytes()
-    ).hexdigest()
-    assert digest == "41defcef5bc8b79696f9a39691671414ff24fd62a913ccfe03a4562115d2ea2d"
+    """The hold's script wrote all but the block of the cards past the table's last row,
+    which ``impact/judged-single-2/past_seven.py`` added."""
+    raw = files("mtg_utils").joinpath("data/arrival.json").read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    assert digest == "16168b9adb6f3001e1c9d9118a72eafcd9f6d0da8012a6d50b8fd23e10c05c80"
+    held = json.loads(raw)
+    assert held.pop("past_seven")
+    rest = json.dumps(held, indent=1, ensure_ascii=False) + "\n"
+    digest = hashlib.sha256(rest.encode()).hexdigest()
+    assert digest == "16168b9adb6f3001e1c9d9118a72eafcd9f6d0da8012a6d50b8fd23e10c05c80"
 
 
 def test_the_level_says_what_it_is():

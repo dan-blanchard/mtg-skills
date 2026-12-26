@@ -9139,7 +9139,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **A forced block is read as a plain pump** (Compelled Duel, +3/+3 "and must be blocked this turn if able"): little gets through and the blocker
   mostly dies. The life part is HIGH by several times, the creatures removed LOW. Same for every pump beside `MustBeBlocked`.
 - **Two keywords printed in one line** are read as one raise (Flying Crane Technique's flying and double strike for all): LOW.
-- **Cantrip and sorcery pumps** (rows R3, R4) are not split; a sorcery reads the instants' cells (B6.1), HIGH.
+- **Cantrip and sorcery pumps** (rows R3, R4) are not split; a sorcery's kills and damage read the instants' cells (B6.1), HIGH.
 
 ### Left by "what the review of the split pumps found" (2026-12-25)
 
@@ -9226,9 +9226,6 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   deck, which is what own value means, and LOW for the player who aims at him on purpose (fit's part). The figure does not say so.
 - **Several raises of one spell on fewer creatures than raises** (Seeds of Strength: two on one, the third on another): only the two
   whole ways are compared, all on one or each on its own (`trick_impact._wide`). LOW.
-- **Regent's Authority** (+2/+2; for an enchantment or legendary creature a +1/+1 counter and +1/+1 instead) reads as +3/+3, and is
-  +2/+2 for the turn either way: phase types "it gets +1/+1" on the spell itself (`SelfRef`) below the "instead" it does mark, and
-  `trick_impact._pump` adds every raise of the unit. For our parser: that "it" is the target. No card of limited's pool.
 - **The better mode of a pump is chosen by the life point of own turn 5** (row B6.13), whatever turn it is cast on.
 
 ### Left by "what a look, a permission or a return holds of its kind" (2026-12-25)
@@ -9311,3 +9308,27 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   noncreature of yours (Don & Leo, Problem Solvers). Both keep their word, and so does the Saga side of Clive, Ifrit's Dominant, which
   exiles itself and comes back front face up.
 - **Another creature's fight as yours arrives, and later fights by an ability**: two counts of the loss differ, or there is no count.
+
+### Left by "small kinds and single cards" (2026-12-25)
+
+- **Costs of more than seven mana not read as they are paid**: an aftermath card stands in the arrival table at both halves' cost
+  (Dusk // Dawn at nine mana, its first half costs four; LOW, as before); a prototype's cheaper cast is no way of its card yet
+  (Skitterbeam Battalion, {3}{R}{R} for a 2/2: LOW); offering (Patron of the Orochi) is no cost feature (LOW). None is in limited's pool.
+- **A creature of seven mana that nothing makes cheaper** was cast on .523 of the copies seen (about 65 cards, 26 sets), and the arrival
+  table's last row says .619, for it holds the cards whose cost is cut: HIGH by a fifth. The block `past_seven` of `arrival.json` begins at
+  eight; a row for seven would move every such body. Brawl's and Commander's tables end at seven too, with no counts of their own.
+- **"Draw that many cards" granted by an effect** (Hunter's Prowess, Subterfuge; Kosei, Penitent Warlord to itself) reads one card, not the
+  power that hits: LOW. The Treasures and the life lost of the same words (Kain, Traitorous Dragoon) read one and none.
+- **A Role's own scry** (Unassuming Sage, Living Lectern, Splashy Spellcaster, Spellbook Vendor: the Sorcerer Role) is a token's text, which no link
+  reads. LOW; row B4.3 says so.
+- **A card that returns itself and makes something as it enters** (Haunted Dead; Grafted Butcher, Haunt of the Dead Marshes) says that the second
+  time is not counted. LOW: Haunted Dead returns .28 times, a 1/1 flyer each.
+- **Thrasios, Triton Hero's land** asks the whole {4} of the land arm alone, and the card it draws otherwise none. One card.
+- **A pump sneaked in in combat** (Karai's Technique) keeps what a sorcery's does: LOW. **A strike keyword on a sorcery** (Assault Strobe)
+  keeps what an instant's does: HIGH.
+- **Elspeth Resplendent's +1** has four options and one +1/+1 counter, and `trick_impact._power_given` counts the counter four times. No figure
+  reads a loyalty ability's lifelink yet.
+- **An "it" that phase types as the spell itself, with no mark of ours** (for our parser; the overlay's `overlay-arm-anaphoric-pump` marks a
+  `Pump` alone): Traitor's Clutch, Break Out, Anzrag's Rampage, Wake to Slaughter, Aethermage's Touch, Necromantic Selection, Six-Sided Die's
+  base toughness (a keyword or a static); its two -1/-1 counters, Enter the Eternities, Ecstatic Beauty (counters). Blood Lust's target stands in
+  its condition's words alone.

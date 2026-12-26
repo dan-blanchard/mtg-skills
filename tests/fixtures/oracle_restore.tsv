@@ -402,6 +402,7 @@ Applied Geometry	rr
 Apprentice Sharpshooter	r
 April O'Neil, Hacktivist	r
 April O'Neil, Kunoichi Trainee	s
+April, Reporter of the Weird	r
 Aquatic Alchemist	s
 Aquus Steed	s
 Arabella, Abandoned Doll	s
@@ -498,6 +499,7 @@ Arm the Cathars	rr
 Arm with Aether	rs
 Arm-Mounted Anchor	usr
 Armageddon	s
+Armaggon, Future Shark	s
 Armed Response	s
 Armed and Armored	rsr
 Armistice	s
@@ -1055,6 +1057,7 @@ Bonfire of the Damned	r
 Bonny Pall, Clearcutter	rr
 Bontu's Last Reckoning	sr
 Booby Trap	srr
+Book Devourer	rr
 Boom Scholar	ss
 Boomerang	s
 Boomerang Basics	sr
@@ -1074,6 +1077,8 @@ Boros Reckoner	sr
 Boros Signet	r
 Boros Strike-Captain	sr
 Borough Backup	su
+Borrowed Grace	ss
+Borrowed Hostility	ss
 Bortuk Bonerattle	u
 Boseiju, Who Endures	ru
 Boseiju, Who Shelters All	ur
@@ -1986,6 +1991,7 @@ Daring Mechanic	s
 Daring Saboteur	rss
 Daring Sleuth	s
 Daring Thief	r
+Daring Thunder-Thief	r
 Daring Waverider	rr
 Dark Betrayal	s
 Dark Confidant	rr
@@ -2932,6 +2938,7 @@ Fblthp, the Lost	ur
 Fealty to the Realm	r
 Fear of Abduction	sr
 Fear of Burning Alive	sr
+Fear of Failed Tests	r
 Fear of Falling	r
 Fear of Immobility	sr
 Fear of Impostors	rr
@@ -3920,6 +3927,7 @@ Hidetsugu's Second Rite	r
 Hieroglyphic Illumination	su
 High Alert	s
 High Fae Negotiator	r
+High Noon	r
 High Perfect Morcant	rr
 High Sentinels of Arashin	s
 High Stride	ss
@@ -5970,6 +5978,7 @@ Pirated Copy	rs
 Pit Automaton	u
 Pit Scorpion	r
 Pitchstone Wall	sr
+Pithing Needle	r
 Pitiless Carnage	ru
 Pitiless Plunderer	s
 Pixie Guide	r
@@ -6374,6 +6383,7 @@ Realmwalker	r
 Realmwright	r
 Reanimate	rs
 Reanimate#2	rs
+Reaper King	s
 Reaper of Flight Moonsilver	s
 Reaper's Talisman	sr
 Reassembling Skeleton	r
@@ -6422,6 +6432,7 @@ Reflector Mage	sr
 Refurbished Familiar	u
 Regal Behemoth	rr
 Regenerate	r
+Regent's Authority	u
 Regisaur Alpha	s
 Regna, the Redeemer	r
 Regrowth	s
@@ -7472,6 +7483,7 @@ Start	s
 Starting Town	rrr
 Startled Awake	sr
 Starving Revenant	s
+Starwinder	r
 Stasis	r
 Static Prison	srr
 Stature, Size Shifter	r
@@ -8416,6 +8428,7 @@ Twins of Discord	rr
 Twinstrike	r
 Twisted Fates	sr
 Twisted Image	rs
+Twisted Riddlekeeper	sr
 Twisted Sewer-Witch	sr
 Two-Headed Hellkite	s
 Ty Lee, Artful Acrobat	rr
@@ -8951,6 +8964,7 @@ Wilhelt, the Rotcleaver	rss
 Will Riker, Assuming Command	s
 Will Riker, First in the Field	u
 Will of the Abzan	rs
+Will of the All-Hunter	uu
 Will of the Jeskai	ru
 Will of the Mardu	rs
 Will of the Sultai	srss
@@ -8987,6 +9001,7 @@ Winter, Tormented Loner	ss
 Wirefly Hive	uuu
 Wiretapping	srr
 Wisecrack	rr
+Wish	r
 Wishclaw Talisman	rrr
 Wispdrinker Vampire	ss
 Witch's Mark	sss
@@ -9077,6 +9092,7 @@ Yavimaya Bloomsage	sr
 Yavimaya Coast	rrs
 Yavimaya Elder	sr
 Yawgmoth Demon	sr
+Yawgmoth's Agenda	r
 Yawgmoth, Thran Physician	sr
 Yawning Fissure	s
 Yedora, Grave Gardener	u

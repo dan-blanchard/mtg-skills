@@ -140,7 +140,11 @@ from mtg_utils._analysis.links.life_impact import (
 )
 from mtg_utils._analysis.links.protection_impact import kept_worth
 from mtg_utils._analysis.links.token_counts import makes_token
-from mtg_utils._card_ir.crosswalk.reads import PROTECTIVE_KEYWORDS, tag_of
+from mtg_utils._card_ir.crosswalk.reads import (
+    INSTEAD_CONDITIONS,
+    PROTECTIVE_KEYWORDS,
+    tag_of,
+)
 from mtg_utils._card_ir.paid_costs import MODES, picks_of, split_id
 from mtg_utils._card_ir.trees import trees_for
 
@@ -657,6 +661,17 @@ def _of_its_use(lk: BoostLink, link: BoostLink) -> bool:
     return lk.unit == link.unit and not another_option(lk, link)
 
 
+def _of_one_cast(lk: BoostLink, link: BoostLink, card: dict) -> bool:
+    """:func:`_of_its_use`, or another mode of a cast that takes them all (``card`` read
+    as a way with more modes than one, ``ways.card_casts``: escalate, entwine, spree):
+    its modes are then instructions of one spell, done one after another (CR 608.2c),
+    and may name one creature (CR 115.3)."""
+    kind, taken = picks_of(split_id(str(card.get("oracle_id") or ""))[1])
+    both = kind == MODES and len(taken) > 1 and lk.ability == link.ability
+    apart = own_choice(lk.option) or own_choice(link.option)
+    return _of_its_use(lk, link) or (both and not apart)
+
+
 def _in_reach(link: BoostLink, card: dict, *, alone: bool) -> list[BoostLink]:
     """The boost links the run's rules look at for ``link``: its faces', or with
     ``alone`` its own use's (:func:`_of_its_use`)."""
@@ -672,9 +687,28 @@ def _pump(
     link: BoostLink, card: dict, *, alone: bool = False, met: bool = False
 ) -> list[BoostLink]:
     """The links that make up the pump :func:`trick_row` reads ``link`` in: a second
-    effect under a condition only with ``met``."""
-    held = (lk for lk in _in_reach(link, card, alone=alone) if one_turn(lk))
-    return [lk for lk in held if met or not lk.conditional]
+    effect under a condition only with ``met``, and one that takes the first one's place
+    ("+4/+0 instead") with the first one's power and toughness left out."""
+    held = [lk for lk in _in_reach(link, card, alone=alone) if one_turn(lk)]
+    plain = [lk for lk in held if not lk.conditional]
+    if not met:
+        return plain
+    second = [lk for lk in held if lk.conditional]
+    placed = {lk.unit for lk in second if _takes_its_place(lk)}
+    return [
+        *(
+            replace(lk, power=0, toughness=0) if lk.unit in placed else lk
+            for lk in plain
+        ),
+        *second,
+    ]
+
+
+def _takes_its_place(link: BoostLink) -> bool:
+    """Whether a second effect is given instead of the first, in each of phase's forms
+    (``reads.INSTEAD_CONDITIONS``: an "instead" on a cost paid has its own)."""
+    asked = link.condition
+    return asked.startswith(_INSTEAD) or asked in INSTEAD_CONDITIONS
 
 
 def trick_row(
@@ -1085,8 +1119,10 @@ def _power_given(link: BoostLink, card: dict, board: Board) -> int:
     """The power a creature gets from the use that gives it ``link``'s keyword: every
     raise, for the turn or for good (a counter, a Role), on whichever line of the spell,
     that is on it, may be on it (another "target creature", CR 115.3) or is on
-    all of yours. Left out, LOW: a raise under a condition of its own, an X or a count,
-    and one on a single creature beside a keyword for all."""
+    all of yours; on an option read alone (``card_reads.part_of``) too, for what the use
+    does whatever is chosen comes with each option. Left out, LOW: a raise under a
+    condition of its own, an X or a count, and one on a single creature beside a keyword
+    for all."""
 
     def on_it(lk: BoostLink) -> bool:
         if lk.who == _GROUP:
@@ -1096,8 +1132,11 @@ def _power_given(link: BoostLink, card: dict, board: Board) -> int:
 
     given = sum(
         (_raised(lk, card, board).power or 0) * (lk.count or 1)
-        for lk in card_boost_links(card)
+        for lk in card_boost_links(whole(card))
         if lk.ability == link.ability
+        # the loyalty abilities of a planeswalker share one key and one use a turn (CR
+        # 606.3): no use does two
+        and (lk.unit == link.unit or not link.loyalty_ability)
         and not another_option(lk, link)
         and lk.side in _SIDES
         and (not lk.conditional or lk.condition == link.condition)
@@ -1377,7 +1416,10 @@ def _unit_trick(
         if (freed := _freed(link, card, board)) is not None:
             return freed
     if not row:
-        got = _alone(link, card, board, met=met) if word in _ALONE else None
+        # modes taken together: on one creature or on one each (:func:`_wide`)
+        several = word == MODAL and len(_each_creatures(link, card)) > 1
+        alone = word in _ALONE and not several
+        got = _alone(link, card, board, met=met) if alone else None
         if got is None and word in _WIDE:
             got = _wide(link, card, board, word)
         if got is None and word == HASTE_WORD and link.base_set:
@@ -1475,12 +1517,15 @@ def _brought(kws: frozenset[str]) -> tuple[str, ...]:
     )
 
 
-def _kept(row: str, given: Given) -> tuple[float, str]:
+def _kept(row: str, given: Given, *, slow: bool = False) -> tuple[float, str]:
     """(your creatures kept by what the pump gives, a copy seen of ``row``; the quick
     row of a stand-in). A row cut by strike keyword too reads the cell of the keyword,
     double strike before first strike, at the nearest toughness counted with it. Else
     the row's own toughness cell, its row pooled's, a plain pump's where neither was
-    counted, or a pump of all's (``kept_from``)."""
+    counted, or a pump of all's (``kept_from``). ``slow``, a sorcery, answers no spell
+    and comes before blocks (CR 307.1): its toughness keeps what it was counted to on
+    the sorceries that pump all, no creature where fewer were kept (:data:`SORCERY_ROW`,
+    its word)."""
     rows, edges = trick_inputs()["rows"], trick_inputs()["read"]["steps"]
     toughness = given.toughness
     at = str(max(e for e in edges if toughness is None or e <= toughness))
@@ -1495,6 +1540,9 @@ def _kept(row: str, given: Given) -> tuple[float, str]:
         if near < int(at):
             stand = GAVE_LESS_ROW
         return cells[str(near)]["saved"], stand
+    if slow and at != str(min(edges)):
+        whole = rows[trick_inputs()["read"]["all"]["sorcery"]]["saved_by_toughness"]
+        return max(whole[at]["saved"], 0.0), ""
     name = rows[row]["split"]["kept_from"][at]
     holder = rows[name]
     of_all = "split" not in holder
@@ -1547,7 +1595,7 @@ def _dealt(row: str, given: Given) -> tuple[Mapping[str, Any], str]:
 
 
 def _events(
-    row: str, given: Given, parts: Collection[str]
+    row: str, given: Given, parts: Collection[str], *, slow: bool = False
 ) -> tuple[dict[str, float], tuple[str, ...]]:
     """(``parts`` of the three events a copy seen of ``row``, for what the pump gives,
     0 for the others; the quick rows of the stand-ins they read). A pump of no power
@@ -1556,7 +1604,7 @@ def _events(
     got = {_KILLS: pooled["kills"], _KEPT: pooled["saved"], _DAMAGE: pooled["damage"]}
     stands: list[str] = []
     if "split" in pooled:
-        got[_KEPT], stand = _kept(row, given)
+        got[_KEPT], stand = _kept(row, given, slow=slow)
         stands += [stand] if _KEPT in parts else []
         cell, stand = _dealt(row, given)
         dealt = {_KILLS, _DAMAGE} & set(parts)
@@ -1583,7 +1631,8 @@ def _read(
     ones (1 on limited for a card with no cut of its own; less for a mode that asks more
     mana than the card, :func:`_as_printed`); a card's own casts (``own_casts``) over
     the casts inside the row's events."""
-    events, stands = _events(row, given, parts)
+    instant = trick_inputs()["population"]["instant"] in face_types(card, link.card)
+    events, stands = _events(row, given, parts, slow=not instant)
     inputs: list[tuple[str, str]] = [(PER_CAST, MEASURED), (CARRIED_CASTS, STATED)]
     measured = _measured(board)
     noted: list[str] = []
@@ -1701,7 +1750,9 @@ def _wide_pump(link: BoostLink, card: dict) -> tuple[BoostLink, ...]:
     held = [
         lk
         for lk in card_boost_links(card)
-        if _of_its_use(lk, link) and one_turn(lk) and not (lk.conditional or lk.parked)
+        if _of_one_cast(lk, link, card)
+        and one_turn(lk)
+        and not (lk.conditional or lk.parked)
     ]
     if (
         any(lk.delivery != _SPELL for lk in held)
@@ -1884,16 +1935,18 @@ def _on_another(link: BoostLink, card: dict, board: Board) -> float:
 
 
 def _each_creatures(link: BoostLink, card: dict) -> tuple[tuple[BoostLink, ...], ...]:
-    """What a spell with no modes gives each creature it pumps, a creature for each
-    object its instructions name (``BoostLink.acts_on``); one for a pump-all, and none
-    where the wide reading does not read the unit."""
+    """What a spell with no modes, or a cast that takes more than one of them, gives
+    each creature it pumps, a creature for each object its instructions name
+    (``BoostLink.acts_on``); one for a pump-all, and none where the wide reading does
+    not read the unit."""
     pump = _wide_pump(link, card)
-    if not pump or pump[0].who == _GROUP or link.key_units > 1:
+    modal = link.key_units > 1 and len({lk.unit for lk in pump}) == 1
+    if not pump or pump[0].who == _GROUP or modal:
         return (pump,) if pump else ()
     by: dict[str, list[BoostLink]] = {}
     for lk in card_boost_links(card):
         if (
-            _of_its_use(lk, link)
+            _of_one_cast(lk, link, card)
             and one_turn(lk)
             and lk.who == _ONE
             and lk.side in _SIDES

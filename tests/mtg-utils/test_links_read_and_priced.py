@@ -133,7 +133,9 @@ def test_a_plot_or_madness_that_saves_nothing_is_a_zero_answer(name):
 def test_turns_in_force(name, board, turns):
     lines = learned.learned_lines(test_card(name), im.BY_KIND[board])
     got = [x.amount for x in lines if x.measure == "turns"]
-    assert got == [pytest.approx(turns, abs=0.02)]
+    # a ban on both players holds yours as long as theirs
+    halves = 1 + (name == "Eidolon of Rhetoric")
+    assert got == [pytest.approx(turns, abs=0.02)] * halves
 
 
 def test_hexproof_for_you_is_learned():
@@ -280,7 +282,7 @@ def test_every_counted_event_kind_has_a_home():
 
 
 #: sha256 of data/learned_lines.json
-TABLE = "98b0cd516895c93efcb8677730cb771ad70e3a2aaa5fa44159223aa020cc55c9"
+TABLE = "12dee626a941aa9a523ff23bdf2818554f62d42237026a7c0db02dd81dc8523b"
 
 
 def test_the_table_is_pinned():

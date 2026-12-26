@@ -540,11 +540,11 @@ def scoped_player_scope(unit: AbilityUnit | None) -> str | None:
     keeps the opponent default. The player a creature of yours dealt combat damage
     to is an opponent (:func:`combat_damage_hits_opponent` — Demon of Loathing's
     "that player sacrifices a creature of their choice"), as is the one who took
-    a choice only an opponent is offered (:func:`_an_opponent_may`).
+    a choice only an opponent is offered (:func:`an_opponent_may`).
     """
     if unit is None or getattr(unit, "origin", None) != "trigger":
         return "opponents"
-    if combat_damage_hits_opponent(unit.node) or _an_opponent_may(unit.node):
+    if combat_damage_hits_opponent(unit.node) or an_opponent_may(unit.node):
         return "opponents"
     c = trigger_turn_constraint(unit.node)
     if c == "OnlyDuringOpponentsTurn":
@@ -554,7 +554,7 @@ def scoped_player_scope(unit: AbilityUnit | None) -> str | None:
     return "each"
 
 
-def _an_opponent_may(trigger: object) -> bool:
+def an_opponent_may(trigger: object) -> bool:
     """Whether a trigger offers its choice to an opponent ("Any opponent may
     have you put that card into your graveyard. If a player does, ~ deals
     damage to that player" — Sin Prodder): the player who took it is one."""

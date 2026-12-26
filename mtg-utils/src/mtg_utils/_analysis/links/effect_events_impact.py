@@ -669,7 +669,7 @@ class Events:
 #: one sentence as several ("becomes a 3/2 creature. It can't be blocked"; "the same is
 #: true for first strike, double strike, ...": Mutable Pupa; "can't cast instant or
 #: sorcery spells, and can't activate abilities": Abeyance), so two in one use are one.
-_CONFERS = ("GenericEffect", "ApplyPerpetual", "AddRestriction")
+CONFERS = ("GenericEffect", "ApplyPerpetual", "AddRestriction")
 
 
 def events(
@@ -699,7 +699,7 @@ def events(
             if link.verb == verb and getattr(got, side)
         ]
         apart = own_counts.counted_apart(card, sized, board)
-        if not verb.startswith(_CONFERS):
+        if not verb.startswith(CONFERS):
             apart = outcomes_weighed(apart, board, frozenset(), card=card)
         parts.append(((verb, side), sum_by_ability(apart, event_rate=board.event_rate)))
     asked: dict[str, float] = {}

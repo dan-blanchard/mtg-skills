@@ -6,14 +6,16 @@ import pytest
 
 from mtg_utils._analysis.links import impact, opened, tap_impact, taps
 from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._analysis.links.ways import as_cast
 from mtg_utils.testkit import test_card
 
 
+# invariant: the total is both links', each read by the row its card is cast by
 @pytest.mark.parametrize("board", [impact.LIMITED, impact.BRAWL])
 def test_when_you_cast_this_spell_is_added_to_the_attack(board):
     one = test_card("Cityscape Leveler")
     each = [
-        impact.card_link_impact(one, link, board, "theirs")
+        impact.card_link_impact(one, link, as_cast(one, board), "theirs")
         for link in card_leave_links(one)
         if link.whose == "either"
     ]
