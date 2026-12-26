@@ -5795,6 +5795,30 @@
    "example": "Anim Pakal, Thousandth Moon"
   },
   {
+   "id": "R2E.large_creature.j2",
+   "word": "errs.ERRS",
+   "family": "every",
+   "formula": "creatures that large in the average deck, not in the deck that plays this one; how often a land that asks for one is used at all is not counted here",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the reading is the reader's own; the row says which way it errs"
+   },
+   "asks": {
+    "conditions": [
+     "Creature & Power:GE:*",
+     "Creature & Toughness:GE:*"
+    ],
+    "events": [],
+    "looked": "out"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "LOW: the decks that play such a card use it more often than the general figure says (row Q1.1's value)",
+   "decision": "267",
+   "example": "Baxter Building"
+  },
+  {
    "id": "W1.bite",
    "word": "trick_impact.BITE_MARK",
    "family": "boost",

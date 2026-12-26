@@ -35,6 +35,7 @@ EXAMPLES = {
     "R2E.mirrored.j2": testkit.test_card("Entropic Battlecruiser"),
     "R2E.grows.j2": testkit.test_card("The One Ring"),
     "R2E.narrowed.j2": testkit.test_card("Anim Pakal, Thousandth Moon"),
+    "R2E.large_creature.j2": testkit.test_card("Baxter Building"),
 }
 
 
