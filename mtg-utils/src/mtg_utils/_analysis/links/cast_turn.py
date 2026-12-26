@@ -338,6 +338,9 @@ SECOND_CAST_COSTS: dict[str, str] = {
 WARP = "warp"
 #: The zero answer of a creature no line of which does a thing on that turn.
 WARPED_NOTHING = "warped, it does nothing on the one turn it is there"
+#: The zero answer of a second cast whose lines alone would bring something: what a copy
+#: was logged with holds both casts (``own_counts.once``).
+IN_ITS_OWN_COUNT = "its lines' own counts hold what the second cast brings"
 #: The second casts read NOTHING, each with its word (the slice's odd offers).
 MAYHEM = (
     "mayhem casts only a card discarded this turn (CR 702.187b), "

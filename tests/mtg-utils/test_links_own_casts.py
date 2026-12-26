@@ -745,8 +745,8 @@ def test_a_lander_made_too_late_for_its_price_is_read_at_nothing():
         ("Greenbelt Radical", ("boosts", "yours"), 1.75, 2.05),
         # "when this creature enters", on the face-up casts alone (CR 708.8)
         ("Nightdrinker Moroii", ("life", "yours"), -1.13, -0.93),
-        # both, each on its own copies, the counted turnings as they are
-        ("Ponyback Brigade", ("tokens", "yours"), 1.55, 1.8),
+        # both, each on its own copies, at the one paragraph's own count (.514 x 3)
+        ("Ponyback Brigade", ("tokens", "yours"), 1.45, 1.63),
         ("Gadget Technician", ("tokens", "yours"), 0.68, 0.78),
     ],
 )

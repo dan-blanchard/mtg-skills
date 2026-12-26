@@ -5828,6 +5828,7 @@ def makers_added(
     other has (Ponyback Brigade). The tokens one line gives up for its own are taken off
     those the other makes, once (``token_counts.given_to_another``: Palani's Hatcher's
     Eggs)."""
+    from mtg_utils._analysis.links import own_counts
     from mtg_utils._analysis.links.choices import casting_of
     from mtg_utils._analysis.links.token_counts import given_to_another
 
@@ -5835,6 +5836,7 @@ def makers_added(
     read = ends_added(
         [(got * (1 - gone.get(link.ability, 0.0)), link) for got, link in scored]
     )
+    read = own_counts.counted_apart(card, read, board)
     ways = {casting_of(link.option) for _got, link in read} - {None} or {None}
     return max(
         sum_by_ability(
@@ -5922,51 +5924,57 @@ def body_worth(
     *,
     held: bool = True,
 ) -> float:
-    """The tokens one of ``card``'s body links makes over a game: each route
-    of a use (:func:`wait_routes`) at its weight. A link that carries "a
-    condition" (``BodyLink.unpriced``) reads the condition value; a repeating
-    maker whose condition no file counts goes off ONCE at it
-    (``token_counts.once_if_uncounted``: the owner's decision 220, which ended his
-    ruling of 2026-12-09, "Condition value, no one-use cap", for the count), never
-    above its repeating reading at the token count's stated rate, the one
-    ``held`` false asks for. With ``price``, what one token made on an own turn
-    is worth, each at the turn it is made (``token_body_impact``): the uses are the
-    count's own. A number the text counts is read on that turn too
+    """The tokens one of ``card``'s body links makes over a game: its uses
+    (:func:`body_use_turns`) times the tokens each makes. With ``price``, what one token
+    made on an own turn is worth, each at the turn it is made (``token_body_impact``):
+    the uses are the count's own. A number the text counts is read on that turn too
     (``token_counts.number_on``)."""
-    from mtg_utils._analysis.links.token_counts import (
-        number_on,
-        once_if_uncounted,
+    from mtg_utils._analysis.links.token_counts import number_on
+
+    body, used = _body_as_used(card, body, board, held=held)
+    number = number_on(card, body, as_it_ends(card, body, board))
+    return (body.count or 1) * sum(
+        uses * (number(turn) if number else 1.0) * (price(turn) if price else 1.0)
+        for turn, uses in used
     )
 
+
+def body_use_turns(
+    card: dict, body: BodyLink, board: Board
+) -> tuple[tuple[int, float], ...]:
+    """When one of ``card``'s body links makes its tokens, ``(own turn, uses)``: each
+    route of a use (:func:`wait_routes`) at its weight, at its line's own count where
+    ``board`` reads one (``token_counts.at_its_count``). A link that carries "a
+    condition" (``BodyLink.unpriced``) reads the condition value; a repeating maker
+    whose condition no file counts goes off ONCE at it
+    (``token_counts.once_if_uncounted``: the owner's decision 220, which ended his
+    ruling of 2026-12-09, "Condition value, no one-use cap", for the count), never above
+    its repeating reading at the token count's stated rate, the one ``held`` false asks
+    :func:`body_worth` for."""
+    return _body_as_used(card, body, board, held=True)[1]
+
+
+def _body_as_used(
+    card: dict, body: BodyLink, board: Board, *, held: bool
+) -> tuple[BodyLink, tuple[tuple[int, float], ...]]:
+    """(``body`` as the count reads it, :func:`body_use_turns`)."""
+    from mtg_utils._analysis.links import own_counts
+    from mtg_utils._analysis.links.token_counts import at_its_count, once_if_uncounted
+
+    body = own_counts.on(card, body, board)
     body = fed.on(gates.settled(body, card, board), card, board)
     body = once_if_uncounted(card, body, board) if held else body
     board = as_it_ends(card, body, board)
-    number = number_on(card, body, board)
-    if number is not None:
-        each = price or (lambda _turn: 1.0)
-
-        def price(turn: int) -> float:
-            return number(turn) * each(turn)
-
-    routes = _body_routes(card, body, board, price)
-    if body.itself_too:
-        # its own death beside the others' of the kind it watches
-        own = replace(
-            body, itself_too=False, own_death=True, watched=(), repeatable=False
-        )
-        routes += _body_routes(card, own, board, price)
-    return (body.count or 1) * sum(weight * worth for weight, worth in routes)
-
-
-def _mean_price(
-    profile: Sequence[tuple[int, float]], price: Callable[[int], float] | None
-) -> float:
-    """What a token of ``profile`` is worth on average over the turns it is made on, 1
-    with no ``price`` (the count)."""
-    if price is None:
-        return 1.0
-    whole = sum(count for _turn, count in profile)
-    return sum(count * price(turn) for turn, count in profile) / whole if whole else 0.0
+    used: tuple[tuple[int, float], ...] = ()
+    if body.own_use is None or not body.own_use.holds:
+        used = _body_uses(card, body, board)
+        if body.itself_too:
+            # its own death beside the others' of the kind it watches
+            own = replace(
+                body, itself_too=False, own_death=True, watched=(), repeatable=False
+            )
+            used += _body_uses(card, own, board)
+    return body, at_its_count(card, body, board, used)
 
 
 def body_readings(
@@ -6003,22 +6011,18 @@ class _Given(NamedTuple):
     delivery: str = ""
 
 
-def _body_routes(
-    card: dict,
-    body: BodyLink,
-    board: Board,
-    price: Callable[[int], float] | None = None,
-) -> list[tuple[float, float]]:
-    """Each route of a use of ``body`` (:func:`wait_routes`): its weight and
-    its uses at their chance, per token: a link that carries "a condition"
-    read repeating at its stated rate where it repeats (:func:`repeat_reading`
-    with ``stated``: the condition value kept or added), no use of it held to one
-    here (``token_counts.once_if_uncounted`` is :func:`body_worth`'s); a repeating link
-    whose condition a file counts at its counted share of each turn in that value's
-    place
-    (``token_counts.holds``), the second of an event in a turn at that event's own
-    counted rate, in the stated event rate's place; ``price`` as
-    :func:`body_worth`'s."""
+def _body_uses(
+    card: dict, body: BodyLink, board: Board
+) -> tuple[tuple[int, float], ...]:
+    """When ``body`` is used, ``(own turn, uses)``, over each route of a use
+    (:func:`wait_routes`) at its weight and its chance: a link that carries "a
+    condition" read repeating at its stated rate where it repeats
+    (:func:`repeat_reading` with ``stated``: the condition value kept or added), no use
+    of it held to one here (``token_counts.once_if_uncounted`` is
+    :func:`body_use_turns`'s); a repeating link whose condition a file counts at its
+    counted share of each turn in that value's place (``token_counts.holds``), the
+    second of an event in a turn at that event's own counted rate, in the stated event
+    rate's place."""
     from mtg_utils._analysis.links import token_counts
     from mtg_utils._analysis.links.growing import grown, of_line
 
@@ -6043,11 +6047,10 @@ def _body_routes(
         )
         return tuple((t, n * often * (1 if held is None else held(t))) for t, n in used)
 
-    def made(read: BodyLink) -> float:
+    def made(read: BodyLink) -> tuple[tuple[int, float], ...]:
         if on_its_leaving(read, stays):
             ends = as_it_ends(card, read, board)
-            left = on_its_turns(leave_turns(mana_value, ends, stays))
-            return sum(share for _turn, share in left) * _mean_price(left, price)
+            return on_its_turns(leave_turns(mana_value, ends, stays))
         wait, arrival_share = sick_wait(read, board)
         # a link read as it is repeats only with no word on it; one that
         # carries "a condition" repeats through its repeating reading
@@ -6124,11 +6127,11 @@ def _body_routes(
         # equip mana as the turn the first carrier can come (the other
         # numbers' ``start``, which reads a one-mana Equipment as a two-mana
         # card: not copied)
-        return (
+        whole = sum(count for _turn, count in profile)
+        share = (
             turns
-            * _mean_price(profile, price)
             * paced(
-                sum(count for _turn, count in profile),
+                whole,
                 _Given(
                     read.sacrifices,
                     counter_uses=read.counter_uses,
@@ -6143,10 +6146,11 @@ def _body_routes(
                 stays=stays,
                 profile=profile,
             )
+            / whole
+            if whole
+            else 0.0
         )
-
-    def worth(read: BodyLink) -> float:
-        return body_chance(read, board) * made(read)
+        return tuple((turn, count * share) for turn, count in profile)
 
     def again(read: BodyLink) -> BodyLink | None:
         # read repeating at its own rate (:func:`repeat_reading`), as the
@@ -6158,11 +6162,12 @@ def _body_routes(
             return None
         return repeat_reading(read, read.unpriced, stated=True)
 
-    out: list[tuple[float, float]] = []
-    for weight, read in wait_routes(body, board, body.skip_wait):
-        repeating = again(read)
-        out.append((weight, worth(read if repeating is None else repeating)))
-    return out
+    out: list[tuple[int, float]] = []
+    for weight, route in wait_routes(body, board, body.skip_wait):
+        read = again(route) or route
+        share = weight * body_chance(read, board)
+        out += [(turn, share * count) for turn, count in made(read)]
+    return tuple(out)
 
 
 def link_impact(

@@ -3466,28 +3466,40 @@ def _second_cast_read(
     card = _from_the_yard(card)
     if bf.counted(whole(card)) is not None:
         card = fc.front_alone(card)
-    out: list[Figure] = []
     reads = [(f.name, f.label or f.name, f.read) for f in FAMILIES if f.read]
     if card.get(PART) is None:
         # its body comes with the card, not with one option of a choice it prints
         body = next(c for c in CARD_FAMILIES if c.read is _presence_read)
         reads.append((body.name, body.label, _presence_read))
-    for name, label, read in reads:
-        # an opened line gives no number at the second cast either
-        for fig in read(as_read(card, name, SECOND_CAST), again, deck):
-            if fig.value:
-                part = f"{head}: {label}: {fig.part}"
-                status = fig.status if _info(fig) else QUICK
-                out.append(replace(fig, part=part, status=status))
-    if not any(not _info(f) for f in out):
-        idle = (
-            got.kind == ct.WARP
-            and bp.card_body(card).creature
-            and not _waits_on_your_turn(card)
+
+    def figures(on: Board) -> tuple[Figure, ...]:
+        return tuple(
+            replace(
+                fig,
+                part=f"{head}: {label}: {fig.part}",
+                status=fig.status if _info(fig) else QUICK,
+            )
+            for name, label, read in reads
+            # an opened line gives no number at the second cast either
+            for fig in read(as_read(card, name, SECOND_CAST), on, deck)
+            if fig.value
         )
-        none = ct.WARPED_NOTHING if idle else NOTHING_AGAIN
-        return (*out, Figure(head, 0, "", None, (none,)))
-    return tuple(out)
+
+    out = figures(again)
+    if any(not _info(f) for f in out):
+        return out
+    idle = (
+        got.kind == ct.WARP
+        and bp.card_body(card).creature
+        and not _waits_on_your_turn(card)
+    )
+    none = ct.WARPED_NOTHING if idle else NOTHING_AGAIN
+    held = again.read_before and not idle
+    if held and any(
+        not _info(f) for f in figures(replace(again, read_before=frozenset()))
+    ):
+        none = ct.IN_ITS_OWN_COUNT
+    return (*out, Figure(head, 0, "", None, (none,)))
 
 
 def _copy_read(

@@ -726,8 +726,49 @@ def once_if_uncounted(card: dict, link: BodyLink, board: Board) -> BodyLink:
 
     if (link.price and not link.gated) or not _uncounted(card, link, board):
         return link
+    if link.own_use is not None and link.own_use.holds:
+        return link  # its line's own count says how often it goes off
     once = replace(link, repeatable=False, conditional=True)
     return min((once, link), key=lambda one: body_worth(card, one, board, held=False))
+
+
+def _left_by_its_count(card: dict, link: BodyLink, board: Board) -> OnTurn:
+    """The share of the uses of ``link``, one with its line's own count on it, that the
+    count does not hold, by own turn: what is asked as the ability resolves (CR 608.2c)
+    and another player's decision at their chance, the outcomes it sits in weighed.
+    Where the condition is the line's own (``Use.asked``), the outcomes alone."""
+    from mtg_utils._analysis.links.impact import body_chance
+
+    counted = cast("Any", link.own_use)
+    if counted.asked and not link.opponent_decides:
+        link = replace(link, conditional=False)
+    there = holds(card, link, board) if link.conditional else None
+    if there is not None:
+        link = replace(link, conditional=False)
+    chance = body_chance(link, board)
+    return lambda turn: chance * (1 if there is None else there(turn))
+
+
+def at_its_count(
+    card: dict, link: BodyLink, board: Board, used: Sequence[tuple[int, float]]
+) -> tuple[tuple[int, float], ...]:
+    """``used``, ``(own turn, uses)`` of ``link`` by our own reading, at its line's own
+    count (``own_counts.on``, ``own_counts.level``), beside which only what the count
+    does not hold is taken off (:func:`_left_by_its_count`). Tokens "for each muster
+    counter on this enchantment" its own line puts there grow by the counted uses."""
+    from mtg_utils._analysis.links import own_counts
+    from mtg_utils._analysis.links.growing import grown, of_line
+    from mtg_utils._analysis.links.impact import stays_as
+
+    if link.own_use is None:
+        return tuple(used)
+    left = _left_by_its_count(card, link, board)
+    before = tuple((turn, n / left(turn)) for turn, n in used if left(turn))
+    level = own_counts.level(link, before)
+    grows = of_line(card, link.line) if link.count is None else None
+    if link.own_use.holds and grows is not None:
+        level = grown(level, grows, cast_for(card, link), board, stays_as(card))
+    return tuple((turn, n * left(turn)) for turn, n in level)
 
 
 def reads_once(card: dict, links: Sequence[BodyLink], board: Board) -> bool:
