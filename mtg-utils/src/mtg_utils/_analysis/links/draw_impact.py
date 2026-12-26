@@ -1816,6 +1816,14 @@ def _use_profile(
     """When one reading of a link is used over a game, ``(turn, uses)``
     (:func:`uses`, at the card's printed mana value and arrival class), at its line's
     own count where ``board`` reads one."""
+    if makers := _makes_what_it_replaces(link, card):
+        made: dict[int, float] = {}
+        for one in makers:
+            maker = own_counts.on(card, fed.on(gates.on(one, card), card, board), board)
+            for turn, count in _use_profile(maker, card, board, note=note):
+                met = count * _met(maker, card, board, turn, None)
+                made[turn] = made.get(turn, 0.0) + met
+        return tuple(sorted(made.items()))
     board = as_it_ends(card, link, board)
     note = own_counts.told(link, note)
     profile = uses(link, printed_value(card), board, stays_as(card), note=note)
@@ -1831,6 +1839,26 @@ def _use_profile(
 
     level = own_counts.level(link, profile, left)
     return own_counts.at_its_gates(link, level, card, board)
+
+
+def _makes_what_it_replaces(link: DrawLink, card: dict) -> list[DrawLink]:
+    """The card's own lines that make the event of yours a replacement waits for ("If a
+    creature you control would connive, instead you draw a card, then that creature
+    connives" above "target creature you control connives"): each of their uses is one
+    such event (CR 614.6), so it comes as often as they do, and LOW by what another card
+    of the deck brings. A draw is no such event: every turn has one of its own."""
+    if link.delivery != "replacement" or link.replaces in ("", "Draw"):
+        return []
+    if link.replaces_whose != "yours":
+        return []
+    return [
+        one
+        for one in card_draw_links(card)
+        if one.verb == link.replaces
+        and one.whose == "yours"
+        and one.delivery != "replacement"
+        and one.unit != link.unit
+    ]
 
 
 def _delivered(link: DrawLink, board: Board, *, note: Note = None) -> float:

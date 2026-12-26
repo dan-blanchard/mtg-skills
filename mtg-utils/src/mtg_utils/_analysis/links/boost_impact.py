@@ -206,6 +206,7 @@ from mtg_utils._analysis.links.life_impact import (
     uses,
 )
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
+from mtg_utils._analysis.links.own_casts import from_the_hand
 from mtg_utils._analysis.links.taps import _stolen
 from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -5430,6 +5431,7 @@ def link_boosted(
     read on that share of each own turn alone (:func:`weighed`); ``many``: the counters
     one use of a repeating counter on its own body places (:func:`_walk`)."""
     link = fed.on(gates.beside(link, card), card, board)
+    board = from_the_hand(card, link, board)
     if link.token:
         return _token_part(link, card, board)
     if (open_case := solved(link)) is not None:

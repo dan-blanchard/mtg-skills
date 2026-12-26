@@ -19,6 +19,8 @@ other board, and for a card nobody counted, it changes nothing.
   beside them, as often after its spell as counted on its kind (:func:`halves`).
 - A LAND's plays are its casts. Of a spell with a land on its other side the file counts
   the spell's casts alone, and no play of the land.
+- An ability used FROM THE HAND (the card discarded for it) is none of its casts: its
+  line has a count of its own (:func:`from_the_hand`).
 - A cast for more mana than every cast is made for (the card held for its dearer way, an
   ability read as a card of its own price) is nobody's count: the kind's curve at that
   mana, at the card's own level, so it never comes oftener than the card.
@@ -49,6 +51,7 @@ from mtg_utils._analysis.links.impact import (
 )
 from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.crosswalk.cost_text import mana_value_of_cost
+from mtg_utils._card_ir.crosswalk.reads import activation_zone
 from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.trees import trees_for
 
@@ -145,6 +148,30 @@ def on(card: dict, board: Board, value: float) -> Board:
         return board
     casts = (0, *counted.casts)
     return _with_casts(board, value, casts, by_turn=counted.by_turn)
+
+
+def from_the_hand(card: dict, link: object, board: Board) -> Board:
+    """``board`` for ``link`` of an ability used from the hand (a creature card's
+    bloodrush, "{6}, Discard this card: ...", "when you cycle this card"), where the
+    line's own uses are counted: they stand in the place of the card's casts, whatever
+    they cost. A copy is cast or used so, never both, and how often it is cast says
+    nothing of the other. ``board`` itself where nothing is counted."""
+    if not board.own_counts or not board.arrival.rows:
+        return board
+    one = cast("Any", link)
+    cycled = one.delivery == "triggered:cycled" and getattr(one, "own_moment", False)
+    if not cycled and one.delivery != "activated":
+        return board
+    if (at := gates.unit_of(card, link)) is None:
+        return board
+    tree, index = at
+    if not cycled and activation_zone(tree.units[index].node) != "Hand":
+        return board
+    counted, own = own_counts.use(card, f"{tree.name}|{index}"), own_counts.of(card)
+    if counted is None or own is None or not counted.holds:
+        return board
+    uses = (0, *counted.uses)
+    return _with_casts(board, math.inf, uses, by_turn=own.by_turn)
 
 
 def with_share(

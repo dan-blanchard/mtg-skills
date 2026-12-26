@@ -15,11 +15,12 @@ from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links import face_down as fd
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import noncreature_impact as nc
-from mtg_utils._analysis.links import own_counts, paid, takes_impact
+from mtg_utils._analysis.links import own_casts, own_counts, paid, takes_impact
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.impact import BOARDS as COUNTED_BOARDS
 from mtg_utils._analysis.links.impact import BY_KIND as BOARDS
+from mtg_utils._analysis.links.impact import printed_value
 from mtg_utils._analysis.links.learned import learned_lines
 from mtg_utils._analysis.links.mill import card_mill_links
 from mtg_utils._analysis.links.prices import prices
@@ -119,6 +120,26 @@ def test_the_event_a_replacement_replaces_is_no_gain_of_its_line():
     }
     assert words["Connive", "replacement"] == di.AS_IT_WOULD_HAVE
     assert not words["Draw", "replacement"]
+
+
+def test_a_replacement_of_what_the_card_does_comes_as_often_as_that_line():
+    """Every connive of Leader's own second line (2.06 a copy in MSH's log) draws one
+    card more, .95 of them delivered, beside the connive's own look at a card (.49);
+    Twists and Turns explores as it enters, .92 a copy, and scries 1 before."""
+    draws = next(f for f in fm.FAMILIES if f.name == "draw")
+
+    def more(name: str, verb: str, board) -> float:
+        rows = fm.link_rows(draws, test_card(name), board)
+        return next(
+            got["value"]
+            for link, got in rows
+            if link.verb == verb and link.delivery == "replacement"
+        )
+
+    assert 1.9 < more("Leader, Super-Genius", "Draw", COUNTED) < 2.2
+    assert 1.6 < more("Leader, Super-Genius", "Draw", LIMITED) < 2.2
+    assert 2.2 < _printed("Leader, Super-Genius", "card draw", "yours") < 2.7
+    assert 0.20 < more("Twists and Turns", "Scry", COUNTED) < 0.23
     assert not _silent("Leader, Super-Genius")
 
 
@@ -226,6 +247,46 @@ def test_a_creature_discarded_for_a_boost_is_the_trick_an_instant_is():
     assert thrown.damage == pytest.approx(spell.damage, rel=0.05)
     assert 1.5 < thrown.damage < 2.3
     assert not _silent("Ghor-Clan Rampager")
+
+
+@pytest.mark.parametrize(
+    ("name", "family", "part", "low", "high"),
+    [
+        # PIO's log: thrown on .36 of the copies seen, cast on .51; a trick of its size,
+        # cast on .72 of the copies seen, brings 1.9 damage, so .36 / .72 of that
+        ("Ghor-Clan Rampager", "boosts", "theirs, a trick's damage", 0.8, 1.0),
+        # {2}{W}, discarded: thrown on .23 of the copies, seven in ten of them a kill
+        ("Team Avatar", "removal", "theirs", 0.11, 0.2),
+        # "destroy target artifact or enchantment", on .15 of the copies: a kill in
+        # three of them has an artifact
+        ("Kogla and Yidaro", "removal", "theirs: artifact", 0.02, 0.08),
+        # {6}, discarded, on .19 of the copies late in the game: a counter on each of
+        # some three creatures, at 2 points a counter
+        ("Action News Crew", "boosts", "yours", 0.6, 1.4),
+        # reinforce, on .40 of the copies: two counters
+        ("Fowl Strike", "boosts", "yours", 1.2, 2.0),
+        # "when you cycle this card", on .33 of the copies: two counters
+        ("Agonasaur Rex", "boosts", "yours", 0.9, 1.6),
+    ],
+)
+def test_an_ability_from_the_hand_comes_as_often_as_its_own_line(
+    name, family, part, low, high
+):
+    """A copy is cast or used from the hand: how often it is cast says nothing of the
+    other, and the line has a count of its own."""
+    assert low < _printed(name, family, part) < high
+
+
+def test_a_copy_is_never_cast_and_used_from_the_hand():
+    for name in ("Ghor-Clan Rampager", "Team Avatar", "Action News Crew"):
+        card = test_card(name)
+        (link,) = [lk for lk in card_boost_links(card) if "|hand:" in lk.ability] or [
+            lk for lk in card_leave_links(card) if "|hand:" in lk.ability
+        ][:1]
+        board = own_casts.on(card, COUNTED, printed_value(card))
+        thrown = own_casts.in_all(own_casts.from_the_hand(card, link, board))
+        assert thrown < own_casts.in_all(board)
+        assert thrown + own_casts.in_all(board) < 1
 
 
 # ── an opponent's effect discards the card itself ────────────────────────────────

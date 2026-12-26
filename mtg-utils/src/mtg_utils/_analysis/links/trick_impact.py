@@ -904,7 +904,9 @@ def _marks(link: BoostLink, card: dict, row: str) -> tuple[str, ...]:
 
 def _casts(link: BoostLink, card: dict, board: Board, noted: list[str]) -> float:
     """A seen copy's expected casts over a game on ``board``: the shared use
-    machinery's (``life_impact.uses`` over ``Board.arrival``), one a cast."""
+    machinery's (``life_impact.uses`` over ``Board.arrival``), one a cast. Of a boost
+    the card is discarded for, that line's own count (``own_casts.from_the_hand``)."""
+    board = own_casts.from_the_hand(card, link, board)
     read = cast("BoostLink", reading(_as_life(link), card, board))
     profile = uses(
         _as_life(read), printed_value(card), board, stays_as(card), note=noted.append

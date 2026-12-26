@@ -5123,8 +5123,11 @@ def as_it_ends(
     its maker makes leave on each turn (:func:`token_ends`,
     ``Board.token_ends``). For any other trigger a token it makes has, how often its
     event comes over the token's stay (:func:`token_fires`). A link of the line that
-    turns the card over finds the front still up (:func:`as_it_turns`)."""
-    board = as_it_turns(link, board)
+    turns the card over finds the front still up (:func:`as_it_turns`), and one of an
+    ability used from the hand its own count (``own_casts.from_the_hand``)."""
+    from mtg_utils._analysis.links.own_casts import from_the_hand
+
+    board = from_the_hand(card, link, as_it_turns(link, board))
     if (event := getattr(link, "token_event", None)) is not None:
         return replace(board, token_fires=token_fires(card, link, board, event))
     if not link.own_death:
@@ -6658,7 +6661,7 @@ def card_link_impact(
         if side == "theirs" or link.on_host:
             return 0.0
         side = "yours"
-    paid = price_share(card, link) * _as_cycled(card, link)
+    paid = price_share(card, link) * as_cycled(card, link, board)
     link, card = as_chosen(card, link, board), whole(card)
     return paid * card_value(
         card,
@@ -6678,15 +6681,17 @@ def card_link_impact(
     )
 
 
-def _as_cycled(card: dict, link: DeathLink) -> float:
+def as_cycled(card: dict, link: DeathLink, board: Board) -> float:
     """How often a seen copy is cycled, for "when you cycle this card, ..." (Gempalm
-    Incinerator; the coordinator's G707): a copy that is cast is not; 1 for any other
-    link ("whenever you cycle a card" watches every card's)."""
+    Incinerator; the coordinator's G707): a copy that is cast is not; 1 where ``board``
+    reads the line's own count (``own_casts.from_the_hand``) and for any other link
+    ("whenever you cycle a card" watches every card's)."""
     if link.delivery != "triggered:cycled" or not link.own_moment:
         return 1.0
     from mtg_utils._analysis.links.draw_impact import cycled_share
+    from mtg_utils._analysis.links.own_casts import from_the_hand
 
-    return cycled_share(card)
+    return cycled_share(card) if from_the_hand(card, link, board) is board else 1.0
 
 
 #: The per-tree memo attribute :func:`card_value` keeps its values under

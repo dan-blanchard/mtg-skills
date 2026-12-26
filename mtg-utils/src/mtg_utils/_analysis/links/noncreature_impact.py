@@ -162,6 +162,7 @@ from mtg_utils._analysis.links.impact import (
     _turn_known,
     arms_held,
     as_chosen,
+    as_cycled,
     as_it_ends,
     best_by_ability,
     best_use,
@@ -1513,9 +1514,7 @@ def link_removed(card: dict, link: DeathLink, board: Board, side: Side) -> _Take
     if link.delivery == "triggered:cycled":
         # "When you cycle this card" (Webstrike Elite): a copy that is cast is not
         # cycled, so the counted cycled share of the copies seen
-        from mtg_utils._analysis.links.draw_impact import cycled_share
-
-        share = cycled_share(card)
+        share = as_cycled(card, link, board)
         kinds, creatures = kinds.times(share), creatures.times(share)
     take = _Take(kinds, creatures, status, words, kstatus, cstatus)
     return _narrowed(take, got, link, board) if isinstance(got, Admitted) else take
