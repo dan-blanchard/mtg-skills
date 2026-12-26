@@ -327,10 +327,12 @@ Shared machinery (each the ONE place):
   the walk over the table's families: `tests/mtg-utils/test_links_quick_pass_conditions.py`; the two class guards (every class built from `boosts._with_use_facts` holds every key it passes; every object `admits` / `row_for` is handed carries the two fields): `tests/mtg-utils/test_links_class_guards.py`.
 - Quick pass Q3 (`boost_impact`): `own_haste`, the boost figure "theirs, its own haste's arrival attack" (life points).
 - Quick pass A1 (prowess, adapt, endure): the links `boosts._keyword_links` (a printed prowess, keyed `<face>|kw:Prowess`) and `boosts._action_link` (`SELF_COUNTER_ACTIONS`); the prowess rule `ability_boost_impact.PROWESS_RULE` (row A1.1, `_casts_on` over `data/own_cast_rates.json`), endure's word `boost_impact.ENDURE_ARM` (row A1.2); tests `tests/mtg-utils/test_links_quick_pass_a1.py`.
-- The second casts (decision 83): `families._second_cast_read` (families.py:1565; every family's read
-  again on `impact.cast_again`'s board (impact.py:862): `impact.Again` :819), the row
-  `families._second_cast` :1599, the keyword rule `ability_classes._second_cast_keyword` :874, the
-  kinds and costs `cast_turn.second_cast` :342; a body's timing (a second cast's
+- The second casts (decision 83): `families._second_cast_read` (every family's read again on
+  `impact.cast_again`'s board: `impact.Again`), how often and when it comes: the card's own copies'
+  (`own_counts.Own.again`), else the counted share of its kind and cost (`cast_turn.comes_again` over
+  `data/second_casts.json`; `cast_turn.again_words` says what it is); the row `families._second_cast`, the
+  keyword rule `ability_classes._second_cast_keyword`, the kinds and costs `cast_turn.second_cast`; which casts
+  of a warp card stay: `own_casts.for_its_stay`; a body's timing (a second cast's
   included) through `body_presence.profiles`: the board's own arrival, the worth board
   `body_presence.read_on`'s (decision 94, "own timing, carried worth").
 - FIT, the wants and the supplies (ADR-0073's amendment "the wants and the supplies"; facts, no

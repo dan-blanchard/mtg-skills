@@ -29,9 +29,12 @@ is by structure, never by rules text:
 
 from __future__ import annotations
 
+import functools
+import json
 import math
 import re
-from typing import TYPE_CHECKING, NamedTuple
+from importlib.resources import files
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.costs import SELF_PAYING_KEYWORDS, effective_mana_value
 from mtg_utils._card_ir.crosswalk.reads import normalised_keyword_name
@@ -353,6 +356,60 @@ DISTURB = (
 SECOND_CAST_WORDS: dict[str, str] = {"mayhem": MAYHEM, "disturb": DISTURB}
 #: A keyword whose own cost is not typed in the tree.
 NO_COST = "its cost is not typed"
+#: The kind whose casts every kind nobody counted reads: a spell cast again from the
+#: graveyard for a cost of its own.
+FLASHBACK = "flashback"
+#: The kind whose copy is cast on every turn once the spell has resolved (CR 702.192a).
+PARADIGM = "paradigm"
+
+
+#: The words of a second cast read by the general share: on a board nobody counted it
+#: on, and of a kind nobody counted.
+AGAIN_CARRIED = "carried: as often as limited's cards of its cost are cast again"
+AGAIN_AS_FLASHBACK = (
+    "HIGH (its second cast): nobody counted its keyword, read as flashback's, though "
+    "it asks for more than mana"
+)
+
+
+@functools.cache
+def _second_casts() -> dict[str, Any]:
+    """How often a spell is cast a second time (``data/second_casts.json``, written by
+    ``~/mtg/tuner-work/cause-graph/impact/own-casts-2/build.py``)."""
+    path = files("mtg_utils").joinpath("data/second_casts.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _counted_again() -> dict[str, Any]:
+    return _second_casts()["kinds"]
+
+
+def _counted_on() -> str:
+    return _second_casts()["meta"]["board"]
+
+
+def comes_again(kind: str, cost: float) -> tuple[tuple[float, ...], ...]:
+    """By the own turn of the first cast (the first turn first), then by own turns later
+    (that turn first): of the copies not cast again yet, in the games that reach the
+    turn, the share cast again on it, by a second cast of ``kind`` for ``cost`` mana.
+    The row of the kind's own counted cost nearest to it (the dearer of two); a kind
+    nobody counted (escape, jump-start, retrace, buyback: :func:`stands_for`) reads
+    :data:`FLASHBACK`'s."""
+    rows = _counted_again()[stands_for(kind)]
+    near = min(rows, key=lambda one: (abs(int(one) - cost), -int(one)))
+    return tuple(tuple(row) for row in rows[near]["again"])
+
+
+def stands_for(kind: str) -> str:
+    """The counted kind whose casts one of ``kind`` reads."""
+    return kind if kind in _counted_again() else FLASHBACK
+
+
+def again_words(kind: str, board: Board) -> tuple[str, ...]:
+    """What the general share (:func:`comes_again`) is, behind a second cast of ``kind``
+    on ``board`` that the card's own copies were not counted for."""
+    out = () if board.name == _counted_on() else (AGAIN_CARRIED,)
+    return out if stands_for(kind) == kind else (*out, AGAIN_AS_FLASHBACK)
 
 
 class SecondCast(NamedTuple):

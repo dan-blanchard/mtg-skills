@@ -1,25 +1,29 @@
-"""A second cast (the owner's decision 83; ADR-0070's amendment "the quick pass:
-second casts"): a card cast again from a graveyard or exile (flashback, escape,
-jump-start, retrace, harmonize, rebound, paradigm, warp, buyback) is its OWN part:
-every family's figures for the card read again on the board of its second cast
-(``impact.cast_again``: at the second cast's mana value, from the turn after the
-first), QUICK PASS; mayhem and disturb read nothing, each with its word.
+"""A second cast (the owner's decision 83; ADR-0070's amendments "the quick pass:
+second casts" and "a second cast comes as often as it was counted"): a card cast again
+from a graveyard or exile (flashback, escape, jump-start, retrace, harmonize, rebound,
+paradigm, warp, buyback) is its OWN part: every family's figures for the card read again
+on the board of its second cast (``impact.cast_again``), QUICK PASS; mayhem and disturb
+read nothing, each with its word. How often it comes, and when, is counted: on the
+card's own copies (``own_counts.json``), else by the kind of the second cast and its
+mana value (``second_casts.json``).
 
-Every hand value below was computed by the plan's own script
-(``~/mtg/tuner-work/cause-graph/impact/quick-pass/second-casts/hand.py``), never by
-this slice's code: for each own turn t the board's arrival casts a seen copy on
-(share s_t), the second cast on u = max(t + 1, the second cast's first turn), the
-family's own figure for ONE cast pinned on u (``mana_impact._cast_on``) weighted by
-the s_t that land on u; a body's presence on limited on every board (its carried
-total). The removal number is not linear in the arrival table on limited and Brawl
-(its own first cast misses that sum by 1.3% and 1.0%): its range is 3%."""
+Every hand value below was computed by a script of its own
+(``~/mtg/tuner-work/cause-graph/impact/own-casts-2/hand.py``), never by this code: for
+each own turn t the board's arrival casts a seen copy on (share s_t), the copies not cast
+again yet that the counted row of t casts again on each later turn u, and the family's
+own figure for ONE cast pinned on u (``mana_impact._cast_on``) weighted by the sum that
+lands on u; a warped cast pinned with its one turn's half round. The removal number is
+not linear in the arrival table on limited and Brawl: its range is 3%."""
 
 from __future__ import annotations
 
 import ast
+import hashlib
 import inspect
+import json
 import pathlib
 import re
+from importlib.resources import files
 
 import pytest
 
@@ -30,6 +34,8 @@ from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import cast_turn as ct
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import own_counts as oc
+from mtg_utils._analysis.links import ways
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
 
 # (the kinds' reading; a card's own count is ``test_links_own_door.py``'s)
@@ -102,48 +108,178 @@ def test_a_card_with_no_second_cast_has_no_part():
 
 
 # ── the board of the second cast ─────────────────────────────────────────────────
+def _casts(name: str, board: im.Board, own: oc.Own | None = None) -> dict[int, float]:
+    """The second casts of a seen copy by own turn, in all games (not of those that
+    reach the turn)."""
+    card = testkit.test_card(name)
+    got = ct.second_cast(card, im.printed_value(card))
+    on = ways.as_cast(card, im.cast_again(board, got.cost, got.kind, own))
+    cls = im.arrival_class(im.stays_as(card))
+    turns = on.arrival.turns(im.printed_value(card), on.reaches, cls)
+    return {turn: share * on.reaches[turn] for turn, share in turns}
+
+
+#: How often a copy was cast again, by hand from the logs' lines before the count: one
+#: copy in the deck, cast from the hand and listed again (``plan.md`` 5); the last six
+#: from the count of all their copies.
+LOGGED = [
+    ("Dig Site Inventory", 0.609, 0.1),
+    ("Unending Whisper", 0.416, 0.11),
+    ("Fire Nation Attacks", 0.203, 0.01),
+    ("Gysahl Greens", 0.274, 0.01),
+    ("Molten Note", 0.202, 0.01),
+    ("Channeled Dragonfire", 0.251, 0.01),
+    # escape, and a paradigm spell, whose copy is cast turn after turn: past its first
+    ("Nethergoyf", 0.099, 0.01),
+    ("Improvisation Capstone", 1.016, 0.01),
+]
+
+
+@pytest.mark.parametrize(("name", "logged", "tol"), LOGGED)
+def test_a_logged_card_is_cast_again_as_often_as_its_copies_were(name, logged, tol):
+    own = oc.of(testkit.test_card(name))
+    assert own is not None
+    got = _casts(name, im.BOARDS["limited"], own)
+    assert _between(sum(got.values()), logged, tol)
+    # on the turns the logs have it, too
+    assert got == pytest.approx({t: n for t, n in enumerate(own.again, 1) if n})
+
+
+def test_the_casts_of_one_way_are_its_share_of_the_second_casts():
+    """A board that reads fewer first casts than the card was logged with (one way to
+    cast it) reads as large a share of its second ones."""
+    own = oc.Own((0.0, 0.4, 0.4), 5000, ("AAA",), "the hand", (), (0.0, 0.0, 0.2))
+    again = im.cast_again(LIMITED, 3, "flashback", own).arrival
+    first = LIMITED.arrival.turns(3, LIMITED.reaches, "spell")
+    casts = sum(share * LIMITED.reaches[turn] for turn, share in first)
+    ((turn, share),) = again.turns(3, LIMITED.reaches, "spell")
+    assert turn == 3
+    assert share * LIMITED.reaches[3] == pytest.approx(0.2 * casts / 0.8)
+
+
+def test_a_card_of_few_copies_is_cast_again_as_often_on_its_kinds_turns():
+    """Divine Reckoning: 578 copies, cast .521 times and again .112 times: too few for a
+    curve of its own, so its turns are a seven-mana flashback's."""
+    own = oc.of(testkit.test_card("Divine Reckoning"))
+    assert own is not None
+    assert not own.by_turn
+    limited = im.BOARDS["limited"]
+    got, kind = (_casts("Divine Reckoning", limited, one) for one in (own, None))
+    assert _between(sum(got.values()), 0.112, 0.01)
+    each = {turn: casts / kind[turn] for turn, casts in got.items()}
+    assert max(each.values()) == pytest.approx(min(each.values()))
+
+
+# ── the table ────────────────────────────────────────────────────────────────────
+#: sha256 of data/second_casts.json, written by ``impact/mend-own-casts-2/build.py``
+TABLE_SHA256 = "d8dca8db500e8aeb59115b3a7c5547f420e9e7abef517c3fcfd57e16cbc585bf"
+
+
+def test_the_table_is_the_scripts_byte_for_byte_and_its_rows_give_its_shares():
+    raw = files("mtg_utils").joinpath("data/second_casts.json").read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == TABLE_SHA256
+    kinds = json.loads(raw)["kinds"]
+    assert set(kinds) == {"flashback", "harmonize", "warp", "rebound", "paradigm"}
+    for kind, costs in kinds.items():
+        for row in costs.values():
+            # a row for each own turn of the first cast, as long as turns are left
+            assert [len(cells) for cells in row["again"]] == list(range(15, 0, -1))
+            shares = [share for cells in row["again"] for share in cells]
+            assert all(0 <= share <= 1 for share in shares) or kind == ct.PARADIGM
+
+
+# ── the general share, by the kind and the cost ──────────────────────────────────
 # invariant: the kinds' reading, which no card's own count moves
-def test_the_second_cast_falls_after_the_first_and_at_its_own_cost():
-    reaches = LIMITED.reaches
-    cls = im.arrival_class("spell")
-    first = dict(LIMITED.arrival.turns(4, reaches, cls))
-    again = im.cast_again(LIMITED, 7).arrival
-    got = dict(again.turns(4, reaches, cls))
-    assert min(got) == 7
-    assert min(first) < 7
-    # a first cast on turn t >= 7 is cast again on t + 1, with t's share
-    late = max(t for t in first if t + 1 < len(reaches) and reaches[t + 1] > 0)
-    assert got[late + 1] == pytest.approx(first[late])
-    assert again.first(4) == 7
-    assert im.cast_again(LIMITED, 0).arrival.first(4) == LIMITED.arrival.first(4) + 1
+def test_a_dear_second_cast_comes_late_and_seldom():
+    reaches, cls = LIMITED.reaches, im.arrival_class("spell")
+    first = LIMITED.arrival.turns(4, reaches, cls)
+    casts = sum(share * reaches[turn] for turn, share in first)
+
+    def again(cost: float, kind: str = "flashback") -> tuple[float, float]:
+        turns = im.cast_again(LIMITED, cost, kind).arrival.turns(4, reaches, cls)
+        seen = {turn: share * reaches[turn] for turn, share in turns}
+        total = sum(seen.values())
+        return total / casts, sum(turn * n for turn, n in seen.items()) / total
+
+    (cheap, soon), (dear, late) = again(3), again(7)
+    # by the table: .636 and .262 of all first casts, whenever they came
+    assert 0.55 <= cheap <= 0.68
+    assert 0.2 <= dear <= 0.32
+    assert late > soon + 1
+    # nobody counted ten mana: the nearest counted cost, nine; of a warp card nobody
+    # counted eight: of seven and nine, as near, the dearer
+    assert again(10) == again(9)
+    assert again(8, "warp") == again(9, "warp") != again(7, "warp")
+    # nor escape: as flashback's of the same cost
+    assert again(4, "escape") == again(4)
+    # paradigm's copy is cast again on every turn after
+    assert again(0, "paradigm")[0] > 1
+
+
+def test_a_cell_of_the_table_is_a_share_of_the_copies_still_waiting():
+    """A four-mana flashback first cast on own turn 5: what the row leaves is what was
+    never cast again, and no copy is cast twice."""
+    row = ct.comes_again("flashback", 4)[4]
+    waits, again = 1.0, 0.0
+    for share in row:
+        again, waits = again + waits * share, waits * (1 - share)
+    assert again + waits == pytest.approx(1)
+    got = im.cast_again(LIMITED, 4, "flashback").arrival._after(5, 16)
+    assert sum(share for _turn, share in got) == pytest.approx(again)
+    assert [turn for turn, _share in got] == list(range(5, 16))
+
+
+def test_a_share_nobody_counted_there_says_so():
+    limited, brawl = im.BOARDS["limited"], im.BOARDS["brawl"]
+
+    def words(name: str, board: im.Board) -> set[str]:
+        return {w for f in _second(name, board) for w in f.words}
+
+    said = {ct.AGAIN_CARRIED, ct.AGAIN_AS_FLASHBACK}
+    # its own copies were counted on limited; on Brawl nobody's were
+    assert not words("Think Twice", limited) & said
+    assert words("Think Twice", brawl) & said == {ct.AGAIN_CARRIED}
+    # a kind with no count of its own, and one of its cards that has one
+    assert words("Woe Strider", limited) & said == {ct.AGAIN_AS_FLASHBACK}
+    assert words("Woe Strider", brawl) & said == said
+    assert not words("Nethergoyf", limited) & said
+
+
+def test_the_readout_says_how_often_a_card_was_cast_again():
+    think, drawn = (testkit.test_card(name) for name in ("Think Twice", "Divination"))
+    limited = im.BOARDS["limited"]
+    assert vr.casts_said(think, limited).startswith(
+        "counted: 0.79 a copy, 0.53 cast again, 109,109 copies"
+    )
+    assert "cast again" not in vr.casts_said(drawn, limited)
 
 
 # ── the hand values (hand.py), through the registry's read ────────────────────────
 HAND = [
     # name, board, part, unit, hand, tolerance
-    ("Think Twice", "limited", "flashback", "card draw: yours", fm.CARDS, 0.644899, 0.005),
-    ("Think Twice", "brawl", "flashback", "card draw: yours", fm.CARDS, 0.499803, 0.005),
-    ("Think Twice", "commander", "flashback", "card draw: yours", fm.CARDS, 0.588499, 0.005),
+    ("Think Twice", "limited", "flashback", "card draw: yours", fm.CARDS, 0.466376, 0.005),
+    ("Think Twice", "brawl", "flashback", "card draw: yours", fm.CARDS, 0.346015, 0.005),
+    ("Think Twice", "commander", "flashback", "card draw: yours", fm.CARDS, 0.464722, 0.005),
     ("Sever the Bloodline", "limited", "flashback", "removal: theirs", fm.CREATURES_REMOVED,
-     0.534422, 0.03),
+     0.178907, 0.03),
     ("Sever the Bloodline", "brawl", "flashback", "removal: theirs", fm.CREATURES_REMOVED,
-     0.348475, 0.03),
+     0.121464, 0.03),
     ("Sever the Bloodline", "commander", "flashback", "removal: theirs", fm.CREATURES_REMOVED,
-     0.763188, 0.005),
-    ("Chemister's Insight", "limited", "jumpstart", "card draw: yours", fm.CARDS, 1.170649, 0.005),
-    ("Woe Strider", "limited", "escape", "creature body: yours", fm.WIN_POINTS, 8.115494, 0.001),
+     0.314160, 0.005),
+    ("Chemister's Insight", "limited", "jumpstart", "card draw: yours", fm.CARDS, 0.763850, 0.005),
+    ("Woe Strider", "limited", "escape", "creature body: yours", fm.WIN_POINTS, 3.588822, 0.001),
     # Brawl's own second-cast timing, limited's worth per cast (decision 94)
-    ("Woe Strider", "brawl", "escape", "creature body: yours", fm.WIN_POINTS, 6.419950, 0.001),
-    ("Ephemerate", "limited", "rebound", "removal: yours: re-entered", fm.BLINKS, 0.675654,
+    ("Woe Strider", "brawl", "escape", "creature body: yours", fm.WIN_POINTS, 2.627301, 0.001),
+    ("Ephemerate", "limited", "rebound", "removal: yours: re-entered", fm.BLINKS, 0.653387,
      0.005),
-    ("Whispers of the Muse", "limited", "buyback", "card draw: yours", fm.CARDS, 0.627912, 0.005),
-    ("Whispers of the Muse", "commander", "buyback", "card draw: yours", fm.CARDS, 0.619830,
+    ("Whispers of the Muse", "limited", "buyback", "card draw: yours", fm.CARDS, 0.350650, 0.005),
+    ("Whispers of the Muse", "commander", "buyback", "card draw: yours", fm.CARDS, 0.400932,
      0.005),
     # the warped body is exiled at the turn's end: its draw is what is read again
     # (shapes-4), at your own end step of that whole turn, not half of it
-    ("Haliya, Guided by Light", "limited", "warp", "card draw: yours", fm.CARDS, 0.470978,
+    ("Haliya, Guided by Light", "limited", "warp", "card draw: yours", fm.CARDS, 0.228418,
      0.005),
-    ("Haliya, Guided by Light", "commander", "warp", "card draw: yours", fm.CARDS, 0.421842,
+    ("Haliya, Guided by Light", "commander", "warp", "card draw: yours", fm.CARDS, 0.231161,
      0.005),
 ]  # fmt: skip
 
@@ -165,7 +301,8 @@ def test_a_body_s_second_cast_reads_the_board_s_own_second_cast_timing():
     part = "second cast (escape): creature body: yours"
     again = _part("Woe Strider", BRAWL, part, fm.WIN_POINTS)
     cost = ct.second_cast(card, im.printed_value(card)).cost
-    assert again == pytest.approx(bp.presence(card, im.cast_again(BRAWL, cost)).value)
+    on = im.cast_again(BRAWL, cost, "escape")
+    assert again == pytest.approx(bp.presence(card, on).value)
     assert again != pytest.approx(_part("Woe Strider", LIMITED, part, fm.WIN_POINTS))
     assert again < first
 
@@ -192,8 +329,8 @@ def _keyword_rows(name: str, keyword: str) -> list[ac.Ability]:
 def test_a_second_cast_row_is_covered_where_a_figure_is_read():
     (row,) = _keyword_rows("Faithless Looting", "flashback")
     assert (row.cls, row.families, row.input) == (ac.A, ac.SECOND_CAST, ac.QUICK)
-    # Brawl's draw read again (hand.py's method: 0.263359)
-    assert _between(row.number or 0, 0.263359)
+    # Brawl's draw read again
+    assert _between(row.number or 0, 0.182167)
 
 
 @pytest.mark.parametrize(
@@ -233,6 +370,7 @@ def test_the_code_holds_no_input_number_of_its_own():
         im.Again,
         im.cast_again,
         ct.second_cast,
+        ct.comes_again,
         fm._second_cast_read,
         fm._second_cast,
         ac._second_cast_keyword,

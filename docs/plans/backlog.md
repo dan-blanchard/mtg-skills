@@ -26,8 +26,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   an adventurer or an Omen, a Room's doors and a face-down cast share the count by a stated rule (4.2% of limited's nonland play):
   a count by face would replace it (`own_casts.halves`, `faces._own_doors`, `face_down.castings`). (b) A spell with a land on its
   other side (30 cards, .28% of play): the file holds the spell's casts and not the land's plays, so the land's side is read as
-  before; the copies played as a land by own turn are in the log. (c) Warp's second cast, from exile, is in no count: an estimate
-  over the own first casts. (d) A card with two kickers (Wastescape Battlemage, Archangel of Wrath) keeps the share by lands: each
+  before; the copies played as a land by own turn are in the log. (c) SETTLED 2026-12-26: warp's second cast,
+  from exile, is counted ("a second cast comes as often as it was counted"). (d) A card with two kickers (Wastescape Battlemage, Archangel of Wrath) keeps the share by lands: each
   line's count is one kicker's. (e) A removal spell's own casts hold "a target is there" (CR 601.2c), yet the removal number still
   takes the chance of one off (Broken Wings, Kill Shot): with the rest of removal's counts. (f) The ambush rows are over the casts
   of the cards each was counted on (`flash_ambush.json`, `own_casts`): a rerun of the flash measurement must write them again
@@ -429,7 +429,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 - **The second casts' follow-ups** (2026-12-19; ADR-0070's amendment "the quick pass: second casts").
   (1) The second cast's extra costs (exiled cards, a discard, a land, life) are not priced. (2)
-  Repeatable second casts (escape, retrace, buyback, paradigm) are read once. (3) "Gives another
+  Repeatable second casts (escape, retrace, buyback) are read once (paradigm's are counted since 2026-12-26). (3) "Gives another
   card flashback" (Snapcaster Mage, Flashback, Stingcaster Mage, Sphinx of Forgotten Lore: 12
   cards). (4) Alternative costs, Foretell, Dash: the A3 batch's other rows. (5) A disturb's back
   face read on its own second cast (needs a per-face read; today read once in the card's
@@ -437,11 +437,13 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   family). (7) The "if cast from a graveyard" and "unless it escaped" arms on the second cast.
   (8) The row's INFO filter in `families._second_cast` has no card to test it.
   From the review (2026-12-19): `Again.sweep_turn` has no test (the only played sweep is Divine
-  Reckoning, whose flashback cost makes its +1 inert); paradigm reads ONE copy where the rule gives
-  one every turn left (five played cards: a row of its own); an "escapes with" counter is unread on
+  Reckoning, whose flashback cost makes its +1 inert); an "escapes with" counter is unread on
   the second cast; a keyword cost's X times the second cast early; the DISTURB word should read
   "... already read or leave unsized" at the next code touch; `Again`'s docstring overstates the
   trick number's read of the arrival on limited.
+  From the review of the counted second casts (2026-12-26): a warp creature with haste begins an eighth to a sixth more stays
+  than the logs hold (Red Tiger Mechan .69 a copy against .60, Nova Hellkite .80 against .71); likely, not shown, because they
+  attack as they come and die that turn, while the share lost on the turn of a full cast is the average card's.
 - **The locks family's follow-ups** (2026-12-19; ADR-0070's amendment "the quick pass: locked and
   blanked creatures"). (1) A ONE-SHOT'S conferred lock or blank ("target creature can't block this
   turn": `GenericEffect/AddStaticMode`, about 40 played cards; "loses all abilities until end of
@@ -9433,3 +9435,13 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   one use goes to whichever creature comes first, stays HIGH with it.
 - **A figure of none on a card that counts as removal**: 22 cards (Brawl; 11 of them on Commander too) stand in the removal row at one damage a use, LOW, until
   somebody counts what they count (tapped artifacts, legendary cards cast, arrows, pins).
+
+## Left by `own-casts-2` (2026-12-26; counts in `~/mtg/tuner-work/cause-graph/impact/own-casts-2/`)
+
+- **A copy milled or discarded and then cast from the graveyard** is in no figure: .03 to .22 casts a copy, most of all with cards that fill the graveyard. LOW.
+- **Timeline Culler** may be warped from the graveyard again and again: about as many third casts as second ones, and only the second is read. LOW.
+- **A lasting line of a warp card that has no count of its own** is still read from every first cast on, the warped ones too (Rayblade Trooper's
+  tokens): HIGH. Its body alone asks which copies stay (`own_casts.for_its_stay`); a third to a half of its first casts are there for one turn.
+- **Escape, jump-start, retrace, buyback** read flashback's share by cost, HIGH: Nethergoyf was cast again .11 for each first cast, Phlage .38, Kroxa .56,
+  where flashback's share at three and four mana is .64 and .55. Three cards are no row; a fourth logged one would do.
+- **Flashback for something other than mana** (Group Project taps three creatures) has a row of one card at no mana, and any other such card reads it.

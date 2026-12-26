@@ -3519,7 +3519,9 @@ def _second_cast_read(
     head = f"{SECOND_CAST} ({got.kind})"
     if got.cost is None:
         return (Figure(head, 0, "", None, (got.word,)),)
-    again = own_counts.once(card, im.cast_again(board, got.cost))
+    own = own_counts.of(card) if board.own_counts else None
+    again = own_counts.once(card, im.cast_again(board, got.cost, got.kind, own))
+    how_often = () if own and own.again else ct.again_words(got.kind, board)
     if got.kind == ct.WARP:
         # one full stay in all, the card's own: this cast's is its one turn
         again = replace(again, face=im.OneTurn(turn=qp.factor(qp.row(WARPED))))
@@ -3538,6 +3540,7 @@ def _second_cast_read(
                 fig,
                 part=f"{head}: {label}: {fig.part}",
                 status=fig.status if _info(fig) else QUICK,
+                words=(*fig.words, *how_often),
             )
             for name, label, read in reads
             # an opened line gives no number at the second cast either

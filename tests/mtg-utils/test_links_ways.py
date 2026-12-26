@@ -248,11 +248,11 @@ def test_a_figure_read_on_the_cards_own_arrival_is_no_better_than_stated(name, s
 def test_a_second_casts_trick_scales_by_the_second_casts_own_casts():
     """Bulk Up's flashback comes later and less often than its first cast: a doubled
     power keeps nobody, and loses fewer than the first cast's .0768 (limited as Brawl
-    reads it): .85 of it."""
+    reads it): .357 casts for .782."""
     got = _figure(
         test_card("Bulk Up"),
         im.LIMITED,
         "second cast",
         "second cast (flashback): boosts: yours, kept by a trick",
     )
-    assert -0.0656 < got < -0.0648
+    assert -0.0368 < got < -0.0333

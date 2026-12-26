@@ -113,7 +113,7 @@ def test_a_keywords_own_unit_has_no_count(counted):
 def test_a_cards_casts_and_stay_are_its_entrys(counted):
     counted("Gorehorn Raider")
     card = testkit.test_card("Gorehorn Raider")
-    assert oc.of(card) == (CASTS, 900, {"AAA": 900}, "the hand", ())
+    assert oc.of(card) == (CASTS, 900, {"AAA": 900}, "the hand", (), (), ())
     assert oc.stay(card) == ((), (1.0, 0.8, 0.5))
 
 
@@ -603,7 +603,8 @@ def test_every_familys_link_can_carry_its_count():
 #: sha256 of data/own_counts.json, written by ``impact/counts-file-3/by-deck/attach.py``
 #: and, for what a card hands to its bearer, ``impact/granted-lines/attach.py``, then
 #: ``impact/mend-popular-gaps/write_down.py`` (``casts_down``) and ``write_done.py``
-FILE_SHA256 = "fe44c7db8ae04e38ba524015bd9e708897286eada1b1d2343c9856e52a1b79da"
+#: and ``impact/own-casts-2/build.py`` (``casts_again``, ``casts_warped``)
+FILE_SHA256 = "6cdd317e9728351391b1df82b08f24b707cff0311eb7faa77d11a2c8c00d7cac"
 
 
 def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():

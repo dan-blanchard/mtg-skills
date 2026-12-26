@@ -136,8 +136,9 @@ def casts_said(card: dict, board: Board) -> str:
     kind = cast_by(printed_value(card), of_its_kind, stays_as(card))
     which = "" if counted.cast_from == FROM_HAND else f", {counted.cast_from}"
     when = "" if counted.by_turn else ", on its kind's turns"
+    again = f", {sum(counted.again):.2f} cast again" if counted.again else ""
     return (
-        f"counted: {sum(counted.casts):.2f} a copy, {counted.copies:,} copies, "
+        f"counted: {sum(counted.casts):.2f} a copy{again}, {counted.copies:,} copies, "
         f"{' '.join(counted.sets)}{which}{when} (its kind: {kind:.2f})"
     )
 

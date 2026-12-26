@@ -349,22 +349,63 @@ def test_a_printed_line_waits_for_the_turning_up():
 # ── Cast twice ───────────────────────────────────────────────────────────────
 
 
-def test_a_warped_copy_stays_from_its_printed_mana_on():
-    """Starbreach Whale (five mana, warp {1}{U}) is cast .16 a seen copy on own turn 2,
-    warped: it is gone as the turn ends, and stays from turn 5 on."""
+def test_a_warped_copy_stays_only_once_it_is_cast_again():
+    """Starbreach Whale (five mana, warp {1}{U}): .55 of its .86 casts a seen copy are
+    warped, gone as the turn ends, and .39 come back from exile: it stays .70 times.
+    On own turn 2 it is cast .16 times, all of them warped."""
     from mtg_utils._analysis.links import own_casts
 
     card = testkit.test_card("Starbreach Whale")
     [(way, on)] = ways.card_ways(card, COUNTED)
     casts, stays = on.arrival.casts, own_casts.for_its_stay(way, on).arrival.casts
     assert 0.14 <= casts[2] <= 0.18
-    assert sum(stays[:5]) == 0
-    assert casts[5] < stays[5] < sum(casts[:6])
-    assert stays[6:] == casts[6:]
+    assert sum(stays[:4]) < 0.03
+    assert 0.83 <= sum(casts) <= 0.88
+    assert 0.67 <= sum(stays) <= 0.73
+    # as its later turns show: more stays than casts there, for the copies come back
+    assert sum(stays[7:]) > sum(casts[7:])
     assert an.presence(way, on).value == pytest.approx(
         bp.presence(way, own_casts.for_its_stay(way, on)).value
     )
     assert an.presence(way, on).value < bp.presence(way, on).value
+
+
+# invariant: the code held this already; no test did (mutation 7 of the review)
+def test_a_warped_cast_of_a_card_of_few_copies_begins_no_stay():
+    """Bygone Colossus: 2,064 copies, too few for a curve of its own, and of its .58
+    casts a seen copy .41 are warped and .10 come back from exile: it stays
+    .58 - .41 + .10 = .27 times, not the .58 it is cast from the hand."""
+    from mtg_utils._analysis.links import own_casts, own_counts
+
+    card = testkit.test_card("Bygone Colossus")
+    own = own_counts.of(card)
+    assert own.warped
+    assert not own.by_turn
+    [(way, on)] = ways.card_ways(card, COUNTED)
+    casts, stays = on.arrival.casts, own_casts.for_its_stay(way, on).arrival.casts
+    assert 0.55 <= sum(casts) <= 0.60
+    assert 0.25 <= sum(stays) <= 0.30
+    assert an.presence(way, on).value == pytest.approx(
+        bp.presence(way, own_casts.for_its_stay(way, on)).value
+    )
+    assert an.presence(way, on).value < 0.7 * bp.presence(way, on).value
+
+
+def test_a_warp_card_whose_warped_casts_nobody_told_stays_from_its_printed_mana_on():
+    """Timeline Culler (two mana, warp {B} and 2 life) is warped from the graveyard too,
+    so the logs cannot tell which cast lasts: a cast before its printed mana is there is
+    a warped one, and the stay begins on turn 2."""
+    from mtg_utils._analysis.links import own_casts, own_counts
+
+    card = testkit.test_card("Timeline Culler")
+    assert own_counts.of(card).again
+    assert own_counts.of(card).warped == ()
+    [(way, on)] = ways.card_ways(card, COUNTED)
+    casts, stays = on.arrival.casts, own_casts.for_its_stay(way, on).arrival.casts
+    assert casts[1] > 0
+    assert stays[1] == 0
+    assert casts[2] < stays[2] <= sum(casts[:3])
+    assert stays[3:] == casts[3:]
 
 
 # ── Lands ────────────────────────────────────────────────────────────────────
@@ -528,9 +569,9 @@ def test_an_ambush_is_worth_its_own_casts_over_those_of_the_rows_cards():
         ("Blink Dog", ("protection", "yours"), 0.95, 1.01),
         # .739 casts, .571 creatures a cast (.368 black for good, .203 for a round): .422
         ("Divine Smite", ("removal", "theirs"), 0.40, 0.44),
-        # .854 casts: the counter 1.91 points on turn 3, 1.94 to 1.69 on turns 4 to 6,
-        # 1.06 by turn 12: 1.40; and one use of vigilance, .12 a cast: 1.51
-        ("Dig Site Inventory", ("boosts", "yours"), 1.45, 1.57),
+        # .812 casts: the counter 1.91 points on turn 3, 1.94 to 1.69 on turns 4 to 6,
+        # 1.06 by turn 12: 1.33; and one use of vigilance, .12 a cast: 1.43
+        ("Dig Site Inventory", ("boosts", "yours"), 1.40, 1.47),
     ],
 )
 def test_what_one_cast_brings_comes_as_often_as_the_card_was_cast(

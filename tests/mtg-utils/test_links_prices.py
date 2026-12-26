@@ -296,8 +296,8 @@ def test_a_vehicles_return_is_paid_for_as_often_as_it_returns():
 @pytest.mark.parametrize(
     ("name", "family", "part", "low", "high"),
     [
-        # its first cast asks no life; the flashback's .616 casts pay 3 each: 1.85
-        ("Deep Analysis", "second cast", FLASHBACK_LIFE, -1.95, -1.75),
+        # its first cast asks no life; the flashback's .485 casts pay 3 each: 1.46
+        ("Deep Analysis", "second cast", FLASHBACK_LIFE, -1.53, -1.39),
         # cast from the hand for {1}{B}: the .328 blitzes pay 2 life each
         ("Tenacious Underdog", "arrivals", "a return's life", -0.72, -0.59),
         # .915 instants and sorceries of its own set's decks while he stays, .4217 of them

@@ -112,6 +112,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from mtg_utils._analysis.links.draws import DrawLink
     from mtg_utils._analysis.links.life import LifeLink
     from mtg_utils._analysis.links.mana import ManaLink
+    from mtg_utils._analysis.links.own_counts import Own
     from mtg_utils._analysis.links.token_bodies import TokenBodyLink
 
 #: Whose permanent an event is about, as a wait asks: an opponent's, yours,
@@ -976,45 +977,93 @@ ON_CURVE = Arrival()
 @dataclass(frozen=True)
 class Again(Arrival):
     """When a card cast a SECOND time from a graveyard or exile is cast again (the
-    owner's decision 83: "the card's own numbers again at the second cast's cost,
-    from the turn after the first"): for each own turn the board's own arrival
-    (``first_cast``) casts a seen copy on, the second cast falls on the turn after
-    it, or on the first turn the second cast's ``cost`` allows if that is later,
-    in every game that reaches that turn (stated). A share it returns is the first
-    cast's share among the games that reach the first cast's turn, so a figure
-    read on a board with this arrival is per seen copy, the chance of the first
-    cast inside it (the second is conditional on it) and the game's turns left
-    counted from the second cast's turn. Every read of the turn a card comes out
-    goes through the board's arrival (:class:`Arrival`), so every family's
-    number reads the second cast through :func:`cast_again` unchanged."""
+    owner's decision 83: "the card's own numbers again at the second cast's cost").
+    How often, and on which turns, is counted: of the copies cast on an own turn
+    (``first_cast``) and not cast again yet, in the games that reach a turn, the share
+    cast again on it, by the kind of the second cast and its mana value
+    (``cast_turn.comes_again``); paradigm's copy is cast on turn after turn. Of a card
+    whose own copies were logged, their own second casts by own turn (:attr:`again`), as
+    many as the first casts read here are of all its first casts (:attr:`casts`): on one
+    way to cast it, those of that way. So a figure read on a board with this arrival is
+    per seen copy, the chance of the first cast inside it, and nothing takes that chance
+    off again. Every read of the turn a card comes out goes through the board's arrival
+    (:class:`Arrival`), so every family's number reads the second cast through
+    :func:`cast_again` unchanged."""
 
     #: The board's own arrival: when the FIRST cast comes.
     first_cast: Arrival = ON_CURVE
     #: The second cast's mana value.
     cost: float = 0
+    #: The keyword that gives it (``cast_turn.SecondCast.kind``).
+    kind: str = ""
+    #: The second casts of an average copy of the card itself, by own turn (index 0
+    #: unused), and its first casts in all; empty where nobody counted the card.
+    again: tuple[float, ...] = ()
+    casts: float = 0
+    #: Whether so many copies were seen that these turns are the card's own, and not
+    #: only how often it is cast again.
+    by_turn: bool = True
 
     def first(self, mana_value: float) -> int:
         return max(
             self.first_cast.first(mana_value) + 1, self.first_cast.first(self.cost)
         )
 
-    def _again(self, turn: int) -> int:
-        return max(turn + 1, self.first_cast.first(self.cost))
-
     def turns(
         self, mana_value: float, reaches: tuple[float, ...], cls: str = ""
     ) -> tuple[tuple[int, float], ...]:
+        first = self.first_cast.turns(mana_value, reaches, cls)
+        if self.again and self.by_turn:
+            read = _seen_casts(first, reaches) / self.casts
+            own = {t: n * read / reaches[t] for t, n in self._own(reaches)}
+            return tuple(own.items())
         out: dict[int, float] = {}
-        for turn, share in self.first_cast.turns(mana_value, reaches, cls):
-            again = self._again(turn)
-            if again < len(reaches) and reaches[again] > 0:
-                out[again] = out.get(again, 0) + share
-        return tuple(sorted(out.items()))
+        for turn, share in first:
+            for at, again in self._after(turn, len(reaches)):
+                if again and reaches[at] > 0:
+                    out[at] = out.get(at, 0) + share * again
+        kinds = tuple(sorted(out.items()))
+        if not self.again:
+            return kinds
+        # how often, not when: its kind's turns at the card's own level
+        level = sum(self.again) / self.casts * _seen_casts(first, reaches)
+        level /= _seen_casts(kinds, reaches) or 1
+        return tuple((turn, share * level) for turn, share in kinds)
+
+    def _own(self, reaches: tuple[float, ...]) -> list[tuple[int, float]]:
+        return [
+            (turn, casts)
+            for turn, casts in enumerate(self.again)
+            if casts and turn < len(reaches) and reaches[turn] > 0
+        ]
+
+    def _after(self, turn: int, end: int) -> list[tuple[int, float]]:
+        """``(own turn, share)``: how often a copy first cast on ``turn`` is cast again
+        on it and on each turn after it, while the game lasts. The table's last turn
+        holds the later ones too."""
+        from mtg_utils._analysis.links.cast_turn import PARADIGM, comes_again
+
+        rows = comes_again(self.kind, self.cost)
+        out, waits = [], 1.0
+        for at, share in enumerate(rows[min(turn, len(rows)) - 1][: end - turn], turn):
+            now = waits * share
+            out.append((at, now))
+            if self.kind != PARADIGM:
+                waits -= now
+        return out
 
     def sweep_turn(self, first: float, delay: float) -> float:
         return self.first_cast.sweep_turn(
             max(first + 1, self.first_cast.first(self.cost)), delay
         )
+
+
+def _seen_casts(
+    turns: tuple[tuple[int, float], ...], reaches: tuple[float, ...]
+) -> float:
+    """The casts of a seen copy that ``turns``, shares of the games reaching them, are
+    in all."""
+    return sum(share * reaches[turn] for turn, share in turns if turn < len(reaches))
 
 
 @dataclass(frozen=True)
@@ -1228,14 +1277,22 @@ def as_spell_half(card: dict, board: Board) -> Board:
     return as_adventure(as_half(board, kind, "adventure", _front_name(card)))
 
 
-def cast_again(board: Board, cost: float) -> Board:
-    """``board`` read for a card's SECOND cast, of mana value ``cost``, from the
-    turn after its first (:class:`Again`)."""
+def cast_again(
+    board: Board, cost: float, kind: str = "", own: Own | None = None
+) -> Board:
+    """``board`` read for a card's SECOND cast, of mana value ``cost``, given by the
+    keyword ``kind`` (:class:`Again`), as often and on the turns that its ``own`` copies
+    were cast again on, where they were counted."""
+    counted = own is not None and bool(own.again) and bool(sum(own.casts))
     again = Again(
         name=f"again at {cost}: {board.arrival.name}",
         rows=board.arrival.rows,
         first_cast=board.arrival,
         cost=cost,
+        kind=kind,
+        again=(0, *own.again) if counted else (),
+        casts=sum(own.casts) if counted else 0,
+        by_turn=own.by_turn if counted else True,
     )
     return replace(board, arrival=again)
 

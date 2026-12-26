@@ -14,6 +14,11 @@ The file, with one made-up card (own turn 1 first in every list)::
         "cast_from": "the hand, or exile later", where the casts are not the hand's
         "casts_down": [0, 0, 0.1],              those of them made face down, where the
                                                 card is no creature (the log tells)
+        "casts_again": [0, 0, 0.1],             the casts after a copy's first one, from
+                                                the graveyard or exile, by own turn, of
+                                                a card whose keyword gives one
+        "casts_warped": [0, 0.1],               those of ``casts`` made for the warp
+                                                cost (the copy is gone as the turn ends)
         "casts_lost": 0.6,                      the logs lose the turn it is cast on (of
                                                 so many of its first sights): ``casts``
                                                 are not its casts and nothing reads them
@@ -159,6 +164,12 @@ class Own(NamedTuple):
     #: Those of :attr:`casts` made face down, of a card that is no creature (the log
     #: lists it among the creatures cast that turn; a creature's it cannot tell).
     down: Curve = ()
+    #: The casts of the same copies that come after that first one, from the graveyard
+    #: or exile (flashback, warp, paradigm's every turn: these may pass 1).
+    again: Curve = ()
+    #: Those of :attr:`casts` made for the warp cost: the copy is exiled as that turn
+    #: ends (CR 702.185a). Empty where the logs cannot tell them.
+    warped: Curve = ()
 
     @property
     def by_turn(self) -> bool:
@@ -264,8 +275,10 @@ def of(card: dict) -> Own | None:
     if entry is None or not _enough(entry) or not casts:
         return None
     zone = entry.get("cast_from", FROM_HAND)
-    down = tuple(entry.get("casts_down", ()))
-    return Own(casts, entry["copies"], entry["sets"], zone, down)
+    down, again, warped = (
+        tuple(entry.get(f"casts_{which}", ())) for which in ("down", "again", "warped")
+    )
+    return Own(casts, entry["copies"], entry["sets"], zone, down, again, warped)
 
 
 def stay(card: dict) -> tuple[Curve, ...] | None:

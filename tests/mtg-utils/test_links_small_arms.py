@@ -417,13 +417,13 @@ def test_mana_of_three_colours_on_one_use_is_seldom_there():
 
 # invariant: the kinds' reading of next-57, asked of the kinds' board by name
 def test_a_counter_placed_on_a_cast_from_elsewhere_is_the_second_casts():
-    """Antiquities on the Loose: its flashback at six mana comes about .5 times a game;
-    a counter on each of two 2/2 tokens and .8 Spirits there, 1.6 points each by turn
-    8: 2.2."""
+    """Antiquities on the Loose: its flashback at six mana comes .345 times a copy (.44 of
+    its kind's casts); a counter on each of two 2/2 tokens and .8 Spirits there, 1.1 to
+    1.6 points each so late: 1.1."""
     got = _figures("Antiquities on the Loose", "second cast", KINDS)
     parts = {k.partition("): ")[2]: v for k, v in got.items()}
-    assert 2.0 < parts["boosts: yours"] < 2.4
-    assert 1.0 < parts["boosts: counters placed"] < 1.8
+    assert 1.0 < parts["boosts: yours"] < 1.2
+    assert 0.7 < parts["boosts: counters placed"] < 0.85
     assert _silent("Antiquities on the Loose") == set()
 
 
@@ -534,15 +534,15 @@ def test_a_creature_that_untaps_as_it_deals_its_damage_has_vigilance():
         ("Discerning Financier", "card draw", "yours", 0.155, 0.175),
         # .889 casts x 3 cards and at most .815 upkeeps x 3: 5.11
         ("Manic Scribe", "mill", "theirs", 4.95, 5.15),
-        # cast .871 times for its kind's .763, .6 of a turn sooner: over 2.21 x 1.142 =
-        # 2.52 points, and over 1.39 x 1.142 = 1.59 counters
-        ("Antiquities on the Loose", "second cast", "boosts: yours", 2.52, 2.75),
+        # cast again .559 times a copy for its kind's .345, and sooner: 1.08 x 1.62 =
+        # 1.75 points and more, and .756 x 1.62 = 1.22 counters
+        ("Antiquities on the Loose", "second cast", "boosts: yours", 1.75, 1.95),
         (
             "Antiquities on the Loose",
             "second cast",
             "boosts: counters placed",
-            1.57,
-            1.7,
+            1.18,
+            1.28,
         ),
         # its own attacks 1.242 as logged; the creature it hands the line to attacks on
         # .555 of its .88 arrivals, another creature's attack: .489; 1.73 of both

@@ -36,18 +36,18 @@ def figure(name: str, family: str, part: str) -> float:
         # and neither attacks nor blocks
         ("Starbreach Whale", "creature body", "yours", 12.3, 15.1),
         ("Starbreach Whale", "second cast", WARP + "creature body: yours", 0.0, 0.0),
-        # its enters trigger comes twice: .73 casts, .61 with a turn left after it
-        ("Starbreach Whale", "second cast", WARP + "card draw: yours", 0.26, 0.32),
-        # with haste it attacks on that turn: .73 x .5 attacks, 4 damage, a flier
+        # its enters trigger comes twice: .56 casts, .25 of a copy cast again
+        ("Starbreach Whale", "second cast", WARP + "card draw: yours", 0.11, 0.13),
+        # with haste it attacks on that turn: .25 x .5 attacks, 4 damage, a flier
         (
             "Nova Hellkite",
             "second cast",
             WARP + "creature body: arrival attack (one opponent)",
-            1.54,
-            1.89,
+            0.65,
+            0.72,
         ),
-        # "leaves the battlefield": its exile, once a warped cast (.48), a card of .95
-        ("Anticausal Vestige", "second cast", WARP + "card draw: yours", 0.41, 0.50),
+        # "leaves the battlefield": its exile, once a cast again (.25), a card of .95
+        ("Anticausal Vestige", "second cast", WARP + "card draw: yours", 0.22, 0.25),
         # what it exiles until it leaves is back before the opponent's turn
         ("All-Fates Stalker", "second cast", WARP + "removal: theirs", 0.0, 0.0),
         # AN AURA put back from the graveyard is no Equipment: its cast's stock (that of

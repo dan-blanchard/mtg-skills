@@ -73,10 +73,11 @@ def test_a_loss_the_instruction_forces(name: str, low: float, high: float) -> No
 @pytest.mark.parametrize(
     ("name", "family", "part", "low", "high"),
     [
-        # .5 a warped cast, a land drop on it about .8, power 2 or so doubled for a turn
-        ("Mightform Harmonizer", "boosts", "yours", 0.1, 0.2),
-        # .34 second casts x the land drop's share that turn, a whole turn
-        ("Eusocial Engineering", "tokens", "yours", 0.24, 0.31),
+        # .30 casts from exile, about own turn 8: a land drop there (.13 points at turn
+        # 7, .06 at 9), power 2 or so doubled for a turn
+        ("Mightform Harmonizer", "boosts", "yours", 0.038, 0.047),
+        # .22 casts from exile x the land drop's share that turn (.41 at 7, .20 at 9)
+        ("Eusocial Engineering", "tokens", "yours", 0.092, 0.112),
     ],
 )
 def test_the_warped_turn(

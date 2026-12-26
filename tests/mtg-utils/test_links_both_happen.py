@@ -58,13 +58,13 @@ def _figure(name: str, family: str, part: str) -> float:
         # tap or untap a permanent, then another: .78, and .48 where a second is there
         ("Hidden Strings", "taps", "theirs: tapped", 1.15, 1.35),
         # cast from the graveyard: a counter on its target, and one on each OTHER creature
-        # you control: about 2.7 creatures on own turns 5 and 6, never the target twice
+        # you control, never the target twice: 4.9 points a cast, .348 casts for .781
         (
             "Moment of Glory",
             "second cast",
             "second cast (flashback): boosts: yours",
-            3.10,
-            3.43,
+            1.62,
+            1.78,
         ),
     ],
 )

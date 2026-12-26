@@ -3,9 +3,9 @@ title: A card's own counts in limited: its casts, the uses of its abilities, its
 files:
   - mtg-utils/src/mtg_utils/data/own_counts.json
 kind: measured
-script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/)
+script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast)
 sha256:
-  - fe44c7db8ae04e38ba524015bd9e708897286eada1b1d2343c9856e52a1b79da
+  - 6cdd317e9728351391b1df82b08f24b707cff0311eb7faa77d11a2c8c00d7cac
 ---
 
 ## WHAT IT DOES
@@ -92,6 +92,19 @@ hardly lists, its copies that left the hand and were not discarded. A curve that
 Of a card that is no creature and can be cast face down (disguise: two cards), `casts_down` is the part of its casts made so: the log
 lists it among the creatures cast that turn, and among the lands played or the other spells where it was not (`c1b_down.py`: .474 and .673 of
 the copies seen, .497 and .70 by the reviewer's own count of every such cast). Of a creature the log's list is the same either way.
+
+**The first casts of a card with a second cast** (its `casts`) come from the count of the second ones: on the player's own
+turn the listed casts, at most the copies the hand lost that turn, so that a cast from the graveyard beside a copy in the hand
+is no first cast. Every other card's `casts` are as `seen` pairs them.
+
+**The second casts** (`casts_again`, beside `casts` of the 109 cards with flashback, harmonize, escape, rebound, paradigm or warp): the
+casts of the same copies that come after that first one, by own turn, on the same scale, so the two divide (a paradigm card's may pass 1: its copy
+is cast every turn). A cast no copy leaving the hand accounts for is one from elsewhere; how it is given to a copy, and what is left out, says
+`a-spell-cast-a-second-time.md`. Of a warp card `casts_warped` is the part of `casts` made for the warp cost (CR 702.185a: the copy is exiled at the next end
+step): the share of first casts whose copy is no longer there as that turn ends, less the share of the same cards' second casts, always at the full price, that are
+not there either (.03 to .05). So a copy that stays is `casts` less `casts_warped` and with `casts_again`. The control: how many ends of one's own turns
+a copy of 26 warp creatures stands there, by the logs' own lists, is .98 of what that gives, and .97 for the 101 other creatures of the set; by the first casts alone it
+was 1.35. Timeline Culler, which is cast for its warp cost from the graveyard too, has no `casts_warped`.
 
 **The share of an offer that is taken** (`accepted`). Of 52 lines their own "when you do" tells it (CR 603.12), of 33 a discard on that
 turn. Where a permanent is given up and no "when you do" follows (34 lines), it was read until 2026-12-26 by "a permanent of the asked kind

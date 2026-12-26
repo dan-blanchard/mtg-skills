@@ -306,21 +306,33 @@ def halves(card: dict, board: Board) -> tuple[Board, Board] | None:
 def for_its_stay(card: dict, board: Board) -> Board:
     """``board`` as the copy of ``card`` that STAYS is cast. A copy cast for its warp
     cost is exiled as the turn ends and cast from exile on a later turn (CR 702.185a):
-    its own casts on the turns before its printed mana is there are such ones, so its
+    of the card's own casts those made so begin no stay (``Own.warped``, seen in the
+    logs), and its casts from exile do (``Own.again``). Where nobody told them apart,
+    those on the turns before its printed mana is there are the warped ones, and the
     stay begins on the first turn it is, in the games that reach it. Any other card's
     stay, and a kind's, begins with its cast."""
     arrival = board.arrival
-    if not isinstance(arrival, OwnCasts) or not arrival.by_turn:
+    if not isinstance(arrival, OwnCasts):
         return board
     again = cast_turn.second_cast(card, printed_value(card))
     if again is None or again.kind != cast_turn.WARP:
         return board
-    paid = math.ceil(printed_value(card))
     casts = list(arrival.casts)
-    for turn in range(min(paid, len(casts))):
-        goes_on = board.reaches[paid] / board.reaches[turn] if casts[turn] else 0
-        casts[paid] += casts[turn] * goes_on
-        casts[turn] = 0
+    counted = own_counts.of(card)
+    if counted is not None and counted.warped:
+        casts += [0.0] * (len(board.reaches) - len(casts))
+        for turn, warped in enumerate(counted.warped, start=1):
+            casts[turn] -= warped
+        for turn, later in enumerate(counted.again, start=1):
+            casts[turn] += later
+    elif not arrival.by_turn:
+        return board
+    else:
+        paid = math.ceil(printed_value(card))
+        for turn in range(min(paid, len(casts))):
+            goes_on = board.reaches[paid] / board.reaches[turn] if casts[turn] else 0
+            casts[paid] += casts[turn] * goes_on
+            casts[turn] = 0
     return replace(board, arrival=replace(arrival, casts=tuple(casts)))
 
 
