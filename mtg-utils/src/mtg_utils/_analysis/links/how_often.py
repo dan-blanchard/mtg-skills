@@ -41,7 +41,7 @@ from typing import TYPE_CHECKING, Any, cast
 from mtg_utils._analysis.card_reads import KEPT_MOST, kept_on
 from mtg_utils._analysis.links import aimed, having, how_many, turn_events
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
-from mtg_utils._card_ir.crosswalk import tag_of
+from mtg_utils._card_ir.crosswalk import tag_of, trigger_def_unit
 from mtg_utils._card_ir.crosswalk.reads import (
     filter_controller,
     filter_core_types,
@@ -49,11 +49,13 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_predicates,
     filter_subtypes,
     list_field,
+    names_attached_object,
+    removes_its_card,
     trigger_def_event,
     unit_repeats,
     watches_its_bearer_leave,
 )
-from mtg_utils._card_ir.mirror.runtime import MISSING
+from mtg_utils._card_ir.mirror.runtime import MISSING, TypedMirrorNode
 from mtg_utils._card_ir.trees import derived_memo
 
 if TYPE_CHECKING:
@@ -180,6 +182,13 @@ ITS_CREATURE_LEAVES, ITS_PERMANENT_LEAVES = (
     "its creature leaves",
     "its permanent leaves",
 )
+#: A step of the turns of the player who has the creature a thing is on, of each of the
+#: others', of every player's: each such turn has it (CR 500.1). One that begins before
+#: a thing is put on a creature has passed on that turn (CR 603.2b).
+STEP, PASSED_STEP = "step", "passed step"
+#: The rows of what the one creature does itself, or its player's turn brings.
+_ITS_OWN = (f"{COMBAT}:", f"{STEP}:", f"{PASSED_STEP}:")
+_WHOSE_STEP = {"": "yours", "one": "yours", "opponents": "theirs", "each": "each"}
 #: What nothing but the card's own lines brings (:func:`fed.alone`).
 ITS_OWN_ALONE = "its own alone"
 #: What other cards bring of an event nobody counted that a card's own lines bring too
@@ -404,12 +413,97 @@ def of_a_token(tree: ConceptTree, token: object, trigger: object) -> Event | Non
         return None
     face = token_face(tree, cast("Any", token))
     unit = next((one for one in face.units if one.node is trigger), None)
-    if unit is None:
-        return None
+    return None if unit is None else _of_the_card_itself(face, unit)
+
+
+def _of_the_card_itself(face: ConceptTree, unit: AbilityUnit) -> Event | None:
+    """The event of a ``unit`` that ``face``, a permanent no card names, has: its own
+    attack at the board's rate, any other as a card's (:func:`event_of`)."""
     itself = tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
     if itself and unit.trigger_event == "attacks":
         return Event(f"{COMBAT}:attacks")
     return event_of(face, unit)
+
+
+def on_its_bearer(given_to: object) -> bool:
+    """Whether what a static hands an ability to is the one object its card is attached
+    to ("equipped creature", "enchanted creature")."""
+    return tag_of(given_to) == "AttachedTo" or names_attached_object(given_to)
+
+
+def of_another(
+    tree: ConceptTree,
+    token: object,
+    trigger: object,
+    *,
+    borne: bool,
+    ends: bool = False,
+    theirs: bool = False,
+) -> Event | None:
+    """The event a ``trigger`` waits for that a line hands to another permanent: a made
+    ``token`` (:func:`of_a_token`), or the one the card is on (``borne``,
+    :func:`of_its_bearer`; ``theirs``: an opponent's). ``None`` for one that ``ends``:
+    on that permanent's own leaving, which its stay tells."""
+    if ends:
+        return None
+    if borne:
+        return of_its_bearer(tree, trigger, theirs=theirs)
+    return of_a_token(tree, token, trigger)
+
+
+def of_its_bearer(
+    tree: ConceptTree, trigger: object, *, theirs: bool = False
+) -> Event | None:
+    """The event a ``trigger`` that ``tree``'s card hands to the creature it is on waits
+    for ("Equipped creature has 'Whenever this creature attacks, you gain 1 life'"),
+    read with that creature as the card itself (CR 113.8: its controller's ability);
+    ``theirs``: an opponent's creature. ``None`` for no trigger, for one no row answers,
+    for a land's or another noncreature's, and for one that goes off once in all: its
+    use gives up the thing that hands it out ("you may sacrifice Sunfire Torch"), or its
+    bearer."""
+    from mtg_utils._analysis.links.deaths import _carries_a_creature
+
+    if not isinstance(trigger, TypedMirrorNode) or not _carries_a_creature(tree):
+        return None
+    unit = trigger_def_unit(trigger, 0)
+    face = replace(tree, units=(unit,), card_types=("Creature",), card_subtypes=())
+    if _gives_up(unit):
+        return None
+    event = (
+        _of_the_card_itself(face, unit) or _of_a_fight(unit) or _of_a_step(face, unit)
+    )
+    if event is None or not theirs or not event.row.startswith(_ITS_OWN):
+        return event
+    rows = (f"{_MIRRORED}{one}" for one in parts(event.row))
+    return replace(event, row=_JOINED.join(rows))
+
+
+def _of_a_fight(unit: AbilityUnit) -> Event | None:
+    """The event of a creature's combat damage, to a player or to a creature."""
+    dealt = getattr(unit.node, "damage_kind", None) == _IN_COMBAT
+    if unit.trigger_event != "deals_damage" or not dealt:
+        return None
+    return Event(f"{COMBAT}:damage_player{_JOINED}{COMBAT}:damage_creature")
+
+
+def _of_a_step(face: ConceptTree, unit: AbilityUnit) -> Event | None:
+    from mtg_utils._analysis.links.deaths import event_facts
+    from mtg_utils._analysis.links.impact import PASSED_STEPS
+
+    if unit.trigger_event != "phase":
+        return None
+    facts = event_facts(face, unit)
+    who = PASSED_STEP if facts.get("step") in PASSED_STEPS else STEP
+    return Event(f"{who}:{_WHOSE_STEP[str(facts.get('turns', ''))]}")
+
+
+def _gives_up(unit: AbilityUnit) -> bool:
+    """Whether a trigger its card hands to the creature it is on gives up that creature,
+    or the card itself: it goes off once."""
+    given = (getattr(c.node, "target", None) for c in unit.effects)
+    return removes_its_card(unit) is not None or any(
+        tag_of(one) == "GrantingObject" for one in given
+    )
 
 
 #: How a trigger names the player whose event it was: "that player", "its controller".
@@ -1142,6 +1236,9 @@ def _sides(row: str, board: Board, turn: int, *, once: bool, colours: int) -> Si
         counted = share, share * board.opponents
     elif row in (ENTERS_OR_ATTACKS, TAPPED):
         counted = board.attack_rate, 0.0
+    elif who in (STEP, PASSED_STEP):
+        others = float(board.opponents)
+        counted = float(kind != "theirs"), 0.0 if kind == "yours" else others
     elif row == TAPPED_FOR_MANA:
         counted = _tapped_for_mana(turn), 0.0
     elif who == COMBAT:
@@ -1211,7 +1308,10 @@ def _tapped_for_mana(turn: int) -> float:
 def _is_an_opponents(row: str) -> bool:
     """Whether ``row`` counts what an opponent does or loses: on a board with several,
     each of them brings it (``Board.opponents``). What they aim or send at YOU they
-    share among the players, so those rows stay one player's."""
+    share among the players, so those rows stay one player's, and so do those of the one
+    creature a thing is on (:func:`of_its_bearer`)."""
+    if row.removeprefix(_MIRRORED).startswith(_ITS_OWN):
+        return False
     return row != HIT_YOU and row.removeprefix(DYING).startswith(
         (_MIRRORED, f"{_OPPONENTS}:")
     )
@@ -1253,12 +1353,15 @@ def over(
     event: Event,
     board: Board,
     profiles: Iterable[tuple[int, Iterable[tuple[int, float]]]],
+    early: Mapping[int, float] | None = None,
 ) -> Profile:
     """How often ``event`` comes over the turns a card is out (``profiles``:
     ``impact.arrival_profiles``), by own turn: on the turn it arrives the opponent's
     turn after it and the card's own entering, on each later one both. A warped
     permanent is there for its own turn alone (``impact.OneTurn``, CR 702.185a): that
-    turn's events of others, HIGH: its own cast leaves less mana for them."""
+    turn's events of others, HIGH: its own cast leaves less mana for them. ``early``: by
+    the turn a thing comes, the share of it on a creature that may fight on that very
+    turn (:func:`_seen_early`)."""
     from mtg_utils._analysis.links.impact import OneTurn
 
     warped = isinstance(board.face, OneTurn)
@@ -1273,10 +1376,20 @@ def over(
             whole = turn > came or event.row == TAPPED_FOR_MANA
             whole = whole or counts_attackers(event)
             here = own if whole else float(event.itself) + event.beside
+            here += 0.0 if whole else own * _seen_early(event, came, early)
             if warped:
                 here, after = here + own * (others and not whole), 0.0
             out[turn] = out.get(turn, 0.0) + weight * (here + after)
     return tuple(sorted(out.items()))
+
+
+def _seen_early(event: Event, came: int, early: Mapping[int, float] | None) -> float:
+    """The share of a thing's copies that see their creature's own fight, or a step that
+    is still to come, on the turn ``came`` they come: a creature there before it may
+    attack (CR 302.6). LOW for what else comes later that turn, a spell."""
+    if not early or not event.row.startswith((f"{COMBAT}:", f"{STEP}:")):
+        return 0.0
+    return early.get(came, 0.0)
 
 
 def first(

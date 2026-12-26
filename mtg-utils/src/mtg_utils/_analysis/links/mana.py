@@ -37,7 +37,14 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis._subtypes import LAND_SUBTYPES
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links import boosts, having, land_uses, legacy, terms
+from mtg_utils._analysis.links import (
+    boosts,
+    having,
+    how_often,
+    land_uses,
+    legacy,
+    terms,
+)
 from mtg_utils._analysis.links.boosts import (
     UNTAPS_WITH_OTHERS,
     _condition,
@@ -941,6 +948,9 @@ class ManaLink:
     combat: str = ""
     hosted: int | None = None
     watched: tuple[str, ...] = ()
+    #: What a trigger its line hands to the creature the card is on waits for
+    #: (``life.LifeLink.given_event``).
+    given_event: Event | None = None
     #: How many times an activation whose cost removes counters from the card
     #: itself can be paid out of the counters it enters with (Noble's Purse's
     #: three coin counters: 3), as a death link's (``deaths.counter_uses``);
@@ -3001,7 +3011,16 @@ def _grant_links(
     last = tag_of(holder) == "LastCreated" and made is not None
     if last:
         holder_whose = _WHOSE[token_creator_side(unit, made)]
+    borne = lasting and unit.origin == "static" and how_often.on_its_bearer(holder)
     for body, body_way, trigger in _granted(granting, way, lasting=lasting):
+        event = how_often.of_another(
+            tree,
+            None,
+            trigger,
+            borne=borne,
+            ends=body_way.own_death,
+            theirs=holder_whose == "theirs",
+        )
         inner = [n for n in iter_typed_nodes(body) if tag_of(n) == "Token"]
         below = _under(inner)
         for token in inner:
@@ -3029,7 +3048,7 @@ def _grant_links(
                             host_dies=body_way.own_death and not lasting,
                         )
                     )
-                yield built
+                yield built._replace(link=replace(built.link, given_event=event))
         for node in iter_typed_nodes(body):
             if not _produces(tree, node) or id(node) in claimed:
                 continue
@@ -3053,6 +3072,7 @@ def _grant_links(
                 if recipient == "yours"
                 else recipient_chosen,
                 rated_by="enchanted" if enchanted else "",
+                given_event=event,
             )
             if last:
                 link = _as_token(tree, link, made, way)

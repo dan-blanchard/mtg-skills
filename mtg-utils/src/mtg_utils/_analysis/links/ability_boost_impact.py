@@ -1516,6 +1516,12 @@ def _unit_boost(
         if got.value or got.life:
             plotted = ci.cheaper_casts_input()["keyword"]["Plot"]["share"]
             return bi.having_part(got, plotted, PLOTTED_ROW)
+    if word == bi.GRANTED and link.given_event is not None:
+        # "Equipped creature has 'Whenever you cast a noncreature spell, this creature
+        # gets +2/+0 until end of turn'": each time that event comes while it is on one
+        got = bi.on_its_bearer(link, card, board, when)
+        if got is not None:
+            return got
     if (
         word == bi.GRANTED
         and link.delivery == "granted:ability"

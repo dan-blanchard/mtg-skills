@@ -56,8 +56,8 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.costs import X_COST_VALUE
+from mtg_utils._analysis.links import at_once, fed, gates, having, land_uses, own_casts
 from mtg_utils._analysis.links import card_kinds as ck
-from mtg_utils._analysis.links import fed, gates, having, land_uses, own_casts
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.choices import own_choice
 from mtg_utils._analysis.links.deaths import EXERTED, ability_key
@@ -392,6 +392,8 @@ def uses(
     repeatable one does (CR 302.6)."""
     if link.back_face:
         return transformed_once(mana_value, board, link.loyalty_wait, link.loyalty)
+    if board.given_fires and link.given_event is not None:
+        return at_once.on_turns(link, board, board.given_fires)
     if on_its_leaving(link, stays):
         # a made token's own death waits on the token (a creature token: the
         # creature curve), counted from the turn the card is cast (stated);
