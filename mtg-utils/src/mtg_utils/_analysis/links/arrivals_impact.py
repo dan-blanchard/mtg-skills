@@ -125,6 +125,7 @@ from mtg_utils._analysis.links.enters import (
     ONE_EACH,
     PERMANENT,
     EnterLink,
+    beside_the_one,
     card_enter_links,
 )
 from mtg_utils._analysis.links.enters import OWNER_UNREAD as UNREAD_OWNER
@@ -208,11 +209,15 @@ NAMED_COPY = "unsized: a card found by name (nobody counts whether a copy is lef
 NAMED_ROW = "R2N.G4"
 #: A put of a card by a name that is not its own, by the quick pass's row.
 OTHER_NAME_ROW = "R2N.step.c3"
+#: "And all other cards with the same name as that card", beside the return of one.
+SAME_NAME_ROW = "R2N.step.c6"
 #: The card itself, exiled and put back by one ability: with its other face up the other
 #: face's lines carry it; as it was, no card arrives.
 TURNS_OVER = "not counted: the card exiled and back with its other face up"
 BACK_AS_IT_WAS = "unsized: the card exiled and back as it was: no card arrives"
 ITS_DISCARD = "unsized: an opponent's discard of this card (nobody counts it)"
+#: and its quick-pass row: as often a copy as one set counted it.
+ITS_DISCARD_ROW = "R2N.step.c5"
 #: "All" or "any number of" cards from any graveyard: every graveyard's cards,
 #: which the design's B2 gives no reading for (its count is one graveyard's).
 ALL_GRAVEYARDS = "unsized: every graveyard's cards (the design counts one graveyard)"
@@ -1212,9 +1217,13 @@ def _counted_by_nobody(link: EnterLink) -> str:
     opponent's effect."""
     if _NAMED in link.narrowed:
         return NAMED_COPY
-    if link.itself and link.from_zone == "hand" and link.delivery == "replacement":
-        return ITS_DISCARD
-    return ""
+    return ITS_DISCARD if its_own_discard(link) else ""
+
+
+def its_own_discard(link: EnterLink) -> bool:
+    """Whether the card itself is put onto the battlefield in place of its discard by an
+    opponent's effect ("instead of putting it into your graveyard")."""
+    return link.itself and link.from_zone == "hand" and link.delivery == "replacement"
 
 
 def left_word(link: EnterLink) -> str:
@@ -1388,6 +1397,16 @@ def _other_name(link: EnterLink, card: dict, board: Board) -> LinkArrived:
     return got._replace(
         events=_put(replace(link, creature=False), sum(got.events) * there)
     )
+
+
+def _same_name(link: EnterLink, card: dict, board: Board) -> LinkArrived:
+    """Row R2N.step.c6: every other card with the returned creature card's name, beside
+    that return: its own arrivals once more, as often as a second copy of a card is seen
+    (``Board.second_copy``; none in a singleton deck)."""
+    first = replace(link, narrowed=(), types=(_CREATURE,), count=_COUNT_ONE)
+    got = link_arrivals(first, card, board)
+    more = board.second_copy()
+    return got._replace(events=Events(*(more * value for value in got.events)))
 
 
 def _opening_hand(link: EnterLink, board: Board) -> LinkArrived:
@@ -1606,6 +1625,13 @@ def quick_reading(link: EnterLink, card: dict, board: Board) -> LinkArrived | No
     if word and link.names and link.zone_whose == _YOURS:
         got = _other_name(link, card, board)
         return _as_quick(got, qp.row(OTHER_NAME_ROW)) if any(got.events) else None
+    if word and its_own_discard(link):
+        row = qp.row(ITS_DISCARD_ROW)
+        cards = _put(link, qp.factor(row))
+        return _as_quick(LinkArrived(cards, "", "", (EVENTS_ONLY,), ()), row)
+    if word and beside_the_one(link):
+        got = _same_name(link, card, board)
+        return _as_quick(got, qp.row(SAME_NAME_ROW)) if any(got.events) else None
     asked = _supply_word(link) if word == NOT_AT_ARRIVAL else word
     narrow = (
         asked.startswith(NARROWING_UNREAD)

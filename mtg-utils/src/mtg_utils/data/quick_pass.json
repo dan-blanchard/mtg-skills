@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py + impact/counts-tail/write_rows.py + impact/energy-uses/write_quick_pass.py + impact/misreads-2/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/cards-later/write_rows.py + impact/owed-last/write_rows.py + impact/becomes/rows.py + impact/exile-until/quick_row.py + impact/token-counts/rows.py + ~/mtg/tuner-work/cause-graph/impact/small-families/review/fixes.py + impact/small-families-2/rows_s2.py + impact/small-families-3/rows_s3.py + impact/misreads-4/fix/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/packet-boosts-1/rows_table.py + impact/reads-cond-3/rows_table.py + ~/mtg/tuner-work/cause-graph/impact/readers-code-2/quick_pass_table.py + impact/words-1/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/words-2/quick_pass_table.py + impact/words-k/quick_rows.py + impact/removal-small/quick_row.py + impact/counts3-a/quick_pass_table.py + impact/mend-words/quick_row.py + impact/mend-counts-cd/rows.py + impact/counts3-e/rows.py + impact/words-4/quick_pass_table.py + impact/words-6/rows.py + impact/mend-words-6/rows.py + ~/mtg/tuner-work/cause-graph/impact/left-numbers-2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/mend-left-numbers-2/quick_pass_table.py + impact/mend-judged-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/both-happen/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/both-happen-2/quick_pass_table.py + impact/words-8/rows.py + impact/join-words-8/rows.py + ~/mtg/tuner-work/cause-graph/impact/words-7/rows.py + ~/mtg/tuner-work/cause-graph/impact/join-next-56/rows.py + impact/words-5/rows.py + impact/join-words-5/rows.py + impact/left-numbers-3/rows.py + ~/mtg/tuner-work/cause-graph/impact/join-left-numbers-3/rows.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py + impact/counts-tail/write_rows.py + impact/energy-uses/write_quick_pass.py + impact/misreads-2/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/cards-later/write_rows.py + impact/owed-last/write_rows.py + impact/becomes/rows.py + impact/exile-until/quick_row.py + impact/token-counts/rows.py + ~/mtg/tuner-work/cause-graph/impact/small-families/review/fixes.py + impact/small-families-2/rows_s2.py + impact/small-families-3/rows_s3.py + impact/misreads-4/fix/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/packet-boosts-1/rows_table.py + impact/reads-cond-3/rows_table.py + ~/mtg/tuner-work/cause-graph/impact/readers-code-2/quick_pass_table.py + impact/words-1/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/words-2/quick_pass_table.py + impact/words-k/quick_rows.py + impact/removal-small/quick_row.py + impact/counts3-a/quick_pass_table.py + impact/mend-words/quick_row.py + impact/mend-counts-cd/rows.py + impact/counts3-e/rows.py + impact/words-4/quick_pass_table.py + impact/words-6/rows.py + impact/mend-words-6/rows.py + ~/mtg/tuner-work/cause-graph/impact/left-numbers-2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/mend-left-numbers-2/quick_pass_table.py + impact/mend-judged-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/both-happen/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/both-happen-2/quick_pass_table.py + impact/words-8/rows.py + impact/join-words-8/rows.py + ~/mtg/tuner-work/cause-graph/impact/words-7/rows.py + ~/mtg/tuner-work/cause-graph/impact/join-next-56/rows.py + impact/words-5/rows.py + impact/join-words-5/rows.py + impact/left-numbers-3/rows.py + ~/mtg/tuner-work/cause-graph/impact/join-left-numbers-3/rows.py + ~/mtg/tuner-work/cause-graph/impact/popular-gaps/quick_pass_table.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -6659,6 +6659,40 @@
    "why": "LOW: the decks that play such a card use it more often than the general figure says (row Q1.1's value)",
    "decision": "267",
    "example": "Baxter Building"
+  },
+  {
+   "id": "R2N.step.c5",
+   "word": "arrivals_impact.ITS_DISCARD",
+   "family": "enters",
+   "formula": "the card itself put onto the battlefield where an opponent's effect discards it",
+   "lift": null,
+   "factor": {
+    "value": 0.006,
+    "what": "copies of Loxodon Smiter seen that came out on an opponent's turn, where the player cast none, counted on PIO (46 of 7,970, impact/mend-popular-gaps/c5_discarded.py; someone else's count: 46 of 7,906)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a spell or ability an opponent controls makes you discard this card (Loxodon Smiter, Wilt-Leaf Liege, Obstinate Baloth): .006 of the copies seen in PIO, the one counted set that prints such a card, and .012 with those that came on the player's own turn past his casts, from a graveyard among them; carried to Brawl and Commander, where nobody counted: LOW with three opponents",
+   "decision": "74, 75, 80",
+   "example": "Loxodon Smiter",
+   "mark": "quick pass R2N.step.c5: discarded by an opponent's effect, counted"
+  },
+  {
+   "id": "R2N.step.c6",
+   "word": "arrivals_impact.SAME_NAME_ROW",
+   "family": "enters",
+   "formula": "the other cards with the name of the one returned: that return's arrivals at the counted share of a second copy",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the reading as it stands; the second copy is the board's counted share"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'Return target creature card and all other cards with the same name as that card from your graveyard to the battlefield': a second copy of the card returned, as often as a copy seen has a second one seen (Board.second_copy; none in a singleton deck): HIGH, that one has to be in the graveyard too; LOW, a player returns the card he has two of",
+   "decision": "74, 75, 80",
+   "example": "Rat King, Verminister",
+   "mark": "quick pass R2N.step.c6: a second copy of the card returned"
   }
  ],
  "beyond": {

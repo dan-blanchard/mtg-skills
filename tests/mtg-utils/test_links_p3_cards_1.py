@@ -107,13 +107,12 @@ def test_a_near_miss_stays_open(name, unit) -> None:
     assert _line(name, unit).cls not in READ
 
 
-def test_the_other_cards_of_that_name_have_only_a_word() -> None:
-    """Rat King returns one creature card, which has its figure, "and all other cards
-    with the same name", which nobody counts: the line stays open for them."""
+def test_the_other_cards_of_that_name_are_read() -> None:
+    """Rat King returns one creature card "and all other cards with the same name": a
+    second copy at the chance of one (``test_links_popular_gaps``)."""
     mine = _line("Rat King, Verminister", 0)
     assert mine.cls in READ
-    assert mine.silent == ("ChangeZone/Battlefield",)
-    assert "SameName" in mine.silent_words[0]
+    assert not mine.silent
 
 
 def test_the_chapter_that_returns_what_an_earlier_one_exiled_puts_no_card() -> None:

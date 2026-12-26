@@ -82,6 +82,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
@@ -294,11 +296,8 @@ def _rides(static: object) -> bool:
     )
 
 
-def _leaves(tree: ConceptTree) -> dict[str, Any]:
-    """What the card's unconditional statics leave of the creature it is attached to
-    (:attr:`LockLink.left_size` and its three companions)."""
-    power = toughness = None
-    creature, defender = True, False
+def _on_its_host(tree: ConceptTree) -> Iterator[object]:
+    """What the card's unconditional statics do to the creature it is attached to."""
     for unit in tree.units:
         for static in iter_static_defs(unit.node):
             affected = getattr(static, "affected", None)
@@ -309,17 +308,37 @@ def _leaves(tree: ConceptTree) -> dict[str, Any]:
                 or _object_facts(tree, unit, affected, group=True)["who"] != "bearer"
             ):
                 continue
-            for mod in getattr(static, "modifications", None) or ():
-                tag, value = tag_of(mod), getattr(mod, "value", None)
-                if tag == "SetPower" and isinstance(value, int):
-                    power = value
-                elif tag == "SetToughness" and isinstance(value, int):
-                    toughness = value
-                elif tag == "SetCardTypes":
-                    creature = "Creature" in list_field(mod, "core_types")
-                elif tag == "AddKeyword":
-                    named = str(getattr(mod, "keyword", "")).lower()
-                    defender = defender or named == _DEFENDER
+            yield from getattr(static, "modifications", None) or ()
+
+
+def host_lessened(tree: ConceptTree) -> tuple[int, bool]:
+    """How much power and toughness together those statics take off that creature ("gets
+    -3/-0": 3; 0 where they give as much), and whether it loses its abilities."""
+    mods = [(tag_of(mod), getattr(mod, "value", None)) for mod in _on_its_host(tree)]
+    given = sum(
+        value
+        for tag, value in mods
+        if tag in ("AddPower", "AddToughness") and isinstance(value, int)
+    )
+    return max(0, -given), any(tag == "RemoveAllAbilities" for tag, _v in mods)
+
+
+def _leaves(tree: ConceptTree) -> dict[str, Any]:
+    """What the card's unconditional statics leave of the creature it is attached to
+    (:attr:`LockLink.left_size` and its three companions)."""
+    power = toughness = None
+    creature, defender = True, False
+    for mod in _on_its_host(tree):
+        tag, value = tag_of(mod), getattr(mod, "value", None)
+        if tag == "SetPower" and isinstance(value, int):
+            power = value
+        elif tag == "SetToughness" and isinstance(value, int):
+            toughness = value
+        elif tag == "SetCardTypes":
+            creature = "Creature" in list_field(mod, "core_types")
+        elif tag == "AddKeyword":
+            named = str(getattr(mod, "keyword", "")).lower()
+            defender = defender or named == _DEFENDER
     return {
         "left_size": (
             None if power is None or toughness is None else power + toughness

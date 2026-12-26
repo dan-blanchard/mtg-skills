@@ -330,6 +330,9 @@ class ProtectionLink:
     gives_up: bool = False
     #: whether what it gives up is its own card ("Sacrifice this creature": one use)
     gives_itself: bool = False
+    #: whether all it gives up is counters off its own card ("Remove two +1/+1 counters
+    #: from this creature: Regenerate it")
+    gives_counters: bool = False
     #: the tax the OPPONENT pays to aim at it: ward's or a becomes-target
     #: counter's "unless" (phase's cost tag: ``Mana``, ``PayLife``, ...), its mana
     tax: str = ""
@@ -473,6 +476,20 @@ def _stops(verb: str, protects: str) -> tuple[str, ...]:
     return on_you if protects == "you" else on_permanent
 
 
+def _counters_alone(unit: AbilityUnit) -> bool:
+    """Whether all an ability's cost gives up is counters off its own card, beside its
+    mana and {T}."""
+    leaves = {
+        id(leaf): leaf for cost in unit.costs for leaf in iter_cost_leaves(cost.node)
+    }
+    given = [leaf for leaf in leaves.values() if tag_of(leaf) not in ("Mana", "Tap")]
+    return bool(given) and all(
+        tag_of(leaf) == "RemoveCounter"
+        and tag_of(getattr(leaf, "target", None)) in (None, "SelfRef")
+        for leaf in given
+    )
+
+
 def _base(
     tree: ConceptTree, index: int, unit: AbilityUnit, node: object
 ) -> dict[str, Any]:
@@ -504,6 +521,7 @@ def _base(
             mana=cost.mana,
             tap=cost.tap,
             gives_itself=cost.spends_itself,
+            gives_counters=_counters_alone(unit),
             gives_up=cost.spends_itself
             or cost.needs_other
             or any(tag_of(leaf) in _PAID_LIFE for leaf in iter_cost_leaves(paid)),

@@ -98,12 +98,14 @@ from mtg_utils._card_ir.paid_costs import (
     PLAIN,
     TIMES,
     WAYS,
+    WORDS,
     cast_way,
     cost_count,
     on_each,
     picks_of,
     split_id,
     way_id,
+    without_brackets,
 )
 from mtg_utils._card_ir.trees import derived_memo, phase_records_for, trees_for
 
@@ -1034,6 +1036,7 @@ class Cast(NamedTuple):
 _ESCALATE = "Escalate"
 _ENTWINE = "Entwine"
 _OVERLOAD = "Overload"
+_CLEAVE = "Cleave"
 #: The keywords whose repeated payment copies the spell or the creature: no count of
 #: the record holds what the copies do (replicate, CR 702.56a).
 _COPIES = frozenset({"Replicate"})
@@ -1109,6 +1112,19 @@ def _paid_casts(card: dict, front: dict) -> list[Cast | None]:
     return out
 
 
+def _other_text(card: dict, kind: str, cost: dict) -> list[Cast | None]:
+    """The two casts of a card with a cost paid in place of its own that changes its
+    text (overload, CR 702.96a; cleave, CR 702.148a)."""
+    whole = _extra(card, cost)
+    if whole is None:
+        return []
+    beyond = max(0, whole.mana - int(card.get("cmc") or 0))
+    return [
+        Cast(cast_way(kind, (0,)), Extra(0, ())),
+        Cast(cast_way(kind, (1,)), Extra(beyond, whole.colours)),
+    ]
+
+
 #: The keywords that copy the spell as it is cast (storm, CR 702.40a, with replicate).
 _COPIED = _COPIES | {"Storm"}
 
@@ -1141,14 +1157,9 @@ def card_casts(card: dict) -> tuple[Cast, ...]:
     elif front.get("additional_cost"):
         found = _paid_casts(card, front)
     elif (cost := _keyword(front, _OVERLOAD)) and on_each(front):
-        # overload's cost is paid in place of the card's own (CR 702.96a)
-        whole = _extra(card, cost)
-        if whole is not None:
-            beyond = max(0, whole.mana - int(card.get("cmc") or 0))
-            found = [
-                Cast(cast_way(EACH, (0,)), Extra(0, ())),
-                Cast(cast_way(EACH, (1,)), Extra(beyond, whole.colours)),
-            ]
+        found = _other_text(card, EACH, cost)
+    elif (cost := _keyword(front, _CLEAVE)) and without_brackets(front):
+        found = _other_text(card, WORDS, cost)
     casts = [cast for cast in found if cast is not None]
     if len(casts) < len(found):
         return ()

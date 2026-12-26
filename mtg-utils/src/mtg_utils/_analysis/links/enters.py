@@ -1953,6 +1953,12 @@ def _as_often(link: EnterLink) -> EnterLink:
     return replace(link, count="up_to", amount=times)
 
 
+def beside_the_one(link: EnterLink) -> bool:
+    """Whether the link is every other card with the name of the one the line returns
+    ("target creature card and all other cards with the same name as that card")."""
+    return link.creature and link.narrowed == ("SameNameAsParentTarget",)
+
+
 @card_read("enter_links")
 def card_enter_links(card: dict) -> tuple[EnterLink, ...]:
     """:func:`enter_links` over every face's tree of ``card``; a link on a face

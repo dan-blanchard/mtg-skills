@@ -37,7 +37,12 @@ from mtg_utils._analysis.links.effect_events import (
     table,
 )
 from mtg_utils._card_ir.crosswalk.core import iter_nested_granted_effect_concepts
-from mtg_utils._card_ir.crosswalk.reads import counter_keyword, list_field, tag_of
+from mtg_utils._card_ir.crosswalk.reads import (
+    counter_keyword,
+    fixed_count,
+    list_field,
+    tag_of,
+)
 from mtg_utils._card_ir.mirror.runtime import MISSING
 
 if TYPE_CHECKING:
@@ -95,7 +100,8 @@ CLOSED = (
 _HANDED_BY = "GrantingObject"
 _MOVES = frozenset({"ChangeZone", "ChangeZoneAll"})
 _COUNTERS = frozenset({"PutCounter", "PutCounterAll"})
-_SIZES = frozenset({"P1P1", "M1M1"})
+#: (a hone counter gives its Equipment's creature +1/+0, CR 122.1j)
+_SIZES = frozenset({"P1P1", "M1M1", "hone"})
 #: A keyword counter (CR 122.1b): the number that reads THAT keyword says so
 #: (``families.Family.folds``), never the +1/+1 counter put on beside it.
 KEYWORD_PUT = "PutCounter/keyword"
@@ -430,17 +436,33 @@ def _change(unit: AbilityUnit, change: object) -> str:
     return change_name(unit, change)
 
 
+def _as_it_would_have(unit: AbilityUnit, node: object) -> bool:
+    """Whether ``node`` is the one event a replacement replaces, once more ("instead you
+    scry 1, then that creature explores"): what that explore does is the line's that
+    made it, and no gain of this one (CR 614.6)."""
+    if unit.origin != "replacement" or tag_of(node) != getattr(
+        unit.node, "event", None
+    ):
+        return False
+    count = getattr(node, "count", None)
+    return count in (None, MISSING) or fixed_count(count, up_to=False) == 1
+
+
 def typed(unit: AbilityUnit) -> tuple[str, ...]:
-    """Every effect ``unit`` types, by its name, once a kind: its instructions, what a
-    static of it changes, and the effects of the text it hands out (a granted ability,
-    a token's own, an emblem's)."""
+    """Every effect ``unit`` types, by its name, once a kind: its instructions but the
+    event it replaces (:func:`_as_it_would_have`), what a static of it changes, and the
+    effects of the text it hands out (a granted ability, a token's own, an emblem's)."""
     handed = [
         _name(unit, c.node) for c in iter_nested_granted_effect_concepts(unit.node)
     ]
+    # its first alone, as the draws read it (``draws.DrawLink.repeats_event``): "instead
+    # it explores, then it explores again" makes a second one
+    repeats = next((c.node for c in unit.effects if _as_it_would_have(unit, c.node)), 0)
     out = [
         _name(unit, c.node)
         for c in unit.effects
         if tag_of(c.node) != GENERIC
+        and c.node is not repeats
         and not (handed and tag_of(c.node) == EMBLEM)
         and not cast_rider(unit, c.node)
     ]

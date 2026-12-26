@@ -12,6 +12,8 @@ The file, with one made-up card (own turn 1 first in every list)::
         "copies": 1200, "sets": {"AAA": 1200},
         "casts": [0, 0.3, 0.2],                 one average copy's casts by own turn
         "cast_from": "the hand, or exile later", where the casts are not the hand's
+        "casts_down": [0, 0, 0.1],              those of them made face down, where the
+                                                card is no creature (the log tells)
         "stay": [[], [1, 0.8], [1]],            by arrival turn: the share still out at
                                                 that turn's end and at each later one's
         "came": [0, 700, 400],                  the copies each row of it stands on
@@ -22,6 +24,8 @@ The file, with one made-up card (own turn 1 first in every list)::
                                                 a mark the count itself gives
             "listed": 0.7,                      the share of these the log has as uses
             "accepted": 0.6,                    of a "you may", the share taken
+            "done": [0, 0.1, 0.1],              ... or how often it was, by own turn,
+                                                where the log shows what it does
             "ceiling_times": 1.1}}}}}           what a ceiling is multiplied by
 
 A line is a printed paragraph (``unit_text.unit_key``). Its count holds every use of it:
@@ -43,8 +47,9 @@ decks round it: no average deck does more) and never up. The count itself sets t
 short and nobody can say by how much. Of a line the card sets off itself, a reading
 below the count comes up to it and one above it stands; a line other cards set off, or
 one that asks what else its player has, keeps our reading, neither down (a lower bound
-is no ceiling) nor up (its holders built their decks round it). An offer handed to the
-card's bearer whose taken ones are all counted holds by those
+is no ceiling) nor up (its holders built their decks round it). A line whose offer was
+seen taken (``done``) is read by that, whoever sets it off (:func:`_mark_of`), and an
+offer handed to the card's bearer whose taken ones are all counted holds by those
 (:attr:`Use.takes_counted`).
 
 **The two calls of a number**: :func:`on` where it reads its link past the gates
@@ -138,6 +143,9 @@ class Own(NamedTuple):
     #: plotted or suspended card's from exile too, CR 702.170d and 702.62a; of a Siege
     #: the copies that left the hand, since the log hardly lists its cast).
     cast_from: str = FROM_HAND
+    #: Those of :attr:`casts` made face down, of a card that is no creature (the log
+    #: lists it among the creatures cast that turn; a creature's it cannot tell).
+    down: Curve = ()
 
     @property
     def by_turn(self) -> bool:
@@ -232,7 +240,8 @@ def of(card: dict) -> Own | None:
     if entry is None or not _enough(entry) or "casts" not in entry:
         return None
     casts, zone = tuple(entry["casts"]), entry.get("cast_from", FROM_HAND)
-    return Own(casts, entry["copies"], entry["sets"], zone)
+    down = tuple(entry.get("casts_down", ()))
+    return Own(casts, entry["copies"], entry["sets"], zone, down)
 
 
 def stay(card: dict) -> tuple[Curve, ...] | None:
@@ -255,6 +264,9 @@ def use(card: dict, unit: str) -> Use | None:
 
 
 def _use_at(card: dict, tree: ConceptTree, index: int) -> Use | None:
+    """:func:`use` of a unit by its place; where the log shows what a taken offer does
+    (``done``: a creature exiled as it is blocked and cast again that turn), the uses
+    that were taken in place of all."""
     entry, key = _entry(card), _keys(tree)[index]
     if entry is None or not key:
         return None
@@ -265,9 +277,9 @@ def _use_at(card: dict, tree: ConceptTree, index: int) -> Use | None:
     # (the casts are the front's arrivals: a back comes when it is turned)
     arrives = card if named.startswith("0|") else None
     return Use(
-        _of_the_unit(tuple(line["uses"]), arrives, tree, index),
+        _of_the_unit(tuple(line.get("done", line["uses"])), arrives, tree, index),
         line["copies"],
-        line["mark"],
+        _mark_of(line),
         line.get("accepted"),
         line.get("ceiling_times", 1),
         line.get("listed", 1),
@@ -308,6 +320,11 @@ def _takes_are_counted(line: Mapping[str, Any]) -> bool:
 def _is_of_its_bearer(link: object) -> bool:
     """Whether ``link`` reads a trigger handed to a permanent its line does not make."""
     return getattr(link, "delivery", "") in ("granted:triggered", "granted:trigger")
+
+
+def _mark_of(line: Mapping[str, Any]) -> str:
+    """The mark a line is read by: what was seen done is a count of the line's own."""
+    return OWN if "done" in line else line["mark"]
 
 
 def arrivals(card: dict) -> float | None:
@@ -770,7 +787,7 @@ def held_lines(card: dict) -> frozenset[str]:
         for unit, key in zip(tree.units, _keys(tree), strict=True)
         if key and _is_logged(unit)
     }
-    held = {n for n, one in entry["lines"].items() if one["mark"] == OWN}
+    held = {n for n, one in entry["lines"].items() if _mark_of(one) == OWN}
     given = {
         _handed(n)
         for n, one in entry.get("handed", {}).items()

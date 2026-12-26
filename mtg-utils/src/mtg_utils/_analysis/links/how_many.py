@@ -350,6 +350,25 @@ def just_done(qty: object, before: Sequence[object]) -> str:
     return ""
 
 
+def tapped_this_way(count: object, before: tuple[object, ...]) -> str:
+    """The key of "a card for each Gate tapped this way" where the instruction before it
+    taps any number of the Gates you control: as many as you have (HIGH: a land tapped
+    for mana first is no longer there to tap); ``""`` for a kind no file counts."""
+    q = cast("Any", getattr(count, "qty", None))
+    tap = cast("Any", next(iter(before[-1:]), None))
+    if tag_of(q) != "FilteredTrackedSetSize" or tag_of(tap) != "SetTapState":
+        return ""
+    if tag_of(tap.state) != "Tap" or filter_controller(tap.target) != "You":
+        return ""
+    named = [
+        _SUBTYPE + str(word.inner)
+        for word in list_field(q.filter, "type_filters")
+        if getattr(word, "key", "") == "Subtype"
+    ]
+    lands = having.kinds_of_land()["lands"]
+    return having.YOURS + named[0] if len(named) == 1 and named[0] in lands else ""
+
+
 def of_its_own_hit(key: str, trigger: object, before: tuple[object, ...] = ()) -> str:
     """``key``, or the card's own power for "that much" of the combat damage the card
     itself has just dealt ("Whenever this creature deals combat damage to a player, it
@@ -1007,6 +1026,8 @@ def levels(key: str, board: Board, turn: int, *, out: bool, itself: bool) -> Spr
     if row is None:
         return ()  # a count :func:`amount_on` alone answers
     held = having.or_more(row, turn)
+    if key.startswith(PERMANENT):
+        held = having.out_at_home(key.removeprefix(PERMANENT), held, turn, board)
     if itself:
         held = tuple((n, share) for n, share in held if n)
         whole = sum(share for _n, share in held)

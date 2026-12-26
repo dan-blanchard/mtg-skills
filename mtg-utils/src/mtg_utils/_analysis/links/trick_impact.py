@@ -262,6 +262,7 @@ RIDER_HASTE = "haste beside a pump, for a creature that is out already: worth no
 RIDER_MARK = "a second effect under a condition: what it adds, at the condition value"
 
 _SPELL = "spell"
+_ACTIVATED = "activated"
 _ONE = "one"
 _GROUP = "group"
 _YOURS = "yours"
@@ -683,6 +684,24 @@ def _in_reach(link: BoostLink, card: dict, *, alone: bool) -> list[BoostLink]:
     ]
 
 
+def _is_slow(card: dict, link: BoostLink) -> bool:
+    """Whether the pump comes at sorcery speed alone: no instant's, and no creature
+    card's thrown for it (:func:`_thrown`)."""
+    instant = trick_inputs()["population"]["instant"] in face_types(card, link.card)
+    return not instant and not _thrown(link)
+
+
+def _thrown(link: BoostLink) -> bool:
+    """Whether the card itself is discarded for the boost, at instant speed (a creature
+    card's bloodrush, an ability word: CR 207.2c): what an instant of that cost is."""
+    return (
+        link.from_hand
+        and link.delivery == _ACTIVATED
+        and link.other_cost
+        and not link.sorcery_speed
+    )
+
+
 def _pump(
     link: BoostLink, card: dict, *, alone: bool = False, met: bool = False
 ) -> list[BoostLink]:
@@ -731,8 +750,12 @@ def trick_row(
     held = [lk for lk in every if one_turn(lk)]
     pop = trick_inputs()["population"]
     types = face_types(card, link.card)
-    instant, sorcery = pop["instant"] in types, pop["sorcery"] in types
-    if any(lk.delivery != _SPELL for lk in held) or not (instant or sorcery):
+    thrown = _thrown(link)
+    instant = pop["instant"] in types or thrown
+    sorcery = pop["sorcery"] in types and not thrown
+    if any(lk.delivery != _SPELL and not _thrown(lk) for lk in held) or not (
+        instant or sorcery
+    ):
         return "", NOT_A_SPELL
     if any(lk.parked for lk in every) or (
         not alone and (len(held) != len(every) or len({lk.ability for lk in held}) != 1)
@@ -925,7 +948,9 @@ def _marks(link: BoostLink, card: dict, row: str) -> tuple[str, ...]:
 
 def _casts(link: BoostLink, card: dict, board: Board, noted: list[str]) -> float:
     """A seen copy's expected casts over a game on ``board``: the shared use
-    machinery's (``life_impact.uses`` over ``Board.arrival``), one a cast."""
+    machinery's (``life_impact.uses`` over ``Board.arrival``), one a cast. Of a boost
+    the card is discarded for, that line's own count (``own_casts.from_the_hand``)."""
+    board = own_casts.from_the_hand(card, link, board)
     read = cast("BoostLink", reading(_as_life(link), card, board))
     profile = uses(
         _as_life(read), printed_value(card), board, stays_as(card), note=noted.append
@@ -1631,8 +1656,7 @@ def _read(
     ones (1 on limited for a card with no cut of its own; less for a mode that asks more
     mana than the card, :func:`_as_printed`); a card's own casts (``own_casts``) over
     the casts inside the row's events."""
-    instant = trick_inputs()["population"]["instant"] in face_types(card, link.card)
-    events, stands = _events(row, given, parts, slow=not instant)
+    events, stands = _events(row, given, parts, slow=_is_slow(card, link))
     inputs: list[tuple[str, str]] = [(PER_CAST, MEASURED), (CARRIED_CASTS, STATED)]
     measured = _measured(board)
     noted: list[str] = []
@@ -1985,7 +2009,7 @@ def _pumped(
     inputs: list[tuple[str, str]] = []
     factor = 1.0
     given = _with_laid(_given_by(pump), pump, card)
-    if trick_inputs()["population"]["instant"] not in face_types(card, link.card):
+    if _is_slow(card, link):
         rows.append(SORCERY_ROW)
     attackers = _attackers(board)
     if pump[0].who == _GROUP:

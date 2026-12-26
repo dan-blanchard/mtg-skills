@@ -760,6 +760,8 @@ def _draw_why(card: dict, link: DrawLink, board: Board) -> str:
     a cast on a face no turning is counted for."""
     if link.own_name and (alone := ck.no_second_copy(card, board)):
         return alone
+    if link.repeats_event and link.amount == 1:
+        return di.AS_IT_WOULD_HAVE
     if link.route != "discard":
         if di.unturned(link, card):
             return di.NO_TURNING
@@ -3151,6 +3153,7 @@ def _body(card: dict, board: Board) -> dict | None:
         ),
         # a copy's line whose added ability nobody reads: no family covers it
         "open_units": list(woken.open_units if woken is not None else ()),
+        "handed_units": list(woken.handed_units if woken is not None else ()),
         # a "can attack as though it didn't have defender" under a condition reads the
         # one condition value, stated, whatever the body's own input
         "stated_units": (

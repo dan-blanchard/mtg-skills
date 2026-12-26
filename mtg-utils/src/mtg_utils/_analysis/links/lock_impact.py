@@ -73,7 +73,15 @@ from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import how_many
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import tap_impact as ta
-from mtg_utils._analysis.links.boost_impact import _turn_key, boost_inputs
+from mtg_utils._analysis.links.boost_impact import (
+    BESTOWED_NO_MORE,
+    _castings,
+    _mana_fits,
+    _turn_key,
+    arrival_rows,
+    bestow_cost,
+    boost_inputs,
+)
 from mtg_utils._analysis.links.creature_body import CreatureBody
 from mtg_utils._analysis.links.deaths import ability_mana
 from mtg_utils._analysis.links.impact import (
@@ -222,7 +230,8 @@ def zero_word(card: dict, link: LockLink, board: Board) -> str:
     if link.held == STATIC:
         return GROUP_STATIC
     if link.held == ATTACHED and stays_as(card) == "creature":
-        return BESTOW
+        better = _better_bestowed(card, link, board)
+        return BESTOW if better else BESTOWED_NO_MORE
     if not board.reads(link.narrowed):
         return NARROWING_UNREAD
     if link.held == ATTACHED and not ta.not_removed(card, board):
@@ -392,6 +401,38 @@ def _freed(card: dict, board: Board) -> float:
         for turn, weight in rows
     )
     return board.spare_mana * paid / sum(weight for _turn, weight in rows)
+
+
+def _better_bestowed(card: dict, link: LockLink, board: Board) -> bool:
+    """Whether a bestow card's lock is worth more than its creature, over the own turns
+    it is cast and its bestow cost fits your mana: what it takes from the body it locks,
+    for the share of the turns an Aura stays on, then the printed body once that
+    creature has left (CR 702.103f), against the body cast at once: the better of the
+    two castings, never both (``boost_impact._bestowed``, decisions 156 and 167). True
+    where a side is unread."""
+    cost = bestow_cost(card)
+    if cost is None or link.left_size is None or bp.unread(bp.card_body(card)):
+        return True
+    fights = not (link.left_defender or link.left_power == 0)
+
+    def taken(turn: int) -> float:
+        mix = boost_inputs()["mix"]["board"][_turn_key(turn)]
+        worth = {
+            kind: max(
+                0.0, _stock(kind, turn) - _left_worth(kind, turn, link, fights=fights)
+            )
+            for kind in _kinds()
+        }
+        return _on_cell(mix, worth) * float(lock_inputs()["held_share"]["value"])
+
+    cast_on = dict(arrival_rows(card, board))
+    more = (
+        cast_on.get(turn, 0.0)
+        * _mana_fits(cost, board, turn)
+        * (taken(turn) + after - creature)
+        for turn, creature, after in _castings(card, board, ())
+    )
+    return sum(more) > 0
 
 
 def link_locked(card: dict, link: LockLink, board: Board) -> LinkLocked:

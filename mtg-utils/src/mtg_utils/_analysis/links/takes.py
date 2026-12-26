@@ -27,7 +27,7 @@ from mtg_utils._analysis.links.boosts import (
 from mtg_utils._analysis.links.choices import option_of
 from mtg_utils._analysis.links.deaths import ability_key
 from mtg_utils._analysis.links.life import _unit_way
-from mtg_utils._analysis.links.locks import _leaves
+from mtg_utils._analysis.links.locks import _leaves, host_lessened
 from mtg_utils._analysis.links.mill import MillLink
 from mtg_utils._analysis.links.taps import _object_facts, _stated_condition
 from mtg_utils._card_ir.crosswalk.boosts import named_object
@@ -36,6 +36,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     bars_the_fight,
     effect_wrapper_field,
     filter_predicates,
+    final_chapter,
     fixed_count,
     iter_static_defs,
     iter_typed_nodes,
@@ -72,6 +73,9 @@ class TakeLink(MillLink):
 
     #: How long you hold it (:data:`FOR_GOOD` and its kin).
     lasts: str = UNREAD
+    #: The final chapter of a Saga that takes it, 0 for any other card: on its own turn
+    #: the Saga is sacrificed (CR 715.4).
+    last_chapter: int = 0
     #: Whether it can attack or block for you: the card does not forbid both, nor
     #: keep it tapped (Tractor Beam, Possession Engine).
     fights: bool = True
@@ -79,6 +83,11 @@ class TakeLink(MillLink):
     hasty: bool = False
     #: Power plus toughness where the card sets them, else ``None``.
     left_size: int | None = None
+    #: How much power and toughness together the card takes off it for good, and whether
+    #: it loses its abilities (``locks.host_lessened``: "gets -3/-0 and loses all
+    #: abilities").
+    less: int = 0
+    blank: bool = False
     #: Whether what is taken is a creature, and only that.
     creature: bool = True
     #: The narrowing of whom it takes (``taps._narrowing``'s tokens).
@@ -202,6 +211,7 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[TakeLi
                 lasts=FOR_GOOD
                 if held is None
                 else _LASTS.get(tag_of(held) or str(held), UNREAD),
+                last_chapter=final_chapter(tree),
                 fights=not _barred(_modes(unit.node)),
                 hasty=_gives_haste(unit),
                 creature=tag_of(target) in ("Typed", "Or") and any_kind,
@@ -218,6 +228,7 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[TakeLi
         for mod in list_field(static, "modifications")
     ):
         everywhere = {m for u in tree.units for m in _modes(u.node)}
+        less, blank = host_lessened(tree)
         out.append(
             replace(
                 base,
@@ -226,6 +237,8 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[TakeLi
                 fights=not _barred(everywhere),
                 creature=_enchants_a_creature(tree, unit),
                 left_size=_leaves(tree)["left_size"],
+                less=less,
+                blank=blank,
             )
         )
     return out

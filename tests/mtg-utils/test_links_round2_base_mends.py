@@ -221,7 +221,7 @@ def test_a_card_cycled_kills_as_often_as_it_is_cycled(
         for link in card_leave_links(card, 0.5)
         if link.creature and link.delivery == "triggered:cycled"
     ]
-    assert (im._as_cycled(card, link) == cycled_share(card)) == cycled
+    assert (im.as_cycled(card, link, LIMITED) == cycled_share(card)) == cycled
     assert im.impact(card, LIMITED, "theirs")[0] < 0.4
 
 

@@ -592,7 +592,8 @@ def _to_give(
 ) -> Callable[[int], float]:
     """The chance on own turn ``u`` that a save's use has what it gives up: itself or
     a land, always; another permanent, another creature of yours beside it
-    (``Board.untapped_others``); a card, the board's one condition value."""
+    (``Board.untapped_others``); a card, or counters off itself, the board's one
+    condition value."""
     spent = {kind for kind, _n in b.spends} if b is not None else set()
     if link.gives_itself or spent == {_LANDS}:
         return lambda _u: 1.0
@@ -672,13 +673,18 @@ def use_word(link: ProtectionLink, card: dict) -> str:
         return FOG if link.verb == "prevent_damage" else NO_SAVE_VERB
     b = _beside(link, card)
     if link.gives_up:
-        if b is None or not (
-            link.gives_itself
-            or b.permanents_given
-            or {kind for kind, _n in b.spends} & _GIVEN
+        # counters off itself: whether they are there is the one condition value, what
+        # they were worth is the line's price (``prices``)
+        if not link.gives_counters and (
+            b is None
+            or not (
+                link.gives_itself
+                or b.permanents_given
+                or {kind for kind, _n in b.spends} & _GIVEN
+            )
         ):
             return GIVES_UP  # life; a card of a kind, not on its link
-        if {kind for kind, _n in b.spends} == {_TAPPED}:
+        if b is not None and {kind for kind, _n in b.spends} == {_TAPPED}:
             return TAPS
     if b is None and _while_source(link, card):
         return HOW_LONG

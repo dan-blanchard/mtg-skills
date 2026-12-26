@@ -52,7 +52,13 @@ from mtg_utils._analysis.links.boosts import (
 from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.creature_body import _buried
 from mtg_utils._analysis.links.deaths import ability_key
-from mtg_utils._analysis.links.draws import take_arms
+from mtg_utils._analysis.links.draws import (
+    cards_piled,
+    cards_shown,
+    shown_in_piles,
+    take_arms,
+    unchosen_to,
+)
 from mtg_utils._analysis.links.holds import asked
 from mtg_utils._analysis.links.how_often import Event
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
@@ -117,6 +123,7 @@ _GRAVEYARD = "Graveyard"
 #: A look at the top of a library (CR 701.20e), whose rest goes to a graveyard.
 LOOK = "Dig"
 RULE_LOOK = "CR 701.20e"
+RULE_PILES = "CR 700.3"
 #: Manifest dread: two cards looked at, one manifested, the other put into your
 #: graveyard (CR 701.62a: phase writes it with no count): one card a use.
 DREAD = "ManifestDread"
@@ -480,7 +487,38 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[MillLi
                 },
             )
         )
+    out += _piles(tree, unit, base, nodes)
     return out
+
+
+def _piles(
+    tree: ConceptTree, unit: AbilityUnit, base: MillLink, nodes: list
+) -> list[MillLink]:
+    """The cards of the top of your library split into two piles, the one not taken put
+    into your graveyard (CR 700.3): a look that keeps the smaller half, as the draw
+    family reads the pile taken (``how_many.pile_kept``). In phase's older form
+    (``draws.shown_in_piles``) the look itself holds how many."""
+    look = shown_in_piles(unit)
+    split = [
+        (node, cards_shown(node)) if node is look else (node, cards_piled(node))
+        for node in nodes
+        if node is look or unchosen_to(node) == _GRAVEYARD
+    ]
+    return [
+        replace(
+            base,
+            verb=LOOK,
+            rule=RULE_PILES,
+            side="yours",
+            count=many,
+            how_many=FIXED,
+            keeps=how_many.pile_kept(many),
+            conditional=_stated_condition(tree, node),
+            **_record_facts(tree, node),
+        )
+        for node, many in split
+        if many
+    ]
 
 
 def _otherwise(unit: AbilityUnit, node: object) -> tuple[str, int, bool] | None:

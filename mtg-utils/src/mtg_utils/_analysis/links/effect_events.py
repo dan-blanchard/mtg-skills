@@ -66,6 +66,7 @@ from mtg_utils._analysis.links.deaths import (
 from mtg_utils._analysis.links.draws import (
     plotted_from_hand,
     repeated_amount,
+    second_of,
     take_arms,
 )
 from mtg_utils._analysis.links.holds import CARD_WORDS
@@ -233,6 +234,9 @@ class EffectEventLink:
     condition_reads: tuple[tuple[str, int], ...] = ()
     #: What it asks you to have, where a file counts it (``boosts._unit_asks``).
     asks: tuple[str, int, bool] | None = None
+    #: The kind that enters where the condition is the second time this ability has
+    #: resolved this turn (``draws.DrawLink.second_of``).
+    second_of: str = ""
     #: The ability unit (``<tree name>|<index>``) and its ability key.
     unit: str = ""
     ability: str = ""
@@ -458,9 +462,27 @@ def event_name(unit: AbilityUnit, node: object) -> str:
         return THEIR_TOP
     if tag == "CastFromZone" and _as_though_flash(unit, node):
         return AT_INSTANT_SPEED
-    if plotted_from_hand(unit, node) is not None:
+    if plotted_from_hand(unit, node) is not None or _cast_again(unit, node):
         return "CastFromZone"
     return tag
+
+
+def _cast_again(unit: AbilityUnit, node: object) -> bool:
+    """Whether ``node`` lets you cast the creature of yours its trigger watches, which
+    the ability has just exiled ("Whenever a creature you control becomes blocked, you
+    may exile it. You may play that card from exile this turn."): one card cast from
+    exile, at its own cost (CR 601.3)."""
+    if tag_of(node) != "GrantCastingPermission":
+        return False
+    if tag_of(getattr(node, "permission", None)) != "PlayFromExile":
+        return False
+    watched = getattr(unit.node, "valid_card", None)
+    return filter_controller(watched) == "You" and any(
+        tag_of(c.node) == "ChangeZone"
+        and str(getattr(c.node, "destination", "")) == "Exile"
+        and tag_of(getattr(c.node, "target", None)) in _OF_THE_TRIGGER
+        for c in unit.effects
+    )
 
 
 def _damage_changed(node: object) -> bool:
@@ -507,6 +529,8 @@ def _returns_a_spell(node: object) -> bool:
 #: "Its controller may search their library": the controller of what the line removes.
 _ITS_CONTROLLER = "ParentTargetController"
 _PARENT = "ParentTarget"
+#: "It": the object the ability's trigger names.
+_OF_THE_TRIGGER = frozenset({_PARENT, "TriggeringSource"})
 NAMED_SEARCH = "SearchLibrary/named"
 #: A replacement an effect sets up, and the kind one that changes damage is.
 TARGET_REPLACEMENT = "AddTargetReplacement"
@@ -1376,6 +1400,7 @@ def _unit_links(
                 condition=_condition(unit, node),
                 condition_reads=_condition_reads(unit, node),
                 asks=_unit_asks(unit, node),
+                second_of=second_of(unit, node),
                 **{
                     **_record_facts(tree, node),
                     **untapped,

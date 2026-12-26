@@ -131,7 +131,10 @@
    "name": "one more counter, or twice as many, each time",
    "group": "extra",
    "side": "benefit",
-   "measure": "turns"
+   "measure": "turns",
+   "reads": [
+    "PutCounter/size"
+   ]
   },
   "replacement:CreateToken": {
    "name": "one more token, or twice as many, each time",
@@ -856,7 +859,7 @@
    ]
   },
   "SetTapState/Tap": {
-   "name": "taps itself, or a creature of yours for what the line does next",
+   "name": "taps itself, or other permanents of yours for what the line does next",
    "group": "drawback",
    "side": "drawback",
    "measure": "events"

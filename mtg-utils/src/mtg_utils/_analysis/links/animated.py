@@ -55,6 +55,7 @@ from mtg_utils._analysis.links.impact import printed_value, stays_as
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
+    iter_typed_nodes,
     list_field,
     normalised_keyword_name,
 )
@@ -119,6 +120,10 @@ _FLYING = "flying"
 _TIMED = frozenset({"fading", "vanishing"})
 #: An added modification that gives the copy an ability no family reads there.
 _GRANTS = frozenset({"GrantTrigger", "GrantAbility", "GrantStaticAbility"})
+#: The one a learned kind holds (``ability_classes.HANDED_TRIGGER``).
+_HANDED = frozenset({"GrantTrigger"})
+#: phase's instructions that make a token.
+_MAKES = frozenset({"Token", "CopyTokenOf"})
 #: Whose creatures a copy may choose (the target's controller): the sides read.
 _ANY = ("yours", "theirs")
 _WHOSE = {"You": ("yours",), "Opponent": ("theirs",)}
@@ -129,8 +134,9 @@ class Becomes:
     """How a card is a creature it is not printed as: the ``kind``, the ``mana`` it
     asks, the ``body`` it then is (``None`` for a copy), the ``sides`` a copy may
     choose from and whether it ``flies`` whatever it copies, the ``units`` this
-    reading reads whole, the ``open_units`` whose added ability nobody reads, and why
-    it stays ``unread``."""
+    reading reads whole, the ``open_units`` whose added ability nobody reads, the
+    ``handed_units`` that add triggered abilities alone (a text handed to the copied
+    creature, learned as one is), and why it stays ``unread``."""
 
     kind: str
     mana: int = 0
@@ -139,6 +145,7 @@ class Becomes:
     flies: bool = False
     units: tuple[int, ...] = ()
     open_units: tuple[int, ...] = ()
+    handed_units: tuple[int, ...] = ()
     unread: str = ""
     #: the kinds of the one other permanent its waking taps (:data:`FOR_ANOTHER`)
     taps: tuple[str, ...] = ()
@@ -480,6 +487,14 @@ def _sacrifices(mod: object) -> bool:
     return tag_of(effect) == "Sacrifice" and _self(getattr(effect, "target", None))
 
 
+def _makes_a_token(mod: object) -> bool:
+    """Whether an added trigger makes a token: "at the beginning of your upkeep, create
+    a token that's a copy of this creature" (Progenitor Mimic), a body a turn and no
+    text of the copy's own."""
+    trigger = getattr(mod, "trigger", None)
+    return any(tag_of(n) in _MAKES for n in iter_typed_nodes(trigger))
+
+
 def _a_copy(tree: ConceptTree) -> Becomes | None:
     """A replacement that has a creature enter as a copy of a creature: one of printed
     toughness 0, or one with a body of its own that may, whenever it is cast."""
@@ -514,7 +529,9 @@ def _a_copy(tree: ConceptTree) -> Becomes | None:
                 tag_of(mod) in (*_SET_STATS, *_SET_DYNAMIC) for mod in sizes
             ):
                 continue
-            open_units = (index,) if any(tag_of(m) in _GRANTS for m in extra) else ()
+            grants = {tag_of(m) for m in extra} & _GRANTS
+            open_units = (index,) if grants else ()
+            handed = grants == _HANDED and not any(map(_makes_a_token, extra))
             if added & _TIMED or any(_sacrifices(mod) for mod in extra):
                 return Becomes(COPY, open_units=open_units, unread=SACRIFICES_ITSELF)
             return Becomes(
@@ -524,7 +541,8 @@ def _a_copy(tree: ConceptTree) -> Becomes | None:
                 units=(index,)
                 if all(tag_of(mod) in _TYPE_WORDS for mod in extra)
                 else (),
-                open_units=open_units,
+                open_units=() if handed else open_units,
+                handed_units=open_units if handed else (),
             )
     return None
 
@@ -557,7 +575,11 @@ def becomes(card: dict) -> Becomes | None:
         if copy is not None and "{X}" in (card.get("mana_cost") or ""):
             if copy.kind == MAY_COPY:
                 return None
-            return Becomes(COPY, open_units=copy.open_units, unread=X_COUNTERS)
+            return Becomes(
+                COPY,
+                open_units=(*copy.open_units, *copy.handed_units),
+                unread=X_COUNTERS,
+            )
         return copy
     if own_drawbacks(tree):
         return None

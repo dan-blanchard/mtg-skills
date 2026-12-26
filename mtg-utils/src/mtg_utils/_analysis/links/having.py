@@ -256,7 +256,8 @@ def second_enters(kind: str, turn: int) -> float:
 
 def second_share(kind: str, turn: int) -> float:
     """The share of the permanents of ``kind`` entering on your own turn ``turn`` that
-    are not the first of it: how often a trigger on them goes off again."""
+    are not the first of it: how often a trigger on them goes off again. HIGH where the
+    log could be asked (Elrond, Lord of Rivendell; Sizzling Soloist)."""
     own = turn_counts()["enters"][kind]["own"]["mean"]
     return second_enters(kind, turn) / float(own[min(turn, len(own)) - 1])
 
@@ -668,6 +669,21 @@ def _counted(
     own: list[tuple[float, list[list[float]]]] = _own(view, kind, board)
     at = ((part, by_turn[min(turn, len(by_turn)) - 1]) for part, by_turn in own)
     return _at_home(((part, cell[least - 1]) for part, cell in at), joined)
+
+
+def out_at_home(
+    kind: str, joined: tuple[tuple[int, float], ...], turn: int, board: Board
+) -> tuple[tuple[int, float], ...]:
+    """How many of a noncreature ``kind`` you have out at the end of own turn ``turn``
+    in the sets the asking card is played in, as (number, share): the ``joined`` count
+    over all sets for a set the file by set holds none of (:func:`_own`). A set's last
+    number is "so many or more", read as just so many (LOW)."""
+    own: list[tuple[float, list[list[float]]]] = _own("permanent", kind, board)
+    at = [(part, _apart(by_turn[min(turn, len(by_turn)) - 1])) for part, by_turn in own]
+    return tuple(
+        (n, _at_home(((part, dict(row).get(n, 0.0)) for part, row in at), share))
+        for n, share in joined
+    )
 
 
 def tail(n: int, share: float, least: int) -> float:

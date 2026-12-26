@@ -97,6 +97,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_owner_player_scope,
     effect_player_reach,
     effect_scope_failed,
+    effect_takes_any_number,
     effect_wrapper_field,
     exclusive_arms,
     filter_controller,
@@ -2107,6 +2108,8 @@ def _amount_at(tree: ConceptTree, unit: AbilityUnit, link: DrawLink) -> DrawLink
             # ("for each opponent who does": their choice is a condition, and no amount)
             least = least or int(link.opponent_decides and link.counts == "PlayerCount")
             link = replace(link, amount_least=least)
+            if before and effect_takes_any_number(unit.node, before[-1]):
+                key = how_many.tapped_this_way(count, before) or key
             # (each mode of a spell is a unit of its own: Season of Loss)
             beside = [u for u in tree.units if link.delivery == "spell"]
             fed = [*nodes, *(c.node for other in beside for c in other.effects)]
@@ -3108,17 +3111,6 @@ def _step_links(
             **facts,
         )
     elif tag == "SeparateIntoPiles":
-        pile = getattr(node, "pile_source", None)
-        data = getattr(pile, "data", None)
-        # the count alone (Fact or Fiction), or beside who looks at the cards
-        # (Curator of Destinies: "Look at the top five cards of your library")
-        looked = (
-            data.inner
-            if isinstance(data, MirrorVariant) and data.key == "count"
-            else getattr(data, "count", None)
-        )
-        if tag_of(pile) != "RevealedFromLibraryTop":
-            looked = None
         chosen = getattr(node, "chosen_pile_effect", None)
         for inner in iter_typed_nodes(chosen):
             used.add(id(inner))
@@ -3135,7 +3127,7 @@ def _step_links(
             amount=None,
             amount_kind="unknown",  # another player's split decides it
             counts="",
-            looked=looked if isinstance(looked, int) else None,
+            looked=cards_piled(node),
             chooser=_chooser(node),
             **facts,
         )
@@ -5512,6 +5504,55 @@ def _number_words(link: DrawLink, reads: tuple[legacy.DrawRead, ...]) -> list[st
 _USE_FIELDS: frozenset[str] = frozenset(USE_FACTS)
 
 
+def cards_piled(node: object) -> int | None:
+    """How many cards of the top of a library a ``SeparateIntoPiles`` splits, ``None``
+    where it splits others: the count alone (Fact or Fiction), or beside who looks at
+    them (Curator of Destinies: "Look at the top five cards of your library")."""
+    pile = getattr(node, "pile_source", None)
+    data = getattr(pile, "data", None)
+    looked = (
+        data.inner
+        if isinstance(data, MirrorVariant) and data.key == "count"
+        else getattr(data, "count", None)
+    )
+    if tag_of(pile) != "RevealedFromLibraryTop" or not isinstance(looked, int):
+        return None
+    return looked
+
+
+def shown_in_piles(unit: AbilityUnit) -> object | None:
+    """The look at the top of your library whose cards are split into two piles, the one
+    chosen going to your hand and the other into your graveyard, in phase's older form
+    (Steam Augury): a reveal, a choice, and a move "from the graveyard" to your hand
+    of what was chosen, which is all it writes of the other pile. "Look at the top two
+    cards. Put one into your hand and the other into your graveyard" (Codecracker Hound)
+    is written the same way. ``None`` for any other line."""
+    nodes = [c.node for c in unit.effects]
+    look = next((n for n in nodes if tag_of(n) in ("Dig", "RevealTop")), None)
+    if look is None:
+        return None
+    taken = any(
+        tag_of(n) == "ChangeZone"
+        and getattr(n, "origin", None) == "Graveyard"
+        and getattr(n, "destination", None) == "Hand"
+        and tag_of(getattr(n, "target", None)) == "ParentTarget"
+        for n in nodes[nodes.index(look) + 1 :]
+    )
+    return look if taken else None
+
+
+def cards_shown(look: object) -> int | None:
+    """How many cards a look at the top of a library shows, ``None`` for an X."""
+    count = getattr(look, "count", None)
+    return count if isinstance(count, int) else count_amount(count)[0]
+
+
+def unchosen_to(node: object) -> str:
+    """The zone the pile not taken of a ``SeparateIntoPiles`` goes to."""
+    rest = getattr(getattr(node, "unchosen_pile_effect", None), "effect", None)
+    return str(getattr(rest, "destination", None) or "")
+
+
 def _own_count(unit: AbilityUnit, link: DrawLink) -> DrawLink:
     """``link`` with the count its own instruction settles: the smaller half of the
     cards split into two piles, whoever splits and picks (CR 700.3d: a pile can hold
@@ -5520,20 +5561,11 @@ def _own_count(unit: AbilityUnit, link: DrawLink) -> DrawLink:
     and what is discarded is made good); of a hand discarded for as many cards but one,
     the one it does not give back, a card given up (Dark Deal)."""
     nodes = [c.node for c in unit.effects]
-    look = next((n for n in nodes if tag_of(n) in ("Dig", "RevealTop")), None)
-    count = getattr(look, "count", None)
-    seen = count if isinstance(count, int) else count_amount(count)[0]
-    after = nodes[nodes.index(look) + 1 :] if look is not None else []
     if link.verb == "SeparateIntoPiles":  # phase's own form (Fact or Fiction)
         piled, seen = link.amount is None, link.looked
     else:
-        piled = any(
-            tag_of(n) == "ChangeZone"
-            and getattr(n, "origin", None) == "Graveyard"
-            and getattr(n, "destination", None) == "Hand"
-            and tag_of(getattr(n, "target", None)) == "ParentTarget"
-            for n in after
-        )
+        look = shown_in_piles(unit)
+        piled, seen = look is not None, cards_shown(look)
     if piled and seen and link.route == "to_hand":
         from mtg_utils._analysis.links.how_many import pile_kept
 

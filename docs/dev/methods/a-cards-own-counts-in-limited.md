@@ -3,9 +3,9 @@ title: A card's own counts in limited: its casts, the uses of its abilities, its
 files:
   - mtg-utils/src/mtg_utils/data/own_counts.json
 kind: measured
-script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py
+script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/)
 sha256:
-  - 1a59aca03e9af185d5d14b24586ba553482a40bea9580bde4f243778749f2b4c
+  - c63f78eed71949d5b26cffded28ad50308445097538ad3e5533db159f1b5ae94
 ---
 
 ## WHAT IT DOES
@@ -89,6 +89,15 @@ left (Sage's Nouliths, Trickster's Talisman, Dire Blunderbuss, Summoner's Grimoi
 **The casts** are a copy's first cast from the hand, but for the cards with `cast_from`: a plotted or suspended card, or one
 its own ability exiles to be cast later, counts that cast from exile too (CR 702.170d, 702.62a); a Siege, whose cast the log
 hardly lists, its copies that left the hand and were not discarded. A curve that scaling carried past 1 is cut there.
+Of a card that is no creature and can be cast face down (disguise: two cards), `casts_down` is the part of its casts made so: the log
+lists it among the creatures cast that turn, and among the lands played or the other spells where it was not (`c1b_down.py`: .474 and .673 of
+the copies seen, .497 and .70 by the reviewer's own count of every such cast). Of a creature the log's list is the same either way.
+
+**An offer nobody pays for** ("you may exile it. You may play that card from exile this turn") is not told by the uses, for the trigger goes on
+the stack before the player chooses. Of one card what the taken offer does shows in the log: a creature of the player's that was
+blocked and is cast again on that turn. `done` beside the line's uses is how often that came, by own turn (`c3_norin.py`: 13,821 such
+casts after 41,586 uses, less the .061 a blocked attacker that games without the card have, for a second copy cast on the turn: .272 of the uses). Someone
+else's count of the same, by the creatures that were out before the turn: 11,876 casts.
 
 What an ability id of the log says is taken from the tables of the earlier counts (`impact/e28-cards-<SET>.json`), which leave out
 the second faces of two-faced cards, the keywords and what stands behind another ability; for those from Arena's own card table

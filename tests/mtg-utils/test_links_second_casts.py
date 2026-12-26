@@ -19,6 +19,7 @@ from __future__ import annotations
 import ast
 import inspect
 import pathlib
+import re
 
 import pytest
 
@@ -248,6 +249,7 @@ def test_the_code_holds_no_input_number_of_its_own():
     assert numbers <= {0, 1}
 
 
+# invariant: the same readers, looked for by the function's whole name
 def test_nothing_reads_the_number():
     """Read by nothing on the swap loop's path: the registry reads it for the
     coverage rows and the value readout (the second cast's board only through
@@ -257,7 +259,8 @@ def test_nothing_reads_the_number():
         str(p.relative_to(root)): p.read_text(encoding="utf-8")
         for p in root.rglob("*.py")
     }
-    assert sorted(k for k, t in texts.items() if "cast_again(" in t) == [
+    # by its whole name: ``effect_events`` has a read of its own that ends alike
+    assert sorted(k for k, t in texts.items() if re.search(r"\bcast_again\(", t)) == [
         "_analysis/links/families.py",
         "_analysis/links/impact.py",
     ]

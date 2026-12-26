@@ -1702,6 +1702,7 @@ Compulsion	ss
 Compulsive Research	sr
 Compulsory Rest	s
 Compy Swarm	r
+Concealed Weapon	r
 Concerted Care	s
 Concerted Effort	u
 Conciliator's Duelist	sssr
@@ -2295,6 +2296,7 @@ Distorting Lens	r
 Distorting Wake	s
 Distortion Strike	r
 District Guide	r
+District Mascot	srr
 Disturbing Conversion	s
 Disturbing Plot	sr
 Divergent Equation	ss
@@ -2491,6 +2493,7 @@ Dutiful Griffin	r
 Dutiful Replicator	rr
 Dutiful Return	s
 Duty Beyond Death	ss
+Dwalin, Weaponmaster	s
 Dwarven Ruins	rrr
 Dwindle	s
 Dwynen's Elite	s
@@ -2603,6 +2606,7 @@ Elite Spellbinder	u
 Ellie, Vengeful Hunter	r
 Ellivere of the Wild Court	ss
 Eloise, Nephalia Sleuth	rs
+Elrond, Lord of Rivendell	sr
 Elrond, Master of Healing	rr
 Elsha, Threefold Master	r
 Elspeth Resplendent	srrrrrus
@@ -2712,6 +2716,7 @@ Ephemerate	s
 Epic Fight	rr
 Epic Struggle	r
 Epicenter	r
+Epiphany at the Drownyard	rrr
 Epochrasite	r
 Era of Innovation	srr
 Eradicate	srr
@@ -3006,6 +3011,8 @@ Field of Souls	s
 Fiend Hunter	sr
 Fiendish Panda	sr
 Fierce Guardianship	r
+Fierce Retribution	s
+Fiery Annihilation	uu
 Fiery Confluence	sss
 Fiery Gambit	u
 Fiery Justice	rs
@@ -3371,6 +3378,7 @@ Ghired, Conclave Exile	s
 Ghired, Mirror of the Wilds	r
 Ghitu Amplifier	rs
 Ghitu Embercoiler	srr
+Ghor-Clan Rampager	s
 Ghost Ark	r
 Ghost Council of Orzhova	srus
 Ghost Hounds	s
@@ -4673,6 +4681,7 @@ Languish	s
 Lantern of the Lost	ss
 Laquatus's Creativity	r
 Lara Croft, Tomb Raider	rrs
+Larger Than Life	s
 Larval Scoutlander	sr
 Lash of Malice	s
 Last Gasp	s
@@ -5397,6 +5406,7 @@ Mutilate	s
 Mutiny	r
 Mutual Destruction	s
 Mwonvuli Beast Tracker	rr
+Mycoid Maze	ru
 Mycoid Shepherd	s
 Mycoloth	rr
 Mycosynth Wellspring	rr
@@ -7827,6 +7837,7 @@ Tawnos Endures	srr
 Tayam, Luminous Enigma	rr
 Tazri, Beacon of Unity	u
 Tea, Earl Grey, Hot	usss
+Team Avatar	rs
 Team Tactics	sr
 Tear Asunder	sr
 Technodrome	ss
@@ -8455,6 +8466,7 @@ Twisted Fates	sr
 Twisted Image	rs
 Twisted Riddlekeeper	sr
 Twisted Sewer-Witch	sr
+Twists and Turns	rsr
 Two-Headed Hellkite	s
 Ty Lee, Artful Acrobat	rr
 Tymaret, the Murder King	sr

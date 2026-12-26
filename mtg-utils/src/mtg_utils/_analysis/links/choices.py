@@ -167,11 +167,10 @@ _REVEALS = "Reveal "
 
 
 def turning_cost(tree: ConceptTree) -> tuple[str, str] | None:
-    """(its keyword, the mana that turns it face up) of a creature card that can be cast
-    face down, ``""`` where it only reveals a card from your hand (Ruthless Ripper);
-    ``None`` for any other card and any other cost ("Morph—Pay 5 life")."""
-    if not tree.is_type("Creature"):
-        return None
+    """(its keyword, the mana that turns it face up) of a card that can be cast face
+    down, a creature or not (a land, an Equipment: CR 702.37a says "this card"), ``""``
+    where it only reveals a card from your hand (Ruthless Ripper); ``None`` for any
+    other card and any other cost ("Morph—Pay 5 life")."""
     return next(
         (
             (

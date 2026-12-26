@@ -15,6 +15,12 @@ from typing import NamedTuple
 from mtg_utils._analysis.card_reads import kept_in_hand, whole
 from mtg_utils._analysis.links.boosts import _SECOND, _source_stat
 from mtg_utils._analysis.links.card_kinds import subtype_counted
+from mtg_utils._analysis.links.draws import (
+    cards_piled,
+    cards_shown,
+    shown_in_piles,
+    unchosen_to,
+)
 from mtg_utils._analysis.links.having import land_kind
 from mtg_utils._card_ir import unit_text
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, tag_of
@@ -179,19 +185,19 @@ def _present(value: object) -> bool:
 
 def _pile_to_the_graveyard(node: object, nodes: list) -> bool:
     """Whether ``node`` splits cards of your library into piles and puts the one not
-    taken into your graveyard: the cards a look shows, or those a ``Dig`` of yours
-    reveals first (Sphinx of Clear Skies)."""
+    taken into your graveyard, their number unread: the cards a look shows, or those a
+    ``Dig`` of yours reveals first (Sphinx of Clear Skies)."""
     if tag_of(node) != "SeparateIntoPiles":
         return False
+    if cards_piled(node):
+        return False  # the mill family's (``mill._piles``)
     source = tag_of(getattr(node, "pile_source", None))
     dug = source == "ExiledThisWay" and any(
         tag_of(n) == "Dig" and tag_of(getattr(n, "player", None)) == "Controller"
         for n in nodes
     )
-    rest = getattr(getattr(node, "unchosen_pile_effect", None), "effect", None)
-    return (dug or source == "RevealedFromLibraryTop") and getattr(
-        rest, "destination", None
-    ) == "Graveyard"
+    there = dug or source == "RevealedFromLibraryTop"
+    return there and unchosen_to(node) == "Graveyard"
 
 
 def _shape(unit: AbilityUnit) -> Opened | None:
@@ -258,6 +264,9 @@ def _shape(unit: AbilityUnit) -> Opened | None:
         return Opened(SECOND_KEEP, (ALL,))
     if any(_pile_to_the_graveyard(n, nodes) for n in nodes):
         return Opened(PILE_REST, (ALL,))
+    shown = shown_in_piles(unit)
+    if shown is not None and not cards_shown(shown):
+        return Opened(PILE_REST, (ALL,))  # an X of them (Epiphany at the Drownyard)
     return None
 
 

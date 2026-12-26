@@ -469,7 +469,10 @@ COUNTED_ELSEWHERE: dict[str, Elsewhere] = {
     "N14": Elsewhere("becoming prepared", "the prepared spell's face"),
     "N16": Elsewhere("a choice another unit reads", "that unit"),
     "N17": Elsewhere("a conjured card's prismatic rider", "the conjured card's count"),
-    "N22": Elsewhere("the tap of a creature the same card takes", "the creature taken"),
+    "N22": Elsewhere(
+        "the tap, the shrink or the lost abilities of a creature the same card takes",
+        "the creature taken",
+    ),
     "N23": Elsewhere(
         "the return of what the card's own exile took",
         "the removal, read until the card leaves",
@@ -601,11 +604,14 @@ NO_VALUE_LINKS = {
     # THE SWEEP (the amendment "the long tail, first sweep"): each word's kind
     bi.NOTHING_HELD: "N19",
     tap_impact.STOLEN: "N22",
+    lock_impact.STOLEN: "N22",
+    bi.ON_THE_TAKEN: "N22",
     bi.MOVES_ANOTHER: "moves-equipment",
     bi.TURN_REACH: "turn-reach",
     bi.TRIGGER_KEYWORD: "GenericEffect/GrantTrigger",
     bi.TRIGGER_KEYWORD_HELD: "static:Continuous/GrantTrigger",
     bi.MOVES_ITSELF: "moves-equipment",
+    bi.ONE_MORE: "replacement:AddCounter",
     pi.NONCREATURE: "protected-stay",
     pr.YOUR_HEXPROOF: "your-hexproof",
     ci.ABILITIES_CUT: "static:AlternativeKeywordCost",
@@ -674,6 +680,7 @@ ZERO_ANSWERS = frozenset(
         LOWERS_ITSELF,
         ct.WARPED_NOTHING,
         di.PAID_OTHERWISE,
+        di.AS_IT_WOULD_HAVE,
         fi.UNHURT,
         nc.NO_LOSS,
         lim.OTHER_CAST,
@@ -829,6 +836,8 @@ KEYWORD_NO_VALUE = {
             "Teamwork",
             # paid in place of the card's own cost (702.96a), read on its casts
             "Overload",
+            # the same (702.148a), the words in square brackets removed
+            "Cleave",
             # the same (702.113a), its land a body of the paid way's
             "Awaken",
         )
@@ -1045,6 +1054,9 @@ def _silent(
     ):
         # what the line sets aside is counted where another line hands it out
         names = [name for name in names if name not in _SET_ASIDE]
+    if answers.COPY_AS_IT_ENTERS in names and HANDED_TRIGGER in kinds:
+        # all the rest is the trigger the copy adds, learned whole
+        names = [answers.COPY_AS_IT_ENTERS]
     spent = energy if "GainEnergy" in names else counters
     out = answers.unanswered(names, u["links"], spent=spent, standing=standing)
     # the line's learned kinds answer what they are made of (G568)
@@ -1602,6 +1614,9 @@ def _keyword_rule(u: dict, printed: set[str]) -> bool:
 _TAKES_EXILED = frozenset({"draw", "enters"})
 
 
+#: Cards exiled from the top of a library and nothing else: one, a number, or "until
+#: they exile a nonland card".
+_TOP_EXILED = (["ExileTop"], ["ExileFromTopUntil"])
 #: What an instruction types that chooses among the cards the card itself exiled.
 CHOOSE_EXILED = frozenset({"ChooseFromZone", "ExiledBySource"})
 #: The same instruction whole: it chooses one of them and the card remembers which.
@@ -1618,7 +1633,7 @@ def _fuel(u: dict, face_units: list[dict]) -> bool:
     others = [o for o in face_units if (o["face"], o["unit"]) != (u["face"], u["unit"])]
     if eff == ["GainEnergy"]:
         return any(PAY_ENERGY in o["deep"] or PAY_ENERGY in o["costs"] for o in others)
-    if eff == ["ExileTop"]:
+    if eff in _TOP_EXILED:
         # cards exiled "with ~" for another line of the card to play or take (CR
         # 607.2a): that line counts them
         return any(
@@ -1697,6 +1712,8 @@ STATIC_NO_FAMILY = "E a static no family reads"
 #: The word of a damage line whose source and target the tree both leaves out
 #: (G480 (c)): whose damage it raises is unread.
 ADDED_UNREAD = "E a copy's added ability is unread"
+#: and the learned kind of a triggered ability it adds.
+HANDED_TRIGGER = "static:Continuous/GrantTrigger"
 SIDE_UNREAD = "E who deals the damage and who takes it is left out of the tree"
 
 
@@ -2308,6 +2325,12 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
         if u["unit"] in (bodies.get(u["face"], {}).get("open_units") or ()):
             # a family counts the copy, and the text the copy adds would hide in it
             out.append(Ability(u["face"], u["unit"], E, ADDED_UNREAD, E))
+            continue
+        if u["unit"] in (bodies.get(u["face"], {}).get("handed_units") or ()):
+            # the body presence reads the copy; the trigger it adds is a text handed out
+            sub = HANDED_TRIGGER
+            worth = _worth_of(W, sub, links, u)
+            out.append(Ability(u["face"], u["unit"], W, sub, sub, **worth))
             continue
         if rules.owner_list and _type_rule(u):
             sub = "R a rule of the card's type (an intrinsic ability)"

@@ -28,7 +28,8 @@ modes, each at a cost of its own (spree, CR 702.172a; tiered, CR 702.183a; escal
 702.120a; entwine, CR 702.42a), the others doing nothing in their places; one, the other
 or both of two kickers; a cost paid N times, each count of the payments answered N
 (multikicker, CR 702.33c; squad, CR 702.157a); overload's "each" for "target" (CR
-702.96a).
+702.96a); the text without the words in square brackets (cleave, CR 702.148a), which
+phase writes beside the printed one.
 """
 
 from __future__ import annotations
@@ -48,11 +49,13 @@ FROM_THE_YARD = "from the graveyard"
 #: A card with more ways than two (:func:`cast_way`): which of its modes are taken
 #: ("modes:0+2"), which of its two kickers are paid ("kicks:0+1", "kicks:" none), how
 #: often a cost that may be paid any number of times is ("times:3"), or its overload
-#: cost in place of its own ("each:0", "each:1").
+#: cost in place of its own ("each:0", "each:1"), or its cleave cost ("words:0",
+#: "words:1").
 MODES = "modes"
 KICKS = "kicks"
 TIMES = "times"
 EACH = "each"
+WORDS = "words"
 #: Which arm of "sacrifice a creature or pay {3}{B}" is paid ("arm:1").
 ARMS = "arm"
 #: phase's names of a card's two kickers, in printed order.
@@ -69,8 +72,9 @@ _ON_EACH: dict[str, tuple[str, tuple[str, ...]]] = {
     "PutCounter": ("PutCounterAll", ("counter_type", "count", "target")),
     "Counter": ("CounterAll", ("target",)),
 }
-#: The overload keyword as phase names it.
-_OVERLOAD = "Overload"
+#: The keywords whose cost is paid in place of the card's own and changes its text, as
+#: phase names them.
+_OTHER_TEXT = frozenset({"Overload", "Cleave"})
 #: Between a card's oracle id and the way it is read on (:func:`way_id`).
 _MARK = "#way:"
 #: Ends an id that names lines taken out of the card's trees, each ``<tree>.<unit>``
@@ -477,12 +481,19 @@ def on_each(rec: dict) -> dict | None:
     return {**rec, "abilities": abilities}
 
 
-def _no_overload(rec: dict) -> dict:
-    """``rec`` without its overload keyword: that cost is a way of its own."""
+def without_brackets(rec: dict) -> dict | None:
+    """``rec`` cast for its cleave cost: phase's own second reading of it, the words in
+    square brackets removed (CR 702.148a); ``None`` where it holds none."""
+    other = rec.get("cleave_variant")
+    return {**rec, **other} if other else None
+
+
+def _one_text(rec: dict) -> dict:
+    """``rec`` without the keyword whose cost is a way of its own."""
     kept = [
         k
         for k in rec.get("keywords") or ()
-        if (next(iter(k)) if isinstance(k, dict) else k) != _OVERLOAD
+        if (next(iter(k)) if isinstance(k, dict) else k) not in _OTHER_TEXT
     ]
     return {**rec, "keywords": kept}
 
@@ -520,7 +531,9 @@ def settled(rec: dict, way: str) -> dict:
     if kind == ARMS:
         return rec  # the arms do the same: only what they are paid with differs
     if kind == EACH:
-        return _no_overload((on_each(rec) if sum(taken) else None) or rec)
+        return _one_text((on_each(rec) if sum(taken) else None) or rec)
+    if kind == WORDS:
+        return _one_text((without_brackets(rec) if sum(taken) else None) or rec)
     if kind == TIMES:
         paid = sum(taken)
         rec = {
@@ -569,6 +582,7 @@ __all__ = [
     "PLAIN",
     "TIMES",
     "WAYS",
+    "WORDS",
     "asks_the_yard",
     "cast_way",
     "on_each",
@@ -578,4 +592,5 @@ __all__ = [
     "still_asks",
     "turns_from_the_yard",
     "way_id",
+    "without_brackets",
 ]

@@ -218,8 +218,9 @@ def test_a_creature_of_yours_tapped_as_a_price_is_an_event_of_its_own(name, low,
     assert line.side == "drawback"
 
 
-# invariant: a kind no board counts (Gates), and a creature that may be tapped already
-@pytest.mark.parametrize("name", ["Guild Summit", "Arena"])
+# invariant: a creature that may be tapped already (Guild Summit's Gates are counted by
+# the draw they bring, ``test_links_popular_gaps``)
+@pytest.mark.parametrize("name", ["Arena"])
 def test_a_tapped_price_that_names_no_untapped_creature_keeps_its_word(name):
     card = testkit.test_card(name)
     fam = f.by_name("taps")
