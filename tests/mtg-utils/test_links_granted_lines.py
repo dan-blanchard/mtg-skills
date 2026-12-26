@@ -48,6 +48,14 @@ def test_every_combat_damage_of_the_bearer():
     assert 2.4 < _figure("Quintessential Katana", "life", "yours") < 2.95
 
 
+def test_a_hit_on_a_player_alone():
+    """ "To a player or planeswalker" is no hit on the creature that blocks (1.35 with
+    those, .72 at one a cast); and mana at each hit is not mana on every turn the Aura
+    is out (3.7)."""
+    assert 0.75 < _figure("The Reaver Cleaver", "mana", "made", COMMANDER) < 0.9
+    assert 0.6 < _figure("Mark of Sakiko", "mana", "made", COMMANDER) < 0.8
+
+
 def test_your_spells_while_it_is_on_a_creature():
     """1 damage a noncreature spell: 1.2 of them in the turns the Rod is on a creature in
     the average set, 1.4 at the rate of its own (.88 at once a cast); and +2/+0 for the
@@ -132,8 +140,10 @@ def test_a_paragraph_that_hands_out_two_triggers_has_no_count():
 
 
 def test_the_count_is_read_on_limited_alone():
+    """The kind's own reading on Commander: more than one a cast (.78), and not the 1.78
+    limited's games give."""
     kinds = _figure("White Mage's Staff", "life", "yours", COMMANDER)
-    assert 0.6 < kinds < 1.6
+    assert 0.95 < kinds < 1.3
 
 
 def test_a_count_no_line_answers_is_an_orphan(monkeypatch):

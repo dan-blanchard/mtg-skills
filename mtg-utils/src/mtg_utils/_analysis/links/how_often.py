@@ -479,11 +479,16 @@ def of_its_bearer(
 
 
 def _of_a_fight(unit: AbilityUnit) -> Event | None:
-    """The event of a creature's combat damage, to a player or to a creature."""
+    """The event of a creature's combat damage, whatever takes it: a player's or a
+    creature's (CR 510.1b to 510.1d); "to a player or planeswalker": a player's, LOW."""
     dealt = getattr(unit.node, "damage_kind", None) == _IN_COMBAT
     if unit.trigger_event != "deals_damage" or not dealt:
         return None
-    return Event(f"{COMBAT}:damage_player{_JOINED}{COMBAT}:damage_creature")
+    hurt = getattr(unit.node, "valid_target", None)
+    if hurt in (None, MISSING):
+        return Event(f"{COMBAT}:damage_player{_JOINED}{COMBAT}:damage_creature")
+    named = any(tag_of(arm) == "Player" for arm in _arms(hurt))
+    return Event(f"{COMBAT}:damage_player") if named else None
 
 
 def _of_a_step(face: ConceptTree, unit: AbilityUnit) -> Event | None:
