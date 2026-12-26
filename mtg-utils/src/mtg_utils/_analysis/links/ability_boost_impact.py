@@ -102,7 +102,6 @@ from mtg_utils._analysis.links.boost_impact import (
     _count,
     _narrow_cells,
     _profile,
-    _rent,
     _sizable,
     _size_of,
     _static_rows,
@@ -1032,10 +1031,9 @@ def _quick_word(link: BoostLink, unit: BoostLink, rule: str) -> str:
 
 
 def _self_gain(unit: BoostLink, card: dict, turn: int, k: int) -> float:
-    """``g(u; k d)`` on the card's own body: its rent band difference grown by ``k``
-    uses (a flying grant to the flying kind) with each granted measured keyword it
-    does not print, at its rent on that kind, taken together over the kinds on the
-    way (:func:`~.boost_impact.risen`; the design's 2.1)."""
+    """``g(u; k d)`` on the card's own body: one turn of ``k`` uses' points and of a
+    granted flight (:func:`~.boost_impact.body_risen`; the design's 2.1), with each
+    granted measured keyword it does not print."""
     body = card_body(card)
     d = (unit.power or 0, unit.toughness or 0)
     if unit.base_set:
@@ -1050,11 +1048,11 @@ def _self_gain(unit: BoostLink, card: dict, turn: int, k: int) -> float:
         if c not in printed
     )
 
-    def keywords(kind: str) -> float:
-        return sum(bi.keyword_step(bi.keyword_rent, {}, c, kind, turn) for c in granted)
+    def keywords(size: int, fly: str) -> float:
+        return sum(bi.keyword_step({}, c, size, fly, turn) for c in granted)
 
     to_kind = _to_kind(unit) if k else ""
-    return bi.body_risen(body, k * sum(d), to_kind, turn, _rent, keywords)
+    return bi.body_risen(body, (k * d[0], k * d[1]), to_kind, turn, keywords=keywords)
 
 
 def _gain(unit: BoostLink, card: dict, board: Board, turn: int, k: int) -> float:
@@ -1074,12 +1072,10 @@ def _gain(unit: BoostLink, card: dict, board: Board, turn: int, k: int) -> float
             share * _based((unit.base_set[0] + x, unit.base_set[1] + x), cell, turn)
             for x, share in _x_paid(unit, board, turn)[0]
         )
-    gain = ((unit.power or 0) + (unit.toughness or 0)) * k
     return n * bi.cell_gain(
         cell,
         turn,
-        gain,
-        _rent,
+        ((unit.power or 0) * k, (unit.toughness or 0) * k),
         to_kind=_to_kind(unit),
         columns=bp.columns_of(folded_keywords(unit)),
         without=bi.boost_inputs()["kw"][_turn_key(turn)],
@@ -1104,15 +1100,13 @@ def _x_paid(unit: BoostLink, board: Board, turn: int) -> tuple[how_many.Spread, 
 
 def _based(base: tuple[int, int], cell: Mapping[str, Any], turn: int) -> float:
     """The average creature of a mix cell at a base power and toughness set for the
-    turn: each size its own rise, a creature as large or larger nothing."""
-    size = sum(base)
+    turn: each size its own rise (read as much power as toughness), a creature as large
+    or larger nothing."""
     gained = 0.0
-    for fly in (_FLYING, _NEITHER):
-        for key, share in cell[fly].items():
-            rise = size - _size_of(key)
-            if share and rise > 0:
-                one = {**dict.fromkeys(cell, 0.0), _FLYING: {}, _NEITHER: {}}
-                gained += bi.cell_gain({**one, fly: {key: share}}, turn, rise, _rent)
+    for fly, size, share in bi.sizes_in(cell, turn):
+        rise = tuple(to - size / _INCLUSIVE for to in base)
+        if sum(rise) > 0:
+            gained += share * max(0.0, bp.step_at(bi.SIDE, fly, size, *rise, turn))
     return gained
 
 

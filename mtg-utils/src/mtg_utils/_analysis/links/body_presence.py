@@ -794,6 +794,10 @@ def flying_adds(
     return read(side, flier, turn, token=token) - read(side, body, turn, token=token)
 
 
+#: The two kinds of point the file's ``step`` holds apart.
+POWER, TOUGHNESS = "P", "T"
+
+
 def step_at(
     side: str,
     name: str,
@@ -817,7 +821,7 @@ def step_at(
     past = max(0, size + power + toughness - bends_at) - max(0, size - bends_at)
     return sum(
         points * _cell(of[kind][what], turn)
-        for kind, points in (("P", power), ("T", toughness), ("bend", past))
+        for kind, points in ((POWER, power), (TOUGHNESS, toughness), ("bend", past))
     )
 
 

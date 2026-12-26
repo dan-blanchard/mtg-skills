@@ -25,7 +25,7 @@ def _data() -> dict:
 def test_the_data_file_is_the_scripts_byte_for_byte():
     raw = _PATH.read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "1638fe3dac82ddcd10bb972db6804455209c3139aecc1bd8545538046effc0ea"
+        "cecc43cc8c441dd48b5378a7ad8b57dda949d519aa2064c37fe2677773f63160"
     )
 
 
