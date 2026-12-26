@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
     from mtg_utils._analysis.links.gates import Gate
+    from mtg_utils._analysis.links.impact import Board
 
 #: The word the table's rows of this module are filed under.
 ERRS = "a counted reading, and which way it errs"
@@ -66,12 +67,13 @@ def _err(row: Mapping[str, Any], *, turned: bool = False) -> Err:
     )
 
 
-def of_event(row: str, *, narrowed: bool = False) -> tuple[Err, ...]:
-    """The rows of what a trigger waits for (``how_often.Event``'s ``row``)."""
+def of_event(row: str, board: Board, *, narrowed: bool = False) -> tuple[Err, ...]:
+    """The rows of what a trigger waits for (``how_often.Event``'s ``row``), read on
+    ``board``."""
     if not row:
         return ()
     parts = how_often.parts(row)
-    placed = any(how_often.is_placed(one) for one in parts)
+    placed = any(how_often.is_placed_on(one, board) for one in parts)
     ladder = (_err(qp.row(how_often.LADDER_ROW)),) if placed else ()
     keys = [row] if _met("events", [row]) else parts
     if any(map(having.enters, parts)) and _CARD_TYPES.intersection(parts):
@@ -122,9 +124,9 @@ def _asks_its_colour(link: object, card: dict) -> bool:
     return event_read(at[0], at[0].units[at[1]])[1]
 
 
-def of_link(link: object, card: dict) -> tuple[Err, ...]:
-    """Every row a link of ``card`` meets: its event's, and, where the reader answers
-    all its condition asks, its condition's."""
+def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
+    """Every row a link of ``card`` meets on ``board``: its event's, and, where the
+    reader answers all its condition asks, its condition's."""
     event = getattr(link, "rate_event", None)
     if isinstance(event, how_often.Event):
         row, narrowed = event.row, event.narrowed
@@ -132,7 +134,7 @@ def of_link(link: object, card: dict) -> tuple[Err, ...]:
         row = getattr(link, "event_row", "")
         narrowed = bool(getattr(link, "event_narrowed", False))
     own = bool(row) and narrowed and _asks_its_colour(link, card)
-    found = [*of_event(row, narrowed=narrowed and not own)]
+    found = [*of_event(row, board, narrowed=narrowed and not own)]
     found += [OWN_COLOUR] if own else []
     if getattr(link, "conditional", False) or gates.in_an_arm(link):
         at = gates.unit_of(card, link)

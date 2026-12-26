@@ -988,6 +988,16 @@ def is_placed(row: str) -> bool:
     return row in _steps()
 
 
+def is_placed_on(row: str, board: Board) -> bool:
+    """:func:`is_placed`, or a land of a type that was counted on limited alone (a Gate,
+    a Desert), read on another board."""
+    who, _, of = row.partition(":")
+    if who != LANDS or not of:
+        return is_placed(row)
+    named, _, colours = of.partition(":")
+    return having.of_a_land_type(named, colours, 1, board) is None
+
+
 def _stated(row: str) -> float | None:
     """The ladder's step for ``row`` a turn, ``None`` for a counted one."""
     from mtg_utils._analysis.links import quick_pass

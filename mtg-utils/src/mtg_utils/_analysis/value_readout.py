@@ -161,14 +161,14 @@ def _said(
         return {}
     read = as_read(card, fam.name)
     links = (link for side in fam.sides for link in fam.built(read, side))
-    if not any(errs.of_link(link, read) for link in links):
+    if not any(errs.of_link(link, read, board) for link in links):
         return {}
     every = [(f.part, f.unit) for f in figures]
     out: dict[tuple[str, str], dict[str, None]] = {}
     for link, row in fm.rows_by_way(fam, card_ways(card, board), parts=True)[0]:
         if row["state"] != "sized":
             continue
-        words = errs.said(errs.of_link(link, read))
+        words = errs.said(errs.of_link(link, read, board))
         own = [(part, unit) for part, unit, _value in row["parts"]]
         for key in [k for k in own if k in every] or every:
             out.setdefault(key, {}).update(dict.fromkeys(words))

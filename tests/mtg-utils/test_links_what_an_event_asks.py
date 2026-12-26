@@ -307,3 +307,9 @@ def test_a_swamp_entering_draws_and_a_gate_only_where_gates_are_played() -> None
     # no share off limited: the ladder's step, as any one kind that enters
     step = how_often.sides(how_often.ONE_KIND, COMMANDER, 5)
     assert how_often.sides(gate.row, COMMANDER, 5) == step
+    # and the readout says so there, where it is counted it does not
+    word = f"STATED ({how_often.LADDER_ROW})"
+    for board, stated in ((LIMITED, False), (BRAWL, True), (COMMANDER, True)):
+        families = card_readout(testkit.test_card("Guild Summit"), board).families
+        (draw,) = (f for x in families if x.family == "card draw" for f in x.figures)
+        assert any(one.startswith(word) for one in draw.words) == stated

@@ -10,8 +10,12 @@ card's own colours hold (`kinds_beside.json`, a card of one colour or none), els
 the card's colours; for another type (a Gate, a Cave) what the decks of its sets hold. Koth of the Homestead .141 to .354 (by
 hand .36), Dread Presence .113 to .255 cards (.25), Guild Summit .967 to 1.003, Gate Colossus .070 to .075, Bat Colony's
 counters .192 to .088, Valakut, the Molten Pinnacle .115 to .277: its "at least five other Mountains" stays at the one
-condition value, HIGH. What the tuner reads: both Dread Presence and Valakut now count as removal on all three boards, for
-the damage of their land line (.18 and .28 creatures a game on limited, .34 and .53 on Commander).
+condition value, HIGH. Outside limited's pool the same line moves Titania, Nature's Force (.074 to .148 tokens), Slimefoot,
+Thallid Transplant (a Swamp or a Forest: .185 to .712 cards), Necklace of Girion (.68 to .93 counters), Hazezon, Shaper of
+Sand and Roiling Canopy. A type that is not basic is counted on limited alone: on Brawl and Commander its figure is the
+ladder's step still, and says so (`errs.of_event` is told the board). What the tuner reads: both Dread Presence and Valakut
+now count as removal on all three boards, for the damage of their land line (.18 and .28 creatures a game on limited, .34 and
+.53 on Commander).
 
 **2. Cards exiled from your library feed the line that asks for them** (`fed._off_your_top`). Laelia, the Blade Reforged
 exiles the top card as she attacks, and her second line counts it: once an instruction, however many cards (CR 603.2c).
@@ -40,3 +44,14 @@ that Roil Spout keeps its removal label on Commander, though what it takes comes
 **STRUCK, right on the base:** Sonar Strike's "attacking, blocking, or tapped" (Tapped's own figure, .654 on limited, .488 on
 Brawl) and Venser's Diffusion's suspended card in exile, which narrows its permanent no longer (artifact .244, enchantment
 .207).
+
+### BEFORE ANYTHING READS THIS NUMBER
+
+- STATED: for a card of two or more colours, and off limited, a basic type is the stated part of a deck's lands over the
+  card's colours.
+- HIGH: "at least five other" of the type is at the one condition value (Valakut, the Molten Pinnacle, Roiling Canopy),
+  though your lands of a type are counted.
+- LOW: a land of ANY player's (Baru, Fist of Krosa), and a land PLAYED, still read the event nobody counted.
+- LOW: The Mycotyrant's own Fungi are not in his size; Plow Under's two lands are one, in the removal and in the draw.
+- EITHER WAY: on Commander and Brawl the cast shares by mana value stay those of other cards; the cap only says that no
+  dearer way of one card goes above its cheaper one.
