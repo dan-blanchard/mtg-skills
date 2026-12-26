@@ -131,8 +131,8 @@ def _parts(name: str) -> dict[str, fm.Figure]:
             -0.250,
             -0.220,
         ),  # the step on the same creature, 2026-12-25
-        # the counter his second mode takes: .364 draws x 2.61, a 3/3 less a 2/2
-        ("Mister Hyde, Monster Within", fm.COUNTERS_TAKEN, -1.0, -0.9),
+        # the counter his second mode takes: .364 draws x 1.61, a counter on a 2/2
+        ("Mister Hyde, Monster Within", fm.COUNTERS_TAKEN, -0.62, -0.55),
         # {1}, {2}, {3} ... on the turns it is still out (CR 702.24a)
         ("Mystic Remora", fm.KEPT_BY_MANA, -3.2, -2.7),
     ],
@@ -233,8 +233,8 @@ def test_nobody_pays_for_nothing(name, family, part):
 
 # invariant: "not paid" must never reach a price that feeds a line of the card itself
 def test_a_creature_whose_death_draws_a_card_is_paid_for():
-    """High-Society Hunter's counter is worth 0 (a 5/3 flier's band is the top one), but
-    the creature it gives up draws a card by its other line, counted at those uses."""
+    """High-Society Hunter gives up a creature for a counter on itself (a 5/3 flier), and
+    the creature draws a card by its other line, counted at those uses."""
     assert 0.3 < _figure("High-Society Hunter", "removal", "yours: paid").value < 0.37
 
 
@@ -444,7 +444,7 @@ def test_a_price_stands_under_the_option_that_asks_it():
     # "Remove a counter from a creature you control": the second mode's alone
     whatever, first, second = _by_option("Mister Hyde, Monster Within", fm.PRICES)
     assert (whatever, first) == (0, 0)
-    assert -1.05 < second < -0.85
+    assert -0.64 < second < -0.53
 
 
 def test_the_option_that_gives_a_creature_reads_it():
@@ -465,14 +465,14 @@ def test_one_use_has_one_rate():
 @pytest.mark.parametrize(
     ("name", "low", "high"),
     [
-        # three counters on a 1/1: from 2/2 to 1/1, .45 times
-        ("Triskelion", -1.2, -0.9),
+        # three counters on a 1/1: one of them, .45 times x 1.45
+        ("Triskelion", -0.71, -0.59),
         # and the counter for mana only where the mana had a use
-        ("Crystalline Crawler", -2.3, -1.7),
-        # a 0/0 with its counters: the one taken off was on it
+        ("Crystalline Crawler", -1.4, -1.1),
+        # a 0/0 with its counters: the one taken off was on it, and nothing is left
         ("Ulasht, the Hate Seed", -4.6, -3.7),
         # one from each of two creatures
-        ("Dyadrine, Synthesis Amalgam", -4.5, -3.6),
+        ("Dyadrine, Synthesis Amalgam", -2.75, -2.2),
     ],
 )
 def test_a_counter_taken_off_steps_down_from_the_size_it_has(name, low, high):
@@ -499,7 +499,7 @@ def test_a_blitz_sacrifice_is_not_charged_on_the_cast_from_the_hand():
 # invariant: the base adds the counter; a mutation that drops it turns this red
 def test_a_counter_taken_off_a_body_with_none_printed_was_on_it():
     # "remove a counter from a creature you control": one size down from one up
-    assert -1.05 < sum(f.value for f in _parts("Ray Fillet, Man Ray").values()) < -0.75
+    assert -0.57 < sum(f.value for f in _parts("Ray Fillet, Man Ray").values()) < -0.46
 
 
 # invariant: the base reads no other kind; a mutation that does turns this red

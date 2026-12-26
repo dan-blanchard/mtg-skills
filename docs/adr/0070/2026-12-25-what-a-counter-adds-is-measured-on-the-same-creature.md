@@ -32,6 +32,9 @@ other at the same size, and a granted keyword is the rent fitted beside the curv
 Kept from before: no boost is worth less than none, nor than a smaller one (a turn's rent of a point is below 0 on own turn 1, and
 of a flier's point past size 6 on turn 4).
 
+**A counter taken off costs what it added** (`prices._counter`): the same step on the same creature, where the price was the difference of
+two bodies too; the last counter of a 0/0 is the whole creature (Ulasht, the Hate Seed; HIGH, for it usually has more than one).
+
 **The three answers of 0 are gone**: "crosses no band", "a body in the top band", "a reach body: one kind across sizes". One
 word is left for a change that truly adds nothing (`boost_impact.NO_GAIN`; one limited card), and a trick's pump under
 the smallest the run measured has a word of its own (`trick_impact.SMALL_PUMP`). With them went the ceiling on a creature that grows turn after turn, and the row B6.12 (two

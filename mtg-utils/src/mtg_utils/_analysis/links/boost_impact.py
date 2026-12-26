@@ -2794,7 +2794,7 @@ def _own_tokens(
 ) -> float:
     """What a static of the card's on your creatures, or on a kind of them, adds to the
     creature tokens the card makes itself: each token is one of them while both stand
-    (CR 604.2, 611.3a), so its body's rents with the boost less without, over the
+    (CR 604.2, 611.3a), so what the boost adds to its body (:func:`_on_body`), over the
     token's stay from the turn it is made and the card's own from that turn on. A static
     on attacking creatures reads the tokens that come attacking for one turn alone; one
     another face prints, a token the card's own end makes, a copy of an unknown creature

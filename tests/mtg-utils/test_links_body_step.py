@@ -13,6 +13,7 @@ from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import animated as an
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import prices as pr
 from mtg_utils._analysis.links.body_presence import SIDES, step_at, step_of
 from mtg_utils._analysis.links.creature_body import CreatureBody, card_body
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED
@@ -253,3 +254,14 @@ def test_no_more_power_is_added_than_a_player_has_life():
     assert needles == whole > step_at("yours", "neither", 8, 19, 0, 8)
     got = ab.ability_boosts(test_card("Jumbo Cactuar"), LIMITED).yours
     assert 1.2 < got < 1.7
+
+
+def test_a_counter_taken_off_costs_what_it_added():
+    """Triskelion (a 1/1 with three counters) takes one off .45 times: the step of the
+    counter on the same creature. Ulasht, a 0/0, takes off what it lives by: the whole
+    creature (CR 704.5f)."""
+    (one,) = pr.prices(test_card("Triskelion"), LIMITED)
+    low, high = (step_at("yours", "neither", 2, 1, 1, t, stock=True) for t in (10, 6))
+    assert low < -one.value / one.uses < high
+    (last,) = pr.prices(test_card("Ulasht, the Hate Seed"), LIMITED)
+    assert -last.value / last.uses > 3 * high
