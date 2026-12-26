@@ -725,8 +725,10 @@ def _counts_itself(key: str, tree: ConceptTree) -> bool:
         how, _, name = kind.partition(":")
         if kind == having.CREATURE:
             return tree.is_type(kind)
-        # a token's face holds its other types among its subtypes (``token_face``)
-        return name.lower() in subtypes or (how == "Type" and tree.is_type(name))
+        # any of several types is one kind, written "A|B" ("Fungi and/or Saprolings"); a
+        # token's face holds its other types among its subtypes (``token_face``)
+        named = {one.lower() for one in name.split("|")}
+        return bool(named & subtypes) or (how == "Type" and tree.is_type(name))
 
     return how_many.counts_itself(key, is_a)
 

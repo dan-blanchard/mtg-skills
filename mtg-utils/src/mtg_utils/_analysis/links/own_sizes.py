@@ -84,7 +84,8 @@ def key_of(tree: ConceptTree, value: object) -> tuple[int, int, str] | None:
 
 def _of_its_own_kind(tree: ConceptTree, filt: object) -> bool:
     """Whether a count of your permanents names a subtype the card itself is, among
-    several ("Fungi and/or Saprolings")."""
+    several of which one is no creature type ("Spirits and/or enchantments"): creature
+    types alone are counted (``boosts._count_key``)."""
     named = {
         str(getattr(kind, "inner", ""))
         for word in list_field(filt, "type_filters")

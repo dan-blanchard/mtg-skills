@@ -9,6 +9,7 @@ import pytest
 
 import mtg_utils
 from mtg_utils import testkit
+from mtg_utils._analysis import value_readout
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
@@ -186,3 +187,17 @@ def test_a_count_of_outlaws_is_the_five_types_as_one_kind():
     named = how_many.one_use(link.amount_at, link, flint, here, 6)
     assert 1.6 <= named <= 2.1
     assert 0.6 <= cards_gained(flint, here) <= 0.8
+
+
+def test_a_size_of_two_kinds_counts_its_own_card():
+    """The Mycotyrant, a Fungus, is as big as your Fungi and Saprolings: himself, one
+    at least (7.484 points), and the few beside him in his set's decks (.03 to .04 of
+    your creatures)."""
+    card = testkit.test_card("The Mycotyrant")
+    (body,) = (
+        figure.value
+        for family in value_readout.card_readout(card, LIMITED).families
+        if family.family == "creature body"
+        for figure in family.figures
+    )
+    assert 7.55 <= body <= 8.0
