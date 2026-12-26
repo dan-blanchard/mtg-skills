@@ -50,7 +50,10 @@ One that waits for a step comes each time and keeps the count (the creature Swif
 is taken off below (High Market .883, its count). Off the card's own leaving nothing is taken, so nothing is added for it either
 (Servant of the Stinger .239 for .342).
 
-With the counts off no figure moves, on limited or any other board.
+With the counts off three Auras move, on every board and none of them in limited's pool: with its line named, each reads that
+line's own condition in place of the one stated value: Paroxysm a land on top (.425, 17 of 40), Aggression a creature that did
+not attack (.31), De-evolve seven cards in your graveyard (.10). Commander's removal row loses all three, the other boards' only
+De-evolve.
 
 ## BEFORE ANYTHING READS THESE
 
