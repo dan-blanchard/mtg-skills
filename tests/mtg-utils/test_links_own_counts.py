@@ -749,16 +749,16 @@ def test_two_counted_mana_lines_of_a_card_both_happened(counted):
 
 
 def test_a_put_as_the_card_enters_is_capped_by_its_count(counted):
-    """Swift Warkite puts a creature onto the battlefield as it enters: under a ceiling
-    of .1 uses a copy no more come, by the link alone, whoever asks."""
-    card = testkit.test_card("Swift Warkite")
-    counted("Swift Warkite", mark=oc.CEILING, uses=[0.0, 0.1])
-    link = next(one for one in card_enter_links(card) if one.from_zone != "battlefield")
+    """Extraction Specialist returns a creature card as it enters: under a ceiling of .1
+    uses a copy no more come, by the link alone, whoever asks."""
+    card = testkit.test_card("Extraction Specialist")
+    counted("Extraction Specialist", mark=oc.CEILING, uses=[0.0, 0.1])
+    (link,) = [one for one in card_enter_links(card) if one.from_zone == "graveyard"]
     came = [
         arrivals_impact.link_arrivals(link, card, board).events.yours_creature
         for board in (COUNTED, LIMITED)
     ]
-    assert 0.05 < came[0] <= 0.1
+    assert 0.03 < came[0] <= 0.1
     assert came[1] > 0.35
 
 

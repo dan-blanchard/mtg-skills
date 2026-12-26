@@ -188,9 +188,11 @@ def test_a_body_other_cards_set_off_is_not_raised():
 
 def test_each_amass_of_the_count_is_a_body_or_a_counter_more():
     """Orcish Bowmasters amasses 1.124 times a copy on .869 casts: a 1/1 Army of about 6
-    points made early, 5.2 a copy, and .26 times one counter more, 4 points at most."""
-    points = _figure("Orcish Bowmasters", "bodies made (no token)", "yours")
-    assert 5.5 < points < 6.6
+    points made early, 5.2 a copy, and .26 times one counter more, 4 points at most.
+    Easterling Vanguard amasses as it dies, .608 times: .608 x 6 = 3.6."""
+    part = "bodies made (no token)", "yours"
+    assert 5.5 < _figure("Orcish Bowmasters", *part) < 6.6
+    assert _figure("Easterling Vanguard", *part) == pytest.approx(3.6, abs=0.4)
 
 
 def test_a_counted_use_pays_the_x_its_turn_pays():
