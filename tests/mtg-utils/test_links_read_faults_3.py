@@ -82,8 +82,8 @@ def test_a_draw_for_everyone_has_the_opponents_half(board):
     assert theirs.words == (draw_impact.FOR_EVERYONE,)
 
 
+# invariant: a plain draw, and a draw a creature is given (its controller's alone)
 def test_your_own_draw_and_one_handed_to_a_permanent_are_not_for_everyone():
-    # invariant: a plain draw, and a draw a creature is given (its controller's alone)
     for name in ("Divination", "Hunter's Prowess"):
         got = _figures("draw", name)
         assert got["yours"].value > 0

@@ -43,5 +43,7 @@ the noncreature spells since your last turn began, read nothing; so do Golden Ra
 What such an amount is paid for with is given up all the same: a price as often as the ability is used, though nobody knows how much
 it buys (`paid.bought`: Necrodominance's life), a hand for the cards that come in its place (`draw_impact.link_draws`: Memory Jar).
 Whether an opponent who may do something does is a condition, not an amount (Tempt with Bunnies), and how many copies of its own a
-deck holds is counted (Gathering Throng). What the rule cannot tell reads as none: too low, never too high. A kill made ONCE by
-damage of a counted size is read as one of any size still (G691, G727).
+deck holds is counted (Gathering Throng). What stands beside such an amount in one ability has no figure of its own either, for the
+registry reads the other effects only beside one that is counted (`families.effect_event_links`: Lost Legacy's search, Coveted
+Falcon's gift); so it was for every amount without a size. What the rule cannot tell reads as none: too low, never too high. A kill
+made ONCE by damage of a counted size is read as one of any size still (G691, G727).

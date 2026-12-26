@@ -73,6 +73,7 @@ def _lost(name: str, board=LIMITED) -> di.CardsLost:
         ("Beorn the Fierce", LIMITED, 0.6, 0.75),
     ],
 )
+# invariant: the other rows stay; Search for Blex left them (test_links_least)
 def test_the_cards_gained(name, board, low, high):
     assert low < _gained(name, board) < high
 

@@ -627,6 +627,7 @@ def _row_of(rule: str) -> dict:
     return row
 
 
+# invariant: it asks the two fixtures, not the code, whether each names the same cards
 def test_every_line_that_is_read_has_its_rest():
     read = {line["card"] for line in LINES if line["card"] not in STILL_OPEN}
     assert {line["card"] for line in RESTS["lines"]} == read

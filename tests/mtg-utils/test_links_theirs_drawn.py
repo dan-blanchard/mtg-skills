@@ -28,6 +28,7 @@ def _between(got, by_hand):
         ("Ertai Resurrected", 0.789 * 0.95),
     ],
 )
+# invariant: the rows that print their number stay as they were
 def test_the_controller_of_what_it_takes_draws(name, by_hand):
     card = test_card(name)
     assert _between(di.theirs_gained(card, LIMITED), by_hand)
@@ -73,12 +74,14 @@ def test_one_opponent_draws_on_every_board(board):
     assert 0.3 <= got <= 0.95
 
 
+# invariant: a reader's own choice of lines holds with a printed number
 def test_only_the_lines_a_reader_asks_for_are_theirs():
     name = test_card("Season of the Burrow")
     assert di.theirs_gained(name, LIMITED, accepts=lambda _link: True) > 0.4
     assert di.theirs_gained(name, LIMITED, accepts=lambda _link: False) == 0
 
 
+# invariant: a printed number of theirs stays read, and says whose it is
 def test_the_readout_says_whose_cards_they_are():
     read = card_readout(test_card("Season of the Burrow"), LIMITED)
     cards = next(f for f in read.families if f.family == "card draw")

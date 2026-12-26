@@ -154,6 +154,7 @@ def test_an_unread_discard_reads_zero_with_its_word(name, word):
 
 
 # ── the parts: never added, QUICK PASS, the coverage row ────────────────────────
+# invariant: a printed number stays read; Syphon Mind's count can be none (test_links_least)
 def test_the_parts_are_never_added_and_the_gain_keeps_its_status():
     """Mindculling: "You draw two cards and target opponent discards two cards." Its
     draw stays the cards-gained figure with its own status; the opponents' discards are

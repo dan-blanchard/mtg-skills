@@ -352,6 +352,7 @@ def test_specialize_is_not_on_the_no_value_list():
 
 
 @pytest.mark.parametrize("name", ["Waterwind Scout", "Spyglass Siren"])
+# invariant: one Map made stays read; the card with a counted number of them has no size now
 def test_explore_a_map_token_grants_is_read_by_the_draws_link(name):
     """CR 701.44a: the Map token's explore is read by the draws family's Map link."""
     (got,) = _keyword(name, "Explore")

@@ -131,6 +131,7 @@ def test_an_own_cut_the_words_rows_now_read(name: str, hand: tuple) -> None:
     assert _near(got.value, saved * _arrives(card, mv) * chance)
 
 
+# invariant: an intensity starts at one, so its floor stays
 def test_damage_the_card_counts_itself_is_one_each_attack() -> None:
     # its intensity starts at 1: .62 attacks a seen copy at mana value 3, .95
     got = life_moved(test_card("Bellowsbreath Ogre"), LIMITED)

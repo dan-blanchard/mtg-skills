@@ -1516,7 +1516,7 @@ def link_draws(
     reads each route's cards at its weight (``impact.wait_routes``)."""
     unread = unread_word(link, card, board)
     if unread == MAY_BE_NONE and link.hand and not link.optional:
-        # how many it brings nobody knows, and the hand it is drawn for goes all the same
+        # how many it brings nobody knows; the hand it is drawn for goes all the same
         none = replace(link, amount=0, amount_kind="fixed", counts="", amount_at=None)
         return link_draws(none, card, board, deck=deck, note=note)
     if unread or unturned(link, card):
