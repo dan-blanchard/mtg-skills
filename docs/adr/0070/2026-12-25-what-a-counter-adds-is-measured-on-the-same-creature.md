@@ -69,6 +69,8 @@ Jumbo Cactuar's +9999/+0; the far ends of what some creatures grow to meet it to
   the truer of the two ways it was counted. A 3/1 raised for a turn reads about a fifth low, a 1/3 about a quarter high (the file says so).
 - LOW: a pump that wins its fight. The points a turn's size is worth here are the average turn's; who picks the moment gets more. The fight itself is the trick number's.
 - A flier's points past size 6 lean on few cards: a turn's rent there falls below 0 on own turn 4, and is read as nothing.
+- HIGH, likely: a boost far larger than what was counted is read straight on, point by point (Colossification's +20/+20 3.4 to 15.6, Colossus
+  Hammer 6.2 to 11.2).
 - HIGH as a price: four cards give up more than their boost is worth (Noose Constrictor a card at .58 for .15, Nemata, Primeval Warden, Comet
   Crawler, Cutthroat Contender). The uses are the counted ones; nobody asks yet whether they were made for the boost.
 - "Power for toughness" on its own body (`KEEPS_ITS_SIZE`, row FM.1) still answers 0. Its reason was that the bands add the two; they are read
