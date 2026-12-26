@@ -68,6 +68,7 @@ def test_a_creature_taken_for_a_turn_is_one_attack(board, life):
         ("Traumatic Prank", takes_impact.NO_HASTE),
     ],
 )
+# invariant: a Saga's take has left the list (``test_links_popular_gaps``)
 def test_a_take_the_number_does_not_read_says_why(name, word):
     got = creatures_taken(test_card(name), LIMITED)
     assert not got.events

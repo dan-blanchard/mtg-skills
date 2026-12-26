@@ -108,6 +108,7 @@ def test_an_aura_lock_is_one_event_a_cast(name, board, attack, block, blanked, t
         ("Toxicrene", lki.LANDS_LOCKED),
     ],
 )
+# invariant: a bestowed lock has left the list (``test_links_popular_gaps``)
 def test_an_unsized_link_reads_nothing_with_its_word(name, word):
     got = _locked(name, "limited")
     assert (got.attack, got.block, got.blanked, got.turns) == (0, 0, 0, 0)

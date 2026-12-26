@@ -249,6 +249,7 @@ def test_the_code_holds_no_input_number_of_its_own():
     assert numbers <= {0, 1}
 
 
+# invariant: the same readers, looked for by the function's whole name
 def test_nothing_reads_the_number():
     """Read by nothing on the swap loop's path: the registry reads it for the
     coverage rows and the value readout (the second cast's board only through

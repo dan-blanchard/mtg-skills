@@ -168,6 +168,7 @@ def test_an_uncounted_cast_from_the_graveyard_is_no_return(name):
         ("Say Its Name", arrivals_impact.NAMED_COPY),
     ],
 )
+# invariant: the card put for its own discard has left the list
 def test_a_put_nobody_counts_says_what_is_uncounted(name, word):
     card = test_card(name)
     (link,) = card_enter_links(card)
