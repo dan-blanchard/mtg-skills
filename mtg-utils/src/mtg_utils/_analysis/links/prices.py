@@ -257,8 +257,7 @@ def bought_by_its_count(card: dict, unit: str, board: Board) -> bool:
         if row.counted is not None
         for side in row.sides
         for got in row.counted(card, side)
-        if row.unit(got) == unit
-        and not (row.role(got) == "cost" or getattr(got, "paid_on_resolution", False))
+        if row.unit(got) == unit and not pa.is_given_up(row.role(got), got)
     )
 
 

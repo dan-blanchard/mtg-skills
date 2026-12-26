@@ -94,6 +94,20 @@ def test_a_price_is_paid_whatever_the_use_did():
     assert sum(parts.values()) == pytest.approx(0.085 * 0.85, abs=0.002)
 
 
+# invariant: an Egg given up for a Dinosaur is off the tokens made, no creature's loss
+def test_a_token_given_up_for_a_token_is_no_removal():
+    assert "yours" not in _parts("Palani's Hatcher")
+
+
+# invariant: a price whose purchase reads no count stays with it (G793): a Wolf token
+def test_a_discard_for_a_token_stays_at_the_tokens_rate():
+    """Pack Guardian, "you may discard a land card. If you do, create a 2/2 green Wolf":
+    .740 a copy, .716 of them taken, while the token's own number still reads its
+    kind's."""
+    cards = _parts("Pack Guardian", family="card draw")["yours: cards given up"]
+    assert cards < 0.740 * 0.716 - 0.1
+
+
 def test_an_aura_that_exiles_what_it_holds_does_so_as_often_as_it_was_paid():
     """Path to Redemption, "{5}, Sacrifice this Aura: Exile enchanted creature": .259 a
     copy; until then its creature is locked."""

@@ -793,6 +793,7 @@ def counted_with_the_tokens(card: dict, paid: DeathLink) -> bool:
     """Whether what a leave link of ``card`` gives up is off the tokens the card makes
     already (:func:`given_to_another`), so no removal's loss (G770 (3), G777 (3): one
     price, one family)."""
+    paid = replace(paid, own_use=None)  # its count is no other link
     return any(one.paid == paid for one in _given_up(card))
 
 

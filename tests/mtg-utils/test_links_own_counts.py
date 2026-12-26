@@ -748,6 +748,11 @@ CARDS = (
     "Syr Konrad, the Grim",
     "Lyev Skyknight",
     "Restless Cottage",
+    # one that kills with itself as the price, one that takes a creature, one that
+    # counters
+    "Cathar Commando",
+    "Possession Engine",
+    "Hope-Ender Coatl",
 )
 
 

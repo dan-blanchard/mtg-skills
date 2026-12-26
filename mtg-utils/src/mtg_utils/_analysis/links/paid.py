@@ -138,6 +138,13 @@ def is_payment(link: DeathLink) -> bool:
     return link.whose in _YOURS and (link.role == "cost" or link.paid_on_resolution)
 
 
+def is_given_up(role: str, got: Any) -> bool:  # noqa: ANN401 - any family's link
+    """Whether ``got``, a link of ``role`` in its family, is part of what a line is paid
+    with: a cost, what an "if you do" waits on, a discard or life of yours."""
+    paid = role == "cost" or getattr(got, "paid_on_resolution", False)
+    return paid or _pays(got) or _life_paid(got)
+
+
 def _pays(link: Any) -> bool:  # noqa: ANN401 - any family's link
     """Whether an effect link is itself something you give up: a discard of yours."""
     return getattr(link, "route", "") == "discard" and link.whose == "yours"
