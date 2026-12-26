@@ -25,7 +25,8 @@ left out:
 | Rush of Battle | .143 | .272 |
 
 Worked apart from the code: .744 casts, .7 of whose creatures deal their damage, 2.22 power and the raise. These six are all of
-limited's; outside it, for example, Vampire's Bite .809 to 1.903. A lifelink for all beside a keyword that the rows of a pump of
+limited's; outside it, for example, Vampire's Bite .809 to 1.903, and Angelfire Ignition 1.156 to 2.197 with .98 to 1.87 more by
+its flashback. A lifelink for all beside a keyword that the rows of a pump of
 all do not hold is each attacker's too: Ready // Willing 1.115 to 1.869.
 
 **The better of two ways is chosen in one unit** (`trick_impact._rank`, row B6.13), for modes and for the two ways above: a

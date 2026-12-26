@@ -212,6 +212,7 @@ def test_what_one_use_does_twice_sets_a_trigger_off_twice(
     assert low <= _part(name, "card draw", "yours", board) <= high
 
 
+# invariant: right before this slice; no test failed without ``triggered:exerted``
 def test_an_exerted_creature_untaps_the_others_alone() -> None:
     """Combat Celebrant, "untap all other creatures you control ... an additional combat
     phase": 1.4 to 1.95 creatures attack together, the Celebrant among them, so .4 to .95
