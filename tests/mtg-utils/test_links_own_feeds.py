@@ -540,3 +540,25 @@ def test_a_threshold_counted_from_its_own_lines_events_says_so(name, want, said)
     )
     assert got.value == pytest.approx(want, abs=0.001)
     assert said in got.words
+
+
+def test_a_card_exiled_off_your_library_by_its_own_line_is_the_event() -> None:
+    """Laelia: she attacks on .42 of 2.28 turns out, .96 attacks a game, and each exiles
+    the top card, played or not (.455 are): one counter each, and .14 for what other
+    cards exile."""
+    laelia = testkit.test_card("Laelia, the Blade Reforged")
+    (placed,) = (
+        figure.value
+        for family in card_readout(laelia, LIMITED).families
+        for figure in family.figures
+        if figure.part == "counters placed"
+    )
+    assert 0.98 <= placed <= 1.16
+    assert placed > 2 * cards_gained(laelia, LIMITED)
+    # "from your graveyard" alone: no line off the library brings it
+    lines = _of_lines(
+        _line("Laelia, the Blade Reforged", 0), _line("Rakshasa Vizier", 0)
+    )
+    assert _brought(lines, 1) == 0
+    both = _of_lines(*(_line("Laelia, the Blade Reforged", i) for i in (0, 1)))
+    assert _brought(both, 1) > 0

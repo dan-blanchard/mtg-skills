@@ -5,8 +5,10 @@ step for other cards' counters on it). A trigger that waits for a player to draw
 discard, to scry or for the Ring to tempt them goes off at each use of its own lines
 that have that player do it, beside the event's row (:func:`does_it`); one that waits
 for a face-down permanent of yours, or for counters on another permanent, at each use of
-the lines that put them there; one that waits for a kind of ability to be activated
-(outlast, exhaust, a loyalty ability), at each use of its own (:func:`activates_it`);
+the lines that put them there; one that waits for cards exiled from your library, at
+each use of the lines that exile off its top; one that waits for a kind of ability to be
+activated (outlast, exhaust, a loyalty ability), at each use of its own
+(:func:`activates_it`);
 one that waits for a token, or for a permanent a token of its own is, to enter, at each
 such token its own lines make (:func:`makes_it`). One that waits for a hit by a kind of
 creature the card itself is ("whenever a Dragon you control deals combat damage to a
@@ -81,6 +83,9 @@ _PERMANENTS = frozenset(
 #: phase's event of a card that changes zones and the zones a mill moves it between;
 #: its event of excess damage; its word for a loyalty cost.
 _MOVED, _LIBRARY, _GRAVEYARD = "changes_zone", "Library", "Graveyard"
+_EXILE = "Exile"
+#: The instructions that exile cards off the top of a library.
+_EXILES_OFF_THE_TOP = frozenset({"ExileTop", "ExileFromTopUntil"})
 _EXCESS, _LOYALTY = "excessdamageall", "Loyalty"
 #: ... of damage a permanent deals; of a life gain (CR 119.9), and the keyword that
 #: turns the one into the other.
@@ -283,11 +288,16 @@ def _awaited(unit: AbilityUnit) -> str | None:
 def _placed_by(trig: object, event: str | None) -> Callable[[object], bool] | None:
     """What an instruction must be to bring an event of a permanent of yours the
     trigger ``trig`` watches: a card put onto the battlefield face down, counters of
-    its kind put on another permanent (:func:`puts_on_it` has the card's own), or a
-    card of its kind taken out of your graveyard."""
+    its kind put on another permanent (:func:`puts_on_it` has the card's own), a card
+    of its kind taken out of your graveyard, or any card of your library exiled off its
+    top ("one or more cards are put into exile from your library": each time, however
+    many, CR 603.2c, and whether or not it is played from there)."""
     if clauses := list_field(trig, "zone_change_clauses"):
         return _out_of_the_yard(clauses)
     watched = getattr(trig, "valid_card", None)
+    if event == _MOVED and watched is None:
+        exiled = getattr(trig, "destination", None) == _EXILE and _from_a_library(trig)
+        return _off_your_top if exiled else None
     if tag_of(watched) not in ("Any", "Typed") or (
         filter_controller(watched) not in ("You", None)
     ):
@@ -304,6 +314,11 @@ def _placed_by(trig: object, event: str | None) -> Callable[[object], bool] | No
         return tag_of(node) == "PutCounter" and on_another and asked in kinds
 
     return puts
+
+
+def _off_your_top(node: object) -> bool:
+    """Whether an instruction exiles cards off the top of your library."""
+    return tag_of(node) in _EXILES_OFF_THE_TOP and not _of_another(node)
 
 
 def _out_of_the_yard(clauses: Iterable[object]) -> Callable[[object], bool] | None:
