@@ -143,6 +143,13 @@ def test_the_battlefield_arm_is_its_share_of_the_return(name, least, most):
     assert _silent(name) == set()
 
 
+# invariant: "if you control a creature, look ... you may sacrifice a creature. If you
+# do" (Birthing Ritual) asks two things: the counted one settles no "if you do"
+def test_an_arm_with_a_condition_of_its_own_beside_the_lines_keeps_it():
+    got = ar.arrivals(test_card("Birthing Ritual"), LIMITED)
+    assert 0.45 < got.yours_creature.value < 0.60
+
+
 def test_a_hero_put_from_the_hand_is_counted_by_its_sets_hands():
     """Origin of the Avengers, chapter II: .70 uses (from turn 3 on), a hand of about
     five cards, .575 of them no land, .302 x .655 of those a Hero under four mana: .57 a

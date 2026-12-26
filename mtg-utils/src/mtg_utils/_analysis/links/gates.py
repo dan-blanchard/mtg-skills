@@ -1637,7 +1637,7 @@ def _past[L](link: L) -> L:
     (``outcomes.taken`` would ask it a second time)."""
     one, arm = cast("Any", link), _arm(link)
     past = replace(one, conditional=False)
-    if arm is not None and arm.arm == "taken":
+    if arm is not None and (arm.kind, arm.arm) == ("instead", "taken"):
         arms = tuple(b._replace(held=True) if b is arm else b for b in one.branch)
         past = replace(past, branch=arms)
     if hasattr(one, "unpriced"):

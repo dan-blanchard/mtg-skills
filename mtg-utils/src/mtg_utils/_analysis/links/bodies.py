@@ -1933,11 +1933,12 @@ def _counted_bodies(
             # an X/X of the exiled card's mana value: a spell's mean one
             base, counts = 0, how_many.VALUE + how_many.SPELL
         maker = tag_of(getattr(node, "owner" if token else "player", None))
-        whichever = whose_target(tree, index) if maker in _REMOVED_ONES else ()
+        aimed = option_of(tree, unit, node=node, body=True)
+        either = maker in _REMOVED_ONES and aimed is None
         link = MadeBodyLink(
             card=tree.name,
             unit=f"{tree.name}|{index}",
-            option=option_of(tree, unit, node=node, body=True),
+            option=aimed,
             counts=counts,
             count_times=times,
             number_by=how_many.PAID_X if _is_x(named) else "",
@@ -1970,6 +1971,6 @@ def _counted_bodies(
         # "its controller amasses": theirs where theirs is aimed at, else yours
         out += [
             replace(link, option=one, theirs=not aimed_at_yours(one))
-            for one in whichever
+            for one in (whose_target(tree, index) if either else ())
         ] or [link]
     return out
