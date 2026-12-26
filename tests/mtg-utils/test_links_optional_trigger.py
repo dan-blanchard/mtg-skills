@@ -153,6 +153,7 @@ def test_a_free_option_reads_at_its_rate(name, value):
     assert value - 0.002 < _commander(name) < value + 0.002
 
 
+# invariant: what no file counts stays at one use, now that creature cards are counted
 @pytest.mark.parametrize(
     ("flag", "name", "verb", "value"),
     [

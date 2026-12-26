@@ -20,7 +20,8 @@ your hand counted once, because nothing counted the cards of its kind there. Cre
 draw number takes the bound the arrivals number has (`draw_impact._stock`: what lies there as the card comes,
 plus the refill of each round since) for every repeating return of them, optional or not. Two ways it moves
 a card: up where one use was too few (Oversold Cemetery .08 to .22 on limited; Ravos, Soultender .25 to .78 on
-Commander), down where a use each turn took more than lies there (Liliana, Death Mage 1.05 to .80). An
+Commander), down where a use each turn took more than lies there (Liliana, Death Mage 1.05 to .80;
+on Commander Meren of Clan Nel Toth .33 to .25, Avengers Quinjet .88 to .81). An
 ability that mills first finds what it milled, and a line whose counted uses had their card is left at its
 count. Overlord of the Balemurk's 1.22 on limited is its own count's already. The card on top of the library
 is no named kind and always there: Stronghold Arena draws as often as it takes life (.83 to .95; Commander .78

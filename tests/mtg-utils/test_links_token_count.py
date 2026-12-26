@@ -337,6 +337,7 @@ def test_the_token_count_reads_the_rows_deleted(name, hand, monkeypatch):
     assert hand - TOLERANCE < got < hand + TOLERANCE
 
 
+# invariant: the row's figure stands, though a turned card is now read a face at a time
 def test_a_flip_with_no_share_is_held(monkeypatch):
     """L1pn, held by the coordinator's G102: "Whenever a nontoken creature you
     control enters, flip a coin until you lose a flip. For each flip you won,
@@ -354,6 +355,7 @@ def test_a_flip_with_no_share_is_held(monkeypatch):
     assert loose == 0.0
 
 
+# invariant: the row's figure stands, though a turned card is now read a face at a time
 def test_currency_converter_is_held_whole(monkeypatch):
     """L1cn (the coordinator's G103) holds both the condition and the
     "otherwise" outcome the record reads on Currency Converter's Rogue ("If
