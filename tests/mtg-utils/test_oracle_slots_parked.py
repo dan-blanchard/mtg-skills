@@ -5,6 +5,7 @@ every slot."""
 
 import copy
 import json
+from dataclasses import replace
 
 import pytest
 from test_links_silent_clauses import _silent
@@ -24,6 +25,7 @@ from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draws import ONE_OF_EACH, card_draw_links
 from mtg_utils._analysis.links.families import card_row
+from mtg_utils._analysis.links.gates import SINCE_YOUR_LAST
 from mtg_utils._analysis.links.impact import LIMITED
 from mtg_utils._analysis.links.opened import WHICH_OF_THEM, open_lines
 from mtg_utils._analysis.links.token_bodies import card_token_body_links
@@ -31,7 +33,7 @@ from mtg_utils._analysis.tree_synthesis.types_tribal import (
     has_structural_multicolor_matters,
 )
 from mtg_utils._card_ir import trees
-from mtg_utils._card_ir.oracle import read_own_words
+from mtg_utils._card_ir.oracle import assembly, doc, read_own_words
 from mtg_utils._card_ir.oracle.walk import links, places
 from mtg_utils._card_ir.trees import corrected_record
 from mtg_utils.testkit import test_card, test_phase_records, test_signals
@@ -801,17 +803,17 @@ def test_marchesa_asks_the_turns_since_your_last_one():
 
 
 def test_marchesas_card_has_the_word_of_its_condition():
-    """No file holds how often you are dealt no combat damage: one card counted, with
-    the word every condition nobody counts has, and the life beside it."""
+    """No file holds how often you are dealt no combat damage: the card and the life
+    beside it have no size, with that word."""
     for family in ("draw", "life"):
         [one] = _links_of("Invasion of Fiora // Marchesa, Resolute Monarch", family)
-        assert one["once"] == "a condition"
-        assert 0.03 < one["value"] < 0.12
+        assert (one["value"], one["why"]) == (0, SINCE_YOUR_LAST)
 
 
-def test_kaboomists_damage_is_one_point_a_use():
-    """How many noncreature spells no file holds: ONE, the life family's floor. Its two
-    triggers, as it enters and as it is turned up, keep phase's number for the player."""
+def test_kaboomists_damage_may_be_none():
+    """How many noncreature spells no file holds, and there may be none: no size, with
+    the word. Its two triggers, as it enters and as it is turned up, keep phase's number
+    for the player."""
     trigs = [
         t
         for t in _rec_of("Concert Kaboomist")["triggers"]
@@ -823,8 +825,11 @@ def test_kaboomists_damage_is_one_point_a_use():
         qty = trig["execute"]["effect"]["amount"]["qty"]
         assert qty["filter"]["type_filters"] == [{"Non": "Creature"}]
         assert qty["window"] == "SinceYourLastTurnBegan"
-    for link in _links_of("Concert Kaboomist", "life"):
-        assert 0.5 < link["value"] < 1
+    lost = _links_of("Concert Kaboomist", "life")
+    assert len(lost) == 2
+    for link in lost:
+        assert (link["value"], link["state"]) == (0, "unsized")
+        assert "no file holds" in link["why"]
 
 
 # ── for each color pair, choose a card: ten choices of phase's own ───────────────────
@@ -943,6 +948,34 @@ def test_ten_cards_end_where_the_text_puts_them(cards, hand):
     taken, left = _end_of(_reborn(), cards)
     assert sorted(taken) == list(hand)
     assert sorted(left) == sorted(set(cards) - set(hand))
+
+
+@pytest.mark.parametrize(
+    ("card", "starts", "at", "was", "now"),
+    [
+        ("Portent of Calamity", "Reveal the top", 1, "", ""),
+        ("Call the Spirit Dragons", "At the beginning", 0, "", ""),
+        (
+            "Sanar, Innovative First-Year",
+            "At the beginning",
+            1,
+            "For each of those colors",
+            "For each color",
+        ),
+    ],
+)
+def test_a_card_of_each_color_or_type_is_phases_own_iteration(
+    card, starts, at, was, now
+):
+    """The same words of a color and a card type, which phase has: its form."""
+    place = _place(card, starts)
+    assert was in place.words
+    place = replace(place, words=place.words.replace(was, now)) if was else place
+    chain = list(links(place.head))
+    span = doc.sentences(place.words)[at]
+    [read] = assembly._reads(place, assembly._context(place, chain, at), span)
+    assert chain[at]["effect"]["type"] == "ForEachCategory"
+    assert _said(read.clause.body.effect) == _said(chain[at]["effect"])
 
 
 @pytest.mark.parametrize(

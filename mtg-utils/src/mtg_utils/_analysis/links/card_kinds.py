@@ -45,7 +45,8 @@ def stands(board: Board) -> bool:
 @cache
 def by_set() -> Mapping[str, Any]:
     """What a deck of each limited set plays by kind, and the sets each asking card is
-    played in (``impact/shapes-5/kinds_by_set.py`` writes it)."""
+    played in (``impact/shapes-5/kinds_by_set.py`` writes it,
+    ``impact/own-slots-1/double_faced_by_set.py`` its double-faced cards)."""
     path = resources.files("mtg_utils.data").joinpath("kinds_by_set.json")
     return json.loads(path.read_text(encoding="utf-8"))
 

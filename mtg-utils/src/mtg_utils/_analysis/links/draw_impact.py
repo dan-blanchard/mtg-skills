@@ -332,7 +332,8 @@ def _amount(
     X at the shared stated X; a count of what a wheel discarded as the hand
     given up, "that many" of a counted discard as the cards the use discards; a count
     a file answers at ``counted`` (:func:`_counted`, row :data:`COUNTED_ROW`); any
-    other at the stated :data:`~mana_impact.UNCOUNTED`."""
+    other at the stated :data:`~mana_impact.UNCOUNTED`, a floor, where its least is one
+    (a count that can be none has no number: :func:`amount_word`)."""
     if link.amount is not None:
         return float(link.amount)
     if link.amount_kind == "x":
@@ -452,6 +453,38 @@ def _explore(deck: DrawDeck | None, note: Note = None) -> Cards:
 #: The crack of each token the card family makes, by the token's rule
 #: (``crack``): a Clue draws a card (CR 111.10f), a Blood discards one and
 #: draws one (111.10g), a Map's creature explores (111.10s).
+def amount_word(link: DrawLink, card: dict, board: Board) -> str:
+    """Why a gain of a counted number of cards, or one beside a counted discard, has no
+    number (:data:`MAY_BE_NONE`, :data:`GIVES_UP_SOME`): no file holds what it counts,
+    and it can be none (:attr:`DrawLink.amount_least`, ruling G795 (4)); ``""`` for any
+    other link."""
+    if link.route in ("select", "discard") or link.own_name:
+        return ""  # (how many copies of its own a deck holds is counted)
+    if link.discards is None and not link.amount_least:
+        return GIVES_UP_SOME
+    if link.amount is not None:
+        return ""
+    if link.milled != 0 or _by_chance(link) or _off_the_top(link):
+        return ""
+    if link.per_discarded and (link.hand or link.discards):
+        return ""
+    counts = link.amount_kind == "counted" and link.counts not in ("", SPENT)
+    if not (counts or link.amount_kind == "open") or link.amount_least:
+        return ""
+    return "" if _counted(link, card, board, 1) is not None else MAY_BE_NONE
+
+
+def unread_word(link: DrawLink, card: dict, board: Board) -> str:
+    """Why a gain has no number: its take (:func:`milled_word`), the condition it waits
+    for (``gates.since_word``) or its amount (:func:`amount_word`); ``""`` for one that
+    has."""
+    return (
+        milled_word(link)
+        or gates.since_word(link, card)
+        or amount_word(link, card, board)
+    )
+
+
 def _crack(token: str, deck: DrawDeck | None, note: Note) -> Cards:
     _note(note, f"crack/{token.lower()}")
     if token == "Blood":
@@ -1481,7 +1514,12 @@ def link_draws(
     of exclusive ones is weighed against the others in :func:`_by_unit`. A
     use with two routes, one of which skips its summoning-sickness wait,
     reads each route's cards at its weight (``impact.wait_routes``)."""
-    if unturned(link, card) or milled_word(link):
+    unread = unread_word(link, card, board)
+    if unread == MAY_BE_NONE and link.hand and not link.optional:
+        # how many it brings nobody knows, and the hand it is drawn for goes all the same
+        none = replace(link, amount=0, amount_kind="fixed", counts="", amount_at=None)
+        return link_draws(none, card, board, deck=deck, note=note)
+    if unread or unturned(link, card):
         return Cards()
     for branch in link.branch:
         if branch.kind in CONDITIONED and branch.arm != "taken":
@@ -2119,6 +2157,9 @@ def unturned(link: DrawLink, card: dict) -> bool:
         and not back_is_creature(card)
     )
 
+
+MAY_BE_NONE = "unsized: a number of cards that can be none, which no file holds"
+GIVES_UP_SOME = "unsized: it then discards a counted number of cards that can be none"
 
 #: Words: why a discard link counts 0 (unsized).
 X_OR_COUNTED = "unsized: an X or counted discard"

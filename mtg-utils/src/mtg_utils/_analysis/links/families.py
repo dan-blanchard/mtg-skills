@@ -733,6 +733,8 @@ def _draw_value(
     if di.theirs_alone(link):
         note(di.THEY_DRAW)
         return di.theirs_drawn(link, card, board)
+    if di.unread_word(link, card, board):
+        return 0.0
     got = di.link_draws(link, card, board, note=note)
     return max(abs(got.worth), got.gained)
 
@@ -756,7 +758,9 @@ def _draw_why(card: dict, link: DrawLink, board: Board) -> str:
     if link.own_name and (alone := ck.no_second_copy(card, board)):
         return alone
     if link.route != "discard":
-        return di.NO_TURNING if di.unturned(link, card) else di.milled_word(link)
+        if di.unturned(link, card):
+            return di.NO_TURNING
+        return di.unread_word(link, card, board)
     if di.price_only(card, link, board):
         return di.PRICE_ONLY
     return di.lost_word(card, link, board)
@@ -941,6 +945,20 @@ def _leave_counted(card: dict, side: str | None) -> list[DeathLink]:
 #: given up (``whose`` yours), and on the yours side a link that takes only the
 #: opponents' (``whose`` theirs).
 OWN_TOKENS_CLEANED_UP = ac.OWN_TOKENS_CLEANED_UP
+#: The word of a size that can be none (:attr:`DeathLink.amount_least`).
+SIZE_UNREAD = (
+    "unsized: its damage or -N is a count that can be none, which no file holds"
+)
+#: The words of an effect that is used all the same: how much of it, no file holds.
+AMOUNT_UNREAD = frozenset(
+    {
+        SIZE_UNREAD,
+        di.MAY_BE_NONE,
+        di.GIVES_UP_SOME,
+        lim.UNREAD_AMOUNT,
+        lim.ITS_OWN,
+    }
+)
 KICK_SHARE_UNREAD = (
     "unsized: it returns only when cast unkicked, and how often it is kicked "
     "is not read"
@@ -1003,6 +1021,8 @@ def _leave_value(
     creatures added), its input the part's status. What its line waits for reads the
     card's own figure's chance (``gates.settled``)."""
     link = gates.settled(link, card, board)
+    if im.size_unread(card, link, board):
+        return 0.0
     if bk.reads_link(link, _sided(side)):
         got = bk.link_events(card, link, board, _sided(side))
         if got:
@@ -2544,6 +2564,8 @@ FAMILIES: tuple[Family, ...] = (
             if bk.is_blink(link) or bk.is_reuse(link)
             else fi.fighter_lost(card, link, board).word
             if link.fights_theirs
+            else SIZE_UNREAD
+            if im.size_unread(card, link, board)
             else ("" if link.creature else nc.zero_word(link, board))
         ),
         unit=_leave_unit,

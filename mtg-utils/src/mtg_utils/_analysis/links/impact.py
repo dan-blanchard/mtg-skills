@@ -3033,13 +3033,30 @@ def with_x(card: dict, link: DeathLink, board: Board, turn: float) -> DeathLink:
 ANY_SIZE = "a counted size, read as a kill of any size"
 
 
+def size_unread(card: dict, link: DeathLink, board: Board) -> bool:
+    """Whether the size of a REPEATING source's damage or -N is a count that can be none
+    (:attr:`DeathLink.amount_least`) and that no file holds: no number."""
+    from mtg_utils._analysis.links.how_many import one_use
+
+    counted = (link.counted_amount or link.any_size) and not link.counts
+    if not counted or link.amount_least:
+        return False
+    # one held back to a single use reads the lower of the two (Kjeldoran Javelineer)
+    again = _at_its_rate(link, board) or link
+    if not (_repeats(link, board) or _repeats(again, board)):
+        return False
+    return one_use(link.amount_at or ("", 1), link, card, board, 1) is None
+
+
 def with_count(card: dict, link: DeathLink, board: Board, turn: float) -> DeathLink:
     """``link`` with its counted amount read on ``board`` at your turn
     ``turn`` (``DeathLink.counts``, ``mana_impact.count_on``: your lands or
     Swamps, half your creatures for a tribe, the stated colours for domain and
     converge; Dan's decisions of 2026-11-30). A REPEATING source's size no key of
-    those says is read at what it counts that turn (``how_many.one_use``), ONE where no
-    file answers: a kill of any size is read of a kill made once (G691, G727)."""
+    those says is read at what it counts that turn (``how_many.one_use``); where no file
+    answers at ONE, a floor, or at nothing for a count that can be none
+    (:attr:`DeathLink.amount_least`, G795 (4)): a kill of any size is read of a kill
+    made once (G691, G727)."""
     if link.counts == "x-targets":
         return link
     if not link.counts:
@@ -3049,7 +3066,8 @@ def with_count(card: dict, link: DeathLink, board: Board, turn: float) -> DeathL
 
         own_turn = max(1, round(turn))
         size = one_use(link.amount_at or ("", 1), link, card, board, own_turn)
-        return replace(link, count_size=max(1.0 if size is None else size, 1e-9))
+        size = min(link.amount_least, 1) if size is None else size
+        return replace(link, count_size=max(size, 1e-9))
     from mtg_utils._analysis.links.mana_impact import count_on
 
     size = count_on(link.counts, board, max(1, round(turn)), card)

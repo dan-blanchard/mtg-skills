@@ -57,11 +57,11 @@ def test_an_amount_of_life_nobody_holds_is_one(
     assert _near(got, hand) if amount else got == 0
 
 
-def test_an_attacks_count_of_its_own_counters_is_one_each_attack() -> None:
-    # about .45 attacks a seen copy at mana value 5, ONE life each, delivered .95
-    got = life_moved(test_card("Dai Li Agents"), LIMITED)
-    assert 0.3 <= got.yours <= 0.5
-    assert got.yours == pytest.approx(got.theirs)
+@pytest.mark.parametrize("name", ["Dai Li Agents", "Smaug the Magnificent"])
+def test_an_attacks_count_that_can_be_none_has_no_size(name: str) -> None:
+    # creatures with counters, Treasures: there may be none (G795 (4))
+    got = life_moved(test_card(name), LIMITED)
+    assert (got.yours, got.theirs, got.aimed) == (0, 0, 0)
 
 
 def test_mana_an_entering_creature_adds_under_a_condition() -> None:
@@ -132,9 +132,9 @@ def test_an_own_cut_the_words_rows_now_read(name: str, hand: tuple) -> None:
 
 
 def test_damage_the_card_counts_itself_is_one_each_attack() -> None:
-    # .42 attacks a turn out x 1.93 turns (mana value 4, haste) x ONE x .95
-    got = life_moved(test_card("Smaug the Magnificent"), LIMITED)
-    assert _near(got.aimed, 0.42 * 1.93 * DELIVERED)
+    # its intensity starts at 1: .62 attacks a seen copy at mana value 3, .95
+    got = life_moved(test_card("Bellowsbreath Ogre"), LIMITED)
+    assert _near(got.aimed, 0.62 * DELIVERED)
 
 
 @pytest.mark.parametrize(

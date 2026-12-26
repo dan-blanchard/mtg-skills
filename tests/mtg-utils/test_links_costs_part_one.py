@@ -17,6 +17,8 @@ Thomil, the Destroyer's repeating [0] and Cavalier of Night are worked in full i
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 from test_links_count_once_ceiling import to_give
 
@@ -395,40 +397,27 @@ def test_item_3_the_record_errors_another_players_choice():
 @pytest.mark.parametrize(
     ("name", "value", "hand"),
     [
-        # Ambergris, Agent of Tyranny: "Whenever Ambergris, Agent of Tyranny
-        # attacks, you may discard your hand and draw two cards. When you do,
-        # target creature an opponent controls gets -X/-X until end of turn,
-        # where X is the number of cards you've discarded this turn."
-        # main: 0.5528, 0.4219, 0.8217
-        (
-            "Ambergris, Agent of Tyranny",
-            "theirs",
-            (
-                0.2328,  # from the code
-                0.1985,
-                0.3837,
-            ),  # repinned: hold's level (slice H)  ; shapes-7: a counted amount comes at every use
-        ),  # repinned: Brawl length 8.225 (slice L)
-        # Gilded Ambusher: "Whenever Gilded Ambusher attacks, you may sacrifice
-        # another nonland permanent. When you do, each opponent exiles a
-        # nonland, nontoken permanent they control ..." main: 0.3342, 0.2853,
-        # 0.5510
-        (
-            "Gilded Ambusher",
-            "theirs",
-            (
-                0.1473,
-                0.1366,
-                0.2478,
-            ),  # repinned: hold's level (slice H)  ; shapes-7: a counted amount comes at every use
-        ),  # repinned: Brawl length 8.225 (slice L)
+        # Cornered Crook: "When this creature enters, you may sacrifice an
+        # artifact. When you do, this creature deals 3 damage to any target."
+        ("Cornered Crook", "theirs", (0.4337, 0.2934, 0.3429)),
+        # Old Man Willow: "Whenever Old Man Willow attacks, you may sacrifice
+        # another creature or a token. When you do, target creature an opponent
+        # controls gets -2/-2 until end of turn."
+        ("Old Man Willow", "theirs", (0.1681, 0.1177, 0.2290)),
+        # Ambergris, Agent of Tyranny: "... gets -X/-X until end of turn, where X
+        # is the number of cards you've discarded this turn": of a hand that can
+        # be empty, no size (G795 (4))
+        ("Ambergris, Agent of Tyranny", "theirs", (0.0, 0.0, 0.0)),
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
 def test_item_4_an_option_the_board_cannot_price(name, value, hand, board):
-    assert _value(name, value, BOARD_NAMES[board]) == pytest.approx(
-        hand[board], rel=WITHIN
-    )
+    got = _value(name, value, BOARD_NAMES[board])
+    assert got == pytest.approx(hand[board], rel=WITHIN, abs=1e-6)
+    # at the one condition value of what it reads where the price is always paid
+    paid = replace(BOARDS[BOARD_NAMES[board]], conditional=1.0)
+    always = impact(test_card(name), paid, value)[0]
+    assert got == pytest.approx(0.70 * always, rel=WITHIN, abs=1e-6)
 
 
 def test_item_4_a_mandatory_creature_before_when_you_do_is_carried():

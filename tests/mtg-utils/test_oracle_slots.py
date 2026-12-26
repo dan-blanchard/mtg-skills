@@ -18,11 +18,12 @@ from test_our_rules_are_listed import snapshot_records
 
 from mtg_utils import _card_ir
 from mtg_utils._analysis.commander_need import commander_needs
+from mtg_utils._analysis.links import cast_when, draw_impact, holds, how_many
 from mtg_utils._analysis.links import families as fm
-from mtg_utils._analysis.links import holds, how_many
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.impact import LIMITED
 from mtg_utils._analysis.links.noncreature_impact import link_word
+from mtg_utils._analysis.links.token_bodies import card_token_body_links
 from mtg_utils._analysis.links.wants import card_want_links
 from mtg_utils._analysis.signals import extract_signals
 from mtg_utils._card_ir import trees
@@ -1119,9 +1120,13 @@ def _twin(
     card: str, window: str = "LastTurn", count: str = "BattlefieldEntriesThisTurn"
 ) -> dict:
     """A made-up card: ``card``, but it asks ``count`` of another turn."""
-    own = f"{window}-{test_card(card)['oracle_id']}"
-    twin = {**test_card(card), "oracle_id": own}
     recs = [_in_another_turn(rec, window, count) for rec in test_phase_records(card)]
+    return _made_of(card, window, recs)
+
+
+def _made_of(card: str, name: str, recs: list) -> dict:
+    """``card``, but its records are ``recs``."""
+    twin = {**test_card(card), "oracle_id": f"{name}-{test_card(card)['oracle_id']}"}
     trees.seed_records(twin["oracle_id"], recs)
     trees.seed_trees(twin["oracle_id"], trees.build_trees(twin["oracle_id"], recs))
     assert trees.has_memoized_trees(twin["oracle_id"])
@@ -1161,6 +1166,43 @@ def test_a_twin_that_asks_last_turn_is_no_attacker_that_just_entered():
     keys = {s.key for s in test_signals("Iron Man, Master of Machines")}
     twins = {s.key for s in extract_signals(_twin("Iron Man, Master of Machines"))}
     assert keys - twins == {"entered_attacker"}
+
+
+# invariant: three mutations of the review lived for want of these
+def test_the_doors_of_anybodys_rooms_are_not_yours():
+    """Misty Salon, but "among Rooms" and no more: whose else are unlocked is unread."""
+    name = "Smoky Lounge // Misty Salon"
+    recs = [copy.deepcopy(corrected_record(rec)) for rec in test_phase_records(name)]
+    counts = [n for n in _nodes(recs) if n.get("type") == DOORS["type"]]
+    for node in counts:
+        node["filter"]["controller"] = None
+    assert counts
+    [real] = card_token_body_links(test_card(name))
+    [twin] = card_token_body_links(_made_of(name, "anybodys", recs))
+    assert (real.sized_by, twin.sized_by) == (how_many.DOORS, "")
+
+
+# invariant: ... a window of one turn is no "since your last turn"
+@pytest.mark.parametrize("window", ["LastTurn", "OwnLastTurn"])
+def test_a_condition_of_one_turn_keeps_its_figure(window):
+    """Marchesa, but "if you weren't dealt combat damage last turn": the one condition
+    value, where her own condition is over more turns than any figure of ours."""
+    name = "Marchesa, Resolute Monarch"
+    asked = [corrected_record(rec) for rec in test_phase_records(name)]
+    recs = [_in_another_turn(rec, window, "DamageDealtThisTurn") for rec in asked]
+    assert draw_impact.cards_gained(_made_of(name, window, recs), LIMITED) > 0
+    assert draw_impact.cards_gained(test_card(name), LIMITED) == 0
+
+
+# invariant: ... "cast this spell only if you've cast another spell" is of this turn
+@pytest.mark.parametrize("window", ["LastTurn", "SinceYourLastTurnBegan"])
+def test_another_spell_of_another_turn_is_no_spell_beside_it(window):
+    real, twin = (
+        test_card("Illusory Angel"),
+        _twin("Illusory Angel", window, "SpellsCast"),
+    )
+    assert cast_when.row_of(real) == cast_when.BESIDE_ROW
+    assert cast_when.row_of(twin) == ""
 
 
 # invariant: a new reader of the count asks its window by the shared read

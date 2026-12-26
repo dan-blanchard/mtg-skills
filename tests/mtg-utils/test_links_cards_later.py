@@ -105,13 +105,19 @@ def test_a_card_set_aside_is_as_likely_there_as_its_own_kind() -> None:
     assert di._found(link, LIMITED, 5) == pytest.approx(chance)
 
 
-# invariant: a look that keeps any card, and one whose kind nothing reads
-@pytest.mark.parametrize(
-    ("name", "limited"),
-    [("Impulse", 1.3005), ("Glacial Revelation", 0.7246)],
-)
-def test_a_look_that_names_no_kind_is_certain(name, limited) -> None:
-    assert di.cards_gained(test_card(name), LIMITED) == pytest.approx(limited, abs=1e-3)
+# invariant: a look that keeps any card
+def test_a_look_that_names_no_kind_is_certain() -> None:
+    got = di.cards_gained(test_card("Impulse"), LIMITED)
+    assert got == pytest.approx(1.3005, abs=1e-3)
+
+
+def test_any_number_of_a_kind_nothing_reads_can_be_none() -> None:
+    """ "You may put any number of snow permanent cards from among them into your
+    hand": of six cards perhaps none (G795 (4))."""
+    card = test_card("Glacial Revelation")
+    (link,) = di.counted_links(card)
+    assert di.unread_word(link, card, LIMITED) == di.MAY_BE_NONE
+    assert di.cards_gained(card, LIMITED) == 0
 
 
 # invariant: a land or a draw, one card whichever comes; it fails with the arm weighed

@@ -155,10 +155,10 @@ def test_an_unread_discard_reads_zero_with_its_word(name, word):
 
 # ── the parts: never added, QUICK PASS, the coverage row ────────────────────────
 def test_the_parts_are_never_added_and_the_gain_keeps_its_status():
-    """Syphon Mind: "Each other player discards a card. You draw a card for each
-    card discarded this way." Its draw stays the cards-gained figure with its own
-    status; the opponents' discards are a part of their own, QUICK PASS."""
-    card = _card("Syphon Mind")
+    """Mindculling: "You draw two cards and target opponent discards two cards." Its
+    draw stays the cards-gained figure with its own status; the opponents' discards are
+    a part of their own, QUICK PASS."""
+    card = _card("Mindculling")
     figures = {f.part: f for f in DRAW.read(card, im.LIMITED, None)}
     assert figures["yours"].value == di.cards_gained(card, im.LIMITED)
     assert figures["yours"].status == "stated"

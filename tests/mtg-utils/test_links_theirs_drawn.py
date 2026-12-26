@@ -26,10 +26,6 @@ def _between(got, by_hand):
         ("Season of the Burrow", 0.674 * 0.95),
         # two modes, each with a card for them: one is chosen, never both added
         ("Ertai Resurrected", 0.789 * 0.95),
-        # one Clue, cracked .698 of the time
-        ("Declaration in Stone", 0.782 * 0.95 * 0.698),
-        # as many as leave their hand: ONE
-        ("The End", 0.738 * 0.95),
     ],
 )
 def test_the_controller_of_what_it_takes_draws(name, by_hand):
@@ -37,6 +33,16 @@ def test_the_controller_of_what_it_takes_draws(name, by_hand):
     assert _between(di.theirs_gained(card, LIMITED), by_hand)
     # never netted: nothing of it is yours
     assert di.cards_gained(card, LIMITED) == 0
+
+
+@pytest.mark.parametrize("name", ["Declaration in Stone", "The End"])
+def test_as_many_as_left_can_be_none_and_has_no_number(name):
+    """ "For each nontoken creature exiled this way": a token's owner investigates not at
+    all; "for each card exiled from their hand this way" (G795 (4))."""
+    card = test_card(name)
+    (theirs,) = [one for one in card_draw_links(card) if di.theirs_alone(one)]
+    assert di.unread_word(theirs, card, LIMITED) == di.MAY_BE_NONE
+    assert di.theirs_gained(card, LIMITED) == 0
 
 
 def test_two_maps_for_them_are_less_than_a_card():
@@ -68,13 +74,13 @@ def test_one_opponent_draws_on_every_board(board):
 
 
 def test_only_the_lines_a_reader_asks_for_are_theirs():
-    name = test_card("Declaration in Stone")
+    name = test_card("Season of the Burrow")
     assert di.theirs_gained(name, LIMITED, accepts=lambda _link: True) > 0.4
     assert di.theirs_gained(name, LIMITED, accepts=lambda _link: False) == 0
 
 
 def test_the_readout_says_whose_cards_they_are():
-    read = card_readout(test_card("Declaration in Stone"), LIMITED)
+    read = card_readout(test_card("Season of the Burrow"), LIMITED)
     cards = next(f for f in read.families if f.family == "card draw")
     (theirs,) = [g for g in cards.figures if g.value]
     assert theirs.part != "yours"

@@ -792,6 +792,9 @@ class DrawLink:
     #: For an amount that is a count (:attr:`amount` ``None``): what it counts
     #: (``how_many.amount_key``) and how many times it; ``None`` where no file answers.
     amount_at: tuple[str, int] | None = None
+    #: The least such an amount can be by the words, 0 where it can be none
+    #: (:mod:`least`): what the number reads where no file answers.
+    amount_least: int = 0
     #: For a gain whose one condition is what the card on top of your library is ("look
     #: at the top card. If it's a creature card, put it into your hand"): the card types
     #: it asks (:func:`_top_asked`); and whether that card may go to your graveyard
@@ -1355,6 +1358,11 @@ def _all_of(asked: object) -> list[object]:
 
 
 def _on_the_game(asked: object) -> bool:
+    if tag_of(asked) == "Not":
+        # "unless a permanent entered ... or you turned a permanent face up"
+        return _on_the_game(cast("Any", asked).condition)
+    if tag_of(asked) == "Or":
+        return all(map(_on_the_game, list_field(asked, "conditions")))
     held = getattr(getattr(asked, "lhs", None), "qty", None)
     counts = tag_of(asked) == "QuantityCheck"
     return counts and tag_of(held) != "PreviousEffectAmount"
@@ -2031,6 +2039,7 @@ def _amount_at(tree: ConceptTree, unit: AbilityUnit, link: DrawLink) -> DrawLink
     if link.amount is not None or link.amount_kind != "counted" or link.looks_at:
         return link
     from mtg_utils._analysis.links import having, how_many
+    from mtg_utils._analysis.links.least import least_moved, least_of, of_an_event
 
     nodes = [c.node for c in unit.effects]
     mine = [n for n in nodes if tag_of(n) == link.verb]
@@ -2041,6 +2050,10 @@ def _amount_at(tree: ConceptTree, unit: AbilityUnit, link: DrawLink) -> DrawLink
                 continue
             before = tuple(nodes[: nodes.index(node)])
             key, times = how_many.amount_key(count, before, link.delivery)
+            least = least_of(count, tree, unit, link.delivery, before)
+            # ("for each opponent who does": their choice is a condition, and no amount)
+            least = least or int(link.opponent_decides and link.counts == "PlayerCount")
+            link = replace(link, amount_least=least)
             # (each mode of a spell is a unit of its own: Season of Loss)
             beside = [u for u in tree.units if link.delivery == "spell"]
             fed = [*nodes, *(c.node for other in beside for c in other.effects)]
@@ -2050,6 +2063,14 @@ def _amount_at(tree: ConceptTree, unit: AbilityUnit, link: DrawLink) -> DrawLink
             if key == how_many.POWER and not before and tag_of(own) == "SelfRef":
                 key = having.OWN_POWER  # "whenever this attacks, ... its power"
             return replace(link, amount_at=(key, times or 1)) if key else link
+    if link.counts in ("EventContextAmount", "Toughness"):
+        # a handed-out trigger's own event ("deals combat damage to a player, draw that
+        # many cards": Hunter's Prowess), whose instruction stands in no unit
+        least = link.counts == "Toughness" or of_an_event(link.delivery)
+        return replace(link, amount_least=int(least))
+    if link.verb == "ChangeZoneAll" and link.counts == "All" and mine:
+        before = tuple(nodes[: nodes.index(mine[0])])
+        return replace(link, amount_least=least_moved(mine[0], tree, unit, before))
     if link.counts == "PlayerCount" and link.route == "play":
         # a card of each player's library ("the top card of each player's library")
         return replace(link, amount_at=(how_many.PLAYERS, 1))

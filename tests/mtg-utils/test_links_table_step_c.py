@@ -1205,16 +1205,10 @@ def test_c12_a_granting_state_is_the_granted_removals_condition(
         # Doom Weaver ({4}{B}{B}): "As long as Doom Weaver is paired with another
         # creature, each of those creatures has "When this creature dies, draw
         # cards equal to its power."" ("creature|6": 0.5937 / 0.7358 / 0.8264;
-        # the counted amount read as one card, the number's stated reading). Was
-        # 0.5640 / 0.6990 / 0.7851.
-        # commander: 0.8264 x 0.95 x 0.70 = 0.5496 (before the hold's level; repinned after slice H)
-        ("Doom Weaver", LIMITED, 0.4024),  # from the code
-        (
-            "Doom Weaver",
-            BRAWL,
-            0.2827,
-        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        ("Doom Weaver", COMMANDER, 0.3464),  # repinned: hold's level (slice H)
+        # its power can be none, and no file holds it: no card, ruling G795 (4))
+        ("Doom Weaver", LIMITED, 0.0),
+        ("Doom Weaver", BRAWL, 0.0),
+        ("Doom Weaver", COMMANDER, 0.0),
         # Ascendant Spirit ({U}, a Snow Creature — Spirit): "{S}{S}{S}{S}: If
         # this creature is an Angel, put two +1/+1 counters on it and it gains
         # "Whenever this creature deals combat damage to a player, draw a
@@ -1794,24 +1788,10 @@ def test_c5_a_when_you_do_after_a_mandatory_instruction_is_no_condition():
         # Glissa's Retriever: "Corrupted — When this creature dies, exile it.
         # When you do, return up to X target cards from your graveyard to your
         # hand, where X is the number of opponents who have three or more
-        # poison counters." 0.1754 / 0.70 = 0.2506 (before the hold's level; repinned after slice H)
-        (
-            "Glissa's Retriever",
-            LIMITED,
-            0.2407,  # from the code
-        ),  # repinned: the graveyard's share (G594)
-        # brawl: 0.1933 / 0.70 = 0.2761 (before the hold's level; repinned after slice H)
-        (
-            "Glissa's Retriever",
-            BRAWL,
-            0.1377,
-        ),  # repinned: the graveyard's share (G594)
-        # commander: 0.3105 / 0.70 = 0.4436 (before the hold's level; repinned after slice H)
-        (
-            "Glissa's Retriever",
-            COMMANDER,
-            0.2694,
-        ),  # repinned: the graveyard's share (G594)
+        # poison counters." There may be no such opponent: no size (G795 (4))
+        ("Glissa's Retriever", LIMITED, 0.0),
+        ("Glissa's Retriever", BRAWL, 0.0),
+        ("Glissa's Retriever", COMMANDER, 0.0),
     ],
     ids=_id,
 )

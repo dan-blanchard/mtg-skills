@@ -33,8 +33,8 @@ def figure(name: str, family: str, part: str) -> float:
         # + ... = 4.9 cards a cast, .95 delivered; the life lost beside is the same count
         ("Savanti Romero, Time's Exile", "card draw", "yours", 3.0, 3.75),
         ("Savanti Romero, Time's Exile", "life", "yours", -3.75, -3.0),
-        # 1.93 end steps of a four-drop, one card type each (a floor), .95
-        ("April O'Neil, Hacktivist", "card draw", "yours", 1.65, 2.0),
+        # ... and one that can be none has no size (G795 (4)): no spell cast, no type
+        ("April O'Neil, Hacktivist", "card draw", "yours", 0, 0),
         # 1.48 upkeeps x .42 (their hand the larger of two) x .95 x .70 Clues cracked
         ("Wojek Investigator", "card draw", "yours", 0.35, 0.45),
         # 2.27 end steps x about .45 (an opponent has lost life) x .95 x .70
@@ -54,9 +54,10 @@ def figure(name: str, family: str, part: str) -> float:
         ("Galvanic Bombardment", "removal", "theirs", 0.65, 0.79),
         # ... "that many plus one" is one past what was put away: .763 x .95 ...
         ("Valakut Awakening // Valakut Stoneforge", "card draw", "yours", 0.65, 0.8),
-        # ... a count of deaths another mode of the card feeds is ONE, a floor: .674 casts
-        # x .95 (.105 at an average turn's deaths) ...
-        ("Season of Loss", "card draw", "yours", 0.58, 0.70),
+        # ... a count of deaths another mode of the card feeds has no size, for that mode
+        # is a choice (G795 (4)); a creature destroyed just before is ONE: .653 x .95 ...
+        ("Season of Loss", "card draw", "yours", 0, 0),
+        ("Deadly Embrace", "card draw", "yours", 0.56, 0.68),
         # THE KIND A RETURN WAITS FOR: a two-drop is out about three turns from turn 5
         # on, a Dragon comes on .05 to .085 of them, the first alone: .15 and .125 Dragons
         # over their stay, .13 and .105 of them a first one

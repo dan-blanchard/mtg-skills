@@ -6,7 +6,7 @@ files:
   - mtg-utils/src/mtg_utils/data/land_uses.json
   - mtg-utils/src/mtg_utils/data/own_death_leaves.json
 kind: measured
-script: outside the repo, beside the measurements under impact/: measure-attacking (combat_targets), shapes-5/kinds_by_set.py, shapes-lands and mend-next-3 make_land_uses.py with counts3-a/write_land_uses.py (land_uses), shapes-5/write_own_death.py
+script: outside the repo, beside the measurements under impact/: measure-attacking (combat_targets), shapes-5/kinds_by_set.py with own-slots-1/double_faced_by_set.py for the double-faced cards (kinds_by_set), shapes-lands and mend-next-3 make_land_uses.py with counts3-a/write_land_uses.py (land_uses), shapes-5/write_own_death.py
 sha256:
   - 3b183ead376aa7e82c87a178719452c4143339c8b616e0cd4dee2d0a46a9d796
   - c3f1bc6afec3f957b386020e7ee13918d2c8ff86ead7cc2c9bedc44f5bc1cdeb

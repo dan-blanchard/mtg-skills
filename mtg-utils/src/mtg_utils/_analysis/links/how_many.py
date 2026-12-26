@@ -94,7 +94,7 @@ KICKED = NEW + "kicked"
 PARTY = NEW + "party"
 IN_COMMON = NEW + "in_common"
 ANYONES = NEW + "anyones:"
-_PARTY_TYPES = ("Cleric", "Rogue", "Warrior", "Wizard")
+PARTY_TYPES = ("Cleric", "Rogue", "Warrior", "Wizard")
 #: Deeds of yours this turn no file counts and a turn may well hold none of ("for each
 #: dilemma you've faced this turn"): NONE, with its word (digest G743 (12)).
 DEEDS = NEW + "deeds"
@@ -620,7 +620,7 @@ def _is_counted(key: str, link: LifeLink, card: dict) -> bool:
         return False
     face = cast("Any", link)
     if key == PARTY:
-        return any(is_named((_SUBTYPE + t,), face, card) for t in _PARTY_TYPES)
+        return any(is_named((_SUBTYPE + t,), face, card) for t in PARTY_TYPES)
     if key == IN_COMMON:
         return is_named(("Type:Creature",), face, card)
     if key.startswith((ANYONES, PERMANENT)):
@@ -802,7 +802,7 @@ def counts_itself(key: str, is_a: Callable[[str], bool]) -> bool:
     if key == NONLAND:
         return not is_a("Type:Land")
     if key == PARTY:
-        return any(is_a(_SUBTYPE + t) for t in _PARTY_TYPES)
+        return any(is_a(_SUBTYPE + t) for t in PARTY_TYPES)
     if key.startswith(having.OTHERS) or not key.startswith((having.YOURS, PERMANENT)):
         return False
     return is_a(key.removeprefix(having.YOURS).removeprefix(PERMANENT))

@@ -351,7 +351,7 @@ def test_specialize_is_not_on_the_no_value_list():
     assert _abilities("Lae'zel, Githyanki Warrior")[0].cls == cv.E
 
 
-@pytest.mark.parametrize("name", ["Storm Fleet Negotiator", "Spyglass Siren"])
+@pytest.mark.parametrize("name", ["Waterwind Scout", "Spyglass Siren"])
 def test_explore_a_map_token_grants_is_read_by_the_draws_link(name):
     """CR 701.44a: the Map token's explore is read by the draws family's Map link."""
     (got,) = _keyword(name, "Explore")

@@ -84,7 +84,7 @@ def test_a_draw_for_everyone_has_the_opponents_half(board):
 
 def test_your_own_draw_and_one_handed_to_a_permanent_are_not_for_everyone():
     # invariant: a plain draw, and a draw a creature is given (its controller's alone)
-    for name in ("Divination", "Blitzball Stadium"):
+    for name in ("Divination", "Hunter's Prowess"):
         got = _figures("draw", name)
         assert got["yours"].value > 0
         theirs = got.get(f.DRAW_THEIRS_GAINED)
@@ -152,7 +152,14 @@ def test_the_clue_or_map_you_alone_make_is_no_part_of_their_half(name):
     got = _figures("draw", name)
     theirs = got[f.DRAW_THEIRS_GAINED].value
     assert theirs == pytest.approx(_everyones(name, im.LIMITED))
-    assert theirs < got["yours"].value
+    # as many as nonland cards were shown, and that can be none: no size (G795 (4))
+    [alone] = [
+        link
+        for link in draws.card_draw_links(testkit.test_card(name))
+        if link.verb in ("Clue", "Map")
+    ]
+    assert not draw_impact.for_everyone(alone)
+    assert theirs == pytest.approx(got["yours"].value)
 
 
 @pytest.mark.parametrize("name", ["Gix", "Edric", "Breena"])

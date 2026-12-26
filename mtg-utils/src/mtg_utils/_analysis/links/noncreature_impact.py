@@ -674,14 +674,15 @@ def _dealt_on(
     """How much damage one use deals on your own turn ``turn``, as (damage, share): the
     fixed amount; for a bite your greatest power, for its player picks the creature (a
     turn with none unread, HIGH; a pump before it unread, LOW); a count at that turn
-    (``how_many.one_use``), ONE where no file answers it."""
+    (``how_many.one_use``), where no file answers it ONE or, for one that can be none
+    (:attr:`DeathLink.amount_least`), nothing."""
     if link.amount is not None:
         return ((link.amount * link.mode_times, 1.0),)
     on = max(1, round(turn))
     if link.bite:
         return split_levels(board.on_turn(board.your_greatest_power, on))
     size = how_many.one_use(link.amount_at or ("", 1), link, card, board, on)
-    return split_levels(1.0 if size is None else size)
+    return split_levels(float(min(link.amount_least, 1)) if size is None else size)
 
 
 def _small_enough(

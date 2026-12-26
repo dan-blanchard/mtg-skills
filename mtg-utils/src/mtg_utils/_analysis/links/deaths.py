@@ -1366,6 +1366,9 @@ class DeathLink:
     #: source at the count on the turn of the use, ONE where nothing answers
     #: (``impact.with_count``); a kill made once stays one of any size (G727).
     amount_at: tuple[str, int] | None = None
+    #: The least such a size can be by the words, 0 where it can be none (:mod:`least`):
+    #: ONE stands for no other.
+    amount_least: int = 0
     #: What the CREATURES an "or" of targets names have to be, where that is more than
     #: every arm asks (:func:`_creature_narrowing`: "target artifact, enchantment, or
     #: creature with flying" - Broken Wings): the removal number's narrowing;
@@ -1567,6 +1570,7 @@ def _death_link(
     counts: str = "",
     any_size: bool = False,
     amount_at: tuple[str, int] | None = None,
+    amount_least: int = 0,
     creature_narrowed: tuple[str, ...] = (),
     gives_up: bool = False,
     sacrifices: int = 0,
@@ -1649,6 +1653,7 @@ def _death_link(
         counts=counts,
         any_size=any_size,
         amount_at=amount_at,
+        amount_least=amount_least,
         creature_narrowed=creature_narrowed,
         gives_up=gives_up,
         sacrifices=sacrifices,
@@ -2956,6 +2961,7 @@ def _link(
         counts=counted or (f"floor:{floor}" if floor else ""),
         any_size=any_size,
         amount_at=amount_at,
+        amount_least=_size_least(size_at, tree, unit, node, delivery),
         # a target's alone: what a player picks to give up is read by its own arms
         creature_narrowed=_creature_narrowing(event or target)
         if role == "effect" and route != "sacrifice" and whose != "self"
@@ -3628,6 +3634,20 @@ def _size_at(size: object, delivery: str, trigger: object) -> tuple[str, int] | 
     key, times = how_many.amount_key(size, (), delivery)
     key = how_many.of_its_own_hit(key, trigger)
     return (key, times or 1) if key else None
+
+
+def _size_least(
+    size: object, tree: ConceptTree, unit: AbilityUnit | None, node: object, how: str
+) -> int:
+    """:attr:`DeathLink.amount_least` of the counted ``size`` of the instruction
+    ``node`` (0 for no such size), set off ``how``."""
+    from mtg_utils._analysis.links.least import least_of
+
+    if size is None or unit is None:
+        return 0
+    nodes: list[object] = [c.node for c in unit.effects]
+    before = nodes[: nodes.index(node)] if node in nodes else []
+    return least_of(size, tree, unit, how, tuple(before))
 
 
 def _x_targets(root: object) -> bool:
@@ -4610,6 +4630,13 @@ def _counter_damage_links(
                 (_amount(node) is None and _counted_size(node)) or None,
                 delivery,
                 ability,
+            ),
+            amount_least=_size_least(
+                (_amount(node) is None and _counted_size(node)) or None,
+                tree,
+                unit,
+                node,
+                delivery,
             ),
             bite=_bites(tag, node),
             mana=mana,

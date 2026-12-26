@@ -164,7 +164,7 @@ def test_a_cut_for_four_draws_of_theirs_saves_almost_nothing() -> None:
 
 
 @pytest.mark.parametrize(
-    ("name", "part"), [("Dai Li Agents", "yours"), ("Momentum Breaker", "yours")]
+    ("name", "part"), [("Luminollusk", "yours"), ("Momentum Breaker", "yours")]
 )
 def test_an_amount_read_as_one_is_a_quick_reading(name: str, part: str) -> None:
     # 12: row WW.9's own status, which the figure prints

@@ -3468,9 +3468,9 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "life gained or lost for a count no file holds or the card itself makes (Momentum Breaker's speed, Dai Li Agents' creatures with counters): ONE each use, a floor (how_many.SOME); equipped creatures at your counted Equipment (Barret Wallace), a gain for each time it was kicked 0 on the plain cast (Stronghold Arena); a loss of yours, each player's own count and a share of a life total stay unread",
-   "decision": "74, 75, 80, 227; G690",
-   "example": "Dai Li Agents"
+   "why": "life gained or lost for a count no file holds or the card itself makes: ONE each use, a floor, where its least is one or more by the words (links.least: Momentum Breaker's speed, a count the card itself is one of, 'one plus ...'); a count that can be none (Dai Li Agents' creatures with counters, cards revealed this way) reads nothing with its word; equipped creatures at your counted Equipment (Barret Wallace), a gain for each time it was kicked 0 on the plain cast (Stronghold Arena); a loss of yours, each player's own count and a share of a life total stay unread",
+   "decision": "74, 75, 80, 227; G690, G795 (4)",
+   "example": "Momentum Breaker"
   },
   {
    "id": "R2T.G6.k1",
