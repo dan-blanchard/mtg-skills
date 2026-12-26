@@ -100,7 +100,7 @@ def cracks(asked: int) -> tuple[tuple[int, float, float | None], ...]:
     )
 
 
-def _ends_the_land(unit: AbilityUnit) -> bool:
+def gives_itself_up(unit: AbilityUnit) -> bool:
     """Whether an activated ability's cost gives up the permanent that has it."""
     if unit.origin != "ability" or unit.kind != "Activated":
         return False
@@ -172,9 +172,9 @@ def _way(unit: AbilityUnit) -> str:
 def kind(tree: ConceptTree, unit: AbilityUnit, plain: str) -> str:
     """The use kind ``plain`` of an ability, under its counted curve where its cost is
     the land that has it and it brings no land for it."""
-    if not tree.is_type("Land") or not _ends_the_land(unit) or _fetches(unit):
+    if not tree.is_type("Land") or not gives_itself_up(unit) or _fetches(unit):
         return plain
-    others = [u for u in tree.units if u is not unit and _ends_the_land(u)]
+    others = [u for u in tree.units if u is not unit and gives_itself_up(u)]
     if any(_fetches(u) for u in others):
         way = BESIDE_FETCH
     else:
@@ -197,7 +197,7 @@ def cycled(card: dict) -> float | None:
     if link.verb == "SearchLibrary":
         return float(cells["finds_a_land"]["per_seen"])
     units = [u for tree in trees_for(dict(card)) for u in tree.units]
-    if any(_ends_the_land(u) and _fetches(u) for u in units):
+    if any(gives_itself_up(u) and _fetches(u) for u in units):
         return float(cells["goes_for_a_land"]["per_seen"])
     rows = cells["by_mana"]
     under = [row for row in rows if row["mana_from"] <= link.mana_in]

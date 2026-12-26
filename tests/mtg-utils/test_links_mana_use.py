@@ -282,7 +282,8 @@ def test_the_asked_mana_counts_as_far_as_it_had_a_use(board):
     """The asked mana counts against the gain at the seam's use(t) on the turn it is
     paid: never in full, never nothing; the reading is stated."""
     (hand, full, none) = HART[board]
-    got = mu.mana_with_a_use(_card("Burnished Hart"), im.BOARDS[board])
+    kinds = {**im.BOARDS, "limited": im.LIMITED}  # no count of its own uses
+    got = mu.mana_with_a_use(_card("Burnished Hart"), kinds[board])
     assert hand * 0.995 < got.yours < hand * 1.005
     assert full < got.yours < none
     assert got.status == "stated"
@@ -464,6 +465,7 @@ def test_the_m2_hand_values(name, board):
     Treasure Map's {1} at the seam's share); each within 0.5% of the hand figure,
     mana made beside it unmoved."""
     (used, made) = HAND_M2[name][board is COMMANDER]
+    board = replace(board, own_counts=False)  # the kind's uses, by hand
     card = _card(name)
     got = mu.mana_with_a_use(card, board)
     assert used * 0.995 < got.yours < used * 1.005

@@ -19,6 +19,8 @@ from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import cast_turn as ct
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import made_body_impact as mb
+from mtg_utils._analysis.links import mana_impact as mi
+from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import new_shape as ns
 from mtg_utils._analysis.links import own_counts as oc
 from mtg_utils._analysis.links import token_counts as tc
@@ -382,3 +384,91 @@ def test_the_kinds_board_reads_no_count_of_a_return():
     """# invariant: Brawl, Commander and the kind's board keep their figures."""
     assert _put("Reassembling Skeleton", LIMITED)[0] < 0.7
     assert _put("Whip of Erebos", LIMITED)[0] < 0.4
+
+
+# ── Mana ─────────────────────────────────────────────────────────────────────
+
+
+def _mana(name, index=0, *, counted=True):
+    """A mana line's uses a seen copy, and the mana of it that had a use; the same casts
+    with no line's own count read, where not ``counted``."""
+    card = testkit.test_card(name)
+    board = replace(ways.as_cast(card, COUNTED), own_counts=counted)
+    link = mi.counted_links(card)[index]
+    uses = math.fsum(n for _turn, n in mi.card_use_turns(link, card, board))
+    return uses, mu.link_used(link, card, board)[0]
+
+
+@pytest.mark.parametrize(
+    ("name", "uses"),
+    [
+        ("Rubble Rouser", 1.172),  # mana that is logged: it deals 1 damage too
+        ("Hoarding Ogre", 0.925),  # attacks, a die rolled each time
+        ("Shambling Ghast", 0.717),  # deaths that chose the Treasure
+        ("Solemn Simulacrum", 0.895),  # arrivals, a land each
+        ("Mobile Homestead", 1.481),  # attacks, a land looked for each time
+        ("Howlsquad Heavy", 0.197),  # a tap that asks for max speed
+    ],
+)
+def test_a_logged_line_makes_its_mana_as_often_as_it_was_used(name, uses):
+    assert _mana(name)[0] == pytest.approx(uses, abs=0.01)
+
+
+def test_the_mana_of_a_counted_line_is_spent_on_the_turns_it_came():
+    """A Treasure a death: spent by the turns after it, .5 to .95 of it. The Rouser's
+    red mana goes with the turn: a share of .2 to .46 of it had a use."""
+    made, used = _mana("Shambling Ghast")
+    assert 0.5 * made < used < 0.95 * made
+    made, used = _mana("Rubble Rouser")
+    assert 0.2 * made < used < 0.46 * made
+
+
+def test_a_tap_for_mana_keeps_the_turns_the_other_tap_leaves():
+    """The Survivor's mill was paid for .11 times a copy, the Heirloom gave trample 1.09
+    times: on those turns neither can be tapped for mana (CR 107.5). A creature waits a
+    turn (CR 302.6), so fewer of the Survivor's turns were open to its mana."""
+    for name, taken in (("Pelargir Survivor", 0.088), ("Herd Heirloom", 1.094)):
+        gone = _mana(name, counted=False)[0] - _mana(name)[0]
+        assert gone == pytest.approx(taken, abs=0.01)
+
+
+def test_mana_that_costs_the_card_gets_what_the_other_ending_leaves():
+    """Courier's Briefcase was cast .854 times a copy and gave .155 of them up for three
+    cards: .70 at most were sacrificed for mana."""
+    assert _mana("Courier's Briefcase")[0] == pytest.approx(0.70, abs=0.01)
+    assert _mana("Courier's Briefcase", counted=False)[0] > 0.8
+
+
+def test_mana_with_nothing_beside_it_that_was_counted_stays():
+    """Mind Stone's own cards end it, and are a ceiling on another ability's reading:
+    its taps stay; and what adds mana to a tap for mana uses no stack (CR 605.4a), so
+    no log can say how often Badgermole Cub's second ability went off."""
+    for name in ("Mind Stone", "Badgermole Cub"):
+        assert _mana(name) == _mana(name, counted=False)
+
+
+def test_a_maker_of_mana_other_cards_set_off_is_not_raised():
+    """Lands under the Threats and counters on the Broodscale come with the deck built
+    for them: 1.9 and .82 a copy, and the average deck's stay below."""
+    for name, count in (
+        ("Threats Around Every Corner", 1.899),
+        ("Basking Broodscale", 0.824),
+    ):
+        assert _mana(name)[0] < 0.5 * count
+
+
+def test_a_land_put_from_the_hand_comes_as_often_as_it_was_used():
+    """{T}: .465 uses of the Herbalist and .533 of the UFO, each an extra land drop at
+    most, worth it early alone (it read two uses a copy)."""
+    for name, uses in (("Scaled Herbalist", 0.465), ("PuPu UFO", 0.533)):
+        assert _mana(name)[0] == pytest.approx(uses, abs=0.01)
+        assert 0.1 < _mana(name)[1] < 0.5 * _mana(name, counted=False)[1]
+
+
+def test_an_amount_counted_on_the_board_is_held_from_each_cast():
+    """A Treasure for each Villain at chapter III, .538 of a copy: two a time, held on,
+    are no more used than the .6 chapters of the kind."""
+    assert (
+        _mana("Avengers: Under Siege")[1]
+        < _mana("Avengers: Under Siege", counted=False)[1]
+    )

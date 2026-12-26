@@ -1229,7 +1229,7 @@ def _asked(tree: ConceptTree, way: _Way) -> int:
     return tree.cmc if way.delivery == "spell" else 0
 
 
-def _transforms_itself(root: object) -> bool:
+def transforms_itself(root: object) -> bool:
     """Whether an ability turns the card over (CR 701.27a: "turn it over so
     that its other face is up"): after it, that face's abilities are gone, so
     what it makes comes once (Treasure Map's three Treasures)."""
@@ -1252,7 +1252,7 @@ def _unit_way(tree: ConceptTree, unit: AbilityUnit) -> _Way:
     return _Way(
         delivery,
         repeatable=unit_repeats(unit, tree, attacks_again=True)
-        and not _transforms_itself(unit.node),
+        and not transforms_itself(unit.node),
         ability=ability,
     )
 

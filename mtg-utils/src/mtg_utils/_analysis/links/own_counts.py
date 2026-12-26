@@ -65,11 +65,12 @@ from dataclasses import replace
 from importlib.resources import files
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
-from mtg_utils._analysis.links import gates, wants
+from mtg_utils._analysis.links import gates, land_uses, wants
 from mtg_utils._analysis.links.deaths import energy_given
 from mtg_utils._analysis.links.life import LIFE_TOKENS
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree, tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
+    ability_cost,
     after_its_own_end,
     change_zone_dirs,
     chapter_number,
@@ -255,6 +256,31 @@ def _use_at(card: dict, tree: ConceptTree, index: int) -> Use | None:
     )
 
 
+def beside_its_mana(card: dict, face: str, *, ends: bool) -> Profile:
+    """By own turn, how often a seen copy of ``card`` was used by the counted abilities
+    of ``face`` that make no mana and that tap the permanent for their price (CR 107.5),
+    or with ``ends`` give the permanent itself up: what its mana, which the log hardly
+    ever lists, does not get. Only a count that stands in our reading's place
+    (:data:`OWN`)."""
+    spent: dict[int, float] = {}
+    for tree in _trees(card):
+        for index, unit in enumerate(tree.units if tree.name == face else ()):
+            if unit.origin != "ability" or unit.kind != "Activated":
+                continue
+            taps = ability_cost(getattr(unit.node, "cost", None)).tap
+            if not (land_uses.gives_itself_up(unit) if ends else taps):
+                continue
+            if any(tag_of(effect.node) == "Mana" for effect in unit.effects):
+                continue
+            counted = _use_at(card, tree, index)
+            if counted is None or counted.mark != OWN:
+                continue
+            for turn, count in enumerate(counted.uses, start=1):
+                if count:
+                    spent[turn] = spent.get(turn, 0.0) + count * counted.taken
+    return tuple(sorted(spent.items()))
+
+
 def arrivals(card: dict) -> float | None:
     """The times an average copy of ``card`` came onto the battlefield, ``None`` where
     the file holds no arrivals of it."""
@@ -300,7 +326,11 @@ def _line(name: str, face: str, key: str) -> str:
 
 def _is_logged(unit: AbilityUnit) -> bool:
     """Whether the log writes a use of the unit down: an ability that goes off or is
-    paid for. A static and a replacement are never used."""
+    paid for. A static and a replacement are never used; what adds mana as something is
+    tapped for mana is a mana ability itself, on no stack (CR 605.1b, 605.4a), and those
+    are hardly ever listed."""
+    if unit.trigger_event == "tapsformana":
+        return any(tag_of(effect.node) != "Mana" for effect in unit.effects)
     return unit.origin == "trigger" or unit.kind == "Activated"
 
 
@@ -600,6 +630,7 @@ READ_BY = frozenset(
         "GraveyardLink",
         "LifeLink",
         "MadeBodyLink",
+        "ManaLink",
         "MillLink",
         "TapLink",
         "TokenBodyLink",
@@ -742,10 +773,15 @@ def _comes_once(unit: AbilityUnit, link: object) -> bool:
     mode of "choose one that hasn't been chosen" (what stands beside the modes comes
     with every one), what a trigger gives for the card itself ("you may sacrifice
     it. If you do, ..."), what comes behind the card's own end in the line's chain,
-    and the one card Hideaway exiles (CR 702.75a)."""
+    the one card Hideaway exiles (CR 702.75a), and what an ability that turns its
+    card over makes as it does (CR 701.27a: each earlier use only laid a counter)."""
     if getattr(link, "verb", "") == "HideawayConceal":
         return True
     root = cast("Any", unit.node)
+    if unit.kind == "Activated" and not getattr(link, "repeatable", True):
+        from mtg_utils._analysis.links.mana import transforms_itself
+
+        return transforms_itself(root)
     after = after_its_own_end(root)
     if after and any(gates.does(link, part) for part in after):
         return True

@@ -57,7 +57,14 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import card_kinds as ck
-from mtg_utils._analysis.links import fed, gates, having, land_uses, own_casts
+from mtg_utils._analysis.links import (
+    fed,
+    gates,
+    having,
+    land_uses,
+    own_casts,
+    own_counts,
+)
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.choices import own_choice
 from mtg_utils._analysis.links.deaths import EXERTED, ability_key
@@ -479,6 +486,63 @@ def uses(
     used = tuple((turn, count * bounded / kept) for turn, count in profile if kept)
     # a Saga's mana comes on its chapter's turn (CR 715.3c)
     return at_chapter(used, link.chapter, board)
+
+
+def used(
+    link: ManaLink, card: dict, board: Board, when: float, stays: Stays
+) -> tuple[tuple[int, float], ...]:
+    """:func:`uses` of a reading of ``card``'s line, at the line's own count where
+    ``board`` reads one (``own_counts.level``). A tap for mana alone is hardly ever
+    logged: it keeps our share of the turns the permanent's OTHER counted abilities
+    leave it (:func:`_left_by_the_others`)."""
+    profile = uses(link, when, as_it_ends(card, link, board), stays)
+    if link.own_use is None:
+        return _left_by_the_others(link, card, board, when, stays, profile)
+    left = board.conditional if link.conditional else 1.0
+    met = own_counts.left_of(link, lambda _turn: left)
+    level = own_counts.level(link, profile, met)
+    return own_counts.at_its_gates(link, level, card, board)
+
+
+def _left_by_the_others(
+    link: ManaLink,
+    card: dict,
+    board: Board,
+    when: float,
+    stays: Stays,
+    profile: tuple[tuple[int, float], ...],
+) -> tuple[tuple[int, float], ...]:
+    """``profile``, the uses of an ability that makes mana and has no count, less what
+    the counts of the same permanent's other abilities take of it: the turns they tap it
+    (CR 107.5), and for mana that costs the permanent itself, the copies they ended."""
+    if not board.own_counts or link.kind != "mana" or link.delivery != "activated":
+        return profile
+    face = link.ability.partition("|")[0]
+    if link.spends_itself:
+        copies = sum(
+            share * board.reaches[turn]
+            for turn, share in board.arrival.turns(
+                when, board.reaches, arrival_class(stays)
+            )
+        )
+        ended = sum(n for _t, n in own_counts.beside_its_mana(card, face, ends=True))
+        whole = sum(count for _turn, count in profile)
+        most = max(0.0, copies - ended)
+        if not ended or whole <= most:
+            return profile
+        return tuple((turn, count * most / whole) for turn, count in profile)
+    if not link.tap:
+        return profile
+    taps = dict(own_counts.beside_its_mana(card, face, ends=False))
+    if not taps:
+        return profile
+    there = dict(turn_weights(when, board, stays))
+    return tuple(
+        (turn, count * max(0.0, 1 - taps.get(turn, 0.0) / there[turn]))
+        if there.get(turn)
+        else (turn, count)
+        for turn, count in profile
+    )
 
 
 def _repeats(link: ManaLink, board: Board) -> bool:
@@ -1341,13 +1405,32 @@ def _held_by_cast(
     each cast turn of the card (``Board.arrival``, as :func:`uses` reads it) is
     one stock holding every use of that cast (:func:`_held_tokens` on the board
     of that cast, :func:`_cast_on`), weighted by the share of games that cast it
-    then; a card cast on one turn only (on curve) reads as before."""
+    then; a card cast on one turn only (on curve) reads as before. A line's own count
+    (:func:`used`) is of all casts: a repeating one raises or lowers each cast's uses
+    alike."""
     total = 0.0
+    plain = sum(n for _t, n in uses(link, when, as_it_ends(card, link, board), stays))
+    counted = used(link, card, board, when, stays)
+    by_cast = link.repeatable or link.counted  # an amount counted by the cast's turn
+    if link.own_use is not None and not (by_cast and plain):
+        # one use a cast, each on its counted turn, is one stock
+        return sum(
+            count
+            / board.reaches[turn]
+            * _held_tokens(
+                link, card, board, ((turn, board.reaches[turn]),), held, deck, chance
+            )
+            for turn, count in counted
+            if count and board.reaches[turn] > 0
+        )
+    times = sum(n for _t, n in counted) / plain if plain else 1.0
     for cast, share in board.arrival.turns(when, board.reaches, arrival_class(stays)):
         at = _cast_on(board, cast, when)
         ends = as_it_ends(card, link, at)
         profile = tuple(
-            (turn, count) for turn, count in uses(link, when, ends, stays) if count
+            (turn, count * times)
+            for turn, count in uses(link, when, ends, stays)
+            if count
         )
         if profile:
             total += share * _held_tokens(link, card, at, profile, held, deck, chance)
@@ -1541,9 +1624,10 @@ def card_use_turns(
 ) -> tuple[tuple[int, float], ...]:
     """When the mana number uses ``link`` over a game, ``(own turn, uses)`` per seen
     copy (:func:`uses`), on the link's own reading: before the count-once ceiling, the
-    wait a summoning-sick use takes and the chances of a use."""
-    board = as_it_ends(card, link, board)
-    return uses(link, printed_value(card), board, stays_as(card))
+    wait a summoning-sick use takes and the chances of a use; at the line's own count
+    where ``board`` reads one."""
+    link = own_counts.on(card, link, board)
+    return used(link, card, board, printed_value(card), stays_as(card))
 
 
 def link_mana(
@@ -1652,7 +1736,7 @@ def _route_reads(
         link = replace(link, counter_uses=max(1, math.ceil(printed_value(card))))
     if not link.opponent_pays:
         link = gates.on(link, card)
-    link = fed.on(link, card, board)
+    link = own_counts.on(card, fed.on(link, card, board), board)
     stays = _stays(card, link)
     when = printed_value(card) if cast_on is None else cast_on
     each_use = grave_land(
@@ -1671,7 +1755,9 @@ def _route_reads(
 
     def made(read: ManaLink) -> float:
         # a second copy of the card to discard, as often as a game sees one
-        copy = board.second_copy() if read.needs_copy else 1.0
+        # (a counted use had it)
+        held_so = read.own_use is not None and read.own_use.holds
+        copy = board.second_copy() if read.needs_copy and not held_so else 1.0
         chance = 1.0
         if link.if_it_is_one:
             chance *= ck.off_the_top((ck.LAND,)) * qp.factor(qp.row(LOOKED_LAND_ROW))
@@ -1704,7 +1790,7 @@ def _route_reads(
             return copy * _held_by_cast(
                 read, card, board, when, stays, held, deck, chance
             )
-        profile = uses(read, when, as_it_ends(card, read, board), stays)
+        profile = used(read, card, board, when, stays)
         if read.taps_made_land:
             there = standing_land(board, when, stays)
             profile = tuple((turn, count * there(turn)) for turn, count in profile)
@@ -1716,6 +1802,8 @@ def _route_reads(
 
     def readings(route: ManaLink) -> tuple[float, float | None]:
         repeating = _at_its_rate(route, board, stays)
+        if repeating is not None:
+            repeating = own_counts.at_its_rate(route, repeating)
         # counting once is a ceiling (the owner's ruling of 2026-12-02)
         return made(route), (None if repeating is None else made(repeating))
 

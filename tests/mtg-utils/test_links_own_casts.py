@@ -726,13 +726,17 @@ def test_each_board_keeps_its_own_answers(name):
 
 
 def test_a_lander_made_too_late_for_its_price_is_read_at_nothing():
-    """Seedship Agrarian's first Lander comes on own turn 4 at the earliest by its own
-    casts, too late for a land to give back the {2}: 0 by its number, not unread."""
-    card = testkit.test_card("Seedship Agrarian")
-    got = vr.card_readout(card, COUNTED)
+    """Seedship Agrarian's first Lander comes on own turn 4 but for two copies in a
+    thousand, too late for a land to give back the {2}: next to nothing by its number,
+    not unread; a Treasure for {2} (Collector's Vault) never gives back its price."""
+    got = vr.card_readout(testkit.test_card("Seedship Agrarian"), COUNTED)
     assert got.not_read == ()
     (mana,) = (family for family in got.families if family.family == "mana")
-    assert [figure.part for figure in mana.figures] == ["made"]
+    (used,) = (one.value for one in mana.figures if one.part == "had a use")
+    assert 0 <= used < 0.001
+    got = vr.card_readout(testkit.test_card("Collector's Vault"), COUNTED)
+    assert got.not_read == ()
+    (mana,) = (family for family in got.families if family.family == "mana")
     assert mana.left == (mu.ABOVE_ITS_PRICE,)
 
 
