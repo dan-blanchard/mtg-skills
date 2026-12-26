@@ -40,6 +40,7 @@ from mtg_utils._card_ir.crosswalk import (
     ConceptNode,
     ConceptTree,
     change_zone_dirs,
+    chooses_from_your_library,
     color_change_kinds,
     color_count_preds,
     count_distinct_operand_filter,
@@ -50,7 +51,6 @@ from mtg_utils._card_ir.crosswalk import (
     filter_keywords,
     filter_subtypes,
     has_filter_property,
-    is_of_each_color_pair,
     iter_condition_sites,
     iter_cost_leaves,
     iter_mod_sites,
@@ -508,12 +508,12 @@ def _arm_keyword_tribe_any(tree: ConceptTree) -> ConceptNode | None:
     )
 
 
-def _has_multicolor_count_pred(filt: object) -> bool:
+def _has_multicolor_count_pred(filt: object, *, yours: bool = False) -> bool:
     """Whether ``filt`` carries a ``ColorCount`` ``GE``/``EQ`` >= 2
-    predicate, controller You (CR 105.2) — the shared discriminant both
-    :func:`has_structural_multicolor_matters` and the
+    predicate, controller You (CR 105.2) or ``yours`` by where the cards are — the
+    shared discriminant both :func:`has_structural_multicolor_matters` and the
     ``_predicate_build_around`` lane's multicolor arm apply."""
-    if filter_controller(filt) != "You":
+    if not yours and filter_controller(filt) != "You":
         return False
     return any(
         (cmp_ == "GE" and cnt >= 2) or (cmp_ == "EQ" and cnt >= 2)
@@ -525,22 +525,22 @@ def has_structural_multicolor_matters(tree: ConceptTree) -> bool:
     """The multicolor_matters TYPED gate (CR 105.2): a ``ColorCount``
     GE/EQ >= 2 predicate on an effect / count-operand / static-affected /
     trigger-subject filter (Knight of New Alara), OR a ``Mana`` effect's
-    ``SpellType: Multicolored`` spend restriction (Obsidian Obelisk), OR something
-    done for each color pair (Niv-Mizzet Reborn).
+    ``SpellType: Multicolored`` spend restriction (Obsidian Obelisk).
     Mirrors the checks ``crosswalk_signals._predicate_build_around``'s
     multicolor arm runs, so the color-pair-reference synthesis arm below
     never fires on a card the typed read already covers."""
     for c in tree.iter_concepts():
         if c.role == "cost":
             continue
-        if mana_restricted_to_multicolored(c.node) or is_of_each_color_pair(c.node):
+        if mana_restricted_to_multicolored(c.node):
             return True
         for filt in (
             effect_filter(c.node),
             count_operand_filter(c.node),
             count_distinct_operand_filter(c.node),
         ):
-            if filt is not None and _has_multicolor_count_pred(filt):
+            yours = chooses_from_your_library(c.node)
+            if filt is not None and _has_multicolor_count_pred(filt, yours=yours):
                 return True
     for unit in tree.units:
         if unit.statics:

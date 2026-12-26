@@ -13,6 +13,7 @@ between, nor "draw a card or gain 2 life if ..." what is under the condition."""
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from itertools import combinations
 
 from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle import doc
@@ -43,13 +44,16 @@ from mtg_utils._card_ir.oracle.oracle_effect.imperative import (
 )
 from mtg_utils._card_ir.oracle.oracle_nom import (
     ARTICLE,
+    COLORS,
     NUMBER,
     X,
     lit,
+    map_opt,
     one_of,
     say,
 )
 from mtg_utils._card_ir.oracle.oracle_quantity import (
+    OF_TWO_COLORS,
     OF_X,
     amount,
     counted,
@@ -263,6 +267,62 @@ TAKEN: comb.Parser[dict] = comb.Parser(_taken)
 _ORDER = say("in", one_of({"a random": "random", "any": "player_choice"}), "order")
 THE_REST = say("put the rest", "on the bottom", "of your library", _ORDER).map(
     lambda read: {"rest_destination": "Library", "rest_order": read[0][0]}
+)
+
+# ── A card of each color pair, of the cards shown ────────────────────────────
+
+_CHOSEN = {"type": "TrackedSetFiltered", "id": 0, "filter": {"type": "Any"}}
+#: What was chosen last: the cards shown are a set too, that nobody chose.
+_TO_HAND = {"destination": "Hand", "target": {**_CHOSEN, "caused_by": "Chosen"}}
+
+
+def _one_a_pair(read: list) -> list[dict] | None:
+    """ "For each color pair, choose a card that's exactly those colors from among
+    them". Phase goes through colors and card types alone. A card of exactly two colors
+    is of one pair (CR 105.5), so a choice for each of the ten, whose card is taken
+    before the next is made, ends as the text does. A card may be of several colors or
+    types: for those it does not, and they are not read here."""
+    _one, kinds, _where = read
+    if kinds["type"] != "Typed":
+        return None
+    out: list[dict] = []
+    for pair in combinations(COLORS, 2):
+        colors = [OF_TWO_COLORS, *({"type": "HasColor", "color": c} for c in pair)]
+        of_it = {**kinds, "properties": [*kinds["properties"], *colors]}
+        shown = {"type": "And", "filters": [{"type": "LastRevealed"}, of_it]}
+        yours = {"zone": "Library", "zone_owner": "Controller", "filter": shown}
+        who = {"chooser": "Controller", "candidate_source": "Direct", "up_to": False}
+        out.append({"type": "ChooseFromZone", "count": 1, **yours, **who})
+        out.append({"type": "ChangeZoneAll", "origin": "Library", **_TO_HAND})
+    return out
+
+
+ONE_A_PAIR: comb.Parser[list[dict]] = comb.preceded(
+    comb.seq(lit("for each color pair"), comb.tag(", ")),
+    map_opt(
+        say(
+            say("choose", ARTICLE),
+            KINDS_OF_CARD,
+            "that's exactly those colors",
+            say("from among", one_of({"them": None, "the revealed cards": None})),
+        ),
+        _one_a_pair,
+    ),
+)
+#: What is left of the cards shown: phase's own words for it (Amplifire).
+CHOSEN_AND_THE_REST = say(
+    say("put", one_of({"the chosen cards": None, "those cards": None})),
+    say("into your hand", "and the rest", "on the bottom", "of your library"),
+    _ORDER,
+).map(
+    lambda read: {
+        "type": "ChangeZoneAll",
+        "origin": "Library",
+        "destination": "Library",
+        "target": {"type": "LastRevealed"},
+        "library_position": {"type": "Bottom"},
+        "random_order": read[-1][0] == "random",
+    }
 )
 
 

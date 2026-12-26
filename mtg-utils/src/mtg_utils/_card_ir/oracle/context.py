@@ -76,8 +76,6 @@ class ParseContext:
     them by, or phase's word for what it chose. ``theirs``: whose permanents an
     instruction before spoke of, where that was one player it targets ("creatures target
     player controls").
-    ``revealed``: the instruction before showed cards of your library ("from among
-    them"). ``result``: phase's number for the cards it chose ("the chosen cards").
     ``moved_as`` outlasts an instruction that moves nothing, and is not told where two
     moved something."""
 
@@ -99,8 +97,6 @@ class ParseContext:
     moved_as: str | None = None
     several: Named | None = None
     theirs: str | None = None
-    revealed: bool = False
-    result: int | None = None
 
     def it(self) -> Named | None:
         """What "it" stands for: the object of the instruction before, else the event's;
@@ -171,9 +167,7 @@ class ParseContext:
             went = _moved_as(body) if went is None else None
         theirs = _whose_it_speaks_of(body) or self.theirs
         done = replace(self, moved_as=went, several=_several_of(body))
-        chose = body.get("declares_return_result")  # a bare number: what it moved
-        number = chose.get("id") if isinstance(chose, dict) else None
-        return replace(done, theirs=theirs, revealed=_reveals(body), result=number)
+        return replace(done, theirs=theirs)
 
     def of_each(self, kinds: frozenset[str]) -> ParseContext:
         """The context of what is done for each of several: "it" is the one of them."""
@@ -415,16 +409,6 @@ OF_A_GROUP = frozenset(
         "PutCounterAll",
     }
 )
-
-
-#: Instructions that show the top of your library, or go through it.
-_SHOWS = frozenset({"RevealTop", "RevealUntil"})
-
-
-def _reveals(body: dict) -> bool:
-    effect = body.get("effect") or {}
-    kind, yours = effect.get("type"), effect.get("player") == {"type": "Controller"}
-    return yours and (kind in _SHOWS or (kind == "Dig" and bool(effect.get("reveal"))))
 
 
 def _several_of(body: dict) -> Named | None:

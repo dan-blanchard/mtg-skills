@@ -4,7 +4,7 @@ sentences one word away that stay unread. ``test_oracle_slots`` holds what is tr
 every slot."""
 
 import copy
-from dataclasses import replace
+import json
 
 import pytest
 from test_links_silent_clauses import _silent
@@ -25,12 +25,13 @@ from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draws import ONE_OF_EACH, card_draw_links
 from mtg_utils._analysis.links.families import card_row
 from mtg_utils._analysis.links.impact import LIMITED
+from mtg_utils._analysis.links.opened import WHICH_OF_THEM, open_lines
 from mtg_utils._analysis.links.token_bodies import card_token_body_links
 from mtg_utils._analysis.tree_synthesis.types_tribal import (
     has_structural_multicolor_matters,
 )
 from mtg_utils._card_ir import trees
-from mtg_utils._card_ir.oracle import assembly, doc, read_own_words
+from mtg_utils._card_ir.oracle import read_own_words
 from mtg_utils._card_ir.oracle.walk import links, places
 from mtg_utils._card_ir.trees import corrected_record
 from mtg_utils.testkit import test_card, test_phase_records, test_signals
@@ -361,7 +362,7 @@ VISITED = "Attractions you've visited this turn"
             "Murder",
             "Destroy",
             "Each opponent who tapped a land for mana this turn draws a card.",
-            False,
+            True,
         ),
         (
             "Murder",
@@ -438,8 +439,10 @@ def test_an_unless_of_two_halves_asks_that_neither_is_so():
     asked as well."""
     nodes = [*_nodes(corrected_record(_record("Oblivious Bookworm")))]
     [gated] = [n for n in nodes if (n.get("effect") or {}).get("type") == "Discard"]
-    did, came, turned = gated["condition"]["conditions"]
+    did, neither = gated["condition"]["conditions"]
     assert did == {"type": "EffectOutcome", "signal": "OptionalEffectPerformed"}
+    assert (neither["type"], neither["condition"]["type"]) == ("Not", "Or")
+    came, turned = neither["condition"]["conditions"]
     hidden = {
         **_of("Permanent"),
         "controller": None,
@@ -450,20 +453,162 @@ def test_an_unless_of_two_halves_asks_that_neither_is_so():
     up = {"type": "PlayerActionsThisTurn", "player": who, "action": "TurnFaceUp"}
     for half, counts in ((came, entered), (turned, up)):
         assert half["lhs"]["qty"] == counts
-        assert (half["comparator"], half["rhs"]["value"]) == ("LT", 1)
+        assert (half["comparator"], half["rhs"]["value"]) == ("GE", 1)
 
 
-def test_desolations_first_sentence_is_read_with_each_player_in_its_place():
-    """Its second ("to each player who sacrificed a Plains this way") no rule of ours
-    reads: phase writes the damage to each player, as before."""
+def test_desolations_damage_to_those_who_gave_up_a_plains_is_unread():
+    """Phase writes its second sentence ("to each player who sacrificed a Plains this
+    way") as damage to every player, and no rule of ours reads it: no life is counted,
+    the line says the word, and the lands it takes stay counted."""
     place = _place("Desolation", "At the beginning")
-    [first, second] = place.words.split(". ", 1)
-    who = "each player who tapped a land for mana this turn"
-    assert who in first
-    said = _written(place, f"{first.replace(who, 'each player')}.")
-    assert said["does"]["player_scope"] == {"type": "All"}
-    assert _written(place, f"{first}.")["does"]["player_scope"] != {"type": "All"}
+    [_first, second] = place.words.split(". ", 1)
     assert _written(place, second) is None
+    [opened] = open_lines(test_card("Desolation")).values()
+    assert opened.word == WHICH_OF_THEM
+    assert _links_of("Desolation", "life") == []
+    assert len(_links_of("Desolation", "leave")) == 2
+
+
+def test_damage_to_everybody_behind_what_each_player_does_is_counted():
+    """Descent into Avernus: each player creates Treasures and everybody is dealt X."""
+    assert open_lines(test_card("Descent into Avernus")) == {}
+    assert _links_of("Descent into Avernus", "life")
+
+
+# ── what the lines of two slots say beside them: rules with their own rows ──────────
+
+
+@pytest.mark.parametrize(
+    ("words", "read"),
+    [
+        ("a creature entered the battlefield face down under your control", True),
+        ("no creatures entered the battlefield face down under your control", True),
+        ("a creature entered face down under an opponent's control", True),
+        # whose, or how many of them, or how it came is another thing
+        ("a creature entered the battlefield face down", False),
+        ("a creature entered the battlefield face up under your control", False),
+        ("a creature entered the battlefield tapped under your control", False),
+        ("a creature entered the battlefield face down under their control", False),
+        (
+            "a creature entered the battlefield face down under opponents' control",
+            False,
+        ),
+        ("a creature left the battlefield face down under your control", False),
+        ("a creature entered your hand face down under your control", False),
+    ],
+)
+def test_other_words_beside_entered_face_down_are_not_read(words, read):
+    place = _place("Lictor", "When ~ enters")
+    was = "a creature entered the battlefield under an opponent's control"
+    assert was in place.words
+    assert (_written(place, place.words.replace(was, words)) is not None) == read
+
+
+def test_who_was_dealt_no_damage_is_denied_as_a_spell_not_cast():
+    """Phase reads no "haven't been dealt"; its own denial is "you didn't cast a spell
+    this turn" (Edgar): the count is none. The one part that changes is what is
+    counted."""
+    place = _place("Edgar, Moonlit Sovereign", "At the beginning")
+    phases, [cast] = (
+        _phases(place),
+        _named(_record("Edgar, Moonlit Sovereign"), "SpellsCast"),
+    )
+    assert _written(place, place.words) == phases
+    dealt = {
+        "type": "DamageDealtThisTurn",
+        "source": {"type": "Any"},
+        "target": {
+            "type": "And",
+            "filters": [{"type": "Player"}, {"type": "Typed", "controller": "You"}],
+        },
+        "damage_kind": "CombatOnly",
+    }
+    was = "you didn't cast a spell this turn"
+    now = "you haven't been dealt combat damage this turn"
+    assert _written(place, place.words.replace(was, now)) == _put(phases, cast, dealt)
+
+
+def _named(node: object, kind: str) -> list[dict]:
+    """The different nodes of a type in it, without the fields at rest."""
+    out: list[dict] = []
+    for n in map(_said, _nodes(node)):
+        if n.get("type") == kind and n not in out:
+            out.append(n)
+    return out
+
+
+#: "Each player who <deed> this turn": a card whose "you <deed> this turn" phase reads,
+#: its count of it, and the least it asks.
+DEEDS = [
+    ("Perforating Artist", "AttackedThisTurn", "attacked", 1),
+    ("Essence Channeler", "LifeLost", "lost life", 1),
+    ("Tivash, Gloom Summoner", "LifeGained", "gained life", 1),
+    ("The Book of Exalted Deeds", "LifeGained", "gained 3 or more life", 3),
+    ("Mysterio's Mirage", "CardsDiscardedThisTurn", "discarded a card", 1),
+    ("River of Tears", "LandsPlayedThisTurn", "played a land", 1),
+    ("Darkblade Agent", "PlayerActionsThisTurn", "surveilled", 1),
+    ("Human Torch", "SpellsCast", "cast a noncreature spell", 1),
+    ("Loan Shark", "SpellsCast", "has cast two or more spells", 2),
+]
+
+
+@pytest.mark.parametrize(("card", "kind", "deed", "least"), DEEDS)
+def test_each_player_who_did_is_asked_by_phases_count_of_the_deed(
+    card, kind, deed, least
+):
+    """The count is phase's own for you, asked of each player in turn."""
+    [count] = _named(_record(card), kind)
+    theirs = json.loads(json.dumps(count).replace("Controller", "ScopedPlayer"))
+    assert theirs != count
+    asks = {
+        "type": "PlayerAttribute",
+        "relation": {"type": "All"},
+        "attr": theirs,
+        "comparator": "GE",
+        "value": {"type": "Fixed", "value": least},
+    }
+    place = _place("Murder", "Destroy")
+    said = _written(place, f"Each player who {deed} this turn draws a card.")
+    assert said["does"]["player_scope"] == asks
+
+
+def test_each_opponent_who_lost_life_has_phases_own_word():
+    """Phase names the opponents whose life moved at all by a word (Gev, "each opponent
+    who lost life this turn"); how much they lost is a count (Davros)."""
+    place = _place("Murder", "Destroy")
+
+    def scope(deed: str) -> dict:
+        said = _written(place, f"Each opponent who {deed} this turn draws a card.")
+        return said["does"]["player_scope"]
+
+    [gevs] = _named(_record("Gev, Scaled Scorch"), "OpponentLostLife")
+    assert scope("lost life") == gevs
+    [davros] = _named(_record("Davros, Dalek Creator"), "PlayerAttribute")
+    assert scope("lost 3 or more life") == davros
+    assert scope("gained life") == {"type": "OpponentGainedLife"}
+
+
+@pytest.mark.parametrize(
+    ("who", "read"),
+    [
+        ("Each player who attacked this turn", True),
+        ("Each player who drew no cards this turn", True),
+        ("Each player who lost life this turn", True),
+        # another turn, no turn, or whom
+        ("Each player who attacked last turn", False),
+        ("Each player who attacked", False),
+        ("Each player who attacked you this turn", False),
+        ("Each player who lost the game this turn", False),
+        # the denial, two deeds, another group
+        ("Each player who didn't attack this turn", False),
+        ("Each player who attacked or lost life this turn", False),
+        ("Each other player who attacked this turn", False),
+        ("Each creature who attacked this turn", False),
+    ],
+)
+def test_other_words_of_who_did_are_not_read(who, read):
+    place = _place("Murder", "Destroy")
+    assert (_written(place, f"{who} draws a card.") is not None) == read
 
 
 def test_the_first_kill_is_over_at_once():
@@ -682,109 +827,11 @@ def test_kaboomists_damage_is_one_point_a_use():
         assert 0.5 < link["value"] < 1
 
 
-# ── for each color pair, choose a card (two slots of ours on phase's iteration) ──────
+# ── for each color pair, choose a card: ten choices of phase's own ───────────────────
 
 REBORN = "Niv-Mizzet Reborn"
 A_CARD_A_PAIR = "For each color pair, choose a card that's exactly those colors"
 IN_THE_POOL = " from among them"
-
-
-def _sentence_at(card: str, starts: str, at: int, was: str = "", now: str = ""):
-    """Sentence ``at`` of an ability in the place where phase has it, with ``now`` in
-    the place of ``was``: the effects our grammar writes, and phase's body."""
-    place = _place(card, starts)
-    assert was in place.words
-    place = replace(place, words=place.words.replace(was, now)) if was else place
-    chain = list(links(place.head))
-    span = doc.sentences(place.words)[at]
-    reads = assembly._reads(place, assembly._context(place, chain, at), span)
-    made = None if reads is None else [_said(r.clause.body.effect) for r in reads]
-    return made, _said(chain[at]["effect"])
-
-
-@pytest.mark.parametrize(
-    ("card", "starts", "at", "was", "now"),
-    [
-        (
-            "Portent of Calamity",
-            "Reveal the top",
-            1,
-            "For each card type, you may exile a card of that type",
-            "For each color pair, you may exile a card that's exactly those colors",
-        ),
-        (
-            "Call the Spirit Dragons",
-            "At the beginning",
-            0,
-            "for each color, put a +1/+1 counter on a Dragon you control of that color",
-            (
-                "for each color pair, put a +1/+1 counter on a Dragon you control "
-                "that's exactly those colors"
-            ),
-        ),
-        (
-            "Sanar, Innovative First-Year",
-            "At the beginning",
-            1,
-            "For each of those colors, you may exile a card of that color",
-            "For each color pair, you may exile a card that's exactly those colors",
-        ),
-    ],
-)
-def test_a_color_pair_in_the_place_of_a_color_changes_the_category_alone(
-    card, starts, at, was, now
-):
-    made, phases = _sentence_at(card, starts, at, was, now)
-    assert phases["category"] in ("Color", "CardType")
-    assert made == [{**phases, "category": "ColorPair"}]
-
-
-@pytest.mark.parametrize(
-    ("card", "starts", "was", "now"),
-    [
-        (
-            "Portent of Calamity",
-            "Reveal the top",
-            "you may exile a card of that type",
-            "choose a card of that type",
-        ),
-        (
-            "Sanar, Innovative First-Year",
-            "At the beginning",
-            "For each of those colors, you may exile",
-            "For each color, choose",
-        ),
-    ],
-)
-def test_a_choice_in_the_place_of_an_exile_changes_the_action_alone(
-    card, starts, was, now
-):
-    """The pool has two sentences that take a card for each kind out of cards shown."""
-    made, phases = _sentence_at(card, starts, 1, was, now)
-    assert phases["action"]["type"] == "exile_from_pool"
-    assert made == [{**phases, "action": {"type": "choose_from_pool"}}]
-
-
-@pytest.mark.parametrize(
-    ("card", "starts", "at"),
-    [
-        ("Portent of Calamity", "Reveal the top", 1),
-        ("Call the Spirit Dragons", "At the beginning", 0),
-    ],
-)
-def test_the_nearest_categories_are_phases_own(card, starts, at):
-    made, phases = _sentence_at(card, starts, at)
-    assert made == [phases]
-
-
-def test_the_chosen_and_the_rest_go_where_manifold_insights_puts_them():
-    place = _place("Manifold Insights", "Reveal the top")
-    chain = list(links(place.head))
-    span = doc.sentences(place.words)[2]
-    reads = assembly._reads(place, assembly._context(place, chain, 2), span)
-    ours = [{"effect": r.clause.body.effect, **r.clause.body.fields()} for r in reads]
-    kept = ("effect", "reads_return_result")
-    assert _said(ours) == _said([{k: body[k] for k in kept} for body in chain[2:]])
 
 
 def _reborn(was: str = "", now: str = "") -> list[dict]:
@@ -800,47 +847,143 @@ def _reborn(was: str = "", now: str = "") -> list[dict]:
     return [*links(read["execute"])]
 
 
-def test_niv_mizzet_reborn_takes_a_card_of_each_pair():
-    shown, choice, taken, left = _reborn()
-    assert (shown["effect"]["type"], shown["effect"]["count"]) == ("RevealTop", 10)
-    assert choice["effect"]["category"] == "ColorPair"
-    assert choice["effect"]["action"] == {"type": "choose_from_pool", "up_to": False}
-    number = choice["declares_return_result"]["id"]
-    for body, side, to in ((taken, "Chosen", "Hand"), (left, "Unchosen", "Library")):
-        assert body["reads_return_result"] == [number, {"side": side}]
-        assert body["effect"]["destination"] == to
-    assert left["effect"]["library_position"] == {"type": "Bottom"}
+def _colors_asked(choice: dict) -> frozenset[str]:
+    [shown, kind] = choice["filter"]["filters"]
+    assert shown == {"type": "LastRevealed"}
+    exactly, *colors = kind["properties"]
+    assert exactly == {"type": "ColorCount", "comparator": "EQ", "count": 2}
+    return frozenset(color["color"] for color in colors)
+
+
+def test_a_card_a_pair_is_ten_choices_and_the_rest():
+    [shown, *both, rest] = [body["effect"] for body in _reborn()]
+    assert (shown["type"], shown["count"]) == ("RevealTop", 10)
+    choices, moves = both[::2], both[1::2]
+    pairs = [_colors_asked(choice) for choice in choices]
+    assert len(choices) == len(moves) == len(set(pairs)) == 10
+    assert all(len(pair) == 2 for pair in pairs)
+    # each a choice as phase writes one in your own library (Higure, "at random")
+    [phases] = _named(_record("Higure, the Still Wind Avatar"), "ChooseFromZone")
+    for choice in choices:
+        plain = {**_said(choice), "filter": phases["filter"], "random": True}
+        assert plain == phases
+    # and the rest goes as Amplifire's does, to the bottom in a random order
+    [amplifires] = _named(_record("Amplifire"), "ChangeZoneAll")
+    assert rest == amplifires
+
+
+def _end_of(bodies: list[dict], cards: dict[str, str]) -> tuple[list[str], list[str]]:
+    """The hand and the bottom of the library after ``bodies``, ``cards`` on top of it,
+    each with its colors by their signs. By what phase's types say: a ``Direct`` choice
+    is made among the cards of the zone itself and there is none where no card is of the
+    kind; its answer is a new set, of the cause ``Chosen``; the cards shown are a set
+    before that, of no cause; a move takes what of the set still is where it asks."""
+    signs = {"White": "W", "Blue": "U", "Black": "B", "Red": "R", "Green": "G"}
+    library, hand = list(cards), []
+    latest, cause = list(cards), None
+    for effect in (body["effect"] for body in bodies[1:]):
+        if effect["type"] == "ChooseFromZone":
+            wanted = {signs[color] for color in _colors_asked(effect)}
+            of_it = [card for card in library if set(cards[card]) == wanted]
+            if of_it:
+                latest, cause = of_it[: effect["count"]], "Chosen"
+        elif effect["target"].get("caused_by"):
+            taken = latest if cause == effect["target"]["caused_by"] else []
+            hand += [card for card in library if card in taken]
+            library = [card for card in library if card not in hand]
+        else:
+            assert effect["target"] == {"type": "LastRevealed"}
+    return hand, library
+
+
+#: Four cards of one color or none.
+ONE_COLOR = {"p": "", "q": "W", "r": "U", "s": "R"}
+
+
+@pytest.mark.parametrize(
+    ("cards", "hand"),
+    [
+        # two cards of one pair: one of them; and one of another pair
+        (
+            {"a": "WU", "b": "UW", "c": "BG", **ONE_COLOR, "d": "", "e": "B", "f": "G"},
+            "ac",
+        ),
+        # no card of a pair: none, and none of the ten shown
+        ({**ONE_COLOR, "a": "W", "b": "U", "c": "B", "d": "R", "e": "G", "f": ""}, ""),
+        # a card of three colors, one of five: of no pair
+        (
+            {
+                "a": "WUB",
+                "b": "WUBRG",
+                "c": "UB",
+                **ONE_COLOR,
+                "d": "",
+                "e": "",
+                "f": "",
+            },
+            "c",
+        ),
+        # one of each pair: all ten
+        (
+            dict(
+                zip(
+                    "abcdefghij",
+                    ["WU", "WB", "WR", "WG", "UB", "UR", "UG", "BR", "BG", "RG"],
+                    strict=True,
+                )
+            ),
+            "abcdefghij",
+        ),
+    ],
+    ids=["two of a pair", "none of a pair", "three colors", "one of each"],
+)
+def test_ten_cards_end_where_the_text_puts_them(cards, hand):
+    """Worked by hand on boards of ten cards."""
+    assert len(cards) == 10
+    taken, left = _end_of(_reborn(), cards)
+    assert sorted(taken) == list(hand)
+    assert sorted(left) == sorted(set(cards) - set(hand))
 
 
 @pytest.mark.parametrize(
     ("was", "now", "read"),
     [
+        ("choose a card that's", "choose a creature card that's", True),
+        ("from among them", "from among the revealed cards", True),
+        ("the chosen cards", "those cards", True),
+        ("in a random order", "in any order", True),
+        # a card may be of several colors or types: ten choices would not end as those do
+        (A_CARD_A_PAIR, "For each color, choose a card of that color", False),
+        (A_CARD_A_PAIR, "For each card type, choose a card of that type", False),
         ("For each color pair", "For each color", False),
-        (A_CARD_A_PAIR, "For each color, choose a card of that color", True),
-        (A_CARD_A_PAIR, "For each card type, choose a card of that type", True),
         (A_CARD_A_PAIR, "For each color pair, choose a card of that color", False),
-        (A_CARD_A_PAIR, "For each creature type, choose a card of that type", False),
         ("choose a card", "choose two cards", False),
         ("choose a card", "choose up to one card", False),
+        ("choose a card", "you may exile a card", False),
+        ("exactly those colors", "those colors", False),
         (IN_THE_POOL, " in your graveyard", False),
-        # a choice nobody takes the cards of is left as phase has it
+        (IN_THE_POOL, "", False),
+        # what is done with them, and with the rest
         ("into your hand and", "into your graveyard and", False),
         ("the chosen cards into your hand", "the chosen cards onto the battlefield", 0),
         ("and the rest on the bottom", "and the rest on top", False),
+        # who chooses
+        ("choose a card", "an opponent chooses a card", False),
     ],
 )
 def test_other_words_of_a_card_a_pair_are_not_read(was, now, read):
     kinds = [body["effect"]["type"] for body in _reborn(was, now)]
-    assert ("ForEachCategory" in kinds) == bool(read)
+    assert kinds.count("ChooseFromZone") == (10 if read else 0)
     assert ("Unimplemented" in kinds) != bool(read)
 
 
-def test_the_words_of_the_nearest_action_are_read_there():
-    """An exile for each color in the choice's place: phase's own instruction."""
-    nearest = "For each color, you may exile a card of that color"
-    [_shown, choice, *_rest] = _reborn(A_CARD_A_PAIR, nearest)
-    assert choice["effect"]["category"] == "Color"
-    assert choice["effect"]["action"]["type"] == "exile_from_pool"
+def test_a_kind_of_card_and_the_order_are_said():
+    [_shown, choice, *_more] = _reborn(
+        "choose a card that's", "choose a creature card that's"
+    )
+    assert choice["effect"]["filter"]["filters"][1]["type_filters"] == ["Creature"]
+    [*_all, rest] = _reborn("in a random order", "in any order")
+    assert not rest["effect"]["random_order"]
 
 
 def test_a_card_a_pair_has_its_word_and_no_size():

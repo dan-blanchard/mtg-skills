@@ -183,7 +183,8 @@ def _colors(ctx: ParseContext) -> comb.Parser[dict]:
 #: Phase's ``SharedQuality`` of what objects differ in.
 _QUALITIES = {"mana value": "ManaValue", "power": "Power", "color pair": "Color"}
 _DIFFER_IN = one_of(_QUALITIES | {f"{said}s": q for said, q in _QUALITIES.items()})
-_OF_A_PAIR = {"type": "ColorCount", "comparator": "EQ", "count": 2}
+#: "Exactly two colors": a card or permanent of one color pair (CR 105.5).
+OF_TWO_COLORS = {"type": "ColorCount", "comparator": "EQ", "count": 2}
 
 
 def _different(ctx: ParseContext) -> comb.Parser[dict]:
@@ -194,7 +195,7 @@ def _different(ctx: ParseContext) -> comb.Parser[dict]:
 
     def count(read: list) -> dict | None:
         differ, (kinds, _joints) = read
-        if differ == "Color" and any(_OF_A_PAIR not in f.properties for f in kinds):
+        if differ == "Color" and any(OF_TWO_COLORS not in f.properties for f in kinds):
             return None
         return _ref("ObjectCountDistinct", filter=joined(kinds), qualities=[differ])
 
@@ -348,8 +349,8 @@ def deeds(kind: str, who: str = "Controller") -> dict:
     return {"type": "PlayerActionsThisTurn", "player": {"type": who}, "action": kind}
 
 
-#: A visit is a deed of ours, and an Attraction visited twice counts once: the words say
-#: Attractions.
+#: A visit is a deed of ours. Phase's count is of what was done: an Attraction visited
+#: twice in a turn counts twice there, and is one Attraction by the words.
 _DEEDS = comb.value(
     {"type": "Ref", "qty": deeds("VisitAttraction")},
     say(

@@ -39,6 +39,7 @@ from mtg_utils._card_ir.crosswalk import (
     cast_trigger_origin,
     cast_with_keyword_name,
     change_zone_dirs,
+    chooses_from_your_library,
     color_count_preds,
     condition_tags,
     control_recipient_scope,
@@ -69,7 +70,6 @@ from mtg_utils._card_ir.crosswalk import (
     graveyard_exile_replacement_side,
     has_nested_flip_coin,
     is_flip_coin,
-    is_of_each_color_pair,
     is_own_drawback,
     iter_condition_sites,
     iter_cost_leaves,
@@ -1154,8 +1154,8 @@ def _predicate_build_around(tree: ConceptTree) -> list[Signal]:
         """``site`` is what the filter describes: ``"payoff"`` (a subject,
         watcher or count), ``"answer"`` (the target of an effect that answers
         it — colorless hate, not a build-around, unless the target is yours),
-        or ``"your_library"`` (a cast-from-the-top permission: the cards are
-        yours though the filter names no controller)."""
+        or ``"your_library"`` (a cast-from-the-top permission, a choice among its
+        cards: they are yours though the filter names no controller)."""
         if filt is None or id(filt) in theirs_only:
             # A filter that lands only on another player's cards (a hand
             # attack's discard — Shatter Assumptions) names no plan of yours.
@@ -1206,11 +1206,9 @@ def _predicate_build_around(tree: ConceptTree) -> list[Signal]:
         # "Exile target colorless creature" — Infernal Reckoning) is colorless
         # HATE, not a build-around (CR 701.6a / 701.8a) — unless the target is
         # yours. Only colorless_matters is vetoed; the other keys keep the read.
-        handle(
-            effect_filter(c.node),
-            c.raw,
-            site="answer" if answers_its_target(c.node) else "payoff",
-        )
+        site = "your_library" if chooses_from_your_library(c.node) else "payoff"
+        site = "answer" if answers_its_target(c.node) else site
+        handle(effect_filter(c.node), c.raw, site=site)
         for counts in (count_operand_filter, count_distinct_operand_filter):
             handle(counts(c.node), c.raw)
     for unit in tree.units:
@@ -1262,10 +1260,9 @@ def _predicate_build_around(tree: ConceptTree) -> list[Signal]:
 
     # multicolor_matters structural arm: a Mana effect's SpellType==Multicolored
     # spend restriction ("Spend this mana only to cast a multicolored spell" —
-    # Obsidian Obelisk, Pillar of the Paruns, CR 105.2c), or something done for
-    # each color pair (Niv-Mizzet Reborn, CR 105.5).
+    # Obsidian Obelisk, Pillar of the Paruns, CR 105.2c).
     for c in tree.iter_concepts():
-        if mana_restricted_to_multicolored(c.node) or is_of_each_color_pair(c.node):
+        if mana_restricted_to_multicolored(c.node):
             fire("multicolor_matters", c.raw)
             break
     # Stage-A recovery (ADR-0038): the multicolor cares-about REFERENCE idiom

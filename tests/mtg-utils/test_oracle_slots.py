@@ -3,6 +3,8 @@ mirror takes its nodes, and a search tells the day phase says the fact itself.""
 
 import ast
 import copy
+import csv
+import io
 import json
 import re
 from collections.abc import Iterator
@@ -49,6 +51,10 @@ PAGE = REPO / "docs/plans/phase-upstream-issues/our-own-slots.md"
 PARTS = ["Says", "Declared", "Without it", "Today", "Looked for"]
 #: ``{"slot", "card", "reading"}``: the sum of phase's own node for the card's line.
 LINES = json.loads((REPO / "tests/fixtures/slot_lines.json").read_text())
+#: What phase's own program writes for the rest of those lines (``program`` names it):
+#: ``lines`` with a phrase it knows in the slot's stead, ``rules`` for its own way of
+#: saying what a rule of ours reads.
+RESTS = json.loads((REPO / "tests/fixtures/slot_rests.json").read_text())
 
 #: Cards of a slot whose line no rule reads yet, each with the piece that is missing.
 #: A line that is read leaves this list; nothing else does.
@@ -415,7 +421,6 @@ def test_our_nodes_are_the_shapes_and_the_slots():
         "Concert Kaboomist",
         "Premature Burial",
         "Arboria",
-        "Niv-Mizzet Reborn",
     ],
 )
 def test_phase_reads_the_line_as_before_canary(card):
@@ -560,90 +565,84 @@ def _cast_for(variant: str) -> dict:
 BOUNTY, WITHERED = _with_a_counter("bounty"), _with_a_counter("M1M1")
 
 
+#: Lines our grammar is not laid beside phase's on, each with its reason: phase reads
+#: every one of them all the same.
+READ_APART = {
+    "Overgrown Pest": "three sentences of one look, which `take_of_a_look` lays together",
+    "Storybook Ride": "the sentences behind the first are phase's own",
+    "Desolation": "the sentence behind the first is phase's own",
+    "Oblivious Bookworm": "phase lets go of the 'if you do' in front of an 'unless'",
+    "Concert Kaboomist": "v0.133.0 writes 'Card' beside what is no creature",
+}
+
+
+def _said_by(line: dict) -> str:
+    return line["card"]
+
+
+def _is_whole(said: dict) -> bool:
+    """Whether phase left nothing of it as words, and says no slot of ours."""
+    kinds = {n.get("type") for n in _nodes(said)}
+    parked = kinds & {"Unimplemented", "Unrecognized"}
+    return not parked and slots_in({"": said}, SLOTS) == []
+
+
+# invariant: what phase's own parser said, recorded; the lines are the slice's before
+@pytest.mark.parametrize("line", RESTS["lines"], ids=_said_by)
+def test_phases_own_parser_reads_the_rest_of_a_line(line):
+    """With a phrase it knows in the slot's stead, PHASE ITSELF reads the whole line: the
+    answer is its own program's, recorded beside the tests. Two lines pass with a second
+    phrase exchanged, which a rule of ours reads: the rule is named with the line and has
+    its own row in the list for phase."""
+    place, said = _place(line["card"], line["starts"]), line["reads"]
+    assert _is_whole(said)
+    exchanged = [line["exchanged"]]
+    ruled = line.get("and_by_a_rule")
+    assert (ruled is not None) == (line["card"] in RULED)
+    if ruled is not None:
+        assert ruled["rule"] == RULED[line["card"]]
+        assert line["card"] in _row_of(ruled["rule"])["cards"].split("; ")
+        exchanged.append(ruled["exchanged"])
+    words = place.words
+    for was, now in exchanged:
+        assert was in words
+        words = words.replace(was, now)
+    same = _written(place, words) == said
+    assert same == (line["card"] not in READ_APART)
+
+
+#: The lines whose rest a rule of ours reads, by the rule's row in the list for phase.
+RULED = {
+    "Oblivious Bookworm": "entered-face-down",
+    "Marchesa, Resolute Monarch": "who-was-dealt-damage",
+}
+
+
+def _row_of(rule: str) -> dict:
+    rows = (REPO / "docs/plans/phase-upstream-issues/our-parser-rules.tsv").read_text()
+    [row] = [
+        r for r in csv.DictReader(io.StringIO(rows), delimiter="\t") if r["id"] == rule
+    ]
+    return row
+
+
+def test_every_line_that_is_read_has_its_rest():
+    read = {line["card"] for line in LINES if line["card"] not in STILL_OPEN}
+    assert {line["card"] for line in RESTS["lines"]} == read
+
+
 @pytest.mark.parametrize(
-    ("card", "starts", "phrase", "nearest", "form"),
-    [
-        ("Skullmulcher", "When ~ enters", "it devoured", "you control", "ObjectCount"),
-        (
-            "Marrow Chomper",
-            "When ~ enters",
-            "it devoured",
-            "you control",
-            "ObjectCount",
-        ),
-        ("Tar Fiend", "When ~ enters", "it devoured", "you control", "ObjectCount"),
-        (
-            "Voracious Dragon",
-            "When ~ enters",
-            "it devoured",
-            "you control",
-            "ObjectCount",
-        ),
-        # phase's own test ("test_you_had_another_enter_this_turn") reads it too
-        (
-            "Ephara, God of the Polis",
-            "At the beginning of each upkeep",
-            "last turn",
-            "this turn",
-            "BattlefieldEntriesThisTurn",
-        ),
-        # phase reads "blocked or were blocked by it this turn" (Gaze of the Gorgon)
-        ("You Cannot Pass!", "Destroy", "a legendary creature", "~", "CombatRelation"),
-        ("Time to Reflect", "Exile", "a Zombie", "~", "CombatRelation"),
-        ("Grave Scrabbler", "When ~ enters", "madness", "prowl", "CastVariantPaid"),
-        ("Smoke Teller", "{1}{U}", "Look at", "Destroy", "Destroy"),
-        ("Aven Soulgazer", "{2}{W}", "Look at", "Tap", "SetTapState"),
-        (
-            "Misty Salon",
-            "When you unlock",
-            "unlocked doors among Rooms",
-            "creatures",
-            "ObjectCount",
-        ),
-        (
-            "Black Hole",
-            "Destroy",
-            "Attractions you've visited this turn",
-            "creatures you control",
-            "ObjectCount",
-        ),
-        (
-            "Squirrel Squatters",
-            "Whenever ~ attacks",
-            "Attraction you've visited this turn",
-            "creature you control",
-            "ObjectCount",
-        ),
-        (
-            "Oblivious Bookworm",
-            "At the beginning",
-            "you turned a permanent face up",
-            "you've cast a creature spell",
-            "SpellsCast",
-        ),
-        (
-            "Marchesa, Resolute Monarch",
-            "At the beginning",
-            "since your last turn",
-            "this turn",
-            "DamageDealtThisTurn",
-        ),
-        (
-            "Concert Kaboomist",
-            "When ~ enters",
-            "since the beginning of your last turn",
-            "this turn",
-            "SpellsCast",
-        ),
-    ],
+    "said", RESTS["rules"], ids=lambda s: f"{s['rule']}-{s['card']}-{s['ours']}"
 )
-def test_the_rest_of_the_line_is_read(card, starts, phrase, nearest, form):
-    """With the words of the nearest form in the phrase's stead the line is read whole."""
-    place = _place(card, starts)
-    assert phrase in place.words
-    said = _written(place, place.words.replace(phrase, nearest))
-    assert said is not None
-    assert form in {n.get("type") for n in _nodes(said)}
+def test_a_rule_beside_a_slot_writes_what_phase_writes(said):
+    """Sentences without a slot in them: ours for our way of saying it, phase's own
+    program for its own way of saying the same."""
+    assert _is_whole(said["reads"])
+    place = _place(said["card"], said["starts"])
+    assert said["stands"] in place.words
+    words = place.words.replace(said["stands"], said["ours"])
+    assert _written(place, words) == said["reads"]
+    assert _row_of(said["rule"])["state"] == "held"
 
 
 @pytest.mark.parametrize(

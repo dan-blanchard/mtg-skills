@@ -329,7 +329,7 @@ Angel's Feather	s
 Angel's Grace	rr
 Angel's Herald	r
 Angelic Aberration	rr
-Angelic Accord	r
+Angelic Accord	s
 Angelic Blessing	s
 Angelic Chorus	s
 Angelic Destiny	s
@@ -1742,7 +1742,7 @@ Creeping Peeper	u
 Creepy Doll	u
 Cremate	ss
 Crescendo of War	s
-Crested Sunmare	r
+Crested Sunmare	s
 Crimestopper Sprite	sr
 Crimson Wisps	rs
 Crippling Chill	srs
@@ -2041,6 +2041,7 @@ Derelict Attic	s
 Derevi, Empyrial Tactician	rrrrrrr
 Dermoplasm	rs
 Dermotaxi	r
+Descent into Avernus	sr
 Descent of the Dragons	rr
 Desdemona, Freedom's Edge	u
 Desecrate Reality	sr
@@ -2384,6 +2385,7 @@ Eden, Seat of the Sanctum	rsrs
 Edgar Markov	rs
 Edgar, King of Figaro	s
 Edgar, Master Machinist	r
+Edgar, Moonlit Sovereign	ss
 Edge Rover	r
 Edge of Autumn	ru
 Edgewall Innkeeper	s
@@ -3371,7 +3373,7 @@ Gonti, Night Minister	ru
 Gorbag of Minas Morgul	ss
 Gore Vassal	sr
 Goreclaw, Terror of Qal Sisma	s
-Gorehorn Raider	r
+Gorehorn Raider	s
 Goremand	r
 Gorex, the Tombshell	rr
 Gorger Wurm	r
@@ -3423,7 +3425,7 @@ Gremlin Tamer	ss
 Grenzo, Crooked Jailer	rr
 Grenzo, Havoc Raiser	rrr
 Greymond, Avacyn's Stalwart	r
-Griffin Aerie	r
+Griffin Aerie	s
 Griffin Guide	s
 Griffin Protector	s
 Grilka, Widowed Warrior	rsrr
@@ -3512,7 +3514,7 @@ Hakka, Whispering Raven	d
 Halana and Alena, Partners	ss
 Halana, Kessig Ranger	rs
 Haldir, Lórien Lieutenant	rr
-Haliya, Guided by Light	sr
+Haliya, Guided by Light	ss
 Hall of Oracles	rrs
 Hall of Storm Giants	rrrr
 Hall of Tagsin	rrs
@@ -3614,7 +3616,7 @@ Heartfire Hero	rs
 Hearthhull, the Worldseed	srs
 Heartlash Cinder	r
 Heartless Hidetsugu	r
-Heartless Pillage	sr
+Heartless Pillage	ss
 Heartwarming Redemption	rs
 Heat Stroke	r
 Heated Argument	drr
@@ -4382,6 +4384,7 @@ Kytheon, Hero of Akros	sr
 Laboratory Maniac	r
 Labyrinth Champion	s
 Labyrinth Raptor	sr
+Lady of Laughter	s
 Lae'zel's Acrobatics	r
 Lae'zel, Githyanki Warrior	urs
 Lae'zel, Wrathful Warrior	ss
@@ -4395,7 +4398,7 @@ Land Grant	r
 Languish	s
 Lantern of the Lost	rs
 Laquatus's Creativity	r
-Lara Croft, Tomb Raider	rrr
+Lara Croft, Tomb Raider	rrs
 Larval Scoutlander	dr
 Lash of Malice	s
 Last Gasp	s
@@ -4473,6 +4476,7 @@ Lich's Mastery	rrr
 Lich's Relic	rs
 Lich's Tomb	r
 Lich-Knights' Conquest	rr
+Lictor	s
 Lie in Wait	sr
 Lieutenant Commander Data	ss
 Life Matrix	rr
@@ -4724,8 +4728,8 @@ Marchesa, Resolute Monarch	r
 Marchesa, the Black Rose	rr
 Mardu Blazebringer	r
 Mardu Devotee	rs
-Mardu Heart-Piercer	r
-Mardu Hordechief	r
+Mardu Heart-Piercer	s
+Mardu Hordechief	s
 Mardu Monument	srr
 Mardu Siegebreaker	srr
 Mardu Thunderkite	r
@@ -4854,7 +4858,7 @@ Miasma Demon	rr
 Mica, Reader of Ruins	dr
 Michelangelo, Mutant BFF	r
 Michelangelo, Weirdness to 11	r
-Michelangelo, the Heart	r
+Michelangelo, the Heart	s
 Michiko Konda, Truth Seeker	r
 Midgar, City of Mako	rr
 Midnight Arsonist	r
@@ -5083,7 +5087,7 @@ Myr Battlesphere	su
 Myr Galvanizer	s
 Myrel, Shield of Argive	s
 Myrkul's Edict	r
-Mysterio's Mirage	r
+Mysterio's Mirage	s
 Mysterious Limousine	sr
 Mystery Key	ss
 Mystic Barrier	rr
@@ -5210,7 +5214,7 @@ Nightmarish End	s
 Nightscape Master	ss
 Nightshade Assassin	rrrr
 Nightsky Mimic	r
-Nightsquad Commando	r
+Nightsquad Commando	s
 Nightveil Specter	r
 Nihiloor	rrr
 Nikara, Lair Scavenger	rr
@@ -5311,7 +5315,7 @@ Ob Nixilis of the Black Oath	srss
 Ob Nixilis, Captive Kingpin	ssr
 Ob Nixilis, Unshackled	rs
 Ob Nixilis, the Adversary	rsrssr
-Ob Nixilis, the Ascended	srr
+Ob Nixilis, the Ascended	srs
 Ob Nixilis, the Fallen	rs
 Obeka, Splitter of Seconds	r
 Obelisk Spider	rs
@@ -5331,7 +5335,7 @@ Obstinate Baloth	sr
 Obstinate Gargoyle	r
 Obzedat, Ghost Council	ssrr
 Occult Epiphany	sr
-Ocelot Pride	rr
+Ocelot Pride	sr
 Ochre Jelly	r
 Octomancer	r
 Ocular Halo	ss
@@ -6121,7 +6125,7 @@ Resolute Reinforcements	s
 Resolute Strike	sr
 Resonating Lute	su
 Resourceful Defense	rr
-Resplendent Angel	sr
+Resplendent Angel	ss
 Resplendent Marshal	rrrr
 Rest in Peace	rr
 Restless Anchorage	rrrsr
@@ -6682,7 +6686,7 @@ Sickening Dreams	r
 Sickening Shoal	r
 Sidar Jabari	rr
 Sidar Jabari of Zhalfir	rs
-Sidequest: Hunt the Mark	srr
+Sidequest: Hunt the Mark	ssr
 Sidisi's Faithful	s
 Sidisi, Brood Tyrant	ss
 Sidisi, Undead Vizier	r
@@ -7488,7 +7492,7 @@ The Belligerent	sr
 The Best of Both Worlds	rrrr
 The Black Gate	rrr
 The Blackstaff of Waterdeep	r
-The Book of Exalted Deeds	srr
+The Book of Exalted Deeds	srs
 The Borg Queen	rrr
 The Boulder, Ready to Rumble	r
 The Broken Sky	s
@@ -7759,7 +7763,7 @@ Tinybones, Pocket Nuisance	ss
 Tinybones, Trinket Thief	rr
 Tinybones, the Pickpocket	r
 Tip the Scales	sr
-Tippy-Toe, Terrific Partner	r
+Tippy-Toe, Terrific Partner	s
 Tireless Provisioner	rss
 Tireless Tracker	rs
 Tishana's Tidebinder	u
@@ -7924,6 +7928,7 @@ Tundra Tank	s
 Tune Up	rr
 Tune the Narrative	sr
 Tunnel Rats	r
+Tunnel Tipster	rs
 Tunnel of Hate	s
 Tunnel of Love	u
 Turf War	d

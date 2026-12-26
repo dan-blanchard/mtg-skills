@@ -38,9 +38,7 @@ class Body:
     each of so many. ``resolves``: what it acts on is no target, and is picked as the
     instruction is followed. ``onset``: phase's word for a base size that is there from
     the moment the object is. ``slot``: it is one of the targets of a list with one
-    verb ("untap target creature and target land"). ``result``: phase's number for what
-    it chooses, which the next instruction acts on; ``takes``: that number, and which
-    side of the choice this one acts on."""
+    verb ("untap target creature and target land")."""
 
     effect: dict
     duration: str | None = None
@@ -56,8 +54,6 @@ class Body:
     onset: str | None = None
     resolves: bool = False
     slot: bool = False
-    result: int | None = None
-    takes: tuple[int, str] | None = None
 
     def fields(self) -> dict:
         """The fields it writes on phase's body, those at rest left out."""
@@ -73,9 +69,6 @@ class Body:
             "entry_onset": self.onset,
             "target_choice_timing": "Resolution" if self.resolves else None,
             "instruction_join": "ListSlot" if self.slot else None,
-            "declares_return_result": self.result and {"id": self.result},
-            "reads_return_result": self.takes
-            and [self.takes[0], {"side": self.takes[1]}],
         }
         return {name: value for name, value in said.items() if value is not None}
 

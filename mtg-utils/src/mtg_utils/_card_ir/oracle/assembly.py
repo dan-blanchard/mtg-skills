@@ -35,7 +35,9 @@ from mtg_utils._card_ir.oracle.oracle_condition import (
 from mtg_utils._card_ir.oracle.oracle_effect.body import AT_REST
 from mtg_utils._card_ir.oracle.oracle_effect.imperative import who_acts
 from mtg_utils._card_ir.oracle.oracle_effect.sequence import (
+    CHOSEN_AND_THE_REST,
     LOOKED_AT,
+    ONE_A_PAIR,
     TAKEN,
     THE_REST,
     Clause,
@@ -408,45 +410,10 @@ def _goes_on_to_the_returned(body: dict | None) -> bool:
     return False
 
 
-def _chosen_and_left(body: dict, inside: list[_Read]) -> bool:
-    """Whether ``inside`` chooses cards that no instruction behind it takes."""
-    taken = (body.get("sub_ability") or {}).get("reads_return_result")
-    return inside[-1].clause.body.result is not None and not taken
-
-
 def _done(place: Place, body: dict, inside: list[_Read]) -> bool:
     if _goes_on_to_the_returned(chained(inside, body.get("sub_ability"))):
         return False
-    if _chosen_and_left(body, inside):
-        return False
     _write(place, body, inside)
-    return True
-
-
-def choice_and_its_cards(place: Place, chain: list[dict], i: int) -> bool:
-    """ "Choose a card ... from among them. Put the chosen cards into your hand and the
-    rest on the bottom of your library in a random order.": the choice is parked, and of
-    the sentence behind it phase keeps where the rest goes."""
-    stands = doc.standing_at(parked(chain[i]) or "", place.words)
-    if stands is None or not 0 < i < len(chain) - 1:
-        return False
-    choice, moves = chain[i], chain[i + 1]
-    if not _goes_to_the_bottom(moves["effect"]) or not _bare(choice):
-        return False
-    spans = doc.sentences(place.words)
-    n = next((n for n, span in enumerate(spans) if span[0] == stands[0]), 0)
-    if not 0 < n < len(spans) - 1 or not _bare(moves):
-        return False
-    chose = _reads(place, _context(place, chain, i), spans[n])
-    if not chose or len(chose) > 1 or chose[0].clause.body.result is None:
-        return False
-    made = {**choice, "effect": chose[0].clause.body.effect, **_fields(chose[0])}
-    behind = _context(place, [*chain[:i], made], i + 1)
-    taken = _reads(place, behind, spans[n + 1])
-    if not taken or not all(read.clause.body.takes for read in taken):
-        return False
-    _write(place, choice, chose)
-    _write(place, moves, taken)
     return True
 
 
@@ -485,34 +452,41 @@ def _bare(body: dict) -> bool:
     return not said and body.get("sub_link") == _NEXT_SENTENCE
 
 
+def _before_the_rest(place: Place, chain: list[dict], i: int) -> int | None:
+    """Which sentence the parked body ``i`` is, where it is one between an instruction
+    and what becomes of the rest of the cards, and phase left both bare."""
+    stands = doc.standing_at(parked(chain[i]) or "", place.words)
+    if stands is None or not 0 < i < len(chain) - 1:
+        return None
+    if not _goes_to_the_bottom(chain[i + 1]["effect"]):
+        return None
+    if not _bare(chain[i]) or not _bare(chain[i + 1]):
+        return None
+    spans = doc.sentences(place.words)
+    n = next((n for n, span in enumerate(spans) if span[0] == stands[0]), 0)
+    return n if 0 < n < len(spans) - 1 else None
+
+
+def _said_of(place: Place, parser: comb.Parser, at: doc.Span) -> object | None:
+    """What ``parser`` makes of the whole sentence ``at``."""
+    return whole(parser, place.words[slice(*at)].removesuffix("."))
+
+
 def take_of_a_look(place: Place, chain: list[dict], i: int) -> bool:
     """ "Look at the top five cards of your library. You may reveal a land or
     double-faced card from among them and put it into your hand. Put the rest on the
     bottom of your library in a random order.": the take is parked between the two
     sentences phase typed, and phase has the three as one ``Dig``."""
-    stands = doc.standing_at(parked(chain[i]) or "", place.words)
-    if stands is None or not 0 < i < len(chain) - 1:
-        return False
-    look, rest = chain[i - 1]["effect"], chain[i + 1]["effect"]
-    if not _took_nothing(look) or not _goes_to_the_bottom(rest):
-        return False
-    if not _bare(chain[i]) or not _bare(chain[i + 1]):
+    n = _before_the_rest(place, chain, i)
+    if n is None or not _took_nothing(look := chain[i - 1]["effect"]):
         return False
     spans = doc.sentences(place.words)
-    n = next((n for n, span in enumerate(spans) if span[0] == stands[0]), 0)
-    if not 0 < n < len(spans) - 1:
-        return False
     start = _start(place, spans[0]) if n == 1 else spans[n - 1][0]
     if start is None:
         return False
-    before, taken, behind = (
-        whole(parser, place.words[at:end].removesuffix("."))
-        for parser, (at, end) in zip(
-            (LOOKED_AT, TAKEN, THE_REST),
-            ((start, spans[n - 1][1]), spans[n], spans[n + 1]),
-            strict=True,
-        )
-    )
+    before = _said_of(place, LOOKED_AT, (start, spans[n - 1][1]))
+    taken = _said_of(place, TAKEN, spans[n])
+    behind = _said_of(place, THE_REST, spans[n + 1])
     if taken is None or behind is None or look["count"] != fixed(before or 0):
         return False
     look.update(taken, **behind)
@@ -520,8 +494,33 @@ def take_of_a_look(place: Place, chain: list[dict], i: int) -> bool:
     return True
 
 
+def card_a_pair(place: Place, chain: list[dict], i: int) -> bool:
+    """ "Reveal the top ten cards of your library. For each color pair, choose a card
+    that's exactly those colors from among them. Put the chosen cards into your hand and
+    the rest on the bottom of your library in a random order.": the choice is parked,
+    and of the sentence behind it phase keeps where the rest goes."""
+    n = _before_the_rest(place, chain, i)
+    shown = {} if n is None else chain[i - 1]["effect"]
+    yours = shown.get("player") == {"type": "Controller"}
+    if shown.get("type") != "RevealTop" or not yours:
+        return False
+    spans = doc.sentences(place.words)
+    taken = _said_of(place, ONE_A_PAIR, spans[n])
+    rest = _said_of(place, CHOSEN_AND_THE_REST, spans[n + 1])
+    if taken is None or rest is None:
+        return False
+    chain[i + 1]["effect"], then = rest, chain[i + 1]
+    first, *more = taken
+    for effect in reversed(more):
+        chooses = effect["type"] == first["type"]
+        hangs = {"sub_link": _NEXT_SENTENCE} if chooses else {}
+        then = {**AT_REST, "effect": effect, "sub_ability": then, **hangs}
+    chain[i].update(effect=first, sub_ability=then)
+    return True
+
+
 #: How a parked body is read: alone, or with the typed ones beside it.
-_OF_A_PARKED = (type_parked, take_of_a_look, choice_and_its_cards)
+_OF_A_PARKED = (type_parked, take_of_a_look, card_a_pair)
 
 
 # ── A sentence phase typed itself, and typed wrongly in the field a rule names ───

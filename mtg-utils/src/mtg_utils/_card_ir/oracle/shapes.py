@@ -42,4 +42,12 @@ SHAPES: tuple[Shape, ...] = (
         "phase's has a maximum",
         card="Inventive Wingsmith",
     ),
+    Shape(
+        at="filters",
+        node={"type": "LastRevealed"},
+        phase="TargetFilter::LastRevealed, crates/phase-ast/src/types/ability.rs; "
+        "inside And { filters }, among the cards shown and of a kind, no card of "
+        "phase's has it",
+        card="Niv-Mizzet Reborn",
+    ),
 )

@@ -14,6 +14,7 @@ from mtg_utils._card_ir.oracle.context import (
     ParseContext,
     acted_on,
 )
+from mtg_utils._card_ir.oracle.oracle_condition import did
 from mtg_utils._card_ir.oracle.oracle_effect.body import (
     AT_REST,
     CONTROLLER,
@@ -23,7 +24,6 @@ from mtg_utils._card_ir.oracle.oracle_effect.body import (
 )
 from mtg_utils._card_ir.oracle.oracle_nom import (
     AMOUNT,
-    ARTICLE,
     CARDS,
     COUNT,
     COUNTER_NOUN,
@@ -35,7 +35,7 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     one_of,
     say,
 )
-from mtg_utils._card_ir.oracle.oracle_quantity import OF_THE_SOURCE, amount, deeds
+from mtg_utils._card_ir.oracle.oracle_quantity import OF_THE_SOURCE, amount
 from mtg_utils._card_ir.oracle.oracle_target import (
     FACE_DOWN,
     Filter,
@@ -72,21 +72,28 @@ _EACH = {
     "each opponent": Actor(CONTROLLER, _OPPONENTS),
     "each player": Actor(CONTROLLER, {"type": "All"}),
 }
-#: "Each player who <deed> this turn": those of the players whose count of it is one or
-#: more. The deed is a slot of ours, for phase has no word of a tapped land.
-_WHO_DID = comb.alt(
-    comb.value("TapLandForMana", say("tapped", ARTICLE, "land", "for mana"))
-)
+#: Phase's own words for the opponents whose life moved at all.
+_MOVED = {"OpponentLostLife": "LifeLost", "OpponentGainedLife": "LifeGained"}
 
 
 def _each_who(read: list) -> Actor:
-    done = deeds(read[0], "ScopedPlayer")
-    asked = {"attr": done, "comparator": "GE", "value": fixed(1)}
-    of_all = {"type": "PlayerAttribute", "relation": {"type": "All"}, **asked}
-    return Actor(CONTROLLER, of_all)
+    """ "Each opponent who lost 3 or more life this turn": those of them of whom it is
+    so, by the count phase has for the deed."""
+    of, _has, done = read
+    if (of, done.comparator, done.count) == (_OPPONENTS, "GE", 1):
+        for opponents, moved in _MOVED.items():
+            if done.qty["type"] == moved:
+                return Actor(CONTROLLER, {"type": opponents})
+    asked = {"comparator": done.comparator, "value": fixed(done.count)}
+    who = {"type": "PlayerAttribute", "relation": of, "attr": done.qty, **asked}
+    return Actor(CONTROLLER, who)
 
 
-_EACH_WHO = say("each player who", _WHO_DID, "this turn").map(_each_who)
+_EACH_WHO = say(
+    one_of({f"{each} who": who.scope for each, who in _EACH.items()}),
+    comb.opt(lit("has")),
+    did("ScopedPlayer"),
+).map(_each_who)
 
 
 _AN_OPPONENT = Filter((), "Opponent", ()).node()

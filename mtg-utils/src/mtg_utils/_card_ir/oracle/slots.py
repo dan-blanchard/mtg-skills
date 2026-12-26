@@ -191,15 +191,6 @@ SLOTS: tuple[Slot, ...] = (
         name="TurnWindow::SinceYourLastTurnBegan",
         looks=(Look(says="SinceYourLastTurnBegan"),),
     ),
-    Slot(
-        name="IterationCategory::ColorPair",
-        looks=(Look(says="ColorPair"),),
-    ),
-    Slot(
-        name="ForEachCategoryAction::ChooseFromPool",
-        looks=(Look(says="choose_from_pool"),),
-        nodes=(Node(at="action", node={"type": "choose_from_pool", "up_to": False}),),
-    ),
     # its one card stays unread, nothing writes it yet
     Slot(name="TurnWindow::OwnLastTurn", looks=(Look(says="OwnLastTurn"),)),
 )

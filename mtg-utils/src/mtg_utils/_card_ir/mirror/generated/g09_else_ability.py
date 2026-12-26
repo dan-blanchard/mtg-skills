@@ -644,6 +644,11 @@ class T_filters__LastCreated(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_filters__LastRevealed(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "LastRevealed"
+
+
+@dataclass(frozen=True)
 class T_filters__Not(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Not"
     filter: U_filter
@@ -956,6 +961,7 @@ type U_filters = (
     | T_filters__ExiledBySource
     | T_filters__HasChosenName
     | T_filters__LastCreated
+    | T_filters__LastRevealed
     | T_filters__Not
     | T_filters__Opponent
     | T_filters__OpponentAttacked

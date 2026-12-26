@@ -17,9 +17,6 @@ from mtg_utils._card_ir.oracle.context import (
 from mtg_utils._card_ir.oracle.oracle_effect.body import Arm, Body, on
 from mtg_utils._card_ir.oracle.oracle_nom import (
     AMOUNT,
-    ARTICLE,
-    COUNT,
-    COUNTER_NOUN,
     fixed,
     lit,
     map_opt,
@@ -31,9 +28,7 @@ from mtg_utils._card_ir.oracle.oracle_target import (
     Filter,
     Thing,
     already_named,
-    filters,
     group,
-    joined,
     one_thing,
 )
 
@@ -91,81 +86,6 @@ def exile_the_top(_ctx: ParseContext) -> comb.Parser[Body]:
     one = comb.value(1, lit("card"))
     several = say(AMOUNT, "cards").map(lambda read: read[0])
     return say("exile the top", comb.alt(one, several), "of your library").map(body)
-
-
-# ── One for each color, card type or color pair ──────────────────────────────
-
-#: Phase's ``IterationCategory``, and how a card is said to be of the one in turn (CR
-#: 105.1, 205.2a, 105.5). A color pair is a slot of ours.
-_CATEGORIES = {
-    "color": ("Color", "of that color"),
-    "card type": ("CardType", "of that type"),
-    "color pair": ("ColorPair", "that's exactly those colors"),
-}
-#: Phase's number for the cards an instruction chooses: the first of its ability.
-_THE_CHOSEN = 1
-
-
-def for_each_category(ctx: ParseContext) -> comb.Parser[Body]:
-    """ "for each color, you may exile a card of that color from among them", "for each
-    color, put a +1/+1 counter on a Dragon you control of that color", "for each color
-    pair, choose a card that's exactly those colors from among them"."""
-
-    def each(category: str, of_it: str) -> comb.Parser[Body]:
-        def body(action: dict) -> Body:
-            said = {"category": category, "chooser": "Controller", "action": action}
-            chosen = action["type"] == "choose_from_pool"
-            effect = {"type": "ForEachCategory", **said}
-            result = _THE_CHOSEN if chosen else None
-            return Body(effect, acted_on=UNTOLD, result=result)
-
-        def counters_on(read: list) -> dict | None:
-            many, counter, _one, (kinds, _joints) = read
-            if len(kinds) != 1 or kinds[0].controller != "You":
-                return None
-            held = {"target": joined(kinds), "counter_type": counter}
-            return {"type": "put_counter", **held, "count": fixed(many)}
-
-        where = one_of({"them": None, "the revealed cards": None})
-        card = say(ARTICLE, "card", of_it, "from among", where)
-        exiled = {"type": "exile_from_pool", "zone": "Library", "up_to": True}
-        chosen = {"type": "choose_from_pool", "up_to": False}
-        of_the_pool = comb.alt(
-            comb.value(exiled, say("you may exile", card)),
-            comb.value(chosen, say("choose", card)),
-        )
-        yours = say("put", COUNT, COUNTER_NOUN, "on", ARTICLE, filters(ctx), of_it)
-        grown = map_opt(yours, counters_on)
-        return (comb.alt(of_the_pool, grown) if ctx.revealed else grown).map(body)
-
-    def one(word: str) -> comb.Parser[Body]:
-        said = each(*_CATEGORIES[word])
-        return comb.preceded(comb.seq(lit(f"for each {word}"), comb.tag(", ")), said)
-
-    return comb.alt(*map(one, _CATEGORIES))
-
-
-def the_chosen_and_the_rest(ctx: ParseContext) -> comb.Parser[Body]:
-    """ "put the chosen cards into your hand and the rest on the bottom of your library
-    in a random order": both sides of the choice made before."""
-
-    def side(which: str, **to: object) -> Body:
-        target = {"type": "ChoiceResult"}
-        effect = {"type": "ChangeZoneAll", "origin": "Library", **to, "target": target}
-        takes = None if ctx.result is None else (ctx.result, which)
-        return Body(effect, acted_on=UNTOLD, takes=takes)
-
-    def body(read: list) -> Body | None:
-        order = read[-1][0]
-        down = {"library_position": {"type": "Bottom"}, "random_order": order}
-        rest = side("Unchosen", destination="Library", **down)
-        both = replace(side("Chosen", destination="Hand"), also=rest)
-        return None if ctx.result is None else both
-
-    which = one_of({"the chosen cards": None, "those cards": None})
-    order = say("in", one_of({"a random": True, "any": False}), "order")
-    to_hand = say("put", which, "into your hand", "and the rest")
-    return map_opt(say(to_hand, "on the bottom", "of your library", order), body)
 
 
 _HOME = one_of({"to its owner's hand": 1, "to their owners' hands": 2})
@@ -260,8 +180,6 @@ def each_returns_all(_ctx: ParseContext) -> comb.Parser[Body]:
 ARMS: tuple[Arm, ...] = (
     exile,
     exile_the_top,
-    for_each_category,
-    the_chosen_and_the_rest,
     return_to_hand,
     return_to_battlefield,
     put_the_card,

@@ -80,7 +80,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     bought_with_a_card,
     cast_trigger_breadth,
     chooser_tag,
-    chooses_of_each_kind,
+    chooses_of_the_shown,
     controller_paid_cost_leaves,
     counted_cast_zones,
     drawing_players,
@@ -3287,13 +3287,16 @@ def _revealed_choice(
     )
     facts = _base(read, step, "to_hand", "RevealTop", ROUTES["to_hand"], whose)
     facts.update(_gain_facts(read, at, whose, hands))
+    of_each = chooses_of_the_shown(read.steps[at + 1].node)
+    if of_each:
+        facts["unpriced"] = (ONE_OF_EACH,)
     return DrawLink(
         whose=whose,
         amount=split.amount,
         amount_kind=split.amount_kind,
         counts="",
         looked=looked,
-        up_to=split.up_to,
+        up_to=split.up_to or of_each,
         chooser=split.chooser,
         **facts,
     )
@@ -3933,10 +3936,6 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
         facts.update(_returned(read, at, target))
     if "ZoneChangedThisTurn" in filter_predicates(target):
         facts.update(_put_this_turn(read, facts, whose, amount))
-    if tag_of(target) == "ChoiceResult" and any(
-        chooses_of_each_kind(one.node) for one in read.steps[:at]
-    ):
-        facts["unpriced"] = (ONE_OF_EACH,)
     if mill is not None:
         facts["milled"] = count_amount(getattr(mill, "count", None))[0]
         facts["takes"] = take_arms(getattr(target, "filter", None))

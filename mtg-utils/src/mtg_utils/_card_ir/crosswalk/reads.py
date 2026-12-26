@@ -2850,19 +2850,20 @@ def ki_counter_kind_refs(root: object) -> tuple[str, ...]:
     return _counter_kind_refs(root, "ki")
 
 
-def is_of_each_color_pair(node: object) -> bool:
-    """Whether ``node`` does something for each color pair (CR 105.5: "for each color
-    pair, choose a card that's exactly those colors"): a category of phase's
-    ``ForEachCategory`` that is a slot of ours (``oracle.slots``)."""
-    each = tag_of(node) == "ForEachCategory"
-    return each and getattr(node, "category", None) == "ColorPair"
+def chooses_from_your_library(node: object) -> bool:
+    """Whether ``node`` chooses cards of your own library."""
+    held = (getattr(node, "zone", None), getattr(node, "zone_owner", None))
+    return tag_of(node) == "ChooseFromZone" and held == ("Library", "Controller")
 
 
-def chooses_of_each_kind(node: object) -> bool:
-    """Whether ``node`` chooses one card of each color, card type or color pair among
-    the cards shown (an action of ``ForEachCategory`` that is a slot of ours)."""
-    action = getattr(node, "action", None)
-    return tag_of(node) == "ForEachCategory" and tag_of(action) == "choose_from_pool"
+def chooses_of_the_shown(node: object) -> bool:
+    """Whether ``node`` chooses among the cards revealed just before, by what they are
+    ("for each color pair, choose a card that's exactly those colors from among
+    them")."""
+    held = getattr(node, "filter", None)
+    if tag_of(node) != "ChooseFromZone" or tag_of(held) != "And":
+        return False
+    return any(tag_of(f) == "LastRevealed" for f in list_field(held, "filters"))
 
 
 def color_count_preds(filt: object) -> tuple[tuple[str, int], ...]:

@@ -168,15 +168,5 @@
     "slot": "TurnWindow::OwnLastTurn",
     "card": "Arboria",
     "reading": "36d9da177cb2e35f2a9e6323e472f8600afa0c26728766002e4cd29068700809"
-  },
-  {
-    "slot": "IterationCategory::ColorPair",
-    "card": "Niv-Mizzet Reborn",
-    "reading": "1c0b7ad69a4798a298bf14c1d4aad00405ba3e3601e7e3f7ceb33d79cf6a5594"
-  },
-  {
-    "slot": "ForEachCategoryAction::ChooseFromPool",
-    "card": "Niv-Mizzet Reborn",
-    "reading": "1c0b7ad69a4798a298bf14c1d4aad00405ba3e3601e7e3f7ceb33d79cf6a5594"
   }
 ]

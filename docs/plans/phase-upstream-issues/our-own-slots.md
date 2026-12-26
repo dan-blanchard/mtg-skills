@@ -100,12 +100,12 @@ the fact; **Looked for**, the types read and the words they were searched by.
 
 ## Effect::LookAtFaceDown
 
-- **Says**: "look at", with a face-down creature behind it (Smoke Teller: "look at target face-down creature").
+- **Says**: "look at target face-down" (Smoke Teller: "look at target face-down creature").
 - **Declared** in `types/ability.rs`, `Effect`, beside `TurnFaceUp`:
 
 ```rust
-    /// CR 708.5: the controller looks at the chosen face-down object, once, as the ability resolves. `StaticMode::MayLookAtFaceDown`
-    /// is the lasting permission.
+    /// CR 701.20e: the controller looks at the chosen face-down object, once, as the ability resolves; without the instruction
+    /// CR 708.5 forbids it of one another player controls. `StaticMode::MayLookAtFaceDown` is the lasting permission.
     LookAtFaceDown { target: TargetFilter },
 ```
 
@@ -138,16 +138,17 @@ the fact; **Looked for**, the types read and the words they were searched by.
 
 ## PlayerActionKind::VisitAttraction
 
-- **Says**: "Attractions you've visited" (Squirrel Squatters: "for each Attraction you've visited this turn").
+- **Says**: "you've visited" (Squirrel Squatters: "for each Attraction you've visited this turn").
 - **Declared** in `types/event_kinds.rs`, `PlayerActionKind`, beside `FaceDilemma`:
 
 ```rust
     /// CR 701.52a: the player rolled to visit their Attractions, and an Attraction with that number lit up "has been visited". An
-    /// Attraction visited twice in a turn is one Attraction visited.
+    /// Attraction visited twice in a turn is two of these: `PlayerActionsThisTurn` counts what was done.
     VisitAttraction,
 ```
 
-- **Without it**: nothing changes, it is one more value.
+- **Without it**: nothing changes, it is one more value. The words count Attractions, and one visited twice in a turn is one of them:
+  the count is too high by its second visit, as it is for a dilemma faced twice. A second roll in a turn takes a second instruction.
 - **Today**: the three lines are parked; `Effect::RollToVisitAttractions` and `TriggerMode::VisitAttraction` hold no count, and none
   of the type's twelve values is a visit. `PlayerActionsThisTurn` reads the same words of a dilemma ("for each dilemma you've faced
   this turn", Captain Benjamin Sisko). Soul Swindler's condition is left as text.
@@ -155,7 +156,7 @@ the fact; **Looked for**, the types read and the words they were searched by.
 
 ## PlayerActionKind::TapLandForMana
 
-- **Says**: "tapped a land for mana" (Desolation: "each player who tapped a land for mana this turn").
+- **Says**: "for mana this turn" (Desolation: "each player who tapped a land for mana this turn").
 - **Declared** in `types/event_kinds.rs`, `PlayerActionKind`:
 
 ```rust
@@ -163,14 +164,15 @@ the fact; **Looked for**, the types read and the words they were searched by.
     TapLandForMana,
 ```
 
-- **Without it**: nothing changes, it is one more value. The players are phase's own `PlayerFilter::PlayerAttribute`, by their count.
+- **Without it**: nothing changes, it is one more value. The players are phase's own `PlayerFilter::PlayerAttribute`, by their count, as for
+  any other deed (`each-player-who-did` in the table).
 - **Today**: the instruction is parked (`unbound_subject`) under "each player". `TriggerMode::TapsForMana` is the event, not whether
   it happened; `ManaSpentToCast` is of one spell; a tapped land may be tapped for another reason, and one tapped may stand untapped.
 - **Looked for** on 2026-12-25 in `PlayerActionKind`, `PlayerFilter`, `QuantityRef`, by `tap`, `mana`, `land`.
 
 ## PlayerActionKind::TurnFaceUp
 
-- **Says**: "turned a permanent face up" (Oblivious Bookworm: "unless ... you turned a permanent face up this turn").
+- **Says**: "you turned", "face up" behind it (Oblivious Bookworm: "unless ... you turned a permanent face up this turn").
 - **Declared** in `types/event_kinds.rs`, `PlayerActionKind`:
 
 ```rust
@@ -202,7 +204,7 @@ the fact; **Looked for**, the types read and the words they were searched by.
 
 ## TurnWindow::SinceYourLastTurnBegan
 
-- **Says**: "since the beginning of your last turn" (Concert Kaboomist: "the number of noncreature spells you've cast since the
+- **Says**: "beginning of your last" (Concert Kaboomist: "the number of noncreature spells you've cast since the
   beginning of your last turn").
 - **Declared** in `types/ability.rs`, `TurnWindow`, before `SinceYourLastTurnEnded`:
 
@@ -215,43 +217,6 @@ the fact; **Looked for**, the types read and the words they were searched by.
 - **Today**: phase drops the damage and parks "where X is ...". The spells of your own last turn count, and those of every turn after
   it, this one with them: neither `ThisTurn` nor `LastTurn` nor the two together.
 - **Looked for** on 2026-12-25 in `TurnWindow`, `HistoryWindow`, `QuantityRef`, `ControlWindow`, by `last`, `since`, `window`.
-
-## IterationCategory::ColorPair
-
-- **Says**: "for each color pair" (Niv-Mizzet Reborn: "For each color pair, choose a card that's exactly those colors from among
-  them").
-- **Declared** in `types/ability.rs`, `IterationCategory`:
-
-```rust
-    /// CR 105.5: the ten color pairs; a member matches objects that are exactly those two colors.
-    ColorPair,
-```
-
-- **Without it**: nothing changes, it is one more value.
-- **Today**: the choice is parked, and of "Put the chosen cards into your hand and the rest on the bottom of your library" the second
-  half alone stands. `Color` and `CardType` have a member for each color and each type; a card of two colors is of both.
-- **Looked for** on 2026-12-25 in `IterationCategory`, `SharedQuality`, `CategoryChooserScope`, `Effect`, by `pair`, `category`,
-  `colors`.
-
-## ForEachCategoryAction::ChooseFromPool
-
-- **Says**: "for each ..., choose a card ... from among them" (Niv-Mizzet Reborn).
-- **Declared** in `types/ability.rs`, `ForEachCategoryAction`, on the wire `choose_from_pool`:
-
-```rust
-    /// CR 608.2d: choose one object of the bound member from the pool the instruction before made. The picks are the
-    /// instruction's result (`declares_return_result`), taken by `TargetFilter::ChoiceResult` as `ChooseFromZone`'s are.
-    ChooseFromPool {
-        /// When true ("you may choose"), each member's pick is optional.
-        #[serde(default)]
-        up_to: bool,
-    },
-```
-
-- **Without it**: nothing changes, it is one more action.
-- **Today**: `ExileFromPool` moves the pick (Portent of Calamity) and `PutCounter` is on the battlefield. `Effect::ChooseFromZone`
-  chooses from the pool and has no member in turn. The sentence behind the choice stands in phase's own form, as in Manifold Insights.
-- **Looked for** on 2026-12-25 in `ForEachCategoryAction`, `Effect`, `Chooser`, by `pool`, `choose`, `category`.
 
 ## TurnWindow::OwnLastTurn
 
