@@ -22,9 +22,10 @@ prices paid at each use (`life_impact.card_use_turns` read the line without it).
 and the counter of Security Bypass's connive had no reading at all.
 
 **Once, as before:** a trigger whose use gives up the thing that hands it out ("you may sacrifice Sunfire
-Torch") or its bearer (Morgul-Knife Wound's exile). Not read: a trigger handed to a land (Farmstead), one of
-a card that is a creature itself while it is on none (bestow, living weapon), an amount the event brings
-("that many counters", Light of Promise).
+Torch") or its bearer (Morgul-Knife Wound's exile). Not read, and as it was: a trigger under a condition of
+its own ("attacks alone", Voltaic Whip; "if you have ten or more cards in hand", Nerd Rage), one handed to a
+land (Farmstead), one of a card that is a creature itself while it is on none (bestow, living weapon), an
+amount the event brings ("that many counters", Light of Promise).
 
 **On limited the card's own count takes its place** (G769). `data/own_counts.json` holds, beside a card's
 `lines`, what a paragraph hands on (`handed`): the uses the log writes under the ability's own number, over

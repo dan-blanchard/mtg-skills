@@ -458,12 +458,15 @@ def of_its_bearer(
     for ("Equipped creature has 'Whenever this creature attacks, you gain 1 life'"),
     read with that creature as the card itself (CR 113.8: its controller's ability);
     ``theirs``: an opponent's creature. ``None`` for no trigger, for one no row answers,
-    for a land's or another noncreature's, and for one that goes off once in all: its
-    use gives up the thing that hands it out ("you may sacrifice Sunfire Torch"), or its
-    bearer."""
+    for a land's or another noncreature's, for one under a condition of its own, which
+    no family reads there ("attacks alone"; "if you have ten or more cards in hand"),
+    and for one that goes off once in all: its use gives up the thing that hands it out
+    ("you may sacrifice Sunfire Torch"), or its bearer."""
     from mtg_utils._analysis.links.deaths import _carries_a_creature
 
     if not isinstance(trigger, TypedMirrorNode) or not _carries_a_creature(tree):
+        return None
+    if getattr(trigger, "condition", None) not in (None, MISSING):
         return None
     unit = trigger_def_unit(trigger, 0)
     face = replace(tree, units=(unit,), card_types=("Creature",), card_subtypes=())

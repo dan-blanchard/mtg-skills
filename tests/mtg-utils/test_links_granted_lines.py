@@ -79,6 +79,14 @@ def test_a_step_of_the_player_who_has_the_bearer():
     assert 1.6 < ours < 5
 
 
+# invariant: a condition of the trigger itself is read by no family, so nothing is added
+def test_a_trigger_under_a_condition_of_its_own_stays_as_it_was():
+    """+10/+10 "if you have ten or more cards in hand" is no +10/+10 at each attack, and
+    a creature seldom attacks alone (CR 506.5)."""
+    assert _figure("Nerd Rage", "boosts", "yours", COMMANDER) == 0
+    assert _figure("Voltaic Whip", "card draw", "yours", COMMANDER) < 0.95
+
+
 # invariant: what gives the thing or its bearer up goes off once
 @pytest.mark.parametrize(
     ("name", "family", "part", "low", "high"),
