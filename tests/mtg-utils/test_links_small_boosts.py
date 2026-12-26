@@ -216,7 +216,8 @@ def test_a_boost_worth_less_than_its_price_leaves_the_other_line_its_own():
     """Nemata, Primeval Warden: "{G}, Sacrifice a Saproling: +2/+2" is not used; "{1}{B},
     Sacrifice two Saprolings: Draw a card" is, .058 times, two creatures each."""
     card = testkit.test_card("Nemata, Primeval Warden")
-    assert _figures(card)["yours"].value == 0
+    pump = _figures(card)["yours"]
+    assert (pump.value, pump.words) == (0, (ab.ABOVE_ITS_WORTH,))
     paid = {o.part: o for o in f.figures_of(f.by_name("leave"), card, im.LIMITED, None)}
     assert 0.10 <= paid["yours: paid"].value <= 0.13
 
