@@ -34,3 +34,8 @@ An Aura that gives its creature up holds it for longer where that comes less oft
 Redemption's lock .57 for .16 of a creature beside .237 exiled for .612.
 
 With the counts off no figure moves, on limited or any other board.
+
+## BEFORE ANYTHING READS THESE
+
+Of the removal lines with a count, 1.36 of the pool's play, .843 now stand within a quarter of the log's uses (.592 before);
+the rest are named in the backlog. An independent check reads the thirty cards that move most and thirty by lot.

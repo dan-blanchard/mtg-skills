@@ -72,6 +72,7 @@ def _given_up(card: dict, board: str) -> float:
 
 
 @pytest.mark.parametrize(("board", "hand"), [("limited", 0.1008), ("brawl", 0.0934)])
+# invariant: its kind's rate, asked of the board without the counts since they are read
 def test_a_counter_held_in_play_stops_and_costs_as_often(board, hand):
     """By its kind's rate; its own count is ``test_links_own_uses_removal``'s."""
     card, kinds = testkit.test_card("Diversion Unit"), _by_kind(board)
@@ -86,6 +87,7 @@ def test_a_counter_held_in_play_stops_and_costs_as_often(board, hand):
 @pytest.mark.parametrize(
     ("name", "word"), [("Unyaro Griffin", "LATER"), ("Ouphe Vandals", "ABILITIES")]
 )
+# invariant: the helper reads the board without the counts
 def test_a_counter_no_stop_is_counted_for_gives_nothing_up(name, word):
     card = testkit.test_card(name)
     got = ci.spells_stopped(card, BOARDS["limited"])
