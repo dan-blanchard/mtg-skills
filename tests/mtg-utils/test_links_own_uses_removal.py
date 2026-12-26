@@ -218,6 +218,7 @@ def test_any_target_may_have_been_a_player():
     assert 0.42 < got < 0.526 * 0.921 - 0.02
 
 
+# invariant: the count does not say a player was meant: the chance of a creature stays
 def test_two_damage_to_any_target_may_have_been_a_players():
     """Longhorn Sharpshooter, "When this card becomes plotted, it deals 2 damage to any
     target": .766 a copy. Two damage kills .826 of what it hits, .915 by its turn:
@@ -227,6 +228,7 @@ def test_two_damage_to_any_target_may_have_been_a_players():
     assert 0.45 < _parts("Longhorn Sharpshooter")["theirs"] < 0.54
 
 
+# invariant: the count is the line's, and its other option may have been the one
 def test_one_option_of_a_choice_may_not_have_been_the_one():
     """Downwind Ambusher, "choose one: Target creature an opponent controls gets -1/-1;
     or Destroy target creature an opponent controls that was dealt damage this turn":
@@ -237,6 +239,7 @@ def test_one_option_of_a_choice_may_not_have_been_the_one():
     assert 0.45 < _parts(name)["theirs"] < 0.56
 
 
+# invariant: which of the two it took nobody counted
 def test_a_line_that_takes_a_creature_too_keeps_its_chance_of_an_artifact():
     """Mystical Tether, "exile target artifact or creature an opponent controls": .824
     a copy, a target there each time, but an artifact on three boards of ten."""
@@ -245,6 +248,7 @@ def test_a_line_that_takes_a_creature_too_keeps_its_chance_of_an_artifact():
     assert 0.68 < parts["theirs"] < 0.824 * 0.915
 
 
+# invariant: the share that took the offer had the token to give
 def test_a_token_given_up_for_an_offer_taken_was_there():
     """Shire Shirriff, "you may sacrifice a token. When you do, exile target creature":
     .834 a copy, .621 of them taken, each with a token to give up: .518, nine in ten of
@@ -255,6 +259,7 @@ def test_a_token_given_up_for_an_offer_taken_was_there():
     assert 0.44 < parts["yours: paid"] < 0.49
 
 
+# invariant: price and purchase are of the same uses, counted or not
 def test_a_price_of_an_uncounted_purchase_stays_with_it():
     """Greta, Sweettooth Scourge gives a Food up for a +1/+1 counter, whose number reads
     no count yet, and for a card, .362 a copy at most, whose number does (G793): the
@@ -265,6 +270,7 @@ def test_a_price_of_an_uncounted_purchase_stays_with_it():
     assert parts["yours: paid token"] == pytest.approx(counters + 0.362, abs=0.01)
 
 
+# invariant: the count holds the refusals too
 def test_an_offered_loss_nobody_counted_is_a_ceiling():
     """Rotisserie Elemental, "Whenever this creature deals combat damage to a player,
     put a skewer counter on it. Then you may sacrifice it": offered 1.574 times a copy,
