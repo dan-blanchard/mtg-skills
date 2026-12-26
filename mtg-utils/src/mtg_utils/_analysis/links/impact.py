@@ -3672,8 +3672,7 @@ def _of_one_there(
     line's count holds (CR 603.3d), so all of it that is left is whether it takes that
     creature. A price is paid in full."""
     if link.role == "cost":
-        paid = (link.amount or 1) * link.mode_times
-        return paid * _chance(link, board) if _sides(link, side) else 0.0
+        return _paid_a_use(link) * _chance(link, board) if _sides(link, side) else 0.0
     plain = replace(link, own_use=None)
     got = per_use(
         plain, board, side, stays, turn, yours_to_pick=yours_to_pick, itself=itself
@@ -5459,26 +5458,37 @@ def uses_by_turn(
     from mtg_utils._analysis.links import own_counts
 
     ours = tuple((int(turn), used) for turn, used in profile)
-    got = own_counts.level(link, ours, lambda turn: _met_a_use(link, board, turn))
+    got = own_counts.level(
+        link, ours, lambda turn: _met_a_use(link, board, stays, turn)
+    )
     if got == ours:
         return count, profile
     return math.fsum(used for _turn, used in got), got
 
 
-def _met_a_use(link: DeathLink, board: Board, turn: int) -> float:
+def _met_a_use(link: DeathLink, board: Board, stays: Stays, turn: int) -> float:
     """The share of a turn's uses :func:`per_use` still takes off a link whose line's
     count only bounds it, for what that count holds: the line's own condition, and that
-    a target was there."""
+    what it takes was there, a target (CR 603.3d) or the price (CR 602.2b). Off the
+    card's own leaving it takes nothing."""
     own = link.own_use
-    if own is None:
+    if own is None or link.whose == "self":
         return 1.0
     met = 1.0
     if own.asked:
         met = board.conditional if link.held_share is None else link.held_share
-    if not own.there or link.role == "cost" or link.whose == "self":
+    if not own.there:
         return met
     side: Side = "theirs" if link.whose != "yours" else "yours"
-    return met * _a_target_there(link, board, side, "", turn)
+    if link.role != "cost":
+        return met * _a_target_there(link, board, side, stays, turn)
+    plain = replace(link, own_use=None, conditional=False, held_share=None, branch=())
+    return met * per_use(plain, board, side, stays, turn) / _paid_a_use(link)
+
+
+def _paid_a_use(link: DeathLink) -> int:
+    """How many permanents one use of the price ``link`` gives up."""
+    return (link.amount or 1) * link.mode_times
 
 
 def _kinds_uses(
