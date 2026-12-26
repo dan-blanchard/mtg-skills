@@ -29,6 +29,8 @@ from mtg_utils._analysis.links import trick_impact as ti
 from mtg_utils._analysis.links.impact import BOARDS, BRAWL, LIMITED
 
 COUNTED = BOARDS["limited"]
+#: The part of a save: how many of your creatures it keeps.
+KEPT = "yours, kept by a save"
 
 
 def _by_turn(card, board, value=None):
@@ -501,6 +503,40 @@ def test_an_ambush_is_worth_its_own_casts_over_those_of_the_rows_cards():
     kind = sum(_casts(card, LIMITED).values())
     assert row["own_casts"] < kind - 0.05
     assert ai._on_board(card, LIMITED, row)[0] == pytest.approx(1)
+
+
+# ── A save, a phasing and a counter, a cast at a time ────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "figure", "low", "high"),
+    [
+        # .656 casts: the row "a lasting boost, aimed answers" keeps .0611 on its .692
+        # casts a copy, .0883 a cast: .058
+        ("Slip Out the Back", ("protection", KEPT), 0.055, 0.061),
+        # .602 casts on turn 8.4: .0725 with the mana of one kick, .026 of two, a
+        # creature saved a kick, at the .95 delivered: .115
+        ("Temporal Firestorm", ("protection", KEPT), 0.108, 0.122),
+        # .721 casts: "a lasting boost, destruction" keeps .0429 on .680, .0631 a cast.
+        # Each logged cast gave its creature up: .0455, and no .92 of it
+        ("Duty Beyond Death", ("protection", KEPT), 0.043, 0.048),
+        # .615 casts: "a keyword alone, aimed answers" keeps .0349 on .330 counted casts
+        # (half of its copies are a two-faced card's, whose casts were not counted),
+        # .106 a cast: .065. By the moments its own casts fell on .112 a cast: .069
+        ("Fleeting Reflection", ("protection", KEPT), 0.062, 0.069),
+        # .864 casts for its kind's .840, whose uses are worth .950 points: .98
+        ("Blink Dog", ("protection", "yours"), 0.95, 1.01),
+        # .739 casts, .571 creatures a cast (.368 black for good, .203 for a round): .422
+        ("Divine Smite", ("removal", "theirs"), 0.40, 0.44),
+        # .854 casts: the counter 2.05 points on turn 3, 2.5 on turns 4 to 6, 1.8 by turn
+        # 12: 1.94; and one use of vigilance, .206 a cast: 2.12
+        ("Dig Site Inventory", ("boosts", "yours"), 2.05, 2.20),
+    ],
+)
+def test_what_one_cast_brings_comes_as_often_as_the_card_was_cast(
+    name, figure, low, high
+):
+    assert low < _figure(testkit.test_card(name), figure) < high
 
 
 # ── Counterspells ─────────────────────────────────────────────────────────────

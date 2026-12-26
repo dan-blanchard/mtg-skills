@@ -36,6 +36,15 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   that reach it, is its kind's. (i) Not yet following the count: `land_uses`, `five_colours`, a creature's own counter
   ability (Diversion Unit), and a land that gains 1 life, which the log has gaining 1.00 each time it is played and we read
   at .95 (5% low on 25 lands).
+- **Own casts laid over the raises, the looks and the saves: what the joining left** (2026-12-25; the hands in
+  `impact/join-next-56/my-figures.md`). (a) A targeted spell's boost is still taken at the chance that a creature of yours is
+  there, though a logged cast had its target (CR 601.2c): Dig Site Inventory 2.12 points, about 2.29 without. (b) The row of the
+  hexproof-only instants in `protection_saves.json` counts 29,010 copies of Sejiri Shelter // Sejiri Glacier and none of their
+  casts: right a cast, 2.2 times too low a copy, so LOW wherever no own casts are read (Brawl, Commander). (c) Duty Beyond Death
+  saves at its row's moments, two thirds of its casts are on its own attack: .045 kept, .027 by its own. (d) Temporal
+  Firestorm is kicked by the mana of its turns .125 times a copy, .28 by the mana its casts spent. (e) Olivia, Mobilized for War is
+  paid for .81 times a copy, her count, and gives haste 1.44 times: boosts read no counts yet (G793 (2)); so do Furyblade Vampire,
+  Hardened Academic, Possessed Goat and Lotleth Troll.
 - **A card's own counts: what the slice `own-door` left** (2026-12-25; ADR-0070's amendment "a counted line is used as often as it
   was"; tables in `~/mtg/tuner-work/cause-graph/impact/own-door/`). Removal, bodies, tokens, mana, boosts and counters do not read
   the counts yet: each adds its link to `own_counts.READ_BY` and reads `on` and `level`. Until then a price and what it buys
