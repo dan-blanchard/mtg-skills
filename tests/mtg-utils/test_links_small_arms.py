@@ -27,16 +27,18 @@ from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.enters import card_enter_links
-from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.impact import BOARDS, BY_KIND
 from mtg_utils.testkit import test_card
 
 LIMITED = BOARDS["limited"]
+#: The same board without the cards' own logged counts: what a card of the kind does.
+KINDS = BY_KIND["limited"]
 LEAVE = fm.by_name("leave")
 
 
-def _figures(name, family):
+def _figures(name, family, board=LIMITED):
     """The figures of one number of the card, by part."""
-    read = vr.card_readout(test_card(name), LIMITED)
+    read = vr.card_readout(test_card(name), board)
     assert not read.errors
     (figs,) = [one.figures for one in read.families if one.family == family]
     return {fig.part: fig.value for fig in figs}
@@ -163,7 +165,7 @@ def test_the_hero_put_and_the_card_drawn_are_options_of_one_choice():
     """Origin of the Avengers, chapter II: "If you don't, draw a card": one of the two,
     each at its full number, the card at the .70 chapters its own line has."""
     card = test_card("Origin of the Avengers")
-    beside, put, drawn = vr.option_readouts(card, LIMITED)
+    beside, put, drawn = vr.option_readouts(card, KINDS)
     assert (put.option.choice, put.option.chosen, put.option.printed) == (
         drawn.option.choice,
         1,
@@ -363,15 +365,15 @@ def test_an_upkeep_finds_what_the_turn_before_left():
     artifacts" (CR 503.1a: before your main phase): the third upkeep finds the second
     turn's boards (.001), then .02, .07, .14, .19, .23, .26 of them. Asked of the same
     turn's end it read .43."""
-    got = _figures("Inventors' Fair", "life")
+    got = _figures("Inventors' Fair", "life", KINDS)
     assert 0.34 < got["yours"] < 0.40
 
 
 # invariant: an opponent with more lands than you is counted at your turn's START, and
 # their upkeep comes right after your turn: neither is asked of a turn before
 def test_what_is_counted_at_the_start_and_an_opponents_upkeep_stay():
-    assert 0.33 < _figures("Discerning Financier", "card draw")["yours"] < 0.41
-    assert 4.6 < _figures("Manic Scribe", "mill")["theirs"] < 5.5
+    assert 0.33 < _figures("Discerning Financier", "card draw", KINDS)["yours"] < 0.41
+    assert 4.6 < _figures("Manic Scribe", "mill", KINDS)["theirs"] < 5.5
 
 
 # invariant: "you may sacrifice another creature. If you do" (Rhovanion Rampager) is a
@@ -412,7 +414,7 @@ def test_a_counter_placed_on_a_cast_from_elsewhere_is_the_second_casts():
     """Antiquities on the Loose: its flashback at six mana comes about .5 times a game;
     two 2/2 tokens and .8 Spirits there each a band up, at 3.9 points a creature that
     crosses and is not dead by then: 3.4 to 5.6."""
-    got = _figures("Antiquities on the Loose", "second cast")
+    got = _figures("Antiquities on the Loose", "second cast", KINDS)
     parts = {k.partition("): ")[2]: v for k, v in got.items()}
     assert 3.3 < parts["boosts: yours"] < 5.7
     assert 1.0 < parts["boosts: counters placed"] < 1.8
@@ -435,12 +437,12 @@ def test_the_tap_a_counters_creature_is_handed_is_one_attack_of_it():
     turns: .44 taps, beside the .44 of its own attacks."""
     card = test_card("Bola Slinger")
     own, handed = sorted(
-        (tap_impact.link_tapped(card, link, LIMITED).tapped, link.handed)
+        (tap_impact.link_tapped(card, link, KINDS).tapped, link.handed)
         for link in taps.card_tap_links(card)
     )
     assert {own[1], handed[1]} == {"", taps.ITS_ATTACK}
     assert 0.36 < min(own[0], handed[0]) <= max(own[0], handed[0]) < 0.52
-    got = _figures("Bola Slinger", "taps")["theirs: tapped"]
+    got = _figures("Bola Slinger", "taps", KINDS)["theirs: tapped"]
     assert got == pytest.approx(own[0] + handed[0], abs=0.001)
     assert _silent("Bola Slinger") == set()
 
@@ -457,8 +459,11 @@ def test_the_tap_an_equipped_creature_has_is_used_as_an_ability_is(name):
 def test_an_equipments_ability_is_counted_once_whatever_it_costs():
     """Trusty Boomerang's {1} and Wrench's {3} read alike: what an ability on another
     permanent does later has no rate (LOW; row W5.handed_tap says so)."""
-    one = _figures("Trusty Boomerang", "taps")["theirs: tapped"]
-    assert one == pytest.approx(_figures("Wrench", "taps")["theirs: tapped"], abs=0.02)
+    one, other = (
+        _figures(name, "taps", KINDS)["theirs: tapped"]
+        for name in ("Trusty Boomerang", "Wrench")
+    )
+    assert one == pytest.approx(other, abs=0.02)
     (link,) = taps.card_tap_links(test_card("Trusty Boomerang"))
     assert tap_impact.HANDED_ROW == "W5.handed_tap"
     assert "counted ONCE" in qp.row(tap_impact.HANDED_ROW)["why"]
@@ -485,7 +490,7 @@ def test_a_tap_a_token_equipment_hands_on_stays_unread():
 def test_a_creature_tapped_for_what_follows_is_one_of_yours_tapped():
     """Spider-Man, To the Rescue: once an arrival (.84 of a three-mana creature's)."""
     card = test_card("Spider-Man, To the Rescue")
-    got = tap_impact.permanents_tapped(card, LIMITED)
+    got = tap_impact.permanents_tapped(card, KINDS)
     assert 0.75 < got.own < 0.9
     assert (got.tapped, got.kept) == (0, 0)
     assert _silent("Spider-Man, To the Rescue") == set()
@@ -494,11 +499,64 @@ def test_a_creature_tapped_for_what_follows_is_one_of_yours_tapped():
 def test_a_creature_that_untaps_as_it_deals_its_damage_has_vigilance():
     """Quintessential Katana: +1/+1 and an untap in every combat it lives through: what
     Wrench's +1/+1 and vigilance is worth (both cost {W} and equip for {2})."""
-    got = _figures("Quintessential Katana", "boosts")["yours"]
-    assert got == pytest.approx(_figures("Wrench", "boosts")["yours"], abs=0.001)
+    got = _figures("Quintessential Katana", "boosts", KINDS)["yours"]
+    wrench = _figures("Wrench", "boosts", KINDS)["yours"]
+    assert got == pytest.approx(wrench, abs=0.001)
     assert 3.2 < got < 4.4
     # its "attach it to the Ninja" keeps its word
     assert _silent("Quintessential Katana") == set()
+
+
+# --- the same cards by their own logged games -----------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "family", "part", "low", "high"),
+    [
+        # the upkeep's .365 life, the land played .921 times a copy for its kind's .795:
+        # .423, under the .764 its own upkeep line was logged at
+        ("Inventors' Fair", "life", "yours", 0.41, 0.435),
+        # its {2}{W} line .174 a copy (a Treasure must be there), x .95: .165
+        ("Discerning Financier", "card draw", "yours", 0.155, 0.175),
+        # .889 casts x 3 cards and at most .815 upkeeps x 3: 5.11
+        ("Manic Scribe", "mill", "theirs", 4.95, 5.15),
+        # cast .871 times for its kind's .763, .6 of a turn sooner: over 5.38 x 1.142 =
+        # 6.14 points, and over 1.39 x 1.142 = 1.59 of them by the counters
+        ("Antiquities on the Loose", "second cast", "boosts: yours", 6.1, 6.6),
+        (
+            "Antiquities on the Loose",
+            "second cast",
+            "boosts: counters placed",
+            1.57,
+            1.7,
+        ),
+        # its own attacks 1.242 as logged; the creature it hands the line to attacks on
+        # .555 of its .88 arrivals, another creature's attack: .489; 1.73 of both
+        ("Bola Slinger", "taps", "theirs: tapped", 1.68, 1.78),
+        # cast .881 times, as its kind; Wrench .916 times and .4 of a turn sooner: over
+        # .591 x 1.040 = .615
+        ("Trusty Boomerang", "taps", "theirs: tapped", 0.575, 0.605),
+        ("Wrench", "taps", "theirs: tapped", 0.61, 0.66),
+        # its arrival .738 a copy, the tap taken .396 of the times: .292
+        ("Spider-Man, To the Rescue", "taps", "yours: tapped as a price", 0.28, 0.305),
+        # 3.82 points on .881 casts; the Katana's .946, .8 of a turn sooner: over 4.10;
+        # Wrench's .916, .4 sooner: over 3.97
+        ("Quintessential Katana", "boosts", "yours", 4.1, 4.4),
+        ("Wrench", "boosts", "yours", 3.97, 4.15),
+    ],
+)
+def test_a_logged_card_reads_its_own_count(name, family, part, low, high):
+    """What the kinds' board says above, a time, by how often the card itself did it."""
+    got = {k.rpartition("): ")[2]: v for k, v in _figures(name, family).items()}
+    assert low < got[part] < high
+
+
+def test_a_chapters_option_reads_the_chapters_own_count():
+    """Origin of the Avengers came to chapter II .881 times a copy: a card, x .95."""
+    card = test_card("Origin of the Avengers")
+    _, _, drawn = vr.option_readouts(card, LIMITED)
+    (cards,) = [fam for fam in drawn.families if fam.family == "card draw"]
+    assert 0.82 < cards.figures[0].value < 0.855
 
 
 # --- one card each --------------------------------------------------------------------
