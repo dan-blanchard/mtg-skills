@@ -667,6 +667,15 @@ def said(card: dict, link: object, board: Board) -> str:
     )
 
 
+def said_paid(card: dict, uses: Curve) -> str:
+    """The count of a line that is paid for, ``uses`` by own turn, for a readout; ``""``
+    where there is none."""
+    entry = _entry(card)
+    if entry is None or not any(uses):
+        return ""
+    return f"counted: {math.fsum(uses):.2f} a copy, {' + '.join(entry['sets'])}"
+
+
 def once(first: dict, board: Board) -> Board:
     """``board``, on which ``first`` is read a second time (another way to cast it, its
     second cast, a token copy's lines): the counts of its lines are the whole copy's,

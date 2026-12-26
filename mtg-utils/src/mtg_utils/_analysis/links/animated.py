@@ -582,22 +582,32 @@ def _crewed(body: CreatureBody, board: Board, turn: int) -> float:
     return sum(points for _source, _part, points in rows)
 
 
+def _turning(card: dict, how: Becomes) -> bf.Turning:
+    """The paid turning ``how`` is, with the counted uses of its own line."""
+    tree = _front_tree(card)
+    uses = () if tree is None else bf.times_paid(card, tree, how.units)
+    return bf.Turning(bf.PAID, how.mana, chosen=True, uses=uses, stays=stays_as(card))
+
+
 def _standing(card: dict, how: Becomes, board: Board, cast_on: int, turn: int) -> float:
     """The share of the copies cast on ``cast_on`` that have become the creature by the
-    end of own turn ``turn``: the paid curve, or the five colours' own (a copy that left
-    is one that did not: LOW beside the stay), or another of a kind there to tap."""
-    value = printed_value(card)
+    end of own turn ``turn``: by the uses of its own line, else the paid curve, or the
+    five colours' own (a copy that left is one that did not: LOW beside the stay), or
+    another of a kind there to tap."""
+    value, turning = printed_value(card), _turning(card, how)
+    if board.own_counts and turning.uses:
+        return bf.turned(turning, board, cast_on, turn, value)
     if how.taps:
         return waking.another_share(how.taps, board, turn)
     if five_colours.counted(how.five, board):
         return five_colours.used_by(how.five, cast_on, turn, value)
-    return bf.turned(
-        bf.Turning(bf.PAID, how.mana, chosen=True), board, cast_on, turn, value
-    )
+    return bf.turned(turning, board, cast_on, turn, value)
 
 
 def _for_good(card: dict, how: Becomes, body: CreatureBody, board: Board) -> float:
-    """What the creature's rents bring over the card's as it stands."""
+    """What the creature's rents bring over the card's as it stands. By the counted uses
+    of its line, whatever became of the copy, no more than one more creature from each
+    of them on: it stays as one from then on, not as the card did (it may die)."""
     base = card_body(card)
     total = 0.0
     for cast_on, profile in bp.profiles(card, board):
@@ -605,6 +615,9 @@ def _for_good(card: dict, how: Becomes, body: CreatureBody, board: Board) -> flo
             gain = bf._points(body, board, turn) - _crewed(base, board, turn)  # noqa: SLF001
             share = _standing(card, how, board, cast_on, turn)
             total += weight * share * max(0.0, gain)
+    turning = _turning(card, how)
+    if board.own_counts and turning.uses:
+        return min(total, bf.from_then_on(card, turning, body, board))
     return total
 
 
@@ -700,6 +713,22 @@ def _copied(card: dict, how: Becomes, board: Board) -> float:
     return total
 
 
+def paid_said(card: dict, board: Board) -> tuple[str, ...]:
+    """What a readout says of the counted payments that wake ``card``
+    (``back_face.paid_said``), each step's of a card with several."""
+    how, tree = becomes(card), _front_tree(card)
+    if how is None or tree is None:
+        return ()
+    if how.kind != SHAPED:
+        return bf.paid_said(card, _turning(card, how), board)
+    paid = [s for s, _body in ns.bodies(card, tree) if s.kind == ns.PAID]
+    return tuple(
+        word
+        for step in paid
+        for word in bf.paid_said(card, ns.turning(card, step), board)
+    )
+
+
 def asked(card: dict, board: Board) -> float:
     """The mana becoming a creature asks over a game: each new share paid, once."""
     how = becomes(card)
@@ -707,6 +736,8 @@ def asked(card: dict, board: Board) -> float:
         return ns.asked(card, cast("ConceptTree", _front_tree(card)), board)
     if how is None or not how.mana:
         return 0
+    if (spent := bf.payments(_turning(card, how), board)) is not None:
+        return how.mana * spent
     used = 0.0
     for cast_on, profile in bp.profiles(card, board):
         before = 0.0
@@ -780,9 +811,7 @@ def presence(card: dict, board: Board) -> bp.Presence:
         points = (
             _woken(card, how, board)
             if how.kind in (WOKEN, GROWN) or how.body is None
-            else bf.from_then_on(
-                card, bf.Turning(bf.PAID, how.mana, chosen=True), how.body, board
-            )
+            else bf.from_then_on(card, _turning(card, how), how.body, board)
             if how.kind == LAND
             else _for_good(card, how, how.body, board)
         )

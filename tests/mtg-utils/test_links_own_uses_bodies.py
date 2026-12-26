@@ -10,13 +10,20 @@ import pytest
 
 from mtg_utils import testkit
 from mtg_utils._analysis import value_readout
+from mtg_utils._analysis.card_reads import whole
+from mtg_utils._analysis.links import animated as an
+from mtg_utils._analysis.links import back_face as bf
+from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import cast_turn as ct
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import made_body_impact as mb
+from mtg_utils._analysis.links import new_shape as ns
 from mtg_utils._analysis.links import own_counts as oc
 from mtg_utils._analysis.links import token_counts as tc
+from mtg_utils._analysis.links import ways
 from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.impact import BOARDS, LIMITED
+from mtg_utils._card_ir.trees import trees_for
 
 COUNTED = BOARDS["limited"]
 
@@ -186,3 +193,91 @@ def test_what_a_woken_body_costs_is_paid_as_often_as_it_wakes():
     half of it with another use."""
     spent = _figure("Den of the Bugbear", "bodies made (no token)", "the bodies' mana")
     assert 0.25 * 3.2 < -spent < 0.6 * 3.2
+
+
+# ── A card that pays to be another creature ──────────────────────────────────
+
+
+def _paid_turning(name):
+    """How a card pays to be the creature it is not printed as."""
+    card = whole(testkit.test_card(name))
+    how = an.becomes(card)
+    return card, bf.turning(card) if how is None else an._turning(card, how)
+
+
+@pytest.mark.parametrize(
+    ("name", "uses"),
+    [
+        ("Invasion Submersible", 0.822),  # exhaust, waterbend {3}: a 3/3 for good
+        ("Great Hall of the Biblioplex", 0.325),  # {5}: a 2/4, below its kind's
+        ("Balamb Garden, SeeD Academy // Balamb Garden, Airborne", 0.450),
+    ],
+)
+def test_each_payment_of_the_count_turns_one_copy(name, uses):
+    """The shares that have paid by each own turn, times the copies out on it, add up to
+    the counted payments, but for the last ones: on own turn 10 and after more are
+    counted than our stay leaves copies that have not paid."""
+    card, how = _paid_turning(name)
+    board = ways.as_cast(card, COUNTED)
+    assert math.fsum(how.uses) == pytest.approx(uses, abs=0.001)
+    came, value = 0.0, im.printed_value(card)
+    for cast, profile in bp.profiles(card, board):
+        before = 0.0
+        for turn, weight in profile:
+            now = bf.turned(how, board, cast, turn, value)
+            assert before <= now <= 1
+            came += weight * (now - before)
+            before = now
+    assert uses - sum(how.uses[9:]) < came < uses + 0.001
+
+
+def test_a_vehicle_that_wakes_is_one_more_creature_and_no_more():
+    """Invasion Submersible: .82 payments of .88 casts, a turn or two after it. A 3/3 of
+    the third turn is worth some 14 points a copy cast, so 10 to 13 a card; read with an
+    artifact's longer stay it was 15. {3} each time, about half of it with a use."""
+    name = "Invasion Submersible"
+    assert 10 < _figure(name, "creature body", "yours") < 13
+    assert 0.95 < -_figure(name, "creature body", "waking's mana") < 1.4
+
+
+def test_a_turning_with_phyrexian_mana_is_paid_as_often_as_it_was():
+    """Order of the Mirror, "{3}{W/P}: Transform", .480 a copy: 2 life each (CR 107.4f)."""
+    paid = _figure(
+        "Order of the Mirror // Order of the Alabaster Host",
+        "creature body",
+        "turning's life",
+    )
+    assert paid == pytest.approx(-0.96, abs=0.01)
+
+
+def test_a_step_of_its_own_body_is_taken_as_often_as_it_was():
+    """Evolved Sleeper's "{B}: becomes a 2/2" .852 a copy, its {1}{B} after it."""
+    card = testkit.test_card("Evolved Sleeper")
+    tree = trees_for(card)[0]
+    steps = [step for step, _body in ns.bodies(card, tree)]
+    assert math.fsum(ns.turning(card, steps[0]).uses) == pytest.approx(0.852, abs=0.001)
+    readout = value_readout.card_readout(card, COUNTED)
+    (said,) = [
+        figure.words
+        for family in readout.families
+        for figure in family.figures
+        if figure.part == "waking's mana"
+    ]
+    assert "counted: 0.85 a copy, DMU" in " ".join(said)
+
+
+def test_a_price_of_what_else_there_is_keeps_its_own_share():
+    """Westvale Abbey gives five creatures up to turn: a ceiling of .228, far above ours,
+    so its back stands as often as the kind's curve says."""
+    _card, how = _paid_turning("Westvale Abbey // Ormendahl, Profane Prince")
+    assert how.uses == ()
+
+
+def test_the_kinds_board_reads_no_payment_of_the_card():
+    card, how = _paid_turning("Invasion Submersible")
+    bare = replace(how, uses=())
+    for turn in range(3, 9):
+        assert bf.turned(how, LIMITED, 3, turn, 3) == bf.turned(
+            bare, LIMITED, 3, turn, 3
+        )
+    assert not an.paid_said(card, LIMITED)

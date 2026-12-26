@@ -3315,7 +3315,13 @@ def _presence_read(
     waking = an.asked(card, board)
     if waking:
         out.append(
-            Figure("waking's mana", -waking, MANA_WITH_A_USE, qp.QUICK, (TURNING_INFO,))
+            Figure(
+                "waking's mana",
+                -waking,
+                MANA_WITH_A_USE,
+                qp.QUICK,
+                (TURNING_INFO, *an.paid_said(card, board)),
+            )
         )
     again = an.paid_again(card, board)
     if again:
@@ -3323,6 +3329,7 @@ def _presence_read(
             Figure("cast again, its mana", -again, MANA_WITH_A_USE, qp.QUICK, (AGAIN,))
         )
     turning = bf.asked(card, board)
+    paid = bf.paid_said(card, bf.turning(whole(card)), board)
     if turning.mana:
         out.append(
             Figure(
@@ -3330,7 +3337,7 @@ def _presence_read(
                 -turning.mana,
                 MANA_WITH_A_USE,
                 qp.QUICK,
-                (TURNING_INFO,),
+                (TURNING_INFO, *paid),
             )
         )
     if turning.life:
