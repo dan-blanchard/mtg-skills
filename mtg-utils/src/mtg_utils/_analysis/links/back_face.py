@@ -277,9 +277,13 @@ def _cost_leaves(unit: AbilityUnit) -> list[object]:
 
 
 def _asks(unit: AbilityUnit) -> Turning:
-    """The mana, {T} and Phyrexian symbols an ability's cost holds (kind unset), a cut
-    of it for each thing you have read at ONE (LOW)."""
+    """The mana, {T} and Phyrexian symbols an ability's cost holds, or what you may pay
+    as it resolves (kind unset), a cut of it for each thing you have read at ONE
+    (LOW)."""
     leaves = _cost_leaves(unit)
+    for step in unit.effects:
+        if tag_of(step.node) == "PayCost":
+            leaves += iter_cost_leaves(getattr(step.node, "cost", None))
     mana = life = 0
     for cost in (getattr(leaf, "cost", None) for leaf in leaves):
         if tag_of(cost) != "Cost":
@@ -1153,6 +1157,24 @@ def _asked_again(card: dict, how: Turning, board: Board) -> Asked:
     return Asked(used, 0)
 
 
+def turnings(card: dict, how: Turning, board: Board) -> tuple[tuple[int, float], ...]:
+    """Each new share of the copies turned over, on its own turn, once a copy."""
+    casts = (
+        bp.profiles(card, board)
+        if card_body(card).creature or not of_every_cast(how)
+        else _stock(card, board)
+    )
+    value = printed_value(card)
+    out: list[tuple[int, float]] = []
+    for cast, profile in casts:
+        before = 0.0
+        for turn, weight in profile:
+            now = turned(how, board, cast, turn, value)
+            out.append((turn, weight * max(0.0, now - before)))
+            before = now
+    return tuple(out)
+
+
 def asked(card: dict, board: Board) -> Asked:
     """What the turnings ask over a game: each new share turned, once."""
     card = whole(card)
@@ -1167,20 +1189,9 @@ def asked(card: dict, board: Board) -> Asked:
     symbol = back_faces_input()["rules"]["phyrexian_life"]
     if (spent := payments(how, board)) is not None:
         return Asked(how.mana * spent, how.life * symbol * sum(how.uses))
-    casts = (
-        bp.profiles(card, board)
-        if card_body(card).creature or not of_every_cast(how)
-        else _stock(card, board)
-    )
-    value, used, paid = printed_value(card), 0.0, 0.0
-    for cast, profile in casts:
-        before = 0.0
-        for turn, weight in profile:
-            now = turned(how, board, cast, turn, value)
-            new = weight * max(0.0, now - before)
-            used += new * tapped_price_on(turn, "use")
-            paid += new
-            before = now
+    come = turnings(card, how, board)
+    used = sum(new * tapped_price_on(turn, "use") for turn, new in come)
+    paid = sum(new for _turn, new in come)
     return Asked(how.mana * used, how.life * symbol * paid)
 
 

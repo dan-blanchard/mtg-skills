@@ -77,6 +77,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     YOU_AND_OPPONENT_SCOPE,
     _iter_typed_nodes,
     ability_cost,
+    after_their_offer,
     aggregate_filter,
     an_opponent_may,
     attacking_player_side,
@@ -1309,7 +1310,7 @@ def _link(
         and not terms.ends_its_card_at(read.tree, step.node)
         and id(step.node) not in once_with_its_removal(unit)
     )
-    return LifeLink(
+    link = LifeLink(
         card=read.tree.name,
         route=route,
         rule=ROUTES[route],
@@ -1331,6 +1332,9 @@ def _link(
         ),
         **more,
     )
+    if whose != "yours" and after_their_offer(read.root, node):
+        return replace(link, opponent_decides=True)
+    return link
 
 
 def _each_dead(root: object, node: object) -> tuple[str, ...]:
@@ -1504,6 +1508,8 @@ def _token_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
     """A predefined token whose own ability changes life (:data:`LIFE_TOKENS`,
     by its rule), one link a token row: who makes it is the shared read of
     the instruction's player (its ``owner``)."""
+    from mtg_utils._analysis.links import how_many
+
     node = step.node
     name = next((n for n in token_names(node) if n in LIFE_TOKENS), "")
     if not name:
@@ -1514,10 +1520,18 @@ def _token_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
     link = _link(read, step, row.route, name, whose, row.amount)
     # a Role made by a chapter leaves that much later
     chapter = chapter_number(read.unit.node) if link_dies(row) else 0
-    made, made_kind, _ = count_amount(getattr(node, "count", None))
+    count = getattr(node, "count", None)
+    made, made_kind, _ = count_amount(count)
+    counts = link.amount_key
+    if made_kind != "fixed" and not counts:
+        # "create half X Food tokens, rounded up"; any other count stays one, a floor
+        # (The Battle of Bywater counts the creatures its own sweep has left)
+        key, times = how_many.amount_key(count, (), read.way.delivery)
+        counts = key if times == 1 and key.startswith(how_many.X) else ""
     out = replace(
         link,
         made=made if made_kind == "fixed" else None,
+        amount_key=counts,
         rule=f"{row.rule} + 111.2",
         delivery=f"granted:token:{row.delivery}",
         repeatable=False,

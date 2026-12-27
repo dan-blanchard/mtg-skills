@@ -48,8 +48,6 @@ def _near(value: float, hand: float) -> bool:
         ("Lotus Field", "draw", "yours", 0),
         # 6: a Treasure that costs more mana than it gives is made for no mana
         ("The Gold Saucer", "mana", "had a use", 0),
-        ("Collector's Vault", "mana", "had a use", 0),
-        ("Reckless Lackey", "mana", "had a use", 0),
         ("Spiked Pit Trap", "mana", "had a use", 0.361),  # the {5} is the damage's
         ("Narset's Rebuke", "mana", "had a use", 0.74),
         # 3 and 4: 4 damage x .09 of their casts on your turn x 1.48 turns out x .95
@@ -110,6 +108,7 @@ def _near(value: float, hand: float) -> bool:
         ("Izzet Generatorium", "draw", "yours", 0),  # its condition is unread
     ],
 )
+# invariant: two rows left the table, now read (test_links_known_top_b)
 def test_the_reviews_cards(name: str, family: str, part: str, hand: float) -> None:
     assert _near(figure(name, family, part), hand)
 

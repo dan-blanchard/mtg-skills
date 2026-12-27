@@ -2615,6 +2615,18 @@ def made_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part | N
     return qp.quick(part, qp.row(MADE_HASTE_ROW))
 
 
+def made_lifelink(card: dict, board: Board) -> float:
+    """The life that tokens a line made and gave haste AND lifelink gain you as they
+    attack at once: what they deal the opponent (CR 702.15b; LOW: one that is blocked
+    gains you life too)."""
+    parts = [
+        made_haste(link, card, board, "")
+        for link in card_boost_links(card)
+        if "lifelink" in folded_keywords(link)
+    ]
+    return sum(part.life for part in parts if part is not None)
+
+
 def _names_the_made(link: BoostLink, kinds: tuple[str, ...]) -> bool:
     """Whether a grant reaches the tokens its own ability made before it: it names them,
     or every creature of yours, of a type they have."""

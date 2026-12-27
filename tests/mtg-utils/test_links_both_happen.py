@@ -43,8 +43,8 @@ def _figure(name: str, family: str, part: str) -> float:
         ("Kathril, Aspect Warper", "boosts", "yours", 3.23, 3.58),
         # three targets, the second and third where as many creatures are out
         ("Incremental Growth", "boosts", "yours", 4.60, 5.65),
-        # six damage .62, two at another creature .34 where a second one is there
-        ("Conduct Electricity", "removal", "theirs", 0.75, 0.92),
+        # six damage .62, two at a creature TOKEN, there a third of the time: .1
+        ("Conduct Electricity", "removal", "theirs", 0.65, 0.79),
         # -1/-1 on all .48, and the green and white ones of toughness 2 and 3
         ("Glistening Deluge", "removal", "theirs", 0.68, 0.81),
         # the blocking ones and the blocked ones: no creature is both

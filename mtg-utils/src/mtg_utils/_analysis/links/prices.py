@@ -25,7 +25,12 @@ instant speed, for nothing that needs your own turn (it is tapped at the opponen
 of turn, :data:`AT_THEIR_END`), after combat, or for a spell's additional cost
 (:data:`FOR_A_CAST`), and where a land, an artifact or a permanent that lies idle pays
 (:data:`IDLE_PAYS`). A creature's own {T} is no price here (the owner's decision of
-2026-12-15: a body is read gross).
+2026-12-15: a body is read gross); where it is spent at sorcery speed alone, so that it
+gives up an attack or a block (outlast, CR 702.107a), that is said
+(:data:`ITS_OWN_TAP`).
+
+Life you may pay for a cut of what a spell costs ("you may pay 2 life. Those spells cost
+{G} less to cast", CR 118.8): paid where the mana it cuts had a use, stated and LOW.
 
 A counter taken off: what it adds to the creature it is on, for the turns left (the body
 file's ``step``, as a counter placed: ``body_presence.step_at``); the last one of a body
@@ -49,6 +54,8 @@ from mtg_utils._analysis.links import paid as pa
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.back_face import turns_over as _turns_it_over
 from mtg_utils._analysis.links.boosts import card_boost_links
+from mtg_utils._analysis.links.cost_changes import card_cost_links
+from mtg_utils._analysis.links.cost_impact import link_parts
 from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.deaths import ability_key, ability_use_kind
 from mtg_utils._analysis.links.impact import (
@@ -89,11 +96,13 @@ OWN_COUNTERS, OTHER_COUNTERS = "own_counters", "other_counters"
 KEPT = "mana"
 YARD = "graveyard_cards"
 ITSELF = "the_card"
+OWN_TAP = "tap_self"
+LIFE = "life"
 #: What another family's figure holds (``paid.given``, ``draw_impact.cards_lost``,
 #: ``life_impact.life_moved``): said here only where it is not paid.
 _GIVEN = {
     "discard": "a card discarded",
-    "life": "life paid",
+    LIFE: "life paid",
     ITSELF: "the card itself",
     "named_sacrifice": "a permanent of yours given up",
     "plain_creature": "a creature of yours given up",
@@ -102,7 +111,7 @@ _GIVEN = {
 #: The leaves a cast from another zone asks beside its mana, by what they take.
 _ASKED = {
     "Discard": "discard",
-    "PayLife": "life",
+    "PayLife": LIFE,
     "Sacrifice": "named_sacrifice",
 }
 #: Any other price of such a cast (cards exiled, counters taken off).
@@ -132,6 +141,11 @@ FORAGE_FREE = (
     "priced at nothing: three cards of your graveyard go before a Food, and no number "
     "gives those a worth"
 )
+ITS_OWN_TAP = (
+    "priced at nothing: a creature's points hold its other text too, a use that taps "
+    "it among them"
+)
+FOR_A_CUT = "life paid for a cheaper spell, where the mana it cuts had a use (low)"
 A_CAST_ALLOWED = "open: asked of each cast it allows, and nobody counts those here"
 
 _SADDLE, _SADDLED, _ENLISTED = "Saddle", "IsSaddled", "Enlisted"
@@ -160,8 +174,8 @@ class Price:
     leaf: str
     count: int | None
     uses: float = 0.0
-    #: Points of win chance, mana that had a use for :data:`KEPT`, or the lands gone for
-    #: :data:`ITSELF`; below 0.
+    #: Points of win chance, mana that had a use for :data:`KEPT`, the lands gone for
+    #: :data:`ITSELF`, or life for :data:`LIFE`; below 0.
     value: float = 0.0
     word: str = ""
     #: The option of a choice whose line asks it (``choices.Option``), ``None`` for
@@ -640,7 +654,7 @@ def _unpaid(
     buys = pa.bought(card, asked, board).what
     word = NOTHING_BOUGHT if buys == (NOTHING_BOUGHT,) else ""
     if (
-        one.what == "life"
+        one.what == LIFE
         and "life" not in buys
         and asked.ability in pa.declined(card, board)
     ):
@@ -661,6 +675,12 @@ def _price_of(
         return Price(f"{tree.name}|{at}", YARD, one.leaf, one.count, word=YARD_FREE)
     if one.what == KEPT and one.leaf == _UPKEEP_LEAF:
         return _kept(card, tree, at, key, one, board)
+    if (
+        one.what == OWN_TAP
+        and tree.is_type("Creature")
+        and not at_instant_speed(tree, tree.units[at])
+    ):
+        return Price(f"{tree.name}|{at}", OWN_TAP, one.leaf, None, word=ITS_OWN_TAP)
     if one.what == ITSELF and one.leaf == _EXILED and _ends_its_land(tree, at):
         return _land_exiled(card, tree, at, one, board)
     if one.what in _GIVEN and one.when in ("activation", "resolution"):
@@ -713,6 +733,22 @@ def _of_casts_allowed(tree: ConceptTree) -> list[Price]:
     return out
 
 
+def _life_for_a_cut(card: dict, board: Board) -> list[Price]:
+    """The life you may pay to have your spells cost less (``CostLink.extra``), once
+    for each cut whose mana had a use."""
+    out: list[Price] = []
+    for link in card_cost_links(card):
+        what, _colon, life = link.extra.partition(":")
+        cut = (link.amount or 0) + len(link.shards)
+        if not (link.optional and link.whose == "yours" and what == LIFE and cut):
+            continue
+        saved = dict(link_parts(card, link, board)).get("yours_used")
+        uses = saved.value / cut if saved is not None else 0.0
+        lost = -uses * int(life)
+        out.append(Price(link.unit, LIFE, link.verb, int(life), uses, lost, FOR_A_CUT))
+    return out
+
+
 def prices(card: dict, board: Board) -> tuple[Price, ...]:
     """Every price of ``card`` no effect's number holds, one a line and kind; of a part
     of the card (``card_reads.part_of``), those its own lines ask."""
@@ -727,7 +763,7 @@ def prices(card: dict, board: Board) -> tuple[Price, ...]:
                 out.append(replace(got, option=option))
         out += [*_keyword_taps(full, tree, board), *_of_casts_allowed(tree)]
         out += _foraged(tree)
-    out += _second_cast_taps(full)
+    out += [*_second_cast_taps(full), *_life_for_a_cut(full, board)]
     return of_part(card, tuple(out))
 
 
@@ -738,6 +774,7 @@ _TAKES = {
     YARD: "cards of your graveyard exiled",
     OWN_COUNTERS: "of its own counters removed",
     OTHER_COUNTERS: "counters removed from permanents of yours",
+    OWN_TAP: "the creature itself tapped",
     ELSE: "cards or counters of yours",
 }
 
@@ -770,11 +807,14 @@ __all__ = [
     "COUNTER",
     "CREW",
     "FOR_A_CAST",
+    "FOR_A_CUT",
     "GIVEN_UP",
     "IDLE_PAYS",
     "IN_PLACE",
     "ITSELF",
+    "ITS_OWN_TAP",
     "LAND_GONE",
+    "LIFE",
     "NOTHING_BOUGHT",
     "NO_FIGURE",
     "OPEN",

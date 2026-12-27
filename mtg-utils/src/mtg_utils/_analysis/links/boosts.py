@@ -3402,7 +3402,7 @@ def event_read(tree: ConceptTree, unit: AbilityUnit) -> tuple[dict[str, Any], bo
         if not (kind or kinds):
             kind = how_often.kind_and_value(wait.narrowed)
         narrowed = not kind
-        kind = kind or least_kind(kinds, wait.narrowed)
+        kind = kind or least_kind(kinds, (*wait.narrowed, *_least_of_its_values(trig)))
         arms = [
             arm
             for token in _watch_narrowed(unit)
@@ -3646,6 +3646,19 @@ _BY_A_KIND = frozenset({"dies", "leaves", "attacks", "deals_damage"})
 
 #: A watched attacker's predicates the attack rows already hold.
 _WATCH_PLAIN = frozenset({"Attacking", "Another"})
+
+
+def _least_of_its_values(trig: object) -> tuple[str, ...]:
+    """The least mana value a cast trigger's spell may have, where its filter names each
+    ("a creature spell with mana value 4, 5, or 6"), as the token of "that much or
+    greater": HIGH by the dearer ones."""
+    for node in iter_typed_nodes(getattr(trig, "valid_card", None)):
+        asked = list_field(node, "props") if tag_of(node) == "AnyOf" else []
+        ways = [(tag_of(one), str(getattr(one, "comparator", ""))) for one in asked]
+        if ways and set(ways) == {("Cmc", "EQ")}:
+            each = [getattr(getattr(one, "value", None), "value", 0) for one in asked]
+            return (f"Cmc:GE:{min(each)}",)
+    return ()
 
 
 def _watch_narrowed(unit: AbilityUnit) -> tuple[str, ...]:

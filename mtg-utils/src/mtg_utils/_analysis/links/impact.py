@@ -2234,7 +2234,9 @@ class Board:
         - ``"presence"``: what a creature IS (colour, colour count, creature
           type, keyword, supertype, card type, an "or" of them, measured as
           the or), the measured presence p of a matching opposing creature
-          over any creature (:attr:`presence`, ``m9_presence.py``);
+          over any creature (:attr:`presence`, ``m9_presence.py``); a creature token
+          on limited, where the decks that make them make several, by the counted
+          share of own turns that hold one (:func:`_token_there`);
         - ``"curve"``: a size bound or another kind with a measured share s,
           ``1 - (1 - s)^k`` (:attr:`timed_named_k`, fitted);
         - ``"stated"``: a share resting on a stated default that presence
@@ -2267,6 +2269,8 @@ class Board:
                 got, why = 1 - (1 - measured) ** self.opponents, "figure"
             elif token in presence and _identity(token):
                 got, why = 1 - (1 - presence[token]) ** self.opponents, "presence"
+            elif token == "Token" and (there := _token_there(self)) is not None:
+                got, why = there, "presence"
             elif self.names_stated((token,)):
                 # INTERIM (the sixth review): a share on a stated default
                 # presence does not cover lifts no kill over a line
@@ -3421,7 +3425,21 @@ def _sides(link: DeathLink, side: Side) -> tuple[str, ...]:
     """The one-player sides ``side`` names that ``link`` can take a creature
     from: ``"any"`` is yours and theirs."""
     wanted = ("theirs", "yours") if side == "any" else (side,)
-    return tuple(one for one in wanted if link.whose in ("either", one))
+    whose = "theirs" if _in_their_attack(link) else link.whose
+    return tuple(one for one in wanted if whose in ("either", one))
+
+
+def _in_their_attack(link: DeathLink) -> bool:
+    """Whether a spell takes every attacking creature, whoever's: only the active
+    player's creatures attack (CR 508.1a), and its caster waits for the opponent's. One
+    aimed at a player (Settle the Wreckage) may be aimed at yourself, for its lands."""
+    return (
+        link.whose == "either"
+        and link.reach == "all"
+        and not link.one_player
+        and link.delivery == "spell"
+        and "Attacking" in link.narrowed
+    )
 
 
 def _edict(link: DeathLink) -> bool:
@@ -3443,6 +3461,11 @@ def _kept_on(link: DeathLink, sides: tuple[str, ...]) -> int:
     of ``Not:chosen`` (:meth:`Board.names`: the ones kept are theirs)."""
     if link.kept_in_all and sides != ("yours",):
         return 0
+    if link.reach == "all" and sides == ("yours",) and not link.keeps:
+        # the creature that deals its power "to each other creature" (Waltz of Rage),
+        # and the one an earlier instruction made too big for the sweep
+        spared = any(size > (link.amount or size) for size in link.resized)
+        return int(link.spares_dealer or spared)
     return link.keeps
 
 
@@ -3715,6 +3738,8 @@ def per_use(
         # controller keeps ``keeps`` of their own (:func:`_kept_on`)
         players = 1 if one_players else board.players(sides[0])
         count = players * board.past_kept(sides[0], kept, named, spread_turn) * takes
+        if link.counted_amount:
+            count *= board.counted_sweep_share
     elif link.reach == "all":
         count = there * takes
         if sides == ("theirs",) and _timed_sweep(link, board):
@@ -3737,6 +3762,10 @@ def per_use(
             # Avengers Disassembled)
             some = board.modal_sweep_share
             count *= some + (1 - some) * link.taken_beside
+        if sides == ("theirs",) and any(n <= (link.amount or 0) for n in link.resized):
+            # one it was too small for, made small enough first
+            survivors = named * (1.0 - takes)
+            count += board.timed_takes((("theirs", 1),), survivors, 1)
         if link.counted_amount:
             # its damage or -N/-N a count the board has no figure for
             # (energy paid, cards exiled, lands destroyed this way): the
@@ -5652,6 +5681,19 @@ def _swept(
     minus used again as counted (:func:`used_again`)."""
     profile = used_again(profile, link.loyalty, board)
     return (sum(used for _t, used in profile), profile)
+
+
+def _token_there(board: Board) -> float | None:
+    """How often a player with a creature has a creature TOKEN, over a game's turns
+    (``data/kinds_held.json``, limited alone; yours, for either side: stated)."""
+    from mtg_utils._analysis.links import having
+
+    if not having.counted_on(board):
+        return None
+    held = having.kinds_held()["held"]["Token"]
+    turns = range(1, min(len(board.reaches), len(held) + 1))
+    some = sum(board.reaches[t] * held[str(t)][0] for t in turns)
+    return some / sum(board.reaches[t] * board.at_least("yours", 1, t) for t in turns)
 
 
 def uses_by_turn(

@@ -159,8 +159,9 @@ MODE_WAITS = "no points: a creature mode of a spree card waits for its own cost"
 
 def waits(link: EnterLink, card: dict) -> str:
     """Why a put of a creature has no points yet, ``""`` where nothing holds it."""
-    # the card's own return has a counted share of its own, whatever it gives up
-    if link.nobody_counts and not link.itself:
+    # the card's own return has a counted share of its own, whatever it gives up; a line
+    # the card's own log counts was seen to come (Briarbridge Patrol)
+    if link.nobody_counts and not link.itself and link.own_use is None:
         return NOBODY_COUNTS
     # a spree mode asks its own cost beyond the card's (CR 702.172a)
     front = _front_tree(card)

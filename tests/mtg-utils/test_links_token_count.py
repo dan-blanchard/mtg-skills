@@ -919,9 +919,11 @@ def test_a_step_trigger_that_would_read_more_than_its_text_is_held(name, held, b
         (
             "Vren, the Relentless",
             "action_this_turn",
-            1.8299,
-            7.3194,
-        ),  # repinned: hold's level (slice H)
+            # the same 1.8299 steps, .27 creatures of theirs dead on your own turn; the
+            # same 7.3194, .215 on an average player's (repinned: known-top-b)
+            0.4969,
+            1.5721,
+        ),
         # "At the beginning of each end step, create X 1/1 white Spirit
         # creature tokens with flying, where X is the number of tokens you
         # created this turn." (Thalisse, Reverent Medium)

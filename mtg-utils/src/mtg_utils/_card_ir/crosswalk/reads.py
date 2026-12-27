@@ -17785,6 +17785,12 @@ def given_instead(root: object, node: object) -> str:
     return " or ".join(sorted(filter(None, map(_way_out, arms))))
 
 
+def after_their_offer(root: object, node: object) -> bool:
+    """Whether ``node``'s harm comes to the opponents who took no option they were given
+    just before it (:func:`given_instead`'s second kind): theirs to avoid."""
+    return any(after is node for _offered, after in _offers_of_theirs(root))
+
+
 def given_as_offered(root: object, node: object) -> str:
     """The offer of :func:`given_instead` that ``node``'s instruction is one arm of, ""
     for none: what an opponent gives to be spared the instruction after it."""

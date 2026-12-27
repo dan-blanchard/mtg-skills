@@ -212,11 +212,13 @@ def test_x_stun_counters_leave_the_kept_part_unsized():
 
 def test_a_symmetric_entry_keeps_your_part_apart():
     """Phyrexian Censor's "non-Phyrexian creatures enter tapped": the opponents'
-    part sized, yours unsized with :data:`ta.OWN_ENTRY_TAPPED`, never netted."""
+    part sized, yours beside it as a price (as many as one opponent's), never
+    netted."""
     for board in BOARDS:
         got = _parts("Phyrexian Censor", board)
         assert got.entered > 0.0
-        assert ta.OWN_ENTRY_TAPPED in _left(got)
+        assert got.own * board.players("theirs") == pytest.approx(got.entered)
+        assert ta.OWN_ENTRY_TAPPED in got.words
 
 
 # invariant: the kinds' reading, which no card's own count moves

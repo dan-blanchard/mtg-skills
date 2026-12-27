@@ -716,6 +716,8 @@ def links_of(
                 "opponents",
             ) and _held_once_a_round(tree, unit, node, count_asks)
             count, counts, times = _how_many(unit, node, tree.name)
+            if how_many.their_dead_exiled(getattr(node, "count", None), tree):
+                counts = how_many.THEIR_DEAD
             conditional = bool(facts["conditional"])
             price = boosts.price_of(unit, node) if conditional else ""
             priced = _priced_event(tree, unit) if price and not later else None
@@ -921,7 +923,8 @@ def _how_many(
     each = _for_each(unit, node, name)
     if each is None:
         if printed is not None:
-            return printed, "", 1
+            dying = how_many.each_that_dies(unit.node, node)
+            return (None, dying, printed) if dying else (printed, "", 1)
         if tag_of(getattr(getattr(node, "count", None), "qty", None)) == _MOVED and (
             chosen := every_one_chosen(unit, node)
         ):

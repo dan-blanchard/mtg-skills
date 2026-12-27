@@ -1493,6 +1493,20 @@ class DeathLink:
     #: creature has before (:func:`_before_its_pump`), and that change makes the kill.
     pumped: bool = False
 
+    #: Of a sweep: the toughness an earlier instruction of the same spell sets on one
+    #: target creature each ("Up to one target creature has base power and toughness
+    #: 1/1 until end of turn. Up to one other target creature has ... 4/4"): what the
+    #: sweep takes besides, and what it spares.
+    resized: tuple[int, ...] = ()
+
+    #: Of a sweep: a creature of yours the spell targets deals the damage "to each other
+    #: creature" (Waltz of Rage), and takes none.
+    spares_dealer: bool = False
+
+    #: The controller of the creature it hits may refuse the damage, for nothing ("That
+    #: creature's controller may have this artifact deal 1 damage to it").
+    they_may_refuse: bool = False
+
     #: One of TWO targets whose controllers differ ("two target creatures controlled by
     #: different players" — Run Away Together): with one opponent, one of yours goes
     #: whatever you choose. Read by ``labels.taken_from_you`` alone.
@@ -1561,6 +1575,9 @@ def _death_link(
     fights_theirs: bool = False,
     over_power: bool = False,
     pumped: bool = False,
+    resized: tuple[int, ...] = (),
+    spares_dealer: bool = False,
+    they_may_refuse: bool = False,
     one_each: bool = False,
     to_itself: bool = False,
     reach: str,
@@ -1651,6 +1668,9 @@ def _death_link(
         fights_theirs=fights_theirs,
         over_power=over_power,
         pumped=pumped,
+        resized=resized,
+        spares_dealer=spares_dealer,
+        they_may_refuse=they_may_refuse,
         one_each=one_each,
         to_itself=to_itself,
         reach=reach,
@@ -1985,7 +2005,8 @@ def _narrowing_token(prop: object) -> str:
 def _arms(filt: object) -> list[object]:
     """The arms of an ``Or`` or an ``And``. Of "target nonland permanent or suspended
     card" (Venser's Diffusion) the permanent alone: the card in exile beside it is none,
-    and narrows none (CR 702.62b). Arms that all lie in a graveyard stay (Dance of the
+    and narrows none (CR 702.62b); nor is a spell on the stack ("target spell or nonland
+    permanent", Sink into Stupor). Arms that all lie in a graveyard stay (Dance of the
     Manse)."""
     arms = list_field(filt, "filters")
     here = [
@@ -1996,6 +2017,7 @@ def _arms(filt: object) -> list[object]:
             for prop in list_field(arm, "properties")
             if tag_of(prop) == "InZone"
         )
+        and not any(tag_of(node) == "StackSpell" for node in iter_typed_nodes(arm))
     ]
     return here if here and tag_of(filt) == "Or" else arms
 
@@ -2958,6 +2980,11 @@ def _link(
         fights_theirs=fights_theirs,
         over_power=_bites(tag, node) and _over_its_power(node),
         pumped=pumped,
+        resized=_resized_before(root, node) if reach == "all" else (),
+        spares_dealer=reach == "all" and _dealt_by_its_target(node),
+        they_may_refuse=tag_of(getattr(node, "target", None)) in _IT
+        and effect_wrapper_field(root, node, "optional") is True
+        and effect_owner_player_scope(root, node) == "ParentObjectTargetController",
         one_each=whose == "either" and _of_different_players(root),
         reach=reach,
         role=role,
@@ -3699,6 +3726,35 @@ def _amount_count(
                 return "attackers"
         return _counts(ref)
     return None
+
+
+def _dealt_by_its_target(node: object) -> bool:
+    """:attr:`DeathLink.spares_dealer` of a sweep ``node``."""
+    return (
+        tag_of(node) == "DamageAll"
+        and getattr(node, "damage_source", None) == "Target"
+        and any(
+            tag_of(prop) == "Another"
+            for prop in list_field(getattr(node, "target", None), "properties")
+        )
+    )
+
+
+def _resized_before(root: object, node: object) -> tuple[int, ...]:
+    """:attr:`DeathLink.resized` of a sweep ``node``."""
+    if not isinstance(root, TypedMirrorNode):
+        return ()
+    before = [c.node for c in walk_effect_chain(root)]
+    if not any(one is node for one in before):
+        return ()
+    return tuple(
+        getattr(change, "value", 0)
+        for one in before[: next(i for i, n in enumerate(before) if n is node)]
+        if tag_of(getattr(one, "target", None)) == "Typed"
+        for static in list_field(one, "static_abilities")
+        for change in list_field(static, "modifications")
+        if tag_of(change) == "SetToughness"
+    )
 
 
 def _power_of_yours(node: object, reach: str) -> bool:
@@ -6158,9 +6214,11 @@ def its_holders_choice(link: DeathLink) -> bool:
     permanents that are not yours for sure ("Enchanted creature has '{2}, Sacrifice this
     creature: You gain 2 life.'"): only its controller can activate it (CR 602.2), so
     an opponent's goes when that opponent wants it to, and the card removes nothing,
-    unless the same effect makes it no creature (``DeathLink.retyped``)."""
+    unless the same effect makes it no creature (``DeathLink.retyped``). So does one
+    whose controller may refuse the damage (``DeathLink.they_may_refuse``)."""
     handed_out = link.delivery == "granted:activated" and link.role == "cost"
-    return handed_out and link.whose in ("either", "theirs") and not link.retyped
+    chosen = link.they_may_refuse or (handed_out and not link.retyped)
+    return chosen and link.whose in ("either", "theirs")
 
 
 def kept_by_you(link: DeathLink) -> bool:

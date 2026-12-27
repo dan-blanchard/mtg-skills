@@ -302,12 +302,20 @@ def levels(card: dict, link: BodyLink, board: Board, turn: int) -> Spread:
         found = ((said, 1.0),) if said else _entered_with(card, link)
     elif key in _CREATURES and not out:
         found = board.spread("yours", turn, out=False)
+    elif key == how_many.THEIR_DEAD and link.turns == "each":
+        # read once a round it is your own turn's (the ruling of 2026-12-11); a line
+        # whose own log counts each player's step takes the mean of the two
+        both = link.own_use is not None or not link.once_a_round
+        dead = how_many.their_dead(board, turn, each_step=both)
+        found = ((0, 1 - dead), (1, dead))
     else:
         _out, itself = standing(card, link, key)
         found = how_many.levels_of(
             key, card, board, turn, out=out, itself=itself, asker=link
         )
         found = how_many.at_least_one(found, key, card)
+        if link.delivery == "spell" and key in (how_many.DIED, how_many.DIED_ANY):
+            found = how_many.on_a_turn_picked(found, turn)
     return tuple((n * link.count_times, share) for n, share in found)
 
 

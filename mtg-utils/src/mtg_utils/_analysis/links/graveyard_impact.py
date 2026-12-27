@@ -46,9 +46,10 @@ Nothing reads this number yet.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, NamedTuple, cast
 
+from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import own_counts, taken_together
 from mtg_utils._analysis.links.graveyard_moves import (
     GraveyardLink,
@@ -57,6 +58,7 @@ from mtg_utils._analysis.links.graveyard_moves import (
 from mtg_utils._analysis.links.impact import (
     Board,
     _figure,
+    arrival_profiles,
     best_by_ability,
     printed_value,
     stays_as,
@@ -123,6 +125,10 @@ THEIR_COST = "no number: another player's own price (their_own_cost)"
 
 #: The narrowing tokens that only say the object is a card (no kind).
 _OF_A_CARD: frozenset[str] = frozenset({"RepresentedByCard"})
+
+
+#: What a price buys that turns its card over (``GraveyardLink.then``).
+_TURNS = "Transform"
 
 
 def _flow(link: GraveyardLink, board: Board) -> tuple[float, ...] | None:
@@ -239,6 +245,41 @@ def _as_life(link: GraveyardLink) -> LifeLink:
     return cast("LifeLink", link)
 
 
+def _times_turned(card: dict, board: Board) -> float | None:
+    """How often a copy of ``card`` turns over, by the counted share of its other face:
+    off the board of its front (``impact.Face``) or of the card whole; ``None`` for a
+    card whose turning is not read."""
+    if (face := board.face) is not None and face.turned:
+        out = arrival_profiles(
+            printed_value(card), replace(board, face=None), stays_as(card)
+        )
+        return sum(
+            weight * max(0.0, up - (face.turned[cast][turn - cast - 1] if later else 0))
+            for cast, weights in out
+            for later, ((turn, weight), up) in enumerate(
+                zip(weights, face.turned[cast], strict=False)
+            )
+        )
+    from mtg_utils._analysis.links import back_face
+
+    card = whole(card)
+    how = back_face.turning(card) or back_face.counted_thing(card)
+    if how is None:
+        return None
+    return sum(new for _turn, new in back_face.turnings(card, how, board))
+
+
+def _paid_to_turn(link: GraveyardLink, card: dict, board: Board) -> Cards | None:
+    """The cards given up, all of them each time, as ``card`` turns over for them ("you
+    may pay ... and exile eight cards from your graveyard. If you do, transform"): as
+    often as its other face is counted to come. ``None`` for any other link."""
+    if _TURNS not in link.then or link.surface:
+        return None
+    if (times := _times_turned(card, board)) is None:
+        return None
+    return _on_sides(link, float(link.amount or 1) * times, board)
+
+
 def link_moved(link: GraveyardLink, card: dict, board: Board, since: int = 0) -> Cards:
     """The cards ``link`` moves over a game for ``card``'s controller: a
     replacement by :func:`_replacement`; any other at its counted reading
@@ -253,6 +294,8 @@ def link_moved(link: GraveyardLink, card: dict, board: Board, since: int = 0) ->
     counts for this card is used as often as it was (``own_counts``)."""
     if link.event == "never_reaches":
         return _replacement(link, card, board)
+    if (paid := _paid_to_turn(link, card, board)) is not None:
+        return paid
     link, holds_on = own_counts.by_turn(card, link, board)
     read = cast("GraveyardLink", reading(_as_life(link), card, board))
     profile = own_counts.level(

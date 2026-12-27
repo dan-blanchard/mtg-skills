@@ -272,10 +272,9 @@ COUNTED_NOTHING = (
 BESIDE_ANOTHER = (
     "unsized: a mana token beside another outcome of a use that asks as much or more"
 )
-#: The same token where the other outcome is no answer to a permanent: a card, a coin
-#: flip's nothing, a counter (The Gold Saucer's {2} for half a Treasure, Collector's
-#: Vault's loot). No family charges that mana, and the token gives back less than it:
-#: the ability is not used for the mana, so 0 is the answer (the coordinator's G709.2).
+#: The same token where the other outcome is nothing a number counts: a coin flip's
+#: nothing (The Gold Saucer's {2} for half a Treasure). The token gives back less than
+#: the ability asks, so it is not used for the mana, and 0 is the answer (G709.2).
 ABOVE_ITS_PRICE = "a price that buys less mana than it costs: not used for the mana"
 #: Lands there for one turn (Will Riker, First in the Field): the run counts out the
 #: lands that arrived that turn, so their mana is not in the table.
@@ -991,10 +990,11 @@ def _by_word(
     either half of a symmetric source at the use share of any other extra mana; an
     extra land play under a condition, by an event or a paid use as the static one, a
     play each own turn the card is out; one-shot mana at the ritual's share; a mana
-    token beside an answer to a permanent with nothing asked for it (what the use asks
-    is the answer's price; any other :data:`ABOVE_ITS_PRICE`). A condition is read at
-    the one condition value ("if an opponent lost life this turn" at its counted
-    chance, by turn; another creature of a kind at the counted chance you have one),
+    token beside an answer to a permanent, a card or a counter with nothing asked for
+    it (what the use asks is that one's price; any other :data:`ABOVE_ITS_PRICE`). A
+    condition is read at the one condition value ("if an opponent lost life this turn"
+    at its counted chance, by turn; another creature of a kind at the counted chance
+    you have one),
     an event at ``Board.event_rate``, the mana of the creature's own attack each attack
     at the use share of any extra mana (Conduit of Storms). LEFT at its word: mana
     only abilities or an unread kind of

@@ -2480,7 +2480,7 @@ def settled[L](link: L, card: dict, board: Board) -> L:
     up a creature of yours, or pays with permanents as it resolves ("you may sacrifice
     ... If you do", CR 118.12), stays held: nothing counts how often you do."""
     if (counted := share(link, card, board)) is None:
-        return link
+        return _by_the_arm_beside(link, card, board)
     one, arm = cast("Any", link), _arm(link)
     priced = bool(
         getattr(one, "sacrifices", 0) or getattr(one, "paid_on_resolution", False)
@@ -2496,6 +2496,29 @@ def settled[L](link: L, card: dict, board: Board) -> L:
             b._replace(counted=counted) if b is arm else b for b in one.branch
         ),
     )
+
+
+def _by_the_arm_beside[L](link: L, card: dict, board: Board) -> L:
+    """``link`` where it is what an "instead" replaces ("gets -2/-2. It gets -5/-5
+    instead as long as you've completed a dungeon"): its own words ask nothing, and it
+    is read at the rest of the counted share of the arm that replaces it (G723.1)."""
+    from mtg_utils._analysis.links.deaths import DeathLink, card_leave_links
+
+    one = cast("Any", link)
+    rests = [b for b in getattr(link, "branch", ()) if b.arm == "rest"]
+    if not isinstance(link, DeathLink) or len(rests) != 1:
+        return link
+    (arm,) = rests
+    beside = [
+        other
+        for other in card_leave_links(card)
+        if any((b.group, b.arm) == (arm.group, "taken") for b in other.branch)
+    ]
+    counted = arm_share(beside, card, board)
+    if arm.kind != "instead" or counted is None:
+        return link
+    branch = tuple(b._replace(counted=counted) if b is arm else b for b in one.branch)
+    return replace(one, branch=branch)
 
 
 def arm_share(links: Iterable[object], card: dict, board: Board) -> float | None:

@@ -1118,7 +1118,7 @@ def _of_the_kind(link: BoostLink, card: dict) -> float:
     turn the card is cast, those of the kind, in the decks of the sets that print it
     (``having.enters``); 1 for one with no kind, 0
     for a narrowing no file holds and for tokens of the kind the card itself makes to
-    attack at once (Midnight Mayhem's Gremlins: unread, low)."""
+    attack at once (Midnight Mayhem's Gremlins: ``boost_impact.made_lifelink``)."""
     if not link.narrowed:
         return 1.0
     (kind, *more) = link.narrowed

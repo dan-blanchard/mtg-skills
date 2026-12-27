@@ -28,6 +28,7 @@ from mtg_utils._card_ir.crosswalk import tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
     ENTERS_EVENTS,
     _iter_typed_nodes,
+    delayed_trigger_conditions,
     earthbend_effects,
     entered_this_turn,
     filter_controller,
@@ -45,7 +46,7 @@ if TYPE_CHECKING:
 
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
-    from mtg_utils._card_ir.crosswalk.core import AbilityUnit
+    from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
     type Spread = tuple[tuple[int, float], ...]
 
@@ -192,6 +193,10 @@ OWN_USES = "n:own_uses"
 #: The same where each use puts its counter there AFTER it counts them: the uses before
 #: this one.
 EARLIER_USES = "n:earlier_uses"
+#: The other cards of the pile a card's own ability exiled one by one, beside the one
+#: that is put somewhere else ("Return a creature card exiled with this land to the
+#: battlefield. Return each other card exiled with this land to its owner's hand").
+REST_OF_ITS_PILE = NEW + "rest_of_its_pile"
 #: The pile given up of the two a player's cards were split into, another player
 #: choosing which goes where: this and the cards split. It is what the pile kept
 #: leaves (:func:`pile_kept`).
@@ -715,15 +720,10 @@ def amount_on(
         return float(printed) if printed.isdigit() else None
     if key == COLOURS_OF:
         return 1 - board.colourless + board.multicoloured
+    if key == REST_OF_ITS_PILE:
+        return _rest_of_its_pile(card, board, turn)
     if key == THEIR_DEAD:
-        yours, either = (
-            sum(
-                n * share
-                for n, share in levels(k, board, turn, out=False, itself=False)
-            )
-            for k in (DIED, DIED_ANY)
-        )
-        return max(0.0, either - yours)
+        return their_dead(board, turn)
     if key == having.YOURS + "ColorCount:EQ:0":
         # your lands are colourless (CR 105.2c): a floor
         return board.on_turn(board.your_lands, turn)
@@ -1128,9 +1128,10 @@ def _named_lands(qty: object) -> bool:
 
 
 def _died(qty: object) -> str:
-    """The key of a count of the creatures that died this turn (CR 700.4): yours, or
-    any player's; ``""`` for any other. "Each creature that left the battlefield", to
-    wherever, is at least those that died (LOW: one returned to a hand or exiled)."""
+    """The key of a count of the creatures that died this turn (CR 700.4): yours, the
+    opponents', or any player's; ``""`` for any other. "Each creature that left the
+    battlefield", to wherever, is at least those that died (LOW: one returned to a hand
+    or exiled)."""
     q = cast("Any", qty)
     to = getattr(q, "to", None)
     creatures = (
@@ -1140,8 +1141,76 @@ def _died(qty: object) -> str:
         and not set(filter_predicates(q.filter)) - {_ON_THE_BATTLEFIELD}
         and len(list_field(q.filter, "type_filters")) == 1
     )
-    whose = {"You": DIED, None: DIED_ANY, "": DIED_ANY}
+    whose = {"You": DIED, "Opponent": THEIR_DEAD, None: DIED_ANY, "": DIED_ANY}
     return whose.get(filter_controller(q.filter), "") if creatures else ""
+
+
+def their_dead(board: Board, turn: int, *, each_step: bool = False) -> float:
+    """The mean number of the opponents' creatures that died this turn on own turn
+    ``turn``: either side's less yours. ``each_step``: at the end of either player's
+    turn: on theirs as many of theirs die as of yours on yours, so half of either
+    side's (stated: by the count's own symmetry)."""
+    yours, either = (
+        sum(n * share for n, share in levels(k, board, turn, out=False, itself=False))
+        for k in (DIED, DIED_ANY)
+    )
+    on_yours_and_theirs = (max(0.0, either - yours), yours)
+    if each_step:
+        return sum(on_yours_and_theirs) / len(on_yours_and_theirs)
+    return on_yours_and_theirs[0]
+
+
+def their_dead_exiled(count: object, tree: ConceptTree) -> bool:
+    """Whether a count of the opponents' creatures exiled this turn counts those that
+    would have died: the card itself exiles each instead (Vren, the Relentless; LOW by
+    what your own removal exiles)."""
+    qty = cast("Any", getattr(count, "qty", None))
+    if tag_of(qty) != "ZoneChangeCountThisTurn" or str(qty.to) != "Exile":
+        return False
+    creatures = filter_controller(qty.filter), filter_core_types(qty.filter)
+    return creatures == ("Opponent", ("Creature",)) and any(
+        unit.origin == "replacement"
+        and getattr(unit.node, "destination_zone", None) == "Graveyard"
+        and getattr(effect.node, "destination", None) == "Exile"
+        and filter_core_types(getattr(unit.node, "valid_card", None)) == ("Creature",)
+        and filter_controller(getattr(unit.node, "valid_card", None)) == "Opponent"
+        for unit in tree.units
+        for effect in unit.effects
+    )
+
+
+def each_that_dies(root: object, node: object) -> str:
+    """The key of what a delayed trigger's instruction is done once for each of
+    ("Whenever a nontoken creature you control dies this turn, create a ..."): the
+    creatures of yours, or of either side, that die that turn (a token among them:
+    HIGH). ``""`` for any other instruction."""
+    condition = delayed_trigger_conditions(root).get(id(node))
+    trigger = getattr(condition, "trigger", None)
+    watched = getattr(trigger, "valid_card", None)
+    dies = (getattr(trigger, "origin", None), getattr(trigger, "destination", None))
+    if (
+        tag_of(condition) != "WheneverEvent"
+        or dies != ("Battlefield", "Graveyard")
+        or filter_core_types(watched) != ("Creature",)
+        or set(filter_predicates(watched)) - {"NonToken"}
+    ):
+        return ""
+    return {"You": DIED, None: DIED_ANY}.get(filter_controller(watched), "")
+
+
+def on_a_turn_picked(dead: Spread, turn: int) -> Spread:
+    """The number ``dead`` of the creatures that die on own turn ``turn``, on a turn a
+    spell is cast for them: more often by as much as "a creature died this turn" holds
+    more often as such a spell is cast (``died_any_cast`` over ``died_any``, counted for
+    either side's; yours alone in the same proportion: stated)."""
+    at = str(min(max(turn, 1), 12))
+    rows = board_counts()
+    often = rows["died_any_cast"][at][0] / rows["died_any"][at][0]
+    some = sum(share for n, share in dead if n)
+    if not some:
+        return dead
+    raised = min(1.0, some * often)
+    return ((0, 1.0 - raised), *((n, p * raised / some) for n, p in dead if n))
 
 
 def their_dead_come_back(unit: AbilityUnit) -> bool:
@@ -1250,6 +1319,8 @@ def levels(key: str, board: Board, turn: int, *, out: bool, itself: bool) -> Spr
         return ((0, 1 - there), (1, there))
     if key == POWER:
         return _around(board.mean_power())
+    if key == THEIR_DEAD:
+        return _around(their_dead(board, turn))
     if key.startswith(HALF_OF):
         split = int(key.removeprefix(HALF_OF))
         return _around(split - pile_kept(split))
@@ -1334,6 +1405,23 @@ def _its_own_uses(card: dict, board: Board, turn: int) -> Spread:
     here = [(turn - came + 1, w) for came, rows in out for t, w in rows if t == turn]
     whole = math.fsum(w for _n, w in here)
     return _merged((n, w / whole) for n, w in here) if whole else ((1, 1.0),)
+
+
+def _rest_of_its_pile(card: dict, board: Board, turn: int) -> float | None:
+    """:data:`REST_OF_ITS_PILE` by own turn ``turn``: the logged uses of the card's own
+    exiling line until then, in a copy that used it at all, less one. Each use is taken
+    as independent of the last (stated; LOW, for the largest piles are the ones cashed
+    in). ``None`` on a board where nobody counted them."""
+    from mtg_utils._analysis.links import own_counts
+    from mtg_utils._analysis.links.deaths import card_leave_links
+
+    for link in card_leave_links(card):
+        filled = link.route == "move" and link.repeatable and link.whose == "yours"
+        logged = own_counts.on(card, link, board).own_use if filled else None
+        if logged is not None:
+            used = math.fsum(logged.uses[:turn])
+            return used / -math.expm1(-used) - 1 if used else 0.0
+    return None
 
 
 def _with_the_milled(key: str, turn: int) -> Spread:

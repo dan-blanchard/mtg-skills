@@ -1830,9 +1830,9 @@ def _boost_read(
         Figure("theirs, a trick's damage", trick.damage, LIFE_POINTS, status),
         Figure(
             "yours, a trick's lifelink",
-            trick.life,
+            trick.life + (drained := bi.made_lifelink(card, board)),
             LIFE_POINTS,
-            QUICK if trick.life else None,
+            QUICK if trick.life + drained else None,
         ),
         Figure(
             "theirs, power lowered beside a card drawn",
@@ -3693,11 +3693,13 @@ CREATURES_TAPPED = "yours: creatures tapped as a price"
 COUNTERS_TAKEN = "yours: counters taken off as a price"
 KEPT_BY_MANA = "what keeps it: mana"
 LAND_EXILED = "yours: its land exiled as a price"
+LIFE_FOR_A_CUT = "yours: life paid as a price"
 #: Each kind of price's part and unit; a counter's is the rest.
 _PRICED = {
     asked.TAPPED: (CREATURES_TAPPED, WIN_POINTS),
     asked.KEPT: (KEPT_BY_MANA, MANA_WITH_A_USE),
     asked.ITSELF: (LAND_EXILED, NONCREATURE_REMOVED),
+    asked.LIFE: (LIFE_FOR_A_CUT, LIFE_POINTS),
 }
 
 
@@ -3761,7 +3763,7 @@ CARD_FAMILIES: tuple[CardFamily, ...] = (
         row=_prices,
         read=_prices_read,
         label=PRICES,
-        units=(WIN_POINTS, MANA_WITH_A_USE, NONCREATURE_REMOVED),
+        units=(WIN_POINTS, MANA_WITH_A_USE, NONCREATURE_REMOVED, LIFE_POINTS),
     ),
 )
 

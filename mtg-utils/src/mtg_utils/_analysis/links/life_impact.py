@@ -405,6 +405,9 @@ def _amount(link: LifeLink, turn: int, board: Board, card: dict, note: Note) -> 
         # was counted, else one, a floor, at its own amount)
         got = _token(link, card, board, note) * float(link.amount or link.each or 0)
         held = own_deck.levels(link.amount_key, card, board, turn)
+        if not held and link.made is None and link.amount_key:
+            made = how_many.amount_on(link.amount_key, link, card, board, turn)
+            return got * (made or 1)
         return got * (sum(n * share for n, share in held) if held else 1)
     if link.amount is not None:
         return float(link.amount)

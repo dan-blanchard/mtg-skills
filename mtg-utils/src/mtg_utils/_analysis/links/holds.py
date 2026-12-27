@@ -552,11 +552,11 @@ def turn_asks(cond: object) -> tuple[str, int, bool] | None:
             return (f"Subtype:{next(iter(kinds_on))}", least - 1, True)
     if (
         tag_of(qty) == "CountersOn"
-        and tag_of(getattr(qty, "scope", None)) == "Recipient"
+        and tag_of(getattr(qty, "scope", None)) in ("Recipient", "ChainRootTarget")
         and getattr(cond, "comparator", "") == "GE"
         and fixed_count(getattr(cond, "rhs", None)) == 1
     ):
-        # "if it has a counter on it"
+        # "if it has a counter on it", "if that creature had a +1/+1 counter on it"
         return (how_many.ON_IT, 1, False)
     kinds = {t for arm in filter_arms(filt) for t in filter_core_types(arm)}
     if (

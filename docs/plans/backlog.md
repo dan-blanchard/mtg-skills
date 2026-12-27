@@ -64,11 +64,22 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   review: Acrobatic Cheerleader's counters (g), and Trusty Boomerang (.0001 of play), which reads .67 taps where it
   came back 1.0 times a copy, each a tap.
 
+- **What a number leaves out: what the slice `known-top-b` left** (2026-12-26; ADR-0070's amendment "what a number leaves
+  out"; every card in `~/mtg/tuner-work/cause-graph/impact/known-top-b/faults.tsv`). (a) Springheart Nantuko's copy of the
+  creature it is on: nobody counts how often it is bestowed and the {1}{G} paid; every token reads as the 1/1, LOW. (b) Reef
+  Worm's 6/6 and 9/9 behind its 3/3: nothing counts how soon a token dies, LOW by about as much as it reads. (c) Toby's token
+  can't attack or block alone (`CombatAlone`, on that one card): a drawback unsizes a body whole, so it stays a plain 4/4, HIGH
+  by a point at most. (d) Vren's Rats get +1/+1 for each other Rat: unread, LOW. (e) An offer of "a card or a permanent" (Zoyowa
+  Lava-Tongue) or "a card or a creature" (Polygraph Orb) stands at the condition value: the counted shares are of a card or a
+  NONLAND permanent. (f) A tapped
+  creature of its own cost (outlast) is no price, by the owner's decision on bodies; the word says so. (g) The box's
+  `readback.py` prints neither `value_readout.prices` nor a card's own share of a condition: its "used" and "x0.7" are the
+  pooled board's, and several rows of the list were only that. (h) Advice from the Fae's "Otherwise, put one of them into your
+  hand" carries no branch, so both arms are added: HIGH; in no limited pool.
 - **A card's own counts: what the slice `own-uses-removal` left** (2026-12-25; ADR-0070's amendment "a counted kill had its
   target"; tables in `~/mtg/tuner-work/cause-graph/impact/own-uses-removal/`). (a) HIGH: whom an "any target" line was aimed at,
   and whose creature a line of either side, nobody counted: Everything Pizza's .44 holds the players it was pointed at in its
-  chance of an empty board alone. Requiem Monolith's 1.14 kills of theirs are about 0: "that creature's CONTROLLER may have this
-  artifact deal 1 damage to it", so the opponent decides; no reader asks yet whose "may" a line's damage hangs on. (d) A loss the controller may decline ("sacrifice it unless you return a land") is held at
+  chance of an empty board alone. (d) A loss the controller may decline ("sacrifice it unless you return a land") is held at
   most at its count, since the refusals are not told apart from the uses. (e) "Up to one
   target" keeps the chance that one was there on the uses counted, and what was named is not known: LOW. (f) A delayed trigger on
   an event of its own whose line is no arrival (Mistway Spy as it is turned up, Summon: Leviathan's second and third chapter)
@@ -4060,8 +4071,7 @@ labels: the link gaps the census found", 2026-12-13; census
   Brawl / Commander). (b) Inevitable End counts once (an ability on another permanent);
   repeating it would read 2.486 / 2.032 / 3.656; its take per use reads 0.701 / 0.500 /
   0.930, below the one creature its text always finds (the enchanted creature itself).
-  (c) Aetherspouts and Aetherize add both sides on the "any" side (2.464 on Commander) where
-  one use takes one player's attackers: read "any" as the larger side. (d) Shellshock reads
+  (d) Shellshock reads
   `whose` yours and reach all (2.298 of your own creatures, none of theirs): a misread on
   main. (e) Granted COSTS on an Aura that can enchant an opponent's creature (Fallen Ideal,
   Animal Boneyard, Lunarch Mantle, Consecrated by Blood) keep main's reading: no ruling
@@ -8245,8 +8255,6 @@ from Open)**
   makes is lost: Cataclysmic Prospecting's link says one Treasure where it makes one for each Desert
   mana spent, Culmination of Studies' one for each land card exiled; both read 0 with no word. (b) The
   Gold Saucer's word "beside another outcome" is not true of a coin flip: a lost flip gives nothing.
-  (c) Reckless Lackey, Dungeoneer's Pack, Instrument of the Bards and Boneyard Desecrator buy a mana
-  token and something else with one cost: unsized; sizing them needs the other outcome's worth.
   (d) When Lander tokens are used is unmeasured (the reading is the average price on the next turn).
 - **Links read wrongly, not yet mended** (from `read-forge-differences.md`, unchecked by a second
   reader): the second cast's "if cast from a graveyard" rider; a back-face Saga's own end; Patched
@@ -8486,7 +8494,6 @@ from Open)**
     105 cards would fall (55 on limited, .405% of play; none leaves a page): Georgiou 8.98 to 4.16, Griffin Aerie 2.18 to
     .58, Baird 1.94 to .61, Resplendent Angel 1.59 to .59. The list: `impact/token-counts/review/ruling2.json` (`once`).
   - Worldspine Wurm: 1.85 tokens, by hand under .04 (eleven lands in at most 1.2% of games; the seven-drop's row).
-    Kozilek's Unsealing: 2.88, by hand .94 (any creature spell's rate for "mana value 4, 5 or 6", no word).
   - Infested Thrinax multiplies by a creature's power but reads as if a creature surely died.
   - A werewolf's back face (Mayor of Avabruck) is read as the front's by the whole-card count.
   - Not checked: `need_reads.py:239` (the count is added to a death need and could change a pick), and removal that
@@ -8727,8 +8734,6 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
   provisional count is per CAST.
 - **Swooping Pteranodon**: the victim is narrowed by what its trigger watches (`deaths._creature_narrowing` is given
   `event or target`): yours .68 to .01; in no pool.
-- **"Each other creature" spares your best creature** (Chandra's Ignition, Waltz of Rage, Nibelheim Aflame) and no
-  reading says so: yours HIGH.
 - **"Attacking or blocking" reads below "attacking"** (`impact.py`, the `Either:Attacking|Blocking` kind): Divine
   Verdict and eleven other limited cards, LOW; the second round has it.
 - **A bound on the mana value that is a count** (Quag Feast, Drown in the Loch: `Cmc:LE:counted`) moves nothing: .72, HIGH.

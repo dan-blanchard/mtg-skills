@@ -1041,7 +1041,8 @@ class ManaLink:
     #: both. ``False`` for every other kind.
     beside: bool = False
     #: Whether that other thing answers a permanent (Spiked Pit Trap's 5 damage to a
-    #: creature): what the use asks is the answer's price, as a removal spell's is.
+    #: creature), or is one more a number of its own counts (a card, a counter): what
+    #: the use asks is its price, as a removal spell's is, and the token comes with it.
     beside_answer: bool = False
     #: The lands of yours the same use takes: its own ability's costs and its
     #: instructions (Harrow's additional cost, Dreamscape Artist's "Sacrifice a
@@ -2725,7 +2726,10 @@ def _unit_links(
 
     # Tokens it makes, and the tokens their abilities make.
     beside = any(tag_of(c.node) != "Token" for c in unit.effects)
-    answers = any(tag_of(c.node) in _ANSWERS for c in unit.effects)
+    # beside a card or a counter, a land given up is the token's own price
+    land = unit_lands_lost(unit, itself=tree.is_type("Land"))
+    bought = _ANSWERS if land else _BOUGHT_FOR
+    answers = any(tag_of(c.node) in bought for c in unit.effects)
     for token in tokens:
         if id(token) not in in_token and id(token) not in claimed:
             for built in _token_links(tree, unit, token, way, root=root):
@@ -2965,6 +2969,9 @@ def _replacement_token_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[_
 _NO_OUTCOME = frozenset({"Mana", "Unimplemented"})
 #: The instructions that answer a permanent (:attr:`ManaLink.beside_answer`).
 _ANSWERS = frozenset({"DealDamage", "DamageAll", "Destroy", "DestroyAll", "Fight"})
+#: Those, and the others a use is made for whatever token comes beside them: a card
+#: drawn or found, a counter. A coin flip alone is none (The Gold Saucer).
+_BOUGHT_FOR = _ANSWERS | {"Draw", "SearchLibrary", "PutCounter"}
 
 
 def _paragraph(tree: ConceptTree, unit: AbilityUnit, index: int) -> str:

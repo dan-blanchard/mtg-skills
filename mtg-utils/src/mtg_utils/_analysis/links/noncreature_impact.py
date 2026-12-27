@@ -408,6 +408,10 @@ UNCOUNTED = (
     "quick pass: a narrowing nobody counts (a mana value of X, a subtype), at the"
     " condition value"
 )
+ONE_VALUE = (
+    "stated: a sweep of one mana value takes the half of them that the removal number"
+    " takes of the creatures"
+)
 NARROWED_QUICK = (
     "quick pass: read without its mana value, times the share of the played cards of "
     "the kind that have it"
@@ -484,13 +488,20 @@ class Admitted(NamedTuple):
     #: How many of its narrowings nobody counts ("with mana value X", "target Room"):
     #: each reads at the one condition value (row R2K.G4.k1, :func:`_narrowed`).
     uncounted: int = 0
+    #: A sweep of one exact mana value ("each nonland permanent with mana value equal to
+    #: the number of charge counters"): the token, read at the share the removal number
+    #: takes of its creatures (:data:`ONE_VALUE`); ``""`` for none.
+    one_value: str = ""
 
 
 #: A fixed mana value a narrowing asks for ("Cmc:LE:3"; an X is not read).
 _CMC = re.compile(r"Cmc:(LE|GE|EQ):(\d+)")
 #: "With mana value X", X what you pay: one target you pay for; of a sweep the ceiling
-#: alone ("each artifact with mana value X" takes one value of the many: UNREAD).
+#: alone ("each artifact with mana value X" takes one value of the many:
+#: :data:`_EXACTLY`).
 _AT_X = (frozenset({"Cmc:EQ:X", "Cmc:LE:X"}), frozenset({"Cmc:LE:X"}))
+#: One exact mana value of the many, paid for or counted off your own permanents.
+_EXACTLY = frozenset({"Cmc:EQ:X", "Cmc:EQ:counted"})
 #: "Room", "Vehicle": not a land's basic type (which lands an opponent plays is a
 #: colour's share, and a sweep of them no one target: UNREAD).
 _A_SUBTYPE = "Subtype:"
@@ -533,6 +544,19 @@ def _narrowed(take: _Take, got: Admitted, link: DeathLink, board: Board) -> _Tak
     off limited, where no composition was counted (:data:`UNREAD`)."""
     if not take.kinds.total + take.creatures.total:
         return take
+    if got.one_value:
+        if not ck.stands(board):
+            return _Take(Kinds(), Kinds(), "", frozenset({UNREAD}))
+        share = board.names((got.one_value,))
+        take = take._replace(
+            # a land's mana value is 0 (CR 202.3a), which nobody pays or counts for
+            kinds=take.kinds.times(share)._replace(land=0.0),
+            creatures=take.creatures.times(share),
+            status=_worse(take.status, "stated"),
+            kstatus=_worse(_kst(take), "stated"),
+            cstatus=_worse(_cst(take), "stated"),
+            words=take.words | {ONE_VALUE},
+        )
     if got.uncounted:
         # limited alone: how often the kind stands on another board is as uncounted
         if not ck.stands(board) or qp.row_for(_FAMILY, UNCOUNTED, link) is None:
@@ -596,7 +620,7 @@ def admitted(link: DeathLink) -> Admitted | str:
     creature = not link.creature
     narrowed_to: str | None = None
     mana_value: list[tuple[str, int]] = []
-    uncounted = 0
+    uncounted, one_value = 0, ""
     for token in link.narrowed:
         if token in _NO_CHANGE:
             continue
@@ -624,6 +648,8 @@ def admitted(link: DeathLink) -> Admitted | str:
             token.startswith(_A_SUBTYPE) and kinds != ["land"]
         ):
             uncounted += 1
+        elif token in _EXACTLY and link.reach == "all":
+            one_value = token
         else:
             return UNREAD
     if narrowed_to is not None:
@@ -653,6 +679,7 @@ def admitted(link: DeathLink) -> Admitted | str:
         tuple(dropped),
         tuple(mana_value),
         uncounted,
+        one_value,
     )
 
 
@@ -851,7 +878,7 @@ def zero_word(link: DeathLink, board: Board) -> str:
     coverage row's word for a 0)."""
     got = admitted(link)
     if isinstance(got, Admitted) and not ck.stands(board):
-        if got.mana_value or got.uncounted:
+        if got.mana_value or got.uncounted or got.one_value:
             return UNREAD
         if _rides_along(link):
             return ALONG_ELSEWHERE

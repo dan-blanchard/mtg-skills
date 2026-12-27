@@ -145,8 +145,11 @@ NO_ARRIVAL_INPUT = "unsized: opposing noncreature arrivals (no input)"
 OWN_PRICE_ROW = "W3.own_tap"
 #: The row a tap handed to a creature of yours is read by (``TapLink.handed``).
 HANDED_ROW = "W5.handed_tap"
-#: A symmetric "permanents enter tapped": your own part, apart.
-OWN_ENTRY_TAPPED = "unsized: permanents of yours made to enter tapped"
+#: A symmetric "creatures enter tapped": your own part, apart, as a price.
+OWN_ENTRY_TAPPED = (
+    "stated: creatures of yours that enter tapped, as many as an opponent's: each "
+    "gives up its first block and no attack"
+)
 #: A stun counter or lock with no tap, a skipped step, a group's static.
 UNTAPPED_UNREAD = "unsized: whether the permanent is tapped is not recorded"
 #: A stun counter on a target that must already be tapped (Cryogen Relic).
@@ -227,7 +230,8 @@ _COUNTED_SIDES: frozenset[str] = frozenset({_THEIRS, "either", "target_player"})
 class LinkTapped:
     """One link's events over a game on one board, per seen copy; ``word``
     why it counts 0 (``""`` where sized), ``kept_word`` why its kept-down part
-    alone does; ``own`` creatures of yours tapped as a price (:func:`_own_price`)."""
+    alone does; ``own`` creatures of yours tapped as a price (:func:`_own_price`), or
+    made to enter tapped beside the opponents'."""
 
     tapped: float = 0.0
     kept: float = 0.0
@@ -581,6 +585,10 @@ def link_tapped(card: dict, link: TapLink, board: Board) -> LinkTapped:
             * board.names(link.narrowed)
             * sum(n * holds_on(t) for t, n in turn_weights(mana_value, board, stays))
         )
+        if link.side == "each":
+            ours = entered / _players(link, board)
+            words |= {OWN_ENTRY_TAPPED}
+            return LinkTapped(entered=entered, own=ours, words=words)
         return LinkTapped(entered=entered, words=words)
     tapped = _tapped(link, card, board, holds_on) * alone
     if (reached := gates.arm_reached(link, card, board)) is not None:
@@ -722,8 +730,6 @@ def permanents_tapped(card: dict, board: Board) -> Tapped:
             left.append((got.kept_word, link.verb))
         if link.side == "either" and link.verb == TAP:
             left.append((OWN_TAP, link.verb))
-        if link.side == "each" and link.verb == ENTERS_TAPPED:
-            left.append((OWN_ENTRY_TAPPED, link.verb))
         if link.verb == ENTERS_TAPPED and set(link.types) - {"Creature"}:
             left.append((NO_ARRIVAL_INPUT, link.verb))
     return Tapped(
@@ -747,7 +753,7 @@ def link_value(card: dict, link: TapLink, board: Board) -> tuple[float, str]:
     creatures of yours."""
     got = link_tapped(card, link, board)
     part = {TAP: "tapped", KEEPS_DOWN: "kept", ENTERS_TAPPED: "entered"}[link.verb]
-    part = "own" if got.own else part
+    part = "own" if got.own and not got.entered else part
     value = getattr(got, part)
     return value, (link_status(link, board, part) if value else "")
 

@@ -582,6 +582,11 @@ def link_cards(
     # "discard your hand, then draw that many cards plus one": the hand is made
     # good, and ``amount`` is the cards past it (``draws._own_count``)
     made_good = link.counts == "Offset" and link.amount is not None
+    if link.counts == "Offset" and link.returned is None:
+        # "put any number of cards from your hand on the bottom of your library, then
+        # draw that many cards plus one": the ones swapped are a look, a quarter each
+        # (G431); half of the hand, as nobody counted them (stated)
+        filtered += qp.step("even") * _given_up(link, turn, note)
     if link.loss_if or (link.unless_paid and lost is not None):
         # "Then discard a card unless …": how seldom you have as many as it asks
         # (:func:`_made`) or a spell of yours costs that much, else the one condition

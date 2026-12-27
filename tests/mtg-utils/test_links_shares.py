@@ -187,13 +187,11 @@ def test_a_card_that_returns_to_the_hand_is_not_ended():
 @pytest.mark.parametrize(
     ("name", "part", "paid", "kinds"),
     [
-        # nobody sizes "destroy each artifact with mana value X": the log has it given up
-        # .255 times a copy, our own rate says .6
-        ("Dauntless Dismantler", "yours: paid", 0.255, 0.6),
-        # nor what a Vehicle gains without its crew: .311 Treasures, not .7
+        # nobody sizes what a Vehicle gains without its crew: .311 Treasures, not .7
         ("Capenna Express", "yours: paid token", 0.311, 0.69),
     ],
 )
+# invariant: one row left the table, now sized (test_links_known_top_b)
 def test_a_price_that_buys_nothing_sized_is_paid_as_often_as_logged(
     name, part, paid, kinds
 ):

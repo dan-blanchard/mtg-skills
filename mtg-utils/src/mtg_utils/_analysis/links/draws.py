@@ -36,6 +36,7 @@ number that will read these links; each fact below is one a ruling asks for.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable, Iterator, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
@@ -2134,9 +2135,12 @@ def _looks_at(unit: AbilityUnit, link: DrawLink) -> tuple[str, int] | None:
     if look is None:
         return None
     before = tuple(nodes[: nodes.index(look)])
-    key, times = how_many.amount_key(
-        getattr(look, "count", None), before, link.delivery
-    )
+    count = getattr(look, "count", None)
+    parts = list_field(count, "exprs") if tag_of(count) == "Sum" else (count,)
+    # "the number of Caves you control plus the number of Cave cards in your graveyard":
+    # the part a file counts (LOW by the other)
+    keys = (how_many.amount_key(part, before, link.delivery) for part in parts)
+    key, times = next((found for found in keys if found[0]), ("", 0))
     if key == how_many.SOME or key.startswith(how_many.EXCESS):
         return None
     return (key, times or 1) if key else None
@@ -2202,11 +2206,41 @@ def _amount_at(tree: ConceptTree, unit: AbilityUnit, link: DrawLink) -> DrawLink
         return replace(link, amount_least=int(least))
     if link.verb == "ChangeZoneAll" and link.counts == "All" and mine:
         before = tuple(nodes[: nodes.index(mine[0])])
+        if link.from_zone == "Exile" and _beside_the_one_put(mine[0]):
+            pile = (how_many.REST_OF_ITS_PILE, 1)
+            # its owner's hand: yours, where the card exiles what you own alone
+            whose = "yours" if _exiles_your_own(tree) else link.whose
+            return replace(link, amount_at=pile, whose=whose)
         return replace(link, amount_least=least_moved(mine[0], tree, unit, before))
     if link.counts == "PlayerCount" and link.route == "play":
         # a card of each player's library ("the top card of each player's library")
         return replace(link, amount_at=(how_many.PLAYERS, 1))
     return link
+
+
+def _beside_the_one_put(node: object) -> bool:
+    """Whether what ``node`` moves is each OTHER card exiled with the card itself."""
+    arms = list_field(getattr(node, "target", None), "filters")
+    return any(tag_of(arm) == "ExiledBySource" for arm in arms) and any(
+        "Another" in filter_predicates(arm) for arm in arms
+    )
+
+
+def _exiles_your_own(tree: ConceptTree) -> bool:
+    """Whether every permanent the card exiles is one you own."""
+    exiled = [
+        list_field(getattr(c.node, "target", None), "properties")
+        for unit in tree.units
+        for c in unit.effects
+        if str(getattr(c.node, "destination", "")) == "Exile"
+    ]
+    return bool(exiled) and all(
+        any(
+            tag_of(one) == "Owned" and getattr(one, "controller", "") == "You"
+            for one in asked
+        )
+        for asked in exiled
+    )
 
 
 def _the_one_threshold(read: _Read, node: object) -> tuple[str, int] | None:
@@ -2359,7 +2393,8 @@ def _search_puts(steps: list[_Step], at: int) -> list[TypedMirrorNode]:
     """The instructions that put what a search at ``at`` found: every
     ``ChangeZone`` or ``PutAtLibraryPosition`` of its body up to the next
     search, the first deciding where the cards go ("search your library
-    and/or graveyard … and put it into your hand" carries one put a zone)."""
+    and/or graveyard … and put it into your hand" carries one put a zone). The card
+    itself on the bottom of a library is none (Unlucky Cabbage Merchant)."""
     out: list[TypedMirrorNode] = []
     for step in steps[at + 1 :]:
         if not _resolved_before(steps[at], step):
@@ -2367,7 +2402,8 @@ def _search_puts(steps: list[_Step], at: int) -> list[TypedMirrorNode]:
         tag = tag_of(step.node)
         if tag == "SearchLibrary":
             break
-        if tag in _PUTS:
+        itself = tag_of(getattr(step.node, "target", None)) == "SelfRef"
+        if tag in _PUTS and not (itself and tag == "PutAtLibraryPosition"):
             out.append(step.node)
     return out
 
@@ -5928,7 +5964,43 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
         else link
         for link in out
     ]
-    return tuple(replace(link, filters=_filters(link)) for link in out)
+    return _left_of_one_look([replace(link, filters=_filters(link)) for link in out])
+
+
+#: The instructions that take a card an earlier one of the same line looked at.
+_TAKES_FROM_A_LOOK = frozenset(
+    {"ChangeZone", "ChangeZoneAll", "GrantCastingPermission"}
+)
+
+
+def _left_of_one_look(links: list[DrawLink]) -> tuple[DrawLink, ...]:
+    """``links``, the cards a look leaves counted once: of the five Memories Returning
+    reveals two more are taken by the line's later instructions, so its own link filters
+    two and not four; and one that takes a card of the same look filters none beside it
+    (Expressive Iteration's exiled card)."""
+    looks = {
+        link.unit: link
+        for link in reversed(links)
+        if link.verb == "Dig" and link.route == "to_hand" and link.filters
+        if not link.branch
+    }
+
+    def after(link: DrawLink) -> DrawLink | None:
+        """The look a later instruction takes its card from."""
+        look = looks.get(link.unit)
+        later = link.verb in _TAKES_FROM_A_LOOK and link.route in ("to_hand", "play")
+        apart = link.branch or link.from_zone == "Graveyard" or link.takes
+        return look if later and not apart else None
+
+    taken = Counter(link.unit for link in links if after(link) is not None)
+    return tuple(
+        replace(link, filters=max((link.filters or 0) - taken[link.unit], 0))
+        if link is looks.get(link.unit) and taken[link.unit]
+        else replace(link, filters=0)
+        if after(link) is not None and link.filters
+        else link
+        for link in links
+    )
 
 
 def _back_to_its_owner(links: list[DrawLink]) -> list[DrawLink]:

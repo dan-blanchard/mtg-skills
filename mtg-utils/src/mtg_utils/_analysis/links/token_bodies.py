@@ -307,6 +307,9 @@ def _copied_body(
     }
     if len(sets) == len(_SETS) and all(isinstance(v, int) for v in sets.values()):
         body = replace(body, creature=True, unread="", counted=None, counters=0, **sets)
+        # "except it's a 1/1 ... and it has flying" (The Jolly Balloon Man)
+        given = "Flying" in list_field(node, "extra_keywords")
+        body = replace(body, flying=body.flying or given)
         return (ITSELF if itself else PRINTED), body
     return (ITSELF if itself else AVERAGE), body
 
