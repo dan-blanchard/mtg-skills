@@ -99,8 +99,8 @@
   "food_eaten": {
    "per": "Foods eaten (their own {2}, {T}, sacrifice: gain 3 life) and given up or gone otherwise, per Food made, over the rest of the game",
    "population": "the user's Food tokens on limited, 17Lands strict games, every set on file that makes them; games where the user had a permanent that is no token with the same ability are left out",
-   "rows": "all: every deck that made one; payer: the decks that hold a card with a line of its own that gives a Food up",
-   "source": "impact/mend-known-top/foods_eaten.py, written here by write_foods.py; sha256 of Food.BLB.json 18c21c4a2e04f97a1055e07f55274c078e34796621ddc4b5fa50dc30c8bf1dbc; Food.FDN.json 56ee420d478f04f2ef2103e8559fc3258f18fbabaaa0866597f4a9e45f5a6f52; Food.FIN.json d28ee8e5cba3099eb31c8b8c0830bf90f45d4a863f03035cad3784bc5ee6faef; Food.LTR.json b57099994cd1d6f190815cb344271216523485df78de26837e06642990b5c7ed; Food.MH3.json 02829001723c2f3ca6206d3685420076169f9bae7c10ca69993c1abf2a7ebc0a; Food.MSH.json 1030d136f9079b5e427f4dce1617488eeb01aaa803c5f919f39cc3db6d2c5ca0; Food.OTJ.json 0954f3d22ba2ed3040a8efe2f6b9fd8a0df637ee085c714042d508e19161c730; Food.TLA.json 4fcadc3734aac6972e61628a2f47708bd3060e551422e05acb48545567b2ade2; Food.TMT.json 58a3b331d87b365f1f5f8d985ea4ca85d0f42e5f3bde4ad632505146744125e0; Food.WOE.json 760f3dcbb730492ce58758bc1a8af6e4545c8596f45f2299cb200fba0a991c26",
+   "rows": "all: the average deck of the set, for a card that gives no Food up itself: the share in the decks that hold a card naming Foods to give up (forage among them) and in those that hold none, each by its share of the set's decks (`namers` the first's); payer: the decks that hold a card with a line of its own that gives a Food up",
+   "source": "impact/mend-known-top/foods_eaten.py and by_kind.py, written here by impact/mend-next-84/write_foods.py; sha256 of Food.BLB.json 18c21c4a2e04f97a1055e07f55274c078e34796621ddc4b5fa50dc30c8bf1dbc; Food.FDN.json 56ee420d478f04f2ef2103e8559fc3258f18fbabaaa0866597f4a9e45f5a6f52; Food.FIN.json d28ee8e5cba3099eb31c8b8c0830bf90f45d4a863f03035cad3784bc5ee6faef; Food.LTR.json b57099994cd1d6f190815cb344271216523485df78de26837e06642990b5c7ed; Food.MH3.json 02829001723c2f3ca6206d3685420076169f9bae7c10ca69993c1abf2a7ebc0a; Food.MSH.json 1030d136f9079b5e427f4dce1617488eeb01aaa803c5f919f39cc3db6d2c5ca0; Food.OTJ.json 0954f3d22ba2ed3040a8efe2f6b9fd8a0df637ee085c714042d508e19161c730; Food.TLA.json 4fcadc3734aac6972e61628a2f47708bd3060e551422e05acb48545567b2ade2; Food.TMT.json 58a3b331d87b365f1f5f8d985ea4ca85d0f42e5f3bde4ad632505146744125e0; Food.WOE.json 760f3dcbb730492ce58758bc1a8af6e4545c8596f45f2299cb200fba0a991c26; by-kind.BLB.json 512a565394d03cf16df50d97473a55ed242436b2e3fc2c328013f953e32267cc; by-kind.FDN.json be799d5568182abb0c524195fd9990b6dd765c977a98d3b5aca356400bfdf0e4; by-kind.FIN.json 605858197d1049214b3c22d89613a9eae93cac7665adb5383ebb67b27071fb0f; by-kind.LTR.json 9ff8619ddb36eb49e3727645fbbc1dce58991ce32c47c0217401a9aac056934a; by-kind.MH3.json c2b840e1660300a21675ed2f2d2196c088feb4a9e110469fc1f7634eff600348; by-kind.MSH.json 02399b4cceb136a53d99fa0a9d7b21ef65e6cf344a014720a4ad3291d378b108; by-kind.OTJ.json 50d0aa5ce400fb69d1153a86dc78740f9f7ae6c1566260c6627bc56df8c845d9; by-kind.TLA.json 740251f13bca11aa226a78b83c7930739aa72950adef625fb08f84b941b63a8c; by-kind.TMT.json d7984bfe6db1b9dab3d221c91f6b71f0ffa8513bd0de73404f5ac8d46903e4cf; by-kind.WOE.json a1e88938578eb47d974b9eda164c40e4dbaca574e7557bda7b1d6e4778cde8e3",
    "measured_on": "Food",
    "status": "measured",
    "boards": {
@@ -111,9 +111,10 @@
    "errs": "a Food made and given up within one turn is in no list, so the payer's share is a little HIGH",
    "pooled": {
     "all": {
-     "eaten": 0.4153,
-     "given": 0.1735,
-     "made": 1859638
+     "eaten": 0.5101,
+     "given": 0.0856,
+     "made": 1859638,
+     "namers": 0.1292
     },
     "payer": {
      "eaten": 0.3105,
@@ -124,9 +125,10 @@
    "sets": {
     "BLB": {
      "all": {
-      "eaten": 0.4101,
-      "given": 0.1694,
-      "made": 447839
+      "eaten": 0.463,
+      "given": 0.1159,
+      "made": 447839,
+      "namers": 0.4052
      },
      "payer": {
       "eaten": 0.3513,
@@ -138,21 +140,24 @@
      "all": {
       "eaten": 0.6344,
       "given": 0.0086,
-      "made": 161120
+      "made": 161120,
+      "namers": 0.0
      }
     },
     "FIN": {
      "all": {
       "eaten": 0.647,
       "given": 0.0751,
-      "made": 13405
+      "made": 13405,
+      "namers": 0.0
      }
     },
     "LTR": {
      "all": {
-      "eaten": 0.4651,
-      "given": 0.1246,
-      "made": 566125
+      "eaten": 0.5191,
+      "given": 0.0689,
+      "made": 566125,
+      "namers": 0.1891
      },
      "payer": {
       "eaten": 0.3776,
@@ -164,21 +169,24 @@
      "all": {
       "eaten": 0.486,
       "given": 0.048,
-      "made": 1854
+      "made": 1854,
+      "namers": 0.0
      }
     },
     "MSH": {
      "all": {
       "eaten": 0.7011,
       "given": 0.0148,
-      "made": 9501
+      "made": 9501,
+      "namers": 0.0
      }
     },
     "OTJ": {
      "all": {
-      "eaten": 0.2479,
-      "given": 0.3059,
-      "made": 33863
+      "eaten": 0.231,
+      "given": 0.2933,
+      "made": 33863,
+      "namers": 0.0202
      },
      "payer": {
       "eaten": 0.2576,
@@ -190,21 +198,24 @@
      "all": {
       "eaten": 0.6166,
       "given": 0.0578,
-      "made": 49895
+      "made": 49895,
+      "namers": 0.0
      }
     },
     "TMT": {
      "all": {
       "eaten": 0.4533,
       "given": 0.0718,
-      "made": 20983
+      "made": 20983,
+      "namers": 0.0
      }
     },
     "WOE": {
      "all": {
-      "eaten": 0.2851,
-      "given": 0.2862,
-      "made": 555053
+      "eaten": 0.3333,
+      "given": 0.2303,
+      "made": 555053,
+      "namers": 0.3801
      },
      "payer": {
       "eaten": 0.2556,
