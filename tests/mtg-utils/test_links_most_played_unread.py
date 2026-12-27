@@ -94,11 +94,10 @@ def _asked(name: str) -> float:
 
 
 def test_an_equip_its_own_trigger_does_is_not_paid_for():
-    """Cori-Steel Cutter: the first equip and one more each time its creature leaves,
-    about 1.3 of them, {2} each at the share of spare mana that had a use (.4 to .5):
-    1.2 mana; its Monk comes on .1 to .24 of the turns it is out, and takes the
-    Equipment for nothing: 1.0 to 1.1 of it is paid."""
-    assert 0.95 < _asked("Cori-Steel Cutter") < 1.15
+    """Cori-Steel Cutter: .77 equips logged a copy, where the first equip and one more
+    each time its creature leaves would be 1.3 (its Monk takes the Equipment for
+    nothing), {2} each at the share of spare mana that had a use (.3 to .5)."""
+    assert 0.45 < _asked("Cori-Steel Cutter") < 0.77
     assert not _open("Cori-Steel Cutter")
     # a Ninja you control enters on about .14 of the turns: 1.11 mana less a seventh
     assert 0.85 < _asked("Quintessential Katana") < 1.02
@@ -181,12 +180,14 @@ def test_a_number_of_cards_that_can_be_none_is_read_at_its_mean(name, low, high)
 
 
 def test_a_draw_of_the_second_cast_alone_is_that_casts():
-    """Ruthless Negotiation: "If this spell was cast from a graveyard, draw a card"."""
+    """Ruthless Negotiation: "If this spell was cast from a graveyard, draw a card": .88
+    casts a copy, and a flashback of five mana follows .46 of them (counted): .41, and
+    the copies that came to the graveyard another way."""
     links = card_draw_links(test_card("Ruthless Negotiation"))
     assert any(link.cast_elsewhere for link in links)
     assert not _open("Ruthless Negotiation")
     row = _row("Ruthless Negotiation")
-    assert row[ac.SECOND_CAST]["value"] > 0.5
+    assert 0.38 < row[ac.SECOND_CAST]["value"] < 0.55
 
 
 # ── life and damage by a count ───────────────────────────────────────────────────────
@@ -392,12 +393,12 @@ def test_a_replicated_spell_is_copied_three_casts_in_ten():
 # invariant: it holds a condition no test held (a mutation lived)
 def test_counters_put_there_on_a_condition_are_no_tally():
     """Obscura Ascendancy puts a soul counter only for a spell of one mana value, so its
-    fifth is no fifth spell: its static keeps the one condition value (.46 points), where
-    a count of every spell cast would read .56."""
+    fifth is no fifth spell: its static keeps the one condition value (.62 points on the
+    turns its own copies were out), where a count of every spell cast would read .75."""
     card, board = test_card("Obscura Ascendancy"), BOARDS["limited"]
     (static,) = [one for one in card_boost_links(card) if one.held == bi.STATIC]
     assert fed.tallied(static, card, board) is None
-    assert 0.4 < _figure("Obscura Ascendancy", "boost") < 0.52
+    assert 0.54 < _figure("Obscura Ascendancy", "boost") < 0.7
 
 
 # invariant: it holds a condition no test held (a mutation lived)

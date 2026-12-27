@@ -178,10 +178,11 @@ def test_the_equips_mana_beside(name, asked):
 
 # invariant: the Witch reads no Role on itself, as on the base
 def test_a_role_on_each_rat_is_the_rat_it_makes():
-    # {3}{B}{B}: .75 casts, one Rat at least, a point on it for its turns: 1.1 to 1.7
+    # {3}{B}{B}: .75 casts, 1.94 Rats out as her trigger resolves (counted), a point on
+    # each for its turns (one Rat alone: 1.1 to 1.7): 1.9 to 2.9
     card = testkit.test_card("Twisted Sewer-Witch")
     got = bi.boosted(card, LIMITED)
-    assert 1.1 < got.yours < 1.7
+    assert 1.9 < got.yours < 2.9
     assert bo.TOKEN_WORD not in got.words
 
 
