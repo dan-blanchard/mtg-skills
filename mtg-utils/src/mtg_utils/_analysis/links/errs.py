@@ -355,7 +355,7 @@ SELDOM_KICKED = Err(
     "CR 702.33a",
     LOW,
     "kicked as often as a turn's lands and colours pay for it, of the turns a spell is"
-    " cast: players hold such a spell for its kicker and kick it about twice as often",
+    " cast: players hold such a spell for its kicker and kick it more often than read",
 )
 _SPELLS = frozenset({"Instant", "Sorcery"})
 

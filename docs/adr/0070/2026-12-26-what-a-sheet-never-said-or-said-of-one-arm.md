@@ -6,8 +6,10 @@ whole. Eight shapes; each is mended where its kind is read, for every card that 
 **A Food is eaten or given up, never both** (`token_counts.used_share`; `food_eaten`, method note `foods-eaten-in-limited.md`). Of
 1.86 million Foods made in ten sets .42 were eaten, .25 (Outlaws of Thunder Junction) to .70 a set; in the decks that hold a card whose line gives
 Foods up .31. A card's Foods gain life at the share of its own sets, that second one where a line of its own (or of its other half) gives
-Foods up. Nothing is taken off beside it: the count was made among those uses. Read as cracked as often as a Clue (.70), Sweettooth Witch
-had 1.72 life, now .63; Hollow Scavenger 1.55, .57; Samwise Gamgee 1.76, .95; The Goose Mother 1.52, 1.11; Restless Cottage .99, .41. A
+Foods up. Any other card reads the AVERAGE deck's (decision 259): the share in the decks that hold a card naming Foods to give up (forage
+among them) and in those that hold none, each by its share of the set's decks, not of its Foods (Wilds of Eldraine .33, Bloomburrow .46, The
+Lord of the Rings .52; `impact/mend-known-top/by_kind.py`). Nothing is taken off beside it: the count was made among those uses. Read as cracked as often as a Clue (.70), Sweettooth Witch
+had 1.72 life, now .63; Hollow Scavenger 1.55, .57; Samwise Gamgee 1.76, .95; The Goose Mother 1.52, 1.11; Restless Cottage .99, .47. A
 Treasure or Clue that another line of its card gives up keeps the share of every deck and says HIGH (`errs.GIVEN_BESIDE`), for a
 Treasure's mana is in no log (CR 605.3b).
 
@@ -44,6 +46,9 @@ Timeless Artificer's boost says it holds the first of two counts.
 that enters choosing (`LearnedLine.option`). A creature taken from an opponent and then given up is a removal of theirs (In Thrall to the
 Pit .12), and stays the outlet it was (`DeathLink.lent`, CR 701.21a). A creature of yours that died "attacking" died on your own turn, a third of a round's deaths (Garna, Bloodfist of Keld .26
 cards for .52, .49 damage for .23). A crafted thing's own lines come as often as its craft is counted (Clay-Fired Bricks .94 Gnomes for .32).
+
+**A removal row the order did not name**: Tiger-Tribe Hunter's sacrifice and the damage it deals are a removal row on limited (.152 to .234
+creatures), right by its text.
 
 **Two words more.** A Treasure made beside a card, a counter or an answer by a use that asks as much mana as it gives counts at every use
 and says HIGH: nobody charges the mana (`errs.GROSS`, G805: Collector's Vault, Reckless Lackey, Boneyard Desecrator). What an instant or
