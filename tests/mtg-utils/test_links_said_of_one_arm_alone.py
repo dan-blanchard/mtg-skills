@@ -20,6 +20,7 @@ from mtg_utils._analysis.links.families import (
 from mtg_utils._analysis.links.impact import BOARDS
 from mtg_utils._analysis.links.learned import learned_lines
 from mtg_utils._analysis.links.life import card_life_links
+from mtg_utils._analysis.links.life_impact import FOOD_EATEN, input_status
 from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._analysis.links.protection import card_protection_links
 from mtg_utils._analysis.value_readout import card_readout, option_readouts
@@ -48,7 +49,7 @@ def _figure(card: dict, family: str, part: str, board=LIMITED) -> float:
         ("Greta, Sweettooth Scourge", 0.0, 0.4),
         # .84 made in The Lord of the Rings' decks that give Foods up, .378 eaten. Where
         # he is alone .45 a cast is; it read none
-        ("Samwise Gamgee", 0.75, 1.3),
+        ("Samwise Gamgee", 0.75, 1.1),
     ],
 )
 def test_a_food_given_up_is_not_eaten_too(name, least, most):
@@ -175,7 +176,7 @@ def test_cards_exchanged_that_nobody_counted_are_half_of_the_hand():
     discarded, and half of the hand it leaves (1.8; its log has 1.33 a cast) as a look, a
     quarter each: .83 x .45 = .37 beside it. The one card alone read .79."""
     grinder = test_card("Brass's Tunnel-Grinder // Tecutlan, the Searing Rift")
-    assert 1.0 < _figure(grinder, "draw", "yours") < 1.35
+    assert 1.0 < _figure(grinder, "draw", "yours") < 1.22
 
 
 def test_a_counter_bought_with_a_discard_comes_as_often_as_the_discard():
@@ -403,3 +404,51 @@ def test_a_crafted_things_lines_come_as_often_as_it_is_crafted():
     artifact in time, .32."""
     bricks = test_card("Clay-Fired Bricks // Cosmium Kiln")
     assert 0.75 < _figure(bricks, "body", "turned over: yours") < 1.08
+
+
+# ── what six changes to the reads would break ────────────────────────────────────────
+
+
+def test_the_foods_given_up_are_gone_from_the_board():
+    """Night of the Sweets' Revenge taps its Foods for mana while they are there: one
+    given up is as gone as one eaten, so .55 mana had a use. Read eaten alone, .62."""
+    night = test_card("Night of the Sweets' Revenge")
+    assert 0.5 < _figure(night, "mana", "had a use") < 0.585
+
+
+def test_the_share_of_foods_eaten_is_measured_on_what_it_reads():
+    """Every other counted input is carried on a life link; this one was counted on
+    Foods."""
+    (link,) = card_life_links(test_card("Savor"))
+    assert input_status(FOOD_EATEN, LIMITED, link) == "measured"
+
+
+@pytest.mark.parametrize("name", ["Urborg Repossession", "Tribute to Urborg"])
+def test_what_is_done_unkicked_too_is_not_seldom_kicked(name):
+    """Unkicked, one returns its creature card and the other gives -2/-2: the kicker
+    brings more of the same, so neither line is only the kicked casts'."""
+    card = test_card(name)
+    links = [
+        link
+        for fam in FAMILIES
+        for side in fam.sides
+        for link in fam.built(card, side)
+    ]
+    assert links
+    assert not any(
+        errs.SELDOM_KICKED in errs.of_link(link, card, LIMITED) for link in links
+    )
+
+
+def test_a_treasure_the_use_is_paid_for_is_not_gross():
+    """Halo Scarab's mana buys the Treasure alone, so nothing beside it goes uncharged;
+    Collector's Vault's comes with a card."""
+    said = {
+        name: any(
+            errs.GROSS in errs.of_link(link, card, LIMITED)
+            for card in [test_card(name)]
+            for link in card_mana_links(card)
+        )
+        for name in ("Halo Scarab", "Collector's Vault")
+    }
+    assert said == {"Halo Scarab": False, "Collector's Vault": True}
