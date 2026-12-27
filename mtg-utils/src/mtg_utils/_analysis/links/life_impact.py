@@ -988,7 +988,7 @@ def counted_uses(
     """:func:`uses` of a reading of ``card``'s line, at the line's own count where
     ``board`` reads one (``own_counts.level``)."""
     note = own_counts.told(link, note)
-    profile = _used_on(link, card, board, note)
+    profile = _used_on(own_counts.before_its_gates(link), card, board, note)
     counted = getattr(link, "own_use", None)
     if counted is None:
         return profile

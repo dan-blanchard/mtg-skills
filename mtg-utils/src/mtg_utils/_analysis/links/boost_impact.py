@@ -1752,7 +1752,8 @@ def _profile(
 ) -> tuple[tuple[tuple[int, float], ...], bool]:
     """``q(t)`` by own turn by the shared machinery, and whether it is counted
     once (not repeatable, or held back by the conservative rule)."""
-    read = cast("BoostLink", reading(_as_life(link), card, board))
+    ours = own_counts.before_its_gates(link)
+    read = cast("BoostLink", reading(_as_life(ours), card, board))
     if read.loyalty is not None:
         # the shared uses ask a loyalty ability's cost by its delivery's name; HIGH for
         # an ultimate (``loyalty_wait``): they read it on the cast turns of a card of

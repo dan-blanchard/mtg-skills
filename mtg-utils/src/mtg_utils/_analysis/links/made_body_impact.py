@@ -362,7 +362,9 @@ def use_profile(
         return _of_its_kind(card, link, board)
     if link.own_use.holds:
         repeats = link.use is not None and link.use.repeatable
-        return own_counts.level(link, ()), not repeats
+        # (what is asked as the line resolves is in none of the uses counted)
+        level = own_counts.at_its_gates(link, own_counts.level(link, ()), card, board)
+        return level, not repeats
     profile, once = _of_its_kind(card, link, board)
     share, whole = _condition_on(card, link, board), _chance(card, link, board)
     past = _chance(card, replace(link, conditional=False), board)
@@ -710,7 +712,7 @@ def _army(card: dict, links: Sequence[MadeBodyLink], board: Board) -> tuple[floa
         if zero_word(card, link, board) or not seen:
             out.append(0.0)
             continue
-        share = chance(cast("LifeLink", link))
+        share = _chance(card, link, board)
         profile, once = use_profile(card, link, board)
 
         def added(at: int, s: int, turn: int, *, of: MadeBodyLink = link) -> float:

@@ -2076,7 +2076,8 @@ def _use_profile(
         return _by_its_hit(link, card, board)
     board = as_it_ends(card, link, board)
     note = own_counts.told(link, note)
-    profile = uses(link, printed_value(card), board, stays_as(card), note=note)
+    ours = own_counts.before_its_gates(link)
+    profile = uses(ours, printed_value(card), board, stays_as(card), note=note)
 
     def left(turn: int) -> float:
         """Of the uses of ``turn``, what the number leaves for a condition of the line,

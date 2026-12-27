@@ -1699,15 +1699,28 @@ def at_most(link: object, profile: Profile) -> Profile:
     return tuple((turn, n * most / ours) for turn, n in profile)
 
 
+def before_its_gates[L](link: L) -> L:
+    """``link`` as a number reads its own uses before :func:`level` lays the line's
+    count on them: without its gates where that count may stand in their place though it
+    only bounds them (``Use.bounds``), since it is of every use, whatever was met.
+    :func:`at_its_gates` asks them of what is read."""
+    counted: Use | None = getattr(link, "own_use", None)
+    if counted is None or counted.holds or not counted.bounds:
+        return link
+    asked = {n: () for n in ("waits_for", "beside_cast") if getattr(link, n, ())}
+    return replace(cast("Any", link), **asked) if asked else link
+
+
 def at_its_gates(link: object, profile: Profile, card: dict, board: Board) -> Profile:
-    """:func:`level`'s ``profile`` for a number that has the link's gates in its own
-    uses (``gates.gated``): a count in their place holds neither what is asked as the
-    ability resolves (CR 608.2c) nor how large a line that counts its own uses has
-    grown, so both are read on the count's turns."""
+    """THE ONE PLACE a count is asked what it does not hold: :func:`level`'s ``profile``
+    for a number that has the link's gates in its own uses (``gates.gated``), or reads
+    no uses of its own beside a count that holds. A count in their place holds neither
+    what is asked as the ability resolves (CR 608.2c) nor how large a line that counts
+    its own uses has grown, so both are read on the count's turns, once."""
     from mtg_utils._analysis.links.impact import printed_value, stays_as
 
     counted: Use | None = getattr(link, "own_use", None)
-    if counted is None or not counted.holds:
+    if counted is None or not (counted.holds or counted.bounds):
         return profile
     value, stays = printed_value(card), stays_as(card)
     return gates.cut(link, profile, value, board, stays, once=False)

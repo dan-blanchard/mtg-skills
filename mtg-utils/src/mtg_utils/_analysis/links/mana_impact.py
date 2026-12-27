@@ -508,7 +508,8 @@ def used(
     ``board`` reads one (``own_counts.level``). A tap for mana alone is hardly ever
     logged: it keeps our share of the turns the permanent's OTHER counted abilities
     leave it (:func:`_left_by_the_others`)."""
-    profile = uses(link, when, as_it_ends(card, link, board), stays)
+    ours = own_counts.before_its_gates(link)
+    profile = uses(ours, when, as_it_ends(card, link, board), stays)
     if link.own_use is None:
         return _left_by_the_others(link, card, board, when, stays, profile)
     left = board.conditional if link.conditional else 1.0
