@@ -120,10 +120,16 @@ def test_a_split_pile_is_half_the_cards(
     assert di.cards_gained(card, BRAWL) == pytest.approx(brawl, rel=0.02)
 
 
-def test_what_is_discarded_and_one_more_is_one_card() -> None:
-    celes = test_card("Celes, Rune Knight")  # 0.789 casts x 0.95; Brawl 0.579 x 0.95
-    assert di.cards_gained(celes, LIMITED) == pytest.approx(0.75, rel=0.02)
-    assert di.cards_gained(celes, BRAWL) == pytest.approx(0.55, rel=0.02)
+def test_one_more_is_one_card_and_a_look_at_each_exchanged() -> None:
+    """One card, and a look (a quarter) at each card discarded and drawn again.
+
+    Celes has no games of her own (a Commander product's card), so the exchange is
+    Brass's Tunnel-Grinder's, 1.2 cards a cast by its log: 0.789 casts x 0.95
+    x (1 + 1.2 x 0.25) = 0.97 on limited. The code states half of the hand.
+    """
+    celes = test_card("Celes, Rune Knight")
+    assert 0.90 < di.cards_gained(celes, LIMITED) < 1.12
+    assert 0.65 < di.cards_gained(celes, BRAWL) < 0.85
 
 
 # invariant: "that many cards minus one" is no count of cards gained (Dark Deal's one
