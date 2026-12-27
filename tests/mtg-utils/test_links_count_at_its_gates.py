@@ -190,3 +190,19 @@ def test_our_own_uses_are_brought_down_by_the_logged_share_too() -> None:
             ours = logged * (1 + use.ceiling_times) / 2
             ((_turn, uses),) = own_counts.level(read, ((6, ours),))
             assert uses == pytest.approx(ours * use.met)
+
+
+def test_a_sheet_says_on_how_many_of_its_uses_a_line_did_it() -> None:
+    """The count is the line's, the share what was read of it: no arm of Shilgengar's
+    "instead" is LOW for the uses on which the other one came."""
+    (read,) = [
+        one
+        for one in card_readout(
+            testkit.test_card("Shilgengar, Sire of Famine"), LIMITED
+        ).families
+        if one.family == "card draw"
+    ]
+    said = " ".join(str(one) for one in read.figures)
+    assert "counted: 0.49 a copy" in said
+    assert "what is read on 0.99 of them" in said
+    assert "in the decks that hold it" not in said

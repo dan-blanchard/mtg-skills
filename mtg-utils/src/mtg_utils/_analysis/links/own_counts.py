@@ -437,6 +437,13 @@ def _is_the_rest(link: object) -> bool:
     )
 
 
+def _met_where_asked(card: dict, link: object, board: Board) -> float | None:
+    """:func:`met` of a link that waits for the answer: another effect of its line
+    (the counter beside Boneyard Desecrator's Treasure) comes at every use."""
+    asked = getattr(link, "conditional", False) or getattr(link, "waits_for", ())
+    return met(card, link, board) if asked or _is_the_rest(link) else None
+
+
 def is_sized(card: dict, link: object, board: Board) -> bool:
     """Whether the amount ``link`` counts is read as the mean of its line's own uses
     (:func:`size_of_a_use`), those that brought nothing among them: neither a condition
@@ -1206,7 +1213,8 @@ def read_low(card: dict, link: object, board: Board, uses: float) -> str:
         return ""
     if counted.set_off not in others:
         return ""
-    times = math.fsum(counted.uses) * counted.taken
+    share = _met_where_asked(card, link, board)
+    times = math.fsum(counted.uses) * counted.taken * (1 if share is None else share)
     bar = table()["meta"].get("said_low", {}).get("at_most", 1)
     if not times or uses > times * bar:
         return ""
@@ -1259,8 +1267,7 @@ def on[L](card: dict, link: L, board: Board) -> L:
     ):
         return link
     # asked before the size lifts it: what the line's uses are taken at the share of
-    asked = getattr(link, "conditional", False) or getattr(link, "waits_for", ())
-    share_met = met(card, link, board) if asked or _is_the_rest(link) else None
+    share_met = _met_where_asked(card, link, board)
     link = _held_by_its_size(card, link, board)
     tree, index = at
     line = _named(card, tree, index)
