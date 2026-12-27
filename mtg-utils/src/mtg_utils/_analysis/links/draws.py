@@ -63,6 +63,7 @@ from mtg_utils._analysis.links.deaths import (
     ultimate_cost,
     unit_delivery,
     unit_use_facts,
+    with_its_own_death,
 )
 from mtg_utils._analysis.links.five_colours import COLOURS
 from mtg_utils._analysis.links.how_often import Event
@@ -87,6 +88,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     chooses_of_the_shown,
     controller_paid_cost_leaves,
     counted_cast_zones,
+    delayed_trigger_conditions,
     drawing_players,
     effect_child_items,
     effect_delayed_on_attack,
@@ -771,6 +773,10 @@ class DrawLink:
     #: ``resolving`` (only while the ability resolves — Etali, cascade), ``untyped``
     #: (a later moment the tree does not say: :func:`_window_left_out`).
     window: str = ""
+    #: Whether a delayed trigger waits for the creature the same ability names to deal
+    #: combat damage to a player this turn ("Whenever that creature deals combat damage
+    #: to a player this turn, you draw a card").
+    its_hit: bool = False
     #: Whether a play is without paying its mana cost.
     free: bool = False
     #: The greatest mana value a spell cast from a graveyard may have ("mana value 4
@@ -1875,6 +1881,7 @@ def _base(
         "rule": rule,
         "verb": verb,
         "delivery": "delayed" if step.delayed else way.delivery,
+        "its_hit": step.delayed and _waits_for_its_hit(root, node),
         "of_opponents": _of_opponents(unit),
         # once where it happens only as its controller gives up the card
         # itself for it as the ability resolves (``terms.ends_its_card``),
@@ -2022,8 +2029,9 @@ def _top_asked(read: _Read, node: object) -> tuple[tuple[str, ...], ...]:
 
 
 def _off_the_top(read: _Read, node: object, route: str) -> dict[str, object]:
-    """:attr:`DrawLink.top_is` and :attr:`DrawLink.buries` of a card put into a hand."""
-    asked = _top_asked(read, node) if route in ("to_hand", "draw") else ()
+    """:attr:`DrawLink.top_is` and :attr:`DrawLink.buries` of a card put into a hand, or
+    played from where it was exiled off the top."""
+    asked = _top_asked(read, node) if route in ("to_hand", "draw", "play") else ()
     return {"top_is": asked, "buries": _buried_if_not(read)} if asked else {}
 
 
@@ -5204,6 +5212,16 @@ def _as_holder(link: DrawLink, holder: str) -> DrawLink:
 _SECOND_TIME = 2
 
 
+def _waits_for_its_hit(root: object, node: object) -> bool:
+    """:attr:`DrawLink.its_hit` of an instruction inside a delayed trigger."""
+    trigger = getattr(delayed_trigger_conditions(root).get(id(node)), "trigger", None)
+    return (
+        getattr(trigger, "mode", None) == "DamageDone"
+        and tag_of(getattr(trigger, "valid_source", None)) == "ParentTarget"
+        and tag_of(getattr(trigger, "valid_target", None)) == "Player"
+    )
+
+
 def second_of(unit: AbilityUnit, node: object) -> str:
     """:attr:`DrawLink.second_of` of an instruction of a trigger on permanents of yours
     entering, ``""`` for any other or a kind no file counts."""
@@ -5212,7 +5230,9 @@ def second_of(unit: AbilityUnit, node: object) -> str:
         and tag_of(cond) == "AbilityUseCountThisTurn"
         and getattr(cond, "n", None) == _SECOND_TIME
         for step in unit.iter_typed()
-        for cond in (getattr(step, "condition", None),)
+        # ("... draw a card instead" holds its condition one level down)
+        for held in (getattr(step, "condition", None),)
+        for cond in (held, getattr(held, "inner", None))
     )
     if not asked or unit.trigger_event != "enters":
         return ""
@@ -5227,7 +5247,7 @@ def second_of(unit: AbilityUnit, node: object) -> str:
         for word in list_field(arm, "type_filters")
     }
     kind = kinds.pop() if len(kinds) == 1 else ""
-    return kind if kind in having.turn_counts()["enters"] else ""
+    return kind if having.second_counted(kind) else ""
 
 
 def _granted_links(
@@ -5727,7 +5747,11 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
             blockers = (*blockers, f"the event {unit.trigger_event} is one arm")
         key = arms[index] or keys[index]
         facts = {
-            k: v for k, v in unit_use_facts(tree, unit).items() if k in _USE_FIELDS
+            k: v
+            for k, v in with_its_own_death(
+                unit_use_facts(tree, unit), tree, unit
+            ).items()
+            if k in _USE_FIELDS
         }
         facts["your_discard"] = _on_your_discard(tree, unit)
         spell = unit.origin == "ability" and unit.kind == "Spell"
@@ -5782,6 +5806,13 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
             )
             if link.second_of:
                 words = []
+            replaced = (link.replaces, link.replaces_whose)
+            if replaced == ("Draw", "yours") and not link.branch:
+                # "If you would draw a card, instead ...": your draw step brings that
+                # draw on each of your turns (CR 504.1; LOW: any draw beside it); an
+                # "otherwise" that gives the draw itself back is left as it was
+                words = [w for w in words if not w.startswith("the delivery ")]
+                link = replace(link, rated_by="draws:you")  # noqa: PLW2901
             if link.top_is and link.branch and link.branch[-1].kind == "if_not":
                 # the card is put into the hand, or, "if you don't", somewhere else
                 link = replace(link, branch=link.branch[:-1])  # noqa: PLW2901

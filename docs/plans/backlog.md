@@ -73,16 +73,13 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   target" keeps the chance that one was there on the uses counted, and what was named is not known: LOW. (f) A delayed trigger on
   an event of its own whose line is no arrival (Mistway Spy as it is turned up, Summon: Leviathan's second and third chapter)
   shares one count with the line that sets it up, and nobody told the two apart.
-- **OVER THE BAR: Pyre-Sledge Arsonist** (.0028 of play) kills .005 creatures on .647 logged uses where about .2 is right: X is
-  "the number of permanents you've sacrificed this turn", read as the average turn's, while whoever paid for the use had given up
-  at least one. A count that a paid use rests on is at least 1 (from the review of `own-uses-removal`).
 - **A card's own counts: what the slice `own-door` left** (2026-12-25; ADR-0070's amendment "a counted line is used as often as it
   was"; tables in `~/mtg/tuner-work/cause-graph/impact/own-door/`). Boosts do not read the counts yet: they add their link to
   `own_counts.READ_BY` and read `on` and `level`. Until then a price and what it buys can stand on two counts where they are two
   families' (the pump of Furyblade Vampire beside its discard).
   (a) The families that read no counts still take the better of a use that repeats and one that ends the card, though both
   were counted. (b) A misread of what ONE use does, and a condition nobody counts, weigh more now that the uses are right. The
-  conditions read at .7 on counted uses, all HIGH: Tannuk, Memorial Ensign (the second landfall of a turn: 1.53 cards),
+  conditions read at .7 on counted uses, all HIGH:
   Sparring Dummy (a Lesson milled), Haliya, Guided by Light (3 life in a turn), Viv Vision, Teen Synthezoid (power 4 of a
   2/2), Kellan, Daring Traveler (a creature of mana value 3 or less on top), Y'shtola Rhul (the first of two end steps),
   Fevered Visions, Beorn, Unholy Annex (a Demon), and Inferno of the Star Mounts, whose "when its power becomes 20" takes
@@ -110,11 +107,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   card's. (l) A mana line, an arrival or a cost cut whose link stands for several abilities of a card (`<card>|host`, `|tap`,
   `|ends`) names none of them, so it reads no count: Mines of Moria's token (.33 counted), Fountainport's Treasure (.17), The
   Gold Saucer's token (.96), all three LOW and said on their sheets (`own_counts.unread`), the mana of planeswalkers' loyalty
-  abilities. The link's `instruction` names the unit, so `gates.unit_of` could answer them. (m) A repeating line whose word "a
-  condition" is in
-  its count (most of them "whenever equipped creature ...") still loses .7 of it in the life, draws, events and taps numbers,
-  as mana's did: S.H.I.E.L.D. Spy Kit, Delver's Torch, Repeat Offender's asks as it resolves, Drossclaw and ten more,
-  `held-twice.txt` in the same folder. (n) "Choose one that hasn't been chosen" reads each mode once a copy cast, together more
+  abilities. The link's `instruction` names the unit, so `gates.unit_of` could answer them. (m) Shipped
+  with `judged-top-often` (`gates.held_by_its_count`). (n) "Choose one that hasn't been chosen" reads each mode once a copy cast, together more
   than the line was used (Zuko, Conflicted: 1.89 steps logged): HIGH. (o) Printed firebending has no entry of its own
   in the file, though the same attacks are counted on another line of the card: Azula, On the Hunt is read at 1.58 mana made,
   and .59 attacks bring 1.19: HIGH. (p) How many lands "all land cards from your graveyard" (Aftermath Analyst) and "up to X
@@ -172,7 +166,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Blight, Declaration in Stone). (c) A second target an opponent chooses needs a reading of who aims (phase's `target_chooser`:
   Diaochan, Volcanic Offering). (d) A card's own exile has no count, so "dies or is put into exile" of itself reads its death alone
   for removal (Syr Vondam). (e) An "instead" in a boost or a mill is the better arm, its condition unweighed there (Wakandan Royal
-  Guard, Exhibition Tidecaller). (f) A doubling over each creature you control takes a stated share for the counters the second one
+  Guard; a mill's rest is weighed since `judged-top-often`). (f) A doubling over each creature you control takes a stated share for the counters the second one
   holds (`Board.with_counter`), LOW on a card that hands them out itself (Bristly Bill). (g) A trick's second target counts where a
   second creature attacks; a second one that blocks is left out, LOW. (h) Phase drops "of an opponent's choice" from Cuombajj
   Witches' second target, so it reads as your own aim and is added, HIGH: a rule of our parser would write its `target_chooser`.
@@ -3596,10 +3590,9 @@ labels: the link gaps the census found", 2026-12-13; census
   two cards, then mill a card." is capped at 1.1131 uses on Commander by the spare cards (the
   land cards past five), 2.79 uncapped (the review's figure), though each use draws two
   for the one it discards; an activation cost's discard is read the same way. The owner's.
-  (iv) FORAGE IS NOT PRICED: "exile three cards from your graveyard or sacrifice a Food" (CR
-  701.61a) is a choice of how to pay, and no ruling reads such a choice at its best or by its
-  priced arm, so Treetop Sentries, Curious Forager, Bushy Bodyguard and Euru, Acorn Scrounger
-  keep the condition value.
+  (iv) WHAT A FORAGE COSTS IS NOT PRICED: "exile three cards from your graveyard or sacrifice a
+  Food" (CR 701.61a). How often it can be paid is counted (`rare_conditions.forage`), but for a
+  boost's: Bushy Bodyguard's counters keep the condition value.
   (f3) DAWN OF A NEW AGE'S NUMBER IS A CEILING (costs part two, the verification of fix round
   1). "This enchantment enters with a hope counter on it for each creature you control." The
   uses are capped by the mean creature count over all copies against the mean stay, so copies
@@ -9430,8 +9423,8 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   power that hits: LOW. The Treasures and the life lost of the same words (Kain, Traitorous Dragoon) read one and none.
 - **A Role's own scry** (Unassuming Sage, Living Lectern, Splashy Spellcaster, Spellbook Vendor: the Sorcerer Role) is a token's text, which no link
   reads. LOW; row B4.3 says so.
-- **A card that returns itself and makes something as it enters** (Haunted Dead; Grafted Butcher, Haunt of the Dead Marshes) says that the second
-  time is not counted. LOW: Haunted Dead returns .28 times, a 1/1 flyer each.
+- **A card that returns itself and boosts as it enters** (Grafted Butcher): the second time is counted for every number but the boosts', which
+  read no line's own count. LOW. On Brawl and Commander no number counts it.
 - **Thrasios, Triton Hero's land** asks the whole {4} of the land arm alone, and the card it draws otherwise none. One card.
 - **A strike keyword on a sorcery** (Assault Strobe)
   keeps what an instant's does: HIGH.
@@ -9459,6 +9452,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   body of its own (Insidious Roots, Havengul Runebinder) the counters stay the boost number's, on the tokens and the rest alike.
 - **PARSER: "An opponent separates those cards into two piles. Put one pile into your hand and the other into your graveyard"** (Sphinx of
   Clear Skies): the line stays open; its reveal counts basic land types.
+
 ## Left by `mend-last-cards` (2026-12-26; counts in `~/mtg/tuner-work/cause-graph/impact/mend-last-cards/`)
 
 - **The "when you do" of Outlaws of Thunder Junction is short in the log.** Unscrupulous Contractor's offer is listed as taken .68 of the
@@ -9503,6 +9497,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   plain cast's number: LOW, each under .02% of limited's play.
 - **PARSER: "Enchant nonland permanent"** (Minimus Containment and four more) has no Enchant filter in phase's record; "exile its
   controller's graveyard" (Burn Away) is given the creature as its target, not the player.
+
 ## Left by `own-shares` (2026-12-26; `~/mtg/tuner-work/cause-graph/impact/own-shares/`)
 
 - **The stay of about ten Rooms in `own_counts.json` is far too short**: the count followed one door's name (Dazzling Theater 0.0 turns where
@@ -9522,3 +9517,30 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   Slow Motion); a discard's and a permanent's are not. The creature an emerge takes has mana value 2.75 on the exact casts of Wretched Gryff and Twisted
   Riddlekeeper; 2 is stated (`ways_given.json`, `emerge`), and it moves Brawl too. Vaultguard Trooper and Byway Barterer read .28 and .61
   cards under their counts' .45 and .76: the general condition value stands for "two or more tapped creatures" and for "expend 4".
+
+## Left by `judged-top-often` (2026-12-26; every judged card in `~/mtg/tuner-work/cause-graph/impact/judged-top-often/faults.tsv`)
+
+- **Marks of `own_counts.json` that read too low as a ceiling**, each with the log's words in `marks.tsv` beside it: a price the card's own player
+  pays with what any deck has. Sunshot Militia (2.90 logged, .69 read), Skullport Merchant (1.19, .54), Stormclaw Rager (1.12, .66), Warden of the
+  Inner Sky (2.13, .25), Master's Guide-Mural's craft (.37, .08) and its back, Kindly Stranger's turning (.39, .19). `own` for the crafts asks
+  that `back_face`'s reach read the craft's own count too.
+- **Events no file counts**, one card each: an attack's own equipping (Captain America, Living Legend), the artifacts given up on a turn (Detective's
+  Satchel feeds it itself), a token's ability used (Ertha Jo, Frontier Mentor), creatures leaving without dying as an event the card's own lines
+  can feed (Dour Port-Mage: .24 cards for about .9), one of five creature types attacking (Summon: Leviathan: 1.29 cards for .3 to .7, HIGH).
+- **Extort and the like at the condition value** ("you may pay {W/B}" at each cast): .7, HIGH; the logs' triggers say .55, and no file holds a share.
+- **PARSER: "Solved -" on a static line or a replacement** (Case of the Pilfered Proof): phase drops the word, so the line stands the Case's
+  whole stay, 3.8 turns for about 1. And **"by waterbending {X} rather than paying its mana cost"** (Hama, the Bloodbender): the price is in no field.
+
+## Left by `mend-judged-top-often` (2026-12-26; its counts in `~/mtg/tuner-work/cause-graph/impact/mend-judged-top-often/counts.md`)
+
+- **A line that other cards set off comes down to its own count and never up** (G775): Captain Howler, Sea Scourge reads the average deck's .07
+  discards a copy (.03 cards) where its holders make 1.15 (.51 cards). some 450 limited cards have a figure that says LOW by that rule now; whether the
+  holders' own count should stand for a card built around the line is a ruling, not a mend.
+- **A small hand of its holders is counted for three cards** (Blood Scrivener, Phial of Galadriel, Quantum Riddler). Phial's .81,
+  read over its own copies' stay, is what its log shows, some of it other cards' draws. Every other line that asks for a hand of one or none says LOW.
+- **A forage is counted for two of its three offers**: Bushy Bodyguard's puts counters, which no list of the log shows. As a price, a forage is
+  still the ladder's.
+- **A mana ability that taps another permanent is one use a game** (Gene Pollinator .20 mana that had a use for about .6, and four more): what is
+  spare to tap by turn is counted nowhere. LOW on the sheet.
+- **One reader more**: `boost_impact.holding` asks a boost's condition by the link's own `asks` fields, for eight callers, where every other family asks
+  `gates`' gates of the line. The enduring story's own copy is gone (`gates.while_it_stands` reads it).

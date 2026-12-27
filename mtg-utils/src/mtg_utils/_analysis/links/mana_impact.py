@@ -126,6 +126,7 @@ from mtg_utils._card_ir.crosswalk.core import _iter_typed_nodes
 from mtg_utils._card_ir.crosswalk.reads import (
     filter_controller,
     filter_core_types,
+    filter_predicates,
     filter_subtypes,
     list_field,
 )
@@ -675,6 +676,7 @@ def _buried_lands(link: ManaLink, card: dict, board: Board, turn: int) -> float:
 #: A count of the permanents a static hands its mana ability to (a key of ``how_many``
 #: after it).
 _HANDED = "handed:"
+_YOUR_CREATURES = having.YOURS + having.CREATURE
 
 
 def _handed_to(
@@ -683,22 +685,29 @@ def _handed_to(
     """How many permanents a static hands ``link``'s mana ability to are there on own
     turn ``turn``, each number with its chance."""
     key = link.counts.removeprefix(_HANDED)
-    return levels_of(key, card, board, turn, out=False, itself=False, asker=link)
+    out = link.creature and key == _YOUR_CREATURES  # "creatures you control": it too
+    return levels_of(key, card, board, turn, out=out, itself=out, asker=link)
 
 
 def _tapped_by_its_own(link: ManaLink, card: dict) -> ManaLink:
     """``link``, or where it is a "{T}: Add ..." a static hands to a kind of permanent
     of yours the card's own lines make ("Eldrazi you control have ..." beside two
     Eldrazi Spawn), the ability of each of them there: used on every own turn, by as
-    many as are out, a creature from the turn after (CR 302.6). Handed to what the card
-    does not make, or by one of its options alone, it stays one tap a game. "Whenever
-    you tap a creature for mana" on a card that makes a land of yours a creature goes
-    off as that land is tapped, once on every own turn (Badgermole Cub)."""
+    many as are out, a creature from the turn after (CR 302.6); so is one handed to
+    every creature of yours, by the average deck's count of them (HIGH: one that attacks
+    is not tapped for mana). Handed to any other kind the card does not make, or by one
+    of its options alone, it stays one tap a game. "Whenever you tap a creature for
+    mana" on a card that makes a land of yours a creature goes off as that land is
+    tapped, once on every own turn (Badgermole Cub); "whenever you tap a land for mana"
+    as each of your lands is, all of them on every own turn."""
     from mtg_utils._analysis.links import token_counts
     from mtg_utils._analysis.links.deaths import _narrowing
 
     if taps_a_made_land(link, card):
         return replace(link, unpriced=(), delivery="activated", taps_made_land=True)
+    if _taps_any_land(link, card):
+        lands = replace(link, amount=None, counts="lands")
+        return replace(lands, unpriced=(), rated_by="enchanted")
     handed = (link.delivery, link.kind) == ("granted:activated", "mana")
     if not handed or not link.tap or link.amount != 1 or link.back_face:
         return link
@@ -711,6 +720,9 @@ def _tapped_by_its_own(link: ManaLink, card: dict) -> ManaLink:
             ):
                 continue
             kind = tuple(t for t in _narrowing(to) if t != having.CREATURE)
+            if not kind and filter_core_types(to) == (having.CREATURE,):
+                every = replace(link, amount=None, counts=_HANDED + _YOUR_CREATURES)
+                return replace(every, unpriced=(), sick=True)
             if kind and token_counts.makes_of(card, kind, chosen=False):
                 # "creature tokens" keeps its creature, which the average deck's
                 # count of tokens asks (``how_many._tokens_of_yours``)
@@ -724,6 +736,22 @@ def _tapped_by_its_own(link: ManaLink, card: dict) -> ManaLink:
                 sick = not token_counts.makes_things(card, kind)
                 return replace(link, unpriced=(), amount=None, counts=key, sick=sick)
     return link
+
+
+def _taps_any_land(link: ManaLink, card: dict) -> bool:
+    """Whether ``link`` adds one mana whenever its controller taps a land of theirs, any
+    land and for any mana."""
+    if link.delivery != "triggered:tapsformana" or link.amount != 1 or link.conditional:
+        return False
+    at = gates.unit_of(card, link)
+    trig = at[0].units[at[1]].node if at else None
+    watched = getattr(trig, "valid_card", None)
+    return (
+        filter_core_types(watched) == ("Land",)
+        and filter_controller(watched) == "You"
+        and not filter_predicates(watched)
+        and not list_field(trig, "taps_for_mana_produced")
+    )
 
 
 def taps_a_made_land(link: ManaLink, card: dict) -> bool:

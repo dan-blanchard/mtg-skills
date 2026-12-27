@@ -59,6 +59,7 @@ from mtg_utils._analysis.links.deaths import (
     ultimate_cost,
     unit_delivery,
     unit_use_facts,
+    with_its_own_death,
 )
 from mtg_utils._analysis.links.draws import (
     WHOSE_OF_SIDE,
@@ -84,6 +85,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     cost_mana_asked,
     damage_recipient,
     damage_target_names_a_player,
+    delayed_trigger_conditions,
     drawing_players,
     effect_child_items,
     effect_owner_player_scope,
@@ -112,6 +114,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     names_a_targeted_player,
     once_with_its_removal,
     or_arms,
+    plain_creatures,
     player_scope_tag,
     replacement_event_tag,
     tag_of,
@@ -565,6 +568,9 @@ class LifeLink:
     #: (``how_many.THEIR_DEAD``) where it is what the same ability has just put there
     #: ("They are Food artifacts with ..." — Supper for Spiders), else ``""``.
     holders: str = ""
+    #: Whose creatures' deaths the delayed trigger it stands in goes off on, each of
+    #: them ("Whenever a creature dies this turn, you gain 1 life"), else ``()``.
+    each_dead: tuple[str, ...] = ()
     #: Whether it reaches every player ``whose`` names ("each opponent",
     #: "each player": ``reads.effect_player_reach``), not one.
     per_player: bool = False
@@ -1315,11 +1321,26 @@ def _link(
         board_count=board_count,
         total_asked=_total_asked(read.root, step.node),
         instead="" if whose == "yours" else given_instead(read.root, node),
+        each_dead=_each_dead(read.root, node) if step.delayed else (),
         **_record_facts(
             read.tree, node, verb, share=counted_share(whose), root=read.root
         ),
         **more,
     )
+
+
+def _each_dead(root: object, node: object) -> tuple[str, ...]:
+    """:attr:`LifeLink.each_dead` of an instruction inside a delayed trigger."""
+    condition = delayed_trigger_conditions(root).get(id(node))
+    trigger = getattr(condition, "trigger", None)
+    if tag_of(condition) != "WheneverEvent" or trigger is None:
+        return ()
+    move = (getattr(trigger, "origin", None), getattr(trigger, "destination", None))
+    watched = getattr(trigger, "valid_card", None)
+    if move != ("Battlefield", "Graveyard") or not plain_creatures(watched):
+        return ()
+    sides = {None: ("theirs", "yours"), "You": ("yours",), "Opponent": ("theirs",)}
+    return sides.get(filter_controller(watched), ())
 
 
 def _total_asked(root: object, node: object) -> int:
@@ -2068,7 +2089,11 @@ def _tree_links(tree: ConceptTree) -> tuple[LifeLink, ...]:
             and getattr(unit.node, "damage_kind", None) == _COMBAT_DAMAGE_KIND
         )
         facts = {
-            k: v for k, v in unit_use_facts(tree, unit).items() if k in _USE_FIELDS
+            k: v
+            for k, v in with_its_own_death(
+                unit_use_facts(tree, unit), tree, unit
+            ).items()
+            if k in _USE_FIELDS
         }
         once = is_self_cast_trigger(unit)
         made = (
@@ -2128,6 +2153,11 @@ def _tree_links(tree: ConceptTree) -> tuple[LifeLink, ...]:
                 words = [w for w in words if not w.startswith(counted)]
             elif link.conditional:
                 words.append(legacy.A_CONDITION)
+            if link.replaces == "Draw" and link.whose == "yours":
+                # what comes with a draw your draw step brings each turn, as the
+                # card-draw links read it (CR 504.1)
+                words = [w for w in words if not w.startswith("the delivery ")]
+                link = replace(link, rated_by="draws:you")  # noqa: PLW2901
             repeatable = link.repeatable and not link.spends_itself
             if (once and link.delivery == own) or (
                 repeatable and held - {"it asks an upkeep cost", "it needs crew"}

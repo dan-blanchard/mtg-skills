@@ -247,6 +247,8 @@ def test_nothing_reads_the_number():
     # cost_impact.py: how often a hideaway's card is played, no figure of this number
     assert readers("effect_events_impact") == [
         "_analysis/links/cost_impact.py",
+        # the uses alone of an ability whose named creature has to hit
+        "_analysis/links/draw_impact.py",
         "_analysis/links/families.py",
         "_analysis/links/fed.py",  # a card's own makers' uses
         "_analysis/links/learned.py",

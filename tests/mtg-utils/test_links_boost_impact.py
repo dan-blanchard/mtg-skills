@@ -268,7 +268,6 @@ def test_nothing_reads_the_number():
         "_analysis/links/impact.py",
         # the locked body is read on the same mix of a board's creatures (batch B3)
         # an enduring story counted for a line learned by its turns
-        "_analysis/links/learned.py",
         "_analysis/links/lock_impact.py",
         "_analysis/links/made_body_impact.py",
         # reads the one-turn module's price WORD: what an uncounted price gives up
@@ -286,6 +285,8 @@ def test_nothing_reads_the_number():
         # who is of a kind, what a card states, the event rates: no number of the file
         "_analysis/links/token_counts.py",
         "_analysis/links/trick_impact.py",
+        # the uses of a counter other cards set off, for the word LOW beside its count
+        "_analysis/value_readout.py",
     ]
 
 

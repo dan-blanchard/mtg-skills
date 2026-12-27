@@ -120,11 +120,12 @@ def test_a_reflexive_draw_chained_after_its_counter(board):
 def test_a_first_instructions_condition_stops_at_a_new_sentence(board):
     """Plan the Heist ({2}{U}{U}): "Surveil 3 if you have no cards in hand.
     Then draw three cards." The surveil is gated, the draw is a new sentence:
-    (3 + 0.25 x 3 x 0.70) x 0.95 x 0.7380 = 2.4714 (it read 1.8410, the draw
-    gated too)."""
-    hand = (3 + QUARTER * 3 * COND) * DELIVERED * cast_by(4, board, "spell")
+    (3 + 0.25 x 3 x 0.07) x 0.95 x 0.7380 = 2.14 (it read 1.8410, the draw
+    gated too). An empty hand is counted by turn: .03 .07 .11 .14 after own turns
+    6 to 9 (``board_counts.json``), .07 over the turns it is cast."""
+    hand = (3 + QUARTER * 3 * 0.07) * DELIVERED * cast_by(4, board, "spell")
     got = cards_gained(test_card("Plan the Heist"), board)
-    assert got == pytest.approx(hand, rel=WITHIN)
+    assert got == pytest.approx(hand, rel=0.01)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)

@@ -417,6 +417,8 @@ def _asked_and_used(name, links=card_draw_links):
     read = _read(card, link)
     assert read.own_use.holds
     share = gates.by_turn(read, card, COUNTED)[1](3)
+    for gate in getattr(read, "waits_for", ()):
+        share *= gates.when(gate, 4, COUNTED, "creature")(3)
     return share, sum(n * share for _turn, n in oc.level(read, ()))
 
 
@@ -425,6 +427,7 @@ def _arrival_removals(card):
     return [one for one in card_leave_links(card) if one.delivery == "triggered:enters"]
 
 
+# invariant: true before; its reader now asks a forage's counted chance beside the word
 @pytest.mark.parametrize(
     ("name", "links"),
     [
@@ -606,9 +609,10 @@ def test_every_familys_link_can_carry_its_count():
 #: ``impact/mend-popular-gaps/write_down.py`` (``casts_down``) and ``write_done.py``,
 #: ``impact/own-casts-2/build.py`` (``casts_again``, ``casts_warped``),
 #: ``impact/mend-judged-top-price/write_hands.py`` (``drawn``, ``hand_given``) and
-#: ``write_mantle.py`` (Lunarch Mantle's ``handed``)
-#: and ``impact/own-shares/add_still.py`` (``still``)
-FILE_SHA256 = "48175ccf2519d6b5af7511eb76d11fec08708ca2815de7bcdba037d35bceeac8"
+#: ``write_mantle.py`` (Lunarch Mantle's ``handed``), ``impact/own-shares/add_still.py``
+#: (``still``) and ``impact/mend-judged-top-often/write_shares.py`` (``second``,
+#: ``followed``, ``size``, ``hand`` and two offers' ``accepted``)
+FILE_SHA256 = "3b0325346415cbde3cae80b4461b24641f2fcd568f4afb899606bf29d27d90c1"
 
 
 def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():

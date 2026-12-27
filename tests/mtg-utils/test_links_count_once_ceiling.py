@@ -548,13 +548,17 @@ def test_a_blight_is_not_this_ruling(board):
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
-def test_a_mana_payment_stays_a_condition(board):
+def test_one_mana_is_asked_each_time_it_can_be_paid(board):
     """Mind's Eye ({5}): "Whenever an opponent draws a card, you may pay {1}.
-    If you do, draw a card." A payment of mana stays a condition counted
-    once: 0.95 x 0.70 x 0.6687 = 0.4447."""
-    hand = DELIVERED * COND * cast_by(5, board, "other")
+    If you do, draw a card." One mana is there again each time: 0.95 x 0.70 at each of
+    an opponent's draws over the turns it is out (1.78 on limited), their draw step
+    (CR 504.1) and what their cards draw beside it, 1.25 a turn as counted: 1.48 cards,
+    three opponents' on Commander (0.45 when it was held to one draw a game). HIGH:
+    nobody counts how often the mana is paid."""
+    draws = 1.25 * board.opponents * _out(5, board, "other")
     card = test_card("Mind's Eye")
-    assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
+    hand = DELIVERED * COND * draws
+    assert cards_gained(card, board) == pytest.approx(hand, rel=0.03)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)

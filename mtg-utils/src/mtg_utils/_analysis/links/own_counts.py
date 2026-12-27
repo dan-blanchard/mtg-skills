@@ -86,11 +86,12 @@ from dataclasses import replace
 from importlib.resources import files
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
-from mtg_utils._analysis.links import gates, how_often, wants
+from mtg_utils._analysis.links import gates, having, how_often, wants
 from mtg_utils._analysis.links.choices import loyalty_of
 from mtg_utils._analysis.links.deaths import energy_given
 from mtg_utils._analysis.links.life import LIFE_TOKENS
 from mtg_utils._card_ir.crosswalk.core import (
+    MISSING,
     AbilityUnit,
     ConceptTree,
     tag_of,
@@ -109,6 +110,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_controller_side,
     filter_named_zones,
     fixed_count,
+    is_self_enters_trigger,
     iter_nested_granted_bodies,
     iter_static_defs,
     iter_typed_nodes,
@@ -222,6 +224,20 @@ class Use(NamedTuple):
     #: then by the cards DRAWN (the file's ``drawn``): the discard of its own
     #: ``accepted`` misses the empty hands, and is the least it can be.
     hand_given: float | None = None
+    #: Whether the uses are in the count of the card's printed line, and none here
+    #: (:func:`_its_own_line_handed`).
+    in_the_printed: bool = False
+    #: Of a line that asks whether "this is the second time this ability has resolved
+    #: this turn", the share of its uses that are; ``None`` where nobody counted it.
+    second: float | None = None
+    #: Of a line that sets up a trigger for the turn ("whenever that creature deals
+    #: combat damage to a player this turn"), how often that one goes off, a use;
+    #: ``None`` where nobody counted it.
+    followed: float | None = None
+    #: Of a line whose amount is the power of the creature that has it and that other
+    #: creatures use too (backup), the mean size of a use, whoever's; ``None`` where
+    #: nobody counted it.
+    size: float | None = None
 
     @property
     def word(self) -> str:
@@ -319,6 +335,15 @@ def least_copies() -> int:
     return table()["meta"]["least_copies"]
 
 
+def small_hand(card: dict, most: int) -> float | None:
+    """Of its player's own turns that began with the card out, the share whose card was
+    drawn to a hand of ``most`` cards or fewer; ``None`` where nobody counted it."""
+    held = (_entry(card) or {}).get("hand")
+    if held is None or held["most"] != most or not _enough({"copies": held["turns"]}):
+        return None
+    return float(held["share"])
+
+
 def use(card: dict, unit: str) -> Use | None:
     """The count of the ability unit ``unit`` (``<face>|<index>``) of the card, ``None``
     where its paragraph has none."""
@@ -354,6 +379,9 @@ def _use_at(card: dict, tree: ConceptTree, index: int) -> Use | None:
         unit=f"{tree.name}|{index}",
         accepted_from=line.get("accepted_from", "") if drawn is None else "",
         hand_given=line.get("hand_given"),
+        second=line.get("second"),
+        followed=line.get("followed"),
+        size=line.get("size"),
     )
 
 
@@ -930,6 +958,25 @@ def held_where(
     return held_lines(card) & (both | {_handed(line) for line in both})
 
 
+def second_share(link: object, turn: int) -> float:
+    """Of the uses on own turn ``turn`` of a line that asks whether it resolves for the
+    second time that turn, the share that does: the line's own (:attr:`Use.second`: a
+    deck that plays for the event has it come again), else what comes to the average
+    deck beyond the first of a turn (``having.second_share``)."""
+    counted: Use | None = getattr(link, "own_use", None)
+    if counted is not None and counted.second is not None:
+        return counted.second
+    return having.second_share(cast("Any", link).second_of, turn)
+
+
+def followed_up(card: dict, link: object, board: Board) -> float | None:
+    """How often the trigger ``link``'s line sets up for the turn goes off, a use of the
+    line (:attr:`Use.followed`): the holders' own share whoever sets the line off, since
+    it is asked of the uses there are. ``None`` where nobody counted it."""
+    counted: Use | None = getattr(on(card, link, board), "own_use", None)
+    return None if counted is None else counted.followed
+
+
 def said(card: dict, link: object, board: Board) -> str:
     """The count a figure of ``link`` was read by, for a readout: its uses a copy, the
     copies and their sets, with its mark where it is no use of the line's own; ``""``
@@ -943,6 +990,14 @@ def said(card: dict, link: object, board: Board) -> str:
     taken = "" if counted.accepted is None else f", {counted.accepted:.2f} of it taken"
     if counted.accepted_from:
         taken += f" ({SHARE_FROM[counted.accepted_from]})"
+    if counted.second is not None and getattr(link, "second_of", ""):
+        taken += f", {counted.second:.2f} of it the second of its turn"
+    if counted.followed is not None:
+        for asks, what in (("its_hit", "hit"), ("waits", "spell")):
+            if getattr(link, asks, False):
+                taken += f", the {what} it waits for on {counted.followed:.2f} of it"
+    if counted.size is not None:
+        taken += f", {counted.size:.2f} each by the power of the creature that used it"
     mark = "" if counted.word == OWN else f" ({counted.word})"
     return (
         f"counted: {math.fsum(counted.uses):.2f} a copy{taken}, "
@@ -966,6 +1021,28 @@ def unread(card: dict, link: object, board: Board) -> str:
         return ""
     times = math.fsum(counted.uses)
     return f"LOW: counted {times:.2f} a copy, its count unread: several abilities' key"
+
+
+def read_low(card: dict, link: object, board: Board, uses: float) -> str:
+    """The word of a line that other cards set off where the average deck's ``uses`` of
+    it a game are fewer than its holders' own by a quarter or more (Bloodbriar: .51
+    permanents given up a copy, .14 read; Captain Howler, Sea Scourge: 1.15 cards
+    discarded, .07); ``""`` else."""
+    if not board.own_counts:
+        return ""
+    if (at := gates.unit_of(card, link)) is None or _is_of_its_bearer(link):
+        return ""
+    counted = use(card, f"{at[0].name}|{at[1]}")
+    if counted is None or counted.set_off != PRINTED_ONLY or counted.mark == SILENT:
+        return ""
+    times = math.fsum(counted.uses) * counted.taken
+    bar = table()["meta"].get("said_low", {}).get("at_most", 1)
+    if not times or uses > times * bar:
+        return ""
+    return (
+        f"LOW: counted {times:.2f} a copy in the decks that hold it, read at "
+        f"{uses:.2f}, the average deck's"
+    )
 
 
 def said_paid(card: dict, uses: Curve) -> str:
@@ -1005,8 +1082,12 @@ def on[L](card: dict, link: L, board: Board) -> L:
     line = _named(card, tree, index)
     if _another_objects(link):
         counted, line = _handed_use(card, link), _handed(line)
+        if counted is None and (own := _its_own_line_handed(card, tree, index)):
+            return replace(cast("Any", link), own_use=own)
     else:
         counted = use(card, f"{tree.name}|{index}")
+        if counted is None and _is_plain(link):
+            counted = _comings(card, tree, index, board)
     if counted is None or counted.mark == SILENT:
         from mtg_utils._analysis.links.shares import beside_the_counted
 
@@ -1027,6 +1108,77 @@ def on[L](card: dict, link: L, board: Board) -> L:
     if board.read_before and line in board.read_before:
         held = replace(held, own_use=counted._replace(uses=()))
     return gates.held_by_its_count(held, card)
+
+
+def _its_own_line_handed(card: dict, tree: ConceptTree, index: int) -> Use | None:
+    """The count of the card's own printed line where all that the unit hands to another
+    creature is that very line (backup, CR 702.165a: "it gains the following abilities
+    until end of turn"): the log names both by one ability, so the count holds the uses
+    the other creature makes of it. ``None`` for any other line handed on, where the
+    count is of the card's own events (its attacks), and where a use is worth its
+    creature's size ("damage equal to its power") and the count has not the size of the
+    uses it holds (:attr:`Use.size`)."""
+    held: Use | None = None
+    for _kind, body in iter_nested_granted_bodies(tree.units[index].node):
+        for at, unit in enumerate(tree.units):
+            if at != index and _what_it_says(body) == _what_it_says(unit.node):
+                held = use(card, f"{tree.name}|{at}")
+                break
+        else:
+            return None
+        if held is None or not held.holds or held.listed != 1:
+            return None
+        if held.size is None and _asks_its_bearers_size(body):
+            return None
+    return held._replace(uses=(), in_the_printed=True) if held else None
+
+
+def _asks_its_bearers_size(ability: object) -> bool:
+    """Whether what an ability does counts the power or toughness of the permanent that
+    has it (phase's ``Power`` of the ``Source``)."""
+    return any(
+        tag_of(node) in ("Power", "Toughness")
+        and tag_of(getattr(node, "scope", None)) == "Source"
+        for node in iter_typed_nodes(ability)
+    )
+
+
+def _what_it_says(node: object) -> list[object]:
+    """What an ability waits for, costs and does, for a printed line and one handed on
+    (phase types the two by different nodes)."""
+    fields = ("mode", "execute", "effect", "cost", "sub_ability")
+    held = [getattr(node, name, None) for name in fields]
+    return [None if one is MISSING else one for one in held]
+
+
+def _is_plain(link: object) -> bool:
+    """Whether a line's uses hang on nothing but its event."""
+    one = cast("Any", link)
+    return not (
+        getattr(one, "conditional", False)
+        or getattr(one, "waits_for", ())
+        or getattr(one, "optional", False)
+    )
+
+
+def _comings(card: dict, tree: ConceptTree, index: int, board: Board) -> Use | None:
+    """How often a card that puts itself back from the graveyard sets off its own "when
+    this creature enters", where the file holds no count of that line: its casts, and
+    its returns as the arrivals number reads them, each a new object (CR 400.7).
+    ``None`` for any other line and any other card."""
+    from mtg_utils._analysis.links import arriving_bodies
+
+    casts = _came_with_its_text(card)
+    if not casts or not is_self_enters_trigger(tree.units[index]):
+        return None
+    came = list(casts)
+    for turn, count in arriving_bodies.came_back(card, board):
+        came += [0.0] * (turn - len(came))
+        came[turn - 1] += count
+    if sum(came) == sum(casts):
+        return None
+    entry = cast("Mapping[str, Any]", _entry(card))
+    return Use(tuple(came), entry["copies"], OWN, unit=f"{tree.name}|{index}")
 
 
 def _of_one_player(link: object, board: Board) -> float:
@@ -1129,6 +1281,17 @@ def was_read_before(card: dict, link: object, board: Board) -> bool:
         return False
     at = gates.unit_of(card, link)
     return at is not None and _named(card, *at) in board.read_before
+
+
+#: The zero answer of a line handed to another creature that is the card's own printed
+#: one: the log names both by one ability (:func:`_its_own_line_handed`).
+IN_THE_PRINTED_LINE = "the count of its printed line holds the other creature's uses"
+
+
+def in_the_printed_line(card: dict, link: object, board: Board) -> bool:
+    """Whether ``link``'s line was handed on, its uses in the printed line's count."""
+    counted: Use | None = getattr(on(card, link, board), "own_use", None)
+    return counted is not None and counted.in_the_printed
 
 
 #: What a number notes as the input of uses that are the line's own count.

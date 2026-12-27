@@ -12,9 +12,11 @@ counts, said where nobody counted what the card's own player has (``own_deck``).
 condition's negation (``not:``) the direction turns round; of "this or that" each arm
 says its own.
 
-Seven words come otherwise: :data:`OWN_COLOUR`, :data:`HALF_OF_A_TYPE`, :data:`TO_USE`
-and those of :func:`_of_what_it_does` are built here, and a draw of two to the X cards
-says both directions of its own row (``how_many.TWO_TO_X_ROW``, ``says``).
+Eleven words come otherwise: :data:`OWN_COLOUR`, :data:`HALF_OF_A_TYPE`,
+:data:`A_SECOND_LAND`, :data:`AN_EMPTY_HAND`, :data:`A_TAP_OF_ANOTHER`, :data:`WORN`,
+:data:`TO_USE` and those of :func:`_of_what_it_does` are built here, and a draw of two
+to the X cards says both directions of its own row (``how_many.TWO_TO_X_ROW``,
+``says``).
 """
 
 from __future__ import annotations
@@ -29,11 +31,14 @@ from mtg_utils._analysis.links import (
     holds,
     how_many,
     how_often,
+    own_counts,
     own_deck,
 )
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.bodies import ENDURE
 from mtg_utils._analysis.links.effect_events import THEIR_GIFT
+from mtg_utils._analysis.links.mana import ManaLink
+from mtg_utils._analysis.links.supplies import COST_WORDS
 from mtg_utils._card_ir.crosswalk.core import tag_of
 
 if TYPE_CHECKING:
@@ -54,8 +59,6 @@ _NARROWED = "narrowed"
 _BOTH_ARMS = "both arms"
 _CARD_TYPES = frozenset({"enters_artifact", "enters_creature", "enters_enchantment"})
 _CAST, _OUT = "cast", "out"
-#: A tap read at how often its creature attacks: not of a line read at its own count.
-_TAP_BY_ATTACK = "R2E.tapped.j2"
 #: An Equipment is worn on every turn it is out, and its price is paid as often as
 #: counted: where that is under this share of the equips our own reading pays for, the
 #: worn worth is said to be high.
@@ -154,6 +157,68 @@ TO_USE = Err(
 )
 
 
+#: The second land of a turn, of a line whose own log nobody counted: Tannuk, Memorial
+#: Ensign's own is .24 of its uses, where every set's turns bring .02 to .03.
+A_SECOND_LAND = Err(
+    "ADR-0070",
+    LOW,
+    "the second land of a turn, as often as every set's decks have one: a deck that"
+    " plays the card brings lands beside its land drop",
+)
+
+
+#: A hand of one card or none, of a line whose holders' own hands nobody counted: Blood
+#: Scrivener's are empty on .13 of the turns begun with it out, the average deck's .05.
+AN_EMPTY_HAND = Err(
+    "ADR-0070",
+    LOW,
+    "a hand played out as often as the average deck's: a deck that holds the card plays"
+    " its own out sooner",
+)
+
+
+#: Mana whose price is another permanent's tap (Gene Pollinator), no use of which the
+#: log lists.
+A_TAP_OF_ANOTHER = Err(
+    "ADR-0070",
+    LOW,
+    "mana that taps another permanent of yours too, read once a game: it can come every"
+    " turn that one is to spare",
+)
+
+
+def of_its_bar(card: dict) -> tuple[Err, ...]:
+    """The rows of what holds a creature back from its own attack or block, each said of
+    those turns."""
+    return tuple(
+        err._replace(why=f"the turns it is held back: {err.why}")
+        for gate in gates.of_its_bar(card)
+        for err in of_gate(gate)
+    )
+
+
+def _of_its_loss(err: Err) -> Err:
+    """A row of what spares a card discarded ("discard a card unless you control another
+    creature with power 2 or less"), said of the cards left: the other way."""
+    return err._replace(way=_TURNED.get(err.way, err.way))
+
+
+def _waits_for_an_empty_hand(gate: Gate, board: Board) -> bool:
+    """Whether ``gate`` asks for a hand of one card or none at the average deck's share
+    (``gates.Gate.own``: its holders' own)."""
+    own = board.own_counts and gate.own is not None
+    return gate.kind == holds.HAND and gate.least <= 1 and not own
+
+
+def _waits_for_a_second_land(link: object, card: dict, board: Board) -> bool:
+    """Whether ``link`` asks for the turn's second land and no count of its own says how
+    often that comes (``own_counts.second_share``)."""
+    if getattr(link, "second_of", "") != having.A_LAND:
+        return False
+    counted = getattr(own_counts.where_read(card, link, board), "own_use", None)
+    return counted is None or counted.second is None
+
+
 def _asks_its_colour(link: object, card: dict) -> bool:
     """Whether the trigger ``link`` reads is asked of a colour its card is."""
     from mtg_utils._analysis.links.boosts import event_read
@@ -237,12 +302,8 @@ def _asked_of_the_board(link: object) -> tuple[str, ...]:
     return tuple(key for key in keys if key)
 
 
-def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
-    """Every row a link of ``card`` meets on ``board``: its event's, and that of each
-    part of its condition the reader answers, beside a part nobody counts too."""
-    from mtg_utils._analysis.links import own_counts
-    from mtg_utils._analysis.links.impact import LIMITED
-
+def _of_its_event(link: object, card: dict, board: Board) -> list[Err]:
+    """The rows of what sets ``link``'s line off."""
     event = getattr(link, "rate_event", None)
     if isinstance(event, how_often.Event):
         row, narrowed = event.row, event.narrowed
@@ -254,12 +315,48 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     by = _counted_by(link)
     if by is not None and how_often.reads_half(by, board):
         found = [HALF_OF_A_TYPE, *(e for e in found if e.row not in _AVERAGE_DECKS)]
-    found += [OWN_COLOUR] if own else []
-    if getattr(link, "conditional", False) or gates.in_an_arm(link):
+    return [*found, OWN_COLOUR] if own else found
+
+
+def _held_by_its_count(link: object, card: dict, board: Board) -> object | None:
+    """``link`` with its line's own count on it where that takes the place of our
+    reading, ``None`` where none does: neither its event nor what was asked before it
+    went off is read at another count then (``own_counts.on``)."""
+    read = own_counts.where_read(card, gates.on(link, card), board)
+    counted = getattr(read, "own_use", None)
+    return read if counted is not None and counted.holds else None
+
+
+def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
+    """Every row a link of ``card`` meets on ``board``: its event's, and that of each
+    part of its condition the reader answers, beside a part nobody counts too; of a line
+    read at its own count, of what is asked as it resolves alone."""
+    from mtg_utils._analysis.links.impact import LIMITED
+
+    counted = _held_by_its_count(link, card, board)
+    found = [] if counted is not None else _of_its_event(link, card, board)
+    found += [A_SECOND_LAND] if _waits_for_a_second_land(link, card, board) else []
+    asked = getattr(counted, "waits_for", ())
+    if counted is not None and (asked or not getattr(counted, "conditional", False)):
+        held, whole = asked, True
+    elif (
+        getattr(link, "conditional", False)
+        or getattr(link, "loss_if", False)
+        or gates.in_an_arm(link)
+    ):
         at = gates.unit_of(card, link)
         held, whole = gates.unit_gates(card, *at, link) if at else ((), False)
-        found += [err for gate in held for err in of_gate(gate)]
-        found += [TO_USE] if not whole and gates.uncounted_to_use(link, card) else []
+    else:
+        held, whole = (), True
+    of_held = [err for gate in held for err in of_gate(gate)]
+    if getattr(link, "loss_if", False):
+        of_held = [_of_its_loss(err) for err in of_held]
+    found += of_held
+    small = any(_waits_for_an_empty_hand(gate, board) for gate in held)
+    found += [AN_EMPTY_HAND] if small else []
+    if isinstance(link, ManaLink) and COST_WORDS["TapCreatures"] in link.unpriced:
+        found.append(A_TAP_OF_ANOTHER)
+    found += [TO_USE] if not whole and gates.uncounted_to_use(link, card) else []
     unread = getattr(link, "amount", None) is None and not getattr(link, "count", 0)
     if unread and growing.of_line(card, gates.line_of(link)):
         found += _met("conditions", [gates.GROWING], looked=_OUT)
@@ -274,11 +371,8 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     found += _of_what_it_does(link, card)
     if board.name == LIMITED.name:
         found = [one for one in found if one.row not in _COUNTED_ON_LIMITED]
-    counted = getattr(own_counts.where_read(card, link, board), "own_use", None)
-    if counted is not None and counted.holds:
-        found = [one for one in found if one.row != _TAP_BY_ATTACK]
-    if counted is not None and _worn_past_its_price(link, card, board):
-        found.append(WORN)
+    if getattr(own_counts.where_read(card, link, board), "own_use", None) is not None:
+        found += [WORN] if _worn_past_its_price(link, card, board) else []
     return tuple(dict.fromkeys(found))
 
 
@@ -303,6 +397,9 @@ def said(errs: Iterable[Err]) -> tuple[str, ...]:
 
 
 __all__ = [
+    "AN_EMPTY_HAND",
+    "A_SECOND_LAND",
+    "A_TAP_OF_ANOTHER",
     "ERRS",
     "HALF_OF_A_TYPE",
     "TO_USE",
@@ -310,6 +407,7 @@ __all__ = [
     "Err",
     "of_event",
     "of_gate",
+    "of_its_bar",
     "of_link",
     "said",
 ]

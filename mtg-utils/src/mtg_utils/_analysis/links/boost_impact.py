@@ -215,7 +215,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     PROTECTIVE_KEYWORDS,
     filter_core_types,
     iter_typed_nodes,
-    list_field,
 )
 from mtg_utils._card_ir.trees import trees_for
 
@@ -1744,6 +1743,13 @@ def _profile(
         # what an offer costs beside the cast: nobody counted how often it was paid
         level = own_counts.at_its_gates(link, level, card, board)
     return weighed(level, when), not read.repeatable or unrated
+
+
+def uses_read(link: BoostLink, card: dict, board: Board) -> float:
+    """How often a game the number reads ``link``'s line, all its turns together: laid
+    beside the line's own count for the sheet (``own_counts.read_low``)."""
+    link = at_its_count(fed.on(gates.beside(link, card), card, board), card, board)
+    return math.fsum(n for _turn, n in _profile(link, card, board, [])[0])
 
 
 def stock_gain(
@@ -3477,24 +3483,6 @@ def _entered_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part
     return qp.marked(part, qp.row(ENTERED_ROW))
 
 
-def story_share(card: dict, board: Board, node: object) -> float | None:
-    """The share of the card's turns out on which the enduring story ``node``'s static
-    asks for is there; ``None`` where it asks another thing."""
-    held = getattr(node, "condition", None)
-    arms = list_field(held, "conditions") or [held]  # beside a tax's "unless you pay"
-    asks = next(
-        (got for c in arms if (got := holds.turn_asks(c)) and got[0] == holds.STORIED),
-        None,
-    )
-    if asks is None:
-        return None
-    rows = bp.weights(card, board)
-    turns = sum(weight for _turn, weight in rows)
-    return (
-        sum(w * gates.with_a_story(turn) for turn, w in rows) / turns if turns else 0.0
-    )
-
-
 def holding(
     link: BoostLink, card: dict, board: Board, *, said: str = ""
 ) -> When | None:
@@ -3602,7 +3590,7 @@ def rider_holds(link: BoostLink, card: dict, board: Board) -> When | None:
     as you pick the target. The second time a trigger resolves in a turn: the share of
     its uses that are not the turn's first."""
     if link.second_of:
-        return lambda turn: having.second_share(link.second_of, turn)
+        return lambda turn: own_counts.second_share(link, turn)
     if link.asks and link.asks[0] == how_many.ON_IT:
         # you pick one of your creatures that has a counter, where there is one
         return lambda turn: 1 - board.none_named("yours", board.with_counter, turn=turn)

@@ -35,7 +35,13 @@ from typing import Any
 
 from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ambush_impact as am
-from mtg_utils._analysis.links import answers, lock_impact, picks, tap_impact
+from mtg_utils._analysis.links import (
+    answers,
+    lock_impact,
+    own_counts,
+    picks,
+    tap_impact,
+)
 from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import blink_impact as bk
 from mtg_utils._analysis.links import boost_impact as bi
@@ -689,6 +695,7 @@ ZERO_ANSWERS = frozenset(
         LOWERS_ITSELF,
         ct.WARPED_NOTHING,
         ct.IN_ITS_OWN_COUNT,
+        own_counts.IN_THE_PRINTED_LINE,
         di.PAID_OTHERWISE,
         di.AS_IT_WOULD_HAVE,
         di.AT_ITS_SECOND_CAST,

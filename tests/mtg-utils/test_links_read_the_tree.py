@@ -100,10 +100,10 @@ def test_a_parked_discards_count_is_the_nodes():
 # invariant: the recovery's read as it was, shown on a card phase still parks
 def test_a_parked_discards_unless_is_the_nodes():
     # "Then discard a card unless you waterbend {2}": the controller's own option,
-    # declined (the coordinator's G110 as revised)
+    # paid when it can be (ADR-0070, 2026-12-26)
     ((unit, node),) = _recovered("Waterbending Lesson", "discard")
     assert node.unless_discard is not None
-    assert recovery.escaped_discard(unit, node.node) == (1, "declined")
+    assert recovery.escaped_discard(unit, node.node) == (1, "payable")
 
 
 def test_the_build_never_takes_the_empty_table_return():

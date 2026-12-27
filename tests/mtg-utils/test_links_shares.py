@@ -86,8 +86,9 @@ def test_two_faces_that_were_both_counted_add():
 # invariant: what a line hands to another creature is a second reading of the line
 def test_an_ability_and_what_backup_hands_over_of_it_stay_compared():
     """Scorn-Blade Berserker is given up for a card .807 times a copy; the creature its
-    backup counter goes on has the same ability (CR 702.165a). One card, not two."""
-    assert _figure("Scorn-Blade Berserker", "draw") == pytest.approx(0.858, abs=0.01)
+    backup counter goes on has the same ability (CR 702.165a), and the count holds the
+    uses of both. One card, not two: .807 at the delivered share of .95."""
+    assert _figure("Scorn-Blade Berserker", "draw") == pytest.approx(0.767, abs=0.01)
 
 
 # invariant: what a line hands to a token is no line beside its own count
@@ -195,7 +196,11 @@ def test_a_count_that_is_a_lower_bound_holds_no_price_down(monkeypatch):
     nothing of how often it was at most given up."""
     card = testkit.test_card("Dauntless Dismantler")
     link = next(one for one in card_death_links(card) if one.whose == "self")
-    assert paid._logged(card, link, COUNTED) == pytest.approx(0.255, abs=0.005)
+
+    def logged() -> float | None:
+        return paid._logged(card, link, link.ability, COUNTED, read=False)
+
+    assert logged() == pytest.approx(0.255, abs=0.005)
     real = oc.where_read
 
     def short(*asked):
@@ -203,7 +208,7 @@ def test_a_count_that_is_a_lower_bound_holds_no_price_down(monkeypatch):
         return replace(read, own_use=read.own_use._replace(mark=oc.AT_LEAST))
 
     monkeypatch.setattr(oc, "where_read", short)
-    assert paid._logged(card, link, COUNTED) == float("inf")
+    assert logged() is None
 
 
 # ── One account a permanent ──────────────────────────────────────────────────

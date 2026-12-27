@@ -65,6 +65,7 @@ from mtg_utils._analysis.links.supplies import (
     Refill,
     Uses,
     add_spends,
+    cost_word,
     exiles_your_creature,
     fewer_uses,
     loyalty_is_x,
@@ -7009,6 +7010,29 @@ def event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
     return out
 
 
+#: What a trigger on your creatures' deaths asks where it names every one that is a
+#: card: their count holds the card's own.
+_ANY_CARD = ("NonToken",)
+
+
+def with_its_own_death(
+    facts: dict[str, object], tree: ConceptTree, unit: AbilityUnit
+) -> dict[str, object]:
+    """``facts`` (:func:`event_facts`) of a trigger on the deaths of your creatures of a
+    kind the card itself is ("Whenever a creature you control with toughness 4 or
+    greater dies" on a 3/4) with the event that holds both: its own death comes whole
+    beside the kind's share of the others' (``fed.dies_itself``)."""
+    from mtg_utils._analysis.links import fed
+
+    if facts.get("watched") in (None, (), _ANY_CARD) or not fed.dies_itself(tree, unit):
+        return facts
+    event = how_often.event_of(tree, unit)
+    if event is None or facts.get("rate_event") != unit.trigger_event:
+        return facts
+    kept = {name: fact for name, fact in facts.items() if name != "watched"}
+    return {**kept, "rate_event": event}
+
+
 #: The facts of an event with a rate of its own.
 _RATED_BY = frozenset(
     {"rate_event", "combat", "landfall", "own_death", "own_moment", "chapter", "hosted"}
@@ -7769,13 +7793,16 @@ def use_record_facts(
             any_land_type=any_land_type,
         )
     )
+    tapped = tapped_beside(tree, getattr(unit.node, "cost", None))
+    words = facts["cost_words"]
+    if tapped:
+        # the creatures there to be tapped say how many uses a game can pay (``tapped``,
+        # ``impact.paced``): the word would hold them to one
+        words = tuple(word for word in words if word != cost_word("TapCreatures"))
     return {
         **facts,
-        "cost_spends": add_spends(
-            facts["cost_spends"],
-            several(tree, unit),
-            tapped_beside(tree, getattr(unit.node, "cost", None)),
-        ),
+        "cost_words": words,
+        "cost_spends": add_spends(facts["cost_spends"], several(tree, unit), tapped),
     }
 
 

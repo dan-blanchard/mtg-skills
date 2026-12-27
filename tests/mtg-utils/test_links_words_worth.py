@@ -81,7 +81,8 @@ def test_mana_an_entering_creature_adds_under_a_condition() -> None:
             0.177,
             0.217,
         ),  # .42 x 1.48 attacks x .34 with a use x .95
-        ("Muraganda Raceway", 0.1, 0.3),  # one more {C}, once: # from the code
+        # one more {C} on each turn at max speed, .04 .20 .32 of turns 6, 9 and 12
+        ("Muraganda Raceway", 0.3, 0.55),
         ("Scaled Herbalist", 0.4, 0.6),  # .7 of a static land play: # from the code
         ("Thranduil's Company", 0.023, 0.028),  # .30 x .085: another Elf, counted
         ("Sunken Citadel", 0.0, 0.0),  # mana for abilities of lands alone

@@ -72,6 +72,7 @@ from mtg_utils._analysis.links import (
     own_counts,
     rare_conditions,
     taken_together,
+    turn_events,
     ways_inputs,
 )
 from mtg_utils._analysis.links import body_presence as bp
@@ -454,11 +455,21 @@ def _window_share(link: DrawLink, note: Note) -> float:
     free the longer window's, as a later turn the tree does not name (LOW for one that
     lasts longer); this turn only, and every other window, the shorter's (the rulings
     name no other: read as the shorter, listed)."""
-    if link.free or link.window in ("next_turn", "none", "untyped"):
-        _note(note, "stated/impulse_until_end_of_next_turn")
-        return _figure("stated", "impulse_until_end_of_next_turn", "value")
-    _note(note, "stated/impulse_this_turn")
-    return _figure("stated", "impulse_this_turn", "value")
+    long = link.free or link.window in ("next_turn", "none", "untyped")
+    _note(note, f"stated/{_LONGER if long else _SHORTER}")
+    return _figure("stated", _LONGER if long else _SHORTER, "value")
+
+
+#: The stated shares of ruling 5, by the time a card may be played.
+_LONGER, _SHORTER = "impulse_until_end_of_next_turn", "impulse_this_turn"
+
+
+def permitted_share(window: str) -> float:
+    """The share of the cards an ability lets you cast later, their price to be paid,
+    that are cast (:func:`_window_share`'s two): until the turn ends the shorter's, for
+    longer (as long as you control the permanent too) the longer's."""
+    name = _SHORTER if window == "turn" else _LONGER
+    return float(_figure("stated", name, "value"))
 
 
 def _explore(deck: DrawDeck | None, note: Note = None) -> Cards:
@@ -918,10 +929,13 @@ def _sought_apart(link: DrawLink) -> bool:
 
 def _own_copies(link: DrawLink, before: float, card: dict, board: Board) -> float:
     """Of the cards one search for the card's own name asks for (one, where it takes as
-    many as there are), the counted share it finds (``card_kinds.own_copies``)."""
+    many as there are), the counted share it finds (``card_kinds.own_copies``): over all
+    looks where the line's own count holds those of the copies it found too."""
     asks = link.amount if isinstance(link.amount, int) and link.amount > 0 else 0
     paid = link.delivery == "activated"
     row = ck.PAID_COPY if paid else ck.ONE_COPY if asks == 1 else ck.EVERY_COPY
+    if link.own_use is not None and link.own_use.holds:
+        return ck.own_copies_a_look(row, asks, card, board) / max(asks, 1)
     return ck.own_copies(row, before, asks, card, board) / max(asks, 1)
 
 
@@ -1918,6 +1932,27 @@ def _ceilinged(
     return _over_a_game(repeating, card, board, deck=deck, note=note)
 
 
+def _by_its_hit(
+    link: DrawLink, card: dict, board: Board
+) -> tuple[tuple[int, float], ...]:
+    """The uses of a delayed trigger on the hit of the creature its ability names
+    (:attr:`DrawLink.its_hit`): as often as that ability itself goes off, each time in
+    the share its log shows followed by the hit (``own_counts.followed_up``), else that
+    of the turns a creature of yours hits a player (``turn_events.json``)."""
+    from mtg_utils._analysis.links.effect_events_impact import unit_use_turns
+
+    face, _, index = link.unit.rpartition("|")
+    own = own_counts.followed_up(card, link, board)
+
+    def hits(turn: int) -> float:
+        return turn_events.at_least(how_often.HITS, 1, turn) if own is None else own
+
+    return tuple(
+        (turn, count * hits(turn))
+        for turn, count in unit_use_turns(card, face, int(index), board)
+    )
+
+
 def _use_profile(
     link: DrawLink, card: dict, board: Board, *, note: Note = None
 ) -> tuple[tuple[int, float], ...]:
@@ -1932,6 +1967,8 @@ def _use_profile(
                 met = count * _met(maker, card, board, turn, None)
                 made[turn] = made.get(turn, 0.0) + met
         return tuple(sorted(made.items()))
+    if link.its_hit:
+        return _by_its_hit(link, card, board)
     board = as_it_ends(card, link, board)
     note = own_counts.told(link, note)
     profile = uses(link, printed_value(card), board, stays_as(card), note=note)
@@ -1945,6 +1982,13 @@ def _use_profile(
         gated = _condition(None) if _is_gated(link) and not rated else 1.0
         return gated * _met(link, card, board, turn, None)
 
+    if link.second_of and link.own_use is not None:
+        # the line's count holds each time it went off, the first of a turn too
+        again = tuple(
+            n * own_counts.second_share(link, turn)
+            for turn, n in enumerate(link.own_use.uses, start=1)
+        )
+        link = replace(link, own_use=link.own_use._replace(uses=again))
     level = own_counts.level(link, profile, left)
     return own_counts.at_its_gates(link, level, card, board)
 

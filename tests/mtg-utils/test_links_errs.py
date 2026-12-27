@@ -37,6 +37,7 @@ EXAMPLES = {
     "R2E.narrowed.j2": testkit.test_card("Anim Pakal, Thousandth Moon"),
     "R2E.nonbasic.j2": testkit.test_card("Omega, Heartless Evolution"),
     "R2E.large_creature.j2": testkit.test_card("Baxter Building"),
+    "R2E.small_creature.j2": testkit.test_card("Splitskin Doll"),
 }
 
 

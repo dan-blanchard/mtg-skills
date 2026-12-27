@@ -59,6 +59,7 @@ from mtg_utils._analysis.links.draw_impact import (
     IN_YOUR_HAND,
     UNREAD_FILTER,
     in_your_hand,
+    permitted_share,
     takes_share,
 )
 from mtg_utils._analysis.links.effect_events import (
@@ -254,7 +255,7 @@ def _each(card: dict, link: EffectEventLink, board: Board, turn: int) -> float:
         tapped = _untapped(link, board, turn)
         if tapped is not None:
             return link.count * tapped
-        return link.count
+        return link.count * (permitted_share(link.permitted) if link.permitted else 1)
     symbols, other = _own_x(card, link)
     return sum(n * share for n, share in how_many.x_paid(other, symbols, board, turn))
 
@@ -481,9 +482,7 @@ def _waits_for(
     elif link.second_of:
         # "if this is the second time this ability has resolved this turn": the share of
         # its uses that are not the turn's first, as a boost under it is read
-        out.append(
-            _Share(lambda t: having.second_share(link.second_of, t), counted=False)
-        )
+        out.append(_Share(lambda t: own_counts.second_share(link, t), counted=False))
     elif held is not None:
         # what the condition asks is counted by turn: that share, not the one value
         out.append(_Share(held, asked))
@@ -519,11 +518,15 @@ def _waits_for(
     if link.variant == LOSES:
         # the turn it is given is one attack: "when it deals combat damage to a player"
         out.append(_Share(board.combat_rate("damage_player"), counted=False))
-    if link.waits:
-        # "when you next cast an instant or sorcery spell this turn", in the card's sets
-        out.append(
-            _Share(lambda t: own_casts("instant_sorcery", t, board), counted=False)
-        )
+    followed = own_counts.followed_up(card, link, board) if link.waits else None
+    if followed is not None:
+        # its own trigger has a number in the log: how many of the uses it followed
+        out.append(_Share(followed, counted=False))
+    elif link.waits:
+        # "when you next cast an instant or sorcery spell this turn", in the card's
+        # sets; a logged use of an ability was paid for with that spell in hand
+        paid = counted is not None and counted.holds and link.delivery == "activated"
+        out.append(_Share(lambda t: own_casts("instant_sorcery", t, board), paid))
     return out
 
 
@@ -707,10 +710,13 @@ def link_events(card: dict, link: EffectEventLink, board: Board) -> LinkEvents:
             q * _each(card, link, board, turn) for turn, q in _uses(link, card, board)
         )
     players = 1 if link.one_player else board.opponents
+    words = link_words(link, board)
+    if own_counts.followed_up(card, link, board) is not None:
+        words -= {NEXT_SPELL}  # counted, on the card's own uses
     return LinkEvents(
         yours=each if link.side in _YOURS else 0.0,
         theirs=each * players if link.side in _THEIRS else 0.0,
-        words=link_words(link, board),
+        words=words,
     )
 
 

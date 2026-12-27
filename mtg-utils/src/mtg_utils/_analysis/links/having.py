@@ -248,9 +248,21 @@ def moved_is(kind: str, looks: int, turn: int) -> float:
     return 1 - (1 - off_the_top((LAND,)) * share) ** looks
 
 
+#: A land, and those that enter on a turn of yours (``turn_events.json``).
+A_LAND, _LAND_ENTERS = "Land", "land_enters"
+
+
+def second_counted(kind: str) -> bool:
+    """Whether a file says how often a turn brings a second permanent of ``kind``."""
+    return kind == A_LAND or kind in turn_counts()["enters"]
+
+
 def second_enters(kind: str, turn: int) -> float:
     """How often your own turn ``turn`` brings the second permanent of ``kind`` that
-    enters under your control on it: what enters beyond the first (HIGH by a third)."""
+    enters under your control on it: what enters beyond the first (HIGH by a third); of
+    lands, the turns with two or more (``turn_events.json``)."""
+    if kind == A_LAND:
+        return turn_events.at_least(_LAND_ENTERS, 2, turn)
     own = turn_counts()["enters"][kind]["own"]
     at = min(turn, len(own["mean"])) - 1
     return float(own["mean"][at]) - float(own["share"][at])
@@ -260,6 +272,8 @@ def second_share(kind: str, turn: int) -> float:
     """The share of the permanents of ``kind`` entering on your own turn ``turn`` that
     are not the first of it: how often a trigger on them goes off again. HIGH where the
     log could be asked (Elrond, Lord of Rivendell; Sizzling Soloist)."""
+    if kind == A_LAND:
+        return second_enters(kind, turn) / turn_events.per_turn(_LAND_ENTERS, turn)
     own = turn_counts()["enters"][kind]["own"]["mean"]
     return second_enters(kind, turn) / float(own[min(turn, len(own)) - 1])
 

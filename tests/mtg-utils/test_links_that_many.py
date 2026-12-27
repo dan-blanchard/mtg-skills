@@ -29,8 +29,10 @@ def _drawn(name: str, board) -> float:
     [
         # two for two is a loot of two: 2 - 2 + 2 x a quarter = half a card a use
         ("Fable of the Mirror-Breaker // Reflection of Kiki-Jiki", 0.235, 0.197),
-        # "draw two cards instead": one of the two was coming anyway
-        ("Phial of Galadriel", 0.536, 0.447),
+        # "draw two cards instead": one of the two was coming anyway, and only with no
+        # card in hand: .01 .03 .07 .11 .14 after own turns 5 to 9. Its holders' own hands
+        # are empty on .194 of the turns begun with it out, about 2.7 of them a copy
+        ("Phial of Galadriel", 0.532, 0.130),
         # "it explores, then it explores again": one explore, beside its Map token
         ("Topography Tracker", 0.769, 0.601),
         # the discard paid is yours whoever is aimed at: 2 - 1 + a quarter

@@ -8682,7 +8682,9 @@ def sum_by_ability(scored: list[tuple[float, Any]], event_rate: float = 1.0) -> 
     counts once at the share of games its event comes (with no rate, the
     stated ``event_rate``) and never more than that main effect (Kozilek's
     Return's graveyard trigger, Ugin's Binding's: the coordinator's call,
-    2026-12-01); a face that has only the trigger keeps its value."""
+    2026-12-01); a face that has only the trigger keeps its value. One that goes off
+    from the same permanent (:func:`comes_beside`), or that the log counted, is another
+    of its abilities: added, at that share or at its count."""
     return best_by_ability(
         scored,
         event_rate,
@@ -8772,6 +8774,7 @@ def best_by_ability[V](
     faces: dict[str, dict[str, V]] = {}
     lost: dict[tuple[str, str], V] = {}
     apart: dict[tuple[str, str], bool] = {}
+    beside: dict[tuple[str, str], bool] = {}
     keys = _sum_keys(scored)
     counted: set[str] = set()  # the faces a count of their own is read on
     for (got, link), (face, ability) in zip(scored, keys, strict=True):
@@ -8780,6 +8783,7 @@ def best_by_ability[V](
         apart[face, ability] = apart.get((face, ability), True) and stands
         if held:
             counted.add(face)
+        beside[face, ability] = comes_beside(link)
         mine = faces.setdefault(face, {})
         if losses_stay and worth(got) < 0:
             was = lost.get((face, ability))
@@ -8835,18 +8839,32 @@ def best_by_ability[V](
             cast, total(v for key, v in values.items() if key.startswith("graveyard:"))
         )
         hand = best(v for key, v in values.items() if key.startswith("hand:"))
-        alts = [v for key, v in values.items() if key.startswith("alt:")]
+        alts = [
+            v
+            for key, v in values.items()
+            if key.startswith("alt:") and not beside[face, key]
+        ]
+        # what an Aura does to its own creature on an event nobody counts comes beside
+        # the card's main effect, in the stated share of games the event comes
+        more = [
+            v
+            for key, v in values.items()
+            if key.startswith("alt:") and beside[face, key]
+        ]
         if not floor:
             # with no floor, a trigger with no rate whose value is below zero
             # is a drawback the card brings with its main effect, no
             # alternative to it: added, at the share of games its event
             # comes where the face has a main effect of its own (City of
             # Brass; Illusions of Grandeur's leave loss)
-            drawbacks = [v for v in alts if worth(v) < 0]
+            drawbacks = [v for v in (*alts, *more) if worth(v) < 0]
             alts = [v for v in alts if worth(v) >= 0]
+            more = [v for v in more if worth(v) >= 0]
             if drawbacks:
                 lost = total(drawbacks)
                 cast = plus(cast, times(lost, event_rate) if worth(cast) > 0 else lost)
+        for v in more:
+            cast = plus(cast, times(v, event_rate) if worth(cast) > 0 else v)
         alt = best(alts)
         if alt is not None and worth(cast) > 0:
             scaled = times(alt, event_rate)
@@ -8891,6 +8909,15 @@ def beside_its_end(link: object) -> bool:
         or delivery.startswith("granted:token:")
         or (delivery == "triggered:enters" and not getattr(link, "repeatable", False))
     )
+
+
+def comes_beside(link: object) -> bool:
+    """Whether a trigger on an event the board has no rate for takes another creature
+    than the card's other lines do, and so is added to them at that event's stated
+    share: an Aura's on the creature it is on ("When enchanted creature is dealt damage,
+    destroy it" under an edict as it enters). Any other stays no addend."""
+    delivery = str(getattr(link, "delivery", ""))
+    return bool(getattr(link, "on_host", False)) and delivery.startswith("triggered:")
 
 
 def sum_key(link: object) -> tuple[str, str]:

@@ -107,11 +107,11 @@ def test_the_event_counts_are_the_pinned_file() -> None:
             0.492,
             "B4.5",
         ),  # the step on the same creature, 2026-12-25
-        # its own forage each combat: .72 of them (the first turn three cards are there,
-        # then three in ten), and .1 a turn beside: .867 (worked) x .95 counters
+        # its own forage each combat: .80 of them (the first turn three cards or a Food
+        # are there, then three in ten), and .1 a turn beside: .97 (worked) x .95
         (
             "Corpseberry Cultivator",
-            1.260,
+            1.405,
             1.084,
             "B4.5",
         ),  # the step on the same creature, 2026-12-25

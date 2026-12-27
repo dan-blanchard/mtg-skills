@@ -64,6 +64,7 @@ from mtg_utils._analysis.links.deaths import (
     given_up,
 )
 from mtg_utils._analysis.links.draws import (
+    _window,
     plotted_from_hand,
     repeated_amount,
     second_of,
@@ -231,6 +232,10 @@ class EffectEventLink:
     #: The key (``having.chance``) of the creature of yours such a target must be, where
     #: that is all it asks (Escape Tunnel's "power 2 or less"): a counted chance.
     picks: str = ""
+    #: How long a card it names may be cast, its price to be paid, where that outlasts
+    #: the ability (``draws._window``: "for as long as you control Hama, you may cast
+    #: the exiled card"): a permission, no cast yet. ``""`` for a cast made at once.
+    permitted: str = ""
     #: The mana those payments ask (``deaths.ability_mana``).
     asked: int = 0
     #: That condition's signature and typed reads (``boosts._condition``,
@@ -1305,6 +1310,16 @@ def _picks(node: object, name: str) -> str:
     return f"Creature & {kinds[0]}" if size else ""
 
 
+def _permitted(node: object, name: str) -> str:
+    """:attr:`EffectEventLink.permitted` of an instruction."""
+    lasts = getattr(node, "duration", None)
+    if name != "CastFromZone" or lasts in (None, MISSING):
+        return ""
+    free = getattr(node, "without_paying_mana_cost", False) is True
+    at_once = getattr(node, "driver", None) not in (None, MISSING)
+    return "" if free or at_once else _window(lasts)
+
+
 def _picked_from(node: object) -> str:
     """:attr:`EffectEventLink.picked_from` of an instruction that makes a card in your
     graveyard castable."""
@@ -1314,6 +1329,20 @@ def _picked_from(node: object) -> str:
     return f"{having.GRAVEYARD}yours:{kind}" if kind and not narrowed else ""
 
 
+def _ends_what_it_asks(unit: AbilityUnit) -> bool:
+    """Whether the ability asks that the permanent be suspected and ends that itself
+    ("if this creature is suspected, you may suspect one of the other creatures. If you
+    do, this creature is no longer suspected"): once a copy at most, for a creature is
+    suspected until an ability ends that (CR 701.60a), and nothing here suspects it
+    again."""
+    asked = getattr(getattr(unit.node, "condition", None), "filter", None)
+    return "Suspected" in filter_predicates(asked) and any(
+        tag_of(c.node) == "Unsuspect"
+        and tag_of(getattr(c.node, "target", None)) == _SELF
+        for c in unit.effects
+    )
+
+
 def _base(tree: ConceptTree, index: int, unit: AbilityUnit) -> EffectEventLink:
     way = _unit_way(tree, unit)
     paid = ability_cost(getattr(way.ability, "cost", None)) if way.ability else None
@@ -1321,7 +1350,7 @@ def _base(tree: ConceptTree, index: int, unit: AbilityUnit) -> EffectEventLink:
         card=tree.name,
         verb="",
         delivery=way.delivery,
-        repeatable=way.repeatable,
+        repeatable=way.repeatable and not _ends_what_it_asks(unit),
         mana_in=paid.mana if paid else 0,
         unit=f"{tree.name}|{index}",
         ability=ability_key(tree, index, unit),
@@ -1429,6 +1458,7 @@ def _unit_links(
                     and not (name == TURNED and _brings_its_kind(tree))
                 ),
                 picks=_picks(node, name) if picky else "",
+                permitted=_permitted(node, name),
                 pays=bool(given) or any(tag_of(c.node) == PAID for c in unit.effects),
                 asked=sum(
                     ability_mana(getattr(c.node, "cost", None))

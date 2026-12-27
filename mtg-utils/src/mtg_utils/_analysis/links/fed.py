@@ -603,7 +603,7 @@ def _paid(
 
     def chance(turn: int) -> float:
         if tag_of(said) == _FORAGE:
-            return rare_conditions.forage(turn)
+            return rare_conditions.forage(turn, board)
         return rare_conditions.evidence(cast("int", total), turn)
 
     if not unit_repeats(line, tree, attacks_again=True):
@@ -843,6 +843,45 @@ def _cast_from_theirs(
     return played("cast") + played("play") * (1 - off_the_top((LAND,)))
 
 
+def _awaits_a_leaving(unit: AbilityUnit) -> bool:
+    """Whether a trigger waits for any card to leave your graveyard, wherever it
+    goes."""
+    trig = cast("Any", unit.node)
+    watched = getattr(trig, "valid_card", None)
+    return (
+        trigger_def_event(trig) == _MOVED
+        and getattr(trig, "origin", None) == _GRAVEYARD
+        and getattr(trig, "destination", None) in (None, MISSING)
+        and _card_kinds(watched) == {"Owned"}
+    )
+
+
+def _played_from_yours(
+    card: dict, _unit: AbilityUnit, board: Board, lines: frozenset[str]
+) -> float:
+    """The cards of your graveyard the card's own lines let you play, one milled just
+    before among them ("Mill a card. You may play that card this turn"), as the
+    card-draw number counts them."""
+    from mtg_utils._analysis.links.draw_impact import draw_impact
+
+    mills = frozenset(
+        f"{tree.name}|{index}"
+        for tree in trees_for(dict(card))
+        for index, one in enumerate(tree.units)
+        if _says(one, frozenset({"Mill"}))
+    )
+    return draw_impact(
+        card,
+        board,
+        accepts=lambda link: (
+            link.unit in lines
+            and link.route == "play"
+            and link.source in ("", "yours")
+            and (link.from_zone == _GRAVEYARD or link.unit in mills)
+        ),
+    )[0]
+
+
 def _awaits_a_rising(unit: AbilityUnit) -> bool:
     """Whether a trigger waits for a permanent to enter from a graveyard."""
     trig = cast("Any", unit.node)
@@ -877,6 +916,11 @@ _KINDS = (
         _cast_from_theirs,
     ),
     _Kind(_awaits_a_rising, frozenset({"ChangeZone"}), _risen),
+    _Kind(
+        _awaits_a_leaving,
+        frozenset({"CastFromZone", "GrantCastingPermission"}),
+        _played_from_yours,
+    ),
 )
 
 

@@ -13,11 +13,12 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.links import ability_classes as ac
-from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import (
     deaths,
     energy,
     face_down,
+    gates,
     own_counts,
     token_learned,
 )
@@ -239,14 +240,20 @@ def _as_it_is_cast(card: dict, board: Board, a: ac.Ability) -> float | None:
 
 
 def _condition_met(card: dict, board: Board, row: dict, a: ac.Ability) -> float:
-    """The share of a line's turns on which its condition holds: an enduring story as
-    counted (``boost_impact.story_share``), any other the row's one value."""
+    """The share of a line's turns on which its condition holds: an enduring story, a
+    state of the board, a Class's level or your speed by turn
+    (``gates.while_it_stands``), any other the row's one value."""
     if not a.conditional:
         return 1.0
-    units = next((t.units for t in trees_for(card) if t.name == a.face), ())
-    node = units[a.unit].node if 0 <= a.unit < len(units) else None
-    share = bi.story_share(card, board, node)
-    return float(row["condition"]) if share is None else share
+    tree = next((t for t in trees_for(card) if t.name == a.face), None)
+    if tree is None or not 0 <= a.unit < len(tree.units):
+        return float(row["condition"])
+    unit = tree.units[a.unit]
+    there = gates.while_it_stands(card, tree, unit, board)
+    turns = bp.weights(card, board)
+    if there is None or not (out := sum(weight for _turn, weight in turns)):
+        return float(row["condition"])
+    return sum(weight * there(turn) for turn, weight in turns) / out
 
 
 def _on_its_host(row: dict, a: ac.Ability) -> bool:

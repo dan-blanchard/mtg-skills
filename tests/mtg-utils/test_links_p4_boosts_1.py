@@ -85,8 +85,8 @@ def test_evidence_waits_for_a_graveyard_that_pays_it():
     assert 0.02 < rare_conditions.evidence(4, 3) < 0.035
     assert rare_conditions.evidence(8, 7) < late
     assert rare_conditions.evidence(0, 3) == 1
-    # a forage: three cards there, .737 on turn 7
-    assert 0.68 < rare_conditions.forage(7) < 0.79
+    # a forage: three cards there, .737 on turn 7, or a Food, .239: .80
+    assert 0.77 < rare_conditions.forage(7, LIMITED) < 0.83
 
 
 def test_a_token_made_when_something_dies_may_come_on_their_turn():

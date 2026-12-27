@@ -245,6 +245,17 @@ def _of_a_set(names: str, held: Mapping[str, Any]) -> float:
     return min(1.0, sum(held["subtypes"].get(one, 0.0) for one in names.split("|")))
 
 
+def own_copies_a_look(row: str, asks: int, card: dict, board: Board) -> float:
+    """The copies of ``card`` one search for its own name finds, over every look of
+    every copy of it the games hold: for a line whose own count holds the looks of the
+    copies found before too, never more than it ``asks`` (:func:`own_copies`)."""
+    looks = in_decks()["named"][row]["looks"]
+    found = (
+        n * own_copies(row, before, asks, card, board) for before, n in enumerate(looks)
+    )
+    return sum(found) / sum(looks)
+
+
 def of_spells(word: str, asker: str = "") -> float:
     """The share of a deck's nonland cards that are of the subtypes ``word`` names
     (``kinds:Dwarf|Equipment``), over the sets that play them; a kind none of the

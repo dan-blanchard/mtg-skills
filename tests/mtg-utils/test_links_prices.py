@@ -419,12 +419,10 @@ def test_a_saddling_is_held_to_the_points_it_brings(name, low, high):
 @pytest.mark.parametrize(
     ("name", "low", "high"),
     [
-        # three others on .127 of turns used; no more than the .34 points bought
-        (
-            "Warden of the Inner Sky",
-            -0.287,
-            -0.159,
-        ),  # the step on the same creature, 2026-12-25
+        # three others there on some turns of each game, asked on every turn they are
+        # (.23 uses, .13 when the line was held to one a game), and no more than the .4
+        # points bought
+        ("Warden of the Inner Sky", -0.48, -0.36),
         # .48 uses, one other, its block alone: in its own set's decks an artifact pays
         # instead on .4 (turn 2) to .75 (turn 5) of those turns
         ("Sunshot Militia", -0.4, -0.26),

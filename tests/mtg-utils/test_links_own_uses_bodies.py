@@ -18,6 +18,7 @@ from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import cast_turn as ct
 from mtg_utils._analysis.links import cost_impact as ci
+from mtg_utils._analysis.links import gates, ways
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import made_body_impact as mb
 from mtg_utils._analysis.links import mana_impact as mi
@@ -25,9 +26,9 @@ from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import new_shape as ns
 from mtg_utils._analysis.links import own_counts as oc
 from mtg_utils._analysis.links import token_counts as tc
-from mtg_utils._analysis.links import ways
 from mtg_utils._analysis.links.bodies import card_body_links
 from mtg_utils._analysis.links.impact import BOARDS, LIMITED
+from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._card_ir.trees import trees_for
 
 COUNTED = BOARDS["limited"]
@@ -707,21 +708,20 @@ def test_the_readout_names_the_count(name, family, count):
 @pytest.mark.parametrize(
     ("name", "count"),
     [
-        ("Mines of Moria", "0.33"),  # three cards exiled for two Treasures
-        ("Fountainport", "0.17"),  # {4} for one
-        ("The Gold Saucer", "0.96"),  # {2} for one, a coin flip won
+        ("Mines of Moria", 0.33),  # three cards exiled for two Treasures
+        ("Fountainport", 0.17),  # {4} for one
+        ("The Gold Saucer", 0.96),  # {2} for one, a coin flip won
     ],
 )
-def test_a_count_nobody_reads_is_named(name, count):
-    """The land's own {T} for mana and its Treasures share one key, so the mana number
-    has no line to look a count up by."""
-    readout = value_readout.card_readout(testkit.test_card(name), COUNTED)
-    (mana,) = (one for one in readout.families if one.family == "mana")
-    assert any(
-        f"LOW: counted {count} a copy, its count unread" in word for word in mana.left
-    )
-    readout = value_readout.card_readout(testkit.test_card(name), LIMITED)
-    assert not any("LOW" in word for one in readout.families for word in one.left)
+def test_a_lands_treasures_read_their_own_count(name, count):
+    """The land's own {T} for mana and its Treasures share one key: the link's own
+    instruction says which of the two the count is of, and none is left unread."""
+    card = testkit.test_card(name)
+    (made,) = (link for link in card_mana_links(card) if link.verb == "Treasure")
+    read = oc.on(card, gates.on(made, card), COUNTED)
+    assert sum(read.own_use.uses) == pytest.approx(count, abs=0.01)
+    readout = value_readout.card_readout(card, COUNTED)
+    assert not any("unread" in word for one in readout.families for word in one.left)
 
 
 # invariant: a line the new word passes by

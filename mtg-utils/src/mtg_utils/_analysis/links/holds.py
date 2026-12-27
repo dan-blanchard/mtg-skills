@@ -82,6 +82,8 @@ COUNTERED = "yours:with a counter"
 LESSONS = f"{EVENT}buried_lesson"
 #: The card itself is tapped, asked on your own turn: it attacked.
 ITS_TAPPED = "its own: tapped"
+#: Your hand holds no more cards than a number (``board_counts.json``' ``hand``).
+HAND = "your hand: at most"
 #: The card you discarded is no land; the card you revealed off your library is one.
 NONLAND_DISCARDED, LAND_REVEALED = "discarded: nonland", "revealed: land"
 #: What you gave up this turn, which a card's own lines may bring.
@@ -475,6 +477,26 @@ def whose_turn(cond: object, *, theirs: bool = False) -> str:
     return next((k for k in (YOUR_TURN, NOT + YOUR_TURN) if k in said), "")
 
 
+def _your_hand(cond: object) -> tuple[str, int, bool] | None:
+    """What a condition on how many cards your hand holds asks: no more than a number
+    ("if you have no cards in hand"), or more than one ("seven or more")."""
+    qty = getattr(getattr(cond, "lhs", None), "qty", None)
+    if tag_of(qty) != "HandSize":
+        return None
+    said_number = getattr(cond, "rhs", None)
+    number = getattr(said_number, "value", None)  # none at all, a 0, among them
+    if tag_of(said_number) != "Fixed" or not isinstance(number, int):
+        return None
+    if tag_of(getattr(qty, "player", None)) != "Controller":
+        return None
+    said = getattr(cond, "comparator", "")
+    if said in ("LE", "LT") or (said == "EQ" and not number):
+        return (HAND, number - (said == "LT"), False)
+    if said in ("GE", "GT"):
+        return (NOT + HAND, number - (said == "GE"), False)
+    return None
+
+
 def turn_asks(cond: object) -> tuple[str, int, bool] | None:
     """:func:`asked`, and every condition only a turn's count answers: what happened
     this turn (:data:`EVENT`), whose turn it is, one negated or one of two, you have max
@@ -495,7 +517,7 @@ def turn_asks(cond: object) -> tuple[str, int, bool] | None:
         return (PAID_COST + variant, 1, False) if counted else None
     if more := _joined(cond) or _of_the_turn(cond):
         return more
-    if rare := rare_conditions.asks(cond):
+    if rare := rare_conditions.asks(cond) or _your_hand(cond):
         return rare
     if tag_of(cond) == "HasEnduringStory":
         return (STORIED, _STORY, False)

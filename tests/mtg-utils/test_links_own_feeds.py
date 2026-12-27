@@ -440,13 +440,14 @@ def test_evidence_and_a_forage_the_card_asks_for_are_collected():
     three cards in the yard): Surveillance Monitor collects .32 as it enters and others
     .12 beside it: .44 Thopters. Evidence Examiner pays the first combat it can (.45)
     and three in ten after it, .66 with others' .19: .85 Clues at .66 cards each.
-    Corpseberry Cultivator forages .72 beside others' .15, at .95 counters each."""
+    Corpseberry Cultivator forages .80 beside others' .17 (a Food beside three cards), at
+    .95 counters each."""
     monitor = testkit.test_card("Surveillance Monitor")
     assert 0.39 < bodies(monitor, LIMITED) < 0.49
     examiner = testkit.test_card("Evidence Examiner")
     assert 0.51 < cards_gained(examiner, LIMITED) < 0.62
     cultivator = testkit.test_card("Corpseberry Cultivator")
-    assert 0.74 < boosted(cultivator, LIMITED).events < 0.9
+    assert 0.84 < boosted(cultivator, LIMITED).events < 1
 
 
 def test_a_line_that_scries_feeds_whenever_you_scry_or_surveil():

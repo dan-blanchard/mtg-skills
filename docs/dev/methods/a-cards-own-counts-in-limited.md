@@ -3,9 +3,9 @@ title: A card's own counts in limited: its casts, the uses of its abilities, its
 files:
   - mtg-utils/src/mtg_utils/data/own_counts.json
 kind: measured
-script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast), then add_still.py (impact/own-shares/: `still`)
+script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast), then add_still.py (impact/own-shares/: `still`), then write_hands.py and write_mantle.py (impact/mend-judged-top-price/: `drawn`, `hand_given`, Lunarch Mantle's `handed`), then counts.py and write_shares.py (impact/mend-judged-top-often/)
 sha256:
-  - 48175ccf2519d6b5af7511eb76d11fec08708ca2815de7bcdba037d35bceeac8
+  - 3b0325346415cbde3cae80b4461b24641f2fcd568f4afb899606bf29d27d90c1
 ---
 
 ## WHAT IT DOES
@@ -148,6 +148,38 @@ the stack before the player chooses. Of one card what the taken offer does shows
 blocked and is cast again on that turn. `done` beside the line's uses is how often that came, by own turn (`c3_norin.py`: 13,821 such
 casts after 41,586 uses, less the .061 a blocked attacker that games without the card have, for a second copy cast on the turn: .272 of the uses). Someone
 else's count of the same, by the creatures that were out before the turn: 11,876 casts.
+
+**The second time in one turn** (`second`). "If this is the second time this ability has resolved this turn": of the line's logged uses, the
+share that is the second of its number on its turn, on turns with one copy of the card about at most (a second copy's ability counts its
+own). Asked of the seven cards that say so (`impact/mend-judged-top-often/counts.py`, part S), and written for the three whose sets list
+such triggers whole: Tannuk, Memorial Ensign .243 of 46,406 uses, Harvestrite Host .223 of 108,390, South Pole Voyager .263 of 50,411. In
+SNC and LTR two triggers that come at one moment are both left out, so the four cards there would read low and have none. What a second
+use gave shows: on Tannuk's own turns with two uses .95 cards more were drawn than on those with one. A reviewer who did not see this
+count had .237 of its uses.
+
+**A forage** (`accepted`). It stood as an offer that costs nothing. Curious Forager's "when you do" has a number of its own: 33,246 of
+43,127 arrivals, .771. Treetop Sentries draws: of 71,223 own turns with one use, .847 drew a card more, of like turns of the same games
+without one (same own turn, as many other spells cast) .090: .836. The same way of counting, asked of Curious Forager by the card that came
+back to the hand, gives .751 where its "when you do" says .754 of the same turns (`forage_control.py`). The third card that offers one,
+Bushy Bodyguard, puts counters, which no list shows: it has none.
+
+**What a line sets up for the turn** (`followed`). Captain Howler, Sea Scourge: "Whenever that creature deals combat damage to a player this
+turn, you draw a card" has a number of its own, 7,645 uses after 17,236 of the discards: .444. It stands on no turn without combat damage but
+three of 6,661, and with it .95 cards more are drawn.
+
+"When you next cast a Lesson spell this turn" (Jeong Jeong, the Deserter .662 of 5,879 uses), and an instant or sorcery (Loki Laufeyson .882 of
+4,798, Cursed Recording .974 of 4,970), are the same: the count of the line and of what it set up, both in `impact/count-own/counts.json`.
+
+**The size of a use two creatures make** (`size`). Backup hands Voldaren Thrillseeker's "It deals damage equal to its power" to the creature that
+gets the counters, for the turn (CR 702.165a), and the log names both by one ability. Of its 13,825 uses .476 came on the turn it arrived; of
+3,894 of those with one creature gone, .719 were the other's: printed power 2.15, and the two counters. The card's own dealt 2.63 as it
+came and 2.22 later (54 and 59 turns on which the opponent's life fell and nothing else could have done it): 2.93 a use. LOW: on such turns
+the other creature dealt 6.7 where 3.5 is printed on it.
+
+**A small hand** (`hand`, beside a card's casts). "If you would draw a card while you have no cards in hand" is no ability the log lists. Counted
+instead: of the player's own turns that began with the card out, the share whose hand held no more before the draw. Blood Scrivener .127 of 14,727
+turns, Phial of Galadriel .194 of 54,421, Quantum Riddler (one card or none) .169 of 6,153; the same games' turns without the card out have
+.045 and .020. Marina Vendrell's Grimoire has 155 turns, too few. `counts.py`, parts B, D3 and H.
 
 What an ability id of the log says is taken from the tables of the earlier counts (`impact/e28-cards-<SET>.json`), which leave out
 the second faces of two-faced cards, the keywords and what stands behind another ability; for those from Arena's own card table

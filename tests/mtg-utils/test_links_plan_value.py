@@ -394,11 +394,13 @@ def _sided(name, spec, events, board, family, side) -> float:
             -0.295,
             -0.278,
         ),
-        # hand 0.0559 each (0.524379 / 1.980872 x (2.48812 - 1.980872))
-        ("Crypt Ghast", GHAST_POS, pv.CAST_EVENTS, "life", "yours", 0.0545, 0.0573),
-        ("Crypt Ghast", GHAST_POS, pv.CAST_EVENTS, "life", "theirs", 0.0545, 0.0573),
+        # hand .102 each: .96 a game, one mana paid at .7 of 1.98 spells cast beside it
+        # (.52 when it was held to one payment), / 1.980872 x (2.48812 - 1.980872), at
+        # the share the other parts take
+        ("Crypt Ghast", GHAST_POS, pv.CAST_EVENTS, "life", "yours", 0.0975, 0.1075),
+        ("Crypt Ghast", GHAST_POS, pv.CAST_EVENTS, "life", "theirs", 0.0975, 0.1075),
         # hand -0.4209 each: seven spells, below the average deck (decision 104)
-        ("Crypt Ghast", GHAST_NEG, pv.CAST_EVENTS, "life", "theirs", -0.4314, -0.4104),
+        ("Crypt Ghast", GHAST_NEG, pv.CAST_EVENTS, "life", "theirs", -0.81, -0.74),
     ],
 )
 def test_a_plan_part_carries_its_side(name, spec, events, family, side, low, high):

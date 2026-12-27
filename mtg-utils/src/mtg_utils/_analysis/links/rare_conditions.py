@@ -287,12 +287,17 @@ def _by_the_mean(total: int, turn: int) -> float:
     return having.buried_at_least(_BURIED, math.ceil(total / mean), turn) or 0.0
 
 
-def forage(turn: int) -> float:
-    """The counted chance that your graveyard holds the three cards a forage exiles
-    (CR 701.61a) at the end of own turn ``turn``. LOW: a Food of yours pays it too."""
+def forage(turn: int, board: Board) -> float:
+    """The chance that you can forage at the end of own turn ``turn`` (CR 701.61a): your
+    graveyard holds three cards, or you have a Food to sacrifice; both counted, taken as
+    independent of each other. LOW for a deck that makes Foods."""
+    from mtg_utils._analysis.links import how_many
     from mtg_utils._analysis.links.holds import FORAGED
 
-    return having.buried_at_least(_BURIED, FORAGED, turn) or 0.0
+    buried = having.buried_at_least(_BURIED, FORAGED, turn) or 0.0
+    food = f"{how_many.PERMANENT}Subtype:Food"
+    foods = how_many.levels(food, board, turn, out=False, itself=False)
+    return 1 - (1 - buried) * (1 - sum(share for n, share in foods if n))
 
 
 @functools.cache

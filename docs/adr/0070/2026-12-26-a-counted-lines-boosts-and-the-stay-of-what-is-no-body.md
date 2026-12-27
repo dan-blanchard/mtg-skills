@@ -68,5 +68,5 @@ NOT done of this slice's order: `protection_impact`'s price and `_quick_row` sti
 HIGH: a mana rock or an Equipment is kept by a player who is still in the game, and a longer stay is read as more turns of use at the
 kind's rate for every line of it nobody counted. LOW: a line of a card that gives itself up is asked at the end of a turn, when that copy is gone.
 
-`own_counts.read_low`, the word "LOW: counted ..., read at ..." for a counter that other cards set off, is gone with what it was
-for. Such a line's count is still the holders' decks' own (Bloodbriar .51 for .13): it brings nothing up, and the sheet says the count beside it.
+`own_counts.read_low`, the word "LOW: counted ..., read at ..." for a counter that other cards set off, went out here and stands again since
+"how often a line comes" of the same day, for every family. Such a line's count is still the holders' decks' own (Bloodbriar .51 for .13): it brings nothing up, and the sheet says the count beside it.

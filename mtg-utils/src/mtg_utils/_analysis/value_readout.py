@@ -23,6 +23,7 @@ one the proof kit's coverage rows read: a family is declared once.
 
 from __future__ import annotations
 
+import math
 import re
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
@@ -31,6 +32,7 @@ from typing import Any
 
 from mtg_utils._analysis.card_reads import part_of
 from mtg_utils._analysis.links import ability_classes as ac
+from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import choices as ch
 from mtg_utils._analysis.links import errs, own_counts
 from mtg_utils._analysis.links import families as fm
@@ -38,6 +40,7 @@ from mtg_utils._analysis.links import fit as ft
 from mtg_utils._analysis.links import paid as pa
 from mtg_utils._analysis.links import prices as pr
 from mtg_utils._analysis.links.answers import said
+from mtg_utils._analysis.links.boosts import COUNTER, BoostLink
 from mtg_utils._analysis.links.face_down import turning
 from mtg_utils._analysis.links.impact import (
     BOARDS,
@@ -196,10 +199,12 @@ def _said(
     if fam.name in ONE_VALUE or not figures:
         return {}
     read = as_read(card, fam.name)
-    links = (link for side in fam.sides for link in fam.built(read, side))
+    links = ((side, link) for side in fam.sides for link in fam.built(read, side))
     if not any(
-        errs.of_link(link, read, board) or own_counts.said(read, link, board)
-        for link in links
+        errs.of_link(link, read, board)
+        or own_counts.said(read, link, board)
+        or _read_low(fam, read, link, side, board)
+        for side, link in links
     ):
         return {}
     every = [(f.part, f.unit) for f in figures]
@@ -210,6 +215,8 @@ def _said(
             continue
         words = errs.said(errs.of_link(link, read, board))
         count = own_counts.said(read, link, board)
+        if low := _read_low(fam, read, link, row["side"], board):
+            words = (*words, low)
         own = [(part, unit) for part, unit, _value in row["parts"]]
         for key in [k for k in own if k in every] or every:
             out.setdefault(key, {}).update(dict.fromkeys(words))
@@ -226,6 +233,25 @@ def _said(
             kind = f"its kind's figure: {beside.get(key, 0.0):.3g}"
             out[key].update(dict.fromkeys((*words, kind)))
     return {key: tuple(words) for key, words in out.items()}
+
+
+def _read_low(
+    fam: fm.Family, card: dict, link: object, side: str | None, board: Board
+) -> str:
+    """The word of a line that other cards set off, where the average deck's rate it is
+    read at is below its holders' own (``own_counts.read_low``): of a counter put on
+    each time, and of every family that hands over when it uses a link."""
+    if not board.own_counts:
+        return ""
+    if isinstance(link, BoostLink):
+        if not link.repeatable or link.held != COUNTER:
+            return ""
+        uses = bi.uses_read(link, card, board)
+    elif fam.turns is None:
+        return ""
+    else:
+        uses = math.fsum(use.uses for use in fam.turns(card, link, side, board))
+    return own_counts.read_low(card, link, board, uses)
 
 
 def _counts_unread(fam: fm.Family, card: dict, board: Board) -> tuple[str, ...]:
@@ -310,7 +336,9 @@ def card_readout(
         except Exception as exc:  # noqa: BLE001
             errors.append(f"{cfam.name}: ERR {type(exc).__name__}: {str(exc)[:160]}")
             continue
-        figures = _figures(got, (), read_on)
+        bar = errs.said(errs.of_its_bar(card)) if cfam.name == "body" else ()
+        held = {(f.part, f.unit): bar for f in got if f.value and bar}
+        figures = _figures(got, (), read_on, held)
         words = tuple(w for f in got if not f.value for w in f.words)
         out.append(FamilyReadout(_label(cfam), figures, words))
     return CardReadout(

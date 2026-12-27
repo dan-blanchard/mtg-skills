@@ -183,8 +183,9 @@ def test_a_chapter_number_phase_leaves_missing_is_no_chapter():
         # the dearest of the four taps' prices, the heaviest loss
         ("Staff of Compleation", "life", "yours", -3.51, -3.31),
         # a gain with no rate is added to the loss, not weighed against it: 2 life for each
-        # of the .67 uses of what it buys (never the .96 of the attacks), .63 gained
-        ("The Kingpin of Crime", "life", "yours", -0.79, -0.65),
+        # of the .67 uses of what it buys (never the .96 of the attacks), 1.25 gained by
+        # its extort, asked at each of 1.9 spells cast beside it
+        ("The Kingpin of Crime", "life", "yours", -0.2, 0.02),
         # mana read at its own end
         ("Heaped Harvest", "mana", "had a use", 1.18, 1.28),
     ],

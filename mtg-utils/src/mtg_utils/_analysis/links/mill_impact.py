@@ -283,13 +283,33 @@ def link_words(link: MillLink) -> frozenset[str]:
     return frozenset(out)
 
 
+#: The outcomes the number weighs: the arms of one "instead" are shares of its uses.
+_WEIGHED = frozenset({"instead"})
+_LEFT = ("instead", "rest")
+
+
+def _takes_its_place(one: MillLink, link: MillLink) -> bool:
+    """Whether ``one`` is what happens instead of ``link``."""
+    rest = {arm.group for arm in link.branch if (arm.kind, arm.arm) == _LEFT}
+    return any(arm.arm == "taken" and arm.group in rest for arm in one.branch)
+
+
 def _the_rest(link: MillLink, card: dict, board: Board, turn: int) -> float:
     """Row R2E.G2.c1: how often the arm of an "Otherwise" is the one that happens on own
     turn ``turn``: the rest of its condition's counted chance (``how_many.levels_of``:
     two such cards in your graveyard), of the one condition value where nobody counts
-    it; 1 for any other mill."""
+    it. The arm an "instead" leaves ("mills three cards. If five or more mana was spent
+    to cast that spell, that player mills ten cards instead"): the uses the other arm
+    does not take, where the number reads that arm at all. 1 for any other mill."""
     if link.otherwise is None:
-        return 1.0
+        others = [
+            one
+            for one in card_mill_links(card)
+            if _takes_its_place(one, link) and not zero_word(card, one, board)
+        ]
+        return 1.0 - sum(
+            own_counts.by_turn(card, one, board)[1](turn) for one in others
+        )
     kind, least, _others = link.otherwise
     held = (
         how_many.levels_of(kind, card, board, turn, out=False, itself=False)
@@ -411,7 +431,7 @@ def cards_milled(card: dict, board: Board) -> Milled:
         sized = [(getattr(got, part), link) for link, got in read if getattr(got, part)]
         apart = own_counts.counted_apart(card, sized, board)
         totals[part] = sum_by_ability(
-            outcomes_weighed(apart, board, frozenset(), card=card),
+            outcomes_weighed(apart, board, _WEIGHED, card=card),
             event_rate=board.event_rate,
         )
         statuses[part] = _worst(link_status(link, card, board) for _v, link in sized)

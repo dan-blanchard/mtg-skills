@@ -105,6 +105,7 @@ from mtg_utils._analysis.links.deaths import (
     EXERTED,
     RETYPE,
     ability_key,
+    card_death_links,
     card_leave_links,
     its_holders_choice,
 )
@@ -428,6 +429,24 @@ def _holders(link: LifeLink, turn: int, board: Board, card: dict, note: Note) ->
     return held * float(_figure("token_cracked", "value"))
 
 
+def _its_dead(link: LifeLink, card: dict, board: Board) -> float:
+    """How many creatures one use of the ability itself kills, where a delayed trigger
+    it makes goes off on each creature that dies this turn (:attr:`LifeLink.each_dead`):
+    "All creatures get -2/-2 until end of turn. Whenever a creature dies this turn, you
+    gain 1 life." The kills are the removal number's own; what else dies that turn is
+    left out (LOW). 1 for any other link, and where the ability kills none itself."""
+    if not link.each_dead:
+        return 1.0
+    kills = [
+        card_per_use(card, kill, board, side)
+        for kill in card_death_links(card)
+        if kill.ability == link.ability and kill.reach == "all"
+        for side in link.each_dead
+        if kill.whose in ("either", side)
+    ]
+    return sum(kills) or 1.0
+
+
 def _takes_its_pairs(link: LifeLink) -> bool:
     """Whether a drain's gain counts "the life lost this way": its loss half's amount
     (:func:`_pair_reads`), not its own."""
@@ -544,6 +563,7 @@ def link_life(
         return Life(yours=_amount(link, turn, board, card, note) - life)
     got = amount if amount is not None else _amount(link, turn, board, card, note)
     got *= _holders(link, turn, board, card, note)
+    got *= _its_dead(link, card, board)
     signed = got if link.route == "gain" else -got
     if side == "yours":
         return Life(yours=signed)

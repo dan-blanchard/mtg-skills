@@ -98,7 +98,9 @@ from mtg_utils._analysis.links import (
     energy,
     fed,
     five_colours,
+    gates,
     how_many,
+    legacy,
     nth_event,
     own_casts,
     own_counts,
@@ -3950,6 +3952,17 @@ def _own_record(row: dict) -> dict:
     return out
 
 
+def _held_to_once(link: Any, card: dict, board: Board) -> str:  # noqa: ANN401
+    """The first word that holds ``link`` to one use where its number reads it: a
+    condition a file counts by turn is none (``gates.on``, ``gates.settled``)."""
+    words = getattr(link, "unpriced", ()) or ()
+    if legacy.A_CONDITION in words and hasattr(link, "waits_for"):
+        words = gates.on(link, card).unpriced
+    elif legacy.A_CONDITION in words and hasattr(link, "held_share"):
+        words = gates.settled(link, card, board).unpriced
+    return next(iter(words), "")
+
+
 def _link_rows(
     fam: Family, card: dict, board: Board, *, parts: bool
 ) -> list[tuple[Any, dict]]:
@@ -3973,7 +3986,7 @@ def _link_rows(
                 "value": None,
                 "state": "no number",
                 "why": "",
-                "once": next(iter(getattr(link, "unpriced", ()) or ()), ""),
+                "once": _held_to_once(link, card, board),
                 "input": "",
             }
             if back := getattr(link, "back", ""):
@@ -3995,6 +4008,8 @@ def _link_rows(
                         card, counted[i], board
                     ):
                         own = ct.IN_ITS_OWN_COUNT
+                    if not value and own_counts.in_the_printed_line(card, link, board):
+                        own = own_counts.IN_THE_PRINTED_LINE
                     row["value"] = value
                     if value:
                         row["state"] = "sized"

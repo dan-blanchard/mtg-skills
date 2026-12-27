@@ -830,12 +830,35 @@ def one_use(
     key, times = counted
     if not key or (makes_its_own(key, card) and not counts_its_own(key, card)):
         return None
+    logged = getattr(link, "own_use", None)
+    if key == having.OWN_POWER and logged is not None and logged.size is not None:
+        # another creature uses the line too, each at its own power
+        return logged.size * times
     asks = _asks(link)
     got = amount_on(key, cast("LifeLink", asks), card, board, turn)
     if key == OWN_USES and got is not None:
         # after the first, as many as its event comes a turn
         got = 1 + (got - 1) * _a_turn(link, board)
+    if got is not None and got < 1 and _paid_for_the_count(link, card):
+        got = 1.0
     return None if got is None else got * times
+
+
+def _paid_for_the_count(link: object, card: dict) -> bool:
+    """Whether a use of ``link`` is one somebody logged paying for and the count is all
+    it gives ("{1}, {T}: this creature deals X damage to any target, where X is the
+    number of permanents you've sacrificed this turn"): nobody pays for none, so each
+    logged use found ONE at the least."""
+    from mtg_utils._analysis.links import gates
+
+    logged = getattr(link, "own_use", None)
+    if logged is None or not logged.holds:
+        return False
+    at = gates.unit_of(card, link)
+    if at is None:
+        return False
+    unit = at[0].units[at[1]]
+    return unit.kind == "Activated" and len(unit.effects) == 1
 
 
 def use_levels(

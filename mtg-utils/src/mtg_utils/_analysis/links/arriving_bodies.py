@@ -542,6 +542,23 @@ def _own_returns(
     return sum(x for _t, x in turns), points
 
 
+def came_back(card: dict, board: Board) -> tuple[tuple[int, float], ...]:
+    """The returns of the card itself from the graveyard as the face it was cast as that
+    meet its own trigger on entering, ``(turn, count)`` per seen copy, as its body's
+    number counts them (:func:`_own_returns`)."""
+    out: dict[int, float] = {}
+    for one in ar.counted_links(card):
+        # (asked before its line's count is: the count of a line the card's arrival sets
+        # off asks for these returns, ``own_counts.on``)
+        if (kind := way(one, card)) not in _ITSELF or not _enters_again(kind, card):
+            continue
+        link = ar.as_it_stands(own_counts.on(card, one, board))
+        held = _uncounted(link, board) * ar.die_share(link)
+        for turn, count in returns(kind, _cost(kind, link), card, board, link):
+            out[turn] = out.get(turn, 0.0) + count * held
+    return tuple(sorted(out.items()))
+
+
 def _past_its_leavings(kind: str, card: dict) -> float:
     """Of the returns of a card that dies to return, the share of copies the body number
     holds in play still: a card counted to come back more often than a creature of its
@@ -642,7 +659,10 @@ def link_arrived(
         marks += [PRICED_RETURN] if _share_row(kind, link) == TRIGGER_PAID else []
         marks += [ONE_TURN] if link.one_turn else []
         marks += [MATERIALS] if kind == CRAFT else []
-        marks += [ENTERS_AGAIN] if _enters_again(kind, card) else []
+        # (on a board that reads own counts the line itself holds them:
+        # ``own_counts.on``)
+        held = board.own_counts and own_counts.of(card) is not None
+        marks += [ENTERS_AGAIN] if _enters_again(kind, card) and not held else []
     else:
         events = got.events.yours_creature
         if kind in _GIVEN:

@@ -51,7 +51,8 @@ def _lines(name: str) -> list[tuple[str, str, str, float]]:
             [
                 ("graveyard theirs", "limits", "benefit", 0.70),  # from the code
                 ("mill theirs", "limits", "benefit", 2.23),  # from the code
-                ("CastFromZone", "extra", "benefit", 0.74),  # from the code
+                # .74 arrivals x .75, the longer share of a card you may play later
+                ("CastFromZone", "extra", "benefit", 0.56),
             ],
         ),
     ],
@@ -122,8 +123,9 @@ def test_a_plot_or_madness_that_saves_nothing_is_a_zero_answer(name):
         ("Gandalf, Friend of the Shire", "brawl", 1.76),
         ("Eidolon of Rhetoric", "limited", 2.27),
         ("Eidolon of Rhetoric", "brawl", 2.12),
-        ("The Rollercrusher Ride", "limited", 1.02),
-        ("The Rollercrusher Ride", "brawl", 0.98),
+        # four card types in your graveyard: counted by turn, most of them late
+        ("The Rollercrusher Ride", "limited", 0.81),
+        ("The Rollercrusher Ride", "brawl", 0.70),
         ("Vampire Soulcaller", "limited", 1.65),  # from the code
         ("Vampire Soulcaller", "brawl", 1.47),
         ("Hushwing Gryff", "limited", 2.27),
