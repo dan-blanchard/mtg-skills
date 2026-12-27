@@ -217,6 +217,7 @@ def test_when_an_option_is_used() -> None:
     assert sum(t.uses * (t.takes or 0) for t in first) == pytest.approx(theirs)
 
 
+# invariant: every other card's links keep their unit's option
 def test_every_link_of_an_option_carries_it() -> None:
     """Across the card snapshot: a link of a unit that IS an option (a spell's mode, a
     loyalty ability) carries that option, in every family, so no family can read one as

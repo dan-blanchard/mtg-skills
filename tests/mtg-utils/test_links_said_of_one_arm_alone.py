@@ -136,6 +136,7 @@ def test_the_hand_given_up_is_the_one_its_players_held():
     assert 0.57 < _figure(stoke, "draw", "yours") < 0.7
 
 
+# invariant: right on the base, and red on the review's mutation of it
 def test_the_hand_of_a_spell_half_is_counted_on_limited_alone():
     """Stoke Genius' .58 cards are limited's own casts': Brawl reads no such count."""
     stoke = test_card("Hearth Elemental // Stoke Genius")
@@ -186,6 +187,7 @@ def test_a_counter_bought_with_a_discard_comes_as_often_as_the_discard():
 
 
 # ── a Role's own trigger ─────────────────────────────────────────────────────────────
+# invariant: right on the base, and red on the review's mutation of it
 def test_a_sorcerer_role_scries_as_its_creature_attacks():
     """CR 111.10n: "Whenever this creature attacks, scry 1". Unassuming Sage: .67 Roles
     a copy x .95 on its delivery twice, .7 attacks each after the turn it comes, a scry
@@ -258,6 +260,7 @@ def test_a_spell_sent_back_is_the_other_arm_of_the_permanents():
     assert 0.3 < stopped < 0.54
 
 
+# invariant: right on the base, and red on the review's mutation of it
 def test_a_target_that_is_a_spell_alone_is_no_choice():
     """Reprieve returns a spell, nothing else: what it always does (CR 112.1)."""
     (sent,) = effect_event_links(test_card("Reprieve"))
@@ -265,6 +268,7 @@ def test_a_target_that_is_a_spell_alone_is_no_choice():
     assert sent.option is None
 
 
+# invariant: right on the base, and red on the review's mutation of it
 def test_a_spell_exiled_with_no_leave_to_cast_it_is_not_sent_back():
     """Spell Queller holds the spell for as long as it is out: its owner casts it again
     only once it leaves, which is no delay of one turn (Reprieve's, airbend's)."""
@@ -273,6 +277,7 @@ def test_a_spell_exiled_with_no_leave_to_cast_it_is_not_sent_back():
 
 
 # ── attacking as it left ─────────────────────────────────────────────────────────────
+# invariant: right on the base, and red on the review's mutation of it
 def test_a_creature_returned_was_attacking_at_the_targets_share():
     """Desculpting Blast: "If it was attacking, create a 1/1 ...". An instant finds its
     target attacking as often as any aimed at one does: .54 Drones a copy. The third of
@@ -282,6 +287,7 @@ def test_a_creature_returned_was_attacking_at_the_targets_share():
 
 
 # ── the first count of two ───────────────────────────────────────────────────────────
+# invariant: right on the base, and red on the review's mutation of it
 def test_a_boost_by_the_first_of_two_counts_says_so():
     """Cid, Timeless Artificer: +1/+1 for each Artificer you control AND each in your
     graveyard: only the first is read, so the figure is LOW."""
