@@ -1097,10 +1097,12 @@ def spends_itself(ability: object) -> bool:
     )
 
 
-def _brings(tree: ConceptTree, unit: AbilityUnit, arms: tuple[object, ...]) -> int:
-    """How many tokens ``arms`` name one use of ``unit`` makes for you, each with an
-    ability that sacrifices it."""
-    made = 0
+def _brings(
+    tree: ConceptTree, unit: AbilityUnit, arms: tuple[object, ...]
+) -> tuple[tuple[Collection[str], int], ...]:
+    """The tokens ``arms`` name that one use of ``unit`` makes for you, each with an
+    ability that sacrifices it: what they are called and how many."""
+    made = []
     for effect in unit.effects:
         node = effect.node
         if tag_of(node) not in ("Investigate", "Token"):
@@ -1113,8 +1115,8 @@ def _brings(tree: ConceptTree, unit: AbilityUnit, arms: tuple[object, ...]) -> i
         )
         own = bool(named) and (named & PREDEFINED or any(map(spends_itself, grants)))
         if own and any(_names(arm, _Given(named, token=True)) for arm in arms):
-            made += fixed_count(getattr(node, "count", None)) or 1
-    return made
+            made.append((named, fixed_count(getattr(node, "count", None)) or 1))
+    return tuple(made)
 
 
 def _named_share(link: DeathLink, card: dict, arms: tuple[object, ...]) -> float:
@@ -1552,11 +1554,11 @@ def beside(card: dict, tree: ConceptTree, unit: AbilityUnit, board: Board) -> fl
     """PER TURN OUT: how often the card's own lines bring what the trigger ``unit``
     waits for (the module docstring); 0 where none does."""
     from mtg_utils._analysis.links.impact import (
-        _figure,
         printed_value,
         stays_as,
         turn_weights,
     )
+    from mtg_utils._analysis.links.token_counts import used_share
 
     arms = waits(unit)
     puts: list[tuple[int, float, object]]
@@ -1579,13 +1581,13 @@ def beside(card: dict, tree: ConceptTree, unit: AbilityUnit, board: Board) -> fl
     here += _its_own_kind(card, tree, unit, board)
     if not arms and not puts and not own and not here and family is None:
         return 0.0
-    made = sum(
-        each * _uses_of(card, face, index, unit, board)
+    gave = here + sum(
+        many * used_share(card, named, board) * _uses_of(card, face, index, unit, board)
         for face in trees_for(dict(card))
         for index, one in enumerate(face.units)
-        if not _loops(one, unit) and (each := _brings(face, one, arms))
+        if not _loops(one, unit)
+        for named, many in _brings(face, one, arms)
     )
-    gave = here + made * float(_figure("token_cracked", "value"))
     gave += _own_payments(card, arms, board) if arms else 0.0
     gave += sum(n * _uses_of(card, tree, i, unit, board, said) for i, n, said in puts)
     # a planeswalker's loyalty abilities are used one a turn (CR 606.3)

@@ -96,6 +96,124 @@
    "measured_on": "Clue",
    "carried_to": "Blood and Map tokens (each crack by its own rule, crack below) and the Brawl and Commander boards. the carried Clue rate is FASTER than Blood's own: Blood's censored crack curve reads 0.27 / 0.54 / 0.71 at 1 / 3 / 5 own turns since made against Clue's 0.44 / 0.73 / 0.87 (eventually 0.948); a Map is sorcery speed (CR 111.10s) and the carried Clue table understates it: crude cracks per token made 0.803 against Clue's 0.698; cracked the same turn 0.37 against 0.20; the Clue table includes opponent's-turn cracks (35% of Clue cracks), a Map's are sorcery speed"
   },
+  "food_eaten": {
+   "per": "Foods eaten (their own {2}, {T}, sacrifice: gain 3 life) and given up or gone otherwise, per Food made, over the rest of the game",
+   "population": "the user's Food tokens on limited, 17Lands strict games, every set on file that makes them; games where the user had a permanent that is no token with the same ability are left out",
+   "rows": "all: every deck that made one; payer: the decks that hold a card with a line of its own that gives a Food up",
+   "source": "impact/mend-known-top/foods_eaten.py, written here by write_foods.py; sha256 of Food.BLB.json 18c21c4a2e04f97a1055e07f55274c078e34796621ddc4b5fa50dc30c8bf1dbc; Food.FDN.json 56ee420d478f04f2ef2103e8559fc3258f18fbabaaa0866597f4a9e45f5a6f52; Food.FIN.json d28ee8e5cba3099eb31c8b8c0830bf90f45d4a863f03035cad3784bc5ee6faef; Food.LTR.json b57099994cd1d6f190815cb344271216523485df78de26837e06642990b5c7ed; Food.MH3.json 02829001723c2f3ca6206d3685420076169f9bae7c10ca69993c1abf2a7ebc0a; Food.MSH.json 1030d136f9079b5e427f4dce1617488eeb01aaa803c5f919f39cc3db6d2c5ca0; Food.OTJ.json 0954f3d22ba2ed3040a8efe2f6b9fd8a0df637ee085c714042d508e19161c730; Food.TLA.json 4fcadc3734aac6972e61628a2f47708bd3060e551422e05acb48545567b2ade2; Food.TMT.json 58a3b331d87b365f1f5f8d985ea4ca85d0f42e5f3bde4ad632505146744125e0; Food.WOE.json 760f3dcbb730492ce58758bc1a8af6e4545c8596f45f2299cb200fba0a991c26",
+   "measured_on": "Food",
+   "status": "measured",
+   "boards": {
+    "limited": "measured",
+    "brawl": "carried",
+    "commander": "carried"
+   },
+   "errs": "a Food made and given up within one turn is in no list, so the payer's share is a little HIGH",
+   "pooled": {
+    "all": {
+     "eaten": 0.4153,
+     "given": 0.1735,
+     "made": 1859638
+    },
+    "payer": {
+     "eaten": 0.3105,
+     "given": 0.274,
+     "made": 869331
+    }
+   },
+   "sets": {
+    "BLB": {
+     "all": {
+      "eaten": 0.4101,
+      "given": 0.1694,
+      "made": 447839
+     },
+     "payer": {
+      "eaten": 0.3513,
+      "given": 0.2415,
+      "made": 147648
+     }
+    },
+    "FDN": {
+     "all": {
+      "eaten": 0.6344,
+      "given": 0.0086,
+      "made": 161120
+     }
+    },
+    "FIN": {
+     "all": {
+      "eaten": 0.647,
+      "given": 0.0751,
+      "made": 13405
+     }
+    },
+    "LTR": {
+     "all": {
+      "eaten": 0.4651,
+      "given": 0.1246,
+      "made": 566125
+     },
+     "payer": {
+      "eaten": 0.3776,
+      "given": 0.2166,
+      "made": 275389
+     }
+    },
+    "MH3": {
+     "all": {
+      "eaten": 0.486,
+      "given": 0.048,
+      "made": 1854
+     }
+    },
+    "MSH": {
+     "all": {
+      "eaten": 0.7011,
+      "given": 0.0148,
+      "made": 9501
+     }
+    },
+    "OTJ": {
+     "all": {
+      "eaten": 0.2479,
+      "given": 0.3059,
+      "made": 33863
+     },
+     "payer": {
+      "eaten": 0.2576,
+      "given": 0.3131,
+      "made": 21741
+     }
+    },
+    "TLA": {
+     "all": {
+      "eaten": 0.6166,
+      "given": 0.0578,
+      "made": 49895
+     }
+    },
+    "TMT": {
+     "all": {
+      "eaten": 0.4533,
+      "given": 0.0718,
+      "made": 20983
+     }
+    },
+    "WOE": {
+     "all": {
+      "eaten": 0.2851,
+      "given": 0.2862,
+      "made": 555053
+     },
+     "payer": {
+      "eaten": 0.2556,
+      "given": 0.3204,
+      "made": 424553
+     }
+    }
+   }
+  },
   "cycled": {
    "status": "measured",
    "boards": {

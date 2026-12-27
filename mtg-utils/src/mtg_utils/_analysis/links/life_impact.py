@@ -80,7 +80,6 @@ Nothing reads this number yet: the tuner's swap loop is unchanged.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, Protocol
@@ -181,6 +180,8 @@ YOUR_LOSS = "unsized: 'that much' life of yours, whose amount is not read"
 #: The quick pass's rows (``data/quick_pass.json``): a counted amount at the count the
 #: card or the board carries; "that much" as ONE.
 COUNTED_ROW = "LA.1"
+#: The counted share of Foods eaten, by its name in the general inputs.
+FOOD_EATEN = "food_eaten"
 THAT_MUCH_ROW = "LA.2"
 ONE_ROW = "WW.9"
 #: Life an opponent gains by giving up the creature the card enchants: seldom.
@@ -191,11 +192,6 @@ CHOICE = "the payer's choice: the arm that loses no life"
 #: opponents' read alone (G698 as G802 (2) mends it).
 YOURS_TO_HOLD = (
     "unsized: your own spells on their turn, yours to hold: no file counts them"
-)
-#: A token's own life where the card gives each one up another way
-#: (:func:`_each_given_up`).
-GIVEN_BESIDE = (
-    "0: the card's own other line gives up as many of its tokens as are used at all"
 )
 #: Life a keyword's cost pays for the card's other cast (:func:`_of_its_other_cast`).
 OTHER_CAST = "paid by the card's other cast, never by the one from the hand"
@@ -310,9 +306,10 @@ def input_status(name: str, board: Board, link: LifeLink | None = None) -> str:
     ``carried`` or ``stated`` status below it kept) or :data:`_ELSEWHERE`.
     With ``link``, an input the file measured is ``carried`` for a link
     outside the population it was measured on: every measured input of the
-    file was measured on the card family's links (the condition value on
+    file but one was measured on the card family's links (the condition value on
     one-shot draws and searches, E39; the share of tokens cracked on Clues),
-    so on a life link it is carried."""
+    so on a life link it is carried; the share of Foods eaten (:data:`FOOD_EATEN`)
+    was measured on what the link itself is."""
     if name in _ELSEWHERE:
         return _ELSEWHERE[name]
     if name in _CARRIED_OFF_LIMITED:
@@ -328,7 +325,7 @@ def input_status(name: str, board: Board, link: LifeLink | None = None) -> str:
             status = str(boards.get(board.name, status))
         if node.get("status") in ("carried", "stated") and status in ("measured", ""):
             status = str(node["status"])
-    if status == "measured" and link is not None:
+    if status == "measured" and link is not None and name != FOOD_EATEN:
         return "carried"
     return status
 
@@ -545,30 +542,14 @@ def _made(link: LifeLink, turn: int, board: Board, card: dict, note: Note) -> fl
 def _token(link: LifeLink, turn: int, board: Board, card: dict, note: Note) -> float:
     """The uses one making of a predefined token gives (a Food's "{2}, {T},
     Sacrifice this token: You gain 3 life", CR 111.10b): the tokens made
-    (:func:`_made`) at the one measured share of tokens cracked per token made
-    (``token_cracked``, measured on Clues and carried to every other token), less those
-    another line of the card was logged to give up (``token_counts.given_beside``)."""
+    (:func:`_made`) at the counted share of Foods eaten, those a line of the card gives
+    up for its own effect left out of it (``token_counts.used_share``)."""
     made = _made(link, turn, board, card, note)
     if link.own_death:
         # nobody cracks it: it goes with its creature (a Wicked Role)
         return made
-    _note(note, "token_cracked")
-    given = token_counts.given_beside(
-        card, link.verb, _made_of(link, card, board), board
-    )
-    return made * max(0.0, float(_figure("token_cracked", "value")) - given)
-
-
-def _made_of(link: LifeLink, card: dict, board: Board) -> float:
-    """The tokens of ``link``'s kind a copy of the card makes over a game."""
-    if not board.own_counts:
-        return 0.0
-    makers = (one for one in card_life_links(card) if one.verb == link.verb)
-    return math.fsum(
-        count * _made(one, turn, board, card, None)
-        for one in makers
-        for turn, count in counted_uses(reading(one, card, board), card, board)
-    )
+    _note(note, FOOD_EATEN)
+    return made * token_counts.used_share(card, (link.verb,), board)
 
 
 def link_life(
@@ -939,17 +920,7 @@ def left_word(link: LifeLink, card: dict, board: Board) -> str:
         or amount_word(link, card, board)
         or (YOURS_TO_HOLD if _held_unread(link, card, board) else "")
         or (OTHER_CAST if _of_its_other_cast(link, card, board) else "")
-        or (GIVEN_BESIDE if _each_given_up(link, card, board) else "")
     )
-
-
-def _each_given_up(link: LifeLink, card: dict, board: Board) -> bool:
-    """Whether another line of the card gives up as many of the tokens it makes as are
-    used at all (:func:`_token`): none is left for the token's own ability."""
-    if link.verb not in LIFE_TOKENS or link.own_death:
-        return False
-    turns = range(1, len(board.reaches))
-    return not any(_token(link, turn, board, card, None) for turn in turns)
 
 
 def _of_its_other_cast(link: LifeLink, card: dict, board: Board) -> bool:

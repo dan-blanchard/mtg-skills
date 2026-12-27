@@ -703,7 +703,6 @@ ZERO_ANSWERS = frozenset(
         nc.NO_LOSS,
         pa.NOTHING_BOUGHT,
         lim.OTHER_CAST,
-        lim.GIVEN_BESIDE,
         ck.NO_SECOND_COPY,
         picks.LEAST_GIVEN,
         picks.LEAST_AGAIN,
@@ -717,7 +716,6 @@ _ZERO_BESIDE = frozenset(
         tr.SMALL_PUMP,
         picks.LEAST_GIVEN,
         picks.LEAST_AGAIN,
-        lim.GIVEN_BESIDE,
     }
 )
 #: Of them, the readings a quick-pass ROW chose (SF.1, SF.2, S2.1; G609), and the zero

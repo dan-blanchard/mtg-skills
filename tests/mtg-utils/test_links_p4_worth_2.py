@@ -61,9 +61,9 @@ def _figure(name: str, family: str, part: str) -> float:
         ("Dusk Mangler", "life", "yours", -2.70, -2.22),
         ("Dusk Mangler", "draw", "yours: cards given up", 0, 0),
         # their loss of 3 at chapter II (1.68) less the Food chapter I gives them too
-        # (.738 cast x .698 eaten x 3 x .95, less the games that end: 1.37)
-        ("Oath of the Grey Host", "life", "theirs", 0.27, 0.34),
-        ("Oath of the Grey Host", "life", "yours", 1.25, 1.55),
+        # (.738 cast x .465 eaten x 3 x .95, less the games that end: .91)
+        ("Oath of the Grey Host", "life", "theirs", 0.68, 0.86),
+        ("Oath of the Grey Host", "life", "yours", 0.8, 1.05),
         # the third attack of its bearer at .42 a turn, while the Aura is out: .15 of the
         # copies seen, 3 damage at .95
         ("Ordeal of Purphoros", "life", "aimed", 0.36, 0.47),

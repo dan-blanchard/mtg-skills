@@ -42,7 +42,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Mapping, Sequence
+    from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
     from typing import Any
 
     from mtg_utils._analysis.links.bodies import BodyLink, PricedEvent
@@ -110,6 +110,8 @@ _CREATURES = ("creatures", "creatures:others")
 _CORE_TYPES = frozenset({"Artifact", "Creature", "Enchantment", "Land"})
 #: The narrowing that names a creature type, as the removal links write it.
 _OF_KIND = "Subtype:"
+#: The predefined token whose uses were counted as its own (:func:`used_share`).
+FOOD = "Food"
 
 
 def _own_x(card: dict, link: BodyLink) -> tuple[int, float]:
@@ -439,19 +441,18 @@ def later_event(
     if link.later_event == ATTACKED:
         return _attacked
     if link.later_event == GAINED:
-        return _gains(card, link)
+        return _gains(card, link, board)
     theirs = link.on_turns == "their"
     return second_in_a_turn(card, link.later_event, theirs=theirs, board=board)
 
 
-def _gains(card: dict, link: BodyLink) -> OnTurn | None:
+def _gains(card: dict, link: BodyLink, board: Board | None) -> OnTurn | None:
     """How often a round you gain life while the card is out, your turn's alone where it
     asks that, and the gains the card itself brings with its arrival (the Food it makes,
-    eaten at the counted share of tokens used), spread over the turns it is out: its
+    eaten as often as counted: :func:`used_share`), spread over the turns it is out: its
     maker's "whenever you gain life"."""
     from mtg_utils._analysis.links.impact import (
         LIMITED,
-        _figure,
         cast_by,
         printed_value,
         turn_weights,
@@ -463,9 +464,8 @@ def _gains(card: dict, link: BodyLink) -> OnTurn | None:
     turns = turn_weights(printed_value(card), LIMITED, "creature")
     cast = cast_by(printed_value(card), LIMITED, "creature")
     rounds = sum(weight for _turn, weight in turns) / cast
-    cracked = float(_figure("token_cracked", "value"))
     brought = sum(
-        (got.made or 0) * cracked
+        (got.made or 0) * used_share(card, (got.verb,), board or LIMITED)
         for got in card_life_links(card)
         if got.route == "gain"
         and got.whose == "yours"
@@ -896,31 +896,53 @@ def given_to_another(card: dict, board: Board) -> Mapping[str, float]:
     return given
 
 
-def given_beside(card: dict, kind: str, made: float, board: Board) -> float:
-    """PER TOKEN of ``kind`` ("Food") the card makes, ``made`` a copy: how many another
-    of its lines was logged to give up for its own effect ("{2}, Sacrifice a Food:
-    Target player loses 2 life"). One token is given up or used for its own ability,
-    never both (CR 701.21a). The share of tokens used at all holds both, so what is
-    given comes off it. Nothing where the line has no count; HIGH where another card
-    takes them too."""
-    from mtg_utils._analysis.links import own_counts
+def gives_up(card: dict, kind: str, *, or_any: bool = False) -> bool:
+    """Whether a line of the card, of either half, names a token of ``kind`` ("Food") of
+    yours as what it sacrifices; ``or_any``: or an artifact of any kind, which each
+    predefined token is (CR 111.10)."""
     from mtg_utils._analysis.links.deaths import card_leave_links
 
-    if not (board.own_counts and made > 0):
-        return 0.0
-    # (a token its spell half brings, its permanent half may give up)
     halves = [half for half in (card, card.get(gates.OTHER_HALF)) if half]
-    gone = 0.0
-    for half, link in ((h, one) for h in halves for one in card_leave_links(h, "you")):
-        if link.route != "sacrifice" or link.whose != "yours":
-            continue
-        if f"{_OF_KIND}{kind}" not in link.narrowed:
-            continue
-        counted = getattr(own_counts.on(half, link, board), "own_use", None)
-        if counted is not None and counted.mark != own_counts.SILENT:
-            each = link.amount or max(link.sacrifices, link.gives, 1)
-            gone += sum(counted.uses) * counted.taken * each
-    return gone / made
+    return any(
+        link.route == "sacrifice"
+        and link.whose == "yours"
+        and (
+            f"{_OF_KIND}{kind}" in link.narrowed
+            or (or_any and "Artifact" in link.types and not link.narrowed)
+        )
+        for half in halves
+        for link in card_leave_links(half, "you")
+    )
+
+
+def used_share(
+    card: dict, named: Collection[str], board: Board, *, gone: bool = False
+) -> float:
+    """PER PREDEFINED TOKEN the card makes, of a kind ``named`` holds: how often its own
+    ability is used over the rest of the game. A Food's was counted
+    (``general_inputs.json``'s ``food_eaten``): in the decks of the sets that play the
+    card, those with a payer for a card that gives Foods up itself, whose share holds
+    what is given up instead of eaten (one Food is one or the other, CR 701.21a), else
+    every deck's. Any other kind's is the Clue's (``token_cracked``). ``gone``: how
+    often the token has left by the game's end, a Food given up among them."""
+    from mtg_utils._analysis.links import card_kinds
+    from mtg_utils._analysis.links.impact import _figure
+
+    if FOOD not in named:
+        return float(_figure("token_cracked", "value"))
+    counted = _figure("food_eaten")
+    decks = "payer" if gives_up(card, FOOD) else "all"
+    asker = card_kinds.asker(str(card.get("name") or ""), board)
+    held = [
+        (part, counted["sets"][at][decks])
+        for at, part in card_kinds.sets_of(asker)
+        if decks in counted["sets"].get(at, ())
+    ]
+    held = held or [(1.0, counted["pooled"][decks])]
+    share = sum(
+        part * (row["eaten"] + (row["given"] if gone else 0)) for part, row in held
+    )
+    return share / sum(part for part, _row in held)
 
 
 def lives_by_more(link: TokenBodyLink) -> bool:
@@ -1126,19 +1148,19 @@ def _things_alive(
 ) -> float:
     """How many predefined tokens of a kind the card's own lines have made are still
     there on own turn ``turn``, for each copy out then (:func:`_Copies`): made at their
-    line's uses on an earlier turn, or earlier in this one (``at``), each used as often
-    as a made one is counted used (``general_inputs.json``'s ``token_cracked``), spread
-    evenly over the turns the game has left (stated)."""
+    line's uses on an earlier turn, or earlier in this one (``at``), each gone as often
+    as a made one is counted gone (:func:`used_share`), spread evenly over the turns the
+    game has left (stated)."""
     from mtg_utils._analysis.links.deaths import event_facts
     from mtg_utils._analysis.links.effect_events_impact import unit_use_turns
-    from mtg_utils._analysis.links.impact import PASSED_STEPS, _figure
+    from mtg_utils._analysis.links.impact import PASSED_STEPS
 
     copies, total = _copies(card, board, came, waits=waits), 0.0
-    used = float(_figure("token_cracked", "value"))
     for tree, index, node, many in _things(card, narrowed):
         if f"{tree.name}|{index}" == but:
             continue
         unit = tree.units[index]
+        used = used_share(card, fed.token_made(tree, node), board, gone=True)
         facts = cast("dict[str, Any]", event_facts(tree, unit))
         lag = max(0, (facts.get("chapter") or 0) - 1)
         begins = facts.get("step") in PASSED_STEPS

@@ -149,11 +149,11 @@ def test_a_land_does_not_fight_on_the_turn_it_arrives():
 def test_a_fights_trigger_the_animation_hands_it_goes_off_only_when_it_fights():
     """Hive of the Eye Tyrant's exile comes with its 3/3, Restless Cottage's Food with
     its 4/4: both as often as the attack, .159 uses (cards at the delivered share;
-    a Food is 3 life)."""
+    a Food is 3 life, .285 of them eaten in Eldraine's decks: .13)."""
     (moved,) = _figures("Hive of the Eye Tyrant", "graveyard")
     assert 0.14 <= moved <= 0.17
     (life,) = _figures("Restless Cottage", "life")
-    assert 0.29 <= life <= 0.34
+    assert 0.11 <= life <= 0.15
 
 
 def test_an_activation_condition_lowers_the_body():

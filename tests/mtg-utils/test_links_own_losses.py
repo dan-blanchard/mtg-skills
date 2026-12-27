@@ -77,8 +77,9 @@ def test_a_repeating_use_stays_the_alternative_to_the_end():
         # the plus's one life a card, 1.71 cards; the ultimate's loss stands apart
         ("Ob Nixilis Reignited", -1.71),
         ("Metalspinner's Puzzleknot", -1.56),
-        # its own meal and its Food token's: 3 x .57 + 3 x .57
-        ("Tough Cookie", 3.42),
+        # its own meal at 3 x .57, and its Food token's, .29 of them eaten in Eldraine's
+        # decks where .70 of Clues are cracked: 3 x .23
+        ("Tough Cookie", 2.40),
     ],
 )
 # invariant: the kinds' reading, which no card's own count moves

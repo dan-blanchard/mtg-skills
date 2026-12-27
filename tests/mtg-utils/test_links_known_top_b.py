@@ -255,11 +255,11 @@ def test_a_rat_for_each_creature_of_theirs_that_would_have_died():
 
 
 def test_half_an_x_of_foods_is_two_of_them():
-    """The Goose Mother, .73 arrivals: half of an X of 3 rounded up, two Foods; .70 of
-    them are used at all, .39 a copy given to her own attack for a card: (1.46 x .70 -
-    .39) x 3 life = 1.9. The two Foods without what she gives up read 3.04, one Food
-    made beside what two give up .70."""
-    assert 1.4 < figure("The Goose Mother", "life", "yours") < 2.4
+    """The Goose Mother, .73 arrivals: half of an X of 3 rounded up, two Foods, .26 of
+    them eaten in Eldraine's decks that give Foods up as she does: 1.46 x .256 x 3 life
+    = 1.1 (her own log: 1.08 a copy). One Food would read .56; the two at the share of
+    Clues cracked read 3.04, and .70 where what she gives up came off one."""
+    assert 0.85 < figure("The Goose Mother", "life", "yours") < 1.4
 
 
 def test_a_sweep_of_one_mana_value_takes_no_land():

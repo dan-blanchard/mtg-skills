@@ -25,11 +25,12 @@ def test_the_second_arm_comes_where_the_first_found_nothing():
     """ "Put a land card from among the milled cards into your hand. If you can't,
     create a Treasure token": three cards of a deck with 17 lands in 40 hold none .19 of
     the time, of .84 arrivals: .16 Treasures (.59 at the one condition value). A search
-    for a Food finds one .69 of the time: .27 Foods of .87 arrivals, .53 life."""
+    for a Food finds one .69 of the time: .27 Foods of .87 arrivals, .45 of them eaten
+    in the Turtles' decks: .34 life."""
     naturalist = test_card("Patient Naturalist")
     assert 0.14 < _figure(naturalist, "mana", "made") < 0.18
     assert 0.6 < _figure(naturalist, "card draw", "yours") < 0.7
-    assert 0.45 < _figure(test_card("Courier of Comestibles"), "life", "yours") < 0.6
+    assert 0.28 < _figure(test_card("Courier of Comestibles"), "life", "yours") < 0.41
 
 
 def test_a_counter_in_place_of_the_card():

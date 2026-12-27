@@ -1,11 +1,15 @@
 """What a sheet never said, or said of one arm alone (ADR-0070's amendment of 2026-12-26
 of that name): real cards on limited's board, each worked by hand first."""
 
+import pytest
+
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import countering as co
+from mtg_utils._analysis.links import errs
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links.animated import presence
 from mtg_utils._analysis.links.countering import card_countering_links
+from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.effect_events import SPELL_RETURNED
 from mtg_utils._analysis.links.families import (
     FAMILIES,
@@ -15,6 +19,7 @@ from mtg_utils._analysis.links.families import (
 from mtg_utils._analysis.links.impact import BOARDS
 from mtg_utils._analysis.links.learned import learned_lines
 from mtg_utils._analysis.links.life import card_life_links
+from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._analysis.links.protection import card_protection_links
 from mtg_utils._analysis.value_readout import card_readout
 from mtg_utils.testkit import test_card
@@ -30,26 +35,62 @@ def _figure(card: dict, family: str, part: str, board=LIMITED) -> float:
 
 
 # ── one token, eaten or given up ─────────────────────────────────────────────────────
-def test_a_food_given_up_is_not_eaten_too():
-    """Sweettooth Witch brings one Food and pays with a Food (CR 701.21a): .84 made, .70
-    of tokens used at all, .29 a copy logged as given up: (.59 - .29) x 3 life = .9. The
-    whole share eaten read 1.72."""
-    witch = test_card("Sweettooth Witch")
-    assert 0.6 < _figure(witch, "life", "yours") < 1.1
+@pytest.mark.parametrize(
+    ("name", "least", "most"),
+    [
+        # one Food and a line that pays with one: .82 made a copy, .256 eaten; its own
+        # log .78. The Clue's share less what it gives up read .90
+        ("Sweettooth Witch", 0.45, 0.8),
+        # its spell half brings the Food its creature gives up: .74 made; its log .60
+        ("Hollow Scavenger // Bakery Raid", 0.4, 0.68),
+        # .81 Foods eaten at .256 = .62, less the .34 her draw costs; it read -.34
+        ("Greta, Sweettooth Scourge", 0.0, 0.4),
+        # .84 made in The Lord of the Rings' decks that give Foods up, .378 eaten. Where
+        # he is alone .45 a cast is; it read none
+        ("Samwise Gamgee", 0.75, 1.3),
+    ],
+)
+def test_a_food_given_up_is_not_eaten_too(name, least, most):
+    """One Food is eaten or given up, never both (CR 701.21a): a card that gives them
+    up itself reads the share eaten in decks that do, which holds what is given up."""
+    assert least < _figure(test_card(name), "life", "yours") < most
 
 
-def test_where_every_food_is_given_up_none_is_an_answer_and_no_open_line():
-    """Samwise Gamgee's Foods, three a use, all go back into his own line."""
-    samwise = test_card("Samwise Gamgee")
-    assert _figure(samwise, "life", "yours") == 0
-    assert not card_readout(samwise, LIMITED).not_read
+@pytest.mark.parametrize(
+    ("name", "least", "most"),
+    [
+        # .78 to .82 Foods a copy, eaten as often as in every deck of its sets
+        ("Savor", 0.8, 1.2),  # Bloomburrow, .410: .96
+        ("The Witch's Vanity", 0.55, 0.85),  # Wilds of Eldraine, .285: .68
+        ("Bake into a Pie", 1.15, 1.4),  # Foundations, .634: 1.28
+    ],
+)
+def test_a_food_is_eaten_as_often_as_in_the_decks_of_its_sets(name, least, most):
+    """The share of Clues cracked, .698, read them all alike: 1.63, 1.66 and 1.41."""
+    assert least < _figure(test_card(name), "life", "yours") < most
 
 
-def test_the_spell_half_brings_the_food_its_creature_gives_up():
-    """Bakery Raid brings Hollow Scavenger's Food: .76 made a copy, .29 logged as given
-    up for +2/+2: (.70 x .76 - .29) x 3 = .7. Read half by half it was 1.55."""
-    scavenger = test_card("Hollow Scavenger // Bakery Raid")
-    assert 0.4 < _figure(scavenger, "life", "yours") < 1.0
+def test_a_token_another_line_gives_up_says_its_share_is_high():
+    """Ezrim's Clues pay for a keyword too and Magda's Treasures for a Dragon, both at
+    the share of every deck's tokens. Thraben Inspector gives none up but to draw."""
+    of = {
+        "Ezrim, Agency Chief": card_draw_links,
+        "Magda, the Hoardmaster": card_mana_links,
+        "Thraben Inspector": card_draw_links,
+    }
+    said = {
+        name: any(
+            errs.GIVEN_BESIDE in errs.of_link(link, card, LIMITED)
+            for card in [test_card(name)]
+            for link in links(card)
+        )
+        for name, links in of.items()
+    }
+    assert said == {
+        "Ezrim, Agency Chief": True,
+        "Magda, the Hoardmaster": True,
+        "Thraben Inspector": False,
+    }
 
 
 # ── a hand given up when it is nearly empty ──────────────────────────────────────────

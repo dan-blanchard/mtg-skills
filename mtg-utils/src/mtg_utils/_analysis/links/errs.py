@@ -12,7 +12,7 @@ counts, said where nobody counted what the card's own player has (``own_deck``).
 condition's negation (``not:``) the direction turns round; of "this or that" each arm
 says its own.
 
-Thirteen words come otherwise: :data:`OWN_COLOUR`, :data:`HALF_OF_A_TYPE`,
+Fourteen words come otherwise: :data:`OWN_COLOUR`, :data:`HALF_OF_A_TYPE`,
 :data:`A_SECOND_LAND`, :data:`AN_EMPTY_HAND`, :data:`A_TAP_OF_ANOTHER`, :data:`WORN`,
 :data:`TO_USE`, :data:`SCRIED_FOR`, :data:`ONE_OF_THE_LEFT` and those of
 :func:`_of_what_it_does` are built here, and a draw of two to the X cards says both
@@ -33,10 +33,12 @@ from mtg_utils._analysis.links import (
     how_often,
     own_counts,
     own_deck,
+    token_counts,
 )
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.bodies import ENDURE
 from mtg_utils._analysis.links.effect_events import THEIR_GIFT
+from mtg_utils._analysis.links.fed import PREDEFINED
 from mtg_utils._analysis.links.mana import ManaLink
 from mtg_utils._analysis.links.supplies import COST_WORDS
 from mtg_utils._card_ir.crosswalk.core import tag_of
@@ -241,7 +243,6 @@ ONE_OF_THE_LEFT = Err(
 def _of_its_line(link: object, card: dict, board: Board) -> list[Err]:
     """:data:`SCRIED_FOR` and :data:`ONE_OF_THE_LEFT` where the line of ``link`` has
     the shape of one."""
-    from mtg_utils._analysis.links import token_counts
     from mtg_utils._analysis.links.draws import DrawLink
     from mtg_utils._analysis.links.token_bodies import TokenBodyLink
     from mtg_utils._card_ir.crosswalk import tag_of
@@ -311,10 +312,27 @@ A_COUNTER_GIVEN = Err(
 )
 
 
+#: A Clue or a Treasure a line of the card makes and another may give up: of the Clues
+#: of decks with a card that names them so, .60 (Murders at Karlov Manor) and .64
+#: (Shadows over Innistrad) are cracked, of every deck's .70. A Treasure's mana is in no
+#: log (CR 605.3b), so its like share cannot be counted.
+GIVEN_BESIDE = Err(
+    "CR 701.21a",
+    HIGH,
+    "its tokens used for themselves as often as in every deck, though another line of"
+    " the card gives them up",
+)
+_USED_ALIKE = PREDEFINED - {token_counts.FOOD}
+
+
 def _of_what_it_does(link: object, card: dict) -> tuple[Err, ...]:
     """The rows of what ``link`` does that its number reads flat: a text backup hands
-    on, a body sized by the card's own counters, a counter given to an opponent."""
+    on, a body sized by the card's own counters, a counter given to an opponent, a token
+    another line may give up."""
     verb = getattr(link, "verb", "")
+    if verb in _USED_ALIKE and getattr(link, "whose", "") == "yours":
+        given = token_counts.gives_up(card, verb, or_any=True)
+        return (GIVEN_BESIDE,) if given else ()
     if getattr(link, "condition", "") == _ANOTHER and verb.startswith("GenericEffect/"):
         return (NO_OTHER_THERE,)
     sized = (getattr(link, "kind", ""), getattr(link, "counts", ""))
