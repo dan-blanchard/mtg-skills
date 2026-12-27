@@ -96,6 +96,27 @@ def test_a_token_another_line_gives_up_says_its_share_is_high():
     }
 
 
+@pytest.mark.parametrize(
+    ("name", "gross"),
+    [
+        ("Collector's Vault", True),  # {2}, {T}: draw, discard, a Treasure
+        ("Reckless Lackey", True),  # {2}{R}, itself: a card and a Treasure
+        ("Boneyard Desecrator", True),  # {1}{B}, a creature: a counter, a Treasure
+        ("Jolene, Plundering Pugilist", False),  # at an attack, for nothing
+    ],
+)
+def test_a_treasure_beside_what_the_use_is_paid_for_says_it_is_gross(name, gross):
+    """One use is paid once and the token comes with it (CR 602.2b, 608.2c); nobody
+    charges the mana (G805)."""
+    (mana,) = (
+        one
+        for one in card_readout(test_card(name), LIMITED).families
+        if one.family == "mana"
+    )
+    words = [word for one in mana.figures for word in one.words]
+    assert any(word.startswith("HIGH (G805)") for word in words) is gross
+
+
 # ── a hand given up when it is nearly empty ──────────────────────────────────────────
 def test_an_offer_for_as_many_cards_as_spells_cast_is_read_off_its_own_uses():
     """Narset, Jeskai Waymaster: 1.66 offers a copy, .344 of them taken, each for 2.05

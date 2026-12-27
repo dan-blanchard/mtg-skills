@@ -1112,6 +1112,13 @@ def _beside_another(link: ManaLink) -> bool:
     return link.kind == "token" and shared(link) and asks and not no_net(link)
 
 
+def counted_gross(link: ManaLink) -> bool:
+    """Whether a mana token is counted at every use of an ability that asks as much mana
+    as the token gives, or more, for what else it does (a card, a counter, an answer):
+    no family charges what the use asks (the coordinator's G805)."""
+    return link.delivery == "activated" and link.beside_answer and _beside_another(link)
+
+
 def _land_cost_word(link: ManaLink, card: dict) -> str:
     """The word of a link of a card whose own text takes lands of yours
     (``mana.card_land_costs``), which no number counts; ``""`` on every other card."""

@@ -12,7 +12,7 @@ counts, said where nobody counted what the card's own player has (``own_deck``).
 condition's negation (``not:``) the direction turns round; of "this or that" each arm
 says its own.
 
-Fourteen words come otherwise: :data:`OWN_COLOUR`, :data:`HALF_OF_A_TYPE`,
+The other words come otherwise: :data:`OWN_COLOUR`, :data:`HALF_OF_A_TYPE`,
 :data:`A_SECOND_LAND`, :data:`AN_EMPTY_HAND`, :data:`A_TAP_OF_ANOTHER`, :data:`WORN`,
 :data:`TO_USE`, :data:`SCRIED_FOR`, :data:`ONE_OF_THE_LEFT` and those of
 :func:`_of_what_it_does` are built here, and a draw of two to the X cards says both
@@ -31,6 +31,7 @@ from mtg_utils._analysis.links import (
     holds,
     how_many,
     how_often,
+    mana_use,
     own_counts,
     own_deck,
     token_counts,
@@ -323,17 +324,26 @@ GIVEN_BESIDE = Err(
     " the card gives them up",
 )
 _USED_ALIKE = PREDEFINED - {token_counts.FOOD}
+#: A Treasure beside a card, a counter or an answer that one use brings (Collector's
+#: Vault): the use is paid once (CR 602.2b) and the Treasure comes with it.
+GROSS = Err(
+    "G805",
+    HIGH,
+    "gross: what the use asks in mana is charged nowhere, and it is as much as the"
+    " token gives or more",
+)
 
 
 def _of_what_it_does(link: object, card: dict) -> tuple[Err, ...]:
     """The rows of what ``link`` does that its number reads flat: a text backup hands
     on, a body sized by the card's own counters, a counter given to an opponent, a token
-    another line may give up."""
+    another line may give up, or whose use asks as much mana as it gives."""
     verb = getattr(link, "verb", "")
     if verb in _USED_ALIKE and getattr(link, "whose", "") == "yours":
         mine = getattr(link, "ability", "")
         given = token_counts.gives_up(card, verb, or_any=True, but=mine)
-        return (GIVEN_BESIDE,) if given else ()
+        gross = isinstance(link, ManaLink) and mana_use.counted_gross(link)
+        return (*((GIVEN_BESIDE,) if given else ()), *((GROSS,) if gross else ()))
     if getattr(link, "condition", "") == _ANOTHER and verb.startswith("GenericEffect/"):
         return (NO_OTHER_THERE,)
     sized = (getattr(link, "kind", ""), getattr(link, "counts", ""))
