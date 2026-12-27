@@ -99,7 +99,7 @@ from mtg_utils._card_ir.crosswalk.core import (
 )
 from mtg_utils._card_ir.crosswalk.protection import TO_SELF
 from mtg_utils._card_ir.crosswalk.reads import (
-    UNLESS_DECLINED,
+    UNLESS_PAYABLE,
     filter_controller,
     iter_cost_leaves,
     parked_unless_discard,
@@ -1072,8 +1072,9 @@ def parked_discard(unit: AbilityUnit, node: object) -> int | None:
 
 #: How card draw reads a parked discard under an "unless" (:func:`escaped_
 #: discard`): ``met`` its escape is met on every use (no discard),
-#: ``declined`` the controller declines its escape (the discard happens).
-EscapeRead = Literal["met", "declined"]
+#: ``payable`` the controller pays its escape when they can (the discard happens on
+#: the rest).
+EscapeRead = Literal["met", "payable"]
 
 
 def escaped_discard(unit: AbilityUnit, node: object) -> tuple[int, EscapeRead] | None:
@@ -1081,11 +1082,10 @@ def escaped_discard(unit: AbilityUnit, node: object) -> tuple[int, EscapeRead] |
     discard``) that card draw reads, where the recovery stage reads it as its
     own player's (its ``discard`` token, not :func:`is_theirs`): its count and
     how its escape reads (:data:`EscapeRead`). An escape that is an action of
-    the controller's own as the ability resolves (``reads.UNLESS_DECLINED``:
-    "unless you waterbend {2}" — Waterbending Lesson) is declined: the
-    discard happens, read in full (the owner's G58; the coordinator's G110 as
-    revised). A check of the object one of the
-    ability's own costs gives up, of a type that cost names and of its
+    the controller's own as the ability resolves (``reads.UNLESS_PAYABLE``:
+    "unless you waterbend {2}" — Waterbending Lesson) is paid when it can be:
+    the discard happens on the rest (ADR-0070, 2026-12-26). A check of the object
+    one of the ability's own costs gives up, of a type that cost names and of its
     controller's own choosing ("{T}, Return a land you control to its owner's
     hand: Draw a card. Then discard a card unless that land had a nonbasic
     land type." — Wonderscape Sage), is met: the controller's own pick of
@@ -1099,8 +1099,8 @@ def escaped_discard(unit: AbilityUnit, node: object) -> tuple[int, EscapeRead] |
     read = found.unless_discard
     if read is None:
         return None
-    if read.escape in UNLESS_DECLINED:
-        return read.count, "declined"
+    if read.escape in UNLESS_PAYABLE:
+        return read.count, "payable"
     if read.escape == "that_object" and any(
         filter_controller(flt := getattr(leaf, "filter", None), unit) == "You"
         and read.named

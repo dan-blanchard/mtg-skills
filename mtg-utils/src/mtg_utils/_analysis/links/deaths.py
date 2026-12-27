@@ -1056,6 +1056,11 @@ class DeathLink:
     #: names several types asks all of them ("an artifact creature" is a
     #: creature): what a player choosing the sacrifice can give up instead.
     spares: tuple[str, ...] = ()
+    #: How many a sacrifice takes is a part of all there are: half of them, all but
+    #: some, a pile (Pox Plague, Balancing Act); "any number" is its player's choice.
+    of_all: bool = False
+    #: The oracle id of the card of a pick, where its own counts are read (``picks``).
+    by_card: str = ""
     #: The whole offer a sacrifice is one way out of (``reads.given_as_offered``).
     instead: str = ""
     #: For a "keep some, sacrifice the rest", how many creatures each player
@@ -1588,6 +1593,7 @@ def _death_link(
     giver: str = "",
     narrowed: tuple[str, ...] = (),
     spares: tuple[str, ...] = (),
+    of_all: bool = False,
     keeps: int = 0,
     kept_in_all: bool = False,
     keeps_power: int | None = None,
@@ -1674,6 +1680,7 @@ def _death_link(
         giver=giver,
         narrowed=narrowed,
         spares=spares,
+        of_all=of_all,
         keeps=keeps,
         kept_in_all=kept_in_all,
         keeps_power=keeps_power,
@@ -3000,6 +3007,7 @@ def _link(
         rider=sweep_rider(target),
         one_combat=combat_with_one_object(event or target),
         spares=spares,
+        of_all=bool(spares) and _a_part_of_all(getattr(node, "count", None)),
         gives=(_cost_count(getattr(node, "count", None)) or 1)
         if route == "sacrifice" and role == "cost"
         else 1,
@@ -3491,6 +3499,17 @@ def _creatures_kept_in_all(root: object, node: TypedMirrorNode) -> int:
         return 0
     most = getattr(choice, "max", None)
     return most if isinstance(most, int) and not isinstance(most, bool) else 0
+
+
+def _a_part_of_all(count: object) -> bool:
+    """Whether a sacrifice's ``count`` is a part of the permanents there are: half of
+    them (``DivideRounded``), all but some (``Difference``), as many as a pile holds."""
+    while tag_of(count) in ("DivideRounded", "Difference"):
+        inner = getattr(count, "inner", None)
+        count = getattr(count, "left", None) if inner is None else inner
+    return tag_of(count) == "Ref" and tag_of(getattr(count, "qty", None)) == (
+        "ObjectCount"
+    )
 
 
 def _noncreature_arms(

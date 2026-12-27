@@ -141,8 +141,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   counts (Redrock Sentinel): one use, two answers; a land or a Lander (Larval Scoutlander). (g) A kind no split knows: "sacrifice
   a Room", "an Aura attached to this creature" (Intruding Soulrager, Faunsbane Troll; the Troll's is a token of its own), "two
   enchantments" (Dutiful Griffin), "another creature or artifact" on a back face (Seraph of New Phyrexia), a stun counter or a
-  tap of the card's own gear as a cost (Jessica Jones, Private Eye, Fishing Pole). (h) A whole hand discarded or exiled (Byway
-  Barterer, Vaultguard Trooper, Herigast): nobody counts how many cards it holds then. (i) Something handed to an opponent, an
+  tap of the card's own gear as a cost (Jessica Jones, Private Eye, Fishing Pole). (h) A whole hand discarded or exiled
+  (Herigast): nobody counts how many cards it holds then. (i) Something handed to an opponent, an
   exchange, "for each card in your hand" (Hand of Vecna, whose other equip asks {2}).
   FAULTS OF SIZE: the taps of a spell's cost (teamwork, CR 702.194a; convoke's kin) have a word alone, for nobody counted which
   of them would have fought; a creature nobody saddles as often as the line is read (the uses by kind, another slice); a sorcery
@@ -2316,8 +2316,8 @@ labels: the link gaps the census found", 2026-12-13; census
   ("When one or more counters are removed from ~ this way": read at cast, where it comes as
   it is dealt damage), Hans Eriksson ("When you put a creature card onto the battlefield
   this way"), Argentum Masticore ("When you discard a card this way", under the
-  controller's own "unless you discard": G58 reads that option declined, COST prices the
-  discard; no ruling settles which). Needs: the event read as a trigger of its own, its
+  controller's own "unless you discard": what is paid when it can be, the discard, or the
+  sacrifice in its place). Needs: the event read as a trigger of its own, its
   qualifier a condition (G48), its delivery the event's.
 - **A recovered damage clause of no stated amount is held** (fix round 1): an X or a count
   the shared grammar cannot place is not read as a kill of any creature
@@ -4213,16 +4213,16 @@ labels: the link gaps the census found", 2026-12-13; census
   discard under an "unless": closed by its fix rounds 1 and 2 (the coordinator's G110 as
   revised: an escape that is an additional cost paid reads the discard in the rest of the
   one condition value, the gain read once in each arm, `draws._in_each_arm`, on a one-shot
-  only; an "unless you [pay]" of the controller's own is declined, the discard in full, by
-  the owner's G58; a check of the cost's own pick met, Wonderscape Sage). Left: an escape
+  only; an "unless you [pay]" of the controller's own is paid when it can be since
+  2026-12-26, the discard on the rest; a check of the cost's own pick met, Wonderscape Sage). Left: an escape
   of another kind would be held (none on the bulk with a card-draw link); Oblivious
   Bookworm (a state of the turn on a repeating trigger) held at main's reading behind DRAW
   L2d until card draw weighs the owner's G57 (the loot in full, about 0.676 on Commander,
   plus the ceiling on what the escape adds, about 1.330: `impact.upgrade_worths` is the
   removal, mana and token numbers' and weighs an "instead", not an "otherwise"). The TYPED
   discards under an "unless" the controller pays (Tragic Lesson, Read the Runes, Urza's
-  Tome, Rush of Inspiration // Crackling Falls; Compulsive Research's) read the discard in
-  full and are right as they read (G58, by G110 as revised); a typed take in an "otherwise"
+  Tome, Rush of Inspiration // Crackling Falls) read the discard on what is left when the
+  payment is made (2026-12-26); a typed take in an "otherwise"
   arm the gain is not in is read in full too (`draws._takes`). (b) A parked discard of no stated number or beside an alternative
   (Breakthrough, Loamcrafter Faun, Eumidian Wastewaker) unread. (c) The animation's use
   rate times a creature's combat rate is stated, not measured (a land its player animates
@@ -9514,3 +9514,11 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   three modes (Three Bowls of Porridge): `reads.removes_its_card` says "always".
 - **A wall outstays the creatures of its cost** (Rune-Sealed Wall tapped 1.9 times a copy over 1.4 turns by the kind's stay; Sparring Dummy,
   Dazzling Ramparts): the turns a creature could tap read short for a defender. LOW.
+- **What a use costs you, left by the round of 2026-12-26.** How often a discard "unless" is made on the cards themselves: the logs the
+  judges looked at show Splitskin Doll's on about .21 of its uses (.505 is read); a table needs its plan checked and a second hand (the two that
+  pay, Rush of Inspiration and Waterbending Lesson, are counted: `ways_given.json`, `unless_paid`). Fountainport pays with tokens it makes itself
+  and is charged a creature. What an opponent who MAY give a permanent up does (Braids's Frightful Return: given .38 of the time by its log, .7 is
+  read; Rakdos, Patron of Chaos: .05) is stated. An "unless you pay" of your own on creatures you would lose is still read as declined (Killing Wave,
+  Slow Motion); a discard's and a permanent's are not. The creature an emerge takes has mana value 2.75 on the exact casts of Wretched Gryff and Twisted
+  Riddlekeeper; 2 is stated (`ways_given.json`, `emerge`), and it moves Brawl too. Vaultguard Trooper and Byway Barterer read .28 and .61
+  cards under their counts' .45 and .76: the general condition value stands for "two or more tapped creatures" and for "expend 4".

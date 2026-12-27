@@ -125,8 +125,9 @@ def test_item_1_the_refill_pays_on_the_rate_of_its_event():
         # down, out of Commander's removal row: an oil counter on each noncreature
         # spell (own_cast_rates: about .45 a turn out), three a use, read as a DELAY
         # (G85) of seven turns: next to nothing. LOW: three such spells come in one stay
-        # of eight, .10 cards by hand; its kill rides on the draw's discard.
-        ("Serum-Core Chimera", "cards", 0.004, 0.011),
+        # of eight, .10 cards by hand; its kill rides on the draw's discard, made as
+        # often as the kill is counted and not at every draw.
+        ("Serum-Core Chimera", "cards", 0.011, 0.02),
     ],
 )
 def test_item_1_movers_read_on_commander(name, read, low, high):

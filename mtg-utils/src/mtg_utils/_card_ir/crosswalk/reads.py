@@ -4653,11 +4653,9 @@ PARKED_UNLESS = "Unsupported unless clause"
 #: The escapes of a parked discard's "unless" that are an action of the
 #: controller's own as the ability resolves ("unless you waterbend {2}" —
 #: Waterbending Lesson; CR 701.67a: "Waterbend [cost]" means "Pay [cost]"),
-#: read as declined: the discard happens (the owner's G58: "an "unless [you
-#: do something else]" of the controller's own is the controller's option,
-#: declined", the declined discard not priced at the condition value; G110
-#: as revised).
-UNLESS_DECLINED: frozenset[str] = frozenset({"paid"})
+#: read as paid when it can be (ADR-0070, 2026-12-26: a reader gives the
+#: discard its share, ``draw_impact.PAID_OFF``).
+UNLESS_PAYABLE: frozenset[str] = frozenset({"paid"})
 
 
 def parked_unless_discard(node: object) -> UnlessDiscard | None:
@@ -5033,8 +5031,8 @@ def exclusive_arms(
         # may do something else]. If [that player doesn't], [do something]"):
         # the discard is the arm the escape's condition does not give, the
         # "otherwise" of it; the arm it gives holds no instruction (G110 as
-        # revised; an escape the controller declines, :data:`UNLESS_DECLINED`,
-        # is no outcome: the discard happens)
+        # revised; an escape the controller pays when they can,
+        # :data:`UNLESS_PAYABLE`, is no outcome: the discard is made on the rest)
         out.append(ExclusiveArm(node, "otherwise", "rest", 2, None, own=True))
     if field == "effect" and (parked := _parked_otherwise_of(root, node)) is not None:
         # the "if" sentence before a parked "Otherwise" (:func:`parked_

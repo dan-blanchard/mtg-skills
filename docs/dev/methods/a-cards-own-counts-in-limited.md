@@ -5,7 +5,7 @@ files:
 kind: measured
 script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast), then add_still.py (impact/own-shares/: `still`)
 sha256:
-  - 99bf647201beea5db830f985ad70f30e7c9396c198c35da21075e66037790c7c
+  - 48175ccf2519d6b5af7511eb76d11fec08708ca2815de7bcdba037d35bceeac8
 ---
 
 ## WHAT IT DOES
@@ -84,7 +84,10 @@ it can be, and the uses times `accepted`, the offers taken, hold. Of the 21 with
 count of the same number, every one is that count to the last use. Two triggers handed out by one paragraph are not told apart and not in it, nor is a number whose words no source gives
 (Combat Research). The opponent's list is read for a creature of theirs (Morgul-Knife Wound). Someone else counted
 17 of the 22 blind (impact/recount-granted-lines/): as listed each is the same within .1%, and the offers above are its find. The five
-left (Sage's Nouliths, Trickster's Talisman, Dire Blunderbuss, Summoner's Grimoire, Cement Shoes) no number reads.
+left (Sage's Nouliths, Trickster's Talisman, Dire Blunderbuss, Summoner's Grimoire, Cement Shoes) no number reads. An ability to activate that a
+card hands on is counted the same way for Lunarch Mantle alone ("{1}, Sacrifice a permanent: This creature gains flying until end of turn", number
+64520): 6,194 uses over 14,269 copies, raised by nothing, since the log lists what is activated; the reviewer's count of all games is 6,236
+(`impact/mend-judged-top-price/mantle.py`, `write_mantle.py`). Its price is held to it.
 
 **The casts** are a copy's first cast from the hand, but for the cards with `cast_from`: a plotted or suspended card, or one
 its own ability exiles to be cast later, counts that cast from exile too (CR 702.170d, 702.62a); a Siege, whose cast the log
@@ -133,6 +136,12 @@ arrives, is taken .57 to .95 of the times, one offered again and again .44 to .7
 again and again that give up the same kind of thing, `accepted_from: carried`: .615 for another creature (six lines, .47 to .65), .564 for an
 artifact, a creature or artifact, or a token (six lines, .44 to .78). Three keep the least it can be, `accepted_from: at least`: the lines
 two cards set off by spells (an artifact of theirs gone that turn), and Braids, whose card is drawn only where the opponent gives nothing up.
+
+**An offer to give up the whole hand** ("you may discard your hand. If you do, draw two cards": Vaultguard Trooper, Byway Barterer) is taken
+most often with nothing in it, and a discard misses that. `drawn` is its share by the two cards drawn that turn, less what the turns with the
+card out and no offer draw: .627 of 7,336 and .558 of 16,236, where the discard tells .323 and .337; `hand_given` the cards given up at each one
+taken, .65 and .76. A second count by another program: .647 and .584, .65 and .76. Their `accepted` stays in the file as the least it can
+be, as does that of Sauron, the Dark Lord, whose takes nobody counted (`impact/mend-judged-top-price/hands.py`, `write_hands.py`).
 
 **An offer nobody pays for** ("you may exile it. You may play that card from exile this turn") is not told by the uses, for the trigger goes on
 the stack before the player chooses. Of one card what the taken offer does shows in the log: a creature of the player's that was

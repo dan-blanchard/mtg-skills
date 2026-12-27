@@ -100,8 +100,9 @@ def test_a_back_nobody_turns_takes_no_count(name, family, part, low, high):
     ("name", "family", "part", "low", "high"),
     [
         # threshold: "Activate only if there are seven or more cards in your graveyard".
-        # The .355 the land's curve gives up, at the .7 a condition is read at
-        ("Barbarian Ring", "removal", "yours: paid land", 0.23, 0.27),
+        # The .355 the land's curve gives up, at the counted share of its turns with
+        # seven cards there (the general .7 until 2026-12-26)
+        ("Barbarian Ring", "removal", "yours: paid land", 0.14, 0.19),
         # the .92 of its casts with a creature to copy at your average creature's 7.1,
         # and its own 2/2's 5.4 on the .08 with none (without that share: 6.6)
         (

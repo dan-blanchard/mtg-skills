@@ -327,57 +327,23 @@ AS_WRITTEN = {
 #: side the payer is you (CR 118.12a: "[Do something] unless [a player does
 #: something else]" means "[A player may do something else]. If [that player
 #: doesn't], [do something]"), your own option, no condition: the use the link
-#: counts once is worth main's divided by 0.70. Since item 4, a permanent "of
-#: their choice" you sacrifice is yours to pick (``GLOSSARY.md``, "Free
-#: choice": the outcome best for the thing counted, a creature), so the share
-#: a victim gives up a creature at (``Board.victim_creature``, 0.25) is read
-#: as 1 on your side: Aether Barrier's and Possessed Portal's values are times
-#: 4 again (Possessed Portal on Commander up to the creatures you ever have).
-#: Aether Barrier: "Whenever a player casts a creature spell, that player
-#: sacrifices a permanent of their choice unless they pay {1}." 0.1149 / 0.70
-#: = 0.1641; 0.0875 (before the hold's level; repinned after slice H) / 0.70 = 0.1249; 0.1101 / 0.70 = 0.1573 (item 1); times
-#: 4: 0.6564; 0.4998; 0.6291 (before the hold's level; repinned after slice H).
+#: counts once is worth main's divided by 0.70. What a permanent "of your choice" reads
+#: beside its "unless" (Aether Barrier, Possessed Portal) is in :data:`YOUR_PICKS`.
 #: Plague Fiend moved here too (0.3406 to 0.4866 on Commander) until the "any"
 #: side's item 5 read its damaged creature as another player's: no number on
 #: your side (:func:`test_combat_damaged_creature_is_another_players`).
 #: Slow Motion: "At the beginning of the upkeep of enchanted creature's
 #: controller, that player sacrifices that creature unless they pay {2}."
 #: 0.4595 / 0.70 = 0.6564; 0.3498 / 0.70 = 0.4998; 0.4403 / 0.70 = 0.6291 (before the hold's level; repinned after slice H).
-#: Possessed Portal: "At the beginning of each end step, each player
-#: sacrifices a permanent of their choice unless they discard a card." On
-#: main another player's decision was also a count-once word ("an opponent's
-#: choice"): one use a game. On your side it repeats at every end step (CR
-#: 500.1, 512.1: every turn's ending phase begins with its end step), the
-#: players' count a round (4 on Commander, 2 on limited and Brawl),
-#: every turn the artifact is out from its cast turn: the arrival table's
-#: 'other permanent|7' row over the games reaching each turn, times the stay
-#: (limited's per-copy table, else survives_other), each use taking a creature
-#: where you have one (1 - your_spread[turn][0]), a creature of your pick:
-#: turns out 1.3714 / 2.0389 / 2.6712, your side 2.6138 / 2.9855 / 10.0174,
-#: read up to the creatures you ever have while it is out (your_creatures +
-#: arrivals x turns out: 2.8680 / 3.3676 / 5.6683 (before the hold's level; repinned after slice H)), so 2.6138 / 2.9855 /
-#: 5.6683 (before the hold's level; repinned after slice H); at the victim's share 0.25 (item 1) 0.6534 / 0.7464 / 2.5043
-#: (``impact/table-b1-3/handwork.py``, Board fields only; ``handwork.txt``).
 SWITCH_MOVERS = {
-    "Aether Barrier": (
-        (0.1149, 0.0722, 0.0909),
-        # your own creature spells while it is out (1.35 / 1.14 / 1.52), the permanent
-        # you give up a creature for .95 / .73 / .91 of them
-        (1.2795, 0.8283, 1.3764),
-    ),
     "Slow Motion": (
         (0.4595, 0.2888, 0.3635),
         (0.6564, 0.4024, 0.5194),
     ),  # repinned: hold's level (slice H): main's reading scaled by the code's hand ratio; back-solved, no derivation
-    "Possessed Portal": (
-        (0.0783, 0.0534, 0.0884),
-        # limited's is a card's of eight mana: .832 of the turns out by hand, 2.22 of the
-        # 2.6619 it read; the others from the code
-        (2.2466, 1.9218, 5.0432),
-    ),  # repinned: hold's level (slice H): main's reading scaled by the code's hand ratio; back-solved, no derivation
 }
 
 
+# invariant: an unless on a creature that is named reads as it did
 def test_the_switch_moves_your_side():
     """The removal number reads the build of its side's share: on your side,
     an "unless" you pay is your own option (:data:`SWITCH_MOVERS`); on the
@@ -385,8 +351,7 @@ def test_the_switch_moves_your_side():
     from mtg_utils._analysis.links import impact
 
     boards = (impact.BOARDS["limited"], impact.BOARDS["brawl"], impact.COMMANDER)
-    for name in ("Aether Barrier", "Slow Motion", "Possessed Portal"):
-        main, hand = SWITCH_MOVERS[name]
+    for name, (main, hand) in SWITCH_MOVERS.items():
         card = test_card(name)
         got = [impact.impact(card, b, "yours")[0] for b in boards]
         assert got == pytest.approx(hand, abs=2e-3), name
@@ -484,11 +449,6 @@ def test_the_share_moves_nothing_through_a_link_wrong_by_its_text():
 #: Excise: "Exile target attacking creature unless its controller pays {X}."
 #: A spell, one use: main / 0.70: 0.5235 / 0.70 = 0.7478; 0.5338 (before the hold's level; repinned after slice H) / 0.70 =
 #: 0.7626; 0.5889 / 0.70 = 0.8413 (before the hold's level; repinned after slice H).
-#: Fade Away: "For each creature, its controller sacrifices a permanent of
-#: their choice unless they pay {1}." A spell, one use: main / 0.70:
-#: 0.1129 / 0.70 = 0.1613; 0.0834 (before the hold's level; repinned after slice H) / 0.70 = 0.1192; 0.1093 / 0.70 = 0.1562;
-#: and since item 4 the permanent is yours to pick, times 4 (1 / 0.25): 0.6453;
-#: 0.4768; 0.6247 (before the hold's level; repinned after slice H).
 #: Erratic Portal: "{1}, {T}: Return target creature to its owner's hand
 #: unless its controller pays {1}." A {4} artifact. With no condition the
 #: use repeats at the measured rate of a {1}-and-{T} ability (Board.use_grid's
@@ -515,10 +475,6 @@ UNLESS_MOVERS = {
         (0.5235, 0.3903, 0.4306),
         (0.7478, 0.5179, 0.6151),
     ),  # repinned: hold's level (slice H): main's reading scaled by the code's hand ratio; back-solved, no derivation
-    "Fade Away": (
-        (0.1129, 0.0663, 0.0869),
-        (0.6453, 0.3574, 0.4969),
-    ),  # repinned: hold's level (slice H): main's reading scaled by the code's hand ratio; back-solved, no derivation
     "Erratic Portal": (
         (0.4190, 0.3445, 0.4517),
         (0.5986, 0.4224, 0.7643),
@@ -534,6 +490,7 @@ UNLESS_MOVERS = {
 }
 
 
+# invariant: the object is named, so no pick of yours moves it
 def test_an_unless_of_the_named_objects_controller_reads_on_the_share():
     """An "unless" whose payer controls the object the instruction acts on
     (the record's target_controller, aligned) is the share's player: on your
@@ -545,7 +502,6 @@ def test_an_unless_of_the_named_objects_controller_reads_on_the_share():
     for name in (
         "Crystal Shard",
         "Excise",
-        "Fade Away",
         "Erratic Portal",
         "Carrionette",
     ):
@@ -560,91 +516,93 @@ def test_an_unless_of_the_named_objects_controller_reads_on_the_share():
     assert shard == pytest.approx(0.2064, abs=5e-4)
 
 
-#: Item 4: a permanent "of their choice" you sacrifice (or return) is yours to
-#: pick on your side, and the free choice reads the outcome best for what the
-#: number counts, a creature (``GLOSSARY.md``, "Free choice"): the share a
-#: victim gives up a creature at (``Board.victim_creature``, 0.25) is read as
-#: 1, and the number on your side is item 3's times 4 (1 / 0.25). Commander:
-#: (card, item 3's value, the value expected). The expected value is item 3's
-#: value from the code times 4, not a hand value, except where the review of
-#: B1-3 re-derived it from the board's inputs (``impact/review-table-b1-3/
-#: mine/hand.txt``): Smokestack 2.3850 (your upkeeps after the cast times a
-#: creature of yours there), Braids, Cabal Minion 1.6956 (itself a creature),
-#: Doom Foretold 2.1871 (a nontoken creature there), Crack the Earth 0.6195
-#: and Misguided Rage 0.6248 (cast by times a creature of yours there);
-#: Possessed Portal's 5.6683 is tested apart. Each text says the player
-#: who gives the permanent up can be you: "Each player sacrifices a permanent
-#: of their choice." (Crack the Earth); "Target player sacrifices a permanent
-#: of their choice." (Misguided Rage); "At the beginning of each player's
-#: upkeep, that player sacrifices a permanent of their choice for each soot
-#: counter" (Smokestack); "Target permanent's controller sacrifices it."
-#: (Reweave: the target is yours to pick); "Whenever a source deals damage to
-#: this creature, that source's controller sacrifices that many permanents of
-#: their choice." (Phyrexian Obliterator); and the rest alike.
+#: A permanent "of their choice" you give up is the least you have of the kinds the card
+#: allows (ADR-0070, 2026-12-26). (Card, your creatures lost on limited, low and high, and
+#: on Commander.) On limited the counted share decides: a creature .2213 of any
+#: permanent, .2787 of "a creature or land". Elsewhere no creature goes where a land or a
+#: token may. By hand, limited: the uses that reach you (a creature nearly always there)
+#: times that share.
+YOUR_PICKS = {
+    # your own creature spells while it is out, 1.28 a copy with a creature there
+    "Aether Barrier": (0.27, 0.30),
+    # "for each creature, its controller sacrifices a permanent": .645 casts
+    "Fade Away": (0.135, 0.15),
+    # an end step of each player's a round, 2.22 turns out: 2.25 with a creature
+    "Possessed Portal": (0.47, 0.52),
+    # an upkeep of yours from the turn after it comes: 1.50 a copy with a creature
+    "Smokestack": (0.31, 0.35),
+    "Blood Clock": (0.31, 0.35),
+    # .645 of the copies seen cast with a creature of yours there
+    "Crack the Earth": (0.135, 0.15),
+    "Misguided Rage": (0.135, 0.15),
+    # six mana: .53 of them
+    "Undercity Plague": (0.11, 0.125),
+    # your own creatures entering, 1.28 a copy: a creature or a land
+    "Tainted Aether": (0.33, 0.38),
+    # an artifact, a creature, or a land: nobody counted that kind, and a land may go
+    "Braids, Cabal Minion": (0.0, 0.0),
+    # a blue permanent or an Island
+    "Nature's Wrath": (0.0, 0.0),
+}
+
+
+@pytest.mark.parametrize("name", YOUR_PICKS)
+def test_your_pick_is_no_creature_while_a_land_may_go(name):
+    from mtg_utils._analysis.links import impact
+
+    card, (low, high) = test_card(name), YOUR_PICKS[name]
+    assert low <= impact.impact(card, impact.BOARDS["limited"], "yours")[0] <= high
+    for board in (impact.BRAWL, impact.COMMANDER):
+        assert impact.impact(card, board, "yours")[0] == 0.0
+        # the opponents' pick stays a creature a quarter of the time there
+        assert impact.impact(card, board, "theirs")[0] > 0
 
 
 @pytest.mark.parametrize(
-    ("name", "before", "hand"),
+    ("name", "low", "high"),
     [
-        ("Balancing Act", 0.1522, 0.4452),  # repinned: hold's level (slice H)
-        ("Blood Clock", 0.5962, 1.8452),  # repinned: hold's level (slice H)
-        ("Braids, Cabal Minion", 0.4237, 1.2030),  # repinned: hold's level (slice H)
-        # Release at its own six mana (CR 709.3a), as Reweave below, not at nine
-        ("Catch // Release", 0.1366, 0.410),
-        ("Crack the Earth", 0.1549, 0.5233),  # repinned: hold's level (slice H)
-        ("Curse of the Cabal", 0.2323, 0.7599),  # repinned: hold's level (slice H)
-        ("Doom Foretold", 0.5468, 1.6921),  # repinned: hold's level (slice H)
-        ("Dystopia", 0.1121, 0.3702),  # repinned: hold's level (slice H)
-        # "1—9 | Each player sacrifices a permanent of their choice" is the one
-        # row of its d20 that reaches your side: your pick, 0.8264 a use, in
-        # 9 of 20 rolls since either/or outcomes' S4 weighs the rows, 0.45 x
-        # 0.8264 = 0.3719 (before the hold's level; repinned after slice H)
-        ("Earth-Cult Elemental", 0.2066, 0.2344),  # repinned: hold's level (slice H)
-        # its holder's controller may pay the mana cost: x .7 (p2-effects-2)
-        ("Essence Leak", 0.1149, 0.3056),
-        # Hit at its own three mana, as Misguided Rage below, not at both halves' eight
-        ("Hit // Run", 0.1366, 0.4969),
-        ("Misguided Rage", 0.1562, 0.4969),  # repinned: hold's level (slice H)
-        # two events no file counts at the ladder's .1: .30 of them, .6 creatures
-        ("Nature's Wrath", 0.0765, 0.1778),
-        ("Nettlevine Blight", 0.1421, 0.4174),  # repinned: hold's level (slice H)
-        ("Omen of Fire", 0.0815, 0.2207),  # repinned: hold's level (slice H)
-        # dealt damage in the fights it is in: .1 of the round it comes, .205 of the
-        # others, .31 of them
-        ("Phyrexian Obliterator", 0.2208, 0.3093),
-        ("Pox Plague", 0.1514, 0.4101),  # repinned: hold's level (slice H)
-        ("Renounce the Guilds", 0.0394, 0.1242),  # repinned: hold's level (slice H)
-        ("Reweave", 0.1440, 0.410),  # repinned: hold's level (slice H)
-        ("Smokestack", 0.5962, 1.8452),  # repinned: hold's level (slice H)
-        # counted: your own creatures entering, 1.91, a creature given up for four of
-        # five, a land for the rest (the opponents' are theirs to pay for)
-        ("Tainted Aether", 0.3866, 1.55),
-        ("Umbilicus", 0.1057, 0.3270),  # repinned: hold's level (slice H)
-        ("Undercity Plague", 0.1440, 0.410),  # repinned: hold's level (slice H)
-        ("Words of Wind", 0.3064, 1.0119),  # repinned: hold's level (slice H)
-        # "At the beginning of your upkeep, you may choose a card type. If you
-        # do, each player sacrifices a permanent of their choice of that type.":
-        # your pick 0.4074 a use, read once while the "if you do" on your free
-        # choice of a type was a condition (the count-once ceiling); since G62's
-        # slice (item 2) no condition, at each of your upkeeps it is out: 1.5508
-        # (the number's own uses over its stay, 3.807 of them at 0.4074)
-        ("World Queller", 0.1018, 1.0510),  # repinned: hold's level (slice H)
-        # "choose up to one target nonland permanent. Its controller may sacrifice
-        # it.": the target sacrifice (0.1095 on item 3) times 4, its blitz
-        # sacrifice of itself (0.9013) unchanged: 0.9013 + 0.4381 = 1.3394 (before the hold's level; repinned after slice H)
-        # (``impact/table-b1-3/probe_item4.txt``); since record fixes, part two,
-        # fix 6 the target's controller's "may" is your own option on your share
-        # (no condition, no count-once word), the sacrifice at its attack
-        # trigger's uses, 0.7645: 0.9013 + 0.7645 = 1.6658 (before the hold's level; repinned after slice H)
-        ("Star Athlete", 1.0108, 1.2664),  # repinned: hold's level (slice H)
+        # "a nonland, nontoken permanent": 1.69 upkeeps with a creature of yours there; an
+        # artifact .75, an enchantment .65 and a planeswalker .25 of the time on turn 8,
+        # so .064 of them nothing lesser, .21 on turn 5 and .04 on turn 12
+        ("Doom Foretold", 0.10, 0.16),
+        # "a green or white permanent": .37 of them, an enchantment there .45 on turn 5
+        ("Dystopia", 0.15, 0.21),
+        # its holder's controller, "a red or green permanent": .31, from turn 1 on
+        ("Essence Leak", 0.13, 0.17),
+        # "an artifact or creature", an instant: .50 with a creature, no artifact .40
+        ("Hit // Run", 0.17, 0.23),
+        # "a multicolored permanent": .124, an enchantment there at .54
+        ("Renounce the Guilds", 0.05, 0.07),
     ],
 )
-def test_your_pick_of_a_permanent_is_a_creature(name, before, hand):
+def test_your_pick_is_a_creature_when_nothing_lesser_is_there(name, low, high):
+    from mtg_utils._analysis.links import impact
+
+    assert low <= impact.impact(test_card(name), impact.COMMANDER, "yours")[0] <= high
+
+
+# invariant: no pick of the least: a part of all you have, one of each type, a type
+# somebody names, or the one permanent aimed at ("Its controller may sacrifice it")
+@pytest.mark.parametrize(
+    ("name", "hand"),
+    [
+        ("Balancing Act", 0.4452),
+        # Release at its own six mana (CR 709.3a), as Reweave below, not at nine
+        ("Catch // Release", 0.410),
+        ("Omen of Fire", 0.2207),
+        ("Pox Plague", 0.4101),
+        ("Reweave", 0.410),
+        # at each of your upkeeps it is out, no condition on your free choice of a type
+        ("World Queller", 1.0510),
+        # its own blitz sacrifice, .69 (CR 702.152a), and the target's at its attacks, .58
+        ("Star Athlete", 1.2664),
+    ],
+)
+def test_half_of_all_you_have_still_takes_creatures(name, hand):
     from mtg_utils._analysis.links import impact
 
     got = impact.impact(test_card(name), impact.COMMANDER, "yours")[0]
     assert got == pytest.approx(hand, abs=2e-3)
-    assert hand - before > 4e-3
 
 
 @pytest.mark.retirement_canary
@@ -798,31 +756,21 @@ def test_any_side_adds_each_players_share():
     """The owner's ruling G59: "A page that watches ANY creature dying reads
     each player's share on its own, and adds them." Possessed Portal: "At
     the beginning of each end step, each player sacrifices a permanent of
-    their choice unless they discard a card." Your share is your own option
-    declined (CR 118.12a) and your pick a creature (G58): the "yours" number,
-    5.6683 on Commander (four end steps a round over the 2.6712 turns it is
-    out, capped at the creatures you ever have, 2.73 + 1.1 x 2.6712) and
-    2.9855 on Brawl (two end steps a round, uncapped under 3.3676). Each
-    opponent's share is their decision (0.70) and their pick (0.25), counted
-    once: cast by 0.7846 of games x 3 opponents x 0.5887 with a creature x
-    0.25 x 0.70 = 0.2425 on Commander; 0.6471 x 1 x 0.5003 x 0.25 x 0.70 =
-    0.0567 on Brawl (``impact/table-b1-3-fix1/hand/hand_portal.txt``). The
-    "any" side is their sum, 5.9108 (before the hold's level; repinned after slice H) and 3.0422 (0.6401 and 0.3277 before,
-    the whole link another player's)."""
+    their choice unless they discard a card." Yours is a land or a token off limited,
+    and on limited a creature .22 of the time. Each opponent's is their decision (0.70)
+    and a creature a quarter of the time, counted once: cast by 0.62 of games x 3
+    opponents x 0.5887 with a creature x 0.25 x 0.70 = 0.19 on Commander; 0.45 x 1 x
+    0.5003 x 0.25 x 0.70 = 0.04 on Brawl."""
     from mtg_utils._analysis.links import impact
 
     card = test_card("Possessed Portal")
-    for board, hand, before in (
-        (impact.COMMANDER, 5.234, 0.6401),  # repinned: hold's level (slice H)
-        (
-            impact.BRAWL,
-            1.961,
-            0.3277,
-        ),  # repinned: Brawl length 8.225 (slice L)  # repinned: hold's level (slice H)
+    for board, low, high in (
+        (impact.COMMANDER, 0.17, 0.21),
+        (impact.BRAWL, 0.03, 0.05),
     ):
         got = impact.impact(card, board, "any")[0]
-        assert got == pytest.approx(hand, abs=2e-3)
-        assert got - before > 1.0
+        assert low <= got <= high
+        assert got == impact.impact(card, board, "theirs")[0]
     limited = impact.BOARDS["limited"]
     assert impact.impact(card, limited, "any")[0] == pytest.approx(
         impact.impact(card, limited, "yours")[0]
@@ -843,7 +791,7 @@ def test_any_side_adds_each_players_share():
 #: Woebringer Demon ({3}{B}{B}): "At the beginning of each player's upkeep,
 #: that player sacrifices a creature of their choice. If the player can't,
 #: sacrifice this creature." On your upkeep you control the Demon, so you
-#: always have a creature to give up (your pick, G58): 1. The active opponent
+#: always have a creature to give up (your pick): 1. The active opponent
 #: has one at 1 - their_spread[0][0]. The card itself leaves once. Commander:
 #: 0.8599 + 0.8599 x (1 - 0.4113) + 0.8599 = 2.2259 (before the hold's level; repinned after slice H); Brawl 0.7998 + 0.7998 x
 #: (1 - 0.4997) + 0.7998 = 1.9998; limited 0.7303 x (2 + 1 - 0.2990) = 1.9726

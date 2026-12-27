@@ -191,8 +191,8 @@ def test_a_repeated_move_by_each_player_counts_each_opponent():
     each player returns a permanent they control to its owner's hand
     instead."): each opponent's share at the victim's pick, Commander
     0.3310 → 0.8134 (before the hold's level; repinned after slice H) (``hand3.txt``); one opponent's boards unchanged (0.2113
-    limited, 0.1806 Brawl); "yours" as before (1.2256 (before the hold's level; repinned after slice H) on Commander, your
-    pick a creature by the owner's ruling G58)."""
+    limited, 0.1806 Brawl); "yours" is a land or a token (ADR-0070, 2026-12-26), on limited's own
+    counts a creature .221 of the time (``test_links_judged_prices``)."""
     card = test_card("Words of Wind")
     for board, them in zip(
         BOARDS,
@@ -202,10 +202,7 @@ def test_a_repeated_move_by_each_player_counts_each_opponent():
         strict=True,
     ):
         assert impact.impact(card, board, "theirs")[0] == pytest.approx(them, abs=2e-3)
-    assert impact.impact(card, impact.COMMANDER, "yours")[0] == pytest.approx(
-        1.012,
-        abs=2e-3,  # repinned: hold's level (slice H)
-    )
+    assert impact.impact(card, impact.COMMANDER, "yours")[0] == 0
 
 
 def test_each_opponents_move_is_a_wipe_only_with_more_opponents():
@@ -311,12 +308,10 @@ def test_a_colourless_card_is_no_coloured_victim():
     """Ugin's Construct ("When this creature enters, sacrifice a permanent
     that's one or more colors."), a colourless artifact creature: it is not
     the permanent it sacrifices; by hand (``hand4b.txt``) a coloured creature
-    of yours among the others out, Commander 0.5607 (0.8831 before)."""
+    of yours among the others out, 0.398 on Commander, when no enchantment is there to
+    give up instead: .45 of the time (turn 5: .55; turn 8: .35)."""
     card = test_card("Ugin's Construct")
-    assert impact.impact(card, impact.COMMANDER, "yours")[0] == pytest.approx(
-        0.3980,
-        abs=2e-3,  # repinned: hold's level (slice H)
-    )
+    assert 0.16 <= impact.impact(card, impact.COMMANDER, "yours")[0] <= 0.22
 
 
 def test_a_card_making_its_own_victims_keeps_todays_reading():

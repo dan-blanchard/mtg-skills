@@ -77,6 +77,8 @@ from mtg_utils._analysis.links.ways_inputs import (
     gift_promised,
     given,
     given_row,
+    given_up_for_mana,
+    given_up_share,
     table,
     two_way,
 )
@@ -1687,6 +1689,92 @@ def mana_arm(card: dict) -> Cast | None:
     return None
 
 
+#: The words of a price paid for a larger removal (:func:`asked_for_its_size`), on a
+#: card nobody counted.
+FOR_ITS_SIZE = (
+    "stated: given up only for a target the smaller effect does not kill, and on "
+    "every cast that has one (by the counted ones HIGH for a kicker, LOW for a bargain)"
+)
+SIZE_UNCOUNTED = "stated: how often the smaller effect kills is even odds"
+#: The routes that remove a creature by its size, and those that take one of any size.
+_BY_SIZE = frozenset({"damage", "shrink"})
+_WHATEVER_ITS_SIZE = frozenset({"destroy", "exile"})
+
+
+def _does_more(given: Given) -> bool:
+    """Whether the way that pays holds an instruction more than the way that does not
+    ("it deals 3 damage instead and you scry 1")."""
+    plain, paid = (
+        sum(len(unit.effects) for tree in trees_for(way) for unit in tree.units)
+        for way in (given.never[0][0], given.paying()[0])
+    )
+    return paid > plain
+
+
+def asked_for_its_size(given: Given, board: Board) -> tuple[float, tuple[str, ...]]:
+    """Of the casts that can pay an optional price for a LARGER removal ("-2/-2; if this
+    spell was kicked, -6/-6 instead"), the share that do, with its word: to pay is its
+    player's choice (CR 702.33a, 702.166a), and where the smaller effect kills its
+    target nothing is given up for the larger. A smaller effect of a size nobody counts
+    is the ladder's ``even``. 1 for a payment that buys anything else, or anything
+    more: that is had at every cast that pays, and its price is read there too."""
+    from mtg_utils._analysis.links.deaths import card_leave_links
+
+    if given.price.beside or given.price.cut or given.price.copies:
+        return 1.0, ()
+    plain, paid = (
+        [
+            link
+            for link in card_leave_links(way)
+            if link.role == "effect" and link.route in _BY_SIZE | _WHATEVER_ITS_SIZE
+        ]
+        for way in (given.never[0][0], given.paying()[0])
+    )
+    if len(plain) != 1 or len(paid) != 1 or _does_more(given):
+        return 1.0, ()
+    (small,), (large,) = plain, paid
+    if small.route not in _BY_SIZE or small.reach != "one" or large.reach != "one":
+        return 1.0, ()
+    if small.amount is None:
+        return qp.step("even"), (FOR_ITS_SIZE, SIZE_UNCOUNTED)
+    if large.route in _BY_SIZE and (large.amount or small.amount) <= small.amount:
+        return 1.0, ()
+    return 1 - board.killable(small.amount), (FOR_ITS_SIZE,)
+
+
+def given_up_at(card: dict, board: Board) -> float | None:
+    """The counted share of ``card``'s casts that gave a permanent of yours up, on a
+    board that reads the cards' own counts (limited). ``None``: not counted."""
+    oid = split_id(str(card.get("oracle_id") or ""))[0]
+    return given_up_share(oid) if board.own_counts else None
+
+
+def _as_often_as_given(
+    card: dict, board: Board, price: Price, could: tuple[float, ...]
+) -> tuple[float, ...]:
+    """By own turn, of the casts of a card with an optional payment, the share that make
+    it, where a board reads the cards' own counts: to give a permanent up is its
+    player's choice (CR 702.33a, 702.166a), so what it costs and what it buys stand both
+    at the share that did (G793). The card's own count (how often, not when); for one
+    nobody counted the counted mean where the payment takes mana off, and for a larger
+    removal the casts it is needed for; else, and off limited, ``could``: whenever it
+    can be paid. Not a gift nor casualty's copy, which have counts of their own."""
+    if not board.own_counts or not price.gives or price.copies or price.row == _GIFT:
+        return could
+    share = given_up_at(card, board)
+    if share is None and price.cut and not price.beside:
+        share = given_up_for_mana()
+    if share is not None:
+        return (0.0, *(share for _turn in could[1:]))
+    if price.beside:
+        return could
+    oid = str(card["oracle_id"])
+    plain, paid = ({**card, "oracle_id": way_id(oid, way)} for way in (PLAIN, PAID))
+    both = Given(((plain, board),), ((plain, board), (paid, board)), price)
+    needed, _said = asked_for_its_size(both, board)
+    return tuple(one * needed for one in could)
+
+
 def _took_the_cut(
     card: dict, board: Board, value: float, low: float, there: tuple[float, ...]
 ) -> tuple[float, ...]:
@@ -1735,6 +1823,7 @@ def _two_ways(
         less = value
         paid = _took_the_cut(card, board, value, max(floor, less - price.cut), paid)
     paid = own_casts.paid(card, board, paid)
+    paid = _as_often_as_given(card, board, price, paid)
     twice = 1 + int(price.copies)
     plain = tuple(1 - s for s in paid)
     out = []
@@ -1839,7 +1928,11 @@ def given_ways(card: dict, board: Board) -> Given | None:
         if price is None or not price.gives:
             continue
         turns = range(1, len(board.reaches))
-        share = (0.0, *(price.chance(turn) for turn in turns))
+        counted = given_up_at(card, board)
+        share = (
+            0.0,
+            *(price.chance(turn) if counted is None else counted for turn in turns),
+        )
         free = Cast(cast_way(ARMS, (i,)), Extra(0, ()))
         rest = tuple(1 - s for s in share)
         return Given(
@@ -1864,6 +1957,7 @@ __all__ = [
     "Price",
     "alone_above",
     "as_cast",
+    "asked_for_its_size",
     "beside_price",
     "best_ways",
     "card_casts",
@@ -1874,6 +1968,7 @@ __all__ = [
     "extra_cost",
     "gift_kind",
     "gift_price",
+    "given_up_at",
     "given_ways",
     "is_price",
     "is_read",

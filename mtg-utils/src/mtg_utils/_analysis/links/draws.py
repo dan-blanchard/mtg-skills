@@ -75,6 +75,7 @@ from mtg_utils._analysis.links.outcomes import (
 from mtg_utils._analysis.links.supplies import Uses, add_spends, fewer_uses
 from mtg_utils._card_ir.crosswalk.reads import (
     BASIC_LAND_TYPE_COLORS,
+    DONE_CONDITIONS,
     OPPONENT_CHOOSERS,
     SEARCH_COUNT_CAP,
     WAITS_NTH,
@@ -719,8 +720,12 @@ class DrawLink:
     #: Whether a condition of its own gates what the same ability takes from the hand
     #: ("Then discard a card unless you control another creature with power 2 or
     #: less", "Then if you don't control a legendary creature, put a card from your
-    #: hand on the bottom of your library"), which the gain is not under.
+    #: hand on the bottom of your library"), which the gain is not under; or it is
+    #: an offer for something else ("Then you may discard a nonland card. When you do").
     loss_if: bool = False
+    #: Whether such a loss is made "unless you pay" ("Then discard a card at random
+    #: unless you pay {E}{E}", CR 118.12a).
+    unless_paid: bool = False
     #: For such a loss "unless five or more mana was spent to cast that spell": that
     #: mana, 0 for any other condition.
     spent_under: int = 0
@@ -1366,6 +1371,7 @@ class _Hand:
     hand: str = ""
     keep_for_life: int | None = None
     loss_if: bool = False
+    unless_paid: bool = False
     spent_under: int = 0
     loss_unless: tuple[str, int] | None = None
     unless: tuple[tuple[str, ...], ...] = ()
@@ -1417,6 +1423,37 @@ def _gated_loss(root: object, node: object, gain: _Step) -> bool:
     )
 
 
+def _may_be_paid_off(root: object, node: object) -> bool:
+    """Whether a loss is made "unless you pay" (:attr:`DrawLink.unless_paid`); not
+    "unless you discard a land card", which has its own cards (:attr:`DrawLink.unless`).
+    """
+    price = effect_wrapper_field(root, node, "unless_pay")
+    asked = {tag_of(leaf) for leaf in iter_cost_leaves(getattr(price, "cost", None))}
+    return bool(asked) and "Discard" not in asked
+
+
+def loss_condition(unit: AbilityUnit) -> object | None:
+    """The one condition on the game a discard of ``unit`` is made under."""
+    for node in unit.iter_typed():
+        if tag_of(node) in ("Discard", "DiscardCard"):
+            asked = _all_of(effect_owner_condition(unit.node, node))
+            game = [one for one in asked if _on_the_game(one)]
+            return game[0] if len(game) == 1 else None
+    return None
+
+
+def _pays_for_more(root: object, node: object) -> bool:
+    """Whether a discard after the gain is an offer of its own ("Draw two cards. Then
+    you may discard a nonland card. When you do, ~ deals 4 damage to target creature"):
+    made as often as what waits on it is counted, at the one condition value, and not
+    with every gain (:attr:`DrawLink.loss_if`)."""
+    if not effect_owner_optional(root, node):
+        return False
+    after = effect_wrapper_field(root, node, "sub_ability")
+    asked = _all_of(getattr(after, "condition", None))
+    return any(tag_of(one) in DONE_CONDITIONS for one in asked)
+
+
 def _takes(
     tree: ConceptTree,
     unit: AbilityUnit,
@@ -1450,7 +1487,12 @@ def _takes(
             else:
                 n, _kind, _counts = count_amount(getattr(node, "count", None))
                 out.discards = _add(out.discards, n)
-                out.loss_if = out.loss_if or _gated_loss(root, node, steps[at])
+                out.loss_if = (
+                    out.loss_if
+                    or _gated_loss(root, node, steps[at])
+                    or (i > at and _pays_for_more(root, node))
+                )
+                out.unless_paid = out.unless_paid or _may_be_paid_off(root, node)
                 out.spent_under = out.spent_under or _mana_spent(
                     effect_owner_condition(root, node), "LT"
                 )
@@ -1474,8 +1516,9 @@ def _takes(
             # pick of the land its cost returns)
             if how == "met" or _whose(tree, unit, root, node, None) != whose:
                 continue
-            # an escape the controller declines ("unless you waterbend {2}"): the
-            # discard happens, read in full (the owner's G58)
+            # an escape the controller pays when they can ("unless you waterbend
+            # {2}"): the discard is made on the rest
+            out.unless_paid = True
             out.discards = _add(out.discards, n)
             out.discard_when = out.discard_when or _when(i, at)
         elif (
@@ -2220,6 +2263,7 @@ def _gain_facts(read: _Read, at: int, whose: str, hands: _Hands) -> dict[str, An
         "discard_random": took.discard_random,
         "returned": took.returned,
         "loss_if": took.loss_if,
+        "unless_paid": took.unless_paid,
         "spent_under": took.spent_under,
         "loss_unless": took.loss_unless,
         "unless": took.unless,

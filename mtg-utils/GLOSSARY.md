@@ -545,6 +545,8 @@ A "you may" of the controller's with nothing to give up. No condition.
 The controller picks between outcomes at no cost: a mode, a mode chosen as the card
 enters, declining an option. The number reads the outcome that is best for the thing
 it counts.
+_Avoid_: calling a permanent of your choice that you must give up a free choice. It is
+the least you have of the kinds the card allows.
 
 **Cost**:
 Something given up for an effect, wherever the card writes it: before the colon of an

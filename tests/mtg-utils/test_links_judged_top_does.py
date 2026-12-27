@@ -175,16 +175,16 @@ def test_a_historic_permanent_may_be_an_artifact_or_a_saga():
 @pytest.mark.parametrize(
     ("name", "part", "by_hand"),
     [
-        # .88 arrivals x the .97 of opponents with no Vehicle to give
-        ("Momentum Breaker", "theirs", 0.85),
-        # the turned back's deaths, .22 a copy, x the .72 with no spare artifact
-        ("Pyretic Prankster // Glistening Goremonger", "turned over: theirs", 0.158),
+        # .88 arrivals x the .93 of its own logged takes that were a creature
+        ("Momentum Breaker", "theirs", 0.82),
+        # the turned back's deaths, .22 a copy, x the .79 counted so
+        ("Pyretic Prankster // Glistening Goremonger", "turned over: theirs", 0.174),
     ],
 )
 def test_a_victim_gives_a_creature_where_they_have_not_the_other(name, part, by_hand):
-    """A creature or Vehicle of their choice: a creature but where the opponent has the
-    other kind on that turn, by the counted boards; a quarter is "any permanent"."""
-    assert value(name, "removal", part) == pytest.approx(by_hand, abs=0.02)
+    """A creature or Vehicle of their choice: a creature as often as the card's own
+    games tell; a quarter is "any permanent"."""
+    assert value(name, "removal", part) == pytest.approx(by_hand, abs=0.01)
 
 
 def test_any_number_of_players_graveyards_go_whole():
@@ -428,12 +428,13 @@ def test_the_token_a_woken_lands_attack_makes_reads_its_own_count():
 
 # invariant: kills the mutation that leaves a victim's artifact tokens out
 def test_a_victim_with_an_artifact_token_may_give_that():
-    """Glistening Goremonger, "each opponent sacrifices an artifact or creature": turned
-    over .52 times a copy, dead while the game runs in .48 of them (turn 8), delivered
-    .95; an opponent has an artifact in .24 of boards or a token of one in .13, so a
-    creature goes in .66 of them. With the tokens left out it would be .177."""
-    got = value("Pyretic Prankster // Glistening Goremonger", "removal", OTHER_FACE)
-    assert got == pytest.approx(0.52 * 0.48 * 0.95 * 0.66, abs=0.01)
+    """Glistening Goremonger, "each opponent sacrifices an artifact or creature", on a
+    board that reads no card's own takes: .153 of its back's deaths a copy; an opponent
+    has an artifact in .24 of boards or a token of one in .13, so a creature goes in .66
+    of them. With the tokens left out it would be .115."""
+    name = "Pyretic Prankster // Glistening Goremonger"
+    got = value(name, "removal", OTHER_FACE, im.LIMITED)
+    assert got == pytest.approx(0.153 * 0.66, abs=0.007)
 
 
 # invariant: kills the mutation that drops CombatRelation from the read

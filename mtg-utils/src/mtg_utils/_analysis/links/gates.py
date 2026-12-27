@@ -2134,6 +2134,7 @@ def _over_its_turns(
     """The chance that everything ``asked`` is there, over the turns ``link`` is used;
     of a line that waits each turn and is used once, that it ever is. ``whole``: files
     count all the line waits for."""
+    from mtg_utils._analysis.links import land_uses
     from mtg_utils._analysis.links.impact import (
         PASSED_STEPS,
         cast_turns,
@@ -2154,6 +2155,9 @@ def _over_its_turns(
     weights = (turn_weights if used_again and not waits else cast_turns)(
         printed_value(card), board, stays_as(card)
     )
+    if waits and land_uses.counted(getattr(one, "use_kind", "")):
+        # a land kept till all it asks is there, on the turns such lands are given up
+        weights = land_uses.uses(one.use_kind, board)
     every = sum(w for _turn, w in weights)
     if not every:
         return None

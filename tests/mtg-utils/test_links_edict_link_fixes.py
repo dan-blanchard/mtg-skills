@@ -233,7 +233,7 @@ def test_a_looped_it_is_every_object_of_its_population():
         # another player's side their payment is their choice, the one
         # condition value (ONE-VALUE), 0.70 x Damnation's 1.9251 / 1.2540 (before the hold's level; repinned after slice H) /
         # 6.1879 (before the hold's level; repinned after slice H); on your own side your "unless" is your option, declined
-        # (G58): Damnation's 1.4113 / 1.1235 / 1.9960 (Brawl's two repinned
+        # (whether you would pay is the backlog's): Damnation's 1.4113 / 1.1235 / 1.9960 (Brawl's two repinned
         # from the code after slice L, the owner's decision 45; 1.3831 /
         # 1.2363 at 9.115 turns) in full. Was 0.
         (LIMITED, "theirs", 0.70 * 1.9251),

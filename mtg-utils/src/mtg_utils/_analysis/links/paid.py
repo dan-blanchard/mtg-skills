@@ -43,15 +43,16 @@ import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, NamedTuple
 
-from mtg_utils._analysis.links import land_uses, own_counts
+from mtg_utils._analysis.links import land_uses, own_counts, picks
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cost_changes import FREE_CAST
 from mtg_utils._analysis.links.effect_events import TAPS_ITSELF
 from mtg_utils._analysis.links.labels import blinks
+from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
 
     from mtg_utils._analysis.links.boosts import BoostLink
     from mtg_utils._analysis.links.deaths import DeathLink
@@ -75,6 +76,9 @@ NOTHING_BOUGHT = "not paid: nothing it buys is counted"
 #: the row that says how often it does.
 BROUGHT_HOME = "brought home by its own ability: sometimes"
 HOME_ROW = "R2E.home.n2"
+#: The verb of an exploit's sacrifice, and what it buys (:func:`_exploits`).
+EXPLOIT = "Exploit"
+EXPLOITED = "its exploit"
 #: The kinds of a price that is no creature, and the creature it may fall back on.
 LAND = "land"
 TOKEN = "token"
@@ -137,9 +141,11 @@ class Bought(NamedTuple):
 
 
 def is_payment(link: DeathLink) -> bool:
-    """Whether a leave link is a permanent of yours given up as a price: a cost, or what
-    an "if you do" waits on (``DeathLink.paid_on_resolution``)."""
-    return link.whose in _YOURS and (link.role == "cost" or link.paid_on_resolution)
+    """Whether a leave link is a permanent of yours given up as a price: a cost, what
+    an "if you do" waits on (``DeathLink.paid_on_resolution``), or the creature an
+    exploit may take for its "when this creature exploits a creature" (CR 702.110a)."""
+    offered = link.paid_on_resolution or link.verb == EXPLOIT
+    return link.whose in _YOURS and (link.role == "cost" or offered)
 
 
 def is_given_up(role: str, got: Any) -> bool:  # noqa: ANN401 - any family's link
@@ -170,6 +176,7 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     from mtg_utils._analysis.links import noncreature_impact as nc
     from mtg_utils._analysis.links import save_impact as sv
     from mtg_utils._analysis.links.boosts import card_boost_links
+    from mtg_utils._analysis.links.draw_impact import link_cards
 
     row = fa.by_name("leave" if hasattr(link, "role") else "draw")
     unit = row.unit(link)
@@ -180,6 +187,9 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     equips = bi.equips_paid(card, unit, board)
     if equips is not None:
         return Bought(equips, (EQUIPS,), counted=True)
+    if getattr(link, "verb", "") == EXPLOIT:
+        exploits = _exploits(card, board)
+        return Bought(exploits, (EXPLOITED,) if exploits is not None else ())
     # what the line does: whether it waits on the payment, its option, its family's
     # word, its uses, what it kills (none for another effect)
     does: list[tuple[bool, Any, str, float | None, float | None]] = []
@@ -238,6 +248,8 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                 if found and used is not None and _only_its_rider(link, got):
                     # as often as the tap finds a creature, "if you do" once
                     used = min(used, found) * board.conditional
+                if used and _seen_first(card, link, got):
+                    used *= link_cards(got).gained / (got.amount or 1)
                 if found and _its_own_land(link):
                     used = _with_its_target(fam.name, got, used, found, card, board)
                 if used is None and at_once.own_made(link):
@@ -317,7 +329,7 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     # beside another effect a save is one more thing a use may be for ("Choose one -")
     does += saves
     said = tuple(dict.fromkeys(word for _waits, _option, word, *_rest in does))
-    paid = _its_own_count(card, link, unit, board) if does else None
+    paid = _logged(card, link, unit, board, read=True) if does else None
     if paid is not None:
         return Bought(paid, said, counted=True)
     most: dict[Any, float] = {}
@@ -335,26 +347,75 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
             # spell's price is paid with every cast)
             most[option] = min(most[option], kills[option] / chance)
     known = does and all(used is not None for *_kind, used, _kills in does)
-    return Bought(
-        _any_of(list(most.values()), rate or 0.0) if known else None, said, chance
-    )
+    uses = _any_of(list(most.values()), rate or 0.0) if known else None
+    if handed or not does:
+        logged = _logged(card, link, unit, board, read=False)
+        if logged is not None:
+            uses = logged if uses is None else min(uses, logged)
+    return Bought(uses, said, chance)
 
 
-def _its_own_count(card: dict, link: Any, unit: str, board: Board) -> float | None:  # noqa: ANN401
+def _seen_first(card: dict, link: Any, got: Any) -> bool:  # noqa: ANN401
+    """Whether the card that ``link``, a payment made as the ability resolves, buys
+    leave to play lies there to be seen before it is made ("exile the top card of that
+    player's library. Then you may sacrifice another creature or artifact. If you do,
+    you may play the exiled card this turn"; CR 608.2c): it is made only for a card that
+    is played."""
+    from mtg_utils._analysis.links.gates import unit_named
+
+    steps = getattr(link, "instruction", "").split("|")[2:-1]
+    unit = unit_named(card, getattr(got, "unit", ""))
+    if getattr(got, "route", "") != "play" or not _on_resolution(link) or unit is None:
+        return False
+    node, before = unit.node, []
+    for step in steps:
+        before.append(tag_of(getattr(node, "effect", None)))
+        node = getattr(node, step, None)
+    return "ExileTop" in before
+
+
+def _logged(
+    card: dict,
+    link: Any,  # noqa: ANN401 - any family's link
+    unit: str,
+    board: Board,
+    *,
+    read: bool,
+) -> float | None:
     """How often the line ``unit`` of ``link``, a payment, was paid by its own count:
-    every logged use was paid for (CR 602.2b), whatever it then found. ``None`` where
-    the count does not hold that (an offer whose accepted share nobody counted), or no
-    number of what it buys reads it (G793)."""
+    every logged use was paid for (CR 602.2b), whatever it then found. ``read``: whether
+    a number of what it buys has a reading of its own; the count then stands only where
+    it takes our reading's place and that number reads it too (G793). Else (an Aura
+    moved for another permanent) there is no reading of the purchase to hold it to
+    (G793 (2)), and the count, a ceiling as well, is the most it is paid. ``None``: no
+    count, or one that does not hold that (an offer whose taken share nobody counted, a
+    line the log lists short)."""
     from mtg_utils._analysis.links import prices
 
     held = getattr(own_counts.where_read(card, link, board), "own_use", None)
-    if held is None or not held.holds:
+    if held is None or (held.accepted is None and _on_resolution(link)):
         return None
-    if held.accepted is None and _on_resolution(link):
-        return None
-    if not prices.bought_by_its_count(card, unit, board):
-        return None
-    return sum(held.uses) * held.taken
+    if read:
+        stands = held.holds and prices.bought_by_its_count(card, unit, board)
+    else:
+        short = held.mark in (own_counts.AT_LEAST, own_counts.REST)
+        stands = not short and not _uncounted(card, link, board)
+    return sum(held.uses) * held.taken * held.ceiling_times if stands else None
+
+
+def _exploits(card: dict, board: Board) -> float | None:
+    """How often the exploit of ``card`` gives a creature up: as often as its "when this
+    creature exploits a creature" goes off, which is each time it did (CR 702.110b).
+    ``None``: it has no such line."""
+    from mtg_utils._analysis.links import effect_events_impact as ei
+
+    exploited = [
+        ei.unit_uses(card, tree.name, index, board)
+        for tree in trees_for(card)
+        for index, unit in enumerate(tree.units)
+        if unit.trigger_event == "exploited"
+    ]
+    return max(exploited, default=None)
 
 
 def _worth_nothing(got: Any, why: str) -> bool:  # noqa: ANN401 - any family's link
@@ -687,8 +748,9 @@ def counted(card: dict, board: Board) -> Callable[[DeathLink, float], float]:
         uses = buys.uses
         if uses is None and _uncounted(card, link, board):
             return 0.0
-        if uses is None:
-            own = min(own, _logged(card, link, board))
+        logged = _logged(card, link, link.ability, board, read=False)
+        if uses is None and logged is not None:
+            own = min(own, logged)
         most = _NOTHING if uses is None else uses * (link.amount or 1)
         # a price names what is given up and finds it as often as it is paid: a
         # narrowing's weight ("two Saprolings", .1 of a creature) is a removal's
@@ -709,16 +771,6 @@ def counted(card: dict, board: Board) -> Callable[[DeathLink, float], float]:
         return got * price(link)
 
     return read
-
-
-def _logged(card: dict, link: DeathLink, board: Board) -> float:
-    """The most a payment for something no number sizes was made: as often as the line
-    was logged, where it has a count (Dauntless Dismantler's sweep of artifacts; the
-    Treasure that makes Capenna Express a creature)."""
-    held = own_counts.where_read(card, link, board).own_use
-    if held is None or held.mark in (own_counts.AT_LEAST, own_counts.REST):
-        return _NOTHING
-    return sum(held.uses) * held.taken * (held.ceiling_times or 1)
 
 
 def _a_land_will_do(link: DeathLink) -> bool:
@@ -795,27 +847,34 @@ def _with_its_target(
 
         return link_boosted(got, card, board).events / int(got.count)
     if used is not None and getattr(got, "conditional", False):
+        from mtg_utils._analysis.links import gates
+
         # "Activate only if ...": as often as what it buys (threshold)
-        return used * board.conditional
+        met = gates.share(got, card, board)
+        if met is not None and fam not in ("leave", "boost"):
+            return used  # (its uses are on those turns alone: ``gates.gated``)
+        return used * (board.conditional if met is None else met)
     return used
 
 
 def _kinds(link: DeathLink) -> Kinds | None:
-    """What ``link``, a price, may be paid with besides a creature. ``None``: no
-    payment of yours that loses a permanent, the card itself (but a land for its own
-    ability), a granted ability's, a plain creature, or a narrowing the supply has no
-    column for."""
+    """What ``link``, a price or a pick of yours (:func:`picks.yours`), may be paid
+    with besides a creature. ``None``: no payment of yours that loses a permanent, the
+    card itself (but a land for its own ability), what a granted ability has its bearer
+    give up of itself, a plain creature, or a narrowing the supply has no column for."""
     from mtg_utils._analysis.links import noncreature_impact as nc
 
     if _its_own_land(link):
         return Kinds("", artifact=False, enchantment=False, land=True)
     types = set(link.types)
+    handed = link.role == "cost" and link.delivery.startswith("granted")
     if (
-        not is_payment(link)
+        not (is_payment(link) or picks.yours(link))
         or link.whose != "yours"
+        or link.of_all
         or link.back
         or link.to not in ("graveyard", "exile")
-        or (link.role == "cost" and link.delivery.startswith("granted"))
+        or (handed and link.acts_on == "itself")
         or types <= {"Creature", "Planeswalker"}
     ):
         return None
@@ -926,9 +985,10 @@ def _uncounted(card: dict, link: Any, board: Board) -> bool:  # noqa: ANN401
 
 
 def split(card: dict, link: DeathLink, board: Board) -> dict[str, float]:
-    """What one payment gives up over a game by kind, before :func:`price`;
-    :data:`CREATURE` is what is left for one. Empty: no price this reads."""
-    from mtg_utils._analysis.links import having
+    """What one payment, or one pick of yours for nothing (:func:`picks.yours`), gives
+    up over a game by kind, before :func:`price`; :data:`CREATURE` is what is left for
+    one. Empty: no price this reads."""
+    from mtg_utils._analysis.links import gates, having
     from mtg_utils._analysis.links import noncreature_impact as nc
 
     kinds = _kinds(link)
@@ -938,13 +998,31 @@ def split(card: dict, link: DeathLink, board: Board) -> dict[str, float]:
         return {}
     if kinds.land and not link.creature and _netted(card, link):
         return {}
-    buys = bought(card, link, board)
-    uses = buys.uses
-    if uses is None and _uncounted(card, link, board):
-        return {}
-    most = _logged(card, link, board) if uses is None else uses
-    made = min(own, most) * (link.amount or 1)
-    made *= buys.chance
+    if picks.yours(link):
+        # given up for nothing, whenever its condition holds
+        met = gates.share(link, card, board)
+        made = own * (link.amount or 1) * (1 if met is None else met)
+        row = picks.counted(picks.on(card, link, board), board, yours=True)
+        if row is None and link.creature and not picks.takes_none(link, board):
+            # lands and tokens barred: a creature when nothing lesser is there
+            row = {
+                CREATURE: sum(
+                    used * picks.a_creature(link, board, round(turn), yours=True)
+                    for turn, used, _takes in turns
+                )
+                / own
+            }
+        if row is not None:
+            return _as_counted(made, row, _there(kinds, turns[0][0]), kinds)
+    else:
+        buys = bought(card, link, board)
+        uses = buys.uses
+        if uses is None and _uncounted(card, link, board):
+            return {}
+        if uses is None:
+            uses = _logged(card, link, link.ability, board, read=False)
+        made = (own if uses is None else min(own, uses)) * (link.amount or 1)
+        made *= buys.chance
     if takes_or_discards(card, link):
         # "sacrifice an artifact or discard a card": one of the two
         given_up = (
@@ -966,8 +1044,71 @@ def split(card: dict, link: DeathLink, board: Board) -> dict[str, float]:
         # a Food is no creature: with none there the price is paid its other way
         # (forage's three cards of your graveyard), and no permanent is lost
         return out
+    if TOKEN in out and link.creature:
+        # one of the card's own is given first, where it is still there
+        fits = frozenset({kinds.token.removeprefix(_NAMED_TOKEN)})
+        its_own = min(made, _tokens_it_brings(card, fits, link, board))
+        out[TOKEN] = max(out[TOKEN], its_own * qp.step("even"))
+    elif board.own_counts and _creature_or_artifact(link, kinds):
+        # "another creature or artifact": its own Treasure or 1/1 goes first too (where
+        # a card's own counts are read), and the average board pays the rest
+        fits = frozenset(kind.lower() for kind in link.types)
+        its_own = min(made, _tokens_it_brings(card, fits, link, board))
+        if its_own:
+            first = its_own * qp.step("even")
+            out = {kind: gone * (1 - first / made) for kind, gone in out.items()}
+            out[TOKEN] = first
     out[LAND if kinds.land else CREATURE] = made - sum(out.values())
     return out
+
+
+def _as_counted(
+    made: float, row: Mapping[str, float], there: Mapping[str, float], kinds: Kinds
+) -> dict[str, float]:
+    """``made`` picks of yours by the counted ``row`` (``picks.counted``): creatures and
+    lands as counted, the rest among the kinds there are, as often as each is there."""
+    out = {CREATURE: made * row["creature"], LAND: made * row.get("land", 0.0)}
+    rest, some = made - sum(out.values()), sum(there.values())
+    out |= {kind: rest * share / some for kind, share in there.items() if some}
+    return out if kinds.land else {k: v for k, v in out.items() if k != LAND}
+
+
+def _creature_or_artifact(link: DeathLink, kinds: Kinds) -> bool:
+    """Whether ``link`` is paid with a creature or an artifact, any of them."""
+    return link.creature and kinds.artifact and not (kinds.land or link.narrowed)
+
+
+def _tokens_it_brings(
+    card: dict, fits: frozenset[str], link: DeathLink, board: Board
+) -> float:
+    """How many tokens of a type in ``fits`` the card's triggers bring ("When this
+    creature enters, create a Treasure token"): without a price of their own, as an
+    activated ability's are not, nor what ``link``, the payment, itself buys. A trigger
+    other cards set off as often as the log has it for the decks that hold the card."""
+    from mtg_utils._analysis.links import effect_events_impact as ei
+    from mtg_utils._analysis.links import fed, gates
+    from mtg_utils._card_ir.crosswalk.reads import fixed_count
+
+    at = gates.unit_of(card, link)
+    pays = "" if at is None else f"{at[0].name}|{at[1]}"
+    brought = 0.0
+    for tree in trees_for(card):
+        for index, unit in enumerate(tree.units):
+            named = f"{tree.name}|{index}"
+            if unit.origin != "trigger" or named == pays:
+                continue
+            many = sum(
+                fixed_count(getattr(effect.node, "count", None)) or 1
+                for effect in unit.effects
+                if fits & {one.lower() for one in fed.token_made(tree, effect.node)}
+            )
+            if many:
+                uses = ei.unit_uses(card, tree.name, index, board)
+                logged = own_counts.use(card, named) if board.own_counts else None
+                if logged is not None and logged.set_off == own_counts.PRINTED_ONLY:
+                    uses = max(uses, sum(logged.uses) * logged.taken)
+                brought += many * uses
+    return brought
 
 
 def _payments(card: dict) -> tuple[DeathLink, ...]:
@@ -995,8 +1136,9 @@ def is_an_arm(link: DeathLink) -> bool:
 
 
 def given(card: dict, board: Board) -> dict[str, tuple[float, list[DeathLink]]]:
-    """:func:`split` over the card's payments by kind, a creature's part aside, each
-    times :func:`price`, with the links it reads, on each way to cast the card
+    """:func:`split` over the card's payments and its picks of yours for nothing
+    ("sacrifice a permanent unless ...") by kind, a creature's part aside, each times
+    :func:`price`, with the links it reads, on each way to cast the card
     (``ways.card_ways``: they share out one cast)."""
     from mtg_utils._analysis.links.ways import card_ways
 
@@ -1105,6 +1247,9 @@ def words(card: dict, links: list[DeathLink], board: Board) -> tuple[str, ...]:
     """The words of a payments' figure: what each was paid for, or its own rate."""
     out = []
     for link in links:
+        if picks.yours(link):
+            out.append(picks.word(card, link, board))
+            continue
         got = bought(card, link, board)
         if got.what:
             out.append(f"{PAID_FOR}: {', '.join(got.what)}")

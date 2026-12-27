@@ -168,6 +168,8 @@ LANDER = "unsized: a token that puts a land (a Lander): reads nothing"
 #: A part of a sized link: a ritual's mana read at its measured share, pooled over
 #: adjacent turns to 2,000 turns (the owner's decision 21 of 2026-12-16).
 POOLED = "measured, pooled over turns"
+#: Mana a Saga's later chapter adds, at the share of any extra mana on its turn.
+AT_ITS_STEP = "at its own step, wanted or not: the share of any extra mana that turn"
 #: Row R2M.G4: a land put only if the card looked at off a library is one.
 IF_A_LAND = "quick pass: a land put as often as the card looked at is one"
 #: A part of a sized link: a ritual's net mana past the net the pooled share was
@@ -814,16 +816,22 @@ def _as_a_ritual(
     """Row Q5.4's reading of one-shot mana a permanent adds: the ritual's reading
     (:class:`_RitualShares`: its net, read to the net the share was measured on, at
     the pooled share of its turn of use; the turn and the uses ``mana_made``'s own),
-    status quick pass; ``(0, ONE_SHOT)`` where :func:`reads_as_a_ritual` refuses it
-    or it makes no net mana."""
+    status quick pass. A Saga's chapter past its first comes as your first main phase
+    begins, whether you want the mana or not (CR 505.4): the share of any extra mana of
+    that turn, not a ritual's, cast when it is wanted. ``(0, ONE_SHOT)`` where
+    :func:`reads_as_a_ritual` refuses it or it makes no net mana."""
     if not reads_as_a_ritual(link):
         return 0.0, ONE_SHOT
-    shares = _RitualShares(board, spend(link).kinds)
+    forced = (link.chapter or 0) > 1
+    kinds = spend(link).kinds
+    shares = _Shares(board, kinds) if forced else _RitualShares(board, kinds)
     got = mi.link_mana(link, card, board, share=shares)
     if not got:
         return 0.0, ONE_SHOT
     if note is not None:
         note(qp.QUICK)
+    if isinstance(shares, _Shares):
+        return got, AT_ITS_STEP
     return got, RITUAL_BEYOND if shares.beyond else POOLED
 
 

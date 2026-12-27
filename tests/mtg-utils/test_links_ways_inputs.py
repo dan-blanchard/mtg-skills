@@ -30,7 +30,8 @@ def test_the_input_says_what_it_is():
 
 
 def test_one_module_reads_the_file():
-    """The ways to cast alone: a second reader is a second reading of one count."""
+    """The ways to cast, the picks among permanents and the discard "unless you pay", one
+    reader each: a second one is a second reading of one count."""
     readers = []
     for path in SRC.rglob("*.py"):
         if path.name == "ways_inputs.py":
@@ -48,4 +49,4 @@ def test_one_module_reads_the_file():
                 names = [a.name for a in node.names]
             if any(n.rsplit(".", 1)[-1] == "ways_inputs" for n in names):
                 readers.append(path.name)
-    assert set(readers) == {"ways.py"}
+    assert set(readers) == {"ways.py", "picks.py", "draw_impact.py"}

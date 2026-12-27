@@ -100,7 +100,9 @@ from mtg_utils._analysis.links import (
     five_colours,
     how_many,
     nth_event,
+    own_casts,
     own_counts,
+    picks,
     token_learned,
 )
 from mtg_utils._analysis.links import arrivals_impact as ar
@@ -187,16 +189,20 @@ from mtg_utils._analysis.links.ways import (
     Price,
     alternative_price,
     as_cast,
+    asked_for_its_size,
     beside_price,
     best_ways,
     card_casts,
     card_ways,
     cast_on,
+    emerge_price,
     gift_kind,
     gift_price,
+    given_up_at,
     given_ways,
     is_price,
     is_stated,
+    lands_at_least,
     mana_arm,
     must_pay,
     other_payment,
@@ -744,17 +750,21 @@ def _draw_value(
     return max(abs(got.worth), got.gained)
 
 
-def _gained_status(card: dict, board: Board) -> str | None:
+def _gained_status(card: dict, board: Board) -> tuple[str | None, tuple[str, ...]]:
     """The cards-gained figure's status: the worst input its own sized links
     noted (the readout's rule, ``value_readout._status``, read on the gaining and
     selecting links alone, so a discard part's QUICK PASS does not mark it);
-    ``None`` where none is noted."""
+    ``None`` where none is noted. Beside it the noted inputs that err one way, as
+    words."""
     noted: list[str] = []
+    said: list[str] = []
     for link in di.counted_links(card):
         names: list[str] = []
         if _draw_value(card, link, None, board, names.append):
             noted += [di.input_status(name, board, link) for name in names]
-    return worst_status(status for status in noted if status)
+            said += [name for name in names if name in di.ERR_ONE_WAY]
+    worst = worst_status(status for status in noted if status)
+    return worst, tuple(dict.fromkeys(said))
 
 
 def _draw_why(card: dict, link: DrawLink, board: Board) -> str:
@@ -1366,6 +1376,7 @@ def _leave_read(
                 *((PARTNER_WAIT,) if waits else ()),
                 *((OR_A_SPELL,) if or_spell else ()),
                 *((im.WAITED_FOR,) if waited else ()),
+                *picks.words(card, own, board, mine=False),
             ),
         ),
         *(
@@ -1383,8 +1394,11 @@ def _leave_read(
                 if part == pa.PAID
                 else tuple(dict.fromkeys(one.word for one in fights if one.word))
                 if part == YOUR_FIGHTER
-                else (pa.BROUGHT_HOME,)
-                if part == "yours" and home
+                else (
+                    *((pa.BROUGHT_HOME,) if home else ()),
+                    *picks.words(card, own, board),
+                )
+                if part == "yours"
                 else (),
             )
             for part in lost
@@ -2318,8 +2332,9 @@ def _draw_read(
     # below zero: the card they draw again in place of a new one
     creature, other = di.draws_not_drawn(card, board)
     missed = creature + other
+    status, words = _gained_status(card, board)
     return (
-        Figure(YOURS, di.cards_gained(card, board), CARDS, _gained_status(card, board)),
+        Figure(YOURS, di.cards_gained(card, board), CARDS, status, words),
         Figure(
             DRAW_THEIRS_GAINED,
             gained + missed,
@@ -2370,6 +2385,7 @@ def _mana_read(
             mu.ARRIVAL,
             mu.MADE_LAND,
             mu.POOLED,
+            mu.AT_ITS_STEP,
             mu.RITUAL_BEYOND,
             mu.HELD,
             mu.KIND_SHARE,
@@ -2708,6 +2724,8 @@ FAMILIES: tuple[Family, ...] = (
             if bk.is_blink(link) or bk.is_reuse(link)
             else fi.fighter_lost(card, link, board).word
             if link.fights_theirs
+            else picks.word(card, link, board)
+            if picks.takes_none(link, board)
             else SIZE_UNREAD
             if im.size_unread(card, link, board)
             else ("" if link.creature else nc.zero_word(link, board))
@@ -4780,6 +4798,25 @@ _GIVEN_UP = {
 }
 
 
+#: The word of a price whose share of the card's own casts is counted
+#: (``ways.given_up_at``).
+GIVEN_COUNTED = "given up on the counted share of its own casts"
+#: The words of what is given up in place of mana by a card nobody counted
+#: (:func:`_casts_in_place_of_mana`), and of the creature an emerge takes, whose mana
+#: value comes off the cost.
+IN_PLACE_OF_MANA = (
+    "stated: given up on the casts made before the lands for the mana were there, the "
+    "mana paid on the rest (by the counted ones HIGH for an emerge, LOW for a "
+    "choice of costs)"
+)
+#: The word of a price that takes mana off, on a card nobody counted.
+FOR_ITS_CUT = "stated: as often as the counted cards whose payment takes mana off"
+WORN_CREATURE = (
+    "HIGH: the creature taken is an average one of its low mana value (stated), out "
+    "for a while: worth less than a fresh one"
+)
+
+
 def price_unit(price: Price) -> str:
     """The unit of what ``price`` gives up, "" for nothing of yours."""
     return _GIVEN_UP.get(price.row.partition(":")[0], "")
@@ -4795,25 +4832,75 @@ def price_paid(card: dict, board: Board) -> Figure | None:
     if must is not None and must.returns:
         casts = sum(_casts_of(card, way, on) for way, on in card_ways(card, board))
         return Figure(pa.PAID, casts, _GIVEN_UP[must.returns], QUICK)
-    if given is None or mana_arm(card) is not None or given.price.beside:
+    unit = "" if given is None else price_unit(given.price)
+    if given is None or not unit:
         return None
-    unit = price_unit(given.price)
-    if not unit:
+    if mana_arm(card) is not None or given.price.beside:
+        casts = _casts_in_place_of_mana(card, board)
+        if casts is None:
+            return None
+        worn = () if emerge_price(card) is None else (WORN_CREATURE,)
+        often = IN_PLACE_OF_MANA if given_up_at(card, board) is None else GIVEN_COUNTED
+        said = (often, *worn)
+        return Figure(pa.PAID, casts * given.price.count, unit, QUICK, said)
+    _share, said = _beside_its_casts(card, given, board)
+    paid = paid_casts(card, given) * given.price.count
+    return Figure(pa.PAID, paid, unit, QUICK, said)
+
+
+def _casts_in_place_of_mana(card: dict, board: Board) -> float | None:
+    """The casts of ``card``, one that gives something up IN PLACE of mana ("sacrifice
+    an artifact or creature or pay {4}", CR 118.8; emerge, CR 702.119a; a Flare, CR
+    118.9), that did: the counted share of its own (``ways.given_up_at``: the mana spent
+    tells), else those on turns its player has not the lands for the mana (stated: a
+    Treasure or a Spawn may have paid, and a spare one is given with the lands there).
+    ``None`` where its own casts are not read: it is cast there when a card of the whole
+    mana is."""
+    way, on = card_ways(card, board)[0]
+    if not own_casts.are_read(on):
         return None
-    return Figure(pa.PAID, paid_casts(card, given) * given.price.count, unit, QUICK)
+    counted = given_up_at(card, board)
+    if counted is not None:
+        return counted * _casts_of(card, way, on)
+    return sum(
+        n * on.reaches[turn] * (1 - lands_at_least(way["cmc"], on, turn))
+        for turn, n in _cast_turns_of(card, way, on)
+    )
 
 
 def paid_casts(card: dict, given: Given) -> float:
-    """The casts a seen copy makes on the way that pays."""
+    """The casts a seen copy makes on the way that pays, of a removal that pays for its
+    size those the smaller one would not do for (:func:`_beside_its_casts`)."""
+    share, _said = _beside_its_casts(card, given, given.paying()[1])
     # a copied spell's casts are doubled for its figures, not for its price
-    return _casts_of(card, *given.paying()) / (1 + int(given.price.copies))
+    return share * _casts_of(card, *given.paying()) / (1 + int(given.price.copies))
+
+
+def _beside_its_casts(
+    card: dict, given: Given, board: Board
+) -> tuple[float, tuple[str, ...]]:
+    """What the casts of the way that pays are still multiplied with for its price, and
+    the word of how often that is. Where a board reads the cards' own counts the way
+    itself is on the casts that paid (``ways._as_often_as_given``), so its price and
+    what it buys stand at one share; elsewhere it is on all that could."""
+    share, said = asked_for_its_size(given, board)
+    if not board.own_counts:
+        return share, said
+    if given_up_at(card, board) is not None:
+        said = (GIVEN_COUNTED,)
+    elif given.price.cut:
+        said = (FOR_ITS_CUT,)
+    return 1.0, said
 
 
 def _casts_of(card: dict, way: dict, on: Board) -> float:
     """The casts a seen copy makes of ``card`` on one ``way`` to cast it."""
+    return sum(n * on.reaches[turn] for turn, n in _cast_turns_of(card, way, on))
+
+
+def _cast_turns_of(card: dict, way: dict, on: Board) -> Iterable[tuple[int, float]]:
     cls = im.arrival_class(im.stays_as(card))
-    turns = on.arrival.turns(way["cmc"], on.reaches, cls)
-    return sum(n * on.reaches[turn] for turn, n in turns)
+    return on.arrival.turns(way["cmc"], on.reaches, cls)
 
 
 def gift_word(card: dict) -> str:

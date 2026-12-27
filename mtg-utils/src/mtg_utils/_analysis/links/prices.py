@@ -72,7 +72,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     or_arms,
     tag_of,
 )
-from mtg_utils._card_ir.trees import trees_for
+from mtg_utils._card_ir.trees import phase_records_for, trees_for
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.deaths import DeathLink
@@ -87,6 +87,7 @@ if TYPE_CHECKING:
 TAPPED = "other_permanents_tapped"
 OWN_COUNTERS, OTHER_COUNTERS = "own_counters", "other_counters"
 KEPT = "mana"
+YARD = "graveyard_cards"
 ITSELF = "the_card"
 #: What another family's figure holds (``paid.given``, ``draw_impact.cards_lost``,
 #: ``life_impact.life_moved``): said here only where it is not paid.
@@ -126,12 +127,17 @@ IN_PLACE = (
     "a permanent given in place of its mana, handed out apart with the mana it saves"
 )
 IDLE_PAYS = "a land, an artifact or an idle permanent pays: no price"
+YARD_FREE = "priced at nothing: no number gives a card in your graveyard a worth"
+FORAGE_FREE = (
+    "priced at nothing: three cards of your graveyard go before a Food, and no number "
+    "gives those a worth"
+)
 A_CAST_ALLOWED = "open: asked of each cast it allows, and nobody counts those here"
 
 _SADDLE, _SADDLED, _ENLISTED = "Saddle", "IsSaddled", "Enlisted"
 _BECOMES_SADDLED, _SADDLER = "BecomesSaddled", "SaddledSource"
 _UPKEEP_LEAF, _TAP_LEAF, _COUNTER_LEAF = "PerCounter", "TapCreatures", "RemoveCounter"
-_PLUS_ONE, _EXILED = "P1P1", "Exile"
+_PLUS_ONE, _EXILED, _FORAGE = "P1P1", "Exile", "Forage"
 #: The events of your own attack, after the attackers are chosen (CR 508.1).
 _ATTACKS = frozenset({"Attacks", "AttackersDeclared", "YouAttack", _ENLISTED})
 #: The steps of a turn from which a creature tapped has fought already.
@@ -651,6 +657,8 @@ def _price_of(
         return _tapped(card, tree, at, key, one, board)
     if one.what in (OWN_COUNTERS, OTHER_COUNTERS) and one.leaf == _COUNTER_LEAF:
         return _counter(card, tree, at, key, one, board)
+    if one.what == YARD:
+        return Price(f"{tree.name}|{at}", YARD, one.leaf, one.count, word=YARD_FREE)
     if one.what == KEPT and one.leaf == _UPKEEP_LEAF:
         return _kept(card, tree, at, key, one, board)
     if one.what == ITSELF and one.leaf == _EXILED and _ends_its_land(tree, at):
@@ -658,6 +666,32 @@ def _price_of(
     if one.what in _GIVEN and one.when in ("activation", "resolution"):
         return _unpaid(card, tree, at, one, board)
     return None
+
+
+def _foraged(tree: ConceptTree) -> list[Price]:
+    """The forage a line has you do (CR 701.61a): no payment of the line's typed terms,
+    for what waits on it stands on another line ("Whenever you forage")."""
+    return [
+        Price(f"{tree.name}|{index}", YARD, _FORAGE, None, word=FORAGE_FREE)
+        for index, unit in enumerate(tree.units)
+        if any(tag_of(effect.node) == _FORAGE for effect in unit.effects)
+    ]
+
+
+def _second_cast_taps(card: dict) -> list[Price]:
+    """The creatures a second cast taps in place of its mana ("Flashback—Tap three
+    untapped creatures you control")."""
+    out: list[Price] = []
+    for record in phase_records_for(str(card.get("oracle_id") or "")):
+        for held in record.get("keywords") or ():
+            for kind, cost in held.items() if isinstance(held, dict) else ():
+                data = cost.get("data") if isinstance(cost, dict) else None
+                if not isinstance(data, dict) or data.get("type") != _TAP_LEAF:
+                    continue
+                many = (data.get("requirement") or {}).get("count")
+                unit = f"{record['name']}|{kind}"
+                out.append(Price(unit, TAPPED, _TAP_LEAF, many, word=FOR_A_CAST))
+    return out
 
 
 def _of_casts_allowed(tree: ConceptTree) -> list[Price]:
@@ -692,6 +726,8 @@ def prices(card: dict, board: Board) -> tuple[Price, ...]:
                 option = _option(full, f"{tree.name}|{at}", key)
                 out.append(replace(got, option=option))
         out += [*_keyword_taps(full, tree, board), *_of_casts_allowed(tree)]
+        out += _foraged(tree)
+    out += _second_cast_taps(full)
     return of_part(card, tuple(out))
 
 
@@ -699,6 +735,7 @@ def prices(card: dict, board: Board) -> tuple[Price, ...]:
 NO_FIGURE = "a price no figure holds"
 _TAKES = {
     TAPPED: "other permanents of yours tapped",
+    YARD: "cards of your graveyard exiled",
     OWN_COUNTERS: "of its own counters removed",
     OTHER_COUNTERS: "counters removed from permanents of yours",
     ELSE: "cards or counters of yours",
@@ -710,7 +747,9 @@ def no_figure_says(card: dict, board: Board) -> tuple[str, ...]:
     each with why. Words for a reader; nothing here is a number."""
     out: list[str] = []
     other = beside_price(card)
-    if other is not None and other.gives:
+    held = board.own_counts and own_counts.of(card) is not None
+    if other is not None and other.gives and not held:
+        # (where its own casts are read, ``families.price_paid`` holds it)
         out.append(f"{NO_FIGURE}, {card['name']}: {IN_PLACE}")
     for one in prices(card, board):
         if not one.value:

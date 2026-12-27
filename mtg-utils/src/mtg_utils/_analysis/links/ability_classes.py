@@ -35,7 +35,7 @@ from typing import Any
 
 from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ambush_impact as am
-from mtg_utils._analysis.links import answers, lock_impact, tap_impact
+from mtg_utils._analysis.links import answers, lock_impact, picks, tap_impact
 from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import blink_impact as bk
 from mtg_utils._analysis.links import boost_impact as bi
@@ -644,7 +644,8 @@ ATTACH_CARRIED = "N19"
 #: cleanup of the card's own tokens, a side that takes nothing (a blink read on the
 #: other side), damage to a battle, a size that is the card's own body's, the attach
 #: of a token read as worn, the card a price could have taken and did not, another copy
-#: of the card in a singleton deck. Beside a link
+#: of the card in a singleton deck, a permanent of your choice that may be a land or
+#: a token (no creature). Beside a link
 #: of another word such a link is no reason; ALONE its unit is class A, sub
 #: :data:`ZERO` ("A-zero: <word>"), number 0, input stated.
 ZERO_ANSWERS = frozenset(
@@ -696,6 +697,8 @@ ZERO_ANSWERS = frozenset(
         pa.NOTHING_BOUGHT,
         lim.OTHER_CAST,
         ck.NO_SECOND_COPY,
+        picks.LEAST_GIVEN,
+        picks.LEAST_AGAIN,
     }
 )
 #: Of them, the readings a quick-pass ROW chose (SF.1, SF.2, S2.1; G609), and the zero
@@ -1240,14 +1243,15 @@ def _a_class(
             _only_the_move(links, effects, cr=cr, parked=parked, statics=statics)
             or (
                 not parked
-                and {lk["why"] for lk in reading} <= {bi.NO_GAIN, tr.SMALL_PUMP}
+                and {lk["why"] for lk in reading}
+                <= {bi.NO_GAIN, tr.SMALL_PUMP, picks.LEAST_GIVEN, picks.LEAST_AGAIN}
             )
         )
     ):
         # every link reads 0 as its number's own answer and the unit's links (of any
         # role) type every effect it has: counted (the Q0 batch). A raise under the
-        # run's beside another effect is counted as a raise of its own is, and the
-        # other effect is asked for by name (:func:`_silent`)
+        # run's, or a pick that costs no creature, beside another effect is counted as
+        # one of its own is, and the other effect is asked for by name (:func:`_silent`)
         fams = ",".join(sorted({lk["family"] for lk in reading}))
         why = min(lk["why"] for lk in reading)
         return A, f"{ZERO}: {why}", fams, 0.0, _worst(map(_zero_input, reading))

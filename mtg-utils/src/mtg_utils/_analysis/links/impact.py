@@ -48,6 +48,7 @@ from mtg_utils._analysis.links import (
     spreads,
     taken_together,
 )
+from mtg_utils._analysis.links import picks as pk
 from mtg_utils._analysis.links.bodies import (
     BodyLink,
     body_arms_read,
@@ -3411,7 +3412,7 @@ def _levelled(link: DeathLink, board: Board) -> bool:
     test and keeps its reading. A use that is not timed takes none."""
     if not timed(link, board):
         return False
-    if link.reach == "all" or _edict(link) or _victim_picks_another(link):
+    if link.reach == "all" or _edict(link) or pk.victims(link):
         return False
     return not (link.delivery == "triggered:enters" and link.route == "fight")
 
@@ -3431,29 +3432,6 @@ def _edict(link: DeathLink) -> bool:
     Olórin's Searing Light, read as "each opponent sacrifices" is)."""
     return link.role == "effect" and (
         link.route == "sacrifice" or (link.route == "move" and link.each_player)
-    )
-
-
-#: What a player can give up instead of a creature that a board holds only
-#: a few of: a planeswalker or a battle is no way out the number counts.
-_ANSWERS_TOO: frozenset[str] = frozenset({"Planeswalker", "Battle"})
-
-
-def _victim_picks_another(link: DeathLink) -> bool:
-    """Whether a sacrifice (or a move, "each player returns a permanent they
-    control" — Words of Wind) another player makes lets them pick a permanent
-    that is no creature and no planeswalker or battle (``DeathLink.spares``:
-    "sacrifices a permanent" — Zoyowa Lava-Tongue; "a creature or
-    enchantment"): the number takes a creature only a share of the time
-    (``Board.victim_creature``), since the player gives up a land or a
-    Treasure when they can. A sacrifice of every permanent it names, or of
-    all but the ones kept ("sacrifices the rest" — Cataclysm), still takes
-    the creatures."""
-    return (
-        link.role == "effect"
-        and link.reach == "one"
-        and link.whose in ("theirs", "either")
-        and bool(set(link.spares) - _ANSWERS_TOO)
     )
 
 
@@ -3520,8 +3498,8 @@ def per_use(
     mean.
 
     ``yours_to_pick``: whether a permanent you sacrifice "of your choice" is
-    a free choice of yours, read at its best for what the number counts (the
-    table step's B1-3, item 4): on your own share alone (``side``'s share
+    yours to pick, the least you have of the kinds the card allows
+    (``picks.a_creature``): on your own share alone (``side``'s share
     is yours: ``side`` ``"yours"``, where none is given), so the ``"any"``
     side's reading of your creatures keeps the victim's share (except where
     it reads your share as the ``"yours"`` number does,
@@ -3852,17 +3830,10 @@ def per_use(
         count *= 1.0 - board.none_named(
             "yours", first, turn=spread_turn
         ) * board.none_named("theirs", first, board.opponents, turn=spread_turn)
-    if _victim_picks_another(link) and not yours_to_pick:
-        # the victim gives up a creature only a share of the time; on your
-        # side the player who picks is you, a free choice the number reads
-        # at its best for what it counts, a creature (``GLOSSARY.md``, "Free
-        # choice"; the table step's B1-3, item 4)
-        from mtg_utils._analysis.links.noncreature_impact import held_beside
-
-        # "a creature or Vehicle": a creature where they have no Vehicle (STATED: one
-        # who has the other kind gives that)
-        other = held_beside(link, turn)
-        count *= board.victim_creature if other is None else 1 - other
+    mine = bool(yours_to_pick) or link.whose == "yours"
+    if pk.yours(link) if mine else pk.victims(link):
+        # who picks gives up the least they have, a creature only a share of the time
+        count *= pk.a_creature(link, board, spread_turn, yours=mine)
     return count * level * _chance(link, board)
 
 
@@ -7084,7 +7055,8 @@ def at_its_count(card: dict, link: DeathLink, board: Board) -> DeathLink:
     (``gates.settled``) and what the card's own lines bring of its event
     (``fed.on``)."""
     link = _with_its_count(card, link, board)
-    return fed.on(gates.settled(link, card, board), card, board)
+    link = gates.settled(pk.on(card, link, board), card, board)
+    return fed.on(link, card, board)
 
 
 def _with_its_count(card: dict, link: DeathLink, board: Board) -> DeathLink:
@@ -8641,8 +8613,8 @@ def _each_share(
     dying reads each player's share on its own, and adds them" — the
     controller's share read as the controller's own option plus every other
     player's share read as theirs. Where :func:`_read_by_share` says so, the
-    value is your side's as the ``"yours"`` number reads it (your pick, the
-    owner's ruling G58) plus the opponents' as the ``"theirs"`` number reads
+    value is your side's as the ``"yours"`` number reads it (your pick,
+    ``picks``) plus the opponents' as the ``"theirs"`` number reads
     it, each no more than the creatures its side ever has (:func:`_ever`).
     Every other link reads as before, on another player's share: a sweep the
     shares build alike, and one that takes one creature from whichever side
@@ -8690,11 +8662,7 @@ def _your_pick(card: dict, link: DeathLink, side: Side) -> bool | None:
     and the record holds no enchant restriction to say whose that is
     (``deaths.sacrificer_unread``: Strangling Grasp), so the pick is not read
     as yours; ``None`` (``side``'s own reading) otherwise."""
-    if (
-        side == "yours"
-        and _victim_picks_another(link)
-        and sacrificer_unread(card, link)
-    ):
+    if side == "yours" and pk.victims(link) and sacrificer_unread(card, link):
         return False
     return None
 

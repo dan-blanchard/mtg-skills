@@ -610,8 +610,8 @@ def test_a_recovered_link_of_an_ultimate_carries_it():
         # Combustion Man ({3}{R}{R}): "Whenever Combustion Man attacks, destroy
         # target permanent unless its controller has Combustion Man deal damage
         # to them equal to his power." On your own side the permanent is yours
-        # and its controller you: the "unless" is your option, declined (the
-        # owner's G58, as G110 REVISED applies it; CR 118.12a), so the destroy
+        # and its controller you: the "unless" is your option, declined
+        # (you aimed at your own for it; CR 118.12a), so the destroy
         # happens in full, and again on every attack since our parser reads the
         # line
         (COMMANDER, "yours", 0.4414),  # from the code

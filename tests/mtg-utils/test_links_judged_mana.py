@@ -43,7 +43,9 @@ def figure(name: str, family: str, part: str, board: Board = LIMITED) -> float:
         # a Dragon shown from the hand, .038 of AFR's nonland cards: tapped most of the time
         ("Temple of the Dragon Queen", "mana", "tapped entry", -0.31, -0.23),
         # A SAGA'S MANA AT ITS CHAPTER, not on the turn the Saga comes
-        ("Summon: G.F. Ifrit", "mana", "had a use", 1.01, 1.24),
+        # (III and IV come wanted or not: 1.2 uses x the share of one more mana spent on
+        # own turns 6 and 7, .36 to .28; at a ritual's share, .93, until 2026-12-26)
+        ("Summon: G.F. Ifrit", "mana", "had a use", 0.32, 0.43),
         # A LINE'S CONDITION HOLDS FOR EACH OF ITS EFFECTS: the land shown of the top
         # card, and delirium for the use
         ("Wickerfolk Thresher", "mana", "had a use", 0.018, 0.024),

@@ -72,4 +72,41 @@ def gift_promised(oracle_id: str, gift: str) -> float:
     return held["pooled"].get(gift, 1.0) if own is None else own
 
 
-__all__ = ["emerge_given", "gift_promised", "given", "given_row", "table"]
+def given_up_share(oracle_id: str) -> float | None:
+    """Of ALL casts of a card that may give up a permanent of yours (bargain, a kicker,
+    emerge, "sacrifice a creature or pay {4}"), the counted share that did, in limited.
+    ``None``: nobody counted the card."""
+    return _given_file()["given_up"]["cards"].get(oracle_id)
+
+
+def given_up_for_mana() -> float:
+    """The mean of the counted cards whose payment takes mana off ("costs {2} less to
+    cast if it's bargained"), for one nobody counted: STATED."""
+    return float(_given_file()["given_up"]["pooled"]["mana"])
+
+
+def picked(kind: str, oracle_id: str, *, yours: bool) -> Mapping[str, float] | None:
+    """Of the permanents a player gives up by their own choice, in limited: the share
+    that are a creature, and on your side a land: the card's own count, else the mean of
+    the ``kind`` it lets them pick from. ``None``: nobody counted the kind."""
+    held = _given_file()["picked"]["yours" if yours else "theirs"]
+    return held["cards"].get(oracle_id) or held["kinds"].get(kind)
+
+
+def discarded_unless_paid(oracle_id: str) -> float | None:
+    """Of the casts of a card that has you discard "unless you pay", in limited, the
+    counted share on which you do. ``None``: nobody counted the card."""
+    return _given_file()["unless_paid"]["cards"].get(oracle_id)
+
+
+__all__ = [
+    "discarded_unless_paid",
+    "emerge_given",
+    "gift_promised",
+    "given",
+    "given_row",
+    "given_up_for_mana",
+    "given_up_share",
+    "picked",
+    "table",
+]

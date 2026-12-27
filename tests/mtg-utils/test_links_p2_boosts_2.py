@@ -155,16 +155,21 @@ def test_a_target_players_land_is_yours():
     assert 0.6 * early <= late <= 0.8 * early
 
 
+# invariant: the price keeps a use to be paid for, now under each kind given
 def test_a_handed_abilitys_price_is_paid_as_often_as_it_is_used():
     # "{1}, Sacrifice a permanent: gains flying": the +2/+2 beside it buys nothing
     (flying,) = [lk for lk in _links("Lunarch Mantle") if lk.granted]
     assert flying.keywords == ("flying",)
     assert flying.other_cost
     read = vr.card_readout(testkit.test_card("Lunarch Mantle"), LIMITED)
-    (paid,) = [
-        f for fam in read.families for f in fam.figures if f.part == "yours: paid"
+    paid = [
+        f
+        for fam in read.families
+        for f in fam.figures
+        if f.part.startswith("yours: paid")
     ]
-    assert not any("nothing it buys" in word for word in paid.words)
+    assert paid
+    assert not any("nothing it buys" in word for f in paid for word in f.words)
 
 
 def test_a_fabricates_counter_or_servo_are_two_options():

@@ -764,8 +764,8 @@ a condition as the "otherwise" of that escape (``reads.exclusive_arms``, the
 gain read in each arm, ``draws._in_each_arm``), and one whose escape is a
 check of the cost's own pick as met (``recovery.escaped_discard``): L2d
 narrowed to three cards. Its fix round 2 (G110 as revised) reads an escape
-that is the controller's own payment as it resolves as declined, the discard
-in full (the owner's G58: ``reads.UNLESS_DECLINED``); a state of this turn is no
+that is the controller's own payment as it resolves as paid when it can be, the
+discard made on the rest (``reads.UNLESS_PAYABLE``); a state of this turn is no
 parked escape since our parser reads it (Oblivious Bookworm).
 The blocked rows of the token table (ADR-0070's amendment "the blocked rows
 of the token table: the record fixes that release them"): a spell's or an
@@ -1654,7 +1654,7 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         " under an 'unless' whose escape the coordinator's G110 as revised"
         " reads (its fix rounds 1 and 2: recovery.escaped_discard, an"
         " additional cost paid a condition, mana the"
-        " controller pays as it resolves declined by the owner's G58, a check"
+        " controller pays as it resolves paid when it can be, a check"
         " of the cost's own pick met). HELD: Academy"
         " Loremaster's 'If they do, spells they cast this turn cost {2} more to"
         " cast', a tax no ruling prices"

@@ -322,7 +322,7 @@ def test_the_decline_that_ends_the_card_is_your_own_option_on_your_share():
     """ "At the beginning of each player's upkeep, that player may sacrifice a creature
     of their choice. If that player doesn't, they lose 5 life and you sacrifice this
     enchantment." On the controller's own share the record reads their own option,
-    certain at every upkeep of theirs (G61, G58); on another player's share it is
+    certain at every upkeep of theirs (G61); on another player's share it is
     that player's decision. Row DEATH L17b, which read it as another player's on
     every share, is gone: the number reads the card's exit on another player's
     decline in its stay (G67, :func:`test_a_decline_by_another_player_ends_the_stay`)."""
@@ -378,7 +378,7 @@ def test_a_stay_that_ends_on_another_players_decline(name, ends):
 def test_a_decline_by_another_player_ends_the_stay(board, yours, theirs):
     """Pillar Tombs of Aku ({2}{B}{B}), the owner's ruling G67 of 2026-12-06 ("Ends
     when an opponent declines"): your own upkeep's sacrifice is your own option, a
-    creature every time (G61, G58); each opponent's is theirs, the one condition value
+    creature every time (G61); each opponent's is theirs, the one condition value
     0.70, and their decline ends the card. A 4-mana enchantment's upkeeps of yours after
     each copy arrives (CR 503.1a, 603.2b: the arrival turn's own has passed), weighted by
     reach and stay: 2.5735 on Commander, 2.0905 on Brawl, 1.5731 on limited; each K

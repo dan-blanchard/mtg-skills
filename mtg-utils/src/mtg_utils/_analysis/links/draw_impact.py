@@ -72,6 +72,7 @@ from mtg_utils._analysis.links import (
     own_counts,
     rare_conditions,
     taken_together,
+    ways_inputs,
 )
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import card_kinds as ck
@@ -111,6 +112,7 @@ from mtg_utils._analysis.links.draws import (
     UNREAD,
     DrawLink,
     card_draw_links,
+    loss_condition,
 )
 from mtg_utils._analysis.links.five_colours import COLOURS
 from mtg_utils._analysis.links.impact import (
@@ -531,6 +533,7 @@ def link_cards(
     lost: float | None = None,
     seen: how_many.Spread | None = None,
     counted: float | None = None,
+    hand: float | None = None,
 ) -> Cards:
     """The cards one use of ``link`` on your own turn ``turn`` moves, before
     the share of uses that deliver them (:func:`delivered_share`): by route,
@@ -542,7 +545,8 @@ def link_cards(
     hand, and those it filters, beside them. ``lost``: how often a loss under a
     condition is made, where a count answers it (:func:`_made`). ``seen``: how many
     cards a counted scry, surveil or look sees, with shares (:func:`_seen`);
-    ``counted``: what a counted amount comes to (:func:`_counted`)."""
+    ``counted``: what a counted amount comes to (:func:`_counted`); ``hand``: the hand
+    a wheel gives up, where a count of hands answers (:func:`_small_hand`)."""
     if link.repeats_event:
         link = _past_the_event(link)
     filtered = float(link.filters or 0)
@@ -563,10 +567,10 @@ def link_cards(
     # "discard your hand, then draw that many cards plus one": the hand is made
     # good, and ``amount`` is the cards past it (``draws._own_count``)
     made_good = link.counts == "Offset" and link.amount is not None
-    if link.loss_if:
+    if link.loss_if or (link.unless_paid and lost is not None):
         # "Then discard a card unless …": how seldom you have as many as it asks
         # (:func:`_made`) or a spell of yours costs that much, else the one condition
-        # value
+        # value; "unless you pay": there too
         if lost is not None:
             share = lost
         elif link.spent_under:
@@ -578,7 +582,7 @@ def link_cards(
         let_off = _lets_off(link, turn, note)
         taken, filtered = taken - let_off, max(0.0, filtered - let_off)
     if link.hand and not link.discarded_later and not made_good:
-        taken += _given_up(link, turn, note)
+        taken += _given_up(link, turn, note) if hand is None else hand
     if link.route == "select":
         if seen is not None:
             _note(note, SEEN_COUNTED)
@@ -1413,11 +1417,56 @@ def _counted(link: DrawLink, card: dict, board: Board, turn: int) -> float | Non
     return None if got is None else got * qp.factor(qp.row(COUNTED_ROW))
 
 
-def _made(link: DrawLink, card: dict, board: Board, turn: int) -> float | None:
-    """How often a loss "unless you have N of a kind" is made on own turn ``turn``;
-    ``None`` where no count answers (the one condition value is read)."""
+def _small_hand(link: DrawLink, card: dict, board: Board, turn: int) -> float | None:
+    """The hand given up on own turn ``turn`` for a fixed number of cards that is less
+    than the average hand on the turn the card comes ("discard your hand, then draw two
+    cards"): the mean of the counted hands with fewer cards than it draws. Its player
+    picks the moment (casts it, kicks it, says yes to "you may") and gives up no larger
+    one; the uses are those that were made. An offer whose own takes were counted gives
+    up the hands counted there (``own_counts.Use.hand_given``). ``None`` for a wheel of
+    seven or of every player's, which takes the hand there is (ruling 7), and where no
+    file counts hands."""
+    if not link.hand or link.whose != "yours" or link.counts or link.amount is None:
+        return None
+    counted = getattr(own_counts.where_read(card, link, board), "own_use", None)
+    if counted is not None and counted.hand_given is not None:
+        return counted.hand_given
+    if link.amount >= _hand_at(max(1, round(printed_value(card)))):
+        return None
+    spread = how_many.levels_of(
+        how_many.HAND, card, board, turn, out=False, itself=False, asker=link
+    )
+    small = [(n, share) for n, share in spread if n < link.amount]
+    there = sum(share for _n, share in small)
+    return sum(n * share for n, share in small) / there if there else None
+
+
+def _made(
+    link: DrawLink, card: dict, board: Board, turn: int, note: Note
+) -> float | None:
+    """How often a loss "unless you have N of a kind" is made on own turn ``turn``, or
+    one under another condition over the turns its line is used (``gates.share_asked``),
+    or one "unless you pay", paid when it can be: the card's own casts where they were
+    counted, else the ladder's step; ``None`` where no count answers (the one condition
+    value is read)."""
     held = _held(link.loss_unless, link, card, board, turn)
-    return None if held is None else 1 - held
+    if held is not None:
+        return 1 - held
+    if link.unless_paid:
+        own = ways_inputs.discarded_unless_paid(str(card.get("oracle_id") or ""))
+        if own is not None and board.own_counts:
+            _note(note, PAID_OFF_COUNTED)
+            return own
+        _note(note, PAID_OFF)
+        return qp.step("sometimes")
+    if not link.loss_if or link.spent_under:
+        return None
+    unit = gates.unit_named(card, link.unit)
+    asked = None if unit is None else loss_condition(unit)
+    made = None if asked is None else gates.share_asked(asked, link, card, board)
+    if made is not None and board.own_counts:
+        _note(note, LET_OFF)
+    return made
 
 
 def _by_your_discards(link: DrawLink) -> bool:
@@ -1993,11 +2042,18 @@ def _over_a_game(
     stock = _stock(link, card, board) if again else None
     for turn, used in _use_profile(link, card, board, note=note):
         count = used * _met(link, card, board, turn, note) * countered
-        lost = _made(link, card, board, turn)
+        lost = _made(link, card, board, turn, note)
         seen = counted_look(link, card, board, turn)
         named = _counted(link, card, board, turn)
         got = link_cards(
-            link, turn, deck=deck, note=note, lost=lost, seen=seen, counted=named
+            link,
+            turn,
+            deck=deck,
+            note=note,
+            lost=lost,
+            seen=seen,
+            counted=named,
+            hand=_small_hand(link, card, board, turn),
         )
         if _seeks(link):
             # its costs are paid whatever the library holds
@@ -2504,6 +2560,24 @@ SEEN_ROW = "R2D.G1.c1"
 TOP_KIND = "the quick pass's reading of what the card on top of your library is"
 _ELSEWHERE[TOP_KIND] = QUICK
 TOP_ROW = "R2D.G2.c1"
+#: A card given up "unless you pay": nobody counts how often it is paid for, and who can
+#: pay mostly does.
+PAID_OFF = (
+    "a card given up unless you pay: on the ladder's step for a payment you may make "
+    "(LOW: where the deck pays easily)"
+)
+_ELSEWHERE[PAID_OFF] = QUICK
+#: The same, as the card's own casts tell (``ways_inputs.discarded_unless_paid``).
+PAID_OFF_COUNTED = "a card given up unless you pay: counted on its own casts"
+_ELSEWHERE[PAID_OFF_COUNTED] = "measured"
+#: A card given up unless something else holds, by how often the average deck has it.
+LET_OFF = (
+    "a card given up unless you have what lets you off: the average board's chance "
+    "(LOW: a deck that plays the card has it more often, and its player waits for it)"
+)
+_ELSEWHERE[LET_OFF] = "carried"
+#: The inputs that err one way, said beside the cards gained.
+ERR_ONE_WAY = (PAID_OFF, LET_OFF)
 #: Row R2D.G4.c1: a card exiled from the cards looked at, that you may cast.
 ONE_OF_THE_LOOK = "the quick pass's reading of a card exiled from the cards looked at"
 _ELSEWHERE[ONE_OF_THE_LOOK] = QUICK

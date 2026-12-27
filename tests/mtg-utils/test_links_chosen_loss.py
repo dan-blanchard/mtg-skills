@@ -91,8 +91,6 @@ def _lost(name: str, whole: float) -> object:
         "Caldaia Strongarm",
         # "you may ... rather than pay this spell's mana cost" (CR 118.9)
         "Delraich",
-        # "sacrifice any number of other permanents"
-        "God-Eternal Bontu",
         # "exile any number of other nonland permanents you control"
         "Abdel Adrian, Gorion's Ward",
         # "sacrifice this creature unless you discard a card" (CR 118.12a)

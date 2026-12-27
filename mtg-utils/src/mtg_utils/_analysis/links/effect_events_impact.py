@@ -54,6 +54,7 @@ from mtg_utils._analysis.links.answers import NO_CONDITION
 from mtg_utils._analysis.links.boost_impact import holding
 from mtg_utils._analysis.links.boosts import PAID_THEN, BoostLink
 from mtg_utils._analysis.links.cost_impact import own_casts
+from mtg_utils._analysis.links.deaths import _narrowing
 from mtg_utils._analysis.links.draw_impact import (
     IN_YOUR_HAND,
     UNREAD_FILTER,
@@ -91,7 +92,7 @@ from mtg_utils._analysis.links.supplies import (
     tapped_beside,
 )
 from mtg_utils._analysis.links.token_counts import face_x
-from mtg_utils._card_ir.crosswalk.reads import tag_of
+from mtg_utils._card_ir.crosswalk.reads import fixed_count, iter_cost_leaves, tag_of
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -503,6 +504,10 @@ def _waits_for(
         out.append(
             _Share(lambda t: in_your_hand(link.takes, t, link.delivery), offered)
         )
+    if (tapped := _kind_tapped(link, card)) is not None:
+        out.append(
+            _Share(lambda t: _there_to_tap(*tapped, card, board, t), counted=True)
+        )
     if link.picked_from:
         out.append(_Share(lambda t: _some_there(link.picked_from, t), aimed))
     elif link.picks and _held(link, card, board, 1) is not None:
@@ -520,6 +525,32 @@ def _waits_for(
             _Share(lambda t: own_casts("instant_sorcery", t, board), counted=False)
         )
     return out
+
+
+def _kind_tapped(link: EffectEventLink, card: dict) -> tuple[str, int] | None:
+    """The one kind of creature an ability's cost taps, and how many ("Tap an untapped
+    legendary creature you control"), where a file counts the kind by number. Not of a
+    line that adds mana: the mana number reads its uses without it, and a price and what
+    it buys stand at one number of uses (G793)."""
+    unit = gates.unit_named(card, link.unit)
+    if any(tag_of(effect.node) == "Mana" for effect in getattr(unit, "effects", ())):
+        return None
+    for leaf in iter_cost_leaves(getattr(getattr(unit, "node", None), "cost", None)):
+        if tag_of(leaf) != "TapCreatures":
+            continue
+        kinds = _narrowing(getattr(leaf, "filter", None))
+        requirement = getattr(leaf, "requirement", None)
+        many = fixed_count(getattr(requirement, "count", None))
+        if len(kinds) == 1 and having.counted_kind(kinds[0]) and many:
+            return kinds[0], many
+    return None
+
+
+def _there_to_tap(kind: str, many: int, card: dict, board: Board, turn: int) -> float:
+    """The counted chance on own turn ``turn`` of ``many`` creatures of ``kind``."""
+    out = "Creature" in str(card.get("type_line") or "")
+    there = having.creatures(kind, many, board, turn, out=out, itself=False)
+    return board.conditional if there is None else there
 
 
 def _one_of(picks: str, board: Board, turn: int) -> float | None:

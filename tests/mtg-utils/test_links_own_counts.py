@@ -603,10 +603,12 @@ def test_every_familys_link_can_carry_its_count():
 
 #: sha256 of data/own_counts.json, written by ``impact/counts-file-3/by-deck/attach.py``
 #: and, for what a card hands to its bearer, ``impact/granted-lines/attach.py``, then
-#: ``impact/mend-popular-gaps/write_down.py`` (``casts_down``) and ``write_done.py``
-#: and ``impact/own-casts-2/build.py`` (``casts_again``, ``casts_warped``)
+#: ``impact/mend-popular-gaps/write_down.py`` (``casts_down``) and ``write_done.py``,
+#: ``impact/own-casts-2/build.py`` (``casts_again``, ``casts_warped``),
+#: ``impact/mend-judged-top-price/write_hands.py`` (``drawn``, ``hand_given``) and
+#: ``write_mantle.py`` (Lunarch Mantle's ``handed``)
 #: and ``impact/own-shares/add_still.py`` (``still``)
-FILE_SHA256 = "99bf647201beea5db830f985ad70f30e7c9396c198c35da21075e66037790c7c"
+FILE_SHA256 = "48175ccf2519d6b5af7511eb76d11fec08708ca2815de7bcdba037d35bceeac8"
 
 
 def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():

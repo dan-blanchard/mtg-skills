@@ -174,6 +174,301 @@
     "impact/rederive-counts-3/mine.json": "e66f70b710b5c7cb081efe02f722ffff1e336e3bba25f892d78d2ad54fbbfd74"
    },
    "script": "impact/counts3-b/make_ways_given.py"
+  },
+  "given_up": {
+   "what": "of the casts of a card that may give up a permanent of yours (bargain, CR 702.166a; a kicker that is a sacrifice, CR 702.33a; emerge, CR 702.119a; \"sacrifice a creature or pay {4}\", CR 118.8), the share that did",
+   "unit": "a share of ALL its casts, not of those that could",
+   "population": "strict 17Lands games, the user's casts, one copy of the card cast that turn, whatever else was cast; none with a card in play that makes other spells cheaper",
+   "told_by": "mana: the mana spent that turn, less the turn's other spells as printed, is under the full cost (plain spells of the same sets: .001 to .02 of casts); left: a permanent that could be given is gone at the turn's end, less the same on the casts of plain removal with as many of them, on like turns (LOW: one made and given within the turn is not seen, a ninth to a fifth of the share on the three cards both ways tell)",
+   "pooled": "mana: the mean of the three counted cards whose payment takes mana off",
+   "status": "limited: measured for the cards listed, read where a board reads the cards' own counts; a card nobody counted: stated",
+   "counted_twice": {
+    "Torch the Tower": {
+     "casts": 142617,
+     "buys": "a larger removal and a scry",
+     "told_by": "left",
+     "share": 0.2893,
+     "review": ".22"
+    },
+    "Kellan's Lightblades": {
+     "casts": 53379,
+     "buys": "a larger removal",
+     "told_by": "left",
+     "share": 0.3663,
+     "review": ".37"
+    },
+    "Candy Grapple": {
+     "casts": 132089,
+     "buys": "a larger removal",
+     "told_by": "left",
+     "share": 0.2426,
+     "review": ".21"
+    },
+    "Vayne's Treachery": {
+     "casts": 94337,
+     "buys": "a larger removal",
+     "told_by": "left",
+     "share": 0.3561,
+     "review": ".26"
+    },
+    "Final Flourish": {
+     "casts": 144234,
+     "buys": "a larger removal",
+     "told_by": "left",
+     "share": 0.3524,
+     "review": ".31"
+    },
+    "Johann's Stopgap": {
+     "casts": 56864,
+     "buys": "mana",
+     "told_by": "mana",
+     "share": 0.4949,
+     "review": ".33"
+    },
+    "Ice Out": {
+     "casts": 43435,
+     "buys": "mana",
+     "told_by": "mana",
+     "share": 0.3021,
+     "review": ".17"
+    },
+    "Hamlet Glutton": {
+     "casts": 101608,
+     "buys": "mana",
+     "told_by": "mana",
+     "share": 0.7408,
+     "review": ".64+"
+    },
+    "Stir Up Trouble": {
+     "casts": 40881,
+     "buys": "in place of mana",
+     "told_by": "mana",
+     "share": 0.666,
+     "review": ".46+"
+    },
+    "Lash of the Balrog": {
+     "casts": 90912,
+     "buys": "in place of mana",
+     "told_by": "mana",
+     "share": 0.5565,
+     "review": ".38+"
+    },
+    "Eaten Alive": {
+     "casts": 90511,
+     "buys": "in place of mana",
+     "told_by": "mana",
+     "share": 0.6045,
+     "review": ".40+"
+    },
+    "Deadly Precision": {
+     "casts": 47419,
+     "buys": "in place of mana",
+     "told_by": "mana",
+     "share": 0.7124,
+     "review": ".43+"
+    },
+    "Twisted Riddlekeeper": {
+     "casts": 22375,
+     "buys": "in place of mana",
+     "told_by": "mana",
+     "share": 0.4804,
+     "review": ".40"
+    },
+    "Wretched Gryff": {
+     "casts": 13451,
+     "buys": "in place of mana",
+     "told_by": "mana",
+     "share": 0.6471,
+     "review": ".58"
+    },
+    "Crabomination": {
+     "casts": 13331,
+     "buys": "in place of mana",
+     "told_by": "left",
+     "share": 0.1455,
+     "review": ".15"
+    }
+   },
+   "why_apart": "impact/mend-judged-top-price/beside-the-review.tsv, why.py",
+   "sources": {
+    "impact/mend-judged-top-price/left.FDN.json": "b54520db88ff12a7a9f80be4d9926987e353db5281bb4678968f944e0da61f17",
+    "impact/mend-judged-top-price/left.FIN.json": "a7a2cf38049870da01164b09207c73c81adb63ae8a4615f8952e6cb01c306e42",
+    "impact/mend-judged-top-price/left.HOB.json": "35be8e5c2ad66f793cada055d23cca756f6434085e7074a5fc622b8a658ac1f7",
+    "impact/mend-judged-top-price/left.LTR.json": "6eda24b6ab050a88f2a41f3bfea4731a6ae4884b7f9ae7fdb33d24f8f92ac3f3",
+    "impact/mend-judged-top-price/left.MH3-creature.json": "f569dd04665938b2ddc2b7a7bdca1fa447a872889ab6117eea989cb53c88bdbc",
+    "impact/mend-judged-top-price/left.MH3.json": "a700c1d267a733804d7bbd128d52657eab905501d5dc7a88fbe4f93d5c3f13ac",
+    "impact/mend-judged-top-price/left.MOM.json": "0698824d749d28455d4acbc84e0351ec82bceec1f14dd42998520fa700a7be1a",
+    "impact/mend-judged-top-price/left.SIR.json": "c14f93ae7aa35232bd2938136a4a4d581cdc9966f95193a5620bf16077e6782b",
+    "impact/mend-judged-top-price/left.TLA.json": "b2252e1194ab3001d904c5231ba25315a46ea87b93c71ad92a35c9b9e9fdd490",
+    "impact/mend-judged-top-price/left.WOE-iceout.json": "b5c961b40b21c73163e21c6d26f19e4e982893f304838d6c6a4270300ded9f5b",
+    "impact/mend-judged-top-price/left.WOE.json": "c967438aaf3f4b0b73fcf4a880d463cb4a4fbf3ba03d567a8e285eb7c35445ab"
+   },
+   "script": "impact/mend-judged-top-price/left.py, write_given.py"
+  },
+  "picked": {
+   "what": "of the permanents a player gives up by their own choice (\"sacrifices a permanent of their choice\", annihilator, CR 702.86a), by the kind the card allows, the share that are creatures, tokens among them; on your own side the share that are lands too, the rest artifacts and enchantments",
+   "unit": "one permanent given up by a player with a creature there",
+   "population": "strict 17Lands games of the card's set; the user's cards and the opponents' together, so either may be the player who picks; a game's last turn left out",
+   "told_by": "the permanents gone from that side at the turn's end by printed type, less the same on turns of the same cell with nothing asked; where they miss the number asked by more than a tenth, what the lands and the others leave of it",
+   "kinds": "each set one weight, a set's cards by the permanents they ask for",
+   "status": "limited: measured for the cards listed, for another card of the kind the mean; no other board reads it",
+   "not_said": "it falls with the lands that player has: Earth-Cult Elemental .46 with three, .08 with eight or more (impact/mend-judged-top-price/picks/picks.AFR.json, by_lands); MH3's shares hold its Eldrazi Spawn tokens (a third to a half of the creatures)",
+   "counted": {
+    "Earth-Cult Elemental (theirs)": {
+     "events": 14076,
+     "asked": 1.05,
+     "gone": 1.041,
+     "told_by": "excess",
+     "creature": 0.229,
+     "review": ".14"
+    },
+    "Breaker of Creation (theirs)": {
+     "events": 17318,
+     "asked": 2,
+     "gone": 2.004,
+     "told_by": "excess",
+     "creature": 0.3454,
+     "review": ""
+    },
+    "Eldrazi Ravager (theirs)": {
+     "events": 17614,
+     "asked": 1,
+     "gone": 0.803,
+     "told_by": "what lands and others leave",
+     "creature": 0.4169,
+     "review": ""
+    },
+    "Nulldrifter (theirs)": {
+     "events": 7330,
+     "asked": 1,
+     "gone": 0.459,
+     "told_by": "what lands and others leave",
+     "creature": 0.4471,
+     "review": ""
+    },
+    "The Grim Captain (theirs)": {
+     "events": 1529,
+     "asked": 1,
+     "gone": 1.115,
+     "told_by": "what lands and others leave",
+     "creature": 0.591,
+     "review": ""
+    },
+    "Osseous Sticktwister (theirs)": {
+     "events": 90184,
+     "asked": 1,
+     "gone": 0.355,
+     "told_by": "excess",
+     "creature": 0.5351,
+     "review": ""
+    },
+    "Braids's Frightful Return (theirs)": {
+     "events": 30137,
+     "asked": 1,
+     "gone": 0.378,
+     "told_by": "excess",
+     "creature": 0.9143,
+     "review": ""
+    },
+    "Glistening Goremonger (theirs)": {
+     "events": 19164,
+     "asked": 1,
+     "gone": 1.365,
+     "told_by": "what lands and others leave",
+     "creature": 0.7888,
+     "review": ""
+    },
+    "Momentum Breaker (theirs)": {
+     "events": 63434,
+     "asked": 1,
+     "gone": 0.876,
+     "told_by": "what lands and others leave",
+     "creature": 0.9274,
+     "review": ""
+    },
+    "Earth-Cult Elemental (yours)": {
+     "events": 12613,
+     "asked": 0.45,
+     "gone": 0.522,
+     "told_by": "excess of the asked",
+     "creature": 0.1549,
+     "land": 0.6745,
+     "review": ".19"
+    },
+    "Tragedy Feaster (yours)": {
+     "events": 9843,
+     "asked": 1,
+     "gone": 0.831,
+     "told_by": "what lands and others leave",
+     "creature": 0.2248,
+     "land": 0.7637,
+     "review": ""
+    },
+    "Lorehold Command (yours)": {
+     "events": 1365,
+     "asked": 1,
+     "gone": 0.893,
+     "told_by": "what lands and others leave",
+     "creature": 0.2843,
+     "land": 0.6754,
+     "review": ""
+    },
+    "Thalia and The Gitrog Monster (yours)": {
+     "events": 10588,
+     "asked": 1,
+     "gone": 0.676,
+     "told_by": "what lands and others leave",
+     "creature": 0.2487,
+     "land": 0.7513,
+     "review": ""
+    },
+    "Morkrut Necropod (yours)": {
+     "events": 1448,
+     "asked": 1,
+     "gone": 1.115,
+     "told_by": "what lands and others leave",
+     "creature": 0.3088,
+     "land": 0.6912,
+     "review": ""
+    }
+   },
+   "sources": {
+    "impact/mend-judged-top-price/picks/picks.AFR.json": "340960cb2a392f0ca0313d451d987a0a3700416628076830908257cc11c480b6",
+    "impact/mend-judged-top-price/picks/picks.DFT.json": "21342cf110977cb59b3cfdae8cc848a71984b39bf971506b1c458e52a4f2c835",
+    "impact/mend-judged-top-price/picks/picks.DMU.json": "113dff2fac2d74ed29c064ef856ff0df9b48d152be88e824de98d26f03556e8a",
+    "impact/mend-judged-top-price/picks/picks.DSK.json": "f33a22c0a46da7c79329be9b1b8173f1fadcf1b7adc90b7e1e411f3f611a3d81",
+    "impact/mend-judged-top-price/picks/picks.FIN.json": "bb60ab078e97b7d0cd1b0f8698fd15b665a8efc422f91a3c945050def3c6f684",
+    "impact/mend-judged-top-price/picks/picks.LCI.json": "e805001d4992968bee58d93befec9b594d3fea6a0683978f1e32ffc9aee0ac98",
+    "impact/mend-judged-top-price/picks/picks.MH3.json": "71376937ed3286576cbc9e237366e0b9afcd61116cdaffbecc70513ecc47268b",
+    "impact/mend-judged-top-price/picks/picks.MKM.json": "7747387e8c1af208bca0dfb81c787d7ef21151e373ba8484006682a2551a78ad",
+    "impact/mend-judged-top-price/picks/picks.MOM.json": "de11d5056b4664a3572361d27a71e78fef4d2189f3c26952fed4c420ec52806c",
+    "impact/mend-judged-top-price/picks/picks.SIR.json": "746185e73e9af488c9274a9a7a0a59ae0d64fa142cba04d07efd097d585d88f0",
+    "impact/mend-judged-top-price/picks/picks.SOS.json": "dd3d6dfe5cbf992d6830b73e7055d7d9c4591ac4c5a285bd7d564d7da23d605a",
+    "impact/mend-judged-top-price/picks/picks.STX.json": "42d345522a869014801be4b2872c2a9c141c3f0b525b4fc7c20b3f626dbaa94a",
+    "impact/mend-judged-top-price/picks/picks.TMT.json": "62614434218e5c400c8a901d62c6ee78479305faa588ab99e10a48fdb5948688"
+   },
+   "script": "impact/mend-judged-top-price/picks/picks.py, write_picked.py; its plan is plan.md there"
+  },
+  "unless_paid": {
+   "what": "of the casts of a card that says \"discard a card unless you <pay>\", the share on which the discard is made (CR 118.12a)",
+   "unit": "one cast on its caster's own turn",
+   "population": "strict 17Lands games of the card's set, both sides; the turn's one cast that says \"discard\"",
+   "told_by": "cards discarded that turn, less the same on turns of the same number with another card cast that draws and says no \"discard\"",
+   "status": "limited: measured for the cards listed; for another card, and on every other board, the ladder's step for a payment you may make",
+   "counted": {
+    "Rush of Inspiration": {
+     "casts": 16107,
+     "discarded": 0.2397
+    },
+    "Waterbending Lesson": {
+     "casts": 97045,
+     "discarded": 0.6247
+    }
+   },
+   "sources": {
+    "impact/mend-judged-top-price/unless/run.txt": "f9b10c6c7f55db11efa6da78b5db21c5dccee7c1bfc14120a7cb76407bd673a3"
+   },
+   "script": "impact/mend-judged-top-price/unless/unless.py, write_unless.py; its plan is plan.md there"
   }
  },
  "rows": {
@@ -505,5 +800,117 @@
   "what": "the mana value of the creature given up for an emerge cost (CR 702.119a)",
   "status": "stated (G611 (e)); what is really given up is not counted",
   "given_mana_value": 2
+ },
+ "given_up": {
+  "cards": {
+   "10d33e95-3e5d-447e-ba4a-acd3c33b4045": 0.2893,
+   "4b803bf2-025a-4bf6-9d3c-a28d714b4781": 0.3663,
+   "9588a7fd-bbe5-4a81-9a7e-d8e8f6c0537d": 0.2426,
+   "93af8f9d-6877-4cb8-a744-c89186db22e1": 0.3561,
+   "63a85361-56bc-4209-aea8-b49319bc7b92": 0.3524,
+   "c7b235e1-746e-4467-be54-4e11e2bf6362": 0.4949,
+   "fed3bc35-4269-48f0-9133-a595ce49c2d1": 0.3021,
+   "aa1b7cdd-0296-418c-ac3b-7ad3c51f1760": 0.7408,
+   "dda607bd-f419-4b7f-b052-a5ce6ce22bfe": 0.666,
+   "66499407-3ad2-464b-bbfe-95d860f53616": 0.5565,
+   "d437ecc2-2fd3-4ad3-b23e-217f55e58dae": 0.6045,
+   "d23ca3d2-0731-4df4-a3c6-69ddf0c58601": 0.7124,
+   "c7ad20a3-51bf-4a22-a09c-fff8cae22765": 0.4804,
+   "83d0c4bc-aab9-4c14-a7dc-a344fcce4fea": 0.6471,
+   "5c26c30b-bc4a-4d20-8406-ef9022256e0d": 0.1455
+  },
+  "pooled": {
+   "mana": 0.5126
+  }
+ },
+ "picked": {
+  "theirs": {
+   "cards": {
+    "043d8dee-379f-4706-ad47-0bb562717007": {
+     "creature": 0.229
+    },
+    "785026c5-3f26-489c-8e26-96dd3ca6bc98": {
+     "creature": 0.3454
+    },
+    "25a73cfc-a40d-47ea-a7b1-61c7b62a9e6c": {
+     "creature": 0.4169
+    },
+    "ef8d9c3a-5860-45bf-8205-14e2df9a6fc8": {
+     "creature": 0.4471
+    },
+    "a7c96442-706b-4fd8-9b38-052872dafe58": {
+     "creature": 0.591
+    },
+    "33c3a81a-6cea-48c9-b966-67084d96e74f": {
+     "creature": 0.5351
+    },
+    "4567a42a-aa1c-4ca2-b5e2-b09acac3f276": {
+     "creature": 0.9143
+    },
+    "f810e185-4498-483b-ab37-0c583dae0eaf": {
+     "creature": 0.7888
+    },
+    "087d2e42-c69f-4cd2-b2e3-e0b64ac2893b": {
+     "creature": 0.9274
+    }
+   },
+   "kinds": {
+    "any": {
+     "creature": 0.304
+    },
+    "nonland": {
+     "creature": 0.5631
+    },
+    "nonland, nontoken": {
+     "creature": 0.9143
+    },
+    "artifact or creature": {
+     "creature": 0.7888
+    },
+    "creature or Vehicle": {
+     "creature": 0.9274
+    }
+   }
+  },
+  "yours": {
+   "cards": {
+    "043d8dee-379f-4706-ad47-0bb562717007": {
+     "creature": 0.1549,
+     "land": 0.6745
+    },
+    "0c4277ec-aa12-41f5-8896-c83cfc754d6e": {
+     "creature": 0.2248,
+     "land": 0.7637
+    },
+    "107becb1-f8a3-4777-b39f-a0456c2d580e": {
+     "creature": 0.2843,
+     "land": 0.6754
+    },
+    "422a76e1-97a2-4a90-b07d-f487a2d8c236": {
+     "creature": 0.2487,
+     "land": 0.7513
+    },
+    "ed3990cd-fa67-427b-bbe4-a2b1942e9be2": {
+     "creature": 0.3088,
+     "land": 0.6912
+    }
+   },
+   "kinds": {
+    "any": {
+     "creature": 0.2213,
+     "land": 0.7045
+    },
+    "creature or land": {
+     "creature": 0.2787,
+     "land": 0.7212
+    }
+   }
+  }
+ },
+ "unless_paid": {
+  "cards": {
+   "bbd569cc-bc21-46df-b8eb-5b5bcd8fe762": 0.2397,
+   "3d28886c-46bf-4d2e-a257-cb9016cc3573": 0.6247
+  }
  }
 }

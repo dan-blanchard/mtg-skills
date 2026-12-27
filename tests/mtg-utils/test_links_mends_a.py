@@ -152,8 +152,8 @@ def test_other_sagas_still_add() -> None:
         ("Gorbag of Minas Morgul", 0.55, 0.67),
         # forage: a Food or three cards of your graveyard, never a creature
         ("Thornvault Forager", 0.0, 0.0),
-        # "another creature or a Treasure": the creature stays
-        ("Skullport Merchant", 0.44, 0.54),
+        # "another creature or a Treasure": the Treasure it brings pays half the uses
+        ("Skullport Merchant", 0.22, 0.32),
         # a suspected creature for -5/-5: as often as it kills (.168)
         ("Rune-Brand Juggler", 0.15, 0.19),
         # its exile ends with it: it takes one .269 times a copy (.182 / .678 of the turns),

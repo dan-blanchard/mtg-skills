@@ -550,6 +550,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/having.py",  # how many nonbasic lands you control
         "_analysis/links/impact.py",  # how often a card sacrifices itself (own_end)
         "_analysis/links/paid.py",
+        # the other kind a victim may give up; the removal number reads it
+        "_analysis/links/picks.py",
     ]
 
 

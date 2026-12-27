@@ -29,12 +29,8 @@ MANA_HAND = {
     ("Goldhound", "limited"): 0.648340,
     ("Goldhound", "brawl"): 0.607643,
     ("Goldhound", "commander"): 0.622545,
-    # a Saga's chapter (CR 715.2b), on the turn that chapter comes (CR 715.3c); its
-    # firebending keeps the combat word
-    # (limited: .753 counted chapters a copy, of which .931 had a use)
-    ("The Legend of Roku // Avatar Roku", "limited"): 0.701,
-    ("The Legend of Roku // Avatar Roku", "brawl"): 0.461779,
-    ("The Legend of Roku // Avatar Roku", "commander"): 0.545277,
+    # (a Saga's later chapter comes wanted or not and reads no ritual's share:
+    # ``test_links_judged_prices.py``)
     # a beginning-of-phase trigger, each mode once
     # (limited: its steps were logged on .892 copies cast, .936 of them of use)
     ("Zuko, Conflicted", "limited"): 0.835,
@@ -73,6 +69,7 @@ def _near(value: float, hand: float) -> bool:
     return lo < value < hi
 
 
+# invariant: mana wanted when it is made keeps the ritual's share; the Saga went out
 @pytest.mark.parametrize(("name", "board"), sorted(MANA_HAND))
 def test_one_shot_mana_reads_the_ritual_share(name, board):
     got = mu.mana_with_a_use(testkit.test_card(name), BOARDS[board])

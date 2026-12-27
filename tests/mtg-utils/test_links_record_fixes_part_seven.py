@@ -24,8 +24,8 @@ rest of it). Each carries the word "a condition". An escape that checks the cont
 own pick of what the ability's cost gives up is met: no discard.
 
 Fix round 2 (G110 as revised): an escape that is the controller's own payment as the
-ability resolves ("unless you waterbend {2}") is the controller's option, declined (the
-owner's G58): the discard is read in full, no outcome. A condition's escape on a
+ability resolves ("unless you waterbend {2}") is paid when it can be (ADR-0070,
+2026-12-26): the discard is made on the rest, no outcome. A condition's escape on a
 repeating ability gets no twins; Oblivious Bookworm's is a loss under the one condition
 value (our parser reads its line).
 """
@@ -426,11 +426,10 @@ def test_a_conditions_escape_on_a_repeating_trigger_is_a_loss_under_it():
     assert link.loss_if
 
 
-def test_an_escape_the_controller_declines_is_no_outcome():
+def test_an_escape_the_controller_pays_is_no_outcome():
     # "Draw three cards. Then discard a card unless you waterbend {2}." (CR
     # 701.67a: "Waterbend [cost]" means "Pay [cost]"): the controller's own
-    # "unless" is declined (the owner's G58; G110 as revised): no arm, the
-    # discard read in full, a loot's
+    # "unless" is paid when it can be: no arm, a loot's discard on the rest
     (tree,) = trees_for(test_card("Waterbending Lesson"))
     (unit,) = [u for u in tree.units if any(c.recovered_by for c in u.effects)]
     (parked,) = [c for c in unit.effects if c.recovered_by == "discard"]
@@ -442,6 +441,7 @@ def test_an_escape_the_controller_declines_is_no_outcome():
         1,
         (),
     )
+    assert link.unless_paid
     assert legacy.A_CONDITION not in link.unpriced
 
 
@@ -472,19 +472,19 @@ _ESCAPED = 1 - 0.30 * 0.75
             "commander",
             1.622,
         ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
-        # declined (fix round 2): three cards drawn less a loot's discard, 1
-        # taken less 0.25 for the card filtered, on every use: main x 2.25 / 3
-        ("Waterbending Lesson", "limited", 2.1034 * 2.25 / 3),
+        # paid when it can be: a loot's discard on the ladder's .30, as Timeline Inquiry's
+        # (the count of its own casts, .625, is read where a card's own counts are)
+        ("Waterbending Lesson", "limited", 2.1034 * (2 + _ESCAPED) / 3),
         (
             "Waterbending Lesson",
             "brawl",
-            1.118429,  # repinned: hold's level (slice H)
-        ),  # repinned: Brawl length 8.225 (slice L)
+            1.3794,
+        ),
         (
             "Waterbending Lesson",
             "commander",
-            1.3152,
-        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
+            1.622,
+        ),
         # one card a use (main 0.7555 / 0.8011 / 0.8390 (before the hold's level; repinned after slice H))
         ("Katara, Seeking Revenge", "limited", 0.7555 * _ESCAPED),
         (

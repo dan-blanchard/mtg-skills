@@ -95,6 +95,7 @@ from mtg_utils._card_ir.crosswalk.core import (
     ConceptTree,
     tag_of,
     trigger_def_unit,
+    walk_effect_chain,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
     after_its_own_end,
@@ -216,6 +217,11 @@ class Use(NamedTuple):
     #: counted, by their "when you do". The uses are then a lower bound and ``accepted``
     #: the most it can be, and the two together hold.
     takes_counted: bool = False
+    #: Of an offer to discard the hand for cards, the cards given up at each one taken,
+    #: a hand of none as 0; ``None`` where nobody counted them. Its :attr:`accepted` is
+    #: then by the cards DRAWN (the file's ``drawn``): the discard of its own
+    #: ``accepted`` misses the empty hands, and is the least it can be.
+    hand_given: float | None = None
 
     @property
     def word(self) -> str:
@@ -336,25 +342,29 @@ def _use_at(card: dict, tree: ConceptTree, index: int) -> Use | None:
         return None
     # (the casts are the front's arrivals: a back comes when it is turned)
     arrives = card if named.startswith("0|") else None
+    drawn = line.get("drawn")
     return Use(
         _of_the_unit(tuple(line.get("done", line["uses"])), arrives, tree, index),
         line["copies"],
         _mark_of(line),
-        line.get("accepted"),
+        line.get("accepted") if drawn is None else drawn,
         line.get("ceiling_times", 1),
         line.get("listed", 1),
         line.get("set_off", line["mark"]),
         unit=f"{tree.name}|{index}",
-        accepted_from=line.get("accepted_from", ""),
+        accepted_from=line.get("accepted_from", "") if drawn is None else "",
+        hand_given=line.get("hand_given"),
     )
 
 
 def _handed_use(card: dict, link: object) -> Use | None:
     """The count of the trigger ``link`` reads that its line hands to the creature the
-    card is on (``how_often.of_its_bearer``): the file keeps it beside the line's own
-    uses, under the paragraph that hands it out."""
+    card is on (``how_often.of_its_bearer``), or of the ability to activate it hands on:
+    the file keeps it beside the line's own uses, under the paragraph that hands it
+    out."""
     at, entry = gates.unit_of(card, link), _entry(card)
-    if at is None or entry is None or not _is_of_its_bearer(link):
+    paid = getattr(link, "delivery", "") == "granted:activated"
+    if at is None or entry is None or not (paid or _is_of_its_bearer(link)):
         return None
     line = entry.get("handed", {}).get(_named(card, *at))
     if line is None or not _enough(line):
@@ -558,8 +568,8 @@ def lines(card: dict) -> tuple[Line, ...]:
 
 
 def handed_lines(card: dict) -> tuple[Line, ...]:
-    """The card's lines that hand a trigger to the creature it is on, for the program
-    that writes the file: each with the mark of that trigger."""
+    """The card's lines that hand a trigger, or an ability to activate, to the creature
+    it is on, for the program that writes the file: each with the mark of it."""
     held: dict[str, dict[str, str]] = {}
     for tree in _trees(card):
         for index, (unit, key) in enumerate(zip(tree.units, _keys(tree), strict=True)):
@@ -568,7 +578,9 @@ def handed_lines(card: dict) -> tuple[Line, ...]:
                 alone = replace(tree, units=(given,))
                 asks = _asks_what_else(alone, given, [], 0)
                 own = CEILING if asks else OWN
-                mark = PRINTED_ONLY if _others_set_it_off(given, []) else own
+                waits = given.origin == "trigger"
+                others = waits and _others_set_it_off(given, [])
+                mark = PRINTED_ONLY if others else own
                 line = _line(card["name"], tree.name, key)
                 held.setdefault(line, {})[f"{tree.name}|{index}"] = mark
     return tuple(
@@ -578,18 +590,31 @@ def handed_lines(card: dict) -> tuple[Line, ...]:
 
 
 def _to_its_bearer(unit: AbilityUnit) -> AbilityUnit | None:
-    """The one trigger a static hands to the creature its card is on, as a unit;
-    ``None`` for none, or for several, which one count cannot tell apart."""
+    """The one trigger a static hands to the creature its card is on, as a unit, or,
+    where it hands none, the one ability to activate ("Enchanted creature has '{1},
+    Sacrifice a permanent: ...'"); ``None`` for none, or for several, which one count
+    cannot tell apart."""
     if unit.origin != "static":
         return None
     given = [
-        trigger_def_unit(body, 0)
+        (kind, body)
         for sdef in iter_static_defs(unit.node)
         if how_often.on_its_bearer(getattr(sdef, "affected", None))
         for kind, body in iter_nested_granted_bodies(sdef)
-        if kind == "trigger" and isinstance(body, TypedMirrorNode)
+        if isinstance(body, TypedMirrorNode)
     ]
-    return given[0] if len(given) == 1 else None
+    triggers = [trigger_def_unit(body, 0) for kind, body in given if kind == "trigger"]
+    paid = [
+        b
+        for kind, b in given
+        if kind == "ability" and getattr(b, "kind", "") == "Activated"
+    ]
+    if len(triggers or paid) != 1:
+        return None
+    if triggers:
+        return triggers[0]
+    does = tuple(walk_effect_chain(paid[0]))
+    return AbilityUnit("ability", 0, paid[0], "Activated", None, does, (), ())
 
 
 def orphans() -> tuple[tuple[str, str], ...]:
