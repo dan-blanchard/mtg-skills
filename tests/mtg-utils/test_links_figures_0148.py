@@ -109,9 +109,9 @@ def test_the_card_leaves_as_often_as_the_option_is_taken(
 def test_the_merchant_goes_as_often_as_its_land_comes() -> None:
     # as often as its own Food is eaten (.62 of them in Avatar's decks, its 1.486 life /
     # 3 = .50 a seen copy) while the Merchant is still there (.82): limited .43; Brawl,
-    # at the .42 of every limited set's Foods, .34
+    # at the .51 the average deck of every limited set eats, .37
     assert 0.38 < _figures("Unlucky Cabbage Merchant", "leave")["yours"] < 0.5
-    assert 0.27 < _figures("Unlucky Cabbage Merchant", "leave", BRAWL)["yours"] < 0.36
+    assert 0.32 < _figures("Unlucky Cabbage Merchant", "leave", BRAWL)["yours"] < 0.42
 
 
 @pytest.mark.parametrize("name", ["Puppet Master", "Squirrel Sanctuary"])

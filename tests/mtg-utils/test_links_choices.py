@@ -244,7 +244,7 @@ def test_every_link_of_an_option_carries_it() -> None:
                 unit, ability = fam.unit(link), getattr(link, "ability", "")
                 if unit in units:
                     held = units[unit]
-                    spell = held._replace(option=held.printed)
+                    spell = held._replace(option=held.printed - 1)
                     either = {held} | ({spell} & set(ch.card_options(card)))
                     assert link.option in either, (name, fam.name, ability)
                     seen.add(fam.name)
@@ -252,3 +252,13 @@ def test_every_link_of_an_option_carries_it() -> None:
                     assert link.option in units.values(), (name, fam.name, ability)
                     seen.add(fam.name)
     assert {"leave", "draw", "mana", "life", "boost", "enters", "protection"} <= seen
+
+
+@pytest.mark.parametrize(
+    "name", ["Sink into Stupor // Soporific Springs", "Illusion // Reality"]
+)
+def test_the_spells_arm_is_one_of_the_options_printed(name: str) -> None:
+    """Three of three: a permanent, a spell, the other half."""
+    options = ch.card_options(testkit.test_card(name))
+    assert sorted(o.option for o in options) == [0, 1, 2]
+    assert {o.printed for o in options} == {3}

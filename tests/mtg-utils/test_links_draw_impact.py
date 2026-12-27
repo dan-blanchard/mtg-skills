@@ -108,10 +108,11 @@ def test_the_data_file_is_the_scripts_byte_for_byte():
     ``card_to_discard`` (``impact/counts3-b/make_*.py``) and ``given_up``
     (``impact/mend-body-step/given_up.py``) and ``cycled.nonland.cast``
     (``impact/mend-hand-and-words/cast_share.py``) and ``food_eaten``
-    (``impact/mend-known-top/write_foods.py``): its digest is pinned."""
+    (``impact/mend-known-top/write_foods.py``, then
+    ``impact/mend-next-84/write_foods.py``): its digest is pinned."""
     raw = files("mtg_utils").joinpath("data/general_inputs.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "3d6bcceec9cbe69e0a663c604b84358198f7f51477a7e589c9f1de9d7acfd593"
+        "81eee19abbcc60ae506e0ee815f2a9fe63d9db176d61123724deba752c75de20"
     )
 
 

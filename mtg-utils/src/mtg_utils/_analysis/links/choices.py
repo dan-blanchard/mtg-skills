@@ -340,8 +340,12 @@ def halves(oid: str) -> tuple[tuple[str, Option], ...]:
     if not one_cast:
         return ()
     choice = f"{recs[0]['name']}|{_HALF}"
+    # what a half may do to a spell is one option more (:func:`_stack_options`)
+    printed = len(recs) + any(
+        any(_beside_a_spell(tree)) for tree in trees_for({"oracle_id": oid})
+    )
     return tuple(
-        (str(rec["name"]), Option(choice, at, 1, len(recs)))
+        (str(rec["name"]), Option(choice, at, 1, printed))
         for at, rec in enumerate(recs)
     )
 
@@ -403,6 +407,17 @@ def _given_up_options(
 _STACK = "on the stack"
 
 
+def _beside_a_spell(tree: ConceptTree) -> Iterator[tuple[AbilityUnit, object]]:
+    """(the unit, the node) of each target that takes a spell or a permanent."""
+    for unit in tree.units:
+        for node in iter_typed_nodes(unit.node):
+            target = getattr(node, "target", None)
+            arms = list_field(target, "filters") if tag_of(target) == "Or" else ()
+            spells = [arm for arm in arms if stack_object_kinds(arm)]
+            if 0 < len(spells) < len(arms):
+                yield unit, node
+
+
 def _stack_options(
     tree: ConceptTree, held: Mapping[object, Option]
 ) -> Iterator[tuple[object, Option]]:
@@ -413,20 +428,15 @@ def _stack_options(
     a mode keeps its own mark."""
     half = held.get(_HALF)
     modes = {key[0] for key in held if isinstance(key, tuple)}
-    for unit in tree.units:
-        if id(unit) in held or id(unit) in modes:
+    for unit, node in _beside_a_spell(tree):
+        if id(unit) in held or id(unit) in modes or id(node) in held:
             continue
-        for node in iter_typed_nodes(unit.node):
-            target = getattr(node, "target", None)
-            arms = list_field(target, "filters") if tag_of(target) == "Or" else ()
-            spells = [arm for arm in arms if stack_object_kinds(arm)]
-            if id(node) not in held and 0 < len(spells) < len(arms):
-                yield (
-                    (_STACK, id(node)),
-                    half._replace(option=half.printed)
-                    if half
-                    else Option(f"{tree.name}|{_STACK}", 1, 1, 2),
-                )
+        yield (
+            (_STACK, id(node)),
+            half._replace(option=half.printed - 1)
+            if half
+            else Option(f"{tree.name}|{_STACK}", 1, 1, 2),
+        )
 
 
 def on_the_stack(
