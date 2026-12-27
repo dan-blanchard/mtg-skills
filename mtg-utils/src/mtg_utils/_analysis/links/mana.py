@@ -2079,6 +2079,8 @@ def _land_put(
         amount = keep if isinstance(keep, int) else None
     else:
         amount = None  # every land card the zone holds
+    every = tag == "ChangeZoneAll" and origin == "Graveyard"
+    extra = set(filter_predicates(filt)) - {"InZone"}
     link = _land_link(
         tree,
         way,
@@ -2091,7 +2093,13 @@ def _land_put(
         tapped=getattr(node, "enter_tapped", False) is True,
         basic="HasSupertype" in filter_predicates(filt),
     )
+    if every and link.whose == "yours" and not extra:
+        link = replace(link, counts=YOUR_BURIED_LANDS)
     return replace(link, dug=_dug(unit, node)) if origin == "Graveyard" else link
+
+
+#: "All land cards from your graveyard": a key of ``how_many``.
+YOUR_BURIED_LANDS = "graveyard:yours:land"
 
 
 def _dug(unit: AbilityUnit, node: object) -> int:

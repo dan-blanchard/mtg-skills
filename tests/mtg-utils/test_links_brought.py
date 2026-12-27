@@ -177,11 +177,12 @@ def test_the_equips_mana_beside(name, asked):
 
 
 # invariant: the Witch reads no Role on itself, as on the base
-def test_a_role_on_each_rat_is_not_the_witchs():
+def test_a_role_on_each_rat_is_the_rat_it_makes():
+    # {3}{B}{B}: .75 casts, one Rat at least, a point on it for its turns: 1.1 to 1.7
     card = testkit.test_card("Twisted Sewer-Witch")
     got = bi.boosted(card, LIMITED)
-    assert got.yours == 0
-    assert bo.TOKEN_WORD in got.words
+    assert 1.1 < got.yours < 1.7
+    assert bo.TOKEN_WORD not in got.words
 
 
 # invariant: a token raising nothing stays a token's unread text, as on the base

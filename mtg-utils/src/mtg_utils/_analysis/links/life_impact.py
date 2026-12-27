@@ -94,6 +94,7 @@ from mtg_utils._analysis.links import (
     how_many,
     how_often,
     own_counts,
+    own_deck,
     quick_pass,
     rare_conditions,
     taken_together,
@@ -392,8 +393,11 @@ def _amount(link: LifeLink, turn: int, board: Board, card: dict, note: Note) -> 
     stated X, a count at the board's); an X; a count the board carries
     (``mana_impact.count_on``); any other by its key (:func:`_counted_amount`)."""
     if link.verb in LIFE_TOKENS:
-        # (one for each of a group: one, a floor, at its own amount)
-        return _token(link, note) * float(link.amount or link.each or 0)
+        # (one for each of a group: as many as the card's own player had where that
+        # was counted, else one, a floor, at its own amount)
+        got = _token(link, note) * float(link.amount or link.each or 0)
+        held = own_deck.levels(link.amount_key, card, board, turn)
+        return got * (sum(n * share for n, share in held) if held else 1)
     if link.amount is not None:
         return float(link.amount)
     times = 1.0

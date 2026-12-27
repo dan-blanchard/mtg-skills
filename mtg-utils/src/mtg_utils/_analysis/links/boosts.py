@@ -143,6 +143,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_predicates,
     filter_subtypes,
     find_owner_wrapper,
+    gating_wrappers,
     group_grant_statics,
     has_variable_target_count,
     iter_cost_leaves,
@@ -213,6 +214,8 @@ _FACE_DOWN_SIZE = (2, 2)
 COUNTER = "counter"  # stays with the creature (CR 122.1a)
 STATIC = "static"  # while the source stays (a static; "for as long as")
 ATTACHED = "attached"  # while the Aura or Equipment is attached
+#: :attr:`BoostLink.moves` of what the card itself wears.
+WORN = "worn"
 TURN = "turn"  # until end of turn (CR 514.2)
 NEXT_TURN = "next turn"  # until your next turn, or the next turn
 PERPETUAL = "perpetual"  # a digital-only perpetual change
@@ -469,8 +472,8 @@ class BoostLink:
     one_more: bool = False
     #: For an ``Attach``: ``itself`` (the card attaches itself: equip, or its own
     #: trigger's "attach it to" — Embercleave, :func:`_attaches_itself`; its bearer
-    #: boosts are copied onto this link from the card's own statics) or
-    #: ``another`` (another Aura or Equipment, whose boosts are not this card's).
+    #: boosts are copied onto this link from the card's own statics), ``another``
+    #: (another Aura or Equipment, whose boosts are not this card's) or :data:`WORN`.
     moves: str = ""
     #: An ``Attach`` onto a player ("attached to target opponent": a Curse, CR 303.4).
     onto_player: bool = False
@@ -533,7 +536,8 @@ class BoostLink:
     #: ("create a 0/0 ... Fractal creature token. Put three +1/+1 counters on it").
     on_made: tuple[int, int, int] | None = None
     #: On a grant: whether it names the tokens the same ability just made ("They gain
-    #: haste until end of turn"), of whatever size and number.
+    #: haste until end of turn"), of whatever size and number; on a Role made for each
+    #: of a group: whether the ability made a token first, which may be of the group.
     to_made: bool = False
     #: Whether that creature is made only if you pay (Elven Bow, Valkyrie's Sword).
     bearer_paid: bool = False
@@ -2206,12 +2210,16 @@ def _conditions(
     trigger's, the reflexive clause it sits inside (``reads.
     effect_reflexive_condition``: a later sentence of "When you do, if ...");
     ``None`` for each that is unset. An instruction further down an "instead"
-    ("instead put a +1/+1 counter on it and it gets +1/+1") has the "instead"'s."""
+    ("instead put a +1/+1 counter on it and it gets +1/+1") has the "instead"'s. A
+    spell's first condition is its first sentence's: "Put a +1/+1 counter on target
+    creature you control if its power is 4 or greater. Then that creature gets +1/+1"
+    raises it whatever its power."""
+    past = unit.origin == "ability" and gating_wrappers(unit.node, node).crossed
     return (
         getattr(static, "condition", None),
         effect_wrapper_field(unit.node, node, "condition"),
         _of_its_instead(unit, node),
-        getattr(unit.node, "condition", None),
+        None if past else getattr(unit.node, "condition", None),
         effect_reflexive_condition(unit.node, node),
         _restriction(unit),
     )
@@ -2544,20 +2552,50 @@ def _attach_link(
     if whom is None:
         gone.append(LeftOut(base.card, base.unit, "Attach", NO_CREATURE))
         return
+    if itself and _onto_a_newcomer(tree, unit, target):
+        whom = {**whom, "who": "one", "side": "yours"}
     out.append(
         replace(
             base,
             rule=RULE_ATTACH,
             verb="Attach",
             held=ATTACHED,
-            moves="itself" if itself else "another",
+            moves="itself" if itself else _moved(node),
             onto_player=names_a_targeted_player(target),
             first_bearer=_made_bearer(unit, node, target) if itself else None,
             bearer_chance=_die_share(unit, node) if itself else 1.0,
             bearer_paid=itself and _made_for_a_cost(unit, node, target),
+            # (of the card's own attach the statics it carries say what they ask)
+            conditional=not itself and _conditional(unit, node),
+            condition="" if itself else _condition(unit, node),
+            condition_reads=() if itself else _condition_reads(unit, node),
             **whom,
         )
     )
+
+
+def _moved(node: object) -> str:
+    """:data:`WORN` for an ``Attach`` of what the card itself wears ("an Equipment that
+    was attached to Zack Fair"), ``another`` for one of any other attachment."""
+    held = filter_predicates(getattr(node, "attachment", None))
+    return WORN if "AttachedToSource" in held else "another"
+
+
+def _onto_a_newcomer(tree: ConceptTree, unit: AbilityUnit, target: object) -> bool:
+    """Whether an Equipment's trigger puts it on a creature of yours that has just come:
+    the one it watches enter ("Whenever a Ninja you control enters, you may attach this
+    Equipment to it") or the token it makes at another moment than its own arrival
+    ("Whenever you cast your second spell each turn, create a 1/1 ... You may attach
+    this Equipment to it"). What it brings as it arrives is its first bearer's
+    (:func:`_made_bearer`)."""
+    if "Equipment" not in tree.card_subtypes or unit.origin != "trigger":
+        return False
+    watched = getattr(unit.node, "valid_card", None)
+    if tag_of(watched) == "SelfRef":
+        return False
+    if tag_of(target) in _MADE:
+        return _made_before(unit, None)
+    return tag_of(target) == "TriggeringSource" and filter_controller(watched) == "You"
 
 
 def _fixed(q: object) -> int | None:
@@ -2607,6 +2645,16 @@ def _die_share(unit: AbilityUnit, node: object) -> float:
             sides = getattr(c.node, "sides", None) or 1
             return sum(r.max - r.min + 1 for r in rows) / sides
     return 1.0
+
+
+def _made_before(unit: AbilityUnit, node: object) -> bool:
+    """Whether the ability makes a creature token before ``node`` (``None``: at all)."""
+    nodes = [c.node for c in unit.effects]
+    at = next((i for i, n in enumerate(nodes) if n is node), len(nodes))
+    return any(
+        tag_of(n) == "Token" and "Creature" in (getattr(n, "types", None) or ())
+        for n in nodes[:at]
+    )
 
 
 def _made_number(unit: AbilityUnit, node: object) -> int | None:
@@ -2699,7 +2747,7 @@ def _token_link(
         )
     )
     recipient = "self" if itself else "yours"
-    each = _done_for_each(unit) if tag_of(onto) == "ParentTarget" else None
+    each = _done_for_each(unit, node) if tag_of(onto) == "ParentTarget" else None
     if each is not None:
         onto = each  # "for each creature your opponents control, ... that creature"
     elif not itself and (named := named_object(unit, node)) is not None:
@@ -2710,13 +2758,19 @@ def _token_link(
     if not itself and tag_of(onto) not in OBJECT_FILTER_TAGS:
         return made
     whom = _whom(tree, unit, node, onto, recipient, group=each is not None)
+    # "create a Rat token. Then for each Rat you control, create a Role attached to it"
+    known["to_made"] = each is not None and _made_before(unit, node)
     return None if whom is None else replace(made, **{**known, **whom})
 
 
-def _done_for_each(unit: AbilityUnit) -> object | None:
-    """The objects an ability is done once for each of (phase's ``repeat_for`` of an
-    ``ObjectCount``), as their filter; ``None`` where it is done once."""
-    counted = getattr(getattr(unit.node, "repeat_for", None), "qty", None)
+def _done_for_each(unit: AbilityUnit, node: object) -> object | None:
+    """The objects an effect is done once for each of (phase's ``repeat_for`` of an
+    ``ObjectCount``, on the ability or on the effect's own clause), as their filter;
+    ``None`` where it is done once."""
+    repeats = getattr(unit.node, "repeat_for", None)
+    if repeats in (None, MISSING):
+        repeats = effect_wrapper_field(unit.node, node, "repeat_for")
+    counted = getattr(repeats, "qty", None)
     return (
         getattr(counted, "filter", None) if tag_of(counted) == "ObjectCount" else None
     )

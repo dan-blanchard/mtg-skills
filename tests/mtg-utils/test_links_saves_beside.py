@@ -163,7 +163,7 @@ def test_the_save_s_own_figures_stand():
 
 # invariant: open before and after
 def test_a_raise_with_no_save_beside_it_stays_open():
-    assert trick_impact.NOT_ALONE in _words(test_card("Ent's Fury")).values()
+    assert trick_impact.NOT_ALONE in _words(test_card("Heightened Reflexes")).values()
 
 
 def test_the_word_needs_the_save_s_figure():

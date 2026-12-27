@@ -345,7 +345,7 @@
     "PutCounter/other": {"by": ["boost:PutCounter", "protection"], "said": "counters of another kind on a permanent"},
     "PutCounter/own": {"by": ["spent", "boost:PutCounter"], "said": "counters on itself that none of its abilities spends"},
     "PutCounter/shield": {"by": ["protection"], "said": "a shield counter"},
-    "PutCounter/size": {"by": ["boost", "leave:PutCounter", "leave:PutCounterAll"], "said": "+1/+1 or -1/-1 counters"},
+    "PutCounter/size": {"by": ["boost", "leave:PutCounter", "leave:PutCounterAll", "effect_events:GiftDelivery"], "said": "+1/+1 or -1/-1 counters"},
     "PutCounter/stun": {"by": ["taps:keeps_down"], "said": "stun counters"},
     "PutCounterAll/own": {"by": ["spent", "boost:PutCounter"], "said": "counters on itself that none of its abilities spends"},
     "PutOnTopOrBottom": {"by": ["leave:PutOnTopOrBottom", "leave:PutAtLibraryPosition", "leave:Counter", "graveyard", "draw:PutAtLibraryPosition", "draw:SearchLibrary", "draw:Draw"], "said": "a card put into a library"},

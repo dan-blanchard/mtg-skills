@@ -183,5 +183,7 @@ def test_nothing_reads_the_number():
     )
     assert readers == [
         "_analysis/links/bodies.py",
+        # a land's flying is in its made body: the links alone, never the number
+        "_analysis/links/boost_impact.py",
         "_analysis/links/families.py",
     ]

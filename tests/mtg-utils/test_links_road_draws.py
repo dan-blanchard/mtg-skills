@@ -143,16 +143,10 @@ def test_a_spells_discard_price_is_a_card_of_yours():
     assert 0.5 < _lost("Ruthless Disposal").yours < 0.75
 
 
-@pytest.mark.parametrize(
-    "name",
-    [
-        "Miasma Demon",  # any number of cards
-        "Nahiri's Wrath",  # X cards
-    ],
-)
-# invariant: the new price link stays off a price that is X or any number
-def test_a_price_you_choose_is_not_read_as_paid(name):
-    assert _lost(name).yours == 0
+# invariant: the new price link stays off a price that is X (any number is one card,
+# for the one target counted: ``test_links_most_played_unread.py``)
+def test_a_price_you_choose_is_not_read_as_paid():
+    assert _lost("Nahiri's Wrath").yours == 0
 
 
 @pytest.mark.parametrize(

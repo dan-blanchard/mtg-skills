@@ -58,7 +58,7 @@ from mtg_utils._analysis.links.body_presence import buried
 from mtg_utils._analysis.links.cost_impact import own_count
 from mtg_utils._analysis.links.counter_impact import share_that_counters
 from mtg_utils._analysis.links.creature_body import GRAVE
-from mtg_utils._analysis.links.draw_impact import _arm_share
+from mtg_utils._analysis.links.draw_impact import _arm_share, counted_look
 from mtg_utils._analysis.links.having import tail
 from mtg_utils._analysis.links.impact import (
     LIMITED,
@@ -82,6 +82,7 @@ from mtg_utils._analysis.links.mill import (
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
 
+    from mtg_utils._analysis.links.draws import DrawLink
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
 
@@ -197,12 +198,13 @@ def _printed_power(card: dict, link: MillLink) -> int | None:
     return int(power) if power.isdigit() else None
 
 
-def _kept(link: MillLink) -> float:
-    """Row LR.1: the cards a look keeps of those it looked at, the rest of which go to
-    your graveyard: as many as it may, where they are there (row LK.1's chance)."""
-    n = link.count or 0
+def _kept(link: MillLink, n: int) -> float:
+    """Row LR.1: the cards a look keeps of the ``n`` it looked at, the rest of which go
+    to your graveyard: as many as it may, where they are there (row LK.1's chance)."""
     if not link.keeps or not n:
         return 0.0
+    if link.keeps_at and link.looks_at and link.keeps_at[0] == link.looks_at[0]:
+        return n * link.keeps_at[1] / link.looks_at[1]  # "twice X cards ... X of them"
     most = range(1, min(link.keeps, n) + 1)
     read = [
         got
@@ -218,7 +220,10 @@ def _amount(link: MillLink, card: dict, board: Board, turn: int) -> float:
     it reads (row CM.1): itself one creature, its printed power, a graveyard's mean
     cards that turn (the named player's: one opponent's), your lands or creatures."""
     if link.count is not None:
-        return link.count - _kept(link)
+        return link.count - _kept(link, link.count)
+    if link.looks_at:
+        seen = counted_look(cast("DrawLink", link), card, board, turn) or ()
+        return sum((n - _kept(link, n)) * share for n, share in seen)
     row = quick_pass.row(COUNT_ROW)
     if link.counts == ITSELF:
         many = 1.0
@@ -237,7 +242,7 @@ def _amount(link: MillLink, card: dict, board: Board, turn: int) -> float:
     return many * quick_pass.factor(row)
 
 
-def zero_word(card: dict, link: MillLink, _board: Board) -> str:
+def zero_word(card: dict, link: MillLink, board: Board) -> str:
     """Why this number counts ``link`` 0 by its own facts, or ``""``."""
     if link.replacement:
         return REPLACEMENT
@@ -249,6 +254,8 @@ def zero_word(card: dict, link: MillLink, _board: Board) -> str:
         return UNREAD_SIDE
     if link.opponent_decides:
         return OPPONENT_DECIDES
+    if link.looks_at and counted_look(cast("DrawLink", link), card, board, 1):
+        return ""
     if link.how_many == X_AMOUNT:
         return X_COUNT
     if link.how_many == HALF:

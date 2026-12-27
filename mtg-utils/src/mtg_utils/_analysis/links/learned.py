@@ -28,7 +28,7 @@ from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import quick_pass as qp
-from mtg_utils._analysis.links.boosts import _unit_asks
+from mtg_utils._analysis.links.boosts import WORN, _unit_asks
 from mtg_utils._analysis.links.creature_body import body_of
 from mtg_utils._analysis.links.impact import (
     Board,
@@ -44,6 +44,7 @@ from mtg_utils._card_ir.trees import trees_for
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from mtg_utils._analysis.links.boosts import BoostLink
     from mtg_utils._analysis.links.life import LifeLink
     from mtg_utils._analysis.links.mana import ManaLink
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
@@ -65,7 +66,27 @@ class LearnedLine:
     amount: float
 
 
-def _boost_uses(card: dict, board: Board, a: ac.Ability, kind: str) -> float:
+def _asked_once(
+    card: dict, board: Board, link: BoostLink, held: float
+) -> tuple[float, float]:
+    """The uses over a game of one boost link, by its line's own count where it has one
+    (G769), and the share of them its condition still takes: none where that count holds
+    it, else ``held``, the one condition value, of every use the line would have without
+    it, so that it is taken off once. An Equipment the card itself wears is there
+    ``seldom``."""
+    link, met = own_counts.on(card, link, board), 1.0
+    if link.conditional:  # (a count in the uses' place has lifted it)
+        link, met = qp.lifted(link), held
+    read = reading(cast("LifeLink", link), card, board)
+    each = uses(read, printed_value(card), board, stays_as(card))
+    each = own_counts.level(link, each, lambda _turn: met)
+    there = qp.step("seldom") if link.moves == WORN else 1.0
+    return sum(count for _turn, count in each), met * there
+
+
+def _boost_uses(
+    card: dict, board: Board, a: ac.Ability, kind: str, held: float
+) -> float:
     """The uses over a game of the ability's boost links whose word files ``kind``."""
     boosts = next(f for f in fm.FAMILIES if f.name == "boost")
     total = 0.0
@@ -74,11 +95,8 @@ def _boost_uses(card: dict, board: Board, a: ac.Ability, kind: str) -> float:
             continue
         if ac.NO_VALUE_LINKS.get(got["why"]) != kind:
             continue
-        read = reading(cast("LifeLink", link), card, board)
-        each = own_counts.level(
-            read, uses(read, printed_value(card), board, stays_as(card))
-        )
-        total = max(total, sum(count for _turn, count in each))
+        used, share = _asked_once(card, board, link, held)
+        total = max(total, share * used)
     return total
 
 
@@ -136,9 +154,13 @@ def _events(
             # first strike and double strike"), as the family counts it
             conferred = str(lk["verb"]).startswith(ei.CONFERS)
             apart[unit] = max(held, amount) if conferred else held + amount
-    if not apart and a.cls == ac.W:
-        # filed by a boost link's word: its uses
-        return (_boost_uses(card, board, a, kind),)
+    if not apart:
+        # filed by a boost link's word: its uses (beside a figure too)
+        used = _boost_uses(card, board, a, kind, float(row["condition"]))
+        # no more often than another event of the same line
+        most = [n for lk in rows for _one, _unit, n in lk.get("learned") or ()]
+        used = min(used, *most) if used and most else used
+        return (used,) if used or a.cls == ac.W else ()
     return tuple(apart.values())
 
 

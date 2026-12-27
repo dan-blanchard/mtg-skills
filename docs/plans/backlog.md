@@ -6912,6 +6912,30 @@ headroom and parked items.
 - A kill held for a fight by kind (You Cannot Pass!) reads a stated chance; limited's own count of the card is to be read once
   the own counts are joined.
 
+## Left by `unread-top-numbers` (2026-12-26)
+
+ADR-0070's amendment "the most-played lines no number answered"; the lists by shape and the verdict on each of
+the 52 lines are in `~/mtg/tuner-work/cause-graph/impact/unread-top-numbers/`.
+
+- For our parser, each still open with its word: Portent Tracker ("If an opponent protects it, ... Otherwise, ..."), War
+  Historian ("as long as it attacked a battle this turn"), Freelance Muscle ("where X is the greatest power and/or
+  toughness among other creatures you control"), Mind Spiral ("If the gift was promised, tap target creature an opponent
+  controls": the tap has no target of its own), Éowyn, Lady of Rohan ("If that creature is equipped, it gains ...
+  instead"), Rampaging Soulrager ("two or more unlocked doors among Rooms you control"), Infectious Curse ("Spells you cast
+  that target enchanted player").
+- For a count: how often a replicate cost is paid (Reiterating Bolt's three energy; `sometimes` today) and what energy other
+  cards give is worth; how often a suspect is there to be cleared; how often a creature becomes the target of an
+  opponent's spell (`how_often.THEY_AIM`, `seldom` today).
+- What a card's own player has as the card counts it (`own_deck.json`) is counted for three cards of limited, the shapes this
+  slice added. Others count a kind too (artifacts, Treasures, Rats: Persistent Marshstalker), at the average deck's of their
+  sets; on Brawl and Commander nobody's own deck is counted.
+- Earthbender Ascension's trample for the turn is read at the average deck's lands, its counter at the logged ones: the
+  one-turn boosts read no card's own count here yet.
+- Down in the Valley's Elf tokens have the handed text alone, no figure; Presumed Dead's return is in its arrivals and learned
+  again; Winter Soldier, Icy Assassin moves an Equipment .27 times by its own count.
+- "Counters put on it this turn" (Kid Loki) holds the card's own trigger alone, and Warden of the Grove's X is one
+  counter whatever turn it is: both LOW.
+
 ## Settled: don't re-suggest
 
 - **What `arena-crosscheck` doesn't check: recorded limits of the tool** (Dan,

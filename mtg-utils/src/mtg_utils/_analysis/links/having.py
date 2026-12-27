@@ -114,6 +114,8 @@ BURIED = "buried:Creature"
 GRAVEYARD = "graveyard:"
 EVERY, _GRAVES = "every", ("yours", "theirs")
 SEVEN = GRAVEYARD + "seven"
+#: Your lands that are not basic, as phase's filter names them.
+NONBASIC_LANDS = "NotSupertype:Basic & Type:Land"
 #: What an arm of a price's "or" gives up (``choices.price_arms``) beside a permanent's
 #: core types: mana alone, life, a card of the hand.
 FOR_MANA = ("mana",)
@@ -275,9 +277,23 @@ def _or_more(kind: str, turn: int, board: Board | None = None) -> list[float] | 
         rows = graveyard_levels()[whose].get(cards)
     elif board is not None and not counted_on(board):
         return None
+    elif kind == NONBASIC_LANDS:
+        return _nonbasic(turn)
     else:
         rows = kinds_of_land()["lands"].get(kind)
     return _on(rows, turn) if rows else None
+
+
+def _nonbasic(turn: int) -> list[float]:
+    """The share of own turns ``turn`` with one nonbasic land of yours or more, and with
+    a second: what the counted mean holds past the first (``noncreature_supply.json``;
+    a third counts among the second)."""
+    from mtg_utils._analysis.links.noncreature_impact import supply
+
+    row = supply()["supply"]["yours"]["end"]
+    held = row[str(min(max(turn, 1), len(row)))]
+    share, mean = (float(held[key]["land_nonbasic"]) for key in ("share", "mean"))
+    return [share, min(mean - share, share)]
 
 
 def _in_both(cards: str, turn: int) -> list[float] | None:

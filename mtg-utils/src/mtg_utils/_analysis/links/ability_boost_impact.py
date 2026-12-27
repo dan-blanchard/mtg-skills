@@ -402,6 +402,8 @@ _FLYING = "flying"
 _DEFENDER = "defender"
 #: A payment made as the ability resolves (CR 603.12): how much is paid is unread.
 _WHEN_YOU_DO = "WhenYouDo"
+#: The instruction that takes a creature.
+_TAKES = "GainControl"
 _OWN = "own"
 _OPP = "opp"
 _WHOLE = "*"
@@ -698,6 +700,8 @@ def _out_word(
         word = bi.WHOM_UNREAD
     elif any(
         lk.side not in ((_YOURS, _EITHER) if lk.who == _ONE else (_YOURS,))
+        # the creature the same use takes is yours for the turn (CR 613.1b)
+        and not (lk.who == _ONE and _TAKES in lk.unit_effects and lk.held == _TURN)
         for lk in held
     ):
         word = OPPONENTS
@@ -1764,8 +1768,10 @@ def _unit_boost(
             return qp.marked(got, qp.row(_ALONE_ROWS[word]))
         if _is_zero(got, link):
             return got
-    if word == CONDITIONAL and link.asks and not lifted:
-        # a condition that asks you to have a kind is answered, never assumed (B8)
+    tallied = word == CONDITIONAL and not lifted and fed.tallied(link, card, board)
+    if word == CONDITIONAL and not lifted and (link.asks or tallied):
+        # a condition that asks you to have a kind is answered, never assumed (B8), as
+        # one on the counters the card's own lines put on it
         def lifted_on(on: bi.When | None) -> bi.Part:
             return _unit_boost(
                 link, card, board, lifted=True, alone=alone, level=level, when=on

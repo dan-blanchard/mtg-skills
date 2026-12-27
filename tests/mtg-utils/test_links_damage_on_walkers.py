@@ -170,8 +170,9 @@ def test_damage_is_a_destroying_spells_reading_times_the_share(name, board, shar
 
 # invariant: a size nobody counts had its word before, and must not become a silent 0
 def test_that_much_damage_nobody_counts_keeps_its_word():
-    # "Whenever you sacrifice one or more other permanents ..., deals that much damage"
-    got = nc.permanents_removed(test_card("Sawblade Skinripper"), LIMITED)
+    # "deals X damage to each creature and each planeswalker, where X is the number of
+    # Caves you control plus the number of Cave cards in your graveyard"
+    got = nc.permanents_removed(test_card("Calamitous Cave-In"), LIMITED)
     assert nc.LOYALTY in {word for word, _verb in got.left}
     assert got.theirs.alternative.planeswalker == 0
 

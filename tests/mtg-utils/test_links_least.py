@@ -131,8 +131,6 @@ def test_an_amount_whose_least_is_one_is_read(name, family):
 @pytest.mark.parametrize(
     ("name", "family", "word"),
     [
-        # what it makes may be gone
-        ("Dai Li Agents", "life", li.ITS_OWN),
         # "minus"
         ("Ivory Tower", "life", li.UNREAD_AMOUNT),
         # an opponent with no card in hand discards none
@@ -157,6 +155,7 @@ def test_an_amount_whose_least_is_one_is_read(name, family):
         ("Kjeldoran Javelineer", "leave", fm.SIZE_UNREAD),
     ],
 )
+# invariant: the cards that stay here are read as on the base; the mended ones left it
 def test_an_amount_that_can_be_none_has_a_word(name, family, word):
     got = _links(name, family)
     assert word in [w for _s, _v, _value, w in got], got

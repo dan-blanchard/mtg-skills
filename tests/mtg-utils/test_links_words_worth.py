@@ -57,10 +57,12 @@ def test_an_amount_of_life_nobody_holds_is_one(
     assert _near(got, hand) if amount else got == 0
 
 
-def test_an_attacks_count_that_can_be_none_has_no_size() -> None:
-    # creatures with counters: there may be none (G795 (4))
+def test_an_attacks_count_of_creatures_with_counters() -> None:
+    # .5 to .65 attacks a copy; the two lands its arrival earthbends, .6 to .8 of them
+    # still there by then, and .3 to .6 of your other creatures with a counter: 1.7 to 2
     got = life_moved(test_card("Dai Li Agents"), LIMITED)
-    assert (got.yours, got.theirs, got.aimed) == (0, 0, 0)
+    assert 0.75 < got.yours < 1.35
+    assert got.theirs == pytest.approx(got.yours)
 
 
 def test_mana_an_entering_creature_adds_under_a_condition() -> None:

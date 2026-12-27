@@ -23,6 +23,7 @@ from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
     effect_wrapper_field,
     fixed_count,
+    gating_wrappers,
     iter_typed_nodes,
 )
 
@@ -91,6 +92,11 @@ def _own_counter(node: object, verb: str) -> str:
     return str(one.counter_type) if mine and fixed_count(one.count) == 1 else ""
 
 
+def puts_its_own(unit: AbilityUnit, kind: str) -> bool:
+    """Whether ``unit`` puts a counter of ``kind`` on its own permanent, one a use."""
+    return any(_own_counter(c.node, "PutCounter") == kind for c in unit.effects)
+
+
 def _fed(tree: ConceptTree, kind: str, verb: str, least: int) -> Nth | None:
     """The lines of ``tree`` that each count one more of ``kind``."""
     from mtg_utils._analysis.links.effect_events import plain_use
@@ -117,21 +123,22 @@ def _fed(tree: ConceptTree, kind: str, verb: str, least: int) -> Nth | None:
 def of_its_own(tree: ConceptTree, kind: str, least: int) -> Nth | None:
     """What brings ``least`` counters of ``kind`` on the card's own permanent where each
     line that puts one there is a trigger on an event a file counts, under no condition
-    of its own; ``None`` where one of them is anything else."""
-    lines = [
-        unit
+    of its own (what a LATER instruction of the line asks is none: "put a quest counter
+    on this enchantment. When you do, if ..."); ``None`` where one of them is anything
+    else."""
+    puts = [
+        (unit, effect.node)
         for unit in tree.units
-        if any(
-            tag_of(effect.node) == "PutCounter"
-            and tag_of(getattr(effect.node, "target", None)) == "SelfRef"
-            and str(getattr(effect.node, "counter_type", "")) == kind
-            for effect in unit.effects
-        )
+        for effect in unit.effects
+        if tag_of(effect.node) == "PutCounter"
+        and tag_of(getattr(effect.node, "target", None)) == "SelfRef"
+        and str(getattr(effect.node, "counter_type", "")) == kind
     ]
+    lines = {id(unit) for unit, _put in puts}
     asks = any(
         tag_of(getattr(node, "condition", None)) is not None
-        for line in lines
-        for node in iter_typed_nodes(line.node)
+        for line, put in puts
+        for node in (line.node, *gating_wrappers(line.node, put).wrappers)
     )
     nth = _fed(tree, kind, "PutCounter", least)
     if nth is None or asks or nth.uncounted or len(nth.counted) != len(lines):

@@ -114,6 +114,7 @@ from mtg_utils._analysis.links.mana import (
     TAPPED_ENTRY,
     UNTAPS_WORD,
     WAITS_WORD,
+    YOUR_BURIED_LANDS,
     ManaLink,
     card_land_costs,
     card_mana_links,
@@ -647,11 +648,28 @@ def _amount(
         return float(link.amount)
     if link.counts.startswith(_HANDED):
         return sum(n * p for n, p in _handed_to(link, card or {}, board, turn))
+    if link.counts == YOUR_BURIED_LANDS:
+        return _buried_lands(link, card or {}, board, turn)
     if link.counts == "tribe" and card and turn:
         counted = _of_a_type(link, card, board, turn)
         if counted is not None:
             return counted
     return count_on(link.counts, board, turn, card, deck)
+
+
+def _buried_lands(link: ManaLink, card: dict, board: Board, turn: int) -> float:
+    """The land cards in your graveyard on own turn ``turn``: the average deck's, and of
+    the cards the card itself mills (the same use's, or the ones its other lines put
+    there as it came) as many as are lands."""
+    from mtg_utils._analysis.links.mill import FIXED, card_mill_links
+
+    there = levels_of(link.counts, card, board, turn, out=False, itself=False)
+    dug = link.dug or sum(
+        mill.count or 0
+        for mill in card_mill_links(card)
+        if mill.own_moment and mill.side == "yours" and mill.how_many == FIXED
+    )
+    return sum(n * p for n, p in there) + dug * ck.off_the_top(("Land",))
 
 
 #: A count of the permanents a static hands its mana ability to (a key of ``how_many``
@@ -1006,11 +1024,12 @@ def _each_use(
     if link.kind == "land":
         # a land that fetches another and goes itself (Evolving Wilds) takes
         # itself with it: ``lands_lost``
-        lands = _amount(link, board)
         wait = 1 if link.tapped else 0
         last = 1 if link.temporary else None
         return lambda turn: (
-            lands * _lasting(turn, board, wait, "land", last) - asked - taken(turn)
+            _amount(link, board, turn, card) * _lasting(turn, board, wait, "land", last)
+            - asked
+            - taken(turn)
         )
     # a token; one a land makes by tapping itself spends the land's mana of
     # that turn (:func:`_land_drop`)
@@ -1090,11 +1109,12 @@ def _had_a_use(
     if is_lander(link):
         return _lander_put(link, board, share, asked, card)
     if link.kind == "land" and link.from_zone != "Hand":
-        kept = _amount(link, board) - link.lands_lost
-        return lambda turn: (
-            _lasting(turn, board, 1, "land", per_turn=lambda at: share(at, kept))
-            - asked * tapped_price_on(turn, "use")
-        )
+
+        def lands(turn: int) -> float:
+            kept = _amount(link, board, turn, card) - link.lands_lost
+            return _lasting(turn, board, 1, "land", per_turn=lambda at: share(at, kept))
+
+        return lambda turn: lands(turn) - asked * tapped_price_on(turn, "use")
     if link.kind == "token" and not link.spends_itself and card is not None:
         own_in = _own_mana_in(link, card)
         asked += _land_drop(link, card)

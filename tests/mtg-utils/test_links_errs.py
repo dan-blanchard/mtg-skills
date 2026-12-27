@@ -35,6 +35,7 @@ EXAMPLES = {
     "R2E.mirrored.j2": testkit.test_card("Entropic Battlecruiser"),
     "R2E.grows.j2": testkit.test_card("The One Ring"),
     "R2E.narrowed.j2": testkit.test_card("Anim Pakal, Thousandth Moon"),
+    "R2E.nonbasic.j2": testkit.test_card("Omega, Heartless Evolution"),
     "R2E.large_creature.j2": testkit.test_card("Baxter Building"),
 }
 
@@ -67,6 +68,22 @@ def test_a_negated_condition_errs_the_other_way():
     turned = gates.Gate(f"{holds.NOT}{holds.EVENT}buried", 7, when=gates.BOTH)
     assert [e.way for e in errs.of_gate(asked)] == ["low"]
     assert [e.way for e in errs.of_gate(turned)] == ["high"]
+
+
+@pytest.mark.parametrize(
+    ("name", "said", "like"),
+    [
+        # .37 of its 41,916 casts have no other creature of its player's
+        ("Enduring Bondwarden", "HIGH (CR 702.165a): ", "Murder"),
+        # X is 2.02 on the mean of its 15,047 arrivals, a body as large as one counter
+        ("Warden of the Grove", "LOW (CR 701.63a): ", "Dusyut Earthcarver"),
+        # a counter of the card's own on their creature, never a promised gift
+        ("Sunset Saboteur", "STATED (CR 122.1a): in events", "Dawn's Truce"),
+    ],
+)
+def test_what_a_number_reads_flat_says_which_way_it_errs(name, said, like):
+    assert any(w.startswith(said) for w in _words(testkit.test_card(name)))
+    assert not any(w.startswith(said) for w in _words(testkit.test_card(like)))
 
 
 # invariant: the row limited's board leaves out (max speed) was never on such a card

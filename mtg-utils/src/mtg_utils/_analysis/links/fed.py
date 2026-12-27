@@ -1561,6 +1561,22 @@ def beside(card: dict, tree: ConceptTree, unit: AbilityUnit, board: Board) -> fl
     return gave / out if out else 0.0
 
 
+def _asked_as_it_resolves(unit: AbilityUnit) -> tuple[str, int] | None:
+    """The counters of a kind on its own permanent an effect of ``unit`` asks for, with
+    how many (:func:`tally_asked`)."""
+    for one in unit.iter_typed():
+        qty = getattr(getattr(one, "lhs", None), "qty", None)
+        if tag_of(one) != "QuantityCheck" or tag_of(qty) != "CountersOn":
+            continue
+        kind = str(getattr(qty, "counter_type", "") or "")
+        least = fixed_count(getattr(one, "rhs", None))
+        its_own = tag_of(getattr(qty, "scope", None)) in ("Source", None)
+        at_least = getattr(one, "comparator", "") == "GE"
+        if its_own and at_least and least and kind not in ("", _PLUS_ONE):
+            return kind, least
+    return None
+
+
 def tally_asked(unit: AbilityUnit) -> tuple[str, int] | None:
     """What the condition of ``unit`` asks of its own permanent that the card's own
     LINES put there, with how many: the counters of a kind on it ("five or more growth
@@ -1568,10 +1584,14 @@ def tally_asked(unit: AbilityUnit) -> tuple[str, int] | None:
     607.2a). It is counted from those lines' events, whoever brings them (G779): what
     the card does itself (Veteran Survivor), or what the average deck does (Comforting
     Counsel's "whenever you gain life", .40 times a copy; the decks that chose it, 3.11:
-    :data:`TALLIED_LOW`). ``None`` for any other condition."""
+    :data:`TALLIED_LOW`). Of a line that asks nothing itself, what an effect of it asks
+    as it resolves ("put a quest counter on this enchantment. When you do, if it has
+    four or more quest counters on it"). ``None`` for any other condition."""
     from mtg_utils._analysis.links import holds
 
     cond = cast("Any", holds.unwrapped(getattr(unit.node, "condition", None)))
+    if cond is None or cond is MISSING:
+        return _asked_as_it_resolves(unit)
     if tag_of(cond) == "HasCounters":
         kind = str(getattr(cond.counters, "data", ""))
         capped = isinstance(getattr(cond, "maximum", None), int)
@@ -1592,15 +1612,17 @@ TALLIED = "its condition counted from its own lines' events"
 TALLIED_LOW = f"{TALLIED}, at the average deck's rate: LOW in a deck built for them"
 
 
-def tally_word(link: object, card: dict) -> str:
-    """The word of a figure read by :func:`tallied`."""
+def tally_word(link: object, card: dict, board: Board | None = None) -> str:
+    """The word of a figure read by :func:`tallied` (on ``board``: LOW no more where the
+    lines' own logged uses are read)."""
     from mtg_utils._analysis.links import gates
 
     at = gates.unit_of(card, link)
     asked = None if at is None else tally_asked(at[0].units[at[1]])
     if asked is None:
         return ""
-    return TALLIED if asked[0] == _WITH_IT else TALLIED_LOW
+    own = asked[0] == _WITH_IT or (board and is_logged(link, card, board))
+    return TALLIED if own else TALLIED_LOW
 
 
 def _adds_one(
@@ -1634,11 +1656,58 @@ def _adds_one(
     return lambda _turn: each
 
 
+class _Logged(NamedTuple):
+    """What the logs hold of a line that puts counters on its own card."""
+
+    #: A SEEN COPY: how many counters it put there on each own turn.
+    puts: Callable[[int], float]
+    #: By the own turn a copy came, the weights of the turns it was out on, as
+    #: ``impact.arrival_profiles`` gives a kind's.
+    copies: tuple[tuple[int, tuple[tuple[int, float], ...]], ...]
+
+
+def _logged(card: dict, link: object, board: Board) -> _Logged | None:
+    """The counters the condition of ``link`` asks for (:func:`tally_asked`) by the
+    logged uses of the card's own lines that put them there, and its logged copies
+    (``own_counts``); ``None`` on a board that reads no card's own counts, and where one
+    of those lines has no count that holds (what other cards set off, as Comforting
+    Counsel's life gained, is the average deck's: G779)."""
+    from mtg_utils._analysis.links import gates, own_counts
+    from mtg_utils._analysis.links.nth_event import puts_its_own
+
+    at = gates.unit_of(card, link) if board.own_counts else None
+    asked = None if at is None else tally_asked(at[0].units[at[1]])
+    own, stays = own_counts.of(card), own_counts.stay(card)
+    if at is None or asked is None or own is None or stays is None:
+        return None
+    lines = [n for n, unit in enumerate(at[0].units) if puts_its_own(unit, asked[0])]
+    counts = [own_counts.use(card, f"{at[0].name}|{n}") for n in lines]
+    if not counts or not all(one is not None and one.holds for one in counts):
+        return None
+    puts: dict[int, float] = {}
+    for one in counts:
+        for turn, uses in enumerate(one.uses if one else (), start=1):
+            puts[turn] = puts.get(turn, 0.0) + uses * (one.taken if one else 1)
+    copies = tuple(
+        (came, tuple((came + later, casts * out) for later, out in enumerate(stay)))
+        for came, (casts, stay) in enumerate(zip(own.casts, stays, strict=False), 1)
+    )
+    return _Logged(lambda turn: puts.get(turn, 0.0), copies)
+
+
+def is_logged(link: object, card: dict, board: Board) -> bool:
+    """Whether :func:`tallied` reads the card's own logged uses: they belong to its
+    logged uses alone, never to the average deck's (G802: one moment)."""
+    return _logged(card, link, board) is not None
+
+
 def tallied(link: object, card: dict, board: Board) -> Callable[[int], float] | None:
     """The chance on each own turn that the card's own lines have brought as many as the
     condition of ``link`` asks (:func:`tally_asked`): of the copies out on that turn,
-    each from the turn after it came (``nth_event.reached``); ``None`` for a condition
-    that asks another thing, or where nothing counts one of those lines."""
+    each from the turn after it came (``nth_event.reached``); of the logged copies, from
+    the turn they came, where those lines are read by their logged uses
+    (:func:`_logged`: a land the card fetches as it enters is among them). ``None`` for
+    a condition that asks another thing, or where nothing counts one of those lines."""
     from mtg_utils._analysis.links import gates, nth_event
     from mtg_utils._analysis.links.impact import (
         arrival_profiles,
@@ -1650,15 +1719,29 @@ def tallied(link: object, card: dict, board: Board) -> Callable[[int], float] | 
     asked = None if at is None else tally_asked(at[0].units[at[1]])
     if at is None or asked is None:
         return None
-    often = _adds_one(card, at[0], at[0].units[at[1]], board)
-    if often is None:
+    logged = _logged(card, link, board)
+    often = None if logged else _adds_one(card, at[0], at[0].units[at[1]], board)
+    if logged is None and often is None:
         return None
+    copies = (
+        logged.copies
+        if logged
+        else arrival_profiles(printed_value(card), board, stays_as(card))
+    )
     out: dict[int, float] = {}
-    held: dict[int, float] = {}
-    for came, turns in arrival_profiles(printed_value(card), board, stays_as(card)):
+    for _came, turns in copies:
         for turn, weight in turns:
-            there = nth_event.reached(asked[1], often, came, turn)
             out[turn] = out.get(turn, 0.0) + weight
+
+    def rate(turn: int) -> float:
+        if logged is None:
+            return often(turn) if often else 0.0
+        return logged.puts(turn) / out[turn] if out.get(turn) else 0.0
+
+    held: dict[int, float] = {}
+    for came, turns in copies:
+        for turn, weight in turns:
+            there = nth_event.reached(asked[1], rate, came - bool(logged), turn)
             held[turn] = held.get(turn, 0.0) + weight * there
     return lambda turn: held[turn] / out[turn] if out.get(turn) else 0.0
 

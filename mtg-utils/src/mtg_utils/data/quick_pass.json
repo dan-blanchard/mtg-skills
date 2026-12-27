@@ -838,7 +838,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "a Role token's +1/+1 (and trample) by its rule (data/rule_tokens.json, CR 111.10k to q) as an Aura's stock from its maker's use on the creature it is attached to; its ward, scry or life lost read by nothing (low); a second Role on the same creature puts the first away (CR 303.7a), unread: high for a maker that repeats (Spellbook Vendor)",
+   "why": "a Role token's +1/+1 (and trample) by its rule (data/rule_tokens.json, CR 111.10k to q) as an Aura's stock from its maker's use on the creature it is attached to; its ward and its life lost are other numbers' (B9.11, the life number), its scry read by nothing (low); one on each of a group of yours as a counter on each, the token just made among them; a second Role on the same creature puts the first away (CR 303.7a), unread: high for a maker that repeats (Spellbook Vendor)",
    "decision": "29, 30, 74, 75, 88, 146; G434",
    "example": "Redtooth Genealogist"
   },
@@ -2057,7 +2057,7 @@
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "a mana ward given to a group of yours or to the bearer: the grants' reading at printed ward's share of aimed casts lost, carried by decision 13 as a marked reading",
+   "why": "a mana ward given to a group of yours, to the bearer, or by a Role token to its creature while the token stays: the grants' reading at printed ward's share of aimed casts lost, carried by decision 13 as a marked reading",
    "decision": "decisions 13, 37 to 40, 61, 80, 122 and 125; the road's batch B9, second half",
    "example": "Dragon's Disciple",
    "mark": "quick pass B9.11: a granted ward at a printed ward's share"
@@ -6652,6 +6652,32 @@
    "why": "a loss of your life on a turn is counted for the average deck; what the card's own lines cost you (Lunar Convocation's \"Pay 2 life: Draw a card\") is not among it, nor a deck built to pay life",
    "decision": "74, 75, 80; G723",
    "example": "Lunar Convocation"
+  },
+  {
+   "id": "R2E.nonbasic.j2",
+   "word": "errs.ERRS",
+   "family": "every",
+   "formula": "nonbasic lands of the average deck, not of a deck that plays the card that counts them",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the reading is the reader's own; the row says which way it errs"
+   },
+   "asks": {
+    "conditions": [
+     "NotSupertype:Basic & Type:Land"
+    ],
+    "events": [],
+    "amounts": [
+     "NotSupertype:Basic & Type:Land"
+    ],
+    "looked": ""
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "COUNTED for one card: Omega, Heartless Evolution's own players have 2.72 nonbasic lands as it is cast, the average deck about 1 on those turns (own_deck.json, read on limited); a deck that plays such a card holds more of them than the average deck",
+   "decision": "267; G769, G802",
+   "example": "Omega, Heartless Evolution"
   },
   {
    "id": "R2E.large_creature.j2",

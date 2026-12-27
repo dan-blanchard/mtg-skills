@@ -268,6 +268,8 @@ def test_nothing_reads_the_number():
     assert readers("mill") == [
         "_analysis/links/families.py",
         "_analysis/links/how_many.py",
+        # the lands among the cards a card mills, put onto the battlefield later
+        "_analysis/links/mana_impact.py",
         "_analysis/links/mill_impact.py",
         "_analysis/links/takes.py",
     ]

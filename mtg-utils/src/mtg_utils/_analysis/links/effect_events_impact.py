@@ -62,6 +62,7 @@ from mtg_utils._analysis.links.draw_impact import (
 )
 from mtg_utils._analysis.links.effect_events import (
     ANY_OF,
+    EACH_PAYMENT,
     GROUP,
     LOSES,
     OF_A_KIND,
@@ -183,8 +184,26 @@ class LinkEvents:
     words: frozenset[str] = frozenset()
 
 
+#: An effect that does nothing but where its condition holds ("if it's suspected, it's
+#: no longer suspected"), and how often: a suspected creature there, uncounted (HIGH
+#: where nothing of the set suspects one).
+_ITS_OWN_CONDITION = {"Unsuspect": "seldom"}
+
+
+def _of_its_own(link: EffectEventLink) -> str:
+    """The step of :data:`_ITS_OWN_CONDITION` for ``link``; ``""`` for any other effect
+    and for one on the card itself, whose own line says when. A copy for each payment
+    (:data:`EACH_PAYMENT`: no count holds how often one is paid) is one copy on three
+    casts in ten: LOW in a deck of energy for Reiterating Bolt, HIGH in any other."""
+    if link.how_many == EACH_PAYMENT:
+        return "sometimes"
+    its_own = link.conditional and link.acts_on != "itself"
+    return _ITS_OWN_CONDITION.get(link.verb, "") if its_own else ""
+
+
 def _admitted(link: EffectEventLink) -> bool:
-    return not link.conditional or bool(link.second_of) or qp.admits(link)
+    counted = link.second_of or _of_its_own(link)
+    return not link.conditional or bool(counted) or qp.admits(link)
 
 
 def _own_x(card: dict, link: EffectEventLink) -> tuple[int, float]:
@@ -297,6 +316,8 @@ def _held_chance(
 ) -> Callable[[int], float] | None:
     """The counted chance, by own turn, that you have what the link's condition asks
     (``boost_impact.holding``); ``None`` where no file answers."""
+    if step := _of_its_own(link):
+        return lambda _turn: qp.step(step)
     if link.asks is None:
         return None
     asker = BoostLink(

@@ -83,11 +83,12 @@ def test_one_power_under_a_condition_is_less_than_one_power():
     assert got.kills == got.kept == 0
 
 
-# invariant: phase gives the pump the counter's condition, and whose it is is unread
-def test_a_condition_shared_with_a_counter_keeps_its_word():
+def test_the_pump_of_a_later_sentence_is_given_whole():
+    """Ent's Fury: only the counter asks power 4 or more; "then that creature gets
+    +1/+1" is one power before a fight, whole."""
     got = tr.tricks(card("Ent's Fury"), LIMITED)
-    assert got.damage == 0
-    assert got.words
+    assert _near(got.damage, 0.1761)
+    assert not got.words
 
 
 def test_the_attacker_a_removal_frees_deals_its_power():

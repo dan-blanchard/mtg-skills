@@ -85,12 +85,9 @@ def test_a_role_on_the_card_put_there_is_in_that_bodys_size():
     assert not _not_read("Return Triumphant")
 
 
-# invariant: these Roles name their creature themselves, or every Rat at once
+# invariant: this Role names its creature itself
 def test_the_other_roles_stay():
     assert _near(_figure("Curse of the Werefox", "boosts", "yours"), 1.910)
-    witch = card("Twisted Sewer-Witch")
-    (role,) = [link for link in card_boost_links(witch) if link.token_unread]
-    assert bi.link_boosted(role, witch, LIMITED).value == 0
 
 
 # ── the counters something counts on a token just made ───────────────────────────

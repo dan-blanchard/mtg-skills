@@ -208,7 +208,7 @@ def test_the_table_names_each_kind_once_with_a_why():
 
 #: sha256 of data/effect_events.json (the review's T1: the table is pinned as the
 #: other inputs are; a change to a kind is a deliberate edit of this line)
-TABLE_SHA256 = "4f8371743136579dd1a9a4ba805631b7e72f52b594f1a9125c4e901f95dfd814"
+TABLE_SHA256 = "3bb4006bfe77dadc6aaf13bdaeb1da5bdaf191fa708ce1cdb92f33e30d90fed1"
 
 
 def test_the_table_is_pinned():
@@ -257,16 +257,20 @@ def test_nothing_reads_the_number():
         "_analysis/links/token_counts.py",  # the uses alone of a line that makes a Food
     ]
     # answers.py: the table alone (who answers for an effect: the meter's)
-    assert readers("effect_events") == [
-        "_analysis/links/answers.py",
-        "_analysis/links/effect_events_impact.py",
-        # faces.py: when a line prepares its card, no figure of this number
-        "_analysis/links/faces.py",
-        "_analysis/links/families.py",
-        # how often a step puts its counter on (``plain_use``), no figure of this number
-        "_analysis/links/nth_event.py",
-        "_analysis/links/paid.py",  # the word of an ability that taps its own card
-    ]
+    assert (
+        readers("effect_events")
+        == [
+            "_analysis/links/answers.py",
+            "_analysis/links/effect_events_impact.py",
+            "_analysis/links/errs.py",  # the word of a counter given to an opponent's creature
+            # faces.py: when a line prepares its card, no figure of this number
+            "_analysis/links/faces.py",
+            "_analysis/links/families.py",
+            # how often a step puts its counter on (``plain_use``), no figure of this number
+            "_analysis/links/nth_event.py",
+            "_analysis/links/paid.py",  # the word of an ability that taps its own card
+        ]
+    )
 
 
 # ── the fixes of the review (fix round 1; the owner's ruling G322) ─────────────────
@@ -289,7 +293,6 @@ def _word(name: str, verb: str) -> str:
     ("name", "verb", "how_many", "word"),
     [
         # F1 (G322.1): a repeat by a count, by X, by each heads reads unsized
-        ("Shattering Spree", "CopySpell", ev.COUNTED, ei.COUNTED_AMOUNT),
         ("Echo Storm", "CopySpell", ev.COUNTED, ei.COUNTED_AMOUNT),
         # the X its own cost asks is read (p2-effects-2): no word
         ("Expansion Algorithm", "Proliferate", ev.X_AMOUNT, ""),

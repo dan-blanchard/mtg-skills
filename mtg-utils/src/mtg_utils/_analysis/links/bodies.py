@@ -1545,6 +1545,13 @@ def _counters_by(
         return how_many.VALUE + how_many.SPELL, 1
     if done := how_many.just_done(qty, before):
         return done, 1
+    if (
+        tag_of(qty) == "CountersOn"
+        and tag_of(getattr(qty, "scope", None)) == "Source"
+        and getattr(qty, "counter_type", None) in (None, MISSING)
+    ):
+        # "the number of counters on this creature": its +1/+1 counters and any other
+        return having.OWN_COUNTERS, 1
     return _counted_by(node, field)
 
 
@@ -1817,7 +1824,12 @@ def _counters_first(unit: AbilityUnit, node: object) -> TypedMirrorNode | None:
     """The instruction that put +1/+1 counters on the noncreature permanent of yours
     that ``node`` makes a creature ("put four +1/+1 counters on target noncreature
     artifact. It becomes a 0/0 Bird creature"): ``None`` where none did."""
-    if tag_of(getattr(node, "target", None)) != "ParentTarget":
+    laid = [getattr(node, "target", None)]
+    if laid[0] in (None, MISSING):
+        # no aim of its own: its changes say whom they are for ("That land becomes")
+        statics = list_field(node, "static_abilities")
+        laid = [getattr(static, "affected", None) for static in statics]
+    if {tag_of(on) for on in laid} != {"ParentTarget"}:
         return None
     before = None
     for _cnode, other in instructions(unit.effects):

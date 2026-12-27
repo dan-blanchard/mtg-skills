@@ -33,8 +33,9 @@ def figure(name: str, family: str, part: str) -> float:
         # + ... = 4.9 cards a cast, .95 delivered; the life lost beside is the same count
         ("Savanti Romero, Time's Exile", "card draw", "yours", 3.0, 3.75),
         ("Savanti Romero, Time's Exile", "life", "yours", -3.75, -3.0),
-        # ... and one that can be none has no size (G795 (4)): no spell cast, no type
-        ("April O'Neil, Hacktivist", "card draw", "yours", 0, 0),
+        # ... the card types among the spells cast this turn: a creature on .65 of the
+        # turns, another type on .4 to .7: 1.1 to 1.4 at each of 1.9 end steps x .95
+        ("April O'Neil, Hacktivist", "card draw", "yours", 1.6, 3.0),
         # 1.48 upkeeps x .42 (their hand the larger of two) x .95 x .70 Clues cracked
         ("Wojek Investigator", "card draw", "yours", 0.35, 0.45),
         # 2.27 end steps x about .45 (an opponent has lost life) x .95 x .70

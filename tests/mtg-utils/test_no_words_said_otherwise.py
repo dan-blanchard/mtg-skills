@@ -156,9 +156,9 @@ HOLDS: dict[str, str] = {
         kinds_held kinds_in_decks kinds_in_play_by_set kinds_of_land kinds_played land_lead land_uses
         life_at_most lock_auras loyalty_in_decks loyalty_uses mana_use_share max_speed
         narrowing_presence noncreature_supply own_cast_rates own_counts
-        own_death_leaves own_fighter power_bound_keep protection_inputs protection_saves returns
-        returns_at_the_cast second_casts sneak_and_off_turn stay tapped_land_price trick_inputs
-        turn_counts turn_events
+        own_death_leaves own_deck own_fighter power_bound_keep protection_inputs
+        protection_saves returns returns_at_the_cast second_casts sneak_and_off_turn stay
+        tapped_land_price trick_inputs turn_counts turn_events
         two_way_hybrid ward_share ways_given ways_to_cast""",
     "closed lists of kinds, and the reading a kind of effect gets": """
         card_kinds effect_events fit_kinds fit_words five_colours learned_lines

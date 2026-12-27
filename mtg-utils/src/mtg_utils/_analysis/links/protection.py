@@ -373,6 +373,9 @@ class ProtectionLink:
     #: ``NotDuringYourTurn``, ``DuringCombat``); ``""`` for any other link
     locks: str = ""
     window: str = ""
+    #: Whether it is the text of an Aura token its ability makes (a Role's ward, CR
+    #: 111.10m): it lasts while the token is on its creature, however the token came.
+    token: bool = False
     #: Its line's own count, on a board that reads them (``own_counts.on``).
     own_use: Use | None = None
     #: How many it names at most where a count says it, by its key (``how_many``: "up to
@@ -612,6 +615,14 @@ def _keyword_links(tree: ConceptTree) -> list[ProtectionLink]:
     return out
 
 
+def _on_a_token(unit: AbilityUnit, held: object) -> bool:
+    """Whether ``held`` is part of the text of a token the unit makes."""
+    return any(
+        tag_of(made) == "Token" and any(n is held for n in iter_typed_nodes(made))
+        for made in unit.iter_typed()
+    )
+
+
 def _grant_links(tree: ConceptTree) -> list[ProtectionLink]:
     """The protective keywords and targeting shields the card's abilities give,
     the card itself included (the self arm)."""
@@ -656,6 +667,7 @@ def _grant_links(tree: ConceptTree) -> list[ProtectionLink]:
             quality=q,
             tax=tax,
             tax_mana=tax_mana,
+            token=protects == "attached" and _on_a_token(site.unit, site.node),
             **facts,
         )
         out.append(replace(link, aimed_by=aimed_by) if link.stops else link)
@@ -1045,6 +1057,8 @@ def link_word(link: ProtectionLink) -> str:
         return YOUR_HEXPROOF if learned else YOU
     if link.verb == "cant_be_countered":
         return CANT_BE_COUNTERED
+    if link.token:
+        return A_GRANT
     if link.lasting in ("one_shot", "activated", "triggered") or link.as_it_lands:
         return ONE_SHOT
     if link.protects == "self":

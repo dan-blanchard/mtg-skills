@@ -768,12 +768,13 @@ def test_a_land_put_too_late_for_its_price_says_so():
     assert mu.ABOVE_ITS_PRICE in mana.left
 
 
-@pytest.mark.parametrize("name", ["Aftermath Analyst", "Point the Way"])
-def test_a_number_of_lands_nobody_read_is_not_said_to_buy_too_little(name):
-    """The count of "all land cards from your graveyard" and of "up to X basic land
-    cards, where X is your speed" is read by nobody, and the mana takes each for one
-    land: that is no word on what {3}{G} buys, and the line stays unread."""
-    readout = value_readout.card_readout(testkit.test_card(name), COUNTED)
+# invariant: the cards that stay here are read as on the base; the mended ones left it
+def test_a_number_of_lands_nobody_read_is_not_said_to_buy_too_little():
+    """The count of "up to X basic land cards, where X is your speed" is read by nobody,
+    and the mana takes it for one land: that is no word on what the mana buys, and the
+    line stays unread ("all land cards from your graveyard" is counted:
+    ``test_links_most_played_unread.py``)."""
+    readout = value_readout.card_readout(testkit.test_card("Point the Way"), COUNTED)
     assert readout.not_read
     assert all(mu.ABOVE_ITS_PRICE not in one.left for one in readout.families)
 

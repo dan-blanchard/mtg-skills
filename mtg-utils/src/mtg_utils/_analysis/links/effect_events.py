@@ -151,6 +151,8 @@ FIXED = "fixed"
 GROUP = "group"
 X_AMOUNT = "x"
 COUNTED = "counted"
+#: "Copy it for each time you paid its replicate cost" (CR 702.56a): once is read.
+EACH_PAYMENT = "each payment"
 _X_PAID = "CostXPaid"
 _SELF = "SelfRef"
 _ITSELF = frozenset({"SelfRef", "OriginalSource"})
@@ -364,6 +366,11 @@ SAGA_BACK = "RemoveCounter/lore"
 EACH_COUNTER = frozenset({"GivePlayerCounter", "PutCounter/stun"})
 
 
+#: What an opponent gets of you, whatever it is: a promised gift (CR 702.174b), or "put
+#: a +1/+1 counter on target creature an opponent controls" (no pump of yours).
+THEIR_GIFT = "GiftDelivery"
+
+
 def _counter_name(tag: str, node: object, *, alone: bool) -> str:
     """A counter's instruction by the counter and whose permanent it is on: the
     names the table takes in, else the bare tag (its ``out`` row)."""
@@ -376,6 +383,8 @@ def _counter_name(tag: str, node: object, *, alone: bool) -> str:
         typed = tag_of(target) == "Typed"
         return f"{tag}/theirs" if typed and not yours else tag
     kind = getattr(node, "counter_type", None)
+    if kind == "P1P1" and getattr(target, "controller", None) == "Opponent":
+        return THEIR_GIFT
     if alone and not itself and kind in _ON_YOURS:
         return f"{tag}/{kind}"
     if (itself and kind in _ON_ITSELF) or (not itself and kind == _ON_ANOTHER):
@@ -572,6 +581,9 @@ COPY_OF_NO_CREATURE = "CopyTokenOf/noncreature"
 #: where the card is no body (a creature's or a Vehicle's is the token body's).
 COPY_OF_ITSELF = "CopyTokenOf/self"
 _KEYWORD_ADDED = f"{GENERIC}/AddKeyword"
+#: An ability handed to a permanent by a one-shot: the event is the hand-out, whatever
+#: its text does.
+HANDS_OUT = frozenset({f"{GENERIC}/GrantTrigger", f"{GENERIC}/GrantAbility"})
 
 
 def _in_a_graveyard(node: object) -> bool:
@@ -904,6 +916,11 @@ def _typed_player(unit: AbilityUnit, node: object) -> tuple[str, bool] | None:
         return "theirs", True  # the one opponent chosen (CR 702.174a); the finder
     if _slows(node):
         return "theirs", True  # the controller of what the line bounces
+    if (
+        tag_of(node) in COUNTER_TAGS
+        and _counter_name(str(tag_of(node)), node, alone=False) == THEIR_GIFT
+    ):
+        return "theirs", True  # the creature's controller
     if filter_controller(getattr(node, "target", None)) == CHOSEN_PLAYER_SCOPE:
         # "choose an opponent. Untap ... all nonland permanents that player controls"
         return "theirs", True
@@ -1187,6 +1204,9 @@ def _how_many(
         return None, COUNTED
     if count is None or _copies_each_of_them(unit, node):
         return count, how_many
+    times = getattr(effect_wrapper_field(unit.node, node, "repeat_for"), "qty", None)
+    if tag_of(times) == "AdditionalCostPaymentCountFor":
+        return count, EACH_PAYMENT
     amount, kind, _counts = repeated_amount(unit.node, node, count, "fixed", "")
     if kind == "fixed":
         return amount, how_many

@@ -19,13 +19,16 @@ import json
 import math
 import operator
 from importlib.resources import files
+from itertools import pairwise
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import card_kinds, having, turn_events
 from mtg_utils._card_ir.crosswalk import tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
+    ENTERS_EVENTS,
     _iter_typed_nodes,
+    earthbend_effects,
     entered_this_turn,
     filter_controller,
     filter_core_types,
@@ -79,6 +82,8 @@ LIBRARY, GRAVE, SPELL, YOURS, THEIRS = (
 #: The excess of a fixed damage over the toughness of the creature it kills: this and
 #: the damage.
 EXCESS = NEW + "excess:"
+#: The colours of mana spent on a cast, of your permanents: the average deck's.
+COLOURS_SPENT = "colours"
 #: The X you pay; where the card halves it, this, ":", the divisor, ":" and the
 #: rounding.
 X = NEW + "x_life"
@@ -164,6 +169,9 @@ POWER_OVER = "n:power_over"
 #: The permanents you have sacrificed this turn; those of one kind that came in under
 #: your control this turn: this and the kind.
 SACRIFICED = "n:sacrificed"
+#: The same on a turn you have sacrificed one or more ("if you sacrificed one or more
+#: permanents this turn, this creature deals that much damage").
+SACRIFICED_SOME = "n:sacrificed:some"
 CAME_IN = "n:came_in:"
 #: The players a count of players names: every one, each opponent, an opponent who has
 #: more cards in hand than you, one whose hand is within a bound (this, the comparison,
@@ -204,6 +212,27 @@ SPARE = "n:spare"
 #: The loyalty counters on the planeswalker itself: as many as it is printed with (what
 #: its other abilities add and take unread).
 OWN_LOYALTY = "n:own_loyalty"
+#: The cards in your graveyard with one name ("the number of cards named Take Inventory
+#: in your graveyard"): this and the name; the copies of the card itself.
+BURIED_NAME = "n:buried_name:"
+#: The card types among the spells you have cast this turn.
+TYPES_CAST = "n:types_cast"
+#: The card types a spell has (CR 300.1), as the counted casts name them.
+_SPELL_TYPES = (
+    "creature",
+    "instant",
+    "sorcery",
+    "artifact",
+    "enchantment",
+    "planeswalker",
+    "battle",
+)
+#: The opponents' tapped creatures, on your own turn: those that attacked on theirs.
+THEIR_TAPPED = "n:their_tapped"
+#: The creature cards among the cards in graveyards the instruction before has aimed at
+#: ("Exile up to two target cards from graveyards. You gain 1 life for each creature
+#: card exiled this way"): this, how many it aims at, a colon and the graveyards' key.
+AIMED_THERE = "n:aimed_there:"
 #: Between the kinds of an :data:`ANY_OF` key ("Aura and Equipment").
 ARMS = "|"
 
@@ -309,8 +338,14 @@ def amount_key(
         return (VALUE + where, 1) if where else ("", 0)
     if tag == "PreviousEffectAmount" and str(getattr(q, "channel", "")) == "Excess":
         dealt = getattr(before[-1], "amount", None) if before else None
-        fixed = tag_of(dealt) == "Fixed"
-        return (f"{EXCESS}{cast('Any', dealt).value}", 1) if fixed else ("", 0)
+        if tag_of(dealt) == "Fixed":
+            return f"{EXCESS}{cast('Any', dealt).value}", 1
+        # a damage that is itself a count ("X damage ..., where X is the number of
+        # colors of mana spent to cast this spell")
+        inner, times = amount_key(dealt, (), delivery) if dealt else ("", 0)
+        return (f"{EXCESS}{inner}", 1) if inner and times == 1 else ("", 0)
+    if tag == "PropertyAggregate" and _crafted_with(q):
+        return VALUE + YOURS, 1
     if tag == "PropertyAggregate" and greatest_toughness(q):
         # the greatest among your creatures is never below the card's own (LOW)
         return having.OWN_TOUGHNESS, 1
@@ -319,7 +354,14 @@ def amount_key(
             return OWN_LOYALTY, 1
         if _puts_one(before):
             return OWN_USES, 1
-    if found := _of_this_turn(q) or _of_players(q) or _short_of(count):
+    if found := (
+        _of_this_turn(q)
+        or _of_players(q)
+        or _short_of(count)
+        or _of_one_name(q)
+        or _tapped_theirs(q)
+        or _cards_buried(q)
+    ):
         return found, 1
     return "", 0
 
@@ -369,6 +411,53 @@ def tapped_this_way(count: object, before: tuple[object, ...]) -> str:
     return having.YOURS + named[0] if len(named) == 1 and named[0] in lands else ""
 
 
+def of_the_given(key: str, trigger: object, before: tuple[object, ...] = ()) -> str:
+    """``key``, or :data:`SACRIFICED_SOME` for "that much" of what the trigger's own
+    condition counts: the permanents you sacrificed this turn, one or more."""
+    condition: Any = getattr(trigger, "condition", None)
+    if key != SOME or before or tag_of(condition) != "QuantityComparison":
+        return key
+    counted = _of_this_turn(getattr(condition.lhs, "qty", None)) == SACRIFICED
+    least = str(condition.comparator) == "GE" and tag_of(condition.rhs) == "Fixed"
+    return SACRIFICED_SOME if counted and least and condition.rhs.value == 1 else key
+
+
+def aimed_there(count: object, before: tuple[object, ...], aims: int) -> str:
+    """:data:`AIMED_THERE` for a count of the creature cards among the ``aims`` cards
+    the instruction before it exiled from graveyards; ``""`` for any other count."""
+    q = cast("Any", getattr(count, "qty", None))
+    last = cast("Any", before[-1] if before else None)
+    if tag_of(q) != "FilteredTrackedSetSize" or tag_of(last) != "ChangeZone":
+        return ""
+    from_there = filter_inzone_zones(last.target) == ("Graveyard",)
+    anyones = filter_controller(last.target) is None
+    if not from_there or not anyones or filter_core_types(q.filter) != ("Creature",):
+        return ""
+    if _more_asked(q.filter) or filter_core_types(last.target) not in ((), ("Card",)):
+        return ""
+    return f"{AIMED_THERE}{aims}:{having.GRAVEYARD}{having.EVERY}:creature"
+
+
+#: phase's instructions that do something to each creature of a group.
+_TO_A_GROUP = frozenset({"PutCounterAll", "PumpAll"})
+
+
+def of_the_group(count: object, before: tuple[object, ...]) -> str:
+    """The key of "for each of those creatures", where the instruction before it put a
+    counter on, or pumped, each creature you control or each other one; ``""`` for any
+    narrower group and any other count."""
+    last = cast("Any", before[-1] if before else None)
+    if tag_of(getattr(count, "qty", None)) != "TrackedSetSize":
+        return ""
+    if tag_of(last) not in _TO_A_GROUP or filter_controller(last.target) != "You":
+        return ""
+    if filter_core_types(last.target) != ("Creature",):
+        return ""
+    return {(): "creatures", ("Another",): "creatures:others"}.get(
+        filter_predicates(last.target), ""
+    )
+
+
 def of_its_own_hit(key: str, trigger: object, before: tuple[object, ...] = ()) -> str:
     """``key``, or the card's own power for "that much" of the combat damage the card
     itself has just dealt ("Whenever this creature deals combat damage to a player, it
@@ -377,6 +466,8 @@ def of_its_own_hit(key: str, trigger: object, before: tuple[object, ...] = ()) -
     then is unread (LOW). Of any other creature's hit (Starwinder) that creature's
     power. After an instruction with an amount of its own (``before``: a die, cards
     discarded) "that many" is that one's."""
+    if (given := of_the_given(key, trigger, before)) != key:
+        return given
     node = cast("Any", trigger)
     hits = str(getattr(node, "damage_kind", "")) == "CombatOnly"
     if key != SOME or not hits or any(map(_has_an_amount, before)):
@@ -407,6 +498,10 @@ def _of_this_turn(qty: object) -> str:
     """The key of what you sacrificed, or of the one kind that came in under your
     control, this turn; ``""`` for any other quantity."""
     q = cast("Any", qty)
+    if tag_of(q) == "DistinctCardTypes":
+        journal = getattr(q.source, "journal", None)
+        yours = str(getattr(q.source, "scope", "")) == "Controller"
+        return TYPES_CAST if yours and tag_of(journal) == "SpellsCast" else ""
     if tag_of(getattr(q, "player", None)) != "Controller":
         return ""
     filt = getattr(q, "filter", None)
@@ -417,6 +512,43 @@ def _of_this_turn(qty: object) -> str:
         kind = _anyones(filt)
         return CAME_IN + kind if kind and having.enters(having.ENTERS + kind) else ""
     return ""
+
+
+def _of_one_name(qty: object) -> str:
+    """The key of a count of the cards of one name in your graveyard; ``""`` for any
+    other quantity."""
+    filt = getattr(qty, "filter", None) if tag_of(qty) == "ObjectCount" else None
+    held = {tag_of(p): p for p in list_field(filt, "properties")}
+    mine = filter_controller(filt) == "You" and set(held) == {"Named", "InZone"}
+    if not mine or held["InZone"].zone != "Graveyard":
+        return ""
+    return BURIED_NAME + str(held["Named"].name).lower()
+
+
+def _cards_buried(qty: object) -> str:
+    """The key of a count of the cards of a kind in graveyards that the graveyards' own
+    means hold ("noncreature, nonland cards in your graveyard")."""
+    from mtg_utils._analysis.links.creature_body import _buried
+
+    return _buried(qty)
+
+
+def _crafted_with(qty: object) -> bool:
+    """Whether a quantity is the mana value of the card exiled to craft the card itself:
+    one of yours the cost gave up (CR 702.167a)."""
+    q = cast("Any", qty)
+    named = getattr(getattr(q, "source", None), "filter", None)
+    arms = [tag_of(one) for one in list_field(named, "filters")]
+    return str(q.property) == "ManaValue" and "ExiledBySource" in arms
+
+
+def _tapped_theirs(qty: object) -> str:
+    """:data:`THEIR_TAPPED` for a count of the opponents' tapped creatures (or one
+    opponent's); ``""`` for any other quantity."""
+    filt = getattr(qty, "filter", None) if tag_of(qty) == "ObjectCount" else None
+    theirs = filter_controller(filt) in ("Opponent", "TargetOpponent")
+    asked = theirs and filter_core_types(filt) == ("Creature",)
+    return THEIR_TAPPED if asked and filter_predicates(filt) == ("Tapped",) else ""
 
 
 def _more_asked(filt: object) -> bool:
@@ -545,6 +677,15 @@ def _where(qty: object, before: tuple[object, ...], delivery: str) -> str:
     return SPELL if that_spell or cast_now else ""
 
 
+def _left_over(dealt: int, board: Board) -> float:
+    """What ``dealt`` damage has left past the toughness of a creature it kills."""
+    killed = _shares(board.toughness_at_most)[: dealt + 1]
+    whole = sum(killed)
+    if not whole:
+        return 0.0
+    return sum((dealt - t) * share for t, share in enumerate(killed)) / whole
+
+
 def amount_on(
     key: str, link: LifeLink, card: dict, board: Board, turn: int
 ) -> float | None:
@@ -591,10 +732,14 @@ def amount_on(
     if key.startswith(VALUE):
         return _mean_value(key.removeprefix(VALUE), board, turn)
     if key.startswith(EXCESS):
-        most = int(key.removeprefix(EXCESS))
-        killed = _shares(board.toughness_at_most)[: most + 1]
-        whole = sum(killed)
-        return sum((most - t) * share for t, share in enumerate(killed)) / whole
+        dealt = key.removeprefix(EXCESS)
+        if dealt.isdigit():
+            return _left_over(int(dealt), board)
+        # only a count the average deck holds whatever the card is (its colours)
+        if dealt != COLOURS_SPENT:
+            return None
+        spread = _beside_its_own(dealt, card, board, turn, out=False, itself=False)
+        return sum(share * _left_over(n, board) for n, share in spread)
     another = link.delivery.startswith("granted")
     if key == TOUGHNESS or (
         key == having.OWN_TOUGHNESS and (another or not stated_amount(key, card))
@@ -657,6 +802,7 @@ class _Asks(NamedTuple):
     unit: str = ""
     ability: str = ""
     step: str = ""
+    chapter: int = 0
 
 
 def _asks(link: object) -> _Asks:
@@ -669,6 +815,7 @@ def _asks(link: object) -> _Asks:
         from_hand=bool(getattr(link, "from_hand", False)),
         cast=bool(getattr(link, "cast", False)),
         own_moment=bool(getattr(link, "own_moment", False)),
+        chapter=int(getattr(link, "chapter", 0) or 0),
         **{k: str(getattr(link, k, "") or "") for k in ("unit", "ability", "step")},
     )
 
@@ -812,6 +959,8 @@ def counts_its_own(key: str, card: dict) -> bool:
     average deck's and its own beside it."""
     from mtg_utils._analysis.links.token_counts import makes_of
 
+    if key == WITH_COUNTER:
+        return bool(_lands_bent(card))
     kind = own_kind(key)
     return kind is not None and makes_of(card, kind)
 
@@ -821,10 +970,67 @@ def _its_own(key: str, asker: object, card: dict, board: Board, turn: int) -> fl
     it as ``asker``, a line of its own, counts them on own turn ``turn`` (G770 (2))."""
     from mtg_utils._analysis.links.token_counts import own_number
 
+    if key == THEIR_TAPPED:
+        return _stunned_before(asker, card, board, turn)
+    if key == WITH_COUNTER:
+        return _bent_and_there(card, board, turn)
     kind = own_kind(key)
     if asker is None or kind is None or getattr(asker, "from_hand", False):
         return 0.0
     return own_number(card, kind, asker, board, turn)
+
+
+def _lands_bent(card: dict) -> int:
+    """The lands the card's own arrival makes creatures with a counter each ("earthbend
+    1, then earthbend 1"): one an earthbend (HIGH for a player who puts both on one)."""
+    return sum(
+        tag_of(c.node) == "PutCounter" and id(c.node) in earthbend_effects(unit)
+        for tree in trees_for(dict(card))
+        for unit in tree.units
+        if unit.trigger_event in ENTERS_EVENTS
+        for c in unit.effects
+    )
+
+
+def _bent_and_there(card: dict, board: Board, turn: int) -> float:
+    """How many of :func:`_lands_bent` stand beside the card on own turn ``turn``: each
+    stays as a creature does from the turn the card came."""
+    from mtg_utils._analysis.links.impact import (
+        arrival_profiles,
+        printed_value,
+        stays_as,
+    )
+
+    bent = _lands_bent(card)
+    there = whole = 0.0
+    came = arrival_profiles(printed_value(card), board, stays_as(card)) if bent else ()
+    for arrived, weights in came:
+        for on, weight in weights:
+            if on == turn:
+                stays = board.survives_creature
+                there += weight * stays[min(on - arrived, len(stays) - 1)]
+                whole += weight
+    return bent * there / whole if whole else 0.0
+
+
+def _stunned_before(asker: object, card: dict, board: Board, turn: int) -> float:
+    """What the Saga chapter before ``asker``'s own adds to :data:`THEIR_TAPPED`: the
+    creatures it tapped with a stun counter, as many as are there, are tapped still (it
+    was their untap that the counter took, CR 122.1d), not by the chance that they
+    attacked."""
+    from mtg_utils._analysis.links.taps import STUN, card_tap_links
+
+    chapter = getattr(asker, "chapter", None) or 0
+    held = sum(
+        link.count or 1
+        for link in card_tap_links(card)
+        if link.kept_by == STUN
+        and link.card == getattr(asker, "card", "")
+        and chapter > 1
+        and link.chapter == chapter - 1
+    )
+    there = sum(min(n, held) * p for n, p in board.spread("theirs", turn))
+    return there * (1 - board.attack_rate)
 
 
 def feeds_its_own(key: str, card: dict) -> bool:
@@ -1053,12 +1259,25 @@ def _new_levels(key: str, board: Board, turn: int) -> Spread | None:
     """The levels of what happened this turn, of a count of players, and of how far a
     hand is short of a number; ``None`` for any other key. A hand of theirs is read at
     the counted hands of a player's own turn's end, apart from yours."""
+    if key == SACRIFICED_SOME:
+        held = [
+            turn_events.at_least("gave_permanent", least, turn)
+            for least in range(1, turn_events.most("gave_permanent") + 1)
+        ]
+        some = held[0]
+        shares = [p - more for p, more in pairwise([*held, 0.0])]
+        return tuple((n, p / some) for n, p in enumerate(shares, 1)) if some else ()
     if key == SACRIFICED:
         return _around(turn_events.per_turn("gave_permanent", turn))
     if key.startswith(CAME_IN):
         row = having.event_curves(having.ENTERS + key.removeprefix(CAME_IN), board)
         curve = row["own"]["mean"] if row else (0.0,)
         return _around(float(curve[min(max(turn, 1), len(curve)) - 1]))
+    if key == TYPES_CAST:
+        return _around(_types_cast(board, turn))
+    if key == THEIR_TAPPED:
+        theirs = sum(n * share for n, share in board.spread("theirs", turn))
+        return _around(board.attack_rate * theirs * board.opponents)
     if key in (OPPONENTS, PLAYERS):
         return ((board.opponents + int(key == PLAYERS), 1.0),)
     held = having.or_more(board_counts()["hand"], turn)
@@ -1171,6 +1390,45 @@ def _merged(rows: Iterable[tuple[int, float]]) -> Spread:
     return tuple(sorted(found.items()))
 
 
+def _types_cast(board: Board, turn: int) -> float:
+    """The mean number of card types among the spells you cast on own turn ``turn``: of
+    each type, the share of turns that bring one (``how_often.sides``)."""
+    from mtg_utils._analysis.links import how_often
+
+    cast_one = how_often._YOUR_CAST  # noqa: SLF001
+    return sum(
+        how_often.sides(f"{cast_one}:{kind}", board, turn, once=True)[0]
+        for kind in _SPELL_TYPES
+    )
+
+
+def _copies_buried(name: str, card: dict, board: Board, turn: int) -> Spread:
+    """How many copies of ``card`` your graveyard holds as you cast it on own turn
+    ``turn``: the other copies a deck holds (``card_kinds``: those in the library of a
+    card the average player has a second copy of; LOW by one in hand), each seen as
+    often as a game sees a card of the deck, and cast before that turn by its own
+    arrival. None for a name that is not the card's."""
+    from mtg_utils._analysis.links import card_kinds as ck
+    from mtg_utils._analysis.links import quick_pass as qp
+    from mtg_utils._analysis.links.body_presence import split_levels
+    from mtg_utils._analysis.links.draw_impact import SOUGHT_ROW
+    from mtg_utils._analysis.links.impact import (
+        arrival_class,
+        printed_value,
+        stays_as,
+    )
+
+    if name != str(card.get("name") or "").lower():
+        return ()
+    others = ck.own_copies(ck.EVERY_COPY, 0, 0, card, board)
+    seen = board.cards_seen / int(qp.row(SOUGHT_ROW)["library"][board.name])
+    turns = board.arrival.turns(
+        printed_value(card), board.reaches, arrival_class(stays_as(card))
+    )
+    cast_before = sum(share for on, share in turns if on < turn)
+    return split_levels(others * seen * cast_before)
+
+
 def _there_or_not(key: str, board: Board, turn: int) -> float | None:
     """The chance by own turn that a count read as none or ONE is one; ``None`` for any
     other key."""
@@ -1214,9 +1472,13 @@ def levels_of(
     itself (:func:`_beside_its_own`), and the tokens of the kind its own lines have made
     by then (:func:`_its_own`), read for ``asker``, the card's link that counts them as
     it is out; a count of your creatures that nobody holds stays one, never the
-    card's own tokens alone, which a kind of permanent ("your Treasures") does take."""
+    card's own tokens alone, which a kind of permanent ("your Treasures") does take.
+    What the card's own player had was counted (``own_deck``): that count, whole."""
     from mtg_utils._analysis.links import body_presence as bp
+    from mtg_utils._analysis.links import own_deck
 
+    if counted := own_deck.levels(key, card, board, turn):
+        return counted
     held = _beside_its_own(key, card, board, turn, out=out, itself=itself)
     own = _its_own(key, asker, card, board, turn)
     if not own or (not held and not _a_count_of_permanents(key)):
@@ -1238,6 +1500,7 @@ def _beside_its_own(
     from mtg_utils._analysis.links import body_presence as bp
     from mtg_utils._analysis.links import grown
     from mtg_utils._analysis.links import quick_pass as qp
+    from mtg_utils._analysis.links.creature_body import GRAVE
     from mtg_utils._analysis.links.impact import LIMITED
     from mtg_utils._analysis.links.mana_impact import count_on
 
@@ -1256,6 +1519,14 @@ def _beside_its_own(
         return _two_to_x(card, board, turn)
     if key.startswith((having.GRAVEYARD, having.ATTACKING)):
         return having.counted(key, turn)
+    if key.startswith(AIMED_THERE):
+        aims, _, there = key.removeprefix(AIMED_THERE).partition(":")
+        rows = having.counted(there, turn)
+        return _merged((min(n, int(aims)), share) for n, share in rows)
+    if key.startswith(GRAVE):
+        return bp.split_levels(bp.buried(key, board, turn))
+    if key.startswith(BURIED_NAME):
+        return _copies_buried(key.removeprefix(BURIED_NAME), card, board, turn)
     if key == EARLIER_USES:
         now = _its_own_uses(card, board, turn)
         return tuple((n - 1, share) for n, share in now)
@@ -1264,7 +1535,7 @@ def _beside_its_own(
         return tuple((n + int(more), p) for n, p in basic_types(card, turn))
     if key.startswith(NEW):
         return levels(key, board, turn, out=out, itself=itself)
-    if key == "colours":
+    if key == COLOURS_SPENT:
         two = qp.factor(qp.row(bp.COUNTED_ROW))
         return bp.split_levels(max(two, count_on(key, board, turn, card)))
     if key == "lands" and board.name == LIMITED.name:

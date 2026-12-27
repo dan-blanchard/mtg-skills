@@ -20,6 +20,7 @@ from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
 from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links import own_counts
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links.impact import BOARDS
@@ -345,15 +346,20 @@ def test_a_progress_toward_a_count_on_its_own_card_is_out():
     assert ("own_counter_count", 4) in counter.condition_reads
     assert not qp.admits(counter)
     for board in BOARDS.values():
-        placed = bi.boosted(card, board)
-        assert placed.yours == 0.0
-        assert not placed.status
-        assert all(not p.value for p in placed.parts)
-        assert "a conditional placement: its condition unread" in placed.words
+        # ... but as often as its own landfalls have brought the four (2026-12-26):
+        # under half of what each landfall would give, both by the logged lands on limited
+        placed = bi.boosted(card, board).yours
+        free = own_counts.on(card, replace(counter, conditional=False), board)
+        each = bi.link_boosted(free, card, board)
+        assert 0 < placed < each.value / 2
     for board in BOARDS.values():
         got = ab.link_ability_boost(link, card, board)
-        assert got.value == 0.0
-        assert got.word == ab.CONDITIONAL
+        if own_counts.on(card, link, board).own_use is not None:
+            # 1.91 landfalls a copy past its third in the log (4.47 in all)
+            assert 1.6 < got.uses < 2.1
+            continue
+        free = ab.link_ability_boost(link, card, board, lifted=True)
+        assert 0 < got.value < free.value / 2
     near = ab.ability_boosts(testkit.test_card("Akoum Hellhound"), KINDS["limited"])
     assert _between(
         near.yours, 0.70

@@ -20,6 +20,7 @@ import ast
 import hashlib
 import inspect
 import pathlib
+from dataclasses import replace
 from importlib.resources import files
 
 import pytest
@@ -174,13 +175,16 @@ def test_a_destroy_shield_reads_its_verb_groups_removal_frame(board, hand):
         (COMMANDER, (0.509869, 0.056912, 0.052243, 0.267244, -0.006108)),
     ],
 )
-@pytest.mark.parametrize("name", ["Snakeskin Veil", "Royal Treatment"])
-def test_a_lasting_rider_reads_its_row_whole(name, board, hand):
+def test_a_lasting_rider_reads_its_row_whole(board, hand):
     """Snakeskin Veil (a +1/+1 counter) and Royal Treatment (a Role token), ONE|ctr|
     aimed: the combat of the turn it is cast too, counted with the counter there
-    (G796). Excludes the no-attack frames alone (kept 0.043815, killed 0)."""
-    got = _read(name, board)
+    (G796). Excludes the no-attack frames alone (kept 0.043815, killed 0). The Role's
+    own ward {1} on the turns after stands beside it, .03 to .12 points."""
+    got = _read("Snakeskin Veil", board)
     _check(got, hand)
+    role = _read("Royal Treatment", board)
+    _check(replace(role, yours=got.yours), hand)
+    assert 0.03 < role.yours - got.yours < 0.12
     assert si.RIDER_INFO in got.marks
 
 

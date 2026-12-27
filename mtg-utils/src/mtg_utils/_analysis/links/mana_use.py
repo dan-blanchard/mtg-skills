@@ -85,6 +85,7 @@ from mtg_utils._analysis.links.impact import (
 )
 from mtg_utils._analysis.links.mana import (
     TAPPED_ENTRY,
+    YOUR_BURIED_LANDS,
     ManaLink,
     card_land_costs,
     card_mana_links,
@@ -164,8 +165,6 @@ _GIFT = "GiftDelivery"
 #: put, not mana; row B7.3 reads it (:func:`_as_a_land_put`), and this is its word
 #: where that reads nothing.
 LANDER = "unsized: a token that puts a land (a Lander): reads nothing"
-#: A mana token whose use gives lands up: its net in lands is no slice's yet.
-TOKEN_LANDS = "unsized: a mana token that gives lands up: not in this slice"
 #: A part of a sized link: a ritual's mana read at its measured share, pooled over
 #: adjacent turns to 2,000 turns (the owner's decision 21 of 2026-12-16).
 POOLED = "measured, pooled over turns"
@@ -357,8 +356,6 @@ def link_word(link: ManaLink) -> str:
             # an ability that asks as much for the token as the token gives is used for
             # the body (Propagator Drone's {3}{G} for one Spawn)
             return ABOVE_ITS_PRICE
-        if link.lands_lost:
-            return TOKEN_LANDS
         if _beside_another(link) and not link.beside_answer:
             return ABOVE_ITS_PRICE
         return ""
@@ -1211,7 +1208,7 @@ def counted_too_late(link: ManaLink, card: dict, board: Board) -> bool:
     what its use asks (:data:`ABOVE_ITS_PRICE`; Thrasios, Triton Hero). Not said of a
     number of lands nobody read ("all land cards from your graveyard"), which the mana
     here counts as one."""
-    if link.counted and link.amount is None:
+    if link.counted and link.amount is None and link.counts != YOUR_BURIED_LANDS:
         return False
     return (
         own_counts.on(card, link, board).own_use is not None

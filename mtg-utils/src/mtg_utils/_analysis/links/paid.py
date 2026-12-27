@@ -879,6 +879,7 @@ def takes_or_discards(card: dict, link: DeathLink) -> bool:
 def _netted(card: dict, link: DeathLink) -> bool:
     """Whether the mana number already takes the land given up off what the use
     brings."""
+    from mtg_utils._analysis.links import mana_use
     from mtg_utils._analysis.links.mana import card_mana_links
     from mtg_utils._analysis.links.mana_impact import is_early_land
 
@@ -887,13 +888,15 @@ def _netted(card: dict, link: DeathLink) -> bool:
         return False
     # an extra land play beside a land given up has no number (Hearthhull): nothing
     # there takes the land off; nor has a mana token its own land is given up for
-    # (Treasure Vault)
+    # (Treasure Vault), nor one that gives less than it costs (Redrock Sentinel's
+    # Treasure: its use is the card drawn)
     own = _its_own_land(link)
     return any(
         m.lands_lost
         and m.ability == link.ability
         and not is_early_land(m)
         and not (own and m.kind == "token")
+        and mana_use.link_word(m) != mana_use.ABOVE_ITS_PRICE
         for m in card_mana_links(card)
     )
 

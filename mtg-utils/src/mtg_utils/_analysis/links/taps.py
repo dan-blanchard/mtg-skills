@@ -461,7 +461,8 @@ def _how_far(node: object) -> tuple[int, str]:
     qty = getattr(count, "qty", None)
     if tag_of(qty) == "Variable" and getattr(qty, "name", None) == "X":
         return times, X_PAID
-    return times, how_many.key_of(qty) or how_many.SOME
+    counted = how_many.key_of(qty) or how_many.amount_key(count, (), "")[0]
+    return times, counted or how_many.SOME
 
 
 def _apart(one: tuple[Branch, ...], other: tuple[Branch, ...]) -> bool:

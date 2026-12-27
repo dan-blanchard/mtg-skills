@@ -760,8 +760,14 @@ def _gained_status(card: dict, board: Board) -> str | None:
 def _draw_why(card: dict, link: DrawLink, board: Board) -> str:
     """A link's word where it counts 0: a discard's (``draw_impact.lost_word``), or
     a cast on a face no turning is counted for."""
-    if link.own_name and (alone := ck.no_second_copy(card, board)):
+    asks_a_copy = link.own_name or (
+        link.amount_at and link.amount_at[0].startswith(how_many.BURIED_NAME)
+    )
+    if asks_a_copy and (alone := ck.no_second_copy(card, board)):
         return alone
+    if link.cast_elsewhere and (again := ct.second_cast(card, im.printed_value(card))):
+        # "if this spell was cast from a graveyard, draw a card": there, and only there
+        return di.AT_ITS_SECOND_CAST if again.cost is not None else ""
     if link.repeats_event and link.amount == 1:
         return di.AS_IT_WOULD_HAVE
     if link.route != "discard":
@@ -1224,8 +1230,9 @@ def _boost_why(card: dict, link: BoostLink, board: Board) -> str:
     if ab.ability_link(link, card):
         return ab.link_ability_boost(link, card, board).word
     if tr.one_turn(link):
-        if bi.link_boosted(link, card, board).word == bi.HASTE_BY_ITS_BODY:
-            return bi.HASTE_BY_ITS_BODY
+        hasty = bi.link_boosted(link, card, board).word
+        if hasty in (bi.HASTE_BY_ITS_BODY, bi.HASTE_AFTER_COMBAT):
+            return hasty
         return tr.link_trick(link, card, board).word
     return bi.link_boosted(link, card, board).word
 
@@ -2155,6 +2162,16 @@ def _no_gift[L: (ManaLink, DrawLink)](links: Iterable[L]) -> tuple[L, ...]:
     return tuple(link for link in links if link.verb != _GIFT_DELIVERY)
 
 
+def _no_raise_of_theirs(links: Iterable[BoostLink]) -> tuple[BoostLink, ...]:
+    """``links`` but a +1/+1 counter put on an opponent's creature: what an opponent
+    gets of you is that same learned drawback (``effect_events.THEIR_GIFT``)."""
+    return tuple(
+        link
+        for link in links
+        if not (link.counter == "P1P1" and link.side == "theirs" and link.targeted)
+    )
+
+
 def effect_event_links(card: dict) -> tuple[EffectEventLink, ...]:
     """The card's generic event links on the units NO OTHER FAMILY reads: class E by
     the coverage classes (``ability_classes.classify``) on the card's row built from
@@ -2182,12 +2199,17 @@ def effect_event_links(card: dict) -> tuple[EffectEventLink, ...]:
     # own effect, a narrowed wait at the board's own share of its kind
     waits = {f"{a.face}|{a.unit}" for a in left if a.cls == ac.B}
     silent = {f"{a.face}|{a.unit}": a.silent for a in left if a.silent}
+    # ... or that a text it hands out holds: the hand-out itself is the event
+    text = {f"{u['face']}|{u['unit']}": set(u["handed"]) for u in row["units"]}
     out = []
     for link in links:
         alone = link.unit in unread or link.unit in waits
+        mine = set(silent.get(link.unit, ()))
+        if link.verb in ev.HANDS_OUT and mine & text.get(link.unit, set()):
+            mine.add(link.verb)
         if link.whole and alone:
             out.append(link)
-        elif link.verb in silent.get(link.unit, ()) and not link.misnamed:
+        elif link.verb in mine and not link.misnamed:
             out.append(replace(link, alongside=True, pays=False, asked=0))
     return tuple(out)
 
@@ -2884,7 +2906,7 @@ FAMILIES: tuple[Family, ...] = (
             POWER_TAKEN,
         ),
         label="boosts",
-        built=lambda card, _side: bo.card_boost_links(card),
+        built=lambda card, _side: _no_raise_of_theirs(bo.card_boost_links(card)),
         # every link is counted (slices B1, B2, B3; B4: one-turn pumps sized by the
         # trick number): +1/+1 counters, statics on a
         # group of yours and on an Aura's or Equipment's creature sized (an
@@ -2892,7 +2914,7 @@ FAMILIES: tuple[Family, ...] = (
         # link read 0 with its word
         # (``boost_impact.link_boosted``' word: the number's own for a counter or
         # a static group link it leaves unsized, else by kind, ``boosts.link_word``)
-        counted=lambda card, _side: bi.counter_links(card),
+        counted=lambda card, _side: _no_raise_of_theirs(bi.counter_links(card)),
         value=_boost_value,
         status=lambda name, _link, _board: name,
         why=_boost_why,
@@ -4434,6 +4456,7 @@ def unit_row(
         "energy": deaths.energy_given(unit),
         "deep": sorted({t for n in unit.iter_typed() if (t := tag_of(n))}),
         "typed": list(answers.typed(unit)),
+        "handed": list(answers.handed(unit)),
         "token_kinds": list(token_learned.kinds(unit)),
         "mana_tokens": sorted(
             {

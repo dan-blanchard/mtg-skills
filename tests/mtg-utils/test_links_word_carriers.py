@@ -25,21 +25,7 @@ def _words(card: dict) -> dict[str, str]:
 @pytest.mark.parametrize(
     ("card", "silent"),
     [
-        # the rest of a look, milled
-        (test_card("Shadow Prophecy"), "Dig"),
-        (test_card("Stirring Honormancer"), "Dig"),
-        (test_card("Stargaze"), "Dig"),
-        (test_card("Genesis Wave"), "Dig"),
-        # a Royal Role's ward, and a Role or a Treasure beside a sized effect
-        (test_card("Redtooth Genealogist"), "Token"),
-        (test_card("Charmed Clothier"), "Token"),
-        (test_card("Besotted Knight"), "Token"),
-        (test_card("Twisted Sewer-Witch"), "Token"),
-        (test_card("Redrock Sentinel"), "Token"),
         # an attach beside a card put into play
-        (test_card("Cori-Steel Cutter"), "Attach"),
-        (test_card("Winter Soldier, Icy Assassin"), "Attach"),
-        (test_card("Gilgamesh, Master-at-Arms"), "Attach"),
         (test_card("One Last Job"), "Attach"),
         (test_card("Tony Stark"), "Attach"),
         (test_card("Magnetic Snuffler"), "Attach"),
@@ -49,15 +35,14 @@ def _words(card: dict) -> dict[str, str]:
         (test_card("Valkyrie's Call"), "GenericEffect/AddKeyword"),
         (test_card("Bloodfeather Phoenix"), "GenericEffect/AddKeyword"),
         (test_card("Traitorous Blood"), "GenericEffect/AddKeyword"),
-        (test_card("Zidane, Tantalus Thief"), "GenericEffect/AddKeyword"),
         (test_card("Doors of Durin"), "GenericEffect/AddKeyword"),
         # an events link with a word alone
-        (test_card("Eliminate the Impossible"), "Unsuspect"),
         (test_card("Malcolm, Alluring Scoundrel"), "CastFromZone"),
         (test_card("Mechanized Production"), "WinTheGame"),
     ],
     ids=lambda v: v.get("name") if isinstance(v, dict) else "",
 )
+# invariant: the cards that stay here are read as on the base; the mended ones left it
 def test_a_figure_that_holds_something_else_carries_nothing(card, silent):
     assert silent in _words(card)
 

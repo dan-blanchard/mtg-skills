@@ -68,7 +68,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links import (
     energy,
@@ -404,24 +404,28 @@ def _rider_on(
     rider: Rider, link: TapLink, card: dict, board: Board, turn: int
 ) -> float:
     """The untap steps one rider keeps a tapped permanent down for, on own turn
-    ``turn``: its steps, times what it counts, or the turns the card stays out after
+    ``turn``: its steps, or the turns the card stays out after
     it, times the chance of its own condition as the tap is made (``gates.when``: a
     Wizard you control, whose turn it is), any other at the board's one condition value.
-    Times the X that turn's lands leave (``how_many.x_of_the_cost``) they are a stack
-    longer than the game: only the untap steps still played are kept."""
-    steps: float = rider.steps
+    Times the X that turn's lands leave (``how_many.x_of_the_cost``), or times what it
+    counts, they are a stack that may be longer than the game: only the untap steps
+    still played are kept."""
+    steps: Any = rider.steps
     out = "Creature" in str(card.get("type_line"))
     if rider.while_out:
         # the turns' own reach is in these weights, as in ``turns_out``'s
         steps = sum(w for _at, w in from_turn(turn, board, stays_as(card), wait=1))
-    elif rider.key == X_PAID:
+    elif rider.key and rider.key != how_many.SOME:
         there = board.reaches[turn]
         played = [w / there for _at, w in from_turn(turn, board, wait=1) if there]
-        paid = how_many.x_of_the_cost(card, board, turn, link.card)
-        steps = sum(share * math.fsum(played[: rider.steps * n]) for n, share in paid)
-    elif rider.key and rider.key != how_many.SOME:
-        levels = how_many.levels(rider.key, board, turn, out=out, itself=False)
-        steps *= sum(n * share for n, share in levels) if levels else 1
+        many = (
+            how_many.x_of_the_cost(card, board, turn, link.card)
+            if rider.key == X_PAID
+            else how_many.levels_of(rider.key, card, board, turn, out=out, itself=False)
+        )
+        if many:
+            each = (share * math.fsum(played[: steps * n]) for n, share in many)
+            steps = math.fsum(each)
     if not rider.conditional:
         return steps
     got = None

@@ -143,6 +143,7 @@ from mtg_utils._analysis.links.boost_impact import (
     bearer_word,
     boost_inputs,
     group_reach,
+    pick_reach,
 )
 from mtg_utils._analysis.links.boosts import (
     ATTACHED,
@@ -159,10 +160,12 @@ from mtg_utils._analysis.links.cost_impact import (
 )
 from mtg_utils._analysis.links.cost_impact import _measured as _cast_rates
 from mtg_utils._analysis.links.creature_body import card_body
+from mtg_utils._analysis.links.holds import YOUR_TURN
 from mtg_utils._analysis.links.impact import (
     LIMITED,
     Board,
     _figure,
+    printed_value,
     stays_as,
 )
 from mtg_utils._analysis.links.life_impact import chance, input_status
@@ -601,10 +604,11 @@ def _paired(
             for b in card_boost_links(card)
             # a printed keyword's armor is on whom the card's own static reaches
             if (_armor(link) or b.unit == link.unit)
-            and b.verb == _STATIC_VERB
+            and link.token == bool(b.token)
+            and (b.verb == _STATIC_VERB or link.token)
             and b.held in (STATIC, ATTACHED)
-            and b.who in (_GROUP_WHO, _BEARER_WHO)
-            and (_armor(link) or link.verb in folded_keywords(b))
+            and (b.who in (_GROUP_WHO, _BEARER_WHO) or link.token)
+            and (_armor(link) or link.token or link.verb in folded_keywords(b))
         ),
         None,
     )
@@ -750,7 +754,7 @@ def grant_word(link: ProtectionLink, card: dict, *, lifted: bool = False) -> str
     ``lifted``, its static's condition lifted (the quick pass's reading)."""
     if link.mirrors:
         return grant_word(_static_of(link), card, lifted=lifted)
-    if link.back_face:
+    if link.back_face and not link.token:
         return BACK_FACE
     if link.verb in _WARDS and (not lifted or ward_word(link)):
         return GRANTED_WARD
@@ -762,15 +766,19 @@ def grant_word(link: ProtectionLink, card: dict, *, lifted: bool = False) -> str
         return CONDITIONAL_GRANT
     if link.protects == "chosen":
         return CHOSEN_GRANT
-    if stays_as(card) == _SPELL:
+    if stays_as(card) == _SPELL and not link.token:
         return SPELL_GRANT
     b = _paired(link, card, lifted=lifted)
     if b is None:
         return bi.WHOM_UNREAD if link.protects == _ATTACHED_GRANT else NONCREATURE_GRANT
     if link.protects == _ATTACHED_GRANT:
+        if link.token:
+            # the token's own creature: whom the ability that makes it names
+            return "" if b.side == "yours" and not b.narrowed else bi.WHOM_UNREAD
         if link.verb in _WARDS and not _on_a_creature(card):
             return NONCREATURE_GRANT
-        return bearer_word(b, card)
+        # an Equipment that brings its first creature moves on as any other (row B4.1)
+        return bearer_word(b, card, first=_attached_kind(card) == bi.EQUIPMENT)
     if b.side == "theirs":
         return THEIRS_GRANT
     if b.token_unread:
@@ -1053,21 +1061,29 @@ def _bearer(
 
 
 def _aura(
-    links: Sequence[ProtectionLink], card: dict, board: Board
+    links: Sequence[ProtectionLink],
+    card: dict,
+    board: Board,
+    rows: Sequence[tuple[int, float]] | None = None,
 ) -> tuple[float, float, float, float]:
     """(yours, split, redirected, stops) of an Aura's grant: each arrived turn's
     share (``arrival_rows``) with a creature of yours out, on the board-weighted
-    mix (G221.3)."""
+    mix (G221.3); ``rows``: the own turns an Aura token comes to a creature of yours on
+    (:func:`_token_rows`)."""
     kinds = _kinds()
     att = {k: _kept_shares(links, k, _ATTRIBUTED) for k in kinds}
     spl = {k: _kept_shares(links, k, _SPLIT) for k in kinds}
     aim = {k: _kept_shares(links, k, _SPLIT, aimed=True) for k in kinds}
     yours = split = redirected = stops = 0.0
     once = any(_armor(link) for link in links)
-    for arrived, share in arrival_rows(card, board):
+    if rows is None:
+        rows = [
+            (t, share * _count(board, t)["p_at_least_1"])
+            for t, share in arrival_rows(card, board)
+        ]
+    for arrived, x in rows:
         if not board.reaches[arrived]:
             continue
-        x = share * _count(board, arrived)["p_at_least_1"]
         cell = boost_inputs()["mix"]["board"][_turn_key(arrived)]
         got = {k: _bearer(k, arrived, att[k], board, once=once) for k in kinds}
         yours += x * _on_cell(cell, {k: got[k][0] for k in kinds})
@@ -1085,6 +1101,15 @@ def _aura(
     return yours, split - yours, redirected, stops
 
 
+def _token_rows(
+    b: BoostLink, card: dict, board: Board, noted: list[str]
+) -> list[tuple[int, float]]:
+    """The own turns an Aura token is put on a creature of yours, as the boost number
+    reads them (row B4.3): its maker's uses, each where there is such a creature."""
+    uses, _once = _profile(b, card, board, noted)
+    return [(t, q * pick_reach(b, card, board, t)[0]) for t, q in uses]
+
+
 def _equips_asked(
     card: dict, board: Board, profile: tuple[tuple[int, float], ...]
 ) -> float:
@@ -1099,6 +1124,15 @@ def _equips_asked(
         ),
         default=0.0,
     )
+
+
+def _on_your_turn(
+    there: Callable[[int], float], card: dict, board: Board
+) -> Callable[[int], float]:
+    """``there`` for a protection that is there on your own turns alone."""
+    gate = gates.Gate(YOUR_TURN, when=gates.AS_YOURS_LEAVES)
+    yours = gates.when(gate, printed_value(card), board, stays_as(card))
+    return there if yours is None else lambda turn: there(turn) * yours(turn)
 
 
 def _grant(
@@ -1120,6 +1154,9 @@ def _grant(
     counters = lifted and b.narrowed == WITH_COUNTERS
     if lifted and b.narrowed and _narrow_cells(b)[1] == bi.NO_CELL:
         there = None if counters else bi.share_there(b, card, board)
+        if there is not None and bi.PUT_THIS_TURN in b.narrowed:
+            # it ends with your turn: of what would take yours, the part that comes then
+            there = _on_your_turn(there, card, board)
         b = replace(b, narrowed=())
     level = b.asks is not None and b.asks[0] == gates.LEVEL
     at_level = bi.holding(b, card, board) if level else None
@@ -1132,8 +1169,12 @@ def _grant(
     marks = [TOKENS_IN, NEVER_STOPPED]
     inputs: list[tuple[str, str]] = [(SHARES, shares_status)]
     asked = second = 0.0
-    if links[0].protects == _ATTACHED_GRANT and _attached_kind(card) == bi.AURA:
-        yours, split, redirected, stops = _aura(links, card, board)
+    token = links[0].token
+    if token or (
+        links[0].protects == _ATTACHED_GRANT and _attached_kind(card) == bi.AURA
+    ):
+        rows = _token_rows(b, card, board, noted) if token else None
+        yours, split, redirected, stops = _aura(links, card, board, rows)
         marks.append(UNDER_READ)
         inputs += [
             (CAST, spread),

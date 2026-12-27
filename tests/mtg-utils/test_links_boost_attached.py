@@ -194,7 +194,6 @@ def test_an_equip_reads_its_statics_never_its_own_copy_of_them():
         ("Mjölnir, Hammer of Thor", "NOTHING_HELD"),
         ("Rabbit Battery", "CREATURE_OR_ATTACHED"),
         ("Radiant Grace", "PLAYER_BEARER"),  # its back face enchants a player
-        ("Cori-Steel Cutter", "WHOM_UNREAD"),
         ("Mithril Coat", "PROTECTION_WORD"),
     ],
 )

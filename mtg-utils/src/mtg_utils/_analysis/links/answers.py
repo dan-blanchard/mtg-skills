@@ -427,12 +427,15 @@ def _wakes(unit: AbilityUnit) -> frozenset[int]:
 
 def _change(unit: AbilityUnit, change: object) -> str:
     """One change of a static handed out, by its name in the table: an extra land play
-    is the mana family's own kind, a creature made with no size a body's."""
+    is the mana family's own kind, a creature made with no size a body's, and one that
+    can't become suspected is kept what "no longer suspected" makes it."""
     if id(change) in _wakes(unit):
         return WAKES
     mode = getattr(change, "mode", None)
     if str(getattr(mode, "key", mode)) == "MayPlayAdditionalLand":
         return "AdditionalLandDrop"
+    if str(getattr(mode, "key", mode)) == "CantBecomeSuspected":
+        return "Unsuspect"
     return change_name(unit, change)
 
 
@@ -480,6 +483,14 @@ def typed(unit: AbilityUnit) -> tuple[str, ...]:
     rows = table()["answers"]
     every += [half for name in every if (half := name + COUNTER_HALF) in rows]
     return tuple(dict.fromkeys(every))
+
+
+def handed(unit: AbilityUnit) -> tuple[str, ...]:
+    """The effects of :func:`typed` that only the text ``unit`` hands out types (a
+    granted ability's, a token's own, an emblem's), never its own instructions."""
+    text = {_name(unit, c.node) for c in iter_nested_granted_effect_concepts(unit.node)}
+    text -= {_name(unit, c.node) for c in unit.effects}
+    return tuple(name for name in typed(unit) if name in text)
 
 
 def _row(name: str) -> Mapping[str, Any] | None:
@@ -747,14 +758,16 @@ def beside_learned(
     *,
     reads: set[str],
     hands_out: bool,
+    handed: Collection[str] = (),
 ) -> tuple[str, ...]:
     """``out`` less what a line's learned kind is made of: a learned line's worth is
     learned whole, so only a SECOND effect beside its own is silent (G568). ``reads``:
     the effects its kinds are made of. ``hands_out``: a kind that is a text handed out,
-    made of that text's effect where the line types one effect alone; of two, the
-    parser does not say which is the line's, and each stays."""
+    made of that text's effect where the line types one effect alone, and of ``handed``,
+    those the parser says are the text's; any other of two stays."""
     if hands_out and len([n for n in names if not _step(n)]) == 1:
         return ()
+    reads = reads | set(handed) if hands_out else reads
     return tuple(n for n in out if n not in reads)
 
 

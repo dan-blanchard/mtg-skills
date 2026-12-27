@@ -213,13 +213,15 @@
    "measure": "events",
    "reads": [
     "GenericEffect/AddKeyword"
-   ]
+   ],
+   "hands_out": true
   },
   "GenericEffect/GrantAbility": {
    "name": "gives another card an ability for a turn",
    "group": "extra",
    "side": "benefit",
-   "measure": "events"
+   "measure": "events",
+   "hands_out": true
   },
   "GenericEffect/GrantStaticAbility": {
    "name": "lets you cast something you could not, for a turn",

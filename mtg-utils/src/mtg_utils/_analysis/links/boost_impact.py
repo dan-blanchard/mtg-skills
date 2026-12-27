@@ -161,6 +161,7 @@ from mtg_utils._analysis.links.boosts import (
     UNLOCKS,
     UNNAMED,
     UNSOLVED,
+    WORN,
     BoostLink,
     card_boost_links,
     folded_keywords,
@@ -532,10 +533,26 @@ PLAYER_BEARER = "attaches to a player: no creature's boost"
 #: A token that lives one turn is read by its body as its one attack and no block
 #: (:func:`token_stay`): haste given it is that attack, not a second one.
 HASTE_BY_ITS_BODY = "haste on a token of one turn: its body reads the one attack"
+#: "Land creatures you control have flying" beside the card's own animation.
+FLIES_AS_A_LAND = "flying on land creatures: the body of the land it makes one holds it"
+#: "When <this> dies, return her ... She gains haste" (CR 302.6, 508.1a).
+HASTE_AS_IT_DIED = (
+    "haste on a creature back as it dies: dead in combat or on their turn, it attacks"
+    " on your next turn without it"
+)
+#: "At the beginning of your second main phase, ... It gains haste until your next turn"
+#: (CR 505.1, 508.1): what a land with it may do that same turn is tap for mana.
+HASTE_AFTER_COMBAT = "haste after your combat: it ends before you attack again"
 TRIGGER_KEYWORDS = frozenset(
     {"exalted", "battle cry", "battlecry", "evolve", "prowess", "fabricate"}
 )
 MOVES_ANOTHER = "moves another Aura or Equipment: its boost is that card's"
+#: The log does not say what an Equipment is on. At Zack Fair's 15,405 logged uses one
+#: was in play on .62, and was put on some creature while he was out on .25 at most.
+MOVES_WORN = (
+    "moves an Equipment the card itself wears, seldom there (a stated tenth): its boost"
+    " is that card's"
+)
 #: An Equipment token its own ability makes and puts on: the token's link reads it worn.
 ITS_TOKENS_ATTACH = "puts on the token it makes: read with the token, worn as it comes"
 OWN_BEARER = (
@@ -617,7 +634,11 @@ WORDS: tuple[str, ...] = (
     MOVES_ITSELF,
     PLAYER_BEARER,
     HASTE_BY_ITS_BODY,
+    HASTE_AS_IT_DIED,
+    HASTE_AFTER_COMBAT,
+    FLIES_AS_A_LAND,
     MOVES_ANOTHER,
+    MOVES_WORN,
     ITS_TOKENS_ATTACH,
     OWN_BEARER,
     TOKEN_EQUIPMENT,
@@ -2397,6 +2418,43 @@ def _bought_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part 
     return qp.marked(part, qp.row(GIVEN_UP_HASTE_ROW if given else GIVEN_ONCE_ROW))
 
 
+#: The step of "at the beginning of your second main phase", as the tree names it.
+_AFTER_COMBAT = "PostCombatMain"
+
+
+def _haste_by_a_trigger(
+    link: BoostLink, card: dict, board: Board, kind: str
+) -> Part | None:
+    """Haste a trigger gives the card's own body: its arrival-turn attack, whole where
+    its own arrival gives it (a mode of the two), and ``seldom`` where another creature
+    of yours has to enter that same turn, after it and before the attack: nobody
+    counted it, and one creature a turn is the rule. None (:data:`HASTE_AS_IT_DIED`)
+    where it comes back by its own death."""
+    if any(
+        put.unit == link.unit and put.itself and put.own_death
+        for put in card_enter_links(card)
+    ):
+        return Part(kind, link.unit, link.ability, word=HASTE_AS_IT_DIED)
+    attack = _hasty_attack(link, card, board)
+    if attack is None or not attack.life or link.held != TURN or link.gates:
+        return None
+    if link.event_row == "enters_creature":
+        share = qp.step("seldom")
+    elif link.delivery == "triggered:enters" and not link.event_row:
+        share = 1.0
+    else:
+        return None
+    part = Part(
+        kind,
+        link.unit,
+        link.ability,
+        status=STATED,
+        inputs=((OWN_HASTE, attack.status),),
+        life=attack.life * share,
+    )
+    return qp.marked(part, qp.row(GIVEN_ONCE_ROW))
+
+
 def _attack_is_the_puts(link: BoostLink, card: dict) -> bool:
     """Whether the arrivals number reads the one attack of the creature ``link``'s line
     puts there for the turn: its haste is that attack, never counted beside it. Haste
@@ -2571,6 +2629,12 @@ def haste_part(
     chance or at the one condition value; ``None`` where nothing reads it (a stolen
     creature's, a payment of another kind)."""
     if (
+        folded_keywords(link) == {bp.HASTE}
+        and link.step == _AFTER_COMBAT
+        and link.held in (TURN, NEXT_TURN)
+    ):
+        return Part(kind, link.unit, link.ability, word=HASTE_AFTER_COMBAT)
+    if (
         folded_keywords(link) != {bp.HASTE}
         or link.side not in ("yours", "either")
         or link.back_face
@@ -2592,6 +2656,8 @@ def haste_part(
     )
     if link.who == "self" and bought and link.held == TURN:
         return _bought_haste(link, card, board, kind)
+    if link.acts_on == ITSELF and link.delivery.startswith("triggered"):
+        return _haste_by_a_trigger(link, card, board, kind)
     if link.who not in ("one", "group") or link.conditional:
         return None
     beside = set(link.unit_effects) - {"GenericEffect"}
@@ -2753,6 +2819,8 @@ def _with_its_own(
 
 def _made_before(link: BoostLink) -> bool:
     """Whether the ability of a boost makes a token before it boosts."""
+    if link.token:
+        return link.to_made
     did = link.unit_effects
     made = [did.index(one) for one in ("Token", "CopyTokenOf") if one in did]
     return bool(made) and link.verb in did and min(made) < did.index(link.verb)
@@ -2764,9 +2832,16 @@ def group_reach(
     """The creatures of yours a group link names at the end of own turn ``turn``, and
     their mix: the card and the average deck's (:func:`_beside_it`), and the tokens the
     card's own lines make (:func:`_with_its_own`; not with ``own`` false, for a static:
-    :func:`_own_tokens` reads them on their own stay)."""
+    :func:`_own_tokens` reads them on their own stay); as many as the card's own player
+    had, tokens and all, where that was counted (``own_deck``)."""
+    from mtg_utils._analysis.links import own_deck
+
     others = _with_the_turned(link, card, board, turn)
-    return _with_its_own(link, card, board, turn, others) if own else others
+    if not own:
+        return others
+    reached, cell = _with_its_own(link, card, board, turn, others)
+    counted = own_deck.levels(_AND.join(link.narrowed), card, board, turn)
+    return (sum(n * share for n, share in counted) if counted else reached), cell
 
 
 def _with_the_turned(
@@ -3043,6 +3118,30 @@ def _state_share(link: BoostLink, card: dict, board: Board) -> When | None:
 _ABOUT_MOST = frozenset({"Toughness:LE:counted", "ConvokedSource", "Named"})
 
 
+#: "Each creature you control that you've put one or more +1/+1 counters on this turn".
+PUT_THIS_TURN = "CountersPutOnThisTurn:GE:1:P1P1"
+
+
+def _puts_on_itself(card: dict) -> Callable[[Board, int], float] | None:
+    """How often on an own turn the card's own triggers put a +1/+1 counter on the card
+    itself, once a turn at most; ``None`` where a file counts none of them. The counters
+    your other cards put on a creature that turn are not in it (LOW)."""
+    events = [
+        one.rate_event
+        for one in card_boost_links(card)
+        if one.verb == "PutCounter"
+        and one.counter == "P1P1"
+        and one.acts_on == ITSELF
+        and isinstance(one.rate_event, how_often.Event)
+        and not one.conditional
+    ]
+    if not events:
+        return None
+    return lambda board, turn: min(
+        1.0, sum(how_often.on_turn(event, board, turn)[0] for event in events)
+    )
+
+
 def _token_share(token: str, link: BoostLink, card: dict, board: Board) -> When | None:
     """The share of your creatures one narrowing token names, by turn: counted by a
     file, stated by the board, else the one condition value where that is near enough
@@ -3062,8 +3161,10 @@ def _token_share(token: str, link: BoostLink, card: dict, board: Board) -> When 
     if token in _ABOUT_MOST:
         return lambda _turn: qp.factor(qp.row(PART_ROW))
     if token == _HAS_COUNTER[0]:
-        # one put on it THIS turn (Kid Loki) is another count, and no file holds it
         return lambda _turn: board.with_counter
+    if token == PUT_THIS_TURN:
+        puts = _puts_on_itself(card)
+        return None if puts is None else lambda t: puts(board, t) / each(t)
     if token == "Tapped":
         return tapped
     if token == "Untapped":
@@ -4003,7 +4104,8 @@ def bearer_word(link: BoostLink, card: dict, *, first: bool = False) -> str:
         return PLAYER_BEARER
     if link.verb == _ATTACH_VERB and link.moves != _ITSELF:
         its_own = any(one.token_attached for one in card_boost_links(card))
-        return ITS_TOKENS_ATTACH if its_own else MOVES_ANOTHER
+        moved = MOVES_WORN if link.moves == WORN else MOVES_ANOTHER
+        return ITS_TOKENS_ATTACH if its_own else moved
     if _own_bearer(card):
         read = first and (_first_bearer(card) or _bearer_paid(card))
         if read and _attached_kind(card) == EQUIPMENT:
@@ -4437,6 +4539,23 @@ def _made_body(size: tuple[int, int]) -> CreatureBody:
     return CreatureBody(creature=True, power=size[0], toughness=size[1])
 
 
+def _flown_by_its_land(link: BoostLink, card: dict) -> bool:
+    """Whether ``link`` gives your land creatures flying and no more, and the land the
+    card turns into one is read as a flyer (``bodies``: another land creature is not in
+    an average deck)."""
+    from mtg_utils._analysis.links.bodies import ANIMATED, card_made_body_links
+
+    return (
+        (link.held, link.who, link.narrowed) == (STATIC, GROUP, ("Type:Land",))
+        and folded_keywords(link) == {_FLYING}
+        and not (link.power or link.toughness)
+        and any(
+            made.kind == ANIMATED and made.fly == _FLYING
+            for made in card_made_body_links(card)
+        )
+    )
+
+
 def _sizes_its_tokens(link: BoostLink, card: dict) -> bool:
     """Whether the counters are the size of the tokens the same line makes
     (``TokenBodyLink.laid``)."""
@@ -4531,7 +4650,7 @@ def _token_part(link: BoostLink, card: dict, board: Board) -> Part:
         word = PRICE_WORD
     elif link.conditional:
         word = CONDITIONAL
-    elif link.narrowed:
+    elif link.narrowed and link.who != GROUP:
         word = NARROWED_PICK
     if word == CONDITIONAL:
         got = qp.reread(qp.BOOST, word, link, lambda lk: _token_part(lk, card, board))
@@ -4567,6 +4686,10 @@ def _token_part(link: BoostLink, card: dict, board: Board) -> Part:
         value = sum(
             q * _on_body(link, card_body(card), t, stocks=True) for t, q in profile
         )
+        marks.append(TOKEN_REST)
+    elif link.held == ATTACHED and link.who == GROUP:
+        # one on each of a group of yours: as a counter on each (gone with its creature)
+        value, _reached = _on_others(link, card, board, profile)
         marks.append(TOKEN_REST)
     elif link.held == ATTACHED:
         value = sum(
@@ -4744,9 +4867,29 @@ def _equips_at_count(
     link: BoostLink, card: dict, board: Board, out: tuple[tuple[int, float], ...]
 ) -> tuple[tuple[int, float], ...]:
     """The equips by ``link`` paid for on each turn (:func:`_equips_by_turn`), at the
-    line's own count where ``board`` reads one."""
-    ours = _equips_of_its_bearer(card, board, out)
+    line's own count where ``board`` reads one, else but for the turns on which the
+    Equipment puts itself on a newcomer (:func:`_put_on_a_newcomer`)."""
+    free = _put_on_a_newcomer(card, board, out)
+    ours = tuple(
+        (turn, equips * (1 - free.get(turn, 0.0)))
+        for turn, equips in _equips_of_its_bearer(card, board, out)
+    )
     return own_counts.level(own_counts.on(card, link, board), ours)
+
+
+def _put_on_a_newcomer(
+    card: dict, board: Board, out: tuple[tuple[int, float], ...]
+) -> dict[int, float]:
+    """The share of each own turn it is out on which a trigger of the Equipment's own
+    puts it on a creature that has just come (``boosts``' newcomer): an equip needed
+    that turn is not paid for. None on a card without one."""
+    came: dict[int, float] = {}
+    for link in card_boost_links(card):
+        if _moves_on(link) and link.delivery.startswith("triggered"):
+            uses = () if link.own_moment else _profile(link, card, board, [])[0]
+            for turn, q in uses:
+                came[turn] = came.get(turn, 0.0) + q
+    return {turn: min(1.0, came.get(turn, 0.0) / w) for turn, w in out if w and came}
 
 
 def _equips_of_its_bearer(card: dict, board: Board, out: Rows) -> Rows:
@@ -6117,6 +6260,8 @@ def link_boosted(
             if read is not None:
                 return read
         said = link.asks[0] if link.asks else ""
+        if word in _CONDITIONS and not said and fed.is_logged(link, card, board):
+            link = own_counts.on(card, link, board)
         if word in _CONDITIONS and (said or fed.tallied(link, card, board)):
             # a haste is worth its arrival turn: the chance on that turn is counted
             read = link_boosted(answered(link), card, board, when)
@@ -6140,7 +6285,7 @@ def link_boosted(
                     return replace(now, word=CONDITIONAL_HASTE)
                 part = on_its_turns(read, now)
                 if link.asks is None:
-                    told = fed.tally_word(link, card)
+                    told = fed.tally_word(link, card, board)
                     part = replace(part, marks=(*part.marks, told))
                 return part
         if word in _CONDITIONS and (things := things_asked(link)):
@@ -6318,7 +6463,7 @@ def link_boosted(
     unread = bool(link.narrowed) and _mostly_unread(link)
     if unread or (not value and not life):
         if unread:
-            word = UNREAD_GROUP
+            word = FLIES_AS_A_LAND if _flown_by_its_land(link, card) else UNREAD_GROUP
         elif kind == ON_ITSELF and any(w for _turn, w in profile):
             word = NO_GAIN
         elif not events:

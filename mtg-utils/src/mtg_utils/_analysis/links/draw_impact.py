@@ -1379,7 +1379,7 @@ def _one_seen(
     return having.tail(n, min(1.0, share), 1) * qp.factor(qp.row(ONE_SEEN_ROW))
 
 
-def _seen(
+def counted_look(
     link: DrawLink, card: dict, board: Board, turn: int
 ) -> how_many.Spread | None:
     """Row R2D.G1.c1: how many cards a counted scry, surveil or look sees on own turn
@@ -1994,7 +1994,7 @@ def _over_a_game(
     for turn, used in _use_profile(link, card, board, note=note):
         count = used * _met(link, card, board, turn, note) * countered
         lost = _made(link, card, board, turn)
-        seen = _seen(link, card, board, turn)
+        seen = counted_look(link, card, board, turn)
         named = _counted(link, card, board, turn)
         got = link_cards(
             link, turn, deck=deck, note=note, lost=lost, seen=seen, counted=named
@@ -2576,6 +2576,8 @@ PRICE_ONLY = "unsized: its price is read, its effect is not"
 AS_IT_WOULD_HAVE = (
     "0: the event it replaces comes as it would have: nothing more of it (CR 614.6)"
 )
+#: "If this spell was cast from a graveyard, draw a card": of a flashback cast alone.
+AT_ITS_SECOND_CAST = "0: only of its cast from a graveyard, whose own number holds it"
 #: "Discard a card or pay 3 life": one price, and the way without the card costs less.
 PAID_OTHERWISE = "not counted: the price's other way costs less than a card"
 #: Words: a sized reading's stated choices.
@@ -2732,9 +2734,12 @@ def _counted_loss(link: DrawLink) -> float | None:
     of mana spent, the row's stated two, under 0 so that it is told from a share.
     So are the creatures the card devoured, ONE for each time they count
     (``how_many.DEVOURED``; :func:`_taken` takes it at the chance that one is there).
-    ``None`` for any other count."""
+    "Discard any number of cards" is ONE: each card buys one more of what follows
+    ("up to that many target creatures", "twice for each card discarded this way"),
+    which is counted for one. ``None`` for any other count."""
+    if link.up_to and link.whose == "yours" and link.counts == WHOLE:
+        return -1.0
     if link.up_to or link.declinable:
-        # "discard any number of cards": your choice, no count
         return None
     if link.amount_at is not None and link.amount_at[0] == how_many.DEVOURED:
         return -float(link.amount_at[1])

@@ -90,6 +90,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_player_reach,
     effect_reaches_permanent,
     effect_reaches_player,
+    effect_target_count,
     effect_wrapper_field,
     filter_controller,
     filter_core_types,
@@ -1215,6 +1216,11 @@ def _counted_amount(read: _Read, step: _Step, count: object) -> dict[str, Any]:
         if other.mode == step.mode:
             before.append(other.node)
     key, times = how_many.amount_key(count, tuple(before), read.way.delivery)
+    key = how_many.of_the_given(key, read.unit.node, tuple(before))
+    if before and not key:
+        aims = effect_target_count(read.unit.node, before[-1])
+        key = how_many.aimed_there(count, tuple(before), aims)
+        key = key or how_many.of_the_group(count, tuple(before))
     if key == how_many.POWER and _its_own(read, count, before):
         key = having.OWN_POWER
     made = 0
@@ -1283,7 +1289,7 @@ def _link(
     repeat = effect_wrapper_field(read.root, step.node, "repeat_for")
     counted = repeat if each is not None else count
     board_count = _board_count(counted) if amount is None else ""
-    if kind == "counted" and not board_count:
+    if kind == "counted" and (not board_count or verb in LIFE_TOKENS):
         more.update(_counted_amount(read, step, counted))
     node = step.node
     unit = read.unit

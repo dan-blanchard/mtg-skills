@@ -612,6 +612,7 @@ NO_VALUE_LINKS = {
     lock_impact.STOLEN: "N22",
     bi.ON_THE_TAKEN: "N22",
     bi.MOVES_ANOTHER: "moves-equipment",
+    bi.MOVES_WORN: "moves-equipment",
     bi.TURN_REACH: "turn-reach",
     bi.TRIGGER_KEYWORD: "GenericEffect/GrantTrigger",
     bi.TRIGGER_KEYWORD_HELD: "static:Continuous/GrantTrigger",
@@ -653,6 +654,9 @@ ZERO_ANSWERS = frozenset(
         bi.HANDED_ON,
         bi.PLAYER_BEARER,
         bi.HASTE_BY_ITS_BODY,
+        bi.HASTE_AS_IT_DIED,
+        bi.HASTE_AFTER_COMBAT,
+        bi.FLIES_AS_A_LAND,
         ab.KEEPS_ITS_SIZE,
         ab.ABOVE_ITS_WORTH,
         bi.BESTOWED_NO_MORE,
@@ -686,6 +690,7 @@ ZERO_ANSWERS = frozenset(
         ct.IN_ITS_OWN_COUNT,
         di.PAID_OTHERWISE,
         di.AS_IT_WOULD_HAVE,
+        di.AT_ITS_SECOND_CAST,
         fi.UNHURT,
         nc.NO_LOSS,
         pa.NOTHING_BOUGHT,
@@ -1002,6 +1007,8 @@ def _no_value_clause(parked: list, rules: Rules) -> bool:
 #: your library for ... cards, exile them", "put a card exiled with this Saga into its
 #: owner's hand").
 _SET_ASIDE = frozenset({"ChangeZone/Exile", "SearchLibrary"})
+#: A creature made no longer suspected, or kept from it.
+_CLEARED = "Unsuspect"
 
 
 def _standing(card: dict) -> answers.Standing:
@@ -1060,6 +1067,12 @@ def _silent(
     ):
         # what the line sets aside is counted where another line hands it out
         names = [name for name in names if name not in _SET_ASIDE]
+    if u["kind"] == "static" and any(
+        o["face"] == u["face"] and _CLEARED in (o.get("typed") or ()) for o in others
+    ):
+        # "it can't become suspected" keeps what the card's other line cleared: learned
+        # there, once
+        names = [name for name in names if name != _CLEARED]
     if answers.COPY_AS_IT_ENTERS in names and HANDED_TRIGGER in kinds:
         # all the rest is the trigger the copy adds, learned whole
         names = [answers.COPY_AS_IT_ENTERS]
@@ -1072,6 +1085,7 @@ def _silent(
         out,
         reads={name for kind in mine for name in kind.reads},
         hands_out=any(kind.hands_out for kind in mine),
+        handed=u.get("handed") or (),
     )
     # a discard under an "unless" is read beside its draw only where a link of the
     # line holds it (``Family.folds``); with none, nobody reads it
@@ -2205,6 +2219,32 @@ def _with_beside(a: Ability, links: list[dict]) -> Ability:
     )
 
 
+def _with_its_words_kinds(a: Ability) -> Ability:
+    """``a``, a line a number counts, with the learned kind of each effect beside it
+    that has only a word the no-value list files as learned (:data:`NO_VALUE_LINKS`), as
+    a line of that effect alone is filed: "gains indestructible ... and attach an
+    Equipment that was attached to Zack Fair to that creature". A kind that is made of
+    the effect answers for it, no other."""
+    kinds: dict[str, None] = {}
+    silent, words = [], []
+    for name, word in zip(a.silent, a.silent_words, strict=True):
+        keys = [NO_VALUE_LINKS.get(one, "") for one in word.split(" + ")]
+        if all(key in LEARNED and name in LEARNED[key].reads for key in keys):
+            kinds |= dict.fromkeys(keys)
+        else:
+            silent.append(name)
+            words.append(word)
+    if not kinds:
+        return a
+    return replace(
+        a,
+        silent=tuple(silent),
+        silent_words=tuple(words),
+        kinds=tuple(dict.fromkeys((*a.kinds, *kinds))),
+        worth=False,
+    )
+
+
 def _with_the_tokens_own(out: list[Ability], units: list[dict]) -> list[Ability]:
     """``out`` with what the tokens a counted line makes have of their own to learn
     (``token_learned.kinds``) beside the line's number."""
@@ -2504,7 +2544,11 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             for a in out
         ]
         out = [
-            replace(a, silent_words=_silent_words(a, by_unit[(a.face, a.unit)], card))
+            _with_its_words_kinds(
+                replace(
+                    a, silent_words=_silent_words(a, by_unit[(a.face, a.unit)], card)
+                )
+            )
             if a.silent
             else a
             for a in out

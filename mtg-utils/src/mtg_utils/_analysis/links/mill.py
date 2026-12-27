@@ -162,6 +162,13 @@ class MillLink:
     #: they may be (``draws.take_arms``); 0 for a mill.
     keeps: int = 0
     keeps_kind: tuple[tuple[str, ...], ...] = ()
+    #: A look at a counted number of cards ("look at the top X cards of your library,
+    #: where X is the number of creatures you control"): what it counts and how many
+    #: times it (``how_many.amount_key``), and, where it keeps a counted number of them
+    #: ("look at twice X cards ... put X cards from among them into your hand"), what
+    #: that counts.
+    looks_at: tuple[str, int] | None = None
+    keeps_at: tuple[str, int] | None = None
     #: The instruction is a replacement's (``If ... would ..., ... instead``).
     replacement: bool = False
     #: A later instruction of the ability takes from among the milled cards
@@ -478,6 +485,10 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[MillLi
                 how_many=how_many,
                 keeps=kept if isinstance(kept, int) else 1,
                 keeps_kind=take_arms(getattr(node, "filter", None)),
+                looks_at=_at(unit, node, "count", base.delivery)
+                if count is None
+                else None,
+                keeps_at=_at(unit, node, "keep_count_expr", base.delivery),
                 replacement=unit.origin == "replacement",
                 conditional=_stated_condition(tree, node),
                 otherwise=_otherwise(unit, node),
@@ -535,6 +546,20 @@ def _otherwise(unit: AbilityUnit, node: object) -> tuple[str, int, bool] | None:
             gate = getattr(one, "condition", None)
             return _event_asked(gate) or asked(gate) or ("", 1, False)
     return None
+
+
+def _at(
+    unit: AbilityUnit, node: object, field: str, delivery: str
+) -> tuple[str, int] | None:
+    """What the count in a look's ``field`` counts, and how many times it, where a file
+    of ``how_many`` answers it; ``None`` for a printed number."""
+    nodes: list[object] = [c.node for c in unit.effects]
+    before = tuple(nodes[: nodes.index(node)]) if node in nodes else ()
+    count = getattr(node, field, None)
+    key, times = how_many.amount_key(count, before, delivery)
+    if key == how_many.SOME or key.startswith(how_many.EXCESS):
+        return None
+    return (key, times or 1) if key else None
 
 
 def _leaves_the_rest(node: TypedMirrorNode) -> bool:

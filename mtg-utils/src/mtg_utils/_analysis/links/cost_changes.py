@@ -816,6 +816,9 @@ class CostLink:
     #: Whether the card is an Aura that enchants a player (its enchant filter a
     #: player: CR 702.5d), whose change may fall on that player.
     on_a_player: bool = False
+    #: Whether the change is on the spells that target the card itself ("Spells your
+    #: opponents cast that target this creature cost {1} less to cast").
+    aimed_at_it: bool = False
     #: Whether the change is a line of an instant or sorcery face (its card
     #: types), whose abilities usually function only while it is on the stack
     #: (CR 113.6).
@@ -1368,6 +1371,12 @@ def _static_link(tree: ConceptTree, carrier: object, lasts: str) -> CostLink | N
             nth=nth,
             self_read=_self_read(carrier) if own and direction == "reduce" else "",
             coloured_only=static_mode_field(carrier, "reach") == _COLOURED_ONLY,
+            aimed_at_it=any(
+                tag_of(prop) == _TARGETS and tag_of(prop.filter) == "SelfRef"
+                for prop in list_field(
+                    static_mode_field(carrier, "spell_filter"), "properties"
+                )
+            ),
         )
     if mode == "ReduceAbilityCost":
         keyword = str(static_mode_field(carrier, "keyword") or "")

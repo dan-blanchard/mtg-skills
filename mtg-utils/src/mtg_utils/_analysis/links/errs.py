@@ -7,13 +7,14 @@ them. No number reads this: it changes no figure and no status.
 
 A key ends in ``*`` for every key that begins so; the first row that names a key in the
 table's order is its row. ``looked``: ``cast`` for a condition looked at as the card is
-cast or enters, ``out`` for one looked at later. Of a condition's negation (``not:``)
-the direction turns round; of "this or that" each arm says its own.
+cast or enters, ``out`` for one looked at later. ``amounts``: the kinds an amount
+counts, said where nobody counted what the card's own player has (``own_deck``). Of a
+condition's negation (``not:``) the direction turns round; of "this or that" each arm
+says its own.
 
-Four words come otherwise: :data:`OWN_COLOUR`, :data:`HALF_OF_A_TYPE` and
-:data:`TO_USE` are built here, and a draw of two to the X cards says both directions of
-its own row
-(``how_many.TWO_TO_X_ROW``, ``says``).
+Seven words come otherwise: :data:`OWN_COLOUR`, :data:`HALF_OF_A_TYPE`, :data:`TO_USE`
+and those of :func:`_of_what_it_does` are built here, and a draw of two to the X cards
+says both directions of its own row (``how_many.TWO_TO_X_ROW``, ``says``).
 """
 
 from __future__ import annotations
@@ -28,8 +29,12 @@ from mtg_utils._analysis.links import (
     holds,
     how_many,
     how_often,
+    own_deck,
 )
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.bodies import ENDURE
+from mtg_utils._analysis.links.effect_events import THEIR_GIFT
+from mtg_utils._card_ir.crosswalk.core import tag_of
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -122,7 +127,7 @@ def _met(
     for key in keys:
         for row in _rows():
             asks = row["asks"]
-            if asks["looked"] in ("", looked) and _names(asks[block], key):
+            if asks["looked"] in ("", looked) and _names(asks.get(block, ()), key):
                 out[str(row["id"])] = _err(row, turned=turned)
                 break
     return tuple(out.values())
@@ -168,6 +173,48 @@ _AVERAGE_DECKS = frozenset({"R2E.kind.j2", "R2E.kind_cast.j2"})
 _COUNTED_ON_LIMITED = frozenset({"R2E.speed.j2"})
 
 
+#: phase's word for "if that's another creature" (the target is not the card itself).
+_ANOTHER = "Not(TargetMatchesFilter)"
+#: What backup hands on ("if that's another creature, it also gains ..."), counted as an
+#: event at each time the card comes. With no other creature of its player's: .37 of
+#: Enduring Bondwarden's casts, .39 of Streetwise Negotiator's, .15 of Chomping Kavu's.
+NO_OTHER_THERE = Err(
+    "CR 702.165a",
+    HIGH,
+    "handed on every time the card comes, though its player often has no other creature"
+    " to put the counter on",
+)
+#: "It endures X, where X is the number of counters on this creature".
+ONE_COUNTER = Err(
+    "CR 701.63a",
+    LOW,
+    "a body as large as the counters on the card, read as one counter: it grows by each"
+    " more",
+)
+#: A counter put on an opponent's creature, among what an opponent gets of you.
+A_COUNTER_GIVEN = Err(
+    "CR 122.1a",
+    EITHER,
+    "in events, no points: each a +1/+1 counter for good on a creature of theirs, which"
+    " on an average creature of yours is worth 1.3 to 2 points of win chance",
+)
+
+
+def _of_what_it_does(link: object, card: dict) -> tuple[Err, ...]:
+    """The rows of what ``link`` does that its number reads flat: a text backup hands
+    on, a body sized by the card's own counters, a counter given to an opponent."""
+    verb = getattr(link, "verb", "")
+    if getattr(link, "condition", "") == _ANOTHER and verb.startswith("GenericEffect/"):
+        return (NO_OTHER_THERE,)
+    sized = (getattr(link, "kind", ""), getattr(link, "counts", ""))
+    if sized == (ENDURE, having.OWN_COUNTERS):
+        return (ONE_COUNTER,)
+    if verb == THEIR_GIFT and (at := gates.unit_of(card, link)):
+        promised = map(tag_of, at[0].units[at[1]].iter_typed())
+        return () if THEIR_GIFT in promised else (A_COUNTER_GIVEN,)
+    return ()
+
+
 def _counted_by(link: object) -> how_often.Event | None:
     """The event a number reads ``link`` by; ``None`` for a boost of one turn on an
     attack, read by the uses of its delivery alone."""
@@ -179,6 +226,15 @@ def _counted_by(link: object) -> how_often.Event | None:
         return event if isinstance(event, how_often.Event) else None
     counted = link.held == COUNTER or use_rule(link) == EVENT_RULE
     return how_often.event_on(link) if counted else None
+
+
+def _asked_of_the_board(link: object) -> tuple[str, ...]:
+    """The keys of what ``link``'s amount counts (``how_many``): a life amount's, a
+    boost's or a draw's, and those of the untap steps a tap's riders count."""
+    riders = tuple(rider.key for rider in getattr(link, "riders", ()))
+    at = getattr(link, "amount_at", None)
+    keys = (getattr(link, "amount_key", ""), at[0] if at else "", *riders)
+    return tuple(key for key in keys if key)
 
 
 def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
@@ -211,6 +267,11 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     if amount_at and amount_at[0] == how_many.TWO_TO_X:
         row = qp.row(how_many.TWO_TO_X_ROW)
         found += [Err(str(row["id"]), *one) for one in row["says"].items()]
+    for key in _asked_of_the_board(link):
+        if not own_deck.levels(key, card, board, 1):
+            kind = key.removeprefix(having.YOURS)
+            found += _met("amounts", [kind])
+    found += _of_what_it_does(link, card)
     if board.name == LIMITED.name:
         found = [one for one in found if one.row not in _COUNTED_ON_LIMITED]
     counted = getattr(own_counts.where_read(card, link, board), "own_use", None)

@@ -300,6 +300,8 @@ OWN_CUT_COUNTED = "the count the board carries on the cast turn (decision 81)"
 #: A cut that waits for what a file counts, at that chance by turn (row CN.2).
 ASKED_COUNTED = "the counted chance that what it waits for is there"
 ASKED_ROW = "CN.2"
+#: What the opponents save on spells aimed at the card itself (:func:`_saved_at_it`).
+AIMED_AT_IT = "their spells aimed at it: a step of the ladder a turn"
 OWN_CUT_FREE_SECOND = "its own second cast has no mana to cut: nothing saved"
 #: The condition tags (``terms.condition_leaf``) of an additional cost paid and of
 #: a cast by a named way (phase's ``AdditionalCostPaid``, ``CastingAsVariant``).
@@ -521,6 +523,27 @@ def _static_value(
         value=saved,
         status=_weakest((held_status, "stated")),
         why=(*_words(link, event, board), *((word,) if word == ASKED_COUNTED else ())),
+    )
+
+
+def _saves_them_at_it(link: CostLink) -> bool:
+    """Whether spells that target the card itself are cheaper (asked of an opponent's
+    alone: yours and everyone's are read before)."""
+    return link.aimed_at_it and link.direction == "reduce" and _amount(link) is not None
+
+
+def _saved_at_it(card: dict, link: CostLink, board: Board) -> Part:
+    """The mana the opponents save on the spells they aim at the card while it is out:
+    as often as it becomes their target (a step of the ladder, ``how_often.THEY_AIM``),
+    the whole amount each time (HIGH for a spell with no generic mana, CR 118.7a)."""
+    aimed = how_often.Event(row=how_often.THEY_AIM)
+    saved = sum(
+        weight * sum(how_often.on_turn(aimed, board, turn))
+        for _came, turns in arrival_profiles(printed_value(card), board, stays_as(card))
+        for turn, weight in turns
+    )
+    return Part(
+        value=float(_amount(link) or 0) * saved, status=QUICK, why=(AIMED_AT_IT,)
     )
 
 
@@ -1770,7 +1793,7 @@ def link_status(link: CostLink) -> str:
     if link.direction == "minimum":
         return MINIMUM
     if link.direction == "reduce" and link.whose not in ("yours", "each"):
-        return NO_GROUP
+        return "" if _saves_them_at_it(link) else NO_GROUP
     if counted_cuts.is_free(link):
         link = counted_cuts.freed(link)
     if counted_cuts.is_read(link):
@@ -1940,6 +1963,9 @@ def _link_parts(
             mine = _held(link) or _tax_on_you(card, link, board, deck)
             return [("tax_yours", mine), theirs]
         return [theirs]
+    if _saves_them_at_it(link):
+        # what they save on the spells aimed at it is your cost, a part of its own
+        return [("theirs", _negated(_saved_at_it(card, link, board)))]
     unplaced = Part(status="unsized", why=(NO_GROUP,))
     return [("yours", unplaced), (USED["yours"], unplaced)]
 
@@ -1947,6 +1973,7 @@ def _link_parts(
 __all__ = [
     "ABILITIES_UNREAD",
     "ABOVE_FOUR",
+    "AIMED_AT_IT",
     "AT_THE_SHARE",
     "AVERAGE_DECK",
     "CEILING",

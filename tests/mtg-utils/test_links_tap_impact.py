@@ -352,6 +352,8 @@ def test_nothing_reads_the_number():
         # faces.py: when a line prepares its card, no figure of this number
         "_analysis/links/faces.py",
         "_analysis/links/families.py",
+        # "for each tapped creature your opponents control", past its own stun
+        "_analysis/links/how_many.py",
         # an Aura that keeps its creature tapped is a lock (batch B3)
         "_analysis/links/lock_impact.py",
         # the lock links read whose creature an Aura holds and its stolen bearer by
