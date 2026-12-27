@@ -25,14 +25,9 @@ def _words(card: dict) -> dict[str, str]:
 @pytest.mark.parametrize(
     ("card", "silent"),
     [
-        # an attach beside a card put into play
-        (test_card("One Last Job"), "Attach"),
-        (test_card("Tony Stark"), "Attach"),
-        (test_card("Magnetic Snuffler"), "Attach"),
         # a keyword or cards nobody reads
         (test_card("Mysterious Limousine"), "ChangeZone/Battlefield"),
         (test_card("Worlds Within Worlds"), "ChangeZone/Battlefield"),
-        (test_card("Valkyrie's Call"), "GenericEffect/AddKeyword"),
         (test_card("Bloodfeather Phoenix"), "GenericEffect/AddKeyword"),
         (test_card("Traitorous Blood"), "GenericEffect/AddKeyword"),
         (test_card("Doors of Durin"), "GenericEffect/AddKeyword"),
@@ -47,17 +42,9 @@ def test_a_figure_that_holds_something_else_carries_nothing(card, silent):
     assert silent in _words(card)
 
 
-# invariant: one of its cards left it, for its number reads the rest now
-@pytest.mark.parametrize(
-    ("card", "silent"),
-    [
-        # a raise beside the removal's shrink
-        (test_card("Skulduggery"), "Pump"),
-    ],
-    ids=lambda v: v.get("name") if isinstance(v, dict) else "",
-)
-def test_a_carried_row_leaves_what_it_does_not_hold(card, silent):
-    assert set(_words(card)) == {silent}
+def test_a_raise_beside_the_removals_shrink_is_read_by_itself():
+    """The shrink's figure does not stand for the raise: Skulduggery's has its own."""
+    assert not _words(test_card("Skulduggery"))
 
 
 @pytest.mark.parametrize(

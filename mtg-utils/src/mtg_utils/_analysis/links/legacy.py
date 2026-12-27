@@ -2434,7 +2434,7 @@ DEATH: tuple[Departure, ...] = (
         ("conditional", "own_condition"),
         "a trigger's event written as a condition (EventTime, MinCoAttackers,"
         " ExceptFirstDrawInDrawStep) is an intervening 'if'",
-        50,
+        51,
         lambda d: _reads_conditions(d) and _event_condition(d) is not MISSING,
         reads=_event_as_intervening,
         # was deleted with L27, which undid it on two Station cards (D-7
@@ -2445,6 +2445,8 @@ DEATH: tuple[Departure, ...] = (
         # quest counters is no condition now, so the trigger's "Whenever you
         # attack with two or more creatures" (EventTime) is the link's one
         # condition, which L48 alone gives it
+        # 51 since the silent halves' "it" of a trigger is the card: Bob,
+        # Reluctant HYDRA Agent's own return as he "attacks alone"
     ),
     Departure(
         "L28c",

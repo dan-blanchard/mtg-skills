@@ -62,6 +62,7 @@ from mtg_utils._card_ir.trees import trees_for
 #: or an average creature of yours (a copy of a permanent chosen on the battlefield).
 PRINTED, ITSELF, AVERAGE = "printed", "itself", "average"
 _COPY = "CopyTokenOf"
+_VEHICLE, _CREW = "Vehicle", "Crew"
 #: "A card exiled with this Saga": what another ability of the card exiled.
 _EXILED_WITH_IT = "ExiledBySource"
 _SETS = {"SetPower": "power", "SetToughness": "toughness"}
@@ -205,11 +206,12 @@ def token_face(
                 AbilityUnit("static", len(units), static, None, None, (), (), ())
             )
     types = [str(name) for name in list_field(node, "types")]
+    crew = _crew(node)
     return ConceptTree(
         name=f"{tree.name}'s token",
         oracle_id="",
         units=tuple(units),
-        card_types=("Creature",),
+        card_types=("Creature",) if crew is None else ("Artifact",),
         card_subtypes=tuple(name for name in types if name != "Creature"),
         power=_fixed(getattr(node, "power", None)),
         toughness=_fixed(getattr(node, "toughness", None)),
@@ -217,7 +219,21 @@ def token_face(
             k if isinstance(k, str) else str(tag_of(k))
             for k in (*list_field(node, "keywords"), *for_good)
         ),
+        card_keyword_amounts=() if crew is None else ((_CREW, crew),),
     )
+
+
+def _crew(node: TypedMirrorNode) -> int | None:
+    """The crew number of a Vehicle token that is no creature until crewed (CR 301.7,
+    702.122a: "a 3/2 colorless Vehicle artifact token with crew 1"), else ``None``."""
+    types = list_field(node, "types")
+    if tag_of(node) != "Token" or _VEHICLE not in types or "Creature" in types:
+        return None
+    for keyword in list_field(node, "keywords"):
+        if getattr(keyword, "key", None) == _CREW:
+            power = getattr(getattr(keyword, "inner", None), "power", None)
+            return power if isinstance(power, int) else None
+    return None
 
 
 def _of_itself(unit: AbilityUnit, node: TypedMirrorNode) -> bool:
@@ -436,13 +452,15 @@ def _raised(tree: ConceptTree, node: TypedMirrorNode) -> bool:
 
 
 def _token_nodes(tree: ConceptTree, unit: AbilityUnit) -> tuple[TypedMirrorNode, ...]:
-    """The count's makers, and the copies it leaves out because what they copy may be no
-    creature ("target artifact, creature, or land"): never one whose types are set."""
+    """The count's makers, and what it leaves out: the copies whose original may be no
+    creature ("target artifact, creature, or land"), never one whose types are set; and
+    a Vehicle with a crew (:func:`_crew`)."""
     counted = bl.token_makers(tree, unit)
     return tuple(
         node
         for _cnode, node in instructions(unit.effects)
         if any(node is one for one in counted)
+        or _crew(node) is not None
         or (
             tag_of(node) == _COPY
             # "target player creates a token" (Echocasting Symposium): you

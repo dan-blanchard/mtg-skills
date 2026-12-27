@@ -208,7 +208,7 @@ def test_the_table_names_each_kind_once_with_a_why():
 
 #: sha256 of data/effect_events.json (the review's T1: the table is pinned as the
 #: other inputs are; a change to a kind is a deliberate edit of this line)
-TABLE_SHA256 = "6af721a99ed90ad3a44e29b83c4fb66b3251793693a3d2ed1939cf021435495f"
+TABLE_SHA256 = "78e1f113a48d1a2b77d654915210aedd1b6244860c7141b4e01a8ef88a35fc55"
 
 
 def test_the_table_is_pinned():

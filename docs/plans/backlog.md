@@ -12,8 +12,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   (b) "If it's a creature" (Phyrexian Totem) and "if it is monstrous" (Polis Crusher) are typed nowhere on their lines, so the
   condition stays asked though the count holds it. Three marks were left as they are: Bebop & Rocksteady's "attack or block" is
   `printed only`, since phase leaves the plural "block" an `Unknown` event (it is its own block, so `own`: for our parser);
-  "if you've completed a dungeon" (Eccentric Apprentice) is `own`; a price the card's own token pays (Skullport Merchant's
-  Treasure, Faunsbane Troll's Role) is a ceiling, where energy of its own is not.
+  "if you've completed a dungeon" (Eccentric Apprentice) is `own`; what the card's own token pays
+  of a price is in the share since the slice `ceilings`.
   (c) shipped with the slice `own-casts`. (d) The split of a two-event
   paragraph beyond its casts is in equal parts, stated. (e) Two marks lean to the careful side: "untap each
   other artifact creature you control" (Lita, Mechanical Engineer) is read as a target of a kind, so a ceiling; counters put on the
@@ -9533,13 +9533,9 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 
 ## Left by `judged-top-often` (2026-12-26; every judged card in `~/mtg/tuner-work/cause-graph/impact/judged-top-often/faults.tsv`)
 
-- **Marks of `own_counts.json` that read too low as a ceiling**, each with the log's words in `marks.tsv` beside it: a price the card's own player
-  pays with what any deck has. Sunshot Militia (2.90 logged, .69 read), Skullport Merchant (1.19, .54), Stormclaw Rager (1.12, .66), Warden of the
-  Inner Sky (2.13, .25), Master's Guide-Mural's craft (.37, .08) and its back, Kindly Stranger's turning (.39, .19). `own` for the crafts asks
-  that `back_face`'s reach read the craft's own count too.
-- **Events no file counts**, one card each: an attack's own equipping (Captain America, Living Legend), the artifacts given up on a turn (Detective's
-  Satchel feeds it itself), a token's ability used (Ertha Jo, Frontier Mentor), creatures leaving without dying as an event the card's own lines
-  can feed (Dour Port-Mage: .24 cards for about .9), one of five creature types attacking (Summon: Leviathan: 1.29 cards for .3 to .7, HIGH).
+- **Events no file counts**, one card each: an attack's own equipping (Captain America, Living Legend), a token's ability used
+  (Ertha Jo, Frontier Mentor), creatures leaving without dying as an event the card's own lines can feed (Dour Port-Mage: .24
+  cards for about .9), one of five creature types attacking (Summon: Leviathan: 1.29 cards for .3 to .7, HIGH).
 - **Extort and the like at the condition value** ("you may pay {W/B}" at each cast): .7, HIGH; the logs' triggers say .55, and no file holds a share.
 - **PARSER: "Solved -" on a static line or a replacement** (Case of the Pilfered Proof): phase drops the word, so the line stands the Case's
   whole stay, 3.8 turns for about 1. And **"by waterbending {X} rather than paying its mana cost"** (Hama, the Bloodbender): the price is in no field.
@@ -9566,8 +9562,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **A second Role on one creature** puts the first into the graveyard (CR 303.7a): each Role's scry is read as if it stayed. HIGH for Spellbook Vendor.
 - **"Choose up to X" is read as one mode** where X is counted or paid for (Bumi, King of Three Trials; The Ruinous Wrecking Crew; Hawkeye, Master
   Marksman's one for each {1}): what a use takes together is said, not read. LOW.
-- **Artificer cards in a graveyard** are counted nowhere (Cid, Timeless Artificer), nor is a creature turned face up by another card, nor a
-  loyalty counter put on a planeswalker by one: each says so.
+- **Artificer cards in a graveyard** are counted nowhere (Cid, Timeless Artificer), nor is a creature turned face up by another card: each says so.
 - **A kicker that returns a land** is paid on .44 of the casts by the log (Chocobo Kick, 69,651 casts of one a turn), .5 by the ladder's step it stands at.
 - **A kicker of another colour is paid twice as often as we read it** (measured, not wired; `~/mtg/tuner-work/cause-graph/impact/mend-known-top/
   kicked_spells.json`): 22 instants and sorceries of Dominaria United were kicked on .26 to .80 of their casts (.53 at the mean), read at .16 to
@@ -9580,3 +9575,30 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   .70 read: the sheet says HIGH; a Treasure's use cannot be counted at all (CR 605.3b).
 - **The Young Hero Role of Return Triumphant** has no figure and no word.
 - **The read-back's learned lines do not print their option** (`LearnedLine.option`: Windcrag Siege): one field more in `tools/box/readback.py`.
+
+## Left by `ceilings` (2026-12-27; every row in `~/mtg/tuner-work/cause-graph/impact/ceilings/table.tsv`, the judged ones in `faults.tsv`)
+
+- **144 lines stay caps, for nobody can count what they ask for** (they say LOW under half): how many cards or kinds a graveyard holds (delirium,
+  threshold, descend: Kindly Stranger, Fear of Missing Out), energy (Scurry of Gremlins), evidence, a crime, an exploit, a second spell of a
+  turn, day and night, a card discarded this turn by either player (The Raven Man).
+- **One mode of several that asks for a kind** (Bill Ferny, Bree Swindler; Glissa, Herald of Predation) makes the whole line a cap: the log does not
+  say which mode a use took (Silent Hallcreeper's three neither).
+- **Between the holders' count and the product our own figure stands** (26 lines): what the average deck would do with more is seen nowhere.
+  Warren Soultrader's price stands at .835 creatures beside mana for .997 of them, since each number has its own figure in between.
+- **The number of a prepared spell reads no line's count** (Emeritus of Woe: .19 end steps logged, about .5 read, HIGH; Emeritus of Abundance).
+- **Counted lines whose AMOUNT no number reads**: Froghemoth, Chasm Skulker, Bristly Bill, Spine Sower, The Mycotyrant, Ojer Kaslem, Deepest Growth.
+- **The tokens of a line that other cards set off read under their count without a word**: Akroan Crusader's Soldiers (.99 a copy counted, .17 read),
+  Baron Bertram Graywater, Brimstone Roundup. A sheet says it of cards, life and counters, and of tokens only where the line is a cap.
+
+## Left by `unread-shapes-silent` (2026-12-27; a row a line in `~/mtg/tuner-work/cause-graph/impact/unread-shapes-silent/open.tsv`)
+
+- **A Vehicle or Mount of yours crewed or saddled by an ability** has no learned kind (Guidelight Matrix, Kolodin, Triumph Caster, Alacrian Armory,
+  Tangle Tumbler, Chandra, Spark Hunter): about .04 of limited's play.
+- **Counters of a kind of their own on another card** (a battle's defense: Etched Host Doombringer; a Spacecraft's charge: Systems Override; the
+  collection counters Evelyn, the Covetous plays by) are followed by no reader, and a counter that runs down to a change (Thing in the Ice) by none.
+- **Mana of a later turn, or added once by a permanent** (Mana Sculpt, Mana Drain, Lotus Ring) has no table row.
+- **Phase leaves a count out of the tree** (Starving Revenant, Heirloom Epic, Kaya, Spirits' Justice, Unleash the Inferno, Soul Separator, Structural
+  Assault), the "during extra turns" of Medomai the Ageless and Hoarder's Overflow's shuffle: our parser's.
+- **Which creatures can't block it** (those with no name: Pompous Gadabout; by power: Delney, Streetwise Lookout; by type: Blazing Torch): no share
+  of blockers holds them.
+- **Vehicles whose body has only a word** (Weatherlight Compleated) leave their printed keywords open with it.

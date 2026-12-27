@@ -129,15 +129,16 @@ def test_what_the_count_or_the_card_already_holds(name, family, part, figure):
     ("name", "family", "figure"),
     [
         # "if you attacked with a Hero this turn or a Hero entered ...": 1.754 a copy in
-        # decks built round it, a ceiling; ours, .808 a copy at .7, stands under it
-        ("Avengers Assemble!", "draw", 0.808 * 0.7 * 0.95),
+        # decks built round it, where one did on .684 of the turns; the average deck's .533
+        ("Avengers Assemble!", "draw", 1.754 * 0.779 * 0.95),
         # "if there are five or more mana values among cards in your graveyard, you may
         # pay 2 life. If you do, draw a card": ours, .858 x .7 = .60, comes down to the
         # .551 logged, which hold the five mana values; an offer of life is no condition
         # (Raiders' Spoils), and life and card come equally often
         ("Sanguine Spy", "life", -2 * 0.551 * 0.95),
-        # beside it the surveil of its other ability, .392 a copy x .95 x .25 of a card
-        ("Sanguine Spy", "draw", 0.551 * 0.95 + 0.093),
+        # beside it the surveil of its other ability, .392 a copy x 1.159 (its players,
+        # who give creatures up, have fewer out) x .95 x .25 of a card
+        ("Sanguine Spy", "draw", 0.551 * 0.95 + 0.392 * 1.159 * 0.95 * 0.25),
     ],
 )
 def test_an_if_about_its_players_cards_makes_the_count_a_ceiling(name, family, figure):

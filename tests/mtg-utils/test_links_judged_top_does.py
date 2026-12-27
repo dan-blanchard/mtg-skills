@@ -204,9 +204,9 @@ def test_any_number_of_players_graveyards_go_whole():
     [
         # 1.00 a copy (its own count) x .96 x .915, as Rabid Bite a cast
         ("Hunter's Talent", 0.878),
-        # .727 casts with the {2} there too (.656 paid in the log) x .96 x .915: the
-        # Dinosaur that deals the damage is chosen, never Itzquinth's own two
-        ("Itzquinth, Firstborn of Gishath", 0.638),
+        # .656 paid a copy (its own count: it is a Dinosaur itself) x .96 x .915, though
+        # the Dinosaur that deals the damage is chosen, never Itzquinth's own two
+        ("Itzquinth, Firstborn of Gishath", 0.576),
         # .756 casts x .915 x (1 - .143^.40), power 5 over power 4 on the curve
         ("Selesnya Charm", 0.374),
     ],

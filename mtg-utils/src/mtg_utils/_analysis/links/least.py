@@ -440,6 +440,8 @@ _READS: Mapping[str, Callable[[Any, _Said], int]] = {
     "Speed": _speed,
     "Intensity": _intensity,
     "CountersOn": _counters,
+    # "each player discards a card. ... for each card type among" them: one card has one
+    "DistinctCardTypes": lambda _q, said: _last(said, "Discard"),
     "CardsDiscardedThisTurn": _discarded,
     "PlayerActionsThisTurn": _done,
     # a creature on the battlefield has a toughness of one or more (CR 704.5f)

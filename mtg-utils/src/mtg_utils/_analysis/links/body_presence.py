@@ -1740,13 +1740,16 @@ def rents_on(
 ) -> list[tuple[str, str, float]]:
     """(source, its cell's status, points) of a creature's body, a card's or a
     ``token``'s, on own turn ``turn``, whatever turn it arrived on: its rents at each
-    size it can have there."""
+    size it can have there; a Vehicle's less the creatures that crew it
+    (:func:`_crewed`)."""
     held_back, able = _held_back(body, read_on(board))
     return [
         (source, part, points * share * able)
         for at, share in bodies_on(body, board, turn)
-        for source, part, points in _rents(
-            side, at, turn, held_back, board.conditional, token=token
+        for source, part, points in (
+            _rents(side, at, turn, held_back, board.conditional, token=token)
+            if at.crew is None
+            else _crewed(side, at, at.crew, board, turn, held_back, token=token)
         )
     ]
 
@@ -1810,11 +1813,13 @@ def _crewed(
     board: Board,
     turn: int,
     held_back: float,
+    *,
+    token: bool = False,
 ) -> list[tuple[str, str, float]]:
     """A Vehicle's rows on own turn ``turn`` (row B1.3): its body's rents less the
     creatures that crew it, on the share of turns it can be crewed; none where it
     is worth no more than they are."""
-    rows = _rents(side, body, turn, held_back, board.conditional)
+    rows = _rents(side, body, turn, held_back, board.conditional, token=token)
     tapped = crew_rent(side, needed, turn)
     if sum(points for _s, _p, points in rows) <= tapped:
         return []

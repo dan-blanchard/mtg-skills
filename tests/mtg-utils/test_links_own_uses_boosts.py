@@ -111,13 +111,21 @@ def test_what_is_asked_of_the_target_as_it_resolves_is_still_asked():
     assert 1.5 * each < _parts("Turtle Van")[PLACED] < 1.95 * each
 
 
+# invariant: cards put into exile are counted nowhere: the line stays a cap
 def test_a_ceiling_bounds_the_uses_its_condition_left():
+    """Ennis, Debate Moderator, "at the beginning of your end step, if one or more cards
+    were put into exile this turn": 1.163 a copy at most, and ours meets it; the ceiling
+    is one of those uses, not of the steps before the condition."""
+    name = "Ennis, Debate Moderator"
+    assert oc.use(testkit.test_card(name), f"{name}|1").mark == oc.CEILING
+    assert _parts(name)[PLACED] == pytest.approx(1.163 * 0.95, abs=0.002)
+
+
+# red before: .55, by the turns on which one dies
+def test_a_step_that_asks_what_every_deck_has_comes_as_often_as_logged():
     """Cackling Prowler, "at the beginning of your end step, if a creature died this
-    turn": .822 a copy at most, .55 by the turns on which one dies; the ceiling is one of
-    those uses, not of the steps before the condition."""
-    name = "Cackling Prowler"
-    assert oc.use(testkit.test_card(name), f"{name}|0").mark == oc.CEILING
-    assert 0.5 < _parts(name)[PLACED] < _uses(name, 0) * 0.95
+    turn": one died on .399 of the average deck's turns, on .404 of its players'."""
+    assert _parts("Cackling Prowler")[PLACED] == pytest.approx(0.822 * 0.95, abs=0.002)
 
 
 def test_an_offer_of_energy_is_taken_as_often_as_energy_is_paid():
@@ -450,13 +458,10 @@ def test_a_creature_held_by_a_permanent_reads_that_permanents_stay():
 # ── the ceiling comes last, and a copy that comes again is out again ─────────
 
 
+# invariant: a line other cards set off stays at the average deck's rate, under its count
 @pytest.mark.parametrize(
     ("name", "ours_at_least", "uses"),
     [
-        # "{T}, Sacrifice this land: Put two +1/+1 counters on target Human you
-        # control": .116 a copy logged, .220 counters at most; the chance of a Human is
-        # ours, and that the count bounds, not the uses before it
-        ("Lake-town", 0.12, 0.116),
         # "Whenever a Mount or Vehicle you control attacks": .217 a copy logged
         ("Miriam, Herd Whisperer", 0.13, 0.217),
     ],
@@ -464,8 +469,16 @@ def test_a_creature_held_by_a_permanent_reads_that_permanents_stay():
 def test_the_ceiling_is_laid_on_the_uses_that_had_their_creature(
     name, ours_at_least, uses
 ):
-    counters = 2 if name == "Lake-town" else 1
-    assert ours_at_least < _parts(name)[PLACED] <= uses * counters * 0.95 + 0.001
+    assert ours_at_least < _parts(name)[PLACED] <= uses * 0.95 + 0.001
+
+
+# red before: .19, the uses its players had
+def test_a_target_of_a_kind_is_there_as_often_as_in_the_average_deck():
+    """Lake-town, "{T}, Sacrifice this land: Put two +1/+1 counters on target Human you
+    control": .116 a copy logged; a Human is there on .321 of the average deck's turns,
+    on .808 of its players'."""
+    counters = _parts("Lake-town")[PLACED]
+    assert counters == pytest.approx(0.116 * 0.397 * 2 * 0.95, abs=0.002)
 
 
 @pytest.mark.parametrize(

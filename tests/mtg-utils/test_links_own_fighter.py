@@ -74,8 +74,6 @@ def test_a_toughness_beyond_any_power_loses_nothing_and_says_so():
 @pytest.mark.parametrize(
     "name",
     [
-        "Abomination, Terrifying Titan",  # a later fight by an ability
-        "Faunsbane Troll",
         "Bloodrage Alpha",  # it arrives and makes another creature fight
         "Foe-Razer Regent",  # its own fight as it arrives, a body nobody counted
         "Blizzard Brawl",  # indestructible at times: no cell holds it

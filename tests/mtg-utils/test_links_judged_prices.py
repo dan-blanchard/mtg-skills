@@ -376,27 +376,30 @@ def test_a_permanent_of_yours_given_for_nothing_is_a_loss(
 
 
 @pytest.mark.parametrize(
-    ("name", "low", "high"),
+    ("name", "low", "high", "tokens"),
     [
         # half of its .407 payments find its Treasure unspent, of the other half .143
         # take a creature
-        ("Namazu Trader", 0.12, 0.17),
-        # half of its .408 find one of the 1/1s it brought
-        ("Baron Bertram Graywater", 0.13, 0.18),
+        ("Namazu Trader", 0.12, 0.17, 0.203),
+        # half of its .620 counted ones find one of the 1/1s it brought, of the other
+        # half .68 take a creature
+        ("Baron Bertram Graywater", 0.19, 0.23, 0.310),
     ],
 )
 def test_a_cards_own_token_goes_before_a_creature_or_an_artifact(
-    name: str, low: float, high: float
+    name: str, low: float, high: float, tokens: float
 ) -> None:
     assert low <= creatures_lost(name) <= high
-    assert 0.18 <= figure(name, "removal", f"{paid.PAID} token") <= 0.23
+    given = figure(name, "removal", f"{paid.PAID} token")
+    assert given == pytest.approx(tokens, abs=0.025)
 
 
 def test_a_cards_own_treasure_pays_before_a_creature() -> None:
-    """Skullport Merchant brings a Treasure and pays with a creature or a Treasure: half
-    of its .54 uses find it unspent (even odds), the other half take a creature."""
-    assert 0.22 <= creatures_lost("Skullport Merchant") <= 0.32
-    assert 0.5 <= given_up("Skullport Merchant") <= 0.58
+    """Skullport Merchant brings one Treasure a cast (.895) and pays with a creature or
+    a Treasure, 1.19 times a copy as counted: half of the Treasures are there unspent
+    (even odds), .448, and the other .742 uses take a creature."""
+    assert 0.70 <= creatures_lost("Skullport Merchant") <= 0.78
+    assert 1.15 <= given_up("Skullport Merchant") <= 1.23
 
 
 # invariant: "sacrifice this artifact", handed out, is no artifact of your choice
@@ -502,10 +505,9 @@ def test_a_cost_that_taps_a_legendary_creature_asks_for_one() -> None:
 @pytest.mark.parametrize(
     ("name", "low", "high"),
     [
-        # .312 first end steps with two tapped creatures asked for, at the one
-        # condition value .70 (the .559 offers logged x .627 taken are its ceiling)
-        # x .95 x (2 - .65 cards given at each one taken)
-        ("Vaultguard Trooper", 0.26, 0.3),
+        # .559 offers logged x .627 taken (its decks have two tapped creatures no more
+        # often than others) x .95 x (2 - .65 cards given at each one taken)
+        ("Vaultguard Trooper", 0.42, 0.47),
         # .742 x .70, under its 1.16 offers x .558 taken, x .95 x (2 - .76)
         ("Byway Barterer", 0.57, 0.66),
         # .285 logged uses x .95 x (2 - .78)

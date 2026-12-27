@@ -36,13 +36,21 @@ def test_the_controller_of_what_it_takes_draws(name, by_hand):
     assert di.cards_gained(card, LIMITED) == 0
 
 
-@pytest.mark.parametrize("name", ["Declaration in Stone", "The End"])
-def test_as_many_as_left_can_be_none_and_has_no_number(name):
-    """ "For each nontoken creature exiled this way": a token's owner investigates not at
-    all; "for each card exiled from their hand this way" (G795 (4))."""
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        # "for each nontoken creature exiled this way": a token's owner investigates not
+        # at all (G795 (4))
+        ("Declaration in Stone", di.MAY_BE_NONE),
+        # "for each card exiled from their hand this way": however many, as many come
+        # back as went, and their hand is as large as it was
+        ("The End", di.GIVEN_BACK),
+    ],
+)
+def test_as_many_as_left_can_be_none_and_has_no_number(name, word):
     card = test_card(name)
     (theirs,) = [one for one in card_draw_links(card) if di.theirs_alone(one)]
-    assert di.unread_word(theirs, card, LIMITED) == di.MAY_BE_NONE
+    assert di.unread_word(theirs, card, LIMITED) == word
     assert di.theirs_gained(card, LIMITED) == 0
 
 

@@ -1354,6 +1354,27 @@ def bites(link: BoostLink, card: dict) -> bool:
     )
 
 
+def beside_a_shrink(link: BoostLink, card: dict) -> bool:
+    """Whether the spell raises one creature of yours and, by an instruction of its own
+    that names its own target (CR 115.3), lowers another ("target creature you control
+    gets +1/+1 and target creature an opponent controls gets -1/-1"): the lowered one is
+    the removal number's, which says nothing of the raised one."""
+    leaves = [
+        lk
+        for lk in card_leave_links(whole(card))
+        if lk.card == link.card and lk.role == "effect"
+    ]
+    return (
+        link.delivery == _SPELL
+        and link.who == _ONE
+        and link.side in _SIDES
+        and not (link.conditional or link.parked or link.back_face)
+        and min(link.power or 0, link.toughness or 0) >= 0 < _raise(link)
+        and bool(leaves)
+        and all(lk.route == "shrink" and lk.acts_on != link.acts_on for lk in leaves)
+    )
+
+
 def _given(link: BoostLink, card: dict, board: Board) -> float | None:
     """How often the cast gives the pump of :func:`_before_a_bite`: 1; the chance of its
     condition on the turns the card is cast (:func:`_rider_share`); of a kind of
@@ -1459,6 +1480,10 @@ def _unit_trick(
     if not row and link_word(link) == ONE_TURN_WORD:
         if bites(link, card):
             return _before_a_bite(link, card, board, word)
+        if word == WITH_REMOVAL and beside_a_shrink(link, card):
+            # read as beside any other effect: the raise alone, on its one creature
+            apart = _pumped((link,), 1, link, card, board, NOT_ALONE)
+            return apart or Trick("", link.unit, link.ability, word=word)
         if (freed := _freed(link, card, board)) is not None:
             return freed
     if not row:

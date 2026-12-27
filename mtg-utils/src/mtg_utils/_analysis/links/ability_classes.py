@@ -669,6 +669,7 @@ ZERO_ANSWERS = frozenset(
         bi.BESTOWED_NO_MORE,
         bi.HOST_REMOVED,
         tap_impact.ALREADY_REMOVED,
+        tap_impact.UNTAPS_FIRST,
         bi.ON_ITS_RETURN,
         tr.FIGHTS,
         tr.NO_POWER,
@@ -699,6 +700,7 @@ ZERO_ANSWERS = frozenset(
         di.PAID_OTHERWISE,
         di.AS_IT_WOULD_HAVE,
         di.AT_ITS_SECOND_CAST,
+        di.GIVEN_BACK,
         fi.UNHURT,
         nc.NO_LOSS,
         pa.NOTHING_BOUGHT,
@@ -1617,14 +1619,21 @@ def _type_rule(u: dict) -> bool:
 
 
 #: The keywords that let a card be cast for another price and with another end than its
-#: printed cast (blitz, CR 702.152a; dash, CR 702.109a): the printed cast carries every
-#: number; that the other cast is there is learned.
-_OTHER_CASTS: frozenset[str] = frozenset({"blitz", "dash"})
+#: printed cast (blitz, CR 702.152a; dash, CR 702.109a; fuse, both halves in one cast at
+#: both prices, CR 702.102a): the printed cast carries every number; that the other cast
+#: is there is learned.
+_FUSE = "fuse"
+#: Its row on the second half.
+SAID_ON_BOTH = "R the same keyword on the card's other half"
+_OTHER_CASTS: frozenset[str] = frozenset({"blitz", "dash", _FUSE})
 
 
-def _other_cast_keyword(face: str, kw: str, rules: Rules) -> Ability | None:
+def _other_cast_keyword(card: dict, face: str, kw: str, rules: Rules) -> Ability | None:
     if not rules.owner_list or norm(kw) not in _OTHER_CASTS:
         return None
+    if norm(kw) == _FUSE and face != card.get("name", "").split(" // ")[0]:
+        # both halves print it, for the one cast of the two together
+        return Ability(face, -1, R, SAID_ON_BOTH, SAID_ON_BOTH, keyword=kw)
     return _learned_line(face, -1, "another cast", keyword=kw)
 
 
@@ -2141,6 +2150,8 @@ def _keywords(
 #: token's crack ("{1}, {T}, Sacrifice this token: Target creature you control
 #: explores"): the Map's own row.
 EXPLORE = norm("Explore")
+#: A trigger that waits on a creature of yours exploring.
+EXPLORED = "Explored"
 MAP_VERB = "Map"
 
 
@@ -2581,7 +2592,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             _body_keyword(card, body, face, kw)
             or _ambush_keyword(card, face, kw, rules)
             or _second_cast_keyword(card, face, kw, rules)
-            or _other_cast_keyword(face, kw, rules)
+            or _other_cast_keyword(card, face, kw, rules)
         )
         if priced is not None:
             out.append(priced)
@@ -2632,6 +2643,13 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             named = n == "waterbend" and card.get("waterbends") is False
             key = "N2w" if named else KEYWORD_NO_VALUE[n]
             out.append(_elsewhere(face, key, keyword=kw))
+        elif (
+            rules.owner_list
+            and n == EXPLORE
+            and any(u["face"] == face and u["mode"] == EXPLORED for u in face_units)
+        ):
+            # the action another creature does and a line of this card waits on
+            out.append(_elsewhere(face, "N20", keyword=kw))
         elif rules.owner_list and _waits_for_a_body(card, face, n):
             out.append(_learned_line(face, -1, NO_BODY, keyword=kw))
         else:

@@ -181,7 +181,8 @@ def test_opposing_creatures_made_to_enter_tapped(name, hand, limited_status):
     ("name", "word"),
     [
         ("Dread Cacodemon", ta.OWN_TAP),
-        ("Nature's Will", ta.NONCREATURE_TAP),
+        ("Rishadan Port", ta.NONCREATURE_TAP),
+        ("Nature's Will", ta.UNTAPS_FIRST),  # in your own turn, before their untap step
         ("Tractor Beam", ta.STOLEN),
         ("Reservoir Kraken", ta.UNREAD_SIDE),
         ("Aurelia's Fury", ta.SYMMETRIC),

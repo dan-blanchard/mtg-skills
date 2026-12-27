@@ -246,12 +246,14 @@ def test_a_tap_is_made_as_often_as_it_was_logged(name, tapped, kept):
 
 
 # invariant: a line its deck feeds is not raised to its holders'
-def test_a_tap_its_deck_feeds_is_not_raised():
+def test_a_tap_its_deck_feeds_is_read_at_the_average_decks_share():
     """Waylaying Pirates, "When this creature enters, if you control an artifact, tap
-    target artifact or creature": .844 a copy in decks built with artifacts."""
+    target artifact or creature": .844 a copy in decks built with artifacts, which have
+    one on .902 of the turns; the average deck on .759 (ours was .54)."""
     card = testkit.test_card("Waylaying Pirates")
-    assert oc.use(card, "Waylaying Pirates|0").mark == oc.CEILING
-    assert permanents_tapped(card, COUNTED) == permanents_tapped(card, LIMITED)
+    assert oc.use(card, "Waylaying Pirates|0").set_off == oc.CEILING
+    tapped = permanents_tapped(card, COUNTED).tapped
+    assert tapped == pytest.approx(0.844 * 0.842, abs=0.002)
 
 
 @pytest.mark.parametrize(
@@ -329,13 +331,13 @@ def test_a_ceiling_of_a_meld_holds_its_other_half(name):
 
 
 # invariant: a word that turns into a chance is taken off before the ceiling is held
-def test_a_ceiling_brings_no_reading_up():
+def test_an_attack_with_others_comes_as_often_as_in_the_average_deck():
     """Legion Loyalist, "Battalion — Whenever this creature and at least two other
-    creatures attack": .913 a copy in its own decks, .903 for ours."""
-    card = testkit.test_card("Legion Loyalist")
-    assert oc.use(card, "Legion Loyalist|0").mark == oc.CEILING
+    creatures attack": .911 a copy, where its players attack with three on .239 of the
+    turns it is out and the average deck would on .189 (ours was .90)."""
     verb = "GenericEffect/AddStaticMode"
-    assert _events("Legion Loyalist", verb) == _events("Legion Loyalist", verb, LIMITED)
+    got = _events("Legion Loyalist", verb)
+    assert got == pytest.approx(0.911 * 0.789, abs=0.002)
 
 
 # ── graveyards ───────────────────────────────────────────────────────────────

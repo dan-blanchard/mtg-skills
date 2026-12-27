@@ -296,6 +296,22 @@ _WHOLE = {
         ("Sprouting Goblin|0", oc.OWN),
         # an opponent's spells ask nothing of the deck
         ("Sandstalker Moloch|0", oc.OWN),
+        # aimed at a kind the card itself is: a target is always there, an attacking one
+        # and the one that hits "another target creature" too
+        ("Manifold Mouse|1", oc.OWN),
+        ("Veteran Cathar|0", oc.OWN),
+        ("Ulrich's Kindred|0", oc.OWN),
+        ("Itzquinth, Firstborn of Gishath|0", oc.OWN),
+        # not where it is "another" one, asks for more than the kind, or the card is
+        # gone by then: dead, given up as the price, a spell on the stack
+        ("Synthesizer Labship|0", oc.CEILING),
+        ("Chrome Dome|0", oc.CEILING),
+        ("Tough Cookie|0", oc.CEILING),
+        ("Venerable Knight|0", oc.CEILING),
+        ("Tin-Wing Chimera|0", oc.CEILING),
+        ("Crush Underfoot|0", oc.CEILING),
+        # "if this creature is tapped" beside a Human or an artifact asked as it resolves
+        ("Glimmer Seeker|0", oc.OWN),
     ],
 )
 def test_who_sets_a_line_off(unit, mark):
@@ -611,8 +627,9 @@ def test_every_familys_link_can_carry_its_count():
 #: ``impact/mend-judged-top-price/write_hands.py`` (``drawn``, ``hand_given``) and
 #: ``write_mantle.py`` (Lunarch Mantle's ``handed``), ``impact/own-shares/add_still.py``
 #: (``still``) and ``impact/mend-judged-top-often/write_shares.py`` (``second``,
-#: ``followed``, ``size``, ``hand`` and two offers' ``accepted``)
-FILE_SHA256 = "865a44433939b214375788a195a4a0f75223dbc5f55d594e3710c7620ca4d6fc"
+#: ``followed``, ``size``, ``hand`` and two offers' ``accepted``), last
+#: ``impact/ceilings/write_scale.py`` (``average``, the marks it leaves ``own``)
+FILE_SHA256 = "ffc3147643e0f9ed85c60663033460cc1567b3a246825746eec8ca0cd3294f07"
 
 
 def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():
@@ -621,7 +638,13 @@ def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():
     rows = [n for card in oc.table()["cards"].values() for n in card["lines"].values()]
     itself = [n for n in rows if n["mark"] in (oc.AT_LEAST, oc.SILENT)]
     assert all(n["set_off"] in oc.MARKS for n in itself)
-    assert not [n for n in rows if "set_off" in n and n["mark"] in oc.MARKS]
+    # a line whose players have no more of what it asks for than anyone is read as own
+    beside = {
+        (n["mark"], n["set_off"])
+        for n in rows
+        if n["mark"] in oc.MARKS and "set_off" in n
+    }
+    assert beside == {(oc.OWN, oc.CEILING)}
     bounds = [n["set_off"] for n in itself if n["mark"] == oc.AT_LEAST]
     assert (len(itself), len(bounds), bounds.count(oc.OWN)) == (259, 236, 26)
 

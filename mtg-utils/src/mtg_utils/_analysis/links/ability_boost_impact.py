@@ -396,6 +396,7 @@ _ONE = "one"
 _GROUP = "group"
 _YOURS = "yours"
 _EITHER = "either"
+_THEIRS = "theirs"
 _BEARER = "bearer"
 _CREATURE = "Creature"
 _FLYING = "flying"
@@ -497,9 +498,26 @@ def _held(
         and tr.one_turn(lk)
         and (not alone or lk.who == link.who)
         and _together(lk, link)
+        and not _lowers_another(lk, link)
         and (not link.picked or link.picked in folded_keywords(lk))
     )
     return tuple(_lift(lk) for lk in held) if lifted else held
+
+
+def _lowers_another(one: BoostLink, link: BoostLink) -> bool:
+    """Whether ``one`` lowers an opposing creature by an instruction of its own beside
+    the raise ``link`` ("target creature an opponent controls gets -2/-2 and target
+    creature you control gets +2/+2"): two targets (CR 115.3), the lowered one the
+    removal number's."""
+    return (
+        one.side == _THEIRS
+        and _lowers(one)
+        and one.acts_on != link.acts_on
+        and link.who == _ONE
+        and link.side in (_YOURS, _EITHER)
+        and _pt(link)
+        and not _lowers(link)
+    )
 
 
 def _together(one: BoostLink, other: BoostLink) -> bool:
@@ -1795,6 +1813,9 @@ def _unit_boost(
         )
         if _is_zero(read, link):
             return read
+        if read.value and link.condition == bi.CHOSEN_MODE:
+            # met by the choice made as it enters: each choice at its full number
+            return qp.quick(read, qp.row(bi.CHOSEN_MODE_ROW))
         if read.value and not read.word and (things := bi.things_asked(link)):
             return bi.at_things(read, things)
     if word and word != THIN:

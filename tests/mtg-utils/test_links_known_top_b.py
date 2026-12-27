@@ -319,10 +319,11 @@ def test_the_card_itself_on_the_bottom_is_no_card_found():
 
 
 def test_a_put_the_cards_own_log_counts_has_its_points():
-    """Briarbridge Patrol's third Clue in a turn: .017 creatures a copy at most, some 9
+    """Briarbridge Patrol's third Clue in a turn: .017 offers a copy, .757 of them in
+    the average deck, a creature card in hand at .63 of those: .008 creatures, some 9
     points each."""
     points = figure("Briarbridge Patrol", "arrivals", "yours, the arrivals' presence")
-    assert 0.08 < points < 0.25
+    assert 0.055 < points < 0.085
 
 
 def test_a_copy_that_is_given_flying_flies():

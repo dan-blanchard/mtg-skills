@@ -348,7 +348,7 @@ _READ_WITHOUT_A_LINK = frozenset(
         *("W1.bite", "W1.freed", "W1.spawn", "W1.theirs"),
         # your own creature in the fight a spell starts: read by the spell's speed and what
         # it gives, by id (``fight_impact``)
-        *("FI.1", "FI.2"),
+        *("FI.1", "FI.2", "FI.3"),
         # a spell that pumps every creature of yours: read by what it gives and to whom,
         # by id (``trick_impact._of_all``)
         *(f"PA.{i}" for i in range(1, 9)),

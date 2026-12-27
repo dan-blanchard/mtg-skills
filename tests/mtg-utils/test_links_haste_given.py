@@ -169,8 +169,8 @@ def test_an_exhaust_gives_haste_once():
 
 def test_a_creature_is_given_up_as_often_as_it_buys_something():
     """Butcher of the Horde gives a creature up for one of three keywords, one choice
-    each time: .49 a copy for the other two, and the haste, bought on .19 of its copies'
-    games, asks for no more (counted for all three: .64)."""
+    each time: .632 a copy counted for all three, and its holders have no more creatures
+    to give than the average deck (3.03 for 3.15), so the count stands."""
     read = card_readout(test_card("Butcher of the Horde"), LIMITED)
     (paid,) = (
         figure.value
@@ -179,7 +179,7 @@ def test_a_creature_is_given_up_as_often_as_it_buys_something():
         for figure in family.figures
         if figure.part == "yours: paid"
     )
-    assert 0.45 < paid < 0.54
+    assert 0.61 < paid < 0.65
 
 
 def test_an_equip_s_haste_waits_for_its_condition_and_its_mana():

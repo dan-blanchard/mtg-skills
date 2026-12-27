@@ -366,6 +366,9 @@ _ON_ANOTHER = "shield"
 #: A lore counter put on a Saga of yours (CR 715.2b), charge counters put on a
 #: Spacecraft or Planet of yours (its station's own, CR 702.184a).
 _ON_YOURS = frozenset({"lore", "charge"})
+#: "Put a loyalty counter on each planeswalker you control": each is one more use.
+LOYALTY = "PutCounter/loyalty"
+_WALKER = "Type:Planeswalker"
 #: "Remove a lore counter from target Saga you control": its last chapter comes again.
 SAGA_BACK = "RemoveCounter/lore"
 #: The counters that are an event each: a player's (the tenth poison counter loses the
@@ -377,6 +380,17 @@ EACH_COUNTER = frozenset({"GivePlayerCounter", "PutCounter/stun"})
 #: What an opponent gets of you, whatever it is: a promised gift (CR 702.174b), or "put
 #: a +1/+1 counter on target creature an opponent controls" (no pump of yours).
 THEIR_GIFT = "GiftDelivery"
+
+
+def _on_your_walkers(node: object) -> bool:
+    """Whether loyalty counters go on planeswalkers of yours, one or each of them."""
+    target = getattr(node, "target", None)
+    return (
+        getattr(node, "counter_type", None) == "loyalty"
+        and tag_of(target) == "Typed"
+        and getattr(target, "controller", None) == "You"
+        and filter_core_types(target) == ("Planeswalker",)
+    )
 
 
 def _counter_name(tag: str, node: object, *, alone: bool) -> str:
@@ -461,6 +475,8 @@ def event_name(unit: AbilityUnit, node: object) -> str:
         return COPY_OF_ITSELF
     if tag in _OWN_COUNTERS and tag_of(getattr(node, "target", None)) == _SELF:
         return f"{tag}/self"
+    if tag == "PutCounterAll" and _on_your_walkers(node):
+        return LOYALTY
     if tag in COUNTER_TAGS:
         # beside another effect ("remove a lore counter from each of any number of
         # Sagas. Put a +1/+1 counter on it for each") the counters are that one's fuel
@@ -550,6 +566,15 @@ def _only_seen(unit: AbilityUnit, node: object) -> bool:
     return not ours and all(c.node is node for c in unit.effects)
 
 
+def _owner_may_cast_it(node: object) -> bool:
+    """Whether an instruction lets an object's OWNER cast it ("Its owner may cast it for
+    {2}", "It becomes plotted")."""
+    return (
+        tag_of(node) == "GrantCastingPermission"
+        and tag_of(getattr(node, "grantee", None)) == "ObjectOwner"
+    )
+
+
 def _returns_a_spell(unit: AbilityUnit, node: object) -> bool:
     """Whether ``node`` sends a spell (on the stack, CR 112.1) back to its owner, who
     may cast it again: into a hand, or into exile with leave to cast it from there
@@ -558,12 +583,8 @@ def _returns_a_spell(unit: AbilityUnit, node: object) -> bool:
     if "spell" not in stack_object_kinds(getattr(node, "target", None)):
         return False
     tag = tag_of(node)
-    handed = (
-        tag_of(c.node) == "GrantCastingPermission"
-        and tag_of(getattr(c.node, "grantee", None)) == "ObjectOwner"
-        for c in unit.effects
-    )
-    return tag == "Bounce" or (tag == "ChangeZone" and any(handed))
+    handed = any(_owner_may_cast_it(c.node) for c in unit.effects)
+    return tag == "Bounce" or (tag == "ChangeZone" and handed)
 
 
 #: "Its controller may search their library": the controller of what the line removes.
@@ -877,6 +898,9 @@ def _step(unit: AbilityUnit, node: object) -> bool:
         return True
     if any(plotted_from_hand(unit, c.node) is node for c in unit.effects):
         return True
+    if _owner_may_cast_it(node):
+        # the leave to cast it again of a spell sent back to its owner
+        return any(_returns_a_spell(unit, c.node) for c in unit.effects)
     return (
         tag == "ChangeZone"
         and tag_of(getattr(node, "target", None)) == "Any"
@@ -1298,6 +1322,8 @@ def _picky(unit: AbilityUnit, node: object, name: str) -> bool:
     if name == GRAVEYARD_CAST:
         return True  # a card of the kind to cast again
     target = getattr(node, "target", None)
+    if name == LOYALTY:
+        return _on_your_walkers(node)
     if name == "CastFromZone":
         return "Graveyard" in filter_inzone_zones(target) or any(
             getattr(node, asked, None) not in (None, MISSING)
@@ -1335,6 +1361,8 @@ def _picks(node: object, name: str) -> str:
     (:attr:`EffectEventLink.picks`); ``""`` for any other target (a kind the card may
     be itself: Walking Bulwark's defender)."""
     target = getattr(node, "target", None)
+    if name == LOYALTY:
+        return _WALKER
     if name in OF_A_KIND or name == _GIVEN:
         arms = list_field(target, "filters") or (target,)
         kinds = [k for arm in arms for k in _narrowing(arm)]
@@ -1546,7 +1574,32 @@ def _tree_links(tree: ConceptTree) -> tuple[EffectEventLink, ...]:
             "list[EffectEventLink]",
             _with_use_facts(tree, unit, cast("list[BoostLink]", got)),
         )
-    return tuple(links)
+    return (*links, *_storm(tree))
+
+
+#: Storm: a spell copied once for each other spell cast before it that turn (CR
+#: 702.40a).
+STORM = "Storm"
+
+
+def _storm(tree: ConceptTree) -> Iterator[EffectEventLink]:
+    """The copies a spell with storm makes of itself as it is cast: its keyword's link,
+    how many the turn's other spells (``effect_events_impact._each``)."""
+    if STORM in tree.card_keywords:
+        yield EffectEventLink(
+            card=tree.name,
+            verb=STORM,
+            delivery="triggered:cast_spell",
+            repeatable=False,
+            side="yours",
+            count=1,
+            how_many=FIXED,
+            whole=True,
+            mana_in=tree.cmc,
+            unit=f"{tree.name}|kw:{STORM}",
+            ability=f"{tree.name}|kw:{STORM}",
+            cast=True,
+        )
 
 
 def effect_event_links(tree: ConceptTree) -> tuple[EffectEventLink, ...]:

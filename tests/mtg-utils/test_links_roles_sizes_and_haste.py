@@ -283,16 +283,16 @@ def test_a_keyword_another_number_reads_is_no_silent_effect(name):
     assert not _not_read(name)
 
 
-# invariant: haste given to a token for good is open, for its body never reads one (her
-# other line is open too, so the word is asked for by its own line)
-def test_haste_a_token_is_given_for_good_stays_open():
+def test_haste_a_token_of_one_turn_is_given_is_the_attack_its_body_reads():
+    """Chandra, Acolyte of Flame's two Elementals live one turn: "They gain haste" has no
+    end of its own, and is that turn's one attack, never a second one."""
     name = "Chandra, Acolyte of Flame"
     (makes,) = card_token_body_links(card(name))
     assert makes.taught == ("haste",)
-    left = {
-        one.ability: one.why for one in vr.card_readout(card(name), LIMITED).not_read
-    }
-    assert left["unit 1"] == "silent: a keyword handed out"
+    assert makes.one_turn
+    (gives,) = [lk for lk in card_boost_links(card(name)) if lk.to_made]
+    assert bi.link_boosted(gives, card(name), LIMITED).word == bi.HASTE_BY_ITS_BODY
+    assert vr.card_readout(card(name), LIMITED).not_read == ()
 
 
 # invariant: vigilance, indestructible and hexproof for a turn have no number

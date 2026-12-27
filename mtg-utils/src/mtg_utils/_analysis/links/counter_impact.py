@@ -299,6 +299,12 @@ def counter_group(card: dict) -> str:
     return _group_of(card, card_countering_links(card))
 
 
+def _group_beside(card: dict, link: CounteringLink) -> str:
+    """:func:`counter_group` for one link: its own, where the card counters nothing and
+    the link sends a spell elsewhere ("exile target spell")."""
+    return _group_of(card, card_countering_links(card) or (link,))
+
+
 def _group_of(card: dict, links: Sequence[CounteringLink]) -> str:
     """:func:`group_of_links`, and MODAL for a modal card read on a set of its modes:
     the modes taken together lose their option marks, but the card is the same modal
@@ -1133,7 +1139,7 @@ def share_of_its_casts(card: dict, ability: str, board: Board) -> float:
 def link_measured(card: dict, link: CounteringLink, board: Board) -> Part:
     """One link's MEASURED part on ``board`` (value 0, status ``unsized`` and
     its word where it carries one): the coverage row's value and input."""
-    group = counter_group(card)
+    group = _group_beside(card, link)
     (link,) = at_its_count(card, (link,), board)
     word = link_word(link, group, board, card)
     if word:
@@ -1148,7 +1154,7 @@ def link_inferred(card: dict, link: CounteringLink, board: Board) -> Part:
     else value 0, status ``unsized``: the coverage row's second value, read where the
     MEASURED part is 0 by structure (a counter of instants admits no permanent spell,
     G310.3)."""
-    group = counter_group(card)
+    group = _group_beside(card, link)
     (link,) = at_its_count(card, (link,), board)
     word = link_word(link, group, board, card)
     quick = plain_parts(card, link, board, word) if word else None

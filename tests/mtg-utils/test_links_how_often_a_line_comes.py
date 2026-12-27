@@ -49,11 +49,11 @@ def _errs(words: tuple[str, ...]) -> list[str]:
 # ── a line that can come every turn, held to one use a game ──────────────────────────
 def test_creatures_to_tap_pay_again_on_the_next_turn():
     """ "Tap two untapped artifacts and/or creatures you control: This creature deals 1
-    damage to each opponent": 2.81 own turns out after its first, .34 uses on each (the
-    use rate of a price beside mana), two others there to tap .72 of the time: .69 uses,
-    .66 with the .04 of games over by then. One use a game read .5."""
+    damage to each opponent": 2.90 uses logged a copy, and its own decks have no more to
+    tap than the average one (2.05 for 2.02 on its turns): 2.75 with the .95. By the
+    turns it is out and the use rate of a price beside mana it read .66."""
     militia = test_card("Sunshot Militia")
-    assert 0.58 < _figure(militia, "life", "theirs") < 0.8
+    assert 2.6 < _figure(militia, "life", "theirs") < 2.9
 
 
 def test_one_mana_is_offered_at_every_event():
@@ -267,10 +267,10 @@ def test_an_arrival_is_the_first_that_its_own_line_saw():
     """The back face's "{T}: Create a 4/4 ... Activate only if this artifact or another
     artifact entered the battlefield under your control this turn": it turns over the
     turn it comes itself, no creature, so that turn has its arrival (CR 302.6): the
-    share of turns with one .57 for .32. Crafted .37 times a copy by its own count, on
-    turn 8 on average, some 1.5 turns before the end: .85 Golems a turning, .30."""
+    share of turns with one .57 for .32. Its own line went off .771 times a copy, in
+    decks where an artifact came on .52 of its turns for the average deck's .37: .56."""
     manufactory = test_card("Master's Guide-Mural // Master's Manufactory")
-    assert 0.24 < _figure(manufactory, "body", "turned over: yours") < 0.36
+    assert 0.52 < _figure(manufactory, "body", "turned over: yours") < 0.60
 
 
 # ── the second time in one turn ──────────────────────────────────────────────────────
@@ -361,9 +361,9 @@ def test_a_line_does_what_its_words_leave_it(card, family, part, low, high):
         # "When this creature enters, create a 1/1": .80 casts and .44 returns logged,
         # each return a new object (CR 400.7): 1.24 Spirits (.80)
         (test_card("Haunted Dead"), "body", "yours", 1.1, 1.35),
-        # its scry as it enters: .85 casts and .35 returns, at the .25 cards of a scry
-        # and .95: .28 (.20)
-        (test_card("Haunt of the Dead Marshes"), "draw", "yours", 0.24, 0.33),
+        # its scry as it enters: .85 casts and .54 returns, at the .25 cards of a scry
+        # and .95: .33 (.20)
+        (test_card("Haunt of the Dead Marshes"), "draw", "yours", 0.31, 0.35),
     ],
     ids=lambda x: x["name"] if isinstance(x, dict) else "",
 )
@@ -448,14 +448,15 @@ def test_during_your_turn_is_when_a_line_is_used_and_no_state():
     ("card", "family", "part", "low", "high"),
     [
         # "You may cast that card this turn without paying its mana cost" (CR 118.9):
-        # .25 activations a copy, each one a cast at once: .23 (.11, taken for a
-        # permission that waits for the mana)
+        # .312 activations a copy, each one a cast at once, and no more Spirits in his
+        # decks than he brings himself (.11, taken for a permission that waits for the
+        # mana)
         (
             test_card("Quintorius, Loremaster"),
             "effect_events",
             "CastFromZone: yours",
-            0.17,
-            0.3,
+            0.28,
+            0.35,
         ),
         # "[0]: Surveil 2. Then draw a card for each opponent who lost life this turn":
         # .71 logged, a card on about half of them (.33) and two looked at (.34): .66.

@@ -2449,6 +2449,30 @@ def _holder_giver(
     return {"theirs": GIVER_OPPONENTS, "either": GIVER_EACH}.get(side, "")
 
 
+def _itself(unit: AbilityUnit, node: object) -> object | None:
+    """The card itself, where a trigger watches it, or asks about it, and nothing else
+    an "it" could name: "When this creature deals combat damage to a player, return it
+    to its owner's hand"; "if this creature didn't enter the battlefield this turn,
+    return it". The trigger names no other object (the creature it blocks), and
+    nothing but a payment, or the wait it is handed to, goes before ``node`` in its line
+    (a card put there, or chosen, is "that card")."""
+    trigger = unit.node
+    before = itertools.takewhile(
+        lambda one: one is not node, (c.node for c in unit.effects)
+    )
+    if (
+        unit.origin != "trigger"
+        or list_field(getattr(trigger, "valid_target", None), "type_filters")
+        or {tag_of(one) for one in before} - {"PayCost", "CreateDelayedTrigger"}
+    ):
+        return None
+    watched = [getattr(trigger, at, None) for at in ("valid_card", "valid_source")]
+    asked = getattr(trigger, "condition", None)
+    named = [one for one in watched if one not in (None, MISSING)]
+    named = named or [n for n in iter_typed_nodes(asked) if tag_of(n) == "SelfRef"]
+    return named[0] if named and tag_of(named[0]) == "SelfRef" else None
+
+
 def _link(
     tree: ConceptTree,
     node: TypedMirrorNode,
@@ -2591,6 +2615,8 @@ def _link(
         # "Target creature gets +2/+0 … deals 2 damage to that creature"
         # (Burning Cloak): the object the "it" names, where the chain says.
         target = named_object(unit, node) or target
+        if tag == "Bounce" and tag_of(target) in _IT:
+            target = _itself(unit, node) or target
     target = _the_permanent_or_player(unit, node, target)
     held = False
     if (

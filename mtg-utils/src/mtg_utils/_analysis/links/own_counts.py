@@ -38,6 +38,9 @@ The file, with one made-up card (own turn 1 first in every list)::
                                                 (:data:`SHARE_FROM`)
             "done": [0, 0.1, 0.1],              ... or how often it was, by own turn,
                                                 where the log shows what it does
+            "average": 0.8,                         of a line that asks what else its
+                                                player has: what the average deck has
+                                                of it over what its holders' decks have
             "ceiling_times": 1.1}}}}}           what a ceiling is multiplied by
 
 A line is a printed paragraph (``unit_text.unit_key``). Its count holds every use of it:
@@ -51,7 +54,16 @@ it has are raised by the share it lists of the kind's plain lines (``listed``).
 **The mark** says who sets a line off (:func:`mark`, read from the typed unit):
 :data:`OWN` the card itself (its cast, arrival, attack, hit, death or step, mana, a
 tap), so its count takes the place of our reading; :data:`CEILING` a line that asks what
-else its player has, whose reading comes down to the count and never up;
+else its player has. Its players build their deck for that, so it is read at the count
+times what the average deck has of the asked thing over what theirs have (``average``,
+both counted by one program on the same own turns: :attr:`Use.average`), and at the
+count itself where they have no more of it than anyone (the file's mark is
+:data:`OWN` then, ``set_off`` keeps this one). Where theirs have LESS (often because the
+card eats it) the count is the least the line is read at and the product the most, and
+our own figure stands between the two (G806, :attr:`Use.bounds`). Where nobody could
+count the thing (a graveyard the log does not show filled) the count is a cap: our
+reading comes down to it and never up, and says so where it stands far below
+(:func:`read_low`);
 :data:`PRINTED_ONLY` other cards of its deck, which its fit reads: the count is shown
 beside the average deck's reading, which comes down to it too (its holders built their
 decks round it: no average deck does more) and never up. The count itself sets two:
@@ -99,6 +111,7 @@ from mtg_utils._card_ir.crosswalk.core import (
     walk_effect_chain,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
+    ability_cost,
     after_its_own_end,
     change_zone_dirs,
     chapter_number,
@@ -108,7 +121,10 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_targets_optional,
     effect_wrapper_field,
     filter_controller_side,
+    filter_core_types,
     filter_named_zones,
+    filter_predicates,
+    filter_subtypes,
     fixed_count,
     is_self_enters_trigger,
     iter_nested_granted_bodies,
@@ -196,7 +212,7 @@ class Use(NamedTuple):
     #: Of a "you may", the share that was taken; ``None`` where nobody counted it.
     accepted: float | None = None
     #: What the ceiling is multiplied by where the card's holders have less of the
-    #: asked kind than the average deck.
+    #: asked kind than the average deck (:attr:`average` over 1 among them).
     ceiling_times: float = 1
     #: Of the uses counted, the share the log lists as uses; ``None`` where the events
     #: alone are known.
@@ -245,6 +261,11 @@ class Use(NamedTuple):
     #: creatures use too (backup), the mean size of a use, whoever's; ``None`` where
     #: nobody counted it.
     size: float | None = None
+    #: Of a line that asks what else its player has, what the average deck has of it
+    #: over what its holders' decks have: under 1 :attr:`uses` hold it already, over 1
+    #: they are the holders' own (:attr:`bounds`). ``None`` where the count is read as
+    #: it stands.
+    average: float | None = None
 
     @property
     def word(self) -> str:
@@ -265,6 +286,13 @@ class Use(NamedTuple):
     def holds(self) -> bool:
         """Whether the count takes the place of our own reading."""
         return self.mark == OWN or self.takes_counted
+
+    @property
+    def bounds(self) -> bool:
+        """Whether our own reading stands, held between the holders' count and what the
+        average deck would make of it (:attr:`ceiling_times` it): they did so much with
+        less than anyone has, and nobody saw the rest done (G806)."""
+        return self.mark == CEILING and self.average is not None and self.average > 1
 
 
 # ── The file ─────────────────────────────────────────────────────────────────
@@ -386,15 +414,17 @@ def _use_at(card: dict, tree: ConceptTree, index: int) -> Use | None:
         return None
     # (the casts are the front's arrivals: a back comes when it is turned)
     arrives = card if named.startswith("0|") else None
-    drawn = line.get("drawn")
+    drawn, average = line.get("drawn"), line.get("average", 1)
+    uses = _of_the_unit(tuple(line.get("done", line["uses"])), arrives, tree, index)
     return Use(
-        _of_the_unit(tuple(line.get("done", line["uses"])), arrives, tree, index),
+        tuple(n * average for n in uses) if average < 1 else uses,
         line["copies"],
         _mark_of(line),
         line.get("accepted") if drawn is None else drawn,
-        line.get("ceiling_times", 1),
+        line.get("ceiling_times", max(average, 1)),
         line.get("listed", 1),
         line.get("set_off", line["mark"]),
+        average=line.get("average"),
         unit=f"{tree.name}|{index}",
         accepted_from=line.get("accepted_from", "") if drawn is None else "",
         hand_given=line.get("hand_given"),
@@ -443,8 +473,9 @@ def _is_of_its_bearer(link: object) -> bool:
 
 
 def _mark_of(line: Mapping[str, Any]) -> str:
-    """The mark a line is read by: what was seen done is a count of the line's own."""
-    return OWN if "done" in line else line["mark"]
+    """The mark a line is read by: what was seen done is a count of the line's own, and
+    so is one brought down to what the average deck has of the thing it asks for."""
+    return OWN if "done" in line or line.get("average", 1) < 1 else line["mark"]
 
 
 def arrivals(card: dict) -> float | None:
@@ -781,14 +812,18 @@ def _asks_what_else(
         return True
     others = [w for w in about if w.about == wants.OTHERS and w.whose != "theirs"]
     asked = gates.conditions_of_the_line(unit)
+    # (a kind asked for beside "if this creature is tapped" is asked as it resolves)
+    of_others = any(tag_of(one) != "SourceIsTapped" for one in asked)
     if any(_counts_the_others(one, energy) for one in asked) or (
-        asked and any(w.form == wants.IF and w.thing != "Land" for w in others)
+        of_others and any(w.form == wants.IF and w.thing != "Land" for w in others)
     ):
         return True
     if _is_on_a_kind(unit, asked) or _waits_for_a_price_of_others(tree, unit, asked):
         return True
     aimed = [w for w in others if (w.form, w.event) == (wants.NEEDS, "target")]
-    if aimed and not any(map(_is_every_decks, aimed)):
+    if aimed and not (
+        any(map(_is_every_decks, aimed)) or _can_be_aimed_at_itself(tree, unit, aimed)
+    ):
         return True
     # a price inside an effect, a trigger's too, is offered as it resolves: the use is
     # logged, paid or not
@@ -843,6 +878,35 @@ def _is_every_decks(aim: wants.WantLink) -> bool:
     "artifact creature" (the creature marked with a second type) does not."""
     second = any(mark.startswith("Type:") for mark in aim.marks)
     return aim.thing in _EVERY_DECKS or (aim.thing == "Creature" and not second)
+
+
+#: What a trigger waits for that takes its own card off the battlefield.
+_ITS_LEAVING = frozenset({"dies", "leaves", "leaves_battlefield", "sacrificed"})
+
+
+def _can_be_aimed_at_itself(
+    tree: ConceptTree, unit: AbilityUnit, aimed: list[wants.WantLink]
+) -> bool:
+    """Whether the card is one of the kind its line is aimed at ("target Mouse you
+    control" of a Mouse), so that a target is there whatever else its player has: not
+    where that target is "another", asks more than a type, or comes as the card is
+    gone, nor in a spell's own instructions."""
+    its_own_spell = unit.origin == "ability" and unit.kind == "Spell"
+    if its_own_spell or unit.trigger_event in _ITS_LEAVING:
+        return False
+    if ability_cost(getattr(unit.node, "cost", None)).spends_itself:
+        return False
+    # ("target Dinosaur you control deals damage to another target creature": the other
+    # one is the creature hit, so each target answers for itself)
+    open_to_it = {
+        kind
+        for effect in unit.effects
+        for node in iter_typed_nodes(getattr(effect.node, "target", None))
+        if tag_of(node) == "Typed" and "Another" not in filter_predicates(node)
+        for kind in (*filter_subtypes(node), *filter_core_types(node))
+    }
+    mine = open_to_it & {*tree.card_types, *tree.card_subtypes}
+    return any(w.thing in mine and set(w.marks) <= {"Attacking"} for w in aimed)
 
 
 #: Whose spells a condition counts where it asks for none of yours.
@@ -1008,7 +1072,17 @@ def said(card: dict, link: object, board: Board) -> str:
         return ""
     if counted.mark == REST:
         return f"at most {math.fsum(counted.uses):.2f} a copy: what its counts leave"
+    times = math.fsum(counted.uses)
     taken = "" if counted.accepted is None else f", {counted.accepted:.2f} of it taken"
+    if counted.average is not None:
+        share = f"{counted.average:.2f} of it"
+        if counted.bounds:
+            how = f"the least it is read at, {share} the most"
+        else:
+            times /= counted.average
+            how = f"read at {share}"
+        asks = "the average deck's share of what the line asks for"
+        taken = f", {how}: {asks}{taken}"
     if counted.accepted_from:
         taken += f" ({SHARE_FROM[counted.accepted_from]})"
     if counted.second is not None and getattr(link, "second_of", ""):
@@ -1019,9 +1093,9 @@ def said(card: dict, link: object, board: Board) -> str:
                 taken += f", the {what} it waits for on {counted.followed:.2f} of it"
     if counted.size is not None:
         taken += f", {counted.size:.2f} each by the power of the creature that used it"
-    mark = "" if counted.word == OWN else f" ({counted.word})"
+    mark = "" if counted.word == OWN or counted.bounds else f" ({counted.word})"
     return (
-        f"counted: {math.fsum(counted.uses):.2f} a copy{taken}, "
+        f"counted: {times:.2f} a copy{taken}, "
         f"{counted.copies:,} copies, "
         f"{' + '.join(entry['sets'])}{mark}"
     )
@@ -1045,16 +1119,19 @@ def unread(card: dict, link: object, board: Board) -> str:
 
 
 def read_low(card: dict, link: object, board: Board, uses: float) -> str:
-    """The word of a line that other cards set off where the average deck's ``uses`` of
-    it a game are fewer than its holders' own by a quarter or more (Bloodbriar: .51
-    permanents given up a copy, .14 read; Captain Howler, Sea Scourge: 1.15 cards
-    discarded, .07); ``""`` else."""
+    """The word of a line that other cards set off, or that asks for a thing nobody
+    counted, where the average deck's ``uses`` of it a game are fewer than its holders'
+    own by a quarter or more (Bloodbriar: .51 permanents given up a copy, .14 read;
+    Captain Howler, Sea Scourge: 1.15 cards discarded, .07); ``""`` else."""
     if not board.own_counts:
         return ""
     if (at := gates.unit_of(card, link)) is None or _is_of_its_bearer(link):
         return ""
     counted = use(card, f"{at[0].name}|{at[1]}")
-    if counted is None or counted.set_off != PRINTED_ONLY or counted.mark == SILENT:
+    others = (PRINTED_ONLY, CEILING)
+    if counted is None or counted.holds or counted.mark == SILENT:
+        return ""
+    if counted.set_off not in others:
         return ""
     times = math.fsum(counted.uses) * counted.taken
     bar = table()["meta"].get("said_low", {}).get("at_most", 1)
@@ -1064,6 +1141,15 @@ def read_low(card: dict, link: object, board: Board, uses: float) -> str:
         f"LOW: counted {times:.2f} a copy in the decks that hold it, read at "
         f"{uses:.2f}, the average deck's"
     )
+
+
+def is_capped(card: dict, link: object) -> bool:
+    """Whether the count of ``link``'s line only bounds our reading, since nobody could
+    count what it asks its player to have."""
+    if (at := gates.unit_of(card, link)) is None or _is_of_its_bearer(link):
+        return False
+    counted = use(card, f"{at[0].name}|{at[1]}")
+    return counted is not None and counted.mark == CEILING
 
 
 def said_paid(card: dict, uses: Curve) -> str:
@@ -1116,7 +1202,11 @@ def on[L](card: dict, link: L, board: Board) -> L:
     counted = _of_its_event(counted, card, tree, index, link)
     if counted.accepted is not None and _where_refused(link):
         counted = counted._replace(accepted=1 - counted.accepted)
-    if counted.holds and counted.accepted is None and _is_a_loss_offered(link):
+    if (
+        counted.holds
+        and counted.accepted is None
+        and (_is_a_loss_offered(link) or _follows_a_loss_offered(link, counted))
+    ):
         counted = counted._replace(mark=CEILING)
     if (share := _of_one_player(link, board)) < 1:
         counted = counted._replace(uses=tuple(n * share for n in counted.uses))
@@ -1291,6 +1381,17 @@ def _is_a_loss_offered(link: object) -> bool:
         and one.whose in ("self", "yours")
         and not (one.back or one.returns)
     )
+
+
+def _follows_a_loss_offered(link: object, counted: Use) -> bool:
+    """Whether what ``link`` reads comes only of a creature given up as its trigger
+    resolves ("you may sacrifice a creature. If you do, you may put a creature card …
+    onto the battlefield"), on a line that was a ceiling for what else it asks: the
+    count is of the offers, and the price and what it buys stand at one number of uses
+    (G793)."""
+    triggered = str(getattr(link, "delivery", "")).startswith("triggered:")
+    given_up = triggered and getattr(link, "sacrifices", 0) > 0
+    return counted.set_off == CEILING and given_up
 
 
 def _another_objects(link: object) -> bool:
@@ -1491,7 +1592,8 @@ def level(
     """``profile``, a number's uses of ``link`` by own turn, at the line's own count
     (:func:`on`): the count in its place for a line the card sets off, each use in the
     share its offer was taken; for a line that asks what else there is, or that other
-    cards set off, no more than the count; for one the log lists short
+    cards set off, no more than the count, and no less where its holders have less of
+    what it asks for than anyone (:attr:`Use.bounds`); for one the log lists short
     (:data:`AT_LEAST`) no less where the card sets it off itself, and as it was where it
     does not.
     ``met``: the share of a turn's uses the number still takes off after this for what
@@ -1508,16 +1610,15 @@ def level(
         return own
     stands = profile
     ours, held = _used(stands, met), _used(own, None)
-    if counted.mark == AT_LEAST:
-        if counted.set_off != OWN or ours >= held:
-            return profile
-        if not ours:  # nothing of ours to raise: the count's own turns
-            stands, ours = own, _used(own, met)
-        return tuple((turn, n * held / ours) for turn, n in stands) if ours else profile
     most = held * counted.ceiling_times
-    if ours <= most:
+    if counted.mark != AT_LEAST and ours > most:
+        return tuple((turn, n * most / ours) for turn, n in profile)
+    least = counted.bounds or (counted.mark, counted.set_off) == (AT_LEAST, OWN)
+    if not least or ours >= held:
         return profile
-    return tuple((turn, n * most / ours) for turn, n in profile)
+    if counted.bounds or not ours:  # the count itself, or nothing of ours to raise
+        stands, ours = own, _used(own, met)
+    return tuple((turn, n * held / ours) for turn, n in stands) if ours else profile
 
 
 def at_most(link: object, profile: Profile) -> Profile:

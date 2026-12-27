@@ -466,7 +466,10 @@
    "name": "crews Vehicles as if it were stronger",
    "group": "spend",
    "side": "benefit",
-   "measure": "turns"
+   "measure": "turns",
+   "reads": [
+    "GenericEffect/AddStaticMode"
+   ]
   },
   "static:MayChooseNotToUntap": {
    "name": "you may leave it tapped",
@@ -496,7 +499,8 @@
    "name": "makes an emblem",
    "group": "extra",
    "side": "benefit",
-   "measure": "events"
+   "measure": "events",
+   "hands_out": true
   },
   "EmpowerJace": {
    "name": "empowers Jace",
@@ -1185,6 +1189,7 @@
   "static:AlternativeKeywordCost": "static:AlternativeKeywordCost",
   "static:StepEndUnspentMana/AddStaticMode": "static:StepEndUnspentMana",
   "static:CrewContribution": "static:CrewContribution",
+  "static:Continuous/AddStaticMode/crews": "static:CrewContribution",
   "static:MayChooseNotToUntap": "static:MayChooseNotToUntap",
   "static:RollDie": "static:RollDie",
   "replacement:RollDie": "replacement:RollDie",
@@ -1222,6 +1227,7 @@
   "GenericEffect/AddKeyword/graveyard": "graveyard-cast",
   "CopyTokenOf/noncreature": "copies-noncreature",
   "CopySpell": "CopySpell",
+  "Storm": "CopySpell",
   "CopySpell/ability": "CopySpell/ability",
   "CastCopyOfCard": "CastCopyOfCard",
   "MoveCounters": "MoveCounters",

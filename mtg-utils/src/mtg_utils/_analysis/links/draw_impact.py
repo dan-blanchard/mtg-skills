@@ -491,10 +491,12 @@ def _explore(deck: DrawDeck | None, note: Note = None) -> Cards:
 def amount_word(link: DrawLink, card: dict, board: Board) -> str:
     """Why a gain of a counted number of cards, or one beside a counted discard, has no
     number (:data:`MAY_BE_NONE`, :data:`GIVES_UP_SOME`): no file holds what it counts,
-    and it can be none (:attr:`DrawLink.amount_least`, ruling G795 (4)); ``""`` for any
-    other link."""
+    and it can be none (:attr:`DrawLink.amount_least`, ruling G795 (4)); or a zero of
+    its own (:data:`GIVEN_BACK`); ``""`` for any other link."""
     if link.route in ("select", "discard") or link.own_name:
         return ""  # (how many copies of its own a deck holds is counted)
+    if link.counts == _FROM_THAT_HAND:
+        return GIVEN_BACK
     if link.discards is None and not (link.amount_least or link.discards_as_many):
         return GIVES_UP_SOME
     if link.amount is not None:
@@ -598,7 +600,11 @@ def link_cards(
         let_off = _lets_off(link, turn, note)
         taken, filtered = taken - let_off, max(0.0, filtered - let_off)
     if link.hand and not link.discarded_later and not made_good:
-        taken += _given_up(link, turn, note) if hand is None else hand
+        gone = _given_up(link, turn, note) if hand is None else hand
+        if link.hand_played:
+            # exiled and still yours to play for a while: what is not played is lost
+            gone *= 1 - permitted_share(link.hand_played)
+        taken += gone
     if link.route == "select":
         if seen is not None:
             _note(note, SEEN_COUNTED)
@@ -635,7 +641,9 @@ def link_cards(
         if link.unsorted_top and link.play_mode == "cast":
             # "you may cast it": a land among them is no spell (CR 305.9)
             _note(note, "stated/hand_land_share")
-            gained *= spell_share()
+            # a scry has left a spell there where either of two cards is one (STATED:
+            # a scry of one keeps it or takes the next; LOW for a longer one)
+            gained *= 1 - (1 - spell_share()) ** (1 + int(link.arranged))
         if link.spent_least:
             gained *= _costs_at_least(link.spent_least, link.card)
         if link.from_zone == "Graveyard":
@@ -2746,6 +2754,10 @@ AS_IT_WOULD_HAVE = (
 )
 #: "If this spell was cast from a graveyard, draw a card": of a flashback cast alone.
 AT_ITS_SECOND_CAST = "0: only of its cast from a graveyard, whose own number holds it"
+#: "Exile the cards of that name ... draws a card for each card exiled from their hand
+#: this way": nobody counts the cards it takes from that hand.
+GIVEN_BACK = "0: a card drawn for each card the same line takes from that hand"
+_FROM_THAT_HAND = "ExiledFromHandThisResolution"
 #: "Discard a card or pay 3 life": one price, and the way without the card costs less.
 PAID_OTHERWISE = "not counted: the price's other way costs less than a card"
 #: Words: a sized reading's stated choices.

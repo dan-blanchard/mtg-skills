@@ -23,16 +23,21 @@ Such a cell is a cast's whether the creature fought or not, so nothing else is t
 it again. A battle that makes another creature of yours fight has one too, counted once:
 stated, LOW.
 
+A CREATURE WHOSE OWN ABILITY MAKES IT FIGHT LATER (as it attacks, as it turns over, for
+a price) is one known body: it is lost where the creature it fights has at least its
+toughness in power (CR 704.5g), the share of creatures played that have
+(:func:`_by_its_size`; row :data:`ITS_SIZE_ROW`), once a fight the kill's number counts.
+
 What no cell was counted on reads NOTHING and keeps its word (:data:`UNCOUNTED`): an
-arriving creature of another body, a fight an ability starts later, a spell's that waits
-on a condition, one whose creature gets something the tree does not say."""
+arriving creature of another body, a fight handed to other creatures, a spell's that
+waits on a condition, one whose creature gets something the tree does not say."""
 
 from __future__ import annotations
 
 import functools
 import json
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.links import boosts, deaths, enters
 from mtg_utils._analysis.links import noncreature_impact as nc
@@ -66,6 +71,7 @@ RETURNED = "returned"
 #: The rows of ``data/quick_pass.json``: a cell read on a kind beside the one counted.
 INSTANT_ALWAYS_ROW = "FI.1"
 SORCERY_BARE_ROW = "FI.2"
+ITS_SIZE_ROW = "FI.3"
 #: phase's tag of "if you cast this spell during your main phase".
 _CAST_IN_MAIN = "CastDuringPhase"
 _ATTACHMENTS = frozenset({"Aura", "Equipment"})
@@ -152,14 +158,9 @@ def _arrival(card: dict, link: DeathLink) -> Mapping[str, Any] | None:
     face, given = _face(card, link), _given(card, link)
     if face is None or given is None:
         return None
-    subjects = {
-        tag_of(getattr(effect.node, "subject", None))
-        for effect in face.units[link.unit_index].effects
-        if tag_of(effect.node) == "Fight"
-    }
     who: dict[str, Any] = (
         {"fighter": [face.power, face.toughness]}
-        if subjects == {"SelfRef"} and face.is_type("Creature")
+        if _fights_itself(face, link)
         else {"fighter": ANOTHER, "starts": list(face.card_types)}
     )
     shape = who | {
@@ -212,6 +213,36 @@ def _cell(card: dict, link: DeathLink) -> tuple[str, str] | None:
     return None
 
 
+def _fights_itself(face: ConceptTree, link: DeathLink) -> bool:
+    """Whether the fight ``link`` starts is the card's own creature's."""
+    subjects = {
+        tag_of(getattr(effect.node, "subject", None))
+        for effect in face.units[link.unit_index].effects
+        if tag_of(effect.node) == "Fight"
+    }
+    return subjects == {"SelfRef"} and face.is_type("Creature")
+
+
+def _by_its_size(card: dict, link: DeathLink, board: Board) -> float | None:
+    """How often a fight kills the card itself: the share of creatures with at least its
+    toughness in power, what the same ability gives it first counted in. ``None`` for a
+    fight of a spell's or an arrival's (their cells), of another creature, or one whose
+    own body the tree does not say."""
+    face, given = _face(card, link), _given(card, link)
+    if (
+        link.delivery in ("spell", _ARRIVES)
+        or link.conditional
+        or face is None
+        or given is None
+        or not (_fights_itself(face, link) and str(face.toughness or "").isdigit())
+        or any(boost.conditional and _gives(boost) for boost in given)
+    ):
+        return None
+    toughness = int(cast("Any", face.toughness)) + int(sum(map(_gives, given)))
+    smaller = board.power_at_most
+    return 1 - smaller[min(toughness, len(smaller)) - 1] if toughness > 0 else 1.0
+
+
 def fighter_lost(card: dict, link: DeathLink, board: Board) -> Loss:
     """The creatures of yours a seen copy of ``card`` loses in the fight ``link`` starts
     with an opponent's creature (:func:`costs_its_fighter`)."""
@@ -225,6 +256,12 @@ def fighter_lost(card: dict, link: DeathLink, board: Board) -> Loss:
     if arrives is not None:
         here = "measured" if board.name == LIMITED.name else "carried"
         return Loss(casts * arrives["lost"], here if arrives["run"] else "stated")
+    share = _by_its_size(card, link, board)
+    if share is not None:
+        status = str(qp.row(ITS_SIZE_ROW)["status"])
+        if not share:
+            return Loss(status=status, word=UNHURT)
+        return Loss(casts * share, status)
     found = _cell(card, link)
     if found is None:
         return Loss(word=UNCOUNTED)

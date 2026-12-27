@@ -113,8 +113,9 @@ def _learned(name: str, board: str = "limited") -> dict[str, float]:
     ("name", "board", "low", "high"),
     [
         # "if you control an Equipment, you may pay {1}": 1.64 offers logged a copy, so
-        # with one there, and .51 of them paid: .84
-        ("Weapons Vendor", "limited", 0.75, 1.0),
+        # with one there, and .51 of them paid: .84; the average deck has an Equipment out
+        # on .57 as many of its turns: .48
+        ("Weapons Vendor", "limited", 0.43, 0.53),
         # its line's 2.88 logged uses a copy, all of them at level 2
         ("Blacksmith's Talent", "limited", 2.6, 3.2),
         # no log: each combat it is out, 4.3 a copy, at .7 for the condition: 3.0

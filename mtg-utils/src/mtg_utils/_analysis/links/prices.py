@@ -52,6 +52,7 @@ from mtg_utils._analysis.links import choices as ch
 from mtg_utils._analysis.links import effect_events_impact as ei
 from mtg_utils._analysis.links import paid as pa
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.back_face import is_turned_at_its_count
 from mtg_utils._analysis.links.back_face import turns_over as _turns_it_over
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.cost_changes import card_cost_links
@@ -269,8 +270,9 @@ def _line_turns(card: dict, face: str, index: int, board: Board) -> Turns:
 
 
 def bought_by_its_count(card: dict, unit: str, board: Board) -> bool:
-    """Whether a number of what the line ``unit`` buys reads the line's own count: what
-    it is paid with is no purchase."""
+    """Whether a number of what the line ``unit`` buys reads the line's own count, the
+    creature it turns the card over to among them: what it is paid with is no
+    purchase."""
     from mtg_utils._analysis.links import families as fa
 
     def is_of_it(named: str, got: object) -> bool:
@@ -280,6 +282,8 @@ def bought_by_its_count(card: dict, unit: str, board: Board) -> bool:
         at = gates.unit_of(card, got)
         return at is not None and f"{at[0].name}|{at[1]}" == unit
 
+    if board.own_counts and is_turned_at_its_count(card, unit):
+        return True
     return any(
         getattr(own_counts.where_read(card, got, board), "own_use", None) is not None
         for row in fa.FAMILIES

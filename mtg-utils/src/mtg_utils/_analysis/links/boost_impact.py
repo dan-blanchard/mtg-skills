@@ -147,6 +147,7 @@ from mtg_utils._analysis.links.boosts import (
     COUNTER,
     HASTE_WORD,
     KICKED,
+    LASTING,
     MULTIPLIED,
     NEXT_TURN,
     NO_ROW,
@@ -340,7 +341,7 @@ _WORN_AURA = _WORN[("HasAttachment:Aura",)]
 #: The row's own word (no link is left with it): the plain condition word stays the
 #: one row's that lifts it.
 MODE_CHOSEN = "a mode chosen as the card enters: read at its full number"
-_CHOSEN_MODE, _TAPPED, _AT_A_STEP = "ChosenLabelIs", "SourceIsTapped", "triggered:phase"
+CHOSEN_MODE, _TAPPED, _AT_A_STEP = "ChosenLabelIs", "SourceIsTapped", "triggered:phase"
 _EQUIPPED = "SourceIsEquipped"
 #: A boost of the card's own that IS its body's size (the counters a printed 0/0
 #: enters with, an X paid, "gets +1/+1 for each …" on a printed toughness of 0) or
@@ -433,6 +434,8 @@ HANDED_ON = (
 #: A Vehicle's own haste: its arrival turn's attack, where a crew is there for it.
 CREWED_HASTE = "a Vehicle's haste: crewed the turn it comes"
 CREWED_HASTE_ROW = "R2B.crew.o3"
+#: phase's duration of a grant with no end but the permanent's own.
+_FOR_GOOD = "Permanent"
 NO_USE = "no use over a game"
 #: The number's own 0: what little a change does may be worth nothing to a creature (a
 #: toughness more on one of no power, CR 510.1a).
@@ -2399,9 +2402,10 @@ def _bought_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part 
     came = arrival_rows(card, board)
     cost = printed_value(card) + link.mana_in
     given = _gives_creatures(link, card)
+    bought = float(haste_given_input()["given_up"]["share"]) if given else 1.0
 
     def pays(turn: int) -> float:
-        return _mana_fits(cost, board, turn) if link.mana_in else 1.0
+        return bought * (_mana_fits(cost, board, turn) if link.mana_in else 1.0)
 
     paid = own_counts.at_most(link, tuple((t, w * pays(t)) for t, w in came))
     if attack is None or not attack.life or not came:
@@ -2409,10 +2413,8 @@ def _bought_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part 
     share = sum(w for _t, w in paid) / sum(w for _t, w in came)
     inputs = ((OWN_HASTE, STATED),)
     if given:
-        bought = float(haste_given_input()["given_up"]["share"])
-        paid = tuple((t, w * bought) for t, w in paid)
         # in place of how often printed haste attacks: the count holds both choices
-        share *= bought / attack.attack_rate
+        share /= attack.attack_rate
         here = "measured" if _measured(board) else "carried"
         inputs = (*inputs, (HASTE_BOUGHT, here))
     part = Part(
@@ -2585,12 +2587,12 @@ def _hasty_tokens(link: BoostLink, card: dict, board: Board) -> float:
 
 
 def made_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part | None:
-    """The attack of the tokens a line of your own turn just made and gave haste for the
-    turn (CR 302.6, 702.10b), in the opponent's life points: each token the count
-    reads, on the turn it is made, attacks as often as a creature of its size does on
-    its first able turn, less those blocked (row :data:`MADE_HASTE_ROW`; another keyword
-    of the same turn, and the creatures beside the tokens where the line names every one
-    of a kind, are not read: LOW). ``None`` where it gives none."""
+    """The attack of the tokens a line of your own turn just made and gave haste, for
+    the turn or for good (CR 302.6, 702.10b), in the opponent's life points: each token
+    the count reads, on the turn it is made, attacks as often as a creature of its size
+    does on its first able turn, less those blocked (row :data:`MADE_HASTE_ROW`; another
+    keyword of the same turn, and the creatures beside the tokens where the line names
+    every one of a kind, are not read: LOW). ``None`` where it gives none."""
     from mtg_utils._analysis.links.token_bodies import PRINTED, card_token_body_links
 
     made = [lk for lk in card_token_body_links(card) if lk.unit == link.unit]
@@ -2598,7 +2600,7 @@ def made_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part | N
     kws = folded_keywords(link)
     if (
         bp.HASTE not in kws
-        or link.held != TURN
+        or link.held not in (TURN, LASTING)
         or link.power
         or link.toughness
         or len(made) != 1
@@ -6049,6 +6051,22 @@ def _handed_on(link: BoostLink, card: dict) -> bool:
     )
 
 
+def _for_good(link: BoostLink) -> BoostLink:
+    """A keyword one creature of yours gains for good (CR 611.2a: no duration, so as
+    long as it stays) is read as that keyword's counter (122.1b), whose worth on a
+    creature that stays is counted. Haste is its arrival's; a token's is its body's."""
+    if not (
+        link.held == LASTING
+        and link.duration == _FOR_GOOD
+        and link.who == "one"
+        and link.side != "theirs"
+        and not (link.power or link.toughness or link.sets_base or link.to_made)
+        and bp.HASTE not in folded_keywords(link)
+    ):
+        return link
+    return replace(link, held=COUNTER, verb="PutCounter", amount="fixed", count=1)
+
+
 def _crewed_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part | None:
     """The attack a Vehicle's own haste gives it on the turn it comes (CR 302.6,
     702.122a): its body's measured arrival attack, on the share of its casts with a
@@ -6094,6 +6112,9 @@ def link_boosted(
     if when is None and (there := gates.modes_open(link, card, board)) is not None:
         return link_boosted(link, card, board, there, many)
     link = at_its_count(fed.on(gates.beside(link, card), card, board), card, board)
+    if (kept := _for_good(link)) is not link:
+        # (no counter is placed)
+        return replace(link_boosted(kept, card, board, when, many), events=0.0)
     board = from_the_hand(card, link, board)
     if link.token:
         return _token_part(link, card, board)
@@ -6121,9 +6142,10 @@ def link_boosted(
         return Part(ANOTHER, link.unit, link.ability, word=ONE_TURN_WORD)
     if link.on_made is not None:
         return _on_token(link, card, board)
-    if when is None and link.held == TURN and link.delivery != "activated":
+    if link.held == LASTING or (link.held == TURN and link.delivery != "activated"):
         hasty = made_haste(link, card, board, _kind_of_link(link, card))
-        if hasty is not None:
+        # (under a condition of its own, only what its token's body reads already)
+        if hasty is not None and (when is None or hasty.word):
             return hasty
     if word := uncounted_ask(link, card):
         return Part(_kind_of_link(link, card), link.unit, link.ability, word=word)
@@ -6270,7 +6292,7 @@ def link_boosted(
                 stepped = link.narrowed == FACE_DOWN
                 row = FACE_DOWN_ROW if stepped else STATE_SHARE_ROW
                 return qp.quick(read, qp.row(row))
-        if word in _CONDITIONS and link.condition == _CHOSEN_MODE:
+        if word in _CONDITIONS and link.condition == CHOSEN_MODE:
             # met by the choice made as it enters: each choice at its full number
             read = link_boosted(answered(link), card, board, when)
             return qp.quick(read, qp.row(CHOSEN_MODE_ROW)) if read.value else read

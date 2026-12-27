@@ -244,6 +244,12 @@ def back_faces_input() -> Mapping[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def comes_in_transformed(node: object) -> bool:
+    """Whether an instruction puts its card onto the battlefield with its other face up
+    ("return it to the battlefield transformed")."""
+    return getattr(node, "enter_transformed", None) is True
+
+
 def turns_over(unit: AbilityUnit) -> bool:
     """Whether an ability turns its own card over: transforms it, or returns it to the
     battlefield transformed."""
@@ -252,7 +258,7 @@ def turns_over(unit: AbilityUnit) -> bool:
             tag_of(c.node) == "Transform"
             and tag_of(getattr(c.node, "target", None)) in _ITSELF
         )
-        or getattr(c.node, "enter_transformed", None) is True
+        or comes_in_transformed(c.node)
         for c in unit.effects
     )
 
@@ -470,6 +476,17 @@ def times_paid(card: dict, tree: ConceptTree, units: Sequence[int]) -> own_count
     if counted is None or not counted.holds:
         return ()
     return tuple(count * counted.taken for count in counted.uses)
+
+
+def is_turned_at_its_count(card: dict, unit: str) -> bool:
+    """Whether the ability ``unit`` turns the card over and its own count says how
+    often."""
+    face, _bar, index = unit.rpartition("|")
+    front = _front_tree(card)
+    if front is None or front.name != face or not index.isdigit():
+        return False
+    turns = turns_over(front.units[int(index)])
+    return turns and bool(times_paid(card, front, [int(index)]))
 
 
 def paid_said(card: dict, how: Turning | None, board: Board) -> tuple[str, ...]:

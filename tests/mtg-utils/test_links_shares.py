@@ -61,14 +61,15 @@ def _accounts(name, board=COUNTED):
         # its bearer's attacks surveil two (1.29 times, .595 cards), and at most .354 of
         # it are given up for a card: cast .878, .597 of them still out at the end
         ("Candlestick", "draw", "yours", 0.949),
-        # a count that only caps our reading is a share too: a Saproling for +2/+2 .168
-        # times, two for a card .057 times
-        ("Nemata, Primeval Warden", "leave", "yours: paid", 0.281),
+        # what asks for others at the average deck's share: a Saproling for +2/+2 .168 x
+        # .901 times, two for a card .076 x .924 times
+        ("Nemata, Primeval Warden", "leave", "yours: paid", 0.292),
         # a card for a land played and one for a spell cast, .512 of each
         ("The Endstone", "draw", "yours", 1.024),
         # its cycling, at most .498 by its casts, is no "or" to its return from the
-        # graveyard: .299 + .188
-        ("Eldrazi Ravager", "draw", "yours", 0.487),
+        # graveyard: .289 + .184 (.285 where its players have 1.58 pairs of Eldrazi, the
+        # average deck 1.02)
+        ("Eldrazi Ravager", "draw", "yours", 0.473),
     ],
 )
 def test_what_two_lines_did_adds_up(name, family, part, figure):
@@ -187,8 +188,9 @@ def test_a_card_that_returns_to_the_hand_is_not_ended():
 @pytest.mark.parametrize(
     ("name", "part", "paid", "kinds"),
     [
-        # nobody sizes what a Vehicle gains without its crew: .311 Treasures, not .7
-        ("Capenna Express", "yours: paid token", 0.311, 0.69),
+        # nobody sizes what a Vehicle gains without its crew: .311 Treasures, not .7; its
+        # players have .603 of them, the average deck .244
+        ("Capenna Express", "yours: paid token", 0.311 * 0.404, 0.69),
     ],
 )
 # invariant: one row left the table, now sized (test_links_known_top_b)

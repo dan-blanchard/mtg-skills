@@ -116,8 +116,9 @@ def _amounts(name: str) -> dict[str, float]:
 
 
 def test_a_rider_of_an_instead_is_read_at_its_condition():
-    """Arrow Storm's "the damage can't be prevented" is no event."""
-    assert "AddRestriction/prevent" not in _amounts("Arrow Storm")
+    """Arrow Storm's "the damage can't be prevented" is read on the casts of a turn you
+    attacked on: .67 casts, .80 to .85 of them."""
+    assert 0.50 < _amounts("Arrow Storm")["AddRestriction/prevent"] < 0.60
 
 
 def test_an_exclusive_outcome_is_learned_at_its_chance():

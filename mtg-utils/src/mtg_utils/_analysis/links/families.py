@@ -2209,7 +2209,12 @@ def effect_event_links(card: dict) -> tuple[EffectEventLink, ...]:
     finally:
         _READING.discard(key)
     left = ac.classify(row, replace(ac.DEFAULT, words_answer=True))
-    unread = {f"{a.face}|{a.unit}" for a in left if a.cls == ac.E}
+    # (a keyword's own row by the keyword, as its link names it: storm)
+    unread = {
+        f"{a.face}|{a.unit}" if a.unit >= 0 else f"{a.face}|{_kw_of(a.group)}"
+        for a in left
+        if a.cls == ac.E
+    }
     unread -= _reconfigure_unattach(row)
     # a payoff wait no family links ("whenever a creature you control dies, ..."): its
     # own effect, a narrowed wait at the board's own share of its kind
@@ -2228,6 +2233,10 @@ def effect_event_links(card: dict) -> tuple[EffectEventLink, ...]:
         elif link.verb in mine and not link.misnamed:
             out.append(replace(link, alongside=True, pays=False, asked=0))
     return tuple(out)
+
+
+def _kw_of(group: str) -> str:
+    return group.replace("keyword:", "kw:", 1)
 
 
 def _reconfigure_unattach(row: dict) -> set[str]:
@@ -2774,6 +2783,8 @@ FAMILIES: tuple[Family, ...] = (
         folds=lambda link: (
             ("Draw",)
             if link.route == "discard" and link.counts == "Offset"
+            else ("Discard", "GrantCastingPermission")
+            if link.hand_played
             else ("Discard",)
             if link.discards != 0 or link.hand or link.counts == "Offset"
             else ()
@@ -4256,11 +4267,15 @@ def _handed_keyword(node: object) -> str:
     to be cast (flashback, sneak, retrace, escape; miracle, warp), ``dredge``;
     ``abilities``, another price for your equips or crews; ``vehicles``, a combat
     keyword on your Vehicles, which are no creatures until crewed (CR 301.7a);
-    ``land``, the land type; ``freed``, the untap an Aura hands the creature it locks
-    (the lock reads it: ``lock_impact._freed``)."""
+    ``land``, the land type; ``crews``, the rule that your creatures crew or station
+    by another number (CR 702.122a, 702.184a); ``freed``, the untap an Aura hands the
+    creature it locks (the lock reads it: ``lock_impact._freed``)."""
     changes = list_field(node, "modifications")
     if [getattr(c, "core_type", None) for c in changes] == ["Land"]:
         return "land"  # "it's a land in addition to its other types": no mana of it
+    modes = [getattr(getattr(c, "mode", None), "key", None) for c in changes]
+    if modes == ["CrewContribution"]:
+        return "crews"
     if len(changes) != 1 or tag_of(changes[0]) not in ("AddKeyword", "GrantAbility"):
         return ""
     if lki.freed_for(node):
@@ -4403,7 +4418,7 @@ def _back_turned(unit: AbilityUnit) -> bool:
     return [
         (tag_of(getattr(c.node, "target", None)), getattr(c.node, "destination", None))
         for c in unit.effects
-        if getattr(c.node, "enter_transformed", None) is True
+        if bf.comes_in_transformed(c.node)
     ] == [("SelfRef", "Battlefield")] and len(unit.effects) == 1
 
 

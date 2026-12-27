@@ -9,7 +9,7 @@ from test_links_left_numbers import _figure
 
 from mtg_utils._analysis.links import errs
 from mtg_utils._analysis.links.draws import card_draw_links
-from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.impact import BOARDS, LIMITED
 from mtg_utils.testkit import test_card
 
 
@@ -57,19 +57,23 @@ def test_an_ability_used_only_once_is_kept_for_its_condition():
 
 
 def test_what_no_file_counts_is_said_to_read_high():
-    """ "Activate only if a Bird, Frog, Otter, or Rat entered the battlefield under your
-    control this turn": nobody counts those four, so the general value stands, HIGH; a
-    creature with toughness 4 or greater, or power 4 or greater, is counted and says no
-    such word, but LOW: how often such a land is used at all is not counted."""
-    village, building = test_card("Lilypad Village"), test_card("Baxter Building")
-    (surveils,), (draws,) = card_draw_links(village), card_draw_links(building)
-    assert errs.TO_USE in errs.of_link(surveils, village, BOARDS["limited"])
+    """ "Activate only if you've paid or lost four or more {E} this turn": nobody counts
+    energy, so the general value stands, HIGH; a creature with toughness 4 or greater,
+    or power 4 or greater, is counted and says no such word, but LOW where the card's
+    own uses are not read: how often such a land is used at all is not counted. Its own
+    count, at the average deck's share, says neither."""
+    limited, kinds = BOARDS["limited"], LIMITED
+    energy, building = test_card("Izzet Generatorium"), test_card("Baxter Building")
+    (paid,), (draws,) = card_draw_links(energy), card_draw_links(building)
+    assert errs.TO_USE in errs.of_link(paid, energy, limited)
     assert errs.TO_USE.way == errs.HIGH
-    assert errs.TO_USE not in errs.of_link(draws, building, BOARDS["limited"])
+    assert errs.TO_USE not in errs.of_link(draws, building, limited)
     for land in (building, test_card("Bonders' Enclave")):
         (link,) = card_draw_links(land)
-        found = {e.row: e.way for e in errs.of_link(link, land, BOARDS["limited"])}
+        found = {e.row: e.way for e in errs.of_link(link, land, kinds)}
         assert found["R2E.large_creature.j2"] == errs.LOW
+        counted = {e.row for e in errs.of_link(link, land, limited)}
+        assert "R2E.large_creature.j2" not in counted
 
 
 # invariant: a line that makes mana is taken turn by turn

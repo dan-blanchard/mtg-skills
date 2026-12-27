@@ -125,6 +125,9 @@ if TYPE_CHECKING:
 OWN_TAP = "unsized: a permanent of yours tapped (no opposing event)"
 #: A tap naming no creature (an artifact, a land: offer 5).
 NONCREATURE_TAP = "unsized: a noncreature permanent tapped (the board counts none)"
+#: An opponent's lands tapped in your own turn: they untap before that player's turn
+#: (CR 502.3). LOW by the instants they can't cast in the rest of yours.
+UNTAPS_FIRST = "0: lands tapped in your turn untap before their controller's own"
 #: An Aura's bearer the same card takes control of (a control change no number reads).
 STOLEN = "unsized: the creature tapped is taken by the same card"
 #: X stun counters, or a count of something.
@@ -190,6 +193,7 @@ ALREADY_REMOVED = "the same card's removal number removes the creature it locks"
 WORDS: tuple[str, ...] = (
     OWN_TAP,
     NONCREATURE_TAP,
+    UNTAPS_FIRST,
     STOLEN,
     X_COUNT,
     UNREAD_SIDE,
@@ -305,13 +309,22 @@ def zero_word(card: dict, link: TapLink, board: Board) -> str:
         return UNREAD_SIDE
     if link.opponent_decides:
         return OPPONENT_DECIDES
+    if not link.creature and link.verb == TAP:
+        return UNTAPS_FIRST if _lands_in_your_turn(link) else NONCREATURE_TAP
     if not link.creature:
-        return NONCREATURE_TAP if link.verb == TAP else NO_ARRIVAL_INPUT
+        return NO_ARRIVAL_INPUT
     if not board.reads(link.narrowed):
         return NARROWING_UNREAD
     if link.who == "bearer" and not not_removed(card, board):
         return ALREADY_REMOVED
     return ""
+
+
+def _lands_in_your_turn(link: TapLink) -> bool:
+    """Whether a tap is of lands alone and comes in your own turn: a Saga's chapter (CR
+    715.3c), or your creatures' combat damage."""
+    hits = getattr(link.rate_event, "row", "") == "hits_player"
+    return link.types == ("Land",) and (bool(link.chapter) or hits)
 
 
 def _bearer_taps(card: dict) -> list[TapLink]:
@@ -781,6 +794,7 @@ __all__ = [
     "UNREAD_OBJECT",
     "UNREAD_SIDE",
     "UNTAPPED_UNREAD",
+    "UNTAPS_FIRST",
     "WORDS",
     "X_COUNT",
     "X_TARGETS",

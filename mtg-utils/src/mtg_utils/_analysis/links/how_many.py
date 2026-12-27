@@ -211,6 +211,8 @@ MILLED_THERE = "n:milled_there:"
 #: The creatures the same line has just swept, both sides' ("where X is the number of
 #: creatures exiled this way").
 SWEPT = "n:swept"
+#: The same of a sweep of one opponent's creatures.
+SWEPT_THEIRS = "n:swept_theirs"
 #: The damage to spare of the line's own hit, whose size no card prints: one at every
 #: kill (HIGH: most leave none; row W5.spare_damage).
 SPARE = "n:spare"
@@ -222,6 +224,8 @@ OWN_LOYALTY = "n:own_loyalty"
 BURIED_NAME = "n:buried_name:"
 #: The card types among the spells you have cast this turn.
 TYPES_CAST = "n:types_cast"
+#: The spells you have cast this turn other than the first, as the asking card is cast.
+BESIDE_IT = "n:cast_beside_it"
 #: The card types a spell has (CR 300.1), as the counted casts name them.
 _SPELL_TYPES = (
     "creature",
@@ -316,6 +320,8 @@ def amount_key(
     q = cast("Any", getattr(count, "qty", None) if tag_of(count) == "Ref" else None)
     if since_your_last_turn(q):
         return "", 0
+    if (swept := just_done(q, before)).startswith(SWEPT):
+        return swept, 1
     tag = tag_of(q)
     if tag == "ObjectCount" and "EquippedBy" in filter_predicates(q.filter):
         # "equipped creatures you control": no more than your Equipment (HIGH: one that
@@ -371,6 +377,20 @@ def amount_key(
     return "", 0
 
 
+def _just_swept(qty: object, swept: object) -> str:
+    """The key of the creatures a sweep of ``swept`` has just taken, both players' or
+    one opponent's; ``""`` for a sweep of some creatures only. What it takes beside them
+    ("all creatures and enchantments") is not counted (LOW)."""
+    counted = getattr(qty, "filter", None)
+    arms = list_field(swept, "filters") or (swept,)
+    of = [arm for arm in arms if filter_core_types(arm) == ("Creature",)]
+    alike = filter_core_types(counted) in (("Creature",), ("Permanent",))
+    if not alike or not of or _more_asked(counted) or filter_predicates(of[0]):
+        return ""
+    whose = filter_controller(of[0])
+    return {None: SWEPT, "TargetOpponent": SWEPT_THEIRS}.get(whose, "")
+
+
 def just_done(qty: object, before: Sequence[object]) -> str:
     """What a quantity counts of the instructions ``before`` it, in order: the excess
     damage of a hit whose size no card prints (one: Bolg of the North), every creature a
@@ -382,11 +402,7 @@ def just_done(qty: object, before: Sequence[object]) -> str:
     if tag == "PreviousEffectAmount" and str(q.channel) == "Excess":
         return SPARE
     if tag == "FilteredTrackedSetSize" and done in ("ChangeZoneAll", "DestroyAll"):
-        both = filter_core_types(last.target) == ("Creature",)
-        both = both and filter_controller(last.target) is None
-        alike = filter_core_types(q.filter) == ("Creature",)
-        plain = not _more_asked(last.target) and not _more_asked(q.filter)
-        return SWEPT if both and alike and plain else ""
+        return _just_swept(q, last.target)
     if tag == "ObjectCount" and done == "Mill" and tag_of(last.count) == "Fixed":
         kinds = filter_core_types(q.filter)
         there = "Graveyard" in filter_inzone_zones(q.filter)
@@ -517,6 +533,19 @@ def _of_this_turn(qty: object) -> str:
         kind = _anyones(filt)
         return CAME_IN + kind if kind and having.enters(having.ENTERS + kind) else ""
     return ""
+
+
+def past_the_first(count: object) -> str:
+    """The key of "each spell you've cast this turn other than the first" (one less than
+    the spells you have cast, never below none); ``""`` for any other count."""
+    node = cast("Any", count)
+    if tag_of(node) != "ClampMin" or node.minimum != 0:
+        return ""
+    less = node.inner
+    q = getattr(less, "inner", None) if tag_of(less) == "Offset" else None
+    q = getattr(q, "qty", None) if q is not None and less.offset == -1 else None
+    mine = tag_of(q) == "SpellsCast" and str(getattr(q, "scope", "")) == "Controller"
+    return BESIDE_IT if mine and tag_of(getattr(q, "filter", None)) is None else ""
 
 
 def _of_one_name(qty: object) -> str:
@@ -1382,6 +1411,13 @@ def _new_levels(key: str, board: Board, turn: int) -> Spread | None:
         return _around(float(curve[min(max(turn, 1), len(curve)) - 1]))
     if key == TYPES_CAST:
         return _around(_types_cast(board, turn))
+    if key == BESIDE_IT:
+        # the spells of the turn the asking cards were cast on, itself one: the read
+        # of "cast N or more spells this turn" as a card is cast (``gates``)
+        beside = range(1, turn_events.most("spells"))
+        held = [turn_events.as_cast("spells", n + 1, turn) or 0.0 for n in beside]
+        shares = [p - more for p, more in pairwise([1.0, *held, 0.0])]
+        return tuple(enumerate(shares))
     if key == THEIR_TAPPED:
         theirs = sum(n * share for n, share in board.spread("theirs", turn))
         return _around(board.attack_rate * theirs * board.opponents)
@@ -1637,6 +1673,8 @@ def _beside_its_own(
     if key == SWEPT:
         theirs = [board.spread("theirs", turn)] * int(board.opponents)
         return functools.reduce(_added, theirs, board.spread("yours", turn))
+    if key == SWEPT_THEIRS:
+        return board.spread("theirs", turn)
     if key == OWN_USES:
         return _its_own_uses(card, board, turn)
     if key == TWO_TO_X:

@@ -325,6 +325,8 @@ def _name(unit: AbilityUnit, node: object) -> str:
             return THEIR_SEARCH  # the land they find, put where they find it
         if to == "Battlefield" and target != _SELF and _returns_itself(unit):
             return BESIDE_ITS_OWN
+        if to == "Battlefield" and _turns_over(unit, node):
+            return "Transform"
         if to == "Exile" and _ends_a_cast(unit, node):
             return CAST_ENDS
         own = target == _SELF and to != "Battlefield"
@@ -397,6 +399,24 @@ def _returns_itself(unit: AbilityUnit) -> bool:
     return any(
         tag_of(c.node) in _MOVES
         and str(getattr(c.node, "destination", None) or "") == "Battlefield"
+        and tag_of(getattr(c.node, "target", None)) == _SELF
+        for c in unit.effects
+    )
+
+
+def _turns_over(unit: AbilityUnit, node: object) -> bool:
+    """Whether a permanent's own line exiles it and returns it with its other face up
+    ("exile Jace, then return him to the battlefield transformed"): the card turning to
+    its other face, as a transform does."""
+    from mtg_utils._analysis.links.back_face import comes_in_transformed
+
+    spell = unit.origin == "ability" and unit.kind == "Spell"
+    itself = tag_of(getattr(node, "target", None)) in (_SELF, "ParentTarget")
+    if spell or not itself or not comes_in_transformed(node):
+        return False
+    return any(
+        tag_of(c.node) in _MOVES
+        and str(getattr(c.node, "destination", None) or "") == "Exile"
         and tag_of(getattr(c.node, "target", None)) == _SELF
         for c in unit.effects
     )
@@ -631,11 +651,14 @@ def _left_open(
     closed word, no :data:`NOUGHT`, no price), about this effect of the line
     (:func:`_names`; a verb that is none of ``names`` is about each), and carried by
     nobody (:func:`_carries`). A figure of its own family beside it is about another
-    half: a creature hit and a planeswalker, their fighter and yours."""
+    half: a creature hit and a planeswalker, their fighter and yours. A token body's
+    word opens nothing here: the token's count stands beside it
+    (:data:`UNREAD_TOKENS` are the words that do)."""
     return tuple(
         str(link["why"])
         for link in links
         if link["state"] != "sized"
+        and link["family"] != TOKEN_BODY
         and not _their_mana(name, names, link)
         and link.get("why") not in ("", None, NOUGHT)
         and link.get("role") != "cost"

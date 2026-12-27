@@ -185,14 +185,24 @@ def test_the_count_of_the_kicked_line_is_the_kicked_share():
     assert sum(shares) == pytest.approx(sum(oc.of(card).casts), abs=0.01)
 
 
+# invariant: a graveyard is counted nowhere, so the line stays the cap it was
 def test_a_ceiling_only_brings_the_paid_share_down():
-    """Agatha's Champion's line can go off without its bargain being counted apart: the
-    share by lands and by what is there to bargain stands, being the smaller."""
-    card = testkit.test_card("Agatha's Champion")
-    got, kind = _way_casts(card, COUNTED), _way_casts(card, LIMITED)
-    level = sum(oc.of(card).casts) / sum(kind)
-    assert sum(got) == pytest.approx(0.755, abs=0.002)
-    assert got == pytest.approx([n * level for n in kind], rel=0.08)
+    """Vitu-Ghazi Inspector's line asks for evidence, and nobody counted what a
+    graveyard holds: the share by our own reading stands (.27 of its kind's casts, more
+    of its own, which come later), being smaller than the .418 logged."""
+    card = testkit.test_card("Vitu-Ghazi Inspector")
+    plain, paid = _way_casts(card, COUNTED)
+    assert plain + paid == pytest.approx(sum(oc.of(card).casts), abs=0.002)
+    assert 0.22 < paid < 0.35
+
+
+def test_what_every_deck_has_to_pay_with_is_paid_as_counted():
+    """Agatha's Champion was bargained .643 times a copy, and there is as much to
+    bargain in the average deck as in its own (on .82 of its turns for .84): not the
+    .57 by lands and by what is there."""
+    plain, paid = _way_casts(testkit.test_card("Agatha's Champion"), COUNTED)
+    assert paid == pytest.approx(0.643, abs=0.002)
+    assert plain + paid == pytest.approx(0.755, abs=0.002)
 
 
 # ── Several objects on one card ──────────────────────────────────────────────

@@ -139,8 +139,9 @@ def test_the_kind_a_chosen_target_is_named_by_stays_with_its_keyword():
     card = test_card("Manifold Mouse")
     links = bo.card_boost_links(card)
     assert {lk.narrowed for lk in links} == {("Subtype:Mouse",)}
-    # double strike, the best alone, unmoved by the narrowing (the review's 2.078)
-    assert _near(ability_boosts(card, LIMITED).yours, 2.078)
+    # double strike, the best alone, unmoved by the narrowing: the review's 2.078 of 2.70
+    # combats, .77 each; a Mouse itself, it always has its target: 4.66 as counted
+    assert _near(ability_boosts(card, LIMITED).yours, 3.55)
 
 
 def test_a_counter_a_use_is_paid_no_more_often_than_it_entered_with():

@@ -135,9 +135,9 @@ def test_counters_their_own_line_tallies_are_spent():
 
 def test_a_play_permission_is_answered_by_its_own_link_alone():
     # the card taken from their hand has a play link of its own since packet-cards-1; a
-    # hand exiled and drawn again has the draw's alone
+    # hand exiled and drawn again is held by the draw's, which loses what is not played
     assert "GrantCastingPermission" not in _silent(test_card("Cruelclaw's Heist"))
-    assert "GrantCastingPermission" in _silent(test_card("Hex Magic"))
+    assert "GrantCastingPermission" not in _silent(test_card("Hex Magic"))
 
 
 def test_a_rider_the_tap_link_keeps_down_is_read():

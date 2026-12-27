@@ -40,11 +40,13 @@ from mtg_utils._analysis.links import fit as ft
 from mtg_utils._analysis.links import paid as pa
 from mtg_utils._analysis.links import prices as pr
 from mtg_utils._analysis.links.answers import said
+from mtg_utils._analysis.links.bodies import BodyLink
 from mtg_utils._analysis.links.boosts import COUNTER, BoostLink
 from mtg_utils._analysis.links.face_down import turning
 from mtg_utils._analysis.links.impact import (
     BOARDS,
     Board,
+    body_use_turns,
     cast_by,
     printed_value,
     stays_as,
@@ -238,15 +240,25 @@ def _said(
 def _read_low(
     fam: fm.Family, card: dict, link: object, side: str | None, board: Board
 ) -> str:
-    """The word of a line that other cards set off, where the average deck's rate it is
-    read at is below its holders' own (``own_counts.read_low``): of a counter put on
-    each time, and of every family that hands over when it uses a link."""
+    """The word of a line that other cards set off, or that asks for what nobody could
+    count, where the average deck's rate it is read at is below its holders' own
+    (``own_counts.read_low``): of a counter put on each time, and of every family that
+    hands over when it uses a link. Every other boost and a token made say it of the
+    second kind alone (``own_counts.is_capped``)."""
     if not board.own_counts:
         return ""
-    if isinstance(link, BoostLink):
-        if not link.repeatable or link.held != COUNTER:
-            return ""
+    boost = isinstance(link, BoostLink)
+    each_time = boost and link.repeatable and link.held == COUNTER
+    of_the_second = (boost and not each_time) or isinstance(link, BodyLink)
+    if of_the_second and not own_counts.is_capped(card, link):
+        return ""
+    if each_time:
         uses = bi.uses_read(link, card, board)
+    elif isinstance(link, BodyLink):
+        uses = math.fsum(n for _turn, n in body_use_turns(card, link, board))
+    elif boost:
+        # (a boost that counts no uses says none)
+        uses = fm.times_used(fam, card, link, side, board) or math.inf
     elif fam.turns is None:
         return ""
     else:

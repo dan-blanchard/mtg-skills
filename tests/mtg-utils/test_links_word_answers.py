@@ -48,7 +48,6 @@ def test_a_word_alone_leaves_the_effect_silent(card, silent):
     ("card", "silent", "word"),
     [
         # the creature it fights has its figure, its own death only a word
-        (test_card("Abomination, Terrifying Titan"), "Fight", fight_impact.UNCOUNTED),
         (test_card("Bloodrage Alpha"), "Fight", fight_impact.UNCOUNTED),
         # a count of Caves: a creature has a figure, a planeswalker a word
         (test_card("Calamitous Cave-In"), "DamageAll", nc.LOYALTY),

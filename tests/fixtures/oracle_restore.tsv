@@ -449,6 +449,7 @@ Archaeological Dig	sr
 Archaeomancer	s
 Archaeomancer's Map	rr
 Archangel Avacyn	sr
+Archangel Elspeth	ssrr
 Archangel of Thune	s
 Archangel of Wrath	rr
 Archdemon of Unx	r
@@ -638,6 +639,7 @@ Avatar's Wrath	rrs
 Aven Eternal	r
 Aven Fogbringer	s
 Aven Initiate	u
+Aven Interrupter	u
 Aven Riftwatcher	ssrrr
 Avenge	sr
 Avenger of Zendikar	ss
@@ -1152,6 +1154,7 @@ Brass Infiniscope	sr
 Brass Knuckles	r
 Brass Squire	r
 Brass's Bounty	r
+Brass's Tunnel-Grinder	rrr
 Brave Meadowguard	rr
 Brave the Elements	rr
 Brawl	rs
@@ -1211,6 +1214,7 @@ Bristly Bill, Spine Sower	rs
 Broadside Bombardiers	s
 Broken Visage	u
 Broken Wings	r
+Brokers Ascendancy	r
 Brokers Hideout	sr
 Brokers Initiate	s
 Brokers Veteran	s
@@ -2217,6 +2221,7 @@ Dermoplasm	rs
 Dermotaxi	r
 Descent into Avernus	sr
 Descent of the Dragons	sr
+Desculpting Blast	sr
 Desdemona, Freedom's Edge	u
 Desecrate Reality	sr
 Desecrated Tomb	s
@@ -2242,6 +2247,7 @@ Destined	s
 Destined Confrontation	r
 Destiny Spinner	rr
 Destructive Force	ss
+Detective's Satchel	sr
 Detention Chariot	us
 Detention Sphere	rr
 Detention Vortex	u
@@ -2334,6 +2340,7 @@ Disrupt Decorum	r
 Disruption Protocol	s
 Disruptive Stormbrood	s
 Disruptor Flute	r
+Dissection Practice	sss
 Dissension in the Ranks	r
 Dissipate	sr
 Dissipation Field	r
@@ -3803,6 +3810,7 @@ Guilty Conscience	r
 Gul Dukat, Colonial Prefect	rr
 Gumdrop Poisoner	r
 Gurmag Nightwatch	u
+Gurmag Rakshasa	s
 Gut, Fanatical Priestess	u
 Guttersnipe	s
 Guy in the Chair	rs
@@ -4204,6 +4212,7 @@ Illicit Masquerade	ssr
 Illicit Shipment	rr
 Illuminator Virtuoso	r
 Illuna, Apex of Wishes	rr
+Illusion	r
 Illusionist's Bracers	u
 Illusions of Grandeur	ssr
 Ilysian Caryatid	rr
@@ -4458,6 +4467,7 @@ Jhoira's Timebug	drrr
 Jhoira, Ageless Innovator	r
 Jhoira, Weatherlight Captain	s
 Jhoira, Weatherlight Corsair	u
+Jill, Shiva's Dominant	rs
 Jin Sakai, Ghost of Tsushima	s
 Jin-Gitaxias	rs
 Jin-Gitaxias, Core Augur	s
@@ -4559,6 +4569,7 @@ Karazikar, the Eye Tyrant	rr
 Kardur's Vicious Return	sssrsrr
 Kargan Dragonlord	su
 Kari Zev's Expertise	rssr
+Kari Zev, Crew of Two	rr
 Kari Zev, Skyship Raider	u
 Karlov Watchdog	s
 Karlov of the Ghost Council	ss
@@ -4608,7 +4619,9 @@ Keeper of Keys	rr
 Keeper of Secrets	r
 Keeper of the Cadence	r
 Keeper of the Dead	rs
+Kefka, Court Mage	sssr
 Kefka, Dancing Mad	rrr
+Kefka, Ruler of Ruin	r
 Keiga, the Tide Star	r
 Keldon Battlewagon	r
 Keldon Firebombers	r
@@ -5326,6 +5339,7 @@ Mind Whip	rr
 Mind's Dilation	rr
 Mind's Eye	rs
 Mindblade Render	r
+Mindbreak Trap	r
 Mindcrank	r
 Mindculling	s
 Mindlash Sliver	s
@@ -5957,6 +5971,7 @@ Overseer of Vault 76	srr
 Oversimplify	sr
 Oversold Cemetery	r
 Overwhelmed Apprentice	sr
+Overwhelming Forces	rr
 Overwrite the Multiverse	sr
 Ovinomancer	ur
 Oviya, Automech Artisan	u
@@ -6549,6 +6564,7 @@ Razzle-Dazzler	sr
 Reach Through Mists	s
 Reactor Raid	ss
 Ready	ss
+Reality	s
 Reality Heist	u
 Reality Ripple	r
 Reality Scramble	u
@@ -6748,6 +6764,7 @@ Rise of the Dark Realms	r
 Rise of the Deathbringer	srs
 Risen Necroregent	s
 Risen Reef	rrr
+Rishadan Port	ss
 Rishkar's Expertise	sr
 Rishkar, Peema Renegade	ss
 Risky Move	su
@@ -7255,6 +7272,7 @@ Shipwreck Sifters	ss
 Shire Shirriff	ss
 Shire Terrace	sr
 Shirei, Shizo's Caretaker	r
+Shiva, Warden of Ice	rrrrr
 Shivan Dragon	s
 Shivan Emissary	u
 Shivan Reef	srs
@@ -7761,6 +7779,7 @@ Storm-Kiln Artist	s
 Stormblood Berserker	r
 Stormbreath Dragon	rr
 Stormchaser Chimera	rr
+Stormclaw Rager	s
 Stormfist Crusader	s
 Stormsurge Kraken	s
 Storvald, Frost Giant Jarl	ss
@@ -8038,6 +8057,7 @@ Technomancer	r
 Tectonic Break	r
 Tectonic Hellion	r
 Tectonic Split	r
+Tecutlan, the Searing Rift	sr
 Teeming Dragonstorm	ss
 Teething Wurmlet	sr
 Teferi Akosa of Zhalfir	srrrr
@@ -8120,6 +8140,7 @@ Tervigon	r
 Test of Conviction	rrs
 Test of Endurance	r
 Test of Identity	rrs
+Test of Talents	rrr
 Tester of the Tangential	rrr
 Tether Technician	ss
 Tetravus	urrr
@@ -8451,6 +8472,7 @@ Timestream Navigator	r
 Timothar, Baron of Bats	ur
 Tin Street Gossip	u
 Tin Street Market	s
+Tin-Wing Chimera	rr
 Tinybones Joins Up	rr
 Tinybones, Bauble Burglar	sr
 Tinybones, Pocket Nuisance	ss
@@ -8598,6 +8620,7 @@ Trial	r
 Trial of Agony	rrr
 Trial of a Time Lord	sssur
 Tribal Flames	r
+Tribute to Urborg	sr
 Tribute to the Wild	s
 Tribute to the World Tree	u
 Trickery Charm	srr
@@ -8699,7 +8722,9 @@ Ulalek, Fused Atrocity	u
 Ulamog, the Ceaseless Hunger	sr
 Ulamog, the Defiler	rr
 Ulasht, the Hate Seed	ussr
+Ulrich of the Krallenhorde	ssr
 Ulrich's Kindred	s
+Ulrich, Uncontested Alpha	rr
 Ultima	sr
 Ultimecia, Omnipotent	r
 Ultimecia, Time Sorceress	srs
@@ -8795,6 +8820,7 @@ Urabrask	rss
 Urabrask's Anointer	s
 Urabrask, Heretic Praetor	sr
 Urban Retreat	rrr
+Urborg Repossession	ssr
 Urborg Scavengers	ss
 Urdnan, Dromoka Warrior	s
 Ureni's Counsel	r

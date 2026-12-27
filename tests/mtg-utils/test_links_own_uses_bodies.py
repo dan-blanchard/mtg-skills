@@ -80,12 +80,22 @@ def test_a_line_makes_its_tokens_as_often_as_it_was_logged(name, unit, uses):
     assert _makes(name, unit) == pytest.approx(uses, abs=0.01)
 
 
+# invariant: a graveyard is counted nowhere, so the line stays the cap it was
 def test_a_maker_under_its_ceiling_stands():
-    """Death-Priest of Myrkul: 1.1 of her end steps a copy, a creature died before .49 of
-    them, {1} is paid in .7: .38, where .69 logged uses would let .48 be made."""
+    """Essence Anchor, "Activate only during your turn and only if a card left your
+    graveyard this turn": 1.339 a copy in decks that empty theirs, and nobody can count
+    how often the average deck's does: ours stays, under it."""
+    card = testkit.test_card("Essence Anchor")
+    assert oc.use(card, "Essence Anchor|0").mark == oc.CEILING
+    assert 0.5 < _makes("Essence Anchor", 0) < 0.7
+
+
+def test_a_maker_asked_for_what_every_deck_has_makes_as_often_as_it_did():
+    """Death-Priest of Myrkul, "if a creature died this turn": one dies on .41 of the
+    average deck's turns and of her own players' alike, so her .686 uses stand (ours
+    were .54), {1} paid in .7 of them."""
     made = _makes("Death-Priest of Myrkul", 0)
-    assert made == pytest.approx(1.1 * 0.49 * 0.7, abs=0.02)
-    assert made < 0.686 * 0.7
+    assert made == pytest.approx(0.686 * 0.7, abs=0.005)
 
 
 def test_each_token_is_worth_what_it_is_on_the_turn_it_was_made():
@@ -194,10 +204,19 @@ def test_a_body_that_is_no_token_is_made_as_often_as_it_was_logged(name, uses):
 # invariant: a deck built for the card sets it off, ours stays
 def test_a_body_other_cards_set_off_is_not_raised():
     """Bothersome Noisemaker's amass waits for a noncreature spell (1.829 a copy in a
-    deck built for it), Tough Cookie's animation for an artifact of yours, Barad-dûr's
-    for a creature that died: ours stay."""
-    for name in ("Bothersome Noisemaker", "Tough Cookie", "Barad-dûr"):
+    deck built for it), Hedge Whisperer's land for evidence, which nobody counted: ours
+    stay."""
+    for name in ("Bothersome Noisemaker", "Hedge Whisperer"):
         assert _wakes(name) == pytest.approx(_wakes(name, LIMITED), abs=0.001)
+
+
+# red before: both stood at our own reading, .468 and .277
+def test_a_body_that_asks_what_its_player_has_wakes_at_the_average_decks_share():
+    """Tough Cookie's animation asks for a noncreature artifact of yours, on .832 of the
+    average deck's turns with a Cookie (and its Food) out and on .877 of its players':
+    .656 x .949. Barad-dûr's for a creature that died, alike in both."""
+    assert _wakes("Tough Cookie") == pytest.approx(0.656 * 0.949, abs=0.001)
+    assert _wakes("Barad-dûr") == pytest.approx(0.686, abs=0.001)
 
 
 def test_each_amass_of_the_count_is_a_body_or_a_counter_more():
@@ -300,10 +319,13 @@ def test_a_step_of_its_own_body_is_taken_as_often_as_it_was():
 
 
 def test_a_price_of_what_else_there_is_keeps_its_own_share():
-    """Westvale Abbey gives five creatures up to turn: a ceiling of .228, far above ours,
-    so its back stands as often as the kind's curve says."""
-    _card, how = _paid_turning("Westvale Abbey // Ormendahl, Profane Prince")
+    """Kindly Stranger turns at delirium: .393 a copy at most, and nobody counted the
+    graveyards, so her back stands as often as the kind's curve says. Westvale Abbey gives
+    five creatures up to turn, which its players have no oftener than anyone: .228."""
+    _card, how = _paid_turning("Kindly Stranger // Demon-Possessed Witch")
     assert how.uses == ()
+    _card, how = _paid_turning("Westvale Abbey // Ormendahl, Profane Prince")
+    assert sum(how.uses) == pytest.approx(0.228, abs=0.001)
 
 
 def test_the_kinds_board_reads_no_payment_of_the_card():
@@ -381,9 +403,11 @@ def test_a_condition_asked_as_it_resolves_is_still_asked():
 
 
 def test_a_return_other_cards_set_off_is_only_brought_down():
-    """Three Clues given up in a turn, .017 a game (it read .53): the condition is in
-    the count, and the number takes no share of it off again."""
-    assert _put("Briarbridge Patrol")[0] == pytest.approx(0.0169 * 0.95, abs=0.001)
+    """Three Clues given up in a turn, .017 a game (it read .53), .757 of it in the
+    average deck; the condition is in the count, and the number takes off it only that a
+    creature card is in the hand (.63)."""
+    three_clues = 0.0169 * 0.757 * 0.95 * 0.63
+    assert _put("Briarbridge Patrol")[0] == pytest.approx(three_clues, abs=0.001)
     assert _put("Briarbridge Patrol", LIMITED)[0] > 0.4
     # a combat it did damage in, the opponent at 10 or less: .013
     assert _put("Bloodfeather Phoenix")[0] <= 0.0128
@@ -612,8 +636,10 @@ def test_a_land_put_from_the_hand_comes_as_often_as_it_was_used():
         made, used = _mana(name)
         assert made == pytest.approx(uses, abs=0.01)
         assert 0.33 * made < used < 0.47 * made
-    # each use gives a creature up: .72 lands at the very most, at .16 each
-    assert 0.08 < _mana("Zimone and Dina")[1] < 0.17
+    # each use gives a creature up, on own turn 7 to 9: .72 lands so late are of use for
+    # .05 mana (one put on turn 3 for .77, on turn 7 for .04)
+    assert _mana("Zimone and Dina")[0] == pytest.approx(0.722, abs=0.001)
+    assert 0.03 < _mana("Zimone and Dina")[1] < 0.08
 
 
 def test_an_amount_counted_on_the_board_is_held_from_each_cast():

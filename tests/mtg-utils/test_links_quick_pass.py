@@ -37,7 +37,7 @@ from mtg_utils._proof_kit import coverage as cv
 TABLE = Path(qp.__file__).parents[2] / "data" / "quick_pass.json"
 #: sha256 of data/quick_pass.json: batch 1's rows as fixed, then each later batch's rows
 #: and `out` keys appended by tools/box/merge_quick_pass_table.py (re-pinned at each batch)
-TABLE_SHA256 = "2282859e1eb459f985979716107afacb39b1d491f528bb2db17c9f1d3aa46483"
+TABLE_SHA256 = "691727af92196f9e5ad0dc3e235235b3af0f514aa15ed57e77e80f56518a77b0"
 BOARD_NAMES = ("limited", "brawl", "commander")
 
 #: (row, board) -> the hand value (hand.py's last column), its family's card entry
@@ -213,8 +213,6 @@ OUT_CASES = [
     # never met on the counted cast
     ("Rapid Augmenter", "boost", bi.CONDITIONAL),
     ("Woe Strider", "boost", bi.CONDITIONAL),
-    # the card's own choice as it enters (a Siege's mode)
-    ("Hollowmurk Siege", "ability", ab.CONDITIONAL),
 ]
 
 

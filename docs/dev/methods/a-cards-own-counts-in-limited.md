@@ -3,9 +3,9 @@ title: A card's own counts in limited: its casts, the uses of its abilities, its
 files:
   - mtg-utils/src/mtg_utils/data/own_counts.json
 kind: measured
-script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast), then add_still.py (impact/own-shares/: `still`), then write_hands.py and write_mantle.py (impact/mend-judged-top-price/: `drawn`, `hand_given`, Lunarch Mantle's `handed`), then counts.py and write_shares.py (impact/mend-judged-top-often/), then hands.py and write_hands.py (impact/known-top-a/: `hand_given`, `cards`, `exchanged`, Narset's `drawn`)
+script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast), then add_still.py (impact/own-shares/: `still`), then write_hands.py and write_mantle.py (impact/mend-judged-top-price/: `drawn`, `hand_given`, Lunarch Mantle's `handed`), then counts.py and write_shares.py (impact/mend-judged-top-often/), then hands.py and write_hands.py (impact/known-top-a/: `hand_given`, `cards`, `exchanged`, Narset's `drawn`), then asks.py, count.py, scale.py and write_scale.py (impact/ceilings/: `average`)
 sha256:
-  - 865a44433939b214375788a195a4a0f75223dbc5f55d594e3710c7620ca4d6fc
+  - ffc3147643e0f9ed85c60663033460cc1567b3a246825746eec8ca0cd3294f07
 ---
 
 ## WHAT IT DOES
@@ -24,8 +24,8 @@ only how often the card is cast is its own.
 
 An ability is named by the key of its printed paragraph (`_card_ir/unit_text.paragraph_key`); no words stand in the file.
 Each entry carries its mark, set by `links/own_counts.lines` from the typed unit: `own` (the card itself sets it off: the
-count takes the place of our reading), `ceiling` (it asks what else its player has: our reading comes down to the count and
-never up; `ceiling_times` where the decks that hold the card have less of the asked kind than the average deck), `printed
+count takes the place of our reading), `ceiling` (it asks what else its player has: with an `average` beside it the count times that share is
+read, or bounds our reading, below; without one our reading comes down to the count, `ceiling_times` it on the one line that has that, and never up), `printed
 only` (other cards set it off), and from the count itself `silent` (a trigger logged less than once in a hundred copies, or an
 activated ability nobody used once: a player's own use is always in the log, so a rare one keeps its small count) and `at least` (below).
 Beside a mark of the count itself the file
@@ -184,6 +184,20 @@ gets the counters, for the turn (CR 702.165a), and the log names both by one abi
 3,894 of those with one creature gone, .719 were the other's: printed power 2.15, and the two counters. The card's own dealt 2.63 as it
 came and 2.22 later (54 and 59 turns on which the opponent's life fell and nothing else could have done it): 2.93 a use. LOW: on such turns
 the other creature dealt 6.7 where 3.5 is printed on it.
+
+**What the average deck has of the thing a line asks for** (`average`, beside the `ceiling` lines). "Activate only if you control a legendary
+creature": the players who hold the card build for it, so their count is no average deck's. `asks.py` reads from the typed tree what each such line asks for
+(540 lines: what must be out, tapped, given up, have attacked, have entered or died that turn; a chance, or a number where each use takes some away).
+`count.py` counts that thing, one set at a time, in the same games, at the end of each of the player's own turns up to the last on which the line is used: for
+every deck of the card's sets (A), and for the decks that hold the card on their turns without a copy out (H). What is there beyond H on their turns with a copy
+out is the card's own (its body, the tokens it makes: o), and comes to both alike: `average` = (A + o) / (H + o), of two chances the one or the other
+(`scale.py`), each own turn weighed by the line's uses on it. Where the thing is an event (an artifact that came this turn) no own part is taken.
+A share of .95 and over is no difference: the line is marked `own` (its `set_off` stays `ceiling`), 145 lines; but where the holders have under .9 of what
+anyone has, and it is no rarity (.1 and over for both), the share is over 1 (26 lines, most of them cards that eat what they ask for). 232 lines have an `average`.
+Under 1 the product is read. Over 1 the holders' count is the least that is read and the product the most, and our own figure stands between the two: nobody
+saw what the average deck would do with more. The other
+144 stay without: nobody can count what a graveyard holds, evidence, energy, exploit, a second spell of a turn before, power put on by others. The control: the
+kinds in play by set of an earlier count (`known.py`) agree. Thirteen lines were aimed at a kind the card itself is, and are marked `own` by the tree.
 
 **A small hand** (`hand`, beside a card's casts). "If you would draw a card while you have no cards in hand" is no ability the log lists. Counted
 instead: of the player's own turns that began with the card out, the share whose hand held no more before the draw. Blood Scrivener .127 of 14,727

@@ -144,6 +144,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     triggers_only_once,
     unit_repeats,
     waits_for_a_nth_counter,
+    watches_own_action,
     works_only_from_graveyard,
     zone_change_origins,
 )
@@ -755,6 +756,9 @@ class DrawLink:
     #: (discarded — Wheel of Fortune) or ``library`` (shuffled in — Midnight
     #: Clock); ``""`` otherwise. A wheel.
     hand: str = ""
+    #: How long that hand may still be played from exile ("Until the end of your next
+    #: turn, you may play cards exiled this way"), a window as :attr:`window`'s.
+    hand_played: str = ""
     #: Whether the amount is counted off what the same ability discarded or
     #: moved ("draws cards equal to the greatest number of cards a player
     #: discarded this way" — Windfall), against a fixed number (Wheel of
@@ -811,6 +815,9 @@ class DrawLink:
     #: them looked at or chosen, no filter, no condition): a land among them is played,
     #: never cast (CR 305.9).
     unsorted_top: bool = False
+    #: Whether that top is looked at by a trigger on your own scry or surveil, after
+    #: you have said what lies there.
+    arranged: bool = False
     #: Whether a play is limited to cards a filter names (Mystic Forge's
     #: artifact and colorless spells; Courser of Kruphix's lands).
     narrowed: bool = False
@@ -1387,6 +1394,7 @@ class _Hand:
     as_many: bool = False
     returned: int | None = 0
     hand: str = ""
+    hand_played: str = ""
     keep_for_life: int | None = None
     loss_if: bool = False
     unless_paid: bool = False
@@ -1557,6 +1565,10 @@ def _takes(
                 out.hand = str(getattr(node, "destination", "")).lower()
             elif getattr(node, "destination", None) == "Library":
                 out.returned = _add(out.returned, 1)
+        elif tag == "GrantCastingPermission" and out.hand == "exile":
+            permission = getattr(node, "permission", None)
+            if tag_of(permission) == "PlayFromExile":
+                out.hand_played = _window(getattr(permission, "duration", None))
         elif tag == "ChooseDrawnThisTurnPayOrTopdeck":
             n, _kind, _counts = count_amount(getattr(node, "count", None))
             out.returned = _add(out.returned, n)
@@ -2323,6 +2335,7 @@ def _gain_facts(read: _Read, at: int, whose: str, hands: _Hands) -> dict[str, An
         "loss_unless": took.loss_unless,
         "unless": took.unless,
         "hand": took.hand,
+        "hand_played": took.hand_played,
         "keep_for_life": took.keep_for_life,
     }
 
@@ -3825,6 +3838,15 @@ def _itself_back(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     return DrawLink(whose="yours", amount=1, amount_kind="fixed", counts="", **facts)
 
 
+def _aimed_before(read: _Read, at: int) -> _Step | None:
+    """The ``TargetOnly`` before ``at``: what "that card" there was chosen as ("choose
+    target instant or sorcery card in your graveyard, then roll a d20 ... You may put
+    that card on top of your library")."""
+    return next(
+        (s for s in reversed(read.steps[:at]) if tag_of(s.node) == "TargetOnly"), None
+    )
+
+
 def _graveyard_bounce(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     """A ``Bounce`` of cards in a graveyard (``reads.graveyard_recursion``'s
     legacy shape: its subject carries ``InZone: Graveyard``, or is the cards
@@ -3836,10 +3858,7 @@ def _graveyard_bounce(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     chose = target
     multi = None
     if tag_of(target) == "ParentTarget":
-        earlier = next(
-            (s for s in reversed(read.steps[:at]) if tag_of(s.node) == "TargetOnly"),
-            None,
-        )
+        earlier = _aimed_before(read, at)
         if earlier is None:
             return None
         chose = getattr(earlier.node, "target", None)
@@ -4419,6 +4438,8 @@ def _library_put(read: _Read, at: int) -> DrawLink | None:
     step = read.steps[at]
     node = step.node
     target = getattr(node, "target", None)
+    if tag_of(target) == _PARENT:
+        target = getattr(getattr(_aimed_before(read, at), "node", None), "target", None)
     zone = _zone_of(target)
     whose = _hand_owner(target)
     mill = None if zone else milled_set(read.root, node)
@@ -4619,6 +4640,8 @@ def _just_set_aside(read: _Read, at: int) -> tuple[str, int, str, str] | None:
         # "you may cast a spell from among cards exiled this way"
         most = permission_play_limit(node)
         return ("Exile", most, "", "") if most else None
+    if _countered_then_exiled(read.steps, at):
+        return ("Exile", 1, "", "")
     if (
         before is None
         or before.body != read.steps[at].body
@@ -4634,9 +4657,9 @@ def _just_set_aside(read: _Read, at: int) -> tuple[str, int, str, str] | None:
         tag_of(before.node) == "ChangeZone"
         and getattr(before.node, "destination", None) == "Exile"
         and _zone_of(target) == "Graveyard"
-        and _graveyard_of(target) == "yours"
+        and (whose := _graveyard_of(target)) in ("yours", "theirs")
     ):
-        return ("Graveyard", 1, "yours", _grave_kind(target) or "spells")
+        return ("Graveyard", 1, whose, _grave_kind(target) or "spells")
     if (
         tag_of(before.node) == "ChangeZone"
         and getattr(before.node, "destination", None) == "Exile"
@@ -4645,6 +4668,18 @@ def _just_set_aside(read: _Read, at: int) -> tuple[str, int, str, str] | None:
     ):
         return ("Exile", 1, "", "")
     return None
+
+
+def _countered_then_exiled(steps: list[_Step], at: int) -> bool:
+    """Whether the instruction at ``at`` casts the spell the two before it have
+    countered and exiled ("If that spell is countered this way, exile it ... You may
+    cast that card": Kheru Spellsnatcher)."""
+    before = [step.node for step in steps[:at] if step.body == steps[at].body]
+    return (
+        tag_of(steps[at].node) == "CastFromZone"
+        and [tag_of(node) for node in before[-2:]] == ["Counter", "ChangeZone"]
+        and getattr(before[-1], "destination", None) == "Exile"
+    )
 
 
 def _one_there(read: _Read, at: int) -> bool:
@@ -4737,6 +4772,7 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
     looked: int | None = None
     kind, counts = "unknown", ""
     source = ""
+    seen_top = False
     if earlier is not None:
         if tag_of(earlier) == "Dig":
             looked, _kind, _counts = count_amount(getattr(earlier, "count", None))
@@ -4746,6 +4782,11 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
                 if isinstance(keep, int) and keep < SEARCH_COUNT_CAP
                 else (None, "unknown")
             )
+            if amount == 0 and looked:
+                # "look at the top card of your library. You may cast that card": a look
+                # that keeps none leaves the choice, of one card, to this permission
+                amount = 1
+                seen_top = looked == 1
             source = _source(read, earlier)
         elif tag_of(earlier) in ("ExileFromTopUntil", "RevealUntil"):
             amount, kind = 1, "fixed"
@@ -4847,11 +4888,21 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
         # "if you control an outlaw, exile the top card of your library. … you may
         # play that card": the condition stands on the exile, the play is under it
         facts["conditional"] = True
-    return DrawLink(
-        unsorted_top=tag_of(earlier) in ("ExileTop", "RevealTop")
+    if _countered_then_exiled(read.steps, at):
+        facts["conditional"] = True  # "if that spell is countered this way"
+    unsorted = seen_top or (
+        tag_of(earlier) in ("ExileTop", "RevealTop")
         and looked is None
         and not narrowed
-        and not facts.get("conditional"),
+        and not facts.get("conditional")
+    )
+    return DrawLink(
+        unsorted_top=unsorted,
+        # "Whenever you scry or surveil, look at the top card" (CR 701.22a, 701.25a):
+        # the card on top is one its player has just arranged
+        arranged=unsorted
+        and read.unit is not None
+        and any(watches_own_action(read.unit, one) for one in ("Scry", "Surveil")),
         whose="yours",
         amount=amount,
         amount_kind=kind,
@@ -5957,7 +6008,11 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
     ]
     # one card exiled from the cards looked at and played, the rest gone in a random
     # order: the look itself chooses nothing
-    taken = {link.unit for link in out if link.route == "play" and link.takes}
+    taken = {
+        link.unit
+        for link in out
+        if link.route == "play" and (link.takes or link.looked)
+    }
     out = [
         replace(link, amount=0)
         if link.route == "select" and link.unit in taken

@@ -69,6 +69,7 @@ from mtg_utils._analysis.links.effect_events import (
     LOSES,
     OF_A_KIND,
     OTHERS,
+    STORM,
     X_AMOUNT,
     EffectEventLink,
     card_effect_event_links,
@@ -205,6 +206,9 @@ def _of_its_own(link: EffectEventLink) -> str:
 
 def _admitted(link: EffectEventLink) -> bool:
     counted = link.second_of or _of_its_own(link)
+    if link.own_condition and link.asks is not None and taken(link.branch) is not None:
+        # the arm an "instead" gives: its condition is the link's own, read once
+        link = replace(link, branch=())
     return not link.conditional or bool(counted) or qp.admits(link)
 
 
@@ -249,8 +253,14 @@ def _untapped(link: EffectEventLink, board: Board, turn: int) -> float | None:
 
 def _each(card: dict, link: EffectEventLink, board: Board, turn: int) -> float:
     """The events of one use on own turn ``turn``: its printed number, the creatures an
-    untap of all of them finds tapped (:func:`_untapped`), or the X that turn's lands
-    leave mana for (``how_many.x_paid``)."""
+    untap of all of them finds tapped (:func:`_untapped`), the X that turn's lands
+    leave mana for (``how_many.x_paid``), or for storm the other spells of the turn it
+    is cast on (``how_many.BESIDE_IT``: the asking cards' own casts; HIGH where one is
+    cast after it, LOW without an opponent's, and LOW by half and more for a card whose
+    player builds a turn of spells)."""
+    if link.verb == STORM:
+        cast = how_many.levels(how_many.BESIDE_IT, board, turn, out=False, itself=False)
+        return sum(n * share for n, share in cast)
     if link.count is not None:
         tapped = _untapped(link, board, turn)
         if tapped is not None:

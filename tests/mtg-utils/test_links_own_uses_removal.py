@@ -262,13 +262,14 @@ def test_a_token_given_up_for_an_offer_taken_was_there():
 
 
 def test_two_prices_of_a_card_are_each_paid_as_often_as_counted():
-    """Greta, Sweettooth Scourge gives a Food up for a +1/+1 counter, .305 a copy at
-    most, and for a card, .362 at most (G793): the first as often as counters are put,
-    .29 with what is delivered in time (.95)."""
+    """Greta, Sweettooth Scourge gives a Food up for a +1/+1 counter, .305 a copy, and
+    for a card, .362 (G793); the average deck has .728 Foods with her own out where her
+    players have 1.279, so .569 and .556 of them."""
     parts = _parts("Greta, Sweettooth Scourge")
     counters = _parts("Greta, Sweettooth Scourge", family="boosts")["counters placed"]
-    assert counters == pytest.approx(0.29, abs=0.01)
-    assert parts["yours: paid token"] == pytest.approx(counters + 0.362, abs=0.01)
+    assert counters == pytest.approx(0.305 * 0.569 * 0.95, abs=0.002)
+    paid = 0.305 * 0.569 + 0.362 * 0.556
+    assert parts["yours: paid token"] == pytest.approx(paid, abs=0.002)
 
 
 # invariant: the count holds the refusals too
@@ -296,25 +297,36 @@ def test_a_ceiling_on_the_cards_own_end_is_all_of_it():
 
 
 def test_a_ceiling_holds_that_the_price_was_there():
-    """High Market, "{T}, Sacrifice a creature: You gain 1 life", .883 a copy at most,
-    and Susur Secundi, Void Altar, "Sacrifice a creature: Draw cards", .294: each use
-    with a creature to give up (CR 602.2b), so none is taken off below the ceiling."""
-    assert _use("High Market", 1).mark == oc.CEILING
-    assert _use("Susur Secundi, Void Altar", 1).mark == oc.CEILING
+    """High Market, "{T}, Sacrifice a creature: You gain 1 life", .883 a copy, and Susur
+    Secundi, Void Altar, "Sacrifice a creature: Draw cards", .294: each use with a
+    creature to give up (CR 602.2b), so none is taken off. The first one's players have
+    no more creatures than anyone; the second one's, who give theirs up, 2.52 where the
+    average deck has 2.82."""
+    assert _use("High Market", 1).set_off == oc.CEILING
+    assert _use("Susur Secundi, Void Altar", 1).average == pytest.approx(1.118)
     given = [
         _parts(n)["yours: paid"] for n in ("High Market", "Susur Secundi, Void Altar")
     ]
-    assert given == pytest.approx([0.883, 0.294], abs=0.002)
+    assert given == pytest.approx([0.883, 0.294 * 1.118], abs=0.002)
 
 
 # invariant: our reading, 1.11 creatures given up, is under the ceiling, 2.67 uses a copy
 def test_a_ceiling_brings_no_price_up():
-    name = "Goblin Bombardment"
+    """Chthonian Nightmare's price asks for energy too, which no log shows: 1.709 a copy
+    at most, and ours stays under it."""
+    name = "Chthonian Nightmare"
     use = _use(name, 0)
     assert use.mark == oc.CEILING
-    paid = _parts(name)["yours: paid"]
-    assert paid == pytest.approx(1.332, abs=0.005)  # (4.2 turns out, 3.5 for its kind)
-    assert paid < sum(use.uses)
+    assert 0.2 < _parts(name)["yours: paid"] < 0.5 < sum(use.uses)
+
+
+# red before: 1.33, once a turn it is out at the condition value
+def test_a_creature_is_given_up_as_often_as_the_average_deck_has_one():
+    """Goblin Bombardment, "Sacrifice a creature: This enchantment deals 1 damage to any
+    target": 2.673 a copy where its players have 2.95 creatures out, the average deck
+    2.62."""
+    paid = _parts("Goblin Bombardment")["yours: paid"]
+    assert paid == pytest.approx(2.673 * 0.886, abs=0.005)
 
 
 def test_a_ceiling_brings_a_reading_down():

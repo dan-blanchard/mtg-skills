@@ -95,6 +95,8 @@ from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirro
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
@@ -818,10 +820,17 @@ def _unless(root: object, node: object) -> tuple[str, int | None]:
     return tag, cost_mana_asked(cost) if tag == "Mana" else None
 
 
-def _sent_back(node: object) -> str:
+def _sent_back(node: object, steps: Sequence[_Step]) -> str:
     """Where an instruction sends a spell of the stack without countering it
-    (:data:`SENT_BACK`); ``""`` for any other."""
+    (:data:`SENT_BACK`, or "exile target spell" where its owner may not cast it from
+    there at once: ``effect_events.SPELL_RETURNED``); ``""`` for any other."""
     where = SENT_BACK.get(tag_of(node) or "", "")
+    if tag_of(node) == "ChangeZone" and getattr(node, "destination", None) == "Exile":
+        again = any(
+            tag_of(getattr(step.node, "grantee", None)) == "ObjectOwner"
+            for step in steps
+        )
+        where = "" if again else "exile"
     names = where and "spell" in stack_object_kinds(getattr(node, "target", None))
     return where if names else ""
 
@@ -838,7 +847,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> CounteringLink:
     step = steps[at]
     node = step.node
     obj = _named_object(read, steps, at, node)
-    sent = _sent_back(node)
+    sent = _sent_back(node, steps)
     if sent:
         obj = _on_the_stack(obj)
     whose = _whose(obj, read)
@@ -911,7 +920,7 @@ def _root_links(read: _Read) -> list[CounteringLink]:
     return [
         _link(read, steps, at)
         for at, step in enumerate(steps)
-        if tag_of(step.node) in EFFECT_READS or _sent_back(step.node)
+        if tag_of(step.node) in EFFECT_READS or _sent_back(step.node, steps)
     ]
 
 

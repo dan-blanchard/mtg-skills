@@ -873,8 +873,13 @@ def counted_with_the_tokens(card: dict, paid: DeathLink) -> bool:
     """Whether what a leave link of ``card`` gives up is off the tokens the card makes
     already (:func:`given_to_another`), so no removal's loss (G770 (3), G777 (3): one
     price, one family)."""
-    paid = replace(paid, own_use=None)  # its count is no other link
-    return any(one.paid == paid for one in _given_up(card))
+    return any(_which(one.paid) == _which(paid) for one in _given_up(card))
+
+
+def _which(paid: DeathLink) -> tuple[object, ...]:
+    """What tells one leave link of a card from its others, whatever its line's count
+    has lifted of what it asks (``own_counts.on``): it is no other link by that."""
+    return (paid.card, paid.ability, paid.route, paid.role, paid.whose, paid.narrowed)
 
 
 def given_to_another(card: dict, board: Board) -> Mapping[str, float]:

@@ -528,9 +528,9 @@ def test_a_creature_that_untaps_as_it_deals_its_damage_has_vigilance():
 @pytest.mark.parametrize(
     ("name", "family", "part", "low", "high"),
     [
-        # the upkeep's .365 life, the land played .921 times a copy for its kind's .795:
-        # .423, under the .764 its own upkeep line was logged at
-        ("Inventors' Fair", "life", "yours", 0.41, 0.435),
+        # .764 upkeeps logged a copy, three artifacts there on .78 as many turns of the
+        # average deck as of its own: .595, x .95
+        ("Inventors' Fair", "life", "yours", 0.55, 0.58),
         # its {2}{W} line .174 a copy (a Treasure must be there), x .95: .165
         ("Discerning Financier", "card draw", "yours", 0.155, 0.175),
         # .889 casts x 3 cards and at most .815 upkeeps x 3: 5.11

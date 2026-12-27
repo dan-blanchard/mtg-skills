@@ -1006,6 +1006,8 @@ def _count_key(q: object) -> tuple[str, int]:
         times, q = getattr(q, "factor", 0), getattr(q, "inner", None)
         if times < 1:
             return "", 0
+    if beside := how_many.past_the_first(q):
+        return beside, times
     more = getattr(q, "offset", 0) if tag_of(q) == "Offset" else 0
     if more > 0:
         key, each = _count_key(getattr(q, "inner", None))
@@ -2552,6 +2554,8 @@ def _attach_link(
     )
     if not itself and _attaches_itself(tree, unit, node):
         itself = True
+    if itself and _attaches_what_it_puts(tree, unit, node):
+        itself = False
     recipient = "yours" if tag_of(target) in OBJECT_FILTER_TAGS else "unknown"
     whom = _whom(tree, unit, node, target, recipient, group=False)
     if whom is None:
@@ -2834,6 +2838,23 @@ def _attaches_itself(tree: ConceptTree, unit: AbilityUnit, node: object) -> bool
         and tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
         and bool(unit.effects)
         and unit.effects[0].node is node
+    )
+
+
+def _attaches_what_it_puts(tree: ConceptTree, unit: AbilityUnit, node: object) -> bool:
+    """Whether an ``Attach`` that names no attachment is of the card the instruction
+    before it puts onto the battlefield, on a face that can't be attached itself (CR
+    301.5, 303.4): "Return target Equipment card from your graveyard to the battlefield
+    attached to a creature you control"."""
+    if _ATTACHERS & set(tree.card_subtypes):
+        return False
+    done = [effect.node for effect in unit.effects]
+    at = next((i for i, one in enumerate(done) if one is node), 0)
+    before = done[at - 1] if at else None
+    return (
+        tag_of(before) == "ChangeZone"
+        and getattr(before, "destination", None) == "Battlefield"
+        and tag_of(getattr(before, "target", None)) in OBJECT_FILTER_TAGS
     )
 
 
