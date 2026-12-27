@@ -521,6 +521,10 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-26: [small faults the last looks left](0070/2026-12-26-small-faults-the-last-looks-left.md)
 - 2026-12-26: [the line of 2026-12-25 and 26: what was joined, and what the joining settled](0070/2026-12-26-the-line-of-the-25th-and-26th.md)
 - 2026-12-26: [a rule may read a whole line, an event, a chapter and an otherwise](0070/2026-12-26-a-rule-may-read-a-whole-line-and-an-event.md)
+- 2026-12-26: [a second cast as often as it was counted, a counted line's boosts, and what is done instead, otherwise or unless](0070/2026-12-26-the-line-of-the-26th.md)
+- 2026-12-26: [a counted line's boosts, and the stay of what is no body](0070/2026-12-26-a-counted-lines-boosts-and-the-stay-of-what-is-no-body.md)
+- 2026-12-26: [a second cast comes as often as it was counted](0070/2026-12-26-a-second-cast-comes-as-often-as-it-was-counted.md)
+- 2026-12-26: [what is done instead, otherwise, or unless somebody does something else](0070/2026-12-26-done-instead-otherwise-or-unless.md)
 
 ## Consequences
 
