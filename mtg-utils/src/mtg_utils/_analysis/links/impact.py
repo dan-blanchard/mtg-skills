@@ -7016,7 +7016,9 @@ def as_cycled(card: dict, link: DeathLink, board: Board) -> float:
     from mtg_utils._analysis.links.draw_impact import cycled_share
     from mtg_utils._analysis.links.own_casts import from_the_hand
 
-    return cycled_share(card) if from_the_hand(card, link, board) is board else 1.0
+    return (
+        cycled_share(card, board) if from_the_hand(card, link, board) is board else 1.0
+    )
 
 
 #: The per-tree memo attribute :func:`card_value` keeps its values under

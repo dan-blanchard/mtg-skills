@@ -106,10 +106,11 @@ def test_the_data_file_is_the_scripts_byte_for_byte():
     ``impact/e37/draws.json``; slice 2b stated the condition's unit gap in
     its ``reads_rule``), copied unchanged but for ``their_choice`` and
     ``card_to_discard`` (``impact/counts3-b/make_*.py``) and ``given_up``
-    (``impact/mend-body-step/given_up.py``): its digest is pinned."""
+    (``impact/mend-body-step/given_up.py``) and ``cycled.nonland.cast``
+    (``impact/mend-hand-and-words/cast_share.py``): its digest is pinned."""
     raw = files("mtg_utils").joinpath("data/general_inputs.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "4d2d28c585e7058967fccc6cd948d8f79f75f1c004e3aab5a96052618bc20bf5"
+        "019b40f7e72e44eb43a71b133fe56f438fd98ce5cf2ac3654e1f4b62cd62dc6d"
     )
 
 
@@ -122,6 +123,7 @@ def test_the_general_inputs():
     assert TOKEN == 0.6983
     assert CYCLED == 0.3125
     assert _fig("cycled", "land", "value") == 0.0604
+    assert _fig("cycled", "nonland", "cast", "value") == 0.4787
     fields = ("per", "population", "source", "status", "boards")
 
     def walk(node: dict, path: str, held: dict) -> None:

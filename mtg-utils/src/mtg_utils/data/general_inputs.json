@@ -114,7 +114,14 @@
      0.2876,
      0.3392
     ],
-    "measured_on_mana": 2
+    "measured_on_mana": 2,
+    "cast": {
+     "value": 0.4787,
+     "per": "copies cast per seen copy of a nonland card with cycling, the population `value` was measured on",
+     "population": "nonland cards with cycling {2}, every route (plain cycling and landcycling / typecycling pooled; 76 card-sets, 2,533,639 seen copies), 17 sets; carried to every other cycling cost and to Brawl and Commander",
+     "source": "impact/mend-hand-and-words/cast_share.py over impact/e35a/cycling.SET.json cards (mana_in 2, every verb, front face no land), 25 files read in name order (sha256 of them joined 380a32ce0edb4970af5a8ecfc28b641c69c206be9fd1b981243b3b2333c5f46a); drafts/review-e35a.md F4 0.479; ruling G804",
+     "status": "measured"
+    }
    },
    "land": {
     "value": 0.0604,

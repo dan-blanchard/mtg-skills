@@ -167,14 +167,24 @@ def _rest(
         if one.counted and (one.taps if what == TAP else one.takes == what)
     ]
     if what == HAND:
-        left = 1 - math.fsum(own.casts) - math.fsum(one.uses for one in spent)
-        return _spread(left, own.casts)
+        return _spread(cast("float", left_in_hand(card, spent)), own.casts)
     if not _one_faced(card):
         return None
     if what == TAP:
         return _turns_left(card, board, tree, index, spent) if spent else None
     left = left_to_end(card, spent)
     return None if left is None else _spread(left, own.casts)
+
+
+def left_in_hand(card: dict, spent: Sequence[Line] | None = None) -> float | None:
+    """The copies of ``card`` seen that are neither cast nor thrown away from the hand
+    by a counted line, ``None`` where its casts are not counted."""
+    own = own_counts.of(card)
+    if own is None:
+        return None
+    if spent is None:
+        spent = [one for one in lines_of(card) if one.takes == HAND and one.counted]
+    return max(0.0, 1 - math.fsum(own.casts) - math.fsum(one.uses for one in spent))
 
 
 def left_to_end(card: dict, spent: Sequence[Line] | None = None) -> float | None:

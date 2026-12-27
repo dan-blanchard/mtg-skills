@@ -67,8 +67,8 @@ def _accounts(name, board=COUNTED):
         # a card for a land played and one for a spell cast, .512 of each
         ("The Endstone", "draw", "yours", 1.024),
         # its cycling, at most .498 by its casts, is no "or" to its return from the
-        # graveyard: .3125 + .188
-        ("Eldrazi Ravager", "draw", "yours", 0.501),
+        # graveyard: .299 + .188
+        ("Eldrazi Ravager", "draw", "yours", 0.487),
     ],
 )
 def test_what_two_lines_did_adds_up(name, family, part, figure):
@@ -102,25 +102,35 @@ def test_what_a_counted_line_hands_over_does_not_get_the_rest_of_itself():
 
 
 @pytest.mark.parametrize(
-    ("name", "cycled"),
+    ("name", "low", "high"),
     [
-        # cast .828 and .798 times: .172 and .202 at most are left to throw away
-        ("Scrounging Skyray", 0.172),
-        ("Marauding Mako", 0.202),
-        # cast .486 and .654 times: more is left than the .3125 such cards are cycled
-        ("Trip Up", 0.3125),
-        ("Gallant Strike", 0.3125),
+        # G804: .3125 x (1 - casts) / (1 - .479), .6 of what the casts leave
+        ("Scrounging Skyray", 0.100, 0.107),  # cast .828
+        ("Marauding Mako", 0.118, 0.124),  # cast .798
+        ("Gallant Strike", 0.204, 0.211),  # cast .654
+        ("Trip Up", 0.305, 0.311),  # cast .486
     ],
 )
-def test_a_cycling_nobody_counted_gets_what_the_casts_leave(name, cycled):
+def test_a_cycling_nobody_counted_is_used_as_often_as_its_kind_was(name, low, high):
     card = testkit.test_card(name)
-    assert _figure(name, "draw") == pytest.approx(cycled, abs=0.002)
+    assert low < _figure(name, "draw") < high
+    assert low < di.cycled_share(card, COUNTED) < high
+    # no count of the card's own casts is read on Brawl
+    assert di.cycled_share(card, BOARDS["brawl"]) == pytest.approx(0.3125)
     [link] = [one for one in card_draw_links(card) if one.cycling]
     read = oc.on(card, link, COUNTED).own_use
     assert read is not None
     assert read.mark == oc.REST
     assert not read.holds
     assert sum(read.uses) + sum(oc.of(card).casts) == pytest.approx(1, abs=0.001)
+
+
+def test_a_counted_cycling_is_its_count():
+    """Webstrike Elite was cast .529 times and cycled .312: the pooled figure is what
+    stands behind its count, not .6 of what its casts leave."""
+    card = testkit.test_card("Webstrike Elite")
+    assert di.cycled_share(card, COUNTED) == pytest.approx(0.3125)
+    assert 0.308 < _figure("Webstrike Elite", "draw") < 0.316
 
 
 def test_the_rest_of_a_copy_was_never_seen_to_have_its_target():
@@ -284,6 +294,13 @@ def test_the_mana_of_a_creature_gets_the_turns_its_other_tap_leaves():
     .75 of them: 2.02 to 2.04 are left for mana, never the 2.8 it has in all."""
     made = _figure("Llanowar Loamspeaker", "mana", "made")
     assert 1.95 < made < 2.05
+
+
+# invariant: holds on the base, and fails where ``shares._turns_left`` takes nothing off
+def test_the_mana_ability_nobody_counted_gets_the_turns_the_counted_tap_leaves():
+    """Twitching Doll's counted tap (given up for Spiders) takes turns its mana
+    cannot be made on: 2.68 mana a copy, 2.86 with nothing taken off."""
+    assert 2.64 < _figure("Twitching Doll", "mana", "made") < 2.72
 
 
 def test_mana_nobody_counted_gets_no_ceiling_of_uses():

@@ -53,3 +53,8 @@ does so only sometimes, and for one its own three counts disagree by .05 of a co
 62 of limited's 7,226 cards (.248 of nonland play, .014 of land play), by the points above; none on another board. The largest: the Food artifacts, whose
 three life were read .85 times a copy though a third of them lay there to the end (2.5 to 1.5 life), and Lórien Revealed, cast or cycled
 (1.23 to 1.56 cards).
+
+**A cycling nobody counted** (G804, on limited). The copies not cast are not all cycled: a nonland card with counted casts and no count of
+its cycling is cycled .3125 / (1 - .479) of what its casts and other counted uses leave in the hand, .479 being the cast share of the very
+copies .3125 was measured on (`cycled.nonland.cast`, `impact/mend-hand-and-words/cast_share.py`). It replaces both the plain .3125 and
+"at most the rest": Scrounging Skyray .17 to .10, Marauding Mako .20 to .12, Gallant Strike .31 to .21.

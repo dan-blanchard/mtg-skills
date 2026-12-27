@@ -71,6 +71,7 @@ from mtg_utils._analysis.links import (
     land_uses,
     own_counts,
     rare_conditions,
+    shares,
     taken_together,
     turn_events,
     ways_inputs,
@@ -1783,17 +1784,40 @@ def _rides_on_cycling(link: DrawLink, card: dict) -> bool:
     )
 
 
-def cycled_share(card: dict, note: Note = None) -> float:
+def _cycling_counted(card: dict) -> bool:
+    """Whether the card's cycling has a count of its own."""
+    cycling = {
+        (tree.name, index)
+        for link in card_draw_links(card)
+        if link.cycling and (at := gates.unit_of(card, link)) is not None
+        for tree, index in (at,)
+    }
+    return any(
+        one.counted and (one.tree.name, one.index) in cycling
+        for one in shares.lines_of(card)
+    )
+
+
+def cycled_share(card: dict, board: Board, note: Note = None) -> float:
     """A cycling card's cycled share (``cycled``): the one pooled figure for a
     nonland card, plain cycling (CR 702.29a) and typecycling (CR 702.29e)
     alike, measured at {2} and carried to every other cost; a land with
-    cycling its own, by what the land is (``land_uses.cycled``)."""
+    cycling its own, by what the land is (``land_uses.cycled``). On a board
+    that reads own counts, a nonland card whose casts are counted and whose
+    cycling is not is cycled as the pooled population was of the copies it did
+    not cast (``cycled.nonland.cast``), on what the card's casts and its other
+    counted uses from the hand leave in the hand (G804)."""
     entry = "land" if is_land(card) else "nonland"
     _note(note, f"cycled/{entry}")
     own = land_uses.cycled(card) if entry == "land" else None
     if own is not None:
         return own
-    return float(_figure("cycled", entry, "value"))
+    pooled = float(_figure("cycled", entry, "value"))
+    if entry == "land" or not board.own_counts or _cycling_counted(card):
+        return pooled
+    if (left := shares.left_in_hand(card)) is None:
+        return pooled
+    return pooled * left / (1 - float(_figure("cycled", entry, "cast", "value")))
 
 
 def cycled_turns(card: dict, board: Board) -> tuple[tuple[int, float], ...]:
@@ -1801,7 +1825,7 @@ def cycled_turns(card: dict, board: Board) -> tuple[tuple[int, float], ...]:
     be cast on (a card is cycled in place of its cast)."""
     turns = cast_turns(printed_value(card), board, stays_as(card))
     total = sum(q for _t, q in turns)
-    share = cycled_share(card)
+    share = cycled_share(card, board)
     return tuple((t, q * share / total) for t, q in turns) if total else ()
 
 
@@ -1810,7 +1834,7 @@ def _cycled(link: DrawLink, card: dict, board: Board, note: Note) -> float:
     count where ``board`` reads one, else :func:`cycled_share`, at most what the counted
     casts leave of the copies (``shares``)."""
     own = own_counts.on(card, link, board)
-    share = cycled_share(card, own_counts.told(own, note))
+    share = cycled_share(card, board, own_counts.told(own, note))
     return sum(count for _turn, count in own_counts.level(own, ((1, share),)))
 
 

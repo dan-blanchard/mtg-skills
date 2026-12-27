@@ -76,8 +76,9 @@ if it came alone, and a copy of a land or an artifact as a creature.
 
 **The token a woken land's attack makes.** Den of the Bugbear's Goblin stood at half a round of each use (.31 a copy); it reads
 the tokens a use leaves at the turn's end, .64 over 1,846 uses, so .42 a copy (`turn_events.woken_attack`): 2.77 to 3.27
-points. Of the ten limited cards with a token inside a trigger the card hands out, seven others have their number and
-two their word; Reef Worm's second creature, made by the first's own death, has a word now.
+points. Of the ten limited cards with a token inside a trigger the card hands out, six others have their token's number (Reef Worm, Diamond
+Pick-Axe, There and Back Again, Furnace Reins, Sticky Fingers, Fake Your Own Death), Progenitor Mimic and Not Dead After All their word,
+and Down in the Valley neither; Reef Worm's second creature, made by the first's own death, has a word now.
 
 What the tuner reads: signals of seven cards and the interaction job of six move, none a preset. What blocks a creature is an
 opponent's: Dread Wight, Greater Werewolf, Lesser Werewolf, Joven's Ferrets, Master of Arms and Whip Vine gain the opponents'
