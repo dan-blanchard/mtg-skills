@@ -839,8 +839,8 @@ def one_use(
     if key == OWN_USES and got is not None:
         # after the first, as many as its event comes a turn
         got = 1 + (got - 1) * _a_turn(link, board)
-    if got is not None and got < 1 and _paid_for_the_count(link, card):
-        got = 1.0
+    if got is not None and _paid_for_the_count(link, card):
+        got = max(1.0, _where_some(key, asks, card, board, turn) or got)
     return None if got is None else got * times
 
 
@@ -848,7 +848,7 @@ def _paid_for_the_count(link: object, card: dict) -> bool:
     """Whether a use of ``link`` is one somebody logged paying for and the count is all
     it gives ("{1}, {T}: this creature deals X damage to any target, where X is the
     number of permanents you've sacrificed this turn"): nobody pays for none, so each
-    logged use found ONE at the least."""
+    logged use found ONE at the least (:func:`_where_some`)."""
     from mtg_utils._analysis.links import gates
 
     logged = getattr(link, "own_use", None)
@@ -859,6 +859,19 @@ def _paid_for_the_count(link: object, card: dict) -> bool:
         return False
     unit = at[0].units[at[1]]
     return unit.kind == "Activated" and len(unit.effects) == 1
+
+
+def _where_some(
+    key: str, asks: object, card: dict, board: Board, turn: int
+) -> float | None:
+    """The mean of what ``key`` counts over the turns that have one at least, by the
+    levels a file holds (Spymaster's Vault: a creature died this turn, 1.5 where any
+    did); ``None`` where it holds none."""
+    from mtg_utils._analysis.links.boost_impact import held_levels
+
+    held = held_levels(key, cast("LifeLink", asks), card, board, turn)
+    some = math.fsum(share for n, share in held if n >= 1)
+    return math.fsum(n * share for n, share in held if n >= 1) / some if some else None
 
 
 def use_levels(

@@ -43,6 +43,7 @@ from mtg_utils._analysis.links.fed import PREDEFINED
 from mtg_utils._analysis.links.mana import ManaLink
 from mtg_utils._analysis.links.supplies import COST_WORDS
 from mtg_utils._card_ir.crosswalk.core import tag_of
+from mtg_utils._card_ir.crosswalk.reads import effect_wrapper_field, iter_typed_nodes
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -56,6 +57,7 @@ HIGH, LOW, EITHER = "high", "low", "either"
 #: The readout's words for a row's direction that a table's cell shows.
 WAYS = (HIGH.upper(), LOW.upper())
 _TURNED = {HIGH: LOW, LOW: HIGH}
+_KICKED = "AdditionalCostPaid"
 #: The key of an event narrowed by what no file counts, beside its row's own.
 _NARROWED = "narrowed"
 #: The key of an "or" one permanent may answer twice: a kind beside a card type.
@@ -345,6 +347,48 @@ HASTY_TOKENS = Err(
 )
 
 
+#: What an instant or sorcery does only if it was kicked, its kicker of a colour the
+#: card has not: read at the turns whose lands pay both, and of those the share on which
+#: a spell in hand is cast. Of the 24 of Dominaria United .26 to .80 of the casts were
+#: kicked, .52 at the mean, where .18 to .35 are read (In Thrall to the Pit .44, .16).
+SELDOM_KICKED = Err(
+    "CR 702.33a",
+    LOW,
+    "kicked as often as a turn's lands and colours pay for it, of the turns a spell is"
+    " cast: players hold such a spell for its kicker and kick it about twice as often",
+)
+_SPELLS = frozenset({"Instant", "Sorcery"})
+
+
+def _only_if_kicked(link: object, card: dict, board: Board) -> bool:
+    """Whether ``link`` is what a spell does only where a kicker of another colour was
+    paid (:data:`SELDOM_KICKED`), and nothing it does unkicked."""
+    from mtg_utils._analysis.links import ways
+
+    if getattr(link, "delivery", "") not in ("spell", "delayed"):
+        return False
+    extra = ways.extra_cost(card) if ways.measured(board) else None
+    at = gates.unit_of(card, link)
+    if extra is None or not extra.colours or at is None:
+        return False
+    if not _SPELLS & set(str(card.get("type_line") or "").partition(" // ")[0].split()):
+        return False
+    unit = at[0].units[at[1]]
+    inside = [(one, list(iter_typed_nodes(one.node))) for one in unit.effects]
+    kicked = {
+        id(node)
+        for one, nodes in inside
+        if tag_of(effect_wrapper_field(unit.node, one.node, "condition")) == _KICKED
+        for node in nodes
+    }
+    done = {
+        id(one.node) in kicked
+        for one, nodes in inside
+        if any(gates.does(link, node) for node in nodes)
+    }
+    return done == {True}
+
+
 def _of_what_it_does(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     """The rows of what ``link`` does that its number reads flat: a text backup hands
     on, a body sized by the card's own counters, a counter given to an opponent, a token
@@ -464,6 +508,7 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
             kind = key.removeprefix(having.YOURS)
             found += _met("amounts", [kind])
     found += _of_what_it_does(link, card, board)
+    found += [SELDOM_KICKED] if _only_if_kicked(link, card, board) else []
     if board.name == LIMITED.name:
         found = [one for one in found if one.row not in _COUNTED_ON_LIMITED]
     if getattr(own_counts.where_read(card, link, board), "own_use", None) is not None:

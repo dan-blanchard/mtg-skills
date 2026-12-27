@@ -5,9 +5,10 @@ import pytest
 
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import countering as co
-from mtg_utils._analysis.links import errs
+from mtg_utils._analysis.links import errs, gates, own_counts
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links.animated import presence
+from mtg_utils._analysis.links.boost_impact import FIRST_COUNT, boosted
 from mtg_utils._analysis.links.countering import card_countering_links
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.effect_events import SPELL_RETURNED
@@ -135,13 +136,29 @@ def test_the_hand_given_up_is_the_one_its_players_held():
     assert 0.57 < _figure(stoke, "draw", "yours") < 0.7
 
 
+def test_the_hand_of_a_spell_half_is_counted_on_limited_alone():
+    """Stoke Genius' .58 cards are limited's own casts': Brawl reads no such count."""
+    stoke = test_card("Hearth Elemental // Stoke Genius")
+    (drawn,) = (
+        (half, link)
+        for half in (stoke, stoke.get(gates.OTHER_HALF))
+        if half
+        for link in card_draw_links(half)
+        if link.hand
+    )
+    half, link = drawn
+    assert own_counts.hand_given(half, link, LIMITED) == pytest.approx(0.58, abs=0.02)
+    assert own_counts.hand_given(half, link, BOARDS["brawl"]) is None
+
+
 # ── as many as discarded ─────────────────────────────────────────────────────────────
 def test_as_many_as_it_draws_are_discarded():
     """Horrid Shadowspinner draws as many as its power, two, and discards that many: .63
     attacks x .95 x 2 = 1.2 each way, 1.2 cards seen past what is kept at a quarter: .30.
-    Spymaster's Vault's connive X (CR 701.50a) is .61 each way: .15."""
+    Spymaster's Vault's connive X (CR 701.50a) is .65 uses a copy at 1.6 cards each
+    way: X is the deaths of a turn that had one, for nobody pays for none: .24."""
     assert 0.24 < _figure(test_card("Horrid Shadowspinner"), "draw", "yours") < 0.36
-    assert 0.1 < _figure(test_card("Spymaster's Vault"), "draw", "yours") < 0.2
+    assert 0.2 < _figure(test_card("Spymaster's Vault"), "draw", "yours") < 0.31
 
 
 def test_the_cards_exchanged_are_worth_what_any_exchange_is():
@@ -174,9 +191,34 @@ def test_a_sorcerer_role_scries_as_its_creature_attacks():
     a copy x .95 on its delivery twice, .7 attacks each after the turn it comes, a scry
     at a quarter of a card: .1. Spellbook Vendor makes 1.8 on creatures that may attack
     at once, about 1.1 attacks each: .44. Living Lectern: its card, .43, and .08."""
-    assert 0.06 < _figure(test_card("Unassuming Sage"), "draw", "yours") < 0.16
+    sage = _figure(test_card("Unassuming Sage"), "draw", "yours")
+    assert 0.06 < sage < 0.13  # attacking the turn it comes it read .16
     assert 0.3 < _figure(test_card("Spellbook Vendor"), "draw", "yours") < 0.6
     assert 0.47 < _figure(test_card("Living Lectern"), "draw", "yours") < 0.57
+
+
+# ── a kicker nobody counted ──────────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    ("name", "family", "part", "low"),
+    [
+        # kicked on .55 of the casts that were alone in their turn, .16 read
+        ("In Thrall to the Pit", "removal", "theirs", True),
+        ("Tolarian Geyser", "life", "yours", True),
+        ("Tolarian Geyser", "removal", "theirs", False),  # returned kicked or not
+        ("Burst Lightning", "removal", "theirs", False),  # {4}, no other colour
+        ("Yavimaya Iconoclast", "boosts", "yours", False),  # its own kicks are counted
+    ],
+)
+def test_what_only_a_kicked_spell_does_says_it_reads_low(name, family, part, low):
+    """CR 702.33a: a kicker of a colour the spell has not is read at the turns whose
+    lands pay both; its players hold the spell for it."""
+    (read,) = (
+        one
+        for one in card_readout(test_card(name), LIMITED).families
+        if one.family == family
+    )
+    words = [w for fig in read.figures if fig.part == part for w in fig.words]
+    assert any(word.startswith("LOW (CR 702.33a)") for word in words) is low
 
 
 # ── a spell sent back from the stack ─────────────────────────────────────────────────
@@ -214,6 +256,39 @@ def test_a_spell_sent_back_is_the_other_arm_of_the_permanents():
     stopped = _figure(setback, "countering", "measured")
     stopped += _figure(setback, "countering", "inferred")
     assert 0.3 < stopped < 0.54
+
+
+def test_a_target_that_is_a_spell_alone_is_no_choice():
+    """Reprieve returns a spell, nothing else: what it always does (CR 112.1)."""
+    (sent,) = effect_event_links(test_card("Reprieve"))
+    assert sent.verb == SPELL_RETURNED
+    assert sent.option is None
+
+
+def test_a_spell_exiled_with_no_leave_to_cast_it_is_not_sent_back():
+    """Spell Queller holds the spell for as long as it is out: its owner casts it again
+    only once it leaves, which is no delay of one turn (Reprieve's, airbend's)."""
+    links = effect_event_links(test_card("Spell Queller"))
+    assert SPELL_RETURNED not in {link.verb for link in links}
+
+
+# ── attacking as it left ─────────────────────────────────────────────────────────────
+def test_a_creature_returned_was_attacking_at_the_targets_share():
+    """Desculpting Blast: "If it was attacking, create a 1/1 ...". An instant finds its
+    target attacking as often as any aimed at one does: .54 Drones a copy. The third of
+    a round's deaths that are of attackers is asked of a creature of YOURS that dies
+    (Garna), and read .23 here."""
+    assert 0.4 < _figure(test_card("Desculpting Blast"), "body", "yours") < 0.7
+
+
+# ── the first count of two ───────────────────────────────────────────────────────────
+def test_a_boost_by_the_first_of_two_counts_says_so():
+    """Cid, Timeless Artificer: +1/+1 for each Artificer you control AND each in your
+    graveyard: only the first is read, so the figure is LOW."""
+    cid = test_card("Cid, Timeless Artificer")
+    parts = [one for one in boosted(cid, LIMITED).parts if one.value]
+    assert parts
+    assert all(FIRST_COUNT in one.marks for one in parts)
 
 
 # ── an effect hidden behind another's figure ─────────────────────────────────────────
