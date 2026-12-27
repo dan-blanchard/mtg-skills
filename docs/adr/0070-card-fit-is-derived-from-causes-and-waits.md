@@ -525,6 +525,13 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-26: [a counted line's boosts, and the stay of what is no body](0070/2026-12-26-a-counted-lines-boosts-and-the-stay-of-what-is-no-body.md)
 - 2026-12-26: [a second cast comes as often as it was counted](0070/2026-12-26-a-second-cast-comes-as-often-as-it-was-counted.md)
 - 2026-12-26: [what is done instead, otherwise, or unless somebody does something else](0070/2026-12-26-done-instead-otherwise-or-unless.md)
+- 2026-12-26: [a second half, a second line, and a cost: seventeen patterns phase cuts short](0070/2026-12-26-a-second-half-a-second-line-and-a-cost.md)
+- 2026-12-26: [how often a line comes](0070/2026-12-26-how-often-a-line-comes.md)
+- 2026-12-26: [the counted lines of a card add: they are shares of the same copies](0070/2026-12-26-the-counted-lines-of-a-card-add.md)
+- 2026-12-26: [the most-played lines no number answered](0070/2026-12-26-the-most-played-lines-no-number-answered.md)
+- 2026-12-26: [what a use costs you beside its mana](0070/2026-12-26-what-a-use-costs-you-beside-its-mana.md)
+- 2026-12-26: [whom a line takes, how many and how large](0070/2026-12-26-whom-a-line-takes-how-many-and-how-large.md)
+- 2026-12-27: [what popular cards' lines cost, how often they come and whom they take](0070/2026-12-27-what-popular-cards-cost-how-often-and-for-whom.md)
 
 ## Consequences
 
