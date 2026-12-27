@@ -429,10 +429,7 @@ def test_what_is_done_unkicked_too_is_not_seldom_kicked(name):
     brings more of the same, so neither line is only the kicked casts'."""
     card = test_card(name)
     links = [
-        link
-        for fam in FAMILIES
-        for side in fam.sides
-        for link in fam.built(card, side)
+        link for fam in FAMILIES for side in fam.sides for link in fam.built(card, side)
     ]
     assert links
     assert not any(
