@@ -306,14 +306,16 @@ def amount_key(
     family reads (``boosts._count_key``) or one of an object's own (another creature's
     toughness, a mana value by where the object comes from, the excess damage);
     ``("", 0)`` where nothing answers. ``before``: the instructions that resolve
-    before it, in order. The damage a creature was dealt is a creature's power
-    (:data:`POWER`); an object's colours are "that many", ONE."""
+    before it, in order. The damage a creature was dealt, or that was just
+    prevented, is a creature's power (:data:`POWER`); an object's colours are "that
+    many", ONE."""
     from mtg_utils._analysis.links.boosts import _count_key
 
     if found := _paid_or_halved(count):
         return found
     key, times = _count_key(count)
-    if key == SOME and delivery == "triggered:damage_received":
+    prevented = any(tag_of(done) == "PreventDamage" for done in before)
+    if key == SOME and (delivery == "triggered:damage_received" or prevented):
         return POWER, times
     if key:
         return key, times

@@ -43,7 +43,8 @@ share of creatures its narrowing names (``Board.names``):
   a floor; STATED).
 * ENTERED TAPPED: ``P x Board.arrivals x nm x turns_out``, the board's opposing
   creature arrivals over the card's own turns out (the removal number's static
-  reading, ``impact.link_impact``).
+  reading, ``impact.link_impact``); "artifacts your opponents control enter tapped",
+  the artifacts that come in those turns (``noncreature_impact.artifacts_come``).
 
 A mixed filter (an artifact, creature or land; a nonland permanent) is read on its
 creatures alone (:data:`CREATURES_ALONE`, a floor). An either side's tap is counted
@@ -97,6 +98,7 @@ from mtg_utils._analysis.links.impact import (
     turns_out,
 )
 from mtg_utils._analysis.links.life_impact import as_it_ends, reading, uses
+from mtg_utils._analysis.links.noncreature_impact import artifacts_come
 from mtg_utils._analysis.links.outcomes import arm_chance
 from mtg_utils._analysis.links.taps import (
     ATTACHED,
@@ -312,6 +314,8 @@ def zero_word(card: dict, link: TapLink, board: Board) -> str:
     if not link.creature and link.verb == TAP:
         return UNTAPS_FIRST if _lands_in_your_turn(link) else NONCREATURE_TAP
     if not link.creature:
+        if link.verb == ENTERS_TAPPED and _artifacts_counted(link, board):
+            return ""
         return NO_ARRIVAL_INPUT
     if not board.reads(link.narrowed):
         return NARROWING_UNREAD
@@ -591,6 +595,12 @@ def link_tapped(card: dict, link: TapLink, board: Board) -> LinkTapped:
     if link.verb == KEEPS_DOWN:
         held = turns_out(mana_value, board, stays, 1) * bearer_tapped(card, link, board)
         return LinkTapped(kept=held * alone, words=words)
+    if link.verb == ENTERS_TAPPED and _artifacts_counted(link, board):
+        entered = _players(link, board) * sum(
+            n * holds_on(t) * artifacts_come("theirs", t)
+            for t, n in turn_weights(mana_value, board, stays)
+        )
+        return LinkTapped(entered=entered, words=words)
     if link.verb == ENTERS_TAPPED:
         entered = (
             _players(link, board)
@@ -743,7 +753,12 @@ def permanents_tapped(card: dict, board: Board) -> Tapped:
             left.append((got.kept_word, link.verb))
         if link.side == "either" and link.verb == TAP:
             left.append((OWN_TAP, link.verb))
-        if link.verb == ENTERS_TAPPED and set(link.types) - {"Creature"}:
+        others = set(link.types) - {"Creature"}
+        if (
+            link.verb == ENTERS_TAPPED
+            and others
+            and not _artifacts_counted(link, board)
+        ):
             left.append((NO_ARRIVAL_INPUT, link.verb))
     return Tapped(
         tapped=totals["tapped"],
@@ -757,6 +772,13 @@ def permanents_tapped(card: dict, board: Board) -> Tapped:
         words=tuple(sorted(words)),
         left=tuple(dict.fromkeys(left)),
     )
+
+
+def _artifacts_counted(link: TapLink, board: Board) -> bool:
+    """Whether ``link`` is of the opponents' artifacts alone, whose arrivals are counted
+    for limited (``noncreature_impact.artifacts_come``)."""
+    plain = link.types == ("Artifact",) and not link.narrowed
+    return plain and link.side == "theirs" and having.counted_on(board)
 
 
 def link_value(card: dict, link: TapLink, board: Board) -> tuple[float, str]:

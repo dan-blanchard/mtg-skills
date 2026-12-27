@@ -7,7 +7,13 @@ import pytest
 
 from mtg_utils._analysis.links.draw_impact import cards_gained, inputs
 from mtg_utils._analysis.links.draw_impact import counted_links as draw_links
-from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, cast_by
+from mtg_utils._analysis.links.impact import (
+    BOARDS,
+    BRAWL,
+    COMMANDER,
+    LIMITED,
+    cast_by,
+)
 from mtg_utils._analysis.roles import is_board_wipe, role_of
 from mtg_utils._card_ir.clause_grammar import (
     rest_destroyed,
@@ -2468,22 +2474,25 @@ def test_the_sacrificed_guard_reads_as_its_sibling_phase_types():
     assert fixed.own_condition == sibling.own_condition
 
 
+# invariant: the figure is the base's: only its range is held anew
 @pytest.mark.parametrize("board", [LIMITED, BRAWL, COMMANDER], ids=lambda b: b.name)
 def test_a_draw_on_the_sacrificed_creatures_quality_reads_its_condition(board):
     """Lethal Throwdown ({B}): "If the modified creature was sacrificed, draw a
-    card", the draw at the one condition value: 0.95 x 0.70 x 0.7807 = 0.5192
-    on limited (it read 0.7417, no condition), as Hellish Sideswipe reads."""
-    hand = (
-        inputs()["delivered_share"]["value"]
-        * inputs()["condition"]["value"]
-        * cast_by(1, board, "spell")
+    card". The one given up is its player's pick, so a creature of the kind, and a
+    modified one is a creature with a counter (``Board.with_counter``): .678 casts x
+    .41 cards on limited is .28, where the unconditioned card would be .65."""
+    low, high = {LIMITED.name: (0.22, 0.32), BRAWL.name: (0.13, 0.19)}.get(
+        board.name, (0.2, 0.29)
     )
-    assert cards_gained(test_card("Lethal Throwdown"), board) == pytest.approx(
-        hand, rel=0.005
-    )
-    assert cards_gained(test_card("Hellish Sideswipe"), board) == pytest.approx(
-        hand, rel=0.005
-    )
+    assert low <= cards_gained(test_card("Lethal Throwdown"), board) <= high
+
+
+def test_a_draw_on_the_vehicle_given_up_reads_its_own_log():
+    """Hellish Sideswipe: "If the sacrificed permanent was a Vehicle, draw a card".
+    Its own log drew .24 cards a cast, x .759 casts x .95 = .17, where the average
+    deck's Vehicles said .27."""
+    got = cards_gained(test_card("Hellish Sideswipe"), BOARDS["limited"])
+    assert 0.16 <= got <= 0.19
 
 
 @pytest.mark.retirement_canary

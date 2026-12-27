@@ -9602,3 +9602,22 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **Which creatures can't block it** (those with no name: Pompous Gadabout; by power: Delney, Streetwise Lookout; by type: Blazing Torch): no share
   of blockers holds them.
 - **Vehicles whose body has only a word** (Weatherlight Compleated) leave their printed keywords open with it.
+
+## Left by `unread-shapes-unsized` (2026-12-27; every row in `~/mtg/tuner-work/cause-graph/impact/unread-shapes-unsized/open.tsv`)
+
+- **To derive again by someone else**: `sizes` in `own_counts.json` (31 cards; `amounts.py`, `write_sizes.py`).
+- **Counts that would close a shape, heaviest first**: a ward given to others (Gargantuan Slabhorn; the printed ward's figure is not its);
+  your life 7 or 10 above its start (Elenda, Saint of Dusk); Zombies that came this turn and kicks paid on a permanent (Geralf, the
+  Fleshwright; Vodalian Mindsinger); spells an opponent casts from exile or a graveyard (Aven Interrupter); a combat without damage
+  (Crystal Fragments); the mana value of a creature given up by choice (Rakdos, the Muscle).
+- **A token made by name** (CR 111.11: Ral and the Implicit Maze's Spellgorger Weird, Disa the Restless's Tarmogoyf) has the text of the card
+  of that name; the token body reads a plain one. Its row in `open_lines.json` stays.
+- **A creature of yours saved to your hand** (Spectral Shepherd, .55 uses a copy) is worth something no number says; its row stays.
+- **A payoff behind a card's own sacrifice** ("when you do": the Plans Claim the Kingdom, Construct a Cosmic Cube, Death to Our Enemies) is
+  read by no number.
+- **Total power** (formidable; Stampeding Elk Herd): the spread of your creatures by turn gives a third to a quarter of what an attack's log shows
+  (Finneas, Ace Archer: a card on .37 to .50 of his attacks, .34 to .46 a copy; he reads .61 by the one condition value). It wants a count on the turns of an attack.
+- **Nasty End** reads 1.73 cards a copy; its log shows 2.14 to 2.38 a cast, 1.44 to 1.60 a copy (a legendary creature given up is rarer than the one condition value).
+- **"If it's attacking a battle, ... instead"** (Rampaging Geoderm) is no node of phase's parse: the parser's.
+- **Life that changes as combat damage is dealt** is filed by the 17Lands logs as combat damage, so a size of life of such a trigger cannot be counted
+  from them (Niv-Mizzet, Guildpact is read by the cards of the same X).

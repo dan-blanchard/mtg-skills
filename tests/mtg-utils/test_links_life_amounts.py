@@ -3,7 +3,7 @@ number through the public entry on real cards, each beside a value worked by han
 
 import pytest
 
-from mtg_utils._analysis.links import families, how_many
+from mtg_utils._analysis.links import how_many
 from mtg_utils._analysis.links import life_impact as li
 from mtg_utils._analysis.links.impact import BOARDS, BRAWL, LIMITED
 from mtg_utils._analysis.links.life import card_life_links
@@ -53,13 +53,13 @@ def test_a_printed_power_is_the_cards_own():
     )
 
 
-def test_that_much_life_of_yours_reads_nothing_and_says_so():
+def test_that_much_of_a_cards_own_damage_is_its_power():
+    """ "Whenever Cecil deals damage, you lose that much life": a 2/3's hit is 2."""
     card = test_card("Cecil, Dark Knight // Cecil, Redeemed Paladin")
     link = next(x for x in card_life_links(card) if x.route == "lose")
-    assert li.link_moved(link, card, LIMITED) == li.Life()
-    assert li.amount_word(link, card, LIMITED) == li.YOUR_LOSS
-    row = families.card_row(card, LIMITED)
-    assert li.YOUR_LOSS in str(row)
+    assert li._amount(link, 5, LIMITED, card, None) == 2
+    assert li.link_moved(link, card, LIMITED).yours < 0
+    assert not li.amount_word(link, card, LIMITED)
 
 
 @pytest.mark.parametrize("board", [LIMITED, BRAWL])

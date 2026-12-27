@@ -780,6 +780,8 @@ def _draw_why(card: dict, link: DrawLink, board: Board) -> str:
     if link.cast_elsewhere and (again := ct.second_cast(card, im.printed_value(card))):
         # "if this spell was cast from a graveyard, draw a card": there, and only there
         return di.AT_ITS_SECOND_CAST if again.cost is not None else ""
+    if di.never_drawn(link, card):
+        return di.NEVER_DRAWN
     if link.repeats_event and link.amount == 1:
         return di.AS_IT_WOULD_HAVE
     if link.route != "discard":

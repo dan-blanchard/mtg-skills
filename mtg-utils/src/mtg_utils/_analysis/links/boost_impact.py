@@ -1330,6 +1330,30 @@ def _counts_itself(link: BoostLink, card: dict) -> bool | None:
 # ── the word of a link the number leaves unsized ─────────────────────────────────
 
 
+def its_body(link: BoostLink, card: dict) -> CreatureBody:
+    """The card's own body as ``link`` changes it: a Vehicle's or a Spacecraft's as a
+    creature where the link is read on the turns it is one (``BoostLink.awake``)."""
+    body = card_body(card)
+    return replace(body, creature=True, vehicle=False) if link.awake else body
+
+
+def awake_on(link: BoostLink, card: dict, board: Board) -> When | None:
+    """The share of own turns, by turn, on which the card whose body ``link`` changes is
+    a creature, for one that is a creature only then: a Vehicle that can be crewed
+    (``body_presence.crewable``), a Spacecraft with the charge counters its tier asks,
+    charged as its body's number reads it (``body_presence.charged_by``); ``None`` for
+    any other card, and for a link read so already."""
+    body = card_body(card)
+    if link.awake or link.who != "self" or body.creature:
+        return None
+    if bp.kind_of(its_body(replace(link, awake=True), card)) is None:
+        return None
+    if body.crew is not None:
+        needed = body.crew
+        return lambda turn: bp.crewable(needed, board, turn)
+    return None if body.station is None else bp.charged_by(card, body.station, board)
+
+
 def _body_word(body: CreatureBody) -> str:
     """Why what changes the card's own body is worth nothing readable: it is no
     creature's, or its size is unread; ``""`` where the size is known."""
@@ -1485,7 +1509,7 @@ def unsized_word(link: BoostLink, card: dict) -> str:
     elif link.who == "group":
         word = _narrow_cells(link)[1]
     elif link.who == "self":
-        word = (_body_word(card_body(card)) if gain > 0 else "") or (
+        word = (_body_word(its_body(link, card)) if gain > 0 else "") or (
             SPENT if link.spends_own_counters else ""
         )
     return word
@@ -1559,7 +1583,7 @@ def _keyword_counter_word(link: BoostLink, card: dict) -> str:
     if link.loses_abilities:
         return LOSES_ABILITIES
     if link.who == "self":
-        body = card_body(card)
+        body = its_body(link, card)
         if not body.creature:
             return NO_CREATURE
         if bp.kind_of(body) is None:
@@ -1927,7 +1951,7 @@ def _grows(link: BoostLink, card: dict, board: Board) -> Mapping[str, Any] | Non
         )
     ):
         return None
-    if _body_word(card_body(card)):
+    if _body_word(its_body(link, card)):
         return None
     if link.delivery == _EVOLVES or _INCREMENTS in link.condition:
         counted = replace(link, conditional=False, condition="")
@@ -6043,7 +6067,15 @@ def _handed_on(link: BoostLink, card: dict) -> bool:
     lines: its death's (modular, CR 702.43a), or an ability that moves them."""
     if link.who != "self" or link.counter != "P1P1":
         return False
-    return any(
+    moved = any(
+        tag_of(node) == "MoveCounters"
+        and tag_of(getattr(node, "source", None)) == "SelfRef"
+        for tree in trees_for(dict(card))
+        if tree.name == link.card
+        for unit in tree.units
+        for node in iter_typed_nodes(unit.node)
+    )
+    return moved or any(
         other.unit != link.unit
         and other.who != "self"
         and (other.counts == "own:counters" or other.verb == "MoveCounters")
@@ -6111,6 +6143,16 @@ def link_boosted(
     one use of a repeating counter on its own body places (:func:`_walk`)."""
     if when is None and (there := gates.modes_open(link, card, board)) is not None:
         return link_boosted(link, card, board, there, many)
+    if link.conditional and (share := own_counts.met(card, link, board)) is not None:
+        # the card's own uses, so many on which it did it, in place of its condition
+        free = replace(qp.lifted(link), gates=())
+        part = link_boosted(free, card, board, when, many)
+        return replace(
+            part,
+            value=part.value * share,
+            events=part.events * share,
+            life=part.life * share,
+        )
     link = at_its_count(fed.on(gates.beside(link, card), card, board), card, board)
     if (kept := _for_good(link)) is not link:
         # (no counter is placed)
@@ -6218,6 +6260,11 @@ def link_boosted(
     word = unsized_word(link, card)
     if word == NO_CREATURE and _handed_on(link, card):
         return Part(kind, link.unit, link.ability, word=HANDED_ON)
+    if word == NO_CREATURE and (on := awake_on(link, card, board)) is not None:
+        read = link_boosted(
+            replace(link, awake=True), card, board, both(when, on), many
+        )
+        return qp.quick(read, qp.row(bp.CREW_ROW)) if read.value else read
     if word == HASTE_WORD and when is None:
         crewed = _crewed_haste(link, card, board, kind)
         if crewed is not None:

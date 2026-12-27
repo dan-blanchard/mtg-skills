@@ -19,6 +19,8 @@ The file, with one made-up card (own turn 1 first in every list)::
                                                 a card whose keyword gives one
         "casts_warped": [0, 0.1],               those of ``casts`` made for the warp
                                                 cost (the copy is gone as the turn ends)
+        "sizes": {"0|0123456789abcdef":         how large one use of a line is that
+            {"cards": 2.5, "theirs": 1.2}},     counts it (:func:`size_of_a_use`)
         "casts_lost": 0.6,                      the logs lose the turn it is cast on (of
                                                 so many of its first sights): ``casts``
                                                 are not its casts and nothing reads them
@@ -389,6 +391,63 @@ def hand_given(card: dict, link: object, board: Board) -> float | None:
     if not board.own_counts or getattr(link, "delivery", "") != "spell":
         return None
     return (_entry(card) or {}).get("hand_given")
+
+
+#: What the size of one use is a number of: cards that come to your hand; life (or
+#: damage) of yours and of each opponent; the damage a line deals to what it aims at.
+CARDS, YOUR_LIFE, THEIR_LIFE, DAMAGE = "cards", "yours", "theirs", "damage"
+#: Beside the sizes: the share of a line's uses on which its own condition held ("if the
+#: sacrificed permanent was a Vehicle"), of a draw so asked the cards a use drew.
+MET = "met"
+
+
+def size_of_a_use(card: dict, link: object, board: Board, what: str) -> float | None:
+    """How large ONE USE of ``link``'s line was, of ``what`` (:data:`CARDS` ...), where
+    the card counts it and the log shows it ("draw a card for each other permanent you
+    control with mana value 3 or greater"), on a board that reads own counts: the mean
+    over the line's logged uses, or over the casts of a spell or a permanent's own
+    arrival; ``None`` where nobody counted it."""
+    at = gates.unit_of(card, link) if board.own_counts else None
+    if at is None:
+        return None
+    sizes = (_entry(card) or {}).get("sizes", {}).get(_named(card, *at), {})
+    if not sizes or not _enough({"copies": (_entry(card) or {})["copies"]}):
+        return None
+    return sizes.get(what)
+
+
+def met(card: dict, link: object, board: Board) -> float | None:
+    """The counted share of ``link``'s line's uses on which its condition held
+    (:data:`MET`), on a board that reads own counts; ``None`` where nobody counted it.
+    A number that reads it asks the condition no second time."""
+    return size_of_a_use(card, link, board, MET)
+
+
+def is_sized(card: dict, link: object, board: Board) -> bool:
+    """Whether the amount ``link`` counts is read as the mean of its line's own uses
+    (:func:`size_of_a_use`), those that brought nothing among them: neither a condition
+    nor whether there was a card to take is asked of it again."""
+    if getattr(link, "amount_kind", "") != "counted":
+        return False
+    drawn = type(link).__name__ == "DrawLink"
+    whats = (CARDS,) if drawn else (YOUR_LIFE, THEIR_LIFE)
+    return any(size_of_a_use(card, link, board, what) is not None for what in whats)
+
+
+def _held_by_its_size[L](card: dict, link: L, board: Board) -> L:
+    """``link`` without the condition its counted size holds ("if it's a creature card,
+    you lose life equal to its mana value"), and, where the share of uses on which it
+    held is counted (:func:`met`), without the gates that answer it too."""
+    if met(card, link, board) is not None:
+        held = cast("Any", link)
+        left = tuple(one for one in held.unpriced if one != _A_CONDITION)
+        lifted = replace(held, conditional=False, unpriced=left)
+        return replace(lifted, waits_for=()) if hasattr(held, "waits_for") else lifted
+    if not getattr(link, "conditional", False) or not is_sized(card, link, board):
+        return link
+    held = cast("Any", link)
+    left = tuple(one for one in held.unpriced if one != _A_CONDITION)
+    return replace(held, conditional=False, unpriced=left)
 
 
 def use(card: dict, unit: str) -> Use | None:
@@ -1185,6 +1244,10 @@ def on[L](card: dict, link: L, board: Board) -> L:
         or (at := gates.unit_of(card, link)) is None
     ):
         return link
+    # asked before the size lifts it: what the line's uses are taken at the share of
+    asked = getattr(link, "conditional", False) or getattr(link, "waits_for", ())
+    share_met = met(card, link, board) if asked else None
+    link = _held_by_its_size(card, link, board)
     tree, index = at
     line = _named(card, tree, index)
     if _another_objects(link):
@@ -1210,6 +1273,9 @@ def on[L](card: dict, link: L, board: Board) -> L:
         counted = counted._replace(mark=CEILING)
     if (share := _of_one_player(link, board)) < 1:
         counted = counted._replace(uses=tuple(n * share for n in counted.uses))
+    if share_met is not None:
+        # "then if your life total is ...": so many of the line's uses do it
+        counted = counted._replace(uses=tuple(n * share_met for n in counted.uses))
     if counted.holds and _comes_once(tree.units[index], link):
         counted = _at_most_once(counted, card)
     held = replace(cast("Any", link), own_use=counted)

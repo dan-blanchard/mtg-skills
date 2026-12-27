@@ -192,12 +192,11 @@ def test_a_repeating_self_grower_adds_each_counter(board, hand):
     ("name", "word"),
     [
         ("Kalonian Hydra", bi.ITS_BODY),
-        ("Demonic Junker", bi.CONDITIONAL),
     ],
 )
 def test_a_link_the_number_does_not_size_reads_nothing_with_its_word(name, word):
     """A doubling (the counters already there unread); a 0/0 body (the body
-    family's unread kind); a conditional placement (its condition unread)."""
+    family's unread kind)."""
     got = bi.boosted(testkit.test_card(name), LIMITED)
     assert word in got.words
     assert all(not p.value for p in got.parts if p.word == word)

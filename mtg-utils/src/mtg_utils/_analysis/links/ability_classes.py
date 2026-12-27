@@ -659,6 +659,7 @@ ZERO_ANSWERS = frozenset(
         bi.NO_GAIN,
         tr.SMALL_PUMP,
         bi.HANDED_ON,
+        di.NEVER_DRAWN,
         bi.PLAYER_BEARER,
         bi.HASTE_BY_ITS_BODY,
         bi.HASTE_AS_IT_DIED,

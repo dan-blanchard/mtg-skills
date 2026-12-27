@@ -513,6 +513,9 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
         found = [one for one in found if one.row not in _COUNTED_ON_LIMITED]
     if getattr(own_counts.where_read(card, link, board), "own_use", None) is not None:
         found += [WORN] if _worn_past_its_price(link, card, board) else []
+    if own_counts.met(card, link, board) is not None:
+        # its condition is counted on the card's own uses: no average deck is read
+        found = [one for one in found if one.row not in _AVERAGE_DECKS]
     return tuple(dict.fromkeys(found))
 
 

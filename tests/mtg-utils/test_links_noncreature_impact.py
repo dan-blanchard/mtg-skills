@@ -552,6 +552,7 @@ def test_nothing_reads_the_number():
         "_analysis/links/paid.py",
         # the other kind a victim may give up; the removal number reads it
         "_analysis/links/picks.py",
+        "_analysis/links/tap_impact.py",  # the artifacts that come tapped
     ]
 
 

@@ -159,7 +159,7 @@ from mtg_utils._analysis.links.outcomes import (
     taken,
     weighed,
 )
-from mtg_utils._card_ir.crosswalk.reads import WAITS_NTH
+from mtg_utils._card_ir.crosswalk.reads import WAITS_NTH, tag_of
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import is_land
 
@@ -485,6 +485,16 @@ def _explore(deck: DrawDeck | None, note: Note = None) -> Cards:
     return Cards(gained=share, filtered=1.0 - share)
 
 
+def _as_many_as_its_uses(link: DrawLink, card: dict, board: Board) -> DrawLink:
+    """``link``, or, for "discard any number of cards, then draw that many" whose uses
+    were counted (``own_counts.size_of_a_use``), the exchange of as many as it drew."""
+    if link.discards is not None or link.discards_as_many or link.amount is not None:
+        return link
+    if own_counts.size_of_a_use(card, link, board, own_counts.CARDS) is None:
+        return link
+    return replace(link, discards=0, discards_as_many=True)
+
+
 #: The crack of each token the card family makes, by the token's rule
 #: (``crack``): a Clue draws a card (CR 111.10f), a Blood discards one and
 #: draws one (111.10g), a Map's creature explores (111.10s).
@@ -497,6 +507,7 @@ def amount_word(link: DrawLink, card: dict, board: Board) -> str:
         return ""  # (how many copies of its own a deck holds is counted)
     if link.counts == _FROM_THAT_HAND:
         return GIVEN_BACK
+    link = _as_many_as_its_uses(link, card, board)
     if link.discards is None and not (link.amount_least or link.discards_as_many):
         return GIVES_UP_SOME
     if link.amount is not None:
@@ -1437,11 +1448,15 @@ def counted_look(
 def _counted(link: DrawLink, card: dict, board: Board, turn: int) -> float | None:
     """How many cards a counted amount comes to on own turn ``turn``
     (``how_many.one_use``, row :data:`COUNTED_ROW`), or as many as its own uses drew
-    where those were counted (``own_counts.Use.cards``); ``None`` for "that many" of an
-    event and where no file answers."""
+    where those were counted (``own_counts.Use.cards``, ``size_of_a_use``); ``None`` for
+    "that many" of an event and where no file answers."""
     own = getattr(own_counts.where_read(card, link, board), "own_use", None)
     if own is not None and own.cards is not None:
         return own.cards
+    if (
+        size := own_counts.size_of_a_use(card, link, board, own_counts.CARDS)
+    ) is not None:
+        return size
     if link.amount_at is None or link.amount_at[0] == how_many.SOME:
         return None
     got = how_many.one_use(link.amount_at, link, card, board, turn)
@@ -1532,6 +1547,11 @@ def _met(link: DrawLink, card: dict, board: Board, turn: int, note: Note) -> flo
     any other link, whose condition :func:`delivered_share` reads, and for the other
     arm of the two. A link read at your discards: the counted discards of that round
     (``event_rates.json``), a rate and no chance."""
+    if (
+        link.own_use is None
+        and (share := own_counts.met(card, link, board)) is not None
+    ):
+        return share  # the card's own casts, in place of the condition it asks
     if _by_your_discards(link) and link.delivery == "triggered:phase":
         return having.a_round("discarded", turn)
     if link.aims_at:
@@ -1872,6 +1892,30 @@ def _cycled(link: DrawLink, card: dict, board: Board, note: Note) -> float:
     return sum(count for _turn, count in own_counts.level(own, ((1, share),)))
 
 
+#: The word of a draw its card's own line replaces: a zero answer.
+NEVER_DRAWN = "a draw its own line replaces with none (CR 614.6)"
+
+
+def never_drawn(link: DrawLink, card: dict) -> bool:
+    """Whether ``link`` is a draw of yours the card's own line replaces with no draw
+    whenever it can be made ("If you would draw a card, exile the top card of your
+    library face down instead" beside "Draw seven cards": Asmodeus the Archfiend). The
+    replaced event never happens (CR 614.6); what comes of the cards later is its own
+    line's to count."""
+    if link.route != "draw" or link.whose != "yours" or link.delivery == "replacement":
+        return False
+    return any(
+        unit.origin == "replacement"
+        and str(getattr(unit.node, "event", "")) == "Draw"
+        and tag_of(getattr(unit.node, "mode", None)) == "Mandatory"
+        and getattr(unit.node, "condition", None) is None
+        and str(getattr(unit.node, "valid_player", None)) != "Opponent"
+        and not any(tag_of(node) == "Draw" for node in unit.iter_typed())
+        for tree in trees_for(dict(card))
+        for unit in tree.units
+    )
+
+
 def link_draws(
     link: DrawLink,
     card: dict,
@@ -1891,7 +1935,10 @@ def link_draws(
     of exclusive ones is weighed against the others in :func:`_by_unit`. A
     use with two routes, one of which skips its summoning-sickness wait,
     reads each route's cards at its weight (``impact.wait_routes``)."""
+    if never_drawn(link, card):
+        return Cards()
     unread = unread_word(link, card, board)
+    link = _as_many_as_its_uses(link, card, board)
     if unread == MAY_BE_NONE and link.hand and not link.optional:
         # how many it brings nobody knows; the hand it is drawn for goes all the same
         none = replace(link, amount=0, amount_kind="fixed", counts="", amount_at=None)
@@ -2177,6 +2224,7 @@ def _over_a_game(
         found = (
             1.0
             if own_counts.return_was_there(card, link)
+            or own_counts.is_sized(card, link, board)
             else _found(link, board, turn, note=note)
         )
         if stock is not None and count:

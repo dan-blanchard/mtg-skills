@@ -651,6 +651,9 @@ class BoostLink:
     #: ``solve_condition`` on the face): what it counts and how many it asks; ``()``
     #: anywhere else, ``None`` read as solved.
     solved_by: tuple[str, int] | tuple[()] | None = ()
+    #: Read as if the card, a Vehicle or a Spacecraft, were a creature (the share of its
+    #: turns it is one is the reader's, ``awake_on``).
+    awake: bool = False
     #: The permanents its cost gives up (``reads.permanents_given_up``): "{T},
     #: Sacrifice four Foods" is four.
     permanents_given: int = 0

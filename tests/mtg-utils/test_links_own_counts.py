@@ -626,10 +626,11 @@ def test_every_familys_link_can_carry_its_count():
 #: ``impact/own-casts-2/build.py`` (``casts_again``, ``casts_warped``),
 #: ``impact/mend-judged-top-price/write_hands.py`` (``drawn``, ``hand_given``) and
 #: ``write_mantle.py`` (Lunarch Mantle's ``handed``), ``impact/own-shares/add_still.py``
-#: (``still``) and ``impact/mend-judged-top-often/write_shares.py`` (``second``,
+#: (``still``), ``impact/unread-shapes-unsized/write_sizes.py`` (``sizes``, ``met``),
+#: ``impact/mend-judged-top-often/write_shares.py`` (``second``,
 #: ``followed``, ``size``, ``hand`` and two offers' ``accepted``), last
 #: ``impact/ceilings/write_scale.py`` (``average``, the marks it leaves ``own``)
-FILE_SHA256 = "ffc3147643e0f9ed85c60663033460cc1567b3a246825746eec8ca0cd3294f07"
+FILE_SHA256 = "21663e1cf15bd2a1c054294bdc033c3205c8ebbaa241db7060ae00e80aaa0738"
 
 
 def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():

@@ -121,8 +121,10 @@ def test_the_body_row_claims_the_line_that_wakes_it():
         how = an.becomes(test_card(name))
         assert how is not None
         assert how.units == (0,)
-    # a copy of a nonland permanent is not a creature's copy
-    assert an.becomes(test_card("Clever Impersonator")) is None
+    # "a copy of any nonland permanent": a creature, where there is one to copy
+    copy = an.becomes(test_card("Clever Impersonator"))
+    assert copy is not None
+    assert copy.kind == an.COPY
 
 
 @pytest.mark.parametrize(

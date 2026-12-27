@@ -1828,17 +1828,36 @@ def _crewed(
     return [(source, part, points * share) for source, part, points in rows]
 
 
-def _charged(
+def charged_by(card: dict, needed: int, board: Board) -> Callable[[int], float]:
+    """The share of a Spacecraft's copies out on an own turn that hold the ``needed``
+    charge counters by then, charged as its body's number charges it
+    (:func:`_charging`: a copy whose charging costs more than it brings never does)."""
+    out: dict[int, float] = {}
+    ready: dict[int, float] = {}
+    for profile, turns, _rows in _charging(
+        "yours", card, card_body(card), needed, board
+    ):
+        for turn, weight in profile:
+            out[turn] = out.get(turn, 0.0) + weight
+            if turn in turns:
+                ready[turn] = ready.get(turn, 0.0) + weight
+    return lambda turn: ready.get(turn, 0.0) / out[turn] if out.get(turn) else 0.0
+
+
+def _charging(
     side: str, card: dict, body: CreatureBody, needed: int, board: Board
-) -> list[tuple[str, str, float]]:
-    """A Spacecraft's rows (row B1.4): each copy, from the turn it arrives, taps the
-    creature of your greatest power (``Board.your_greatest_power``, on the turns
-    there is one) until the charge counters are there; from that turn on its body's
-    rents, less that creature's on each turn it was tapped; a copy whose charging
-    gives up more than the body brings is not charged."""
-    out: list[tuple[str, str, float]] = []
+) -> Iterable[
+    tuple[Sequence[tuple[int, float]], set[int], list[tuple[str, str, float]]]
+]:
+    """A Spacecraft's copies by cast turn (row B1.4): each, from the turn it arrives,
+    taps the creature of your greatest power (``Board.your_greatest_power``, on the
+    turns there is one) until the charge counters are there; from that turn on its
+    body's rents, less that creature's on each turn it was tapped. A copy whose
+    charging gives up more than the body brings is not charged. Each copy's turns, the
+    own turns it stands charged on and its rows: none of either where it is not."""
     for _cast, profile in profiles(card, board):
         charges = 0.0
+        ready: set[int] = set()
         rows: list[tuple[str, str, float]] = []
         for turn, weight in profile:
             if charges < needed:
@@ -1848,6 +1867,7 @@ def _charged(
                 there = board.at_least("yours", 1, turn)
                 rows.append((TAPPED_SOURCE, STATED, -tapped * there * weight))
             if charges >= needed:
+                ready.add(turn)
                 rows += [
                     (source, part, points * share * weight)
                     for at, share in bodies_on(body, board, turn)
@@ -1855,9 +1875,19 @@ def _charged(
                         side, at, turn, 0.0, board.conditional
                     )
                 ]
-        if charges >= needed and sum(points for _s, _p, points in rows) > 0:
-            out += rows
-    return out
+        kept = charges >= needed and sum(points for _s, _p, points in rows) > 0
+        yield (profile, ready, rows) if kept else (profile, set(), [])
+
+
+def _charged(
+    side: str, card: dict, body: CreatureBody, needed: int, board: Board
+) -> list[tuple[str, str, float]]:
+    """A Spacecraft's rows (:func:`_charging`)."""
+    return [
+        row
+        for _profile, _ready, rows in _charging(side, card, body, needed, board)
+        for row in rows
+    ]
 
 
 def presence(

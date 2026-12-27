@@ -154,6 +154,7 @@ from mtg_utils._analysis.links.mana_impact import (
 )
 from mtg_utils._analysis.links.mana_impact import card_use_turns as mana_use_turns
 from mtg_utils._analysis.links.outcomes import add, combine, taken
+from mtg_utils._card_ir.crosswalk import tag_of
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -402,6 +403,12 @@ def _amount(link: LifeLink, turn: int, board: Board, card: dict, note: Note) -> 
         return _token(link, turn, board, card, note) * each
     if link.amount is not None:
         return float(link.amount)
+    if link.amount_kind == "counted":
+        whose = (
+            own_counts.YOUR_LIFE if _side(link) == "yours" else own_counts.THEIR_LIFE
+        )
+        if (size := own_counts.size_of_a_use(card, link, board, whose)) is not None:
+            return size
     times = 1.0
     if link.amount_kind == "x":
         _note(note, "X_COST_VALUE")
@@ -464,7 +471,8 @@ def _counted_amount(
     if link.amount_key == how_many.SOME:
         loss = link.route != "gain" and _side(link) in ("yours", "everyone")
         if loss and not link.casts:
-            return 0.0  # (a cast counted among "that much" is the one itself)
+            # (a cast counted among "that much" is the one itself)
+            return _its_own_damage(link, card)
         _note(note, THAT_MUCH_ROW)
         return quick_pass.factor(quick_pass.row(THAT_MUCH_ROW))
     if not link.amount_key or _its_own_unread(link, card):
@@ -477,6 +485,18 @@ def _counted_amount(
     _note(note, COUNTED_ROW)
     whole_amount = link.amount_times * ((got or 0.0) + link.amount_made)
     return whole_amount * quick_pass.factor(quick_pass.row(COUNTED_ROW))
+
+
+def _its_own_damage(link: LifeLink, card: dict) -> float:
+    """The damage of a trigger that waits on the card's own ("Whenever Cecil deals
+    damage, you lose that much life"): its printed power (CR 510.1a), as the energy read
+    has it (``deaths._that_many``); 0 for any other event, whose amount is not read."""
+    at = gates.unit_of(card, link)
+    if at is None or link.delivery != "triggered:deals_damage":
+        return 0.0
+    tree, index = at
+    own = tag_of(getattr(tree.units[index].node, "valid_source", None)) == "SelfRef"
+    return float(tree.power) if own and isinstance(tree.power, int) else 0.0
 
 
 #: phase's tag of a share of a number ("half their life"): ONE does not stand for it.

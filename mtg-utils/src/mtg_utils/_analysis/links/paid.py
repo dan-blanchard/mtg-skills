@@ -193,6 +193,7 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
     # what the line does: whether it waits on the payment, its option, its family's
     # word, its uses, what it kills (none for another effect)
     does: list[tuple[bool, Any, str, float | None, float | None]] = []
+    arms: dict[Any, int] = {}  # by its "instead", the first arm read a gate at a time
     placed: set[int] = set()  # those whose uses are the events they count
     taken: set[int] = set()  # those whose own count holds that the price was paid
     beside: set[int] = set()  # events read beside a counted effect
@@ -278,8 +279,24 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                 priced = priced or (own and bool(got.price))
                 if getattr(got, "alongside", False):
                     beside.add(len(does))
-                if own_counts.holds_its_offer(card, got, board):
+                if own_counts.holds_its_offer(card, got, board) or own_counts.is_sized(
+                    card, got, board
+                ):
+                    # its size is the mean over every use, those not paid for among
+                    # them: the price is asked "may you" no second time
                     taken.add(len(does))
+                if used and (group := _weighed_arm(card, got)) is not None:
+                    if group in arms:
+                        # the two arms of one "instead" share the price's uses between
+                        # them: one payment buys either
+                        first = does[arms[group]]
+                        does[arms[group]] = (
+                            *first[:3],
+                            (first[3] or 0) + used,
+                            first[4],
+                        )
+                        continue
+                    arms[group] = len(does)
                 does.append(
                     (
                         bool(waits) and not gates.waits_on_what_it_gives(got),
@@ -353,6 +370,19 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
         if logged is not None:
             uses = logged if uses is None else min(uses, logged)
     return Bought(uses, said, chance)
+
+
+def _weighed_arm(card: dict, got: Any) -> Any:  # noqa: ANN401 - any family's link
+    """What names the "instead" ``got`` is one arm of, where a gate reads the arm at its
+    own chance already (its uses are that share of the line's); ``None`` for any other
+    link, whose arms are each read at the line's uses."""
+    from mtg_utils._analysis.links import gates
+
+    branch = getattr(got, "branch", ())
+    found = [b.group for b in branch if b.kind in ("instead", "otherwise")]
+    if len(found) != 1 or not getattr(gates.on(got, card), "waits_for", ()):
+        return None
+    return (got.unit, found[0])
 
 
 def _seen_first(card: dict, link: Any, got: Any) -> bool:  # noqa: ANN401

@@ -3,9 +3,9 @@ title: A card's own counts in limited: its casts, the uses of its abilities, its
 files:
   - mtg-utils/src/mtg_utils/data/own_counts.json
 kind: measured
-script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast), then add_still.py (impact/own-shares/: `still`), then write_hands.py and write_mantle.py (impact/mend-judged-top-price/: `drawn`, `hand_given`, Lunarch Mantle's `handed`), then counts.py and write_shares.py (impact/mend-judged-top-often/), then hands.py and write_hands.py (impact/known-top-a/: `hand_given`, `cards`, `exchanged`, Narset's `drawn`), then asks.py, count.py, scale.py and write_scale.py (impact/ceilings/: `average`)
+script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast), then add_still.py (impact/own-shares/: `still`), then write_hands.py and write_mantle.py (impact/mend-judged-top-price/: `drawn`, `hand_given`, Lunarch Mantle's `handed`), then counts.py and write_shares.py (impact/mend-judged-top-often/), then hands.py and write_hands.py (impact/known-top-a/: `hand_given`, `cards`, `exchanged`, Narset's `drawn`), then amounts.py and write_sizes.py (impact/unread-shapes-unsized/: `sizes`, `met`) with impact/mend-unread-shapes-unsized/met.py, then asks.py, count.py, scale.py and write_scale.py (impact/ceilings/: `average`)
 sha256:
-  - ffc3147643e0f9ed85c60663033460cc1567b3a246825746eec8ca0cd3294f07
+  - 21663e1cf15bd2a1c054294bdc033c3205c8ebbaa241db7060ae00e80aaa0738
 ---
 
 ## WHAT IT DOES
@@ -239,6 +239,23 @@ the question whose use it is was settled as above, and someone else counted 24 c
 scale every figure is within 1.2%.
 
 The programs that wrote the file as it stands, by sha256 (first 16): listed.py 86fb9e7e0f29c83a, events.py 57f775ced457c4c5, count.py cfdb1e49b91d1515, put_together.py 15dd1807b137e5b6, attach.py 823f3fb141bd52b0; for `handed`, mend-granted-lines/count.py 83f1bfadbc448483 and mend-granted-lines/attach.py b5f3a66c6e01841d, run after attach.py each time.
+
+`sizes` stands beside 34 cards whose line counts how many cards or how much life one use of it brings and whose count no file
+holds (Keruga, the Macrosage's other permanents of mana value 3 or more). One use is one place of the line in a turn's list; of a
+spell, one cast. Every turn's inflow (cards, or life lost less combat damage; a gain that stands in the combat column, with it) is
+modelled as the turn number, the hand before and what every other logged thing of that turn brings elsewhere (casts, abilities of
+both players, attackers), fitted on the same side's turns without the line; a use turn's size is what is left, over its uses, the
+two players' turns pooled by uses. None has fewer than 100 uses. TWO COUNTS AGREE: the program that writes the file and a
+reviewer's own, written first, give the same figures but for three (a tenth apart and two errors: Asmodeus the Archfiend's cards,
+read as the life lost since the card says so; Niv-Mizzet, Guildpact's life and damage, read as its cards, one X in the text).
+On six lines whose count is printed (4, 3, 3, 1, 1, 2) it gives 3.96, 2.90, 2.96, 1.02, .98, 1.99: within 4%. The way used
+before it, the line's turns less turns with as many other spells, read 3 to 15% low and is gone; Midnight Snack alone keeps
+its figure (5.8: the life of that turn was 6.1 by the board, the new way reads 5.1).
+`met` is the share of a line's logged uses on which its own condition held: of Hellish Sideswipe's draw the cards a cast drew
+(.240, the reviewer's .24); Demonic Junker's arrivals with a creature of yours destroyed outside combat on the turn (.168; a
+reviewer had .20); Cecil, Dark Knight's triggers with the life at the turn's end at 10 or less (.195, the reviewer's .195).
+The hands given up are counted the same way as the sizes (`hand_given`; of Wheel of Potential, whose hand is exiled, the
+cards drawn less the hand's gain). No game's result was read, and no sealed set.
 
 `casts_lost` stands beside four cards (Ugin, Eye of the Storms, Craterhoof Behemoth, Ureni, the Song Unending, Death Begets Life):
 the logs of their set hold no record at all of the turn such a card is cast on. Of the permanents, the share of a copy's first

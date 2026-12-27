@@ -1133,6 +1133,17 @@ def _of_its_holders(kind: str, least: int, looked: str, card: dict) -> float | N
 _WAS_ATTACKING = f"{having.TARGET}Attacking"
 
 
+def _of_the_price_alone(cond: object, card: dict, link: object) -> bool:
+    """Whether what a cost gave up is asked where no count of your permanents answers:
+    of a card discarded for it ("if the discarded card wasn't a land card")."""
+    leaves = terms.condition_leaves(holds.unwrapped(cond))
+    if not any(tag_of(one) == "CostPaidObjectMatchesFilter" for one in leaves):
+        return False
+    at = unit_of(card, link)
+    costs = () if at is None else at[0].units[at[1]].costs
+    return any(tag_of(cost.node) == "Discard" for cost in costs)
+
+
 def _gate(cond: object, card: dict, link: object) -> Gate | None:
     """The gate of a typed condition as ``link`` asks it; ``None`` where ``holds`` names
     none or no file answers it."""
@@ -1140,7 +1151,7 @@ def _gate(cond: object, card: dict, link: object) -> Gate | None:
     from mtg_utils._analysis.links.impact import LIMITED, printed_value, stays_as
 
     asks = holds.turn_asks(cond)
-    if asks is None:
+    if asks is None or _of_the_price_alone(cond, card, link):
         return None
     kind, least, others = asks
     if kind == LEVEL:

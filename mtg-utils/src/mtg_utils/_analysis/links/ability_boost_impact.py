@@ -905,7 +905,7 @@ def _reach_word(unit: BoostLink, card: dict, *, alone: bool = False) -> str:
     if not unit.base_set and not _sizable(unit):
         return bi.no_column(unit)
     if unit.who == _SELF:
-        body = card_body(card)
+        body = bi.its_body(unit, card)
         if not body.creature:
             return bi.NO_CREATURE
         if bp.kind_of(body) is None:
@@ -1599,6 +1599,17 @@ def _unit_boost(
             open_case, card, board, lifted=lifted, alone=alone, level=level, when=there
         )
         return bi.if_solved(got, link) if got.value else got
+    if (on := bi.awake_on(link, card, board)) is not None:
+        got = _unit_boost(
+            replace(link, awake=True),
+            card,
+            board,
+            lifted=lifted,
+            alone=alone,
+            level=level,
+            when=bi.both(when, on),
+        )
+        return qp.quick(got, qp.row(bp.CREW_ROW)) if got.value else got
     if word := bi.uncounted_ask(link, card):
         return bi.Part(ABILITY, link.unit, link.ability, word=word)
     if level is None and (one := _one_count(link, whole(card))):
@@ -1861,7 +1872,7 @@ def _unit_boost(
     )
     part = _paid_share(part, link.price)
     if not part.value:
-        word = _body_word(card_body(card)) if unit.who == _SELF else ""
+        word = _body_word(bi.its_body(unit, card)) if unit.who == _SELF else ""
         if not word:
             unread = bi.repeats_unread(link, card, board)
             word = bi.REPEATS_UNREAD if unread else bi.NO_GAIN

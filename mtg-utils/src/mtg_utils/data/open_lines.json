@@ -209,16 +209,6 @@
    "word": "a use that needs a narrowed target counted without it; a copy's need for something to copy is unread"
   },
   {
-   "card": "Scrawling Crawler",
-   "field": "triggers",
-   "said": "Whenever an opponent draws a card, that player loses 1 life.",
-   "read": "129476ca73348947cc4fd2204a6a54e9e8df9a23444242fecd1dd6e77a6ef719",
-   "word": "a card's own draws for the opponent do not feed its trigger",
-   "stands": [
-    "*"
-   ]
-  },
-  {
    "card": "Spectral Shepherd",
    "field": "abilities",
    "said": "{1}{U}: Return target Spirit you control to its owner's hand.",
@@ -627,16 +617,6 @@
    ]
   },
   {
-   "card": "Dreadmaw's Ire",
-   "field": "abilities",
-   "said": "Until end of turn, target attacking creature gets +2/+2 and gains trample and \"Whenever ~ deals combat damage to a player, destroy target artifact that player controls.\"",
-   "read": "17bd6d6278d3407721e3c3d94c6f09792686c6c05769e8c482e641b88914a695",
-   "word": "whose artifact: the trigger is handed to an attacker of yours, the link says either player's",
-   "stands": [
-    "*"
-   ]
-  },
-  {
    "card": "Urabrask, Heretic Praetor",
    "field": "triggers",
    "said": "At the beginning of each opponent's upkeep, the next time they would draw a card this turn, instead they exile the top card of their library. They may play it this turn.",
@@ -899,14 +879,6 @@
    "word": "the payment is parked"
   },
   {
-   "card": "Volshe Tideturner",
-   "field": "abilities",
-   "said": "{T}: Add {U}. Spend this mana only to cast an instant or sorcery spell or a kicked spell.",
-   "read": "c99137ed0b4c11a826491fe762e941e2008813aab8df4ae2cd31fca4999421c1",
-   "word": "what the mana may be spent on is a list of kinds: the number reads it below a card that allows less",
-   "mended": "phase's new name for the kicked spell is written back in the old one; the list itself is read right"
-  },
-  {
    "card": "Arc Spitter",
    "field": "static_abilities",
    "said": "Equipped creature has \"{1}: ~ deals 1 damage to target creature that's blocking it.\"",
@@ -968,13 +940,6 @@
    "field": "triggers",
    "said": "At the beginning of your upkeep, discard your hand, then draw two cards.",
    "read": "971089c12953e29d2fd8482ee262fd70d2599a6e42fcd1f2d4d70da8c3db334b",
-   "word": "only while the Case is solved"
-  },
-  {
-   "card": "Case of the Filched Falcon",
-   "field": "abilities",
-   "said": "Solved — {2}{U}, Sacrifice ~: Put four +1/+1 counters on target noncreature artifact. It becomes a 0/0 Bird creature with flying in addition to its other types.",
-   "read": "636df3ba0009468e5404654c767eda3d4a9f5af7b055479ac889d2949c2aa698",
    "word": "only while the Case is solved"
   },
   {

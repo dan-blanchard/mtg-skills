@@ -464,6 +464,10 @@ _SPELL_KINDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 }
 
 
+#: Those of them that name a type and nothing more.
+_PLAIN_KINDS = frozenset(n for n, (_types, more) in _SPELL_KINDS.items() if not more)
+
+
 class Spend(NamedTuple):
     """How restricted mana is read (the owner's decision 20): ``kinds`` the
     cast-rate file's rows of the spells it may pay for (one; or several whose union
@@ -476,6 +480,14 @@ class Spend(NamedTuple):
     kinds: tuple[str, ...]
     abilities: bool
     word: str
+
+
+def _union(forms: list[tuple[tuple[str, ...], tuple[str, ...]]]) -> str:
+    """The cast-rate file's row of the spells of any of the types ``forms`` name
+    (:data:`_SPELL_KINDS`); ``""`` where it has none, or one asks more than a type."""
+    if not forms or any(narrowed for _types, narrowed in forms):
+        return ""
+    return ci.kind_of(sorted({t for types, _n in forms for t in types}), ())
 
 
 def spend(link: ManaLink) -> Spend:
@@ -506,10 +518,8 @@ def spend(link: ManaLink) -> Spend:
     if any(one not in _SPELL_KINDS for one in spells):
         return Spend((), abilities, NO_ROW)
     forms = [_SPELL_KINDS[one] for one in spells]
-    if not any(narrowed for _types, narrowed in forms):
-        whole = ci.kind_of(sorted({t for types, _n in forms for t in types}), ())
-        if whole:
-            return Spend((whole,), abilities, "")
+    if whole := _union(forms):
+        return Spend((whole,), abilities, "")
     singles = tuple(dict.fromkeys(ci.kind_of(*form) for form in forms))
     if "" in singles:
         return Spend((), abilities, NO_ROW)
@@ -529,11 +539,18 @@ def played_kinds(link: ManaLink) -> tuple[str, ...]:
     (Creeping Peeper's enchantments), else its row of what a deck plays
     (:data:`_PLAYED`; ``card_kinds.spell_share``: a creature type, an artifact
     subtype, legendary spells). Empty where no spell it names has either: a
-    restriction by zone, by cost or to turning a permanent face up alone."""
-    out: list[str] = []
-    for alt in link.spend_on:
-        name = alt.removeprefix(SPEND_SPELL)
-        if name == alt or not name:
+    restriction by zone, by cost or to turning a permanent face up alone. The spell
+    types it names stand as one where the file has a row of their union ("an instant or
+    sorcery spell or a kicked spell"), as :func:`spend` reads them."""
+    named = [
+        alt.removeprefix(SPEND_SPELL)
+        for alt in link.spend_on
+        if alt.startswith(SPEND_SPELL) and alt != SPEND_SPELL
+    ]
+    whole = _union([_SPELL_KINDS[n] for n in named if n in _PLAIN_KINDS])
+    out: list[str] = [whole] if whole else []
+    for name in named:
+        if whole and name in _PLAIN_KINDS:
             continue
         row = ci.kind_of(*_SPELL_KINDS[name]) if name in _SPELL_KINDS else ""
         if row:

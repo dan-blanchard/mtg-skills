@@ -21,7 +21,7 @@ own that MAY be a copy instead (row R2T.S3.b6) is the better of the two there, a
 own body where there is none to copy.
 
 Unread: a cost of more than two colours, a creature for one turn that an ability makes,
-and a copy of anything but a creature. This module holds no number but 0 and 1.
+and a copy of a narrower creature or of none. This module holds no number but 0 and 1.
 """
 
 from __future__ import annotations
@@ -496,6 +496,25 @@ def _makes_a_token(mod: object) -> bool:
     return any(tag_of(n) in _MAKES for n in iter_typed_nodes(trigger))
 
 
+def _creature_copied(target: object) -> object | None:
+    """The filter of the plain creatures a copy's ``target`` names: they alone, or among
+    more ("an artifact or creature you control", "any nonland permanent"), of which its
+    player takes the creature where there is one (LOW: with none to copy it may be the
+    artifact); ``None`` for a narrower creature, or none."""
+    arms = list_field(target, "filters") if tag_of(target) == "Or" else (target,)
+    for arm in arms:
+        if tag_of(arm) != "Typed" or list_field(arm, "properties"):
+            continue
+        kinds = list_field(arm, "type_filters")
+        whole = "Permanent" in kinds and all(
+            kind == "Permanent" or getattr(kind, "inner", None) == "Land"
+            for kind in kinds
+        )
+        if kinds == ["Creature"] or whole:
+            return arm
+    return None
+
+
 def _a_copy(tree: ConceptTree) -> Becomes | None:
     """A replacement that has a creature enter as a copy of a creature: one of printed
     toughness 0, or one with a body of its own that may, whenever it is cast."""
@@ -513,13 +532,8 @@ def _a_copy(tree: ConceptTree) -> Becomes | None:
         ):
             continue
         for node in (c.node for c in unit.effects):
-            target = getattr(node, "target", None)
-            if (
-                tag_of(node) != "BecomeCopy"
-                or tag_of(target) != "Typed"
-                or list_field(target, "type_filters") != ["Creature"]
-                or list_field(target, "properties")
-            ):
+            target = _creature_copied(getattr(node, "target", None))
+            if tag_of(node) != "BecomeCopy" or target is None:
                 continue
             extra = list_field(node, "additional_modifications")
             added = _added_keywords(extra)

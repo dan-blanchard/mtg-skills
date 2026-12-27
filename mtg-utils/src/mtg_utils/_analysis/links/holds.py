@@ -392,6 +392,14 @@ def _of_the_turn(cond: object) -> tuple[str, int, bool] | None:
         words = list_field(getattr(leaf.filter, "filter", None), "type_filters")
         nonland = tag_of(leaf.filter) == "Not" and words == ["Land"]
         return (NONLAND_DISCARDED, 1, False) if nonland else None
+    if tag == "CostPaidObjectMatchesFilter":
+        # "if the modified creature was sacrificed": what a cost gives up is its
+        # player's pick, so one of the kind besides the card (HIGH: one they keep); a
+        # modified one, one with a counter (LOW: an Aura or an Equipment does it too)
+        if [tag_of(p) for p in list_field(leaf.filter, "properties")] == ["Modified"]:
+            return (COUNTERED, 1, True)
+        held = kind_held(leaf.filter, anyones=True)
+        return (held[0], 1, True) if held else None
     if tag == "RevealedHasCardType":
         land = leaf.card_types == ["Land"]
         return (LAND_REVEALED, 1, False) if land else None

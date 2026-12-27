@@ -41,20 +41,11 @@ def test_a_cut_held_for_a_state_saves_its_mana_at_the_condition(
     assert any(_near(c.value, saved * _arrives(card, mv) * chance) for c in cuts)
 
 
-@pytest.mark.parametrize(
-    ("name", "side", "amount"),
-    [
-        ("Momentum Breaker", "yours", 1),  # your speed: ONE, once, as it is sacrificed
-        ("Cecil, Dark Knight // Cecil, Redeemed Paladin", "yours", 0),  # your loss
-    ],
-)
-def test_an_amount_of_life_nobody_holds_is_one(
-    name: str, side: str, amount: int
-) -> None:
-    card = test_card(name)
-    got = getattr(life_moved(card, LIMITED), side)
-    hand = amount * _arrives(card, 2) * DELIVERED
-    assert _near(got, hand) if amount else got == 0
+# invariant: the slice took the other case out (Cecil's loss has its size now)
+def test_an_amount_of_life_nobody_holds_is_one() -> None:
+    # your speed: ONE, once, as it is sacrificed
+    card = test_card("Momentum Breaker")
+    assert _near(life_moved(card, LIMITED).yours, _arrives(card, 2) * DELIVERED)
 
 
 def test_an_attacks_count_of_creatures_with_counters() -> None:

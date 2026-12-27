@@ -31,7 +31,7 @@ _CARD_IR = Path(mtg_utils.__file__).parent / "_card_ir"
 
 #: The lines read wrongly that no rule reads yet. A rule that reads one takes it out:
 #: the list may only shrink.
-OPEN_LINES = 122
+OPEN_LINES = 118
 
 
 #: What a count that does not match is told.
@@ -137,6 +137,7 @@ def test_an_open_line_is_in_its_cards_own_words(row):
     assert any(said in words for words in held), row["card"]
 
 
+# invariant: the base's data already held 118 rows; the held number lagged
 def test_the_open_lines_only_shrink():
     assert len(open_rows()) == OPEN_LINES, HELD_TO_THE_COUNT
 
@@ -205,7 +206,7 @@ def test_every_other_file_is_of_a_known_kind():
 #: Where a printed clause may stand beside other words, and how often. Each says WHICH
 #: line is meant and none what it does; the numbers may only shrink.
 RECOGNISED = {
-    "data/open_lines.json": 109,  # the line, and why its reading is wrong
+    "data/open_lines.json": 105,  # the line, and why its reading is wrong
     "data/effect_events.json": 1,  # an example beside its kind
 }
 

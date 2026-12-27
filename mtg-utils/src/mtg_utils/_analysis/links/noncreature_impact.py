@@ -903,6 +903,15 @@ def _cell(side: str, turn: int) -> Mapping[str, Any]:
     return supply()["supply"][side]["start"][str(turn)]
 
 
+def artifacts_come(side: str, turn: int) -> float:
+    """The nontoken artifacts, creatures or not, that come to one player's board on
+    ``side`` in the round of your own turn ``turn``: what their mean count grows by to
+    the start of the next (LOW: one that left as another came)."""
+    column = "art_incl_cre"
+    grown = _at(side, "mean", column, turn + 1) - _at(side, "mean", column, turn)
+    return max(0.0, grown)
+
+
 def _at(side: str, table: str, column: str, turn: float | None) -> float:
     """The supply's ``table`` (``share`` / ``mean``) ``column`` for one
     player's board on ``side`` at the start of your own turn ``turn``, a turn

@@ -30,13 +30,16 @@ def _links(name, family, board=LIMITED):
 def test_color_pairs_can_be_none_in_all_of_its_line(board):
     """Niv-Mizzet, Guildpact: "it deals X damage to any target, target player draws X
     cards, and you gain X life, where X is the number of different color pairs among
-    permanents you control that are exactly two colors": he is five."""
+    permanents you control that are exactly two colors": he is five. Limited reads the
+    size of his own uses, .37 a copy x .92."""
     name = "Niv-Mizzet, Guildpact"
     (draw,) = _links(name, "draw", board)
-    assert draw[2:] == (0, di.MAY_BE_NONE)
-    assert [one[2:] for one in _links(name, "life", board)] == [
-        (0, li.UNREAD_AMOUNT)
-    ] * 2
+    life = [one[2:] for one in _links(name, "life", board)]
+    if board.own_counts:
+        assert all(0.25 < v < 0.4 and not w for v, w in (draw[2:], *life))
+    else:
+        assert draw[2:] == (0, di.MAY_BE_NONE)
+        assert life == [(0, li.UNREAD_AMOUNT)] * 2
     taken = [
         one for one in _links(name, "leave", board) if "planeswalker" not in one[3]
     ]
