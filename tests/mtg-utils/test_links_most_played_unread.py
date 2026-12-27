@@ -305,10 +305,11 @@ def test_a_keyword_on_the_creature_it_takes_is_on_one_of_yours():
 # invariant: its helper alone changed, it takes a board now
 def test_a_suspicion_lifted_waits_for_a_suspect():
     """A suspected creature is there one time in ten (stated); the Goat, which suspects
-    itself, asks nobody."""
+    itself, asks nobody: once a cast copy (.96), as it is suspected no longer then, where
+    the offer is taken (.7)."""
     assert 0.05 < _learned("Eliminate the Impossible")["Unsuspect"] < 0.11
     assert 0.05 < _learned("Airtight Alibi")["Unsuspect"] < 0.11
-    assert _learned("Frantic Scapegoat")["Unsuspect"] > 0.8
+    assert 0.6 < _learned("Frantic Scapegoat")["Unsuspect"] < 0.75
     assert not _open("Eliminate the Impossible") | _open("Airtight Alibi")
 
 
