@@ -2427,6 +2427,20 @@ def _past[L](link: L) -> L:
     return past
 
 
+def answered_by_a_count[L](link: L) -> L:
+    """``link`` whose line's uses are counted by whether its condition held
+    (``own_counts.met``): past the condition, its gates and the arm it picks."""
+    one, arm = cast("Any", link), _arm(link)
+    past = replace(
+        cast("Any", _past(one)),
+        **({"waits_for": ()} if hasattr(one, "waits_for") else {}),
+    )
+    if arm is None:
+        return past
+    arms = (b._replace(held=b.arm == "taken") if b is arm else b for b in one.branch)
+    return replace(past, branch=tuple(arms))
+
+
 def _past_its_arm[L](link: L) -> L:
     """``link`` with the "if you don't" it sits in settled: its share is read."""
     arm = _declined_arm(link)

@@ -1,0 +1,125 @@
+"""What a line asks only as it resolves ("if the sacrificed creature was legendary", CR
+608.2c) is in none of its logged uses: a number that takes the line's own count asks it
+of the count exactly once (``own_counts.at_its_gates``), or reads the logged share of the
+uses on which it held (``own_counts.met``) and asks nothing. Each range is worked by hand:
+a copy's uses in the logs, the share of them, the size of one."""
+
+from __future__ import annotations
+
+import pytest
+
+from mtg_utils import testkit
+from mtg_utils._analysis.links import gates, own_counts
+from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.value_readout import card_readout
+
+#: Limited as the sheet reads it: with the cards' own counts.
+LIMITED = BOARDS["limited"]
+
+
+def figure(name: str, family: str, part: str) -> float:
+    """One part of a card's figures in the readout, 0 where it has none."""
+    return sum(
+        one.value
+        for read in card_readout(testkit.test_card(name), LIMITED).families
+        if read.family == family
+        for one in read.figures
+        if one.part == part
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "family", "part", "low", "high"),
+    [
+        # .578 logged uses, .27 to .35 of them for a legendary creature, an Army of 2/2
+        # at some 6.3 points x .95 delivered: .93 to 1.21 (every use: 3.6)
+        ("Gríma Wormtongue", "bodies made (no token)", "yours", 0.8, 1.35),
+        # .489 logged uses, one Blood each but where an Angel was given up (.005 of
+        # them); .38 Bloods used a use, a discard and a draw half a card: .092 (.28 by
+        # the toughness at every use)
+        ("Shilgengar, Sire of Famine", "card draw", "yours", 0.06, 0.13),
+        # .393 logged uses, an outlaw given up on .67 of them, .63 of the Treasures with
+        # a use: .166 (.25 with no question asked)
+        ("Boneyard Desecrator", "mana", "had a use", 0.13, 0.2),
+    ],
+)
+def test_a_line_asks_its_question_of_its_own_count(
+    name: str, family: str, part: str, low: float, high: float
+) -> None:
+    assert low < figure(name, family, part) < high
+
+
+def _asked_beside_their_count(name: str) -> list[tuple[fm.Family, str, object]]:
+    """The links of ``name`` with a gate still on them beside the count read."""
+    card = testkit.test_card(name)
+    return [
+        (family, side, link)
+        for family in fm.FAMILIES
+        if family.counted is not None and family.value is not None
+        for side in family.sides
+        for link in family.counted(card, side)
+        for read in [own_counts.where_read(card, gates.on(link, card), LIMITED)]
+        if getattr(read, "own_use", None) is not None and getattr(read, "waits_for", ())
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "families"),
+    [
+        ("Gríma Wormtongue", {"made body"}),
+        ("Shilgengar, Sire of Famine", {"draw"}),
+        ("Inga Rune-Eyes", {"draw"}),
+        ("Courier of Comestibles", {"life"}),
+        ("Instrument of the Bards", {"mana"}),
+    ],
+)
+def test_half_the_chance_is_half_the_number(
+    monkeypatch: pytest.MonkeyPatch, name: str, families: set[str]
+) -> None:
+    """THE RULE for every number: what is left on a link beside its line's own count is
+    asked once, so half the chance is half the number: not all of it (never asked), nor
+    a quarter (asked twice)."""
+    # the board's own chance is asked where no log counts the share
+    monkeypatch.setattr(own_counts, "met", lambda *_args: None)
+    card, found = testkit.test_card(name), _asked_beside_their_count(name)
+
+    def values() -> list[float]:
+        return [
+            family.value(card, link, side, LIMITED, lambda _note: None)
+            for family, side, link in found
+        ]
+
+    whole, when = values(), gates.when
+
+    def halved(*args, **kwargs):
+        chance = when(*args, **kwargs)
+        return None if chance is None else lambda turn: chance(turn) / 2
+
+    monkeypatch.setattr(gates, "when", halved)
+    read = {
+        family.name: (half, one)
+        for (family, _side, _link), half, one in zip(
+            found, values(), whole, strict=True
+        )
+        if one
+    }
+    assert families <= set(read)
+    for half, one in read.values():
+        assert half == pytest.approx(one / 2, rel=0.02)
+
+
+def test_what_did_not_come_is_the_rest_of_the_uses() -> None:
+    """ "Create a Blood token. If you sacrificed an Angel this way, create that many
+    instead": the logged share is the Angel's, the rest the one Blood's."""
+    card = testkit.test_card("Shilgengar, Sire of Famine")
+    draw = next(f for f in fm.FAMILIES if f.name == "draw")
+    assert draw.counted is not None
+    shares = [
+        own_counts.met(card, link, LIMITED)
+        for side in draw.sides
+        for link in draw.counted(card, side)
+    ]
+    assert None not in shares
+    assert sum(shares) == pytest.approx(1)
+    assert max(shares) > 0.98

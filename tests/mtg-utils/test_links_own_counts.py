@@ -629,8 +629,9 @@ def test_every_familys_link_can_carry_its_count():
 #: (``still``), ``impact/unread-shapes-unsized/write_sizes.py`` (``sizes``, ``met``),
 #: ``impact/mend-judged-top-often/write_shares.py`` (``second``,
 #: ``followed``, ``size``, ``hand`` and two offers' ``accepted``), last
-#: ``impact/ceilings/write_scale.py`` (``average``, the marks it leaves ``own``)
-FILE_SHA256 = "21663e1cf15bd2a1c054294bdc033c3205c8ebbaa241db7060ae00e80aaa0738"
+#: ``impact/ceilings/write_scale.py`` (``average``, the marks it leaves ``own``),
+#: ``impact/mend-next-86/write_met.py`` (three lines' ``met``)
+FILE_SHA256 = "1d6b0bfdb96945df2db27a03ea2375c43597ca95a153efa97a94b0d7f8760e78"
 
 
 def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():

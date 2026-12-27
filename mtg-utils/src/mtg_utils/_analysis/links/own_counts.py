@@ -268,6 +268,9 @@ class Use(NamedTuple):
     #: they are the holders' own (:attr:`bounds`). ``None`` where the count is read as
     #: it stands.
     average: float | None = None
+    #: The share of its uses on which what is read of the line comes (:func:`met`):
+    #: :attr:`uses` hold it, and a number's own uses are brought down by it too.
+    met: float = 1
 
     @property
     def word(self) -> str:
@@ -419,8 +422,19 @@ def size_of_a_use(card: dict, link: object, board: Board, what: str) -> float | 
 def met(card: dict, link: object, board: Board) -> float | None:
     """The counted share of ``link``'s line's uses on which its condition held
     (:data:`MET`), on a board that reads own counts; ``None`` where nobody counted it.
-    A number that reads it asks the condition no second time."""
-    return size_of_a_use(card, link, board, MET)
+    Of what comes where it did not hold (the arm an "instead" or an "otherwise" leaves:
+    one Blood, where no Angel was given up) the rest of them. A number that reads it
+    asks the condition no second time."""
+    share = size_of_a_use(card, link, board, MET)
+    return 1 - share if share is not None and _is_the_rest(link) else share
+
+
+def _is_the_rest(link: object) -> bool:
+    """Whether ``link`` is what a typed condition gives where it does not hold."""
+    return any(
+        (arm.kind in ("instead", "otherwise") and arm.arm == "rest")
+        for arm in getattr(link, "branch", ())
+    )
 
 
 def is_sized(card: dict, link: object, board: Board) -> bool:
@@ -439,10 +453,7 @@ def _held_by_its_size[L](card: dict, link: L, board: Board) -> L:
     you lose life equal to its mana value"), and, where the share of uses on which it
     held is counted (:func:`met`), without the gates that answer it too."""
     if met(card, link, board) is not None:
-        held = cast("Any", link)
-        left = tuple(one for one in held.unpriced if one != _A_CONDITION)
-        lifted = replace(held, conditional=False, unpriced=left)
-        return replace(lifted, waits_for=()) if hasattr(held, "waits_for") else lifted
+        return gates.answered_by_a_count(link)
     if not getattr(link, "conditional", False) or not is_sized(card, link, board):
         return link
     held = cast("Any", link)
@@ -1152,6 +1163,9 @@ def said(card: dict, link: object, board: Board) -> str:
                 taken += f", the {what} it waits for on {counted.followed:.2f} of it"
     if counted.size is not None:
         taken += f", {counted.size:.2f} each by the power of the creature that used it"
+    if counted.met < 1:
+        times /= counted.met or 1
+        taken += f", what is read on {counted.met:.2f} of them"
     mark = "" if counted.word == OWN or counted.bounds else f" ({counted.word})"
     return (
         f"counted: {times:.2f} a copy{taken}, "
@@ -1275,7 +1289,8 @@ def on[L](card: dict, link: L, board: Board) -> L:
         counted = counted._replace(uses=tuple(n * share for n in counted.uses))
     if share_met is not None:
         # "then if your life total is ...": so many of the line's uses do it
-        counted = counted._replace(uses=tuple(n * share_met for n in counted.uses))
+        uses = tuple(n * share_met for n in counted.uses)
+        counted = counted._replace(uses=uses, met=share_met)
     if counted.holds and _comes_once(tree.units[index], link):
         counted = _at_most_once(counted, card)
     held = replace(cast("Any", link), own_use=counted)
@@ -1674,6 +1689,8 @@ def level(
     )
     if counted.holds:
         return own
+    if counted.met < 1:
+        profile = tuple((turn, n * counted.met) for turn, n in profile)
     stands = profile
     ours, held = _used(stands, met), _used(own, None)
     most = held * counted.ceiling_times

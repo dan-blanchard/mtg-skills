@@ -3,9 +3,9 @@ title: A card's own counts in limited: its casts, the uses of its abilities, its
 files:
   - mtg-utils/src/mtg_utils/data/own_counts.json
 kind: measured
-script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast), then add_still.py (impact/own-shares/: `still`), then write_hands.py and write_mantle.py (impact/mend-judged-top-price/: `drawn`, `hand_given`, Lunarch Mantle's `handed`), then counts.py and write_shares.py (impact/mend-judged-top-often/), then hands.py and write_hands.py (impact/known-top-a/: `hand_given`, `cards`, `exchanged`, Narset's `drawn`), then amounts.py and write_sizes.py (impact/unread-shapes-unsized/: `sizes`, `met`) with impact/mend-unread-shapes-unsized/met.py, then asks.py, count.py, scale.py and write_scale.py (impact/ceilings/: `average`)
+script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast), then add_still.py (impact/own-shares/: `still`), then write_hands.py and write_mantle.py (impact/mend-judged-top-price/: `drawn`, `hand_given`, Lunarch Mantle's `handed`), then counts.py and write_shares.py (impact/mend-judged-top-often/), then hands.py and write_hands.py (impact/known-top-a/: `hand_given`, `cards`, `exchanged`, Narset's `drawn`), then amounts.py and write_sizes.py (impact/unread-shapes-unsized/: `sizes`, `met`) with impact/mend-unread-shapes-unsized/met.py, then asks.py, count.py, scale.py and write_scale.py (impact/ceilings/: `average`), then count.py and write_met.py (impact/mend-next-86/: `met` of three lines)
 sha256:
-  - 21663e1cf15bd2a1c054294bdc033c3205c8ebbaa241db7060ae00e80aaa0738
+  - 1d6b0bfdb96945df2db27a03ea2375c43597ca95a153efa97a94b0d7f8760e78
 ---
 
 ## WHAT IT DOES
@@ -254,6 +254,12 @@ its figure (5.8: the life of that turn was 6.1 by the board, the new way reads 5
 `met` is the share of a line's logged uses on which its own condition held: of Hellish Sideswipe's draw the cards a cast drew
 (.240, the reviewer's .24); Demonic Junker's arrivals with a creature of yours destroyed outside combat on the turn (.168; a
 reviewer had .20); Cecil, Dark Knight's triggers with the life at the turn's end at 10 or less (.195, the reviewer's .195).
+Of three lines paid with "Sacrifice another creature" that ask what was given up (mend-next-86/count.py and write_met.py): of the
+turns with one use and one creature of the player's fewer than the turn before and its casts leave, those whose creature was of
+the kind: Gríma Wormtongue's legendary ones .290 of 9,630 (.399 at most over all its turns), Shilgengar's Angels .005 of 2,695
+(.011 at most), Boneyard Desecrator's outlaws .671 of 6,227 (.734 at most; a Treasure is still there at the end of .82 of those
+turns, of .06 of the others). An attacker given up is filed by the logs as killed in combat, so those are not left out. NOBODY
+ELSE HAS COUNTED THESE THREE YET.
 The hands given up are counted the same way as the sizes (`hand_given`; of Wheel of Potential, whose hand is exiled, the
 cards drawn less the hand's gain). No game's result was read, and no sealed set.
 
