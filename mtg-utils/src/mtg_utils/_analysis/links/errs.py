@@ -331,7 +331,8 @@ def _of_what_it_does(link: object, card: dict) -> tuple[Err, ...]:
     another line may give up."""
     verb = getattr(link, "verb", "")
     if verb in _USED_ALIKE and getattr(link, "whose", "") == "yours":
-        given = token_counts.gives_up(card, verb, or_any=True)
+        mine = getattr(link, "ability", "")
+        given = token_counts.gives_up(card, verb, or_any=True, but=mine)
         return (GIVEN_BESIDE,) if given else ()
     if getattr(link, "condition", "") == _ANOTHER and verb.startswith("GenericEffect/"):
         return (NO_OTHER_THERE,)

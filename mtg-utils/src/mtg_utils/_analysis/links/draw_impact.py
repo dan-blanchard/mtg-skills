@@ -582,11 +582,7 @@ def link_cards(
     # "discard your hand, then draw that many cards plus one": the hand is made
     # good, and ``amount`` is the cards past it (``draws._own_count``)
     made_good = link.counts == "Offset" and link.amount is not None
-    if link.counts == "Offset" and link.returned is None:
-        # "put any number of cards from your hand on the bottom of your library, then
-        # draw that many cards plus one": the ones swapped are a look, a quarter each
-        # (G431); half of the hand, as nobody counted them (stated)
-        filtered += qp.step("even") * _given_up(link, turn, note)
+    filtered += _exchanged(link, turn, note)
     if link.loss_if or (link.unless_paid and lost is not None):
         # "Then discard a card unless …": how seldom you have as many as it asks
         # (:func:`_made`) or a spell of yours costs that much, else the one condition
@@ -1444,12 +1440,20 @@ def _counted(link: DrawLink, card: dict, board: Board, turn: int) -> float | Non
     return None if got is None else got * qp.factor(qp.row(COUNTED_ROW))
 
 
-def _exchanged(link: DrawLink) -> float:
-    """The cards a use changes for others where its line discards any number of them and
-    draws that many plus one, whose one is the link's (:attr:`DrawLink.amount`): as many
-    as the card's own uses did (``own_counts.Use.exchanged``)."""
-    counted = link.own_use
-    return 0.0 if counted is None else counted.exchanged or 0.0
+def _exchanged(link: DrawLink, turn: int, note: Note) -> float:
+    """The cards a use changes for others, a look at a quarter each (G431), where its
+    line discards any number of them, or puts any number on the bottom of your library,
+    and "then draw that many cards plus one": as many as the card's own uses did
+    (``own_counts.Use.exchanged``), else half of the hand (stated), without the
+    permanent that asks as it enters."""
+    counted = getattr(link.own_use, "exchanged", None)
+    if counted is not None:
+        return counted
+    discards = link.route == "draw" and link.amount is not None and not link.hand
+    if link.counts != "Offset" or not (discards or link.returned is None):
+        return 0.0
+    held = _given_up(link, turn, note) - (1 if link.own_moment else 0)
+    return qp.step("even") * max(0.0, held)
 
 
 def _small_hand(link: DrawLink, card: dict, board: Board, turn: int) -> float | None:
@@ -2145,7 +2149,6 @@ def _over_a_game(
             counted=named,
             hand=_small_hand(link, card, board, turn),
         )
-        got += Cards(filtered=_exchanged(link))
         if _seeks(link):
             # its costs are paid whatever the library holds
             apart = _sought_apart(link)

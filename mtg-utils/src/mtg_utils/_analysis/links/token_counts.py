@@ -896,16 +896,19 @@ def given_to_another(card: dict, board: Board) -> Mapping[str, float]:
     return given
 
 
-def gives_up(card: dict, kind: str, *, or_any: bool = False) -> bool:
+def gives_up(
+    card: dict, kind: str, *, or_any: bool = False, but: str | None = None
+) -> bool:
     """Whether a line of the card, of either half, names a token of ``kind`` ("Food") of
     yours as what it sacrifices; ``or_any``: or an artifact of any kind, which each
-    predefined token is (CR 111.10)."""
+    predefined token is (CR 111.10). ``but``: an ability that is not asked."""
     from mtg_utils._analysis.links.deaths import card_leave_links
 
     halves = [half for half in (card, card.get(gates.OTHER_HALF)) if half]
     return any(
         link.route == "sacrifice"
         and link.whose == "yours"
+        and link.ability != but
         and (
             f"{_OF_KIND}{kind}" in link.narrowed
             or (or_any and "Artifact" in link.types and not link.narrowed)

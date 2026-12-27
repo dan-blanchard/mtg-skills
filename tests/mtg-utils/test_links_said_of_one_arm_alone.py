@@ -72,11 +72,13 @@ def test_a_food_is_eaten_as_often_as_in_the_decks_of_its_sets(name, least, most)
 
 def test_a_token_another_line_gives_up_says_its_share_is_high():
     """Ezrim's Clues pay for a keyword too and Magda's Treasures for a Dragon, both at
-    the share of every deck's tokens. Thraben Inspector gives none up but to draw."""
+    the share of every deck's tokens. Thraben Inspector gives none up but to draw, and
+    Deadly Dispute's price is paid before its Treasure is there (CR 601.2h)."""
     of = {
         "Ezrim, Agency Chief": card_draw_links,
         "Magda, the Hoardmaster": card_mana_links,
         "Thraben Inspector": card_draw_links,
+        "Deadly Dispute": card_mana_links,
     }
     said = {
         name: any(
@@ -90,6 +92,7 @@ def test_a_token_another_line_gives_up_says_its_share_is_high():
         "Ezrim, Agency Chief": True,
         "Magda, the Hoardmaster": True,
         "Thraben Inspector": False,
+        "Deadly Dispute": False,
     }
 
 
@@ -126,6 +129,14 @@ def test_the_cards_exchanged_are_worth_what_any_exchange_is():
     .35 cards. The one card alone read .28."""
     colossus = test_card("Colossus of the Blood Age")
     assert 0.32 < _figure(colossus, "draw", "yours") < 0.4
+
+
+def test_cards_exchanged_that_nobody_counted_are_half_of_the_hand():
+    """Brass's Tunnel-Grinder, the same line as it enters: .79 for the card past the ones
+    discarded, and half of the hand it leaves (1.8; its log has 1.33 a cast) as a look, a
+    quarter each: .83 x .45 = .37 beside it. The one card alone read .79."""
+    grinder = test_card("Brass's Tunnel-Grinder // Tecutlan, the Searing Rift")
+    assert 1.0 < _figure(grinder, "draw", "yours") < 1.35
 
 
 def test_a_counter_bought_with_a_discard_comes_as_often_as_the_discard():
