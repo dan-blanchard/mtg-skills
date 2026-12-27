@@ -80,8 +80,10 @@ def test_a_creature_that_may_be_a_copy_is_the_better_of_the_two() -> None:
     # 7.1 of a Clone's on the .92 of its casts with one of yours to copy, turn by turn
     low, high = 7.4, 8.1
     assert low < _figure("Visage Bandit", "creature body", "yours") < high
-    # one cast for X copies only what the X allows, which no tree says: its own body
-    assert animated.becomes(testkit.test_card("Mockingbird")) is None
+    # one cast for X copies what cost no more than was spent on it: the same, its X paid
+    bird = animated.becomes(testkit.test_card("Mockingbird"))
+    assert bird is not None
+    assert bird.kind == animated.MAY_COPY
 
 
 def test_a_token_without_an_ability_of_its_own_is_a_body_for_good() -> None:

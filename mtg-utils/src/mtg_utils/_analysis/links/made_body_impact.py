@@ -522,6 +522,8 @@ def _with_what_it_asks(
     """``profile`` times the counted chance that you hold what the link asks, on each
     turn: the k-th use of a copy that was cast asks for k of them (a material, or
     land cards in your graveyard)."""
+    if there := gates.modes_open(link, card, board):
+        profile = tuple((turn, q * there(turn)) for turn, q in profile)
     seen = sum(share for _turn, share in arrival_rows(card, board))
     if not (link.asks or link.buried) or not seen:
         return profile

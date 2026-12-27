@@ -548,6 +548,15 @@ def _a_copy(tree: ConceptTree) -> Becomes | None:
     return None
 
 
+def _copies_for_its_mana(tree: ConceptTree) -> bool:
+    """Whether the creature it may copy costs no more than was spent on the card."""
+    return any(
+        getattr(c.node, "mana_value_limit", None) == "AmountSpentToCastSource"
+        for unit in tree.units
+        for c in unit.effects
+    )
+
+
 def _shaped(card: dict, tree: ConceptTree) -> Becomes | None:
     """Another body for good (``new_shape``), with the units it reads whole."""
     chain = ns.bodies(card, tree)
@@ -575,7 +584,10 @@ def becomes(card: dict) -> Becomes | None:
         copy = _a_copy(tree)
         if copy is not None and "{X}" in (card.get("mana_cost") or ""):
             if copy.kind == MAY_COPY:
-                return None
+                # Mockingbird's X buys the creature it copies ("with mana value less
+                # than or equal to the amount of mana spent to cast this creature"):
+                # one of what a turn's mana pays for, as the board's are (stated)
+                return copy if _copies_for_its_mana(tree) else None
             return Becomes(
                 COPY,
                 open_units=(*copy.open_units, *copy.handed_units),

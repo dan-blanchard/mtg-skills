@@ -53,8 +53,6 @@ def test_a_figure_that_holds_something_else_carries_nothing(card, silent):
     [
         # a raise beside the removal's shrink
         (test_card("Skulduggery"), "Pump"),
-        # a keyword beside the protection number's that is no save
-        (test_card("Lotusguard Disciple"), "GenericEffect/AddKeyword"),
     ],
     ids=lambda v: v.get("name") if isinstance(v, dict) else "",
 )

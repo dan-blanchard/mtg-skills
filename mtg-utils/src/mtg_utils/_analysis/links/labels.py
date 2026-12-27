@@ -468,7 +468,7 @@ def makes_you_sacrifice(link: DeathLink) -> bool:
     impact number's question."""
     return (
         link.route == "sacrifice"
-        and link.whose == "yours"
+        and (link.whose == "yours" or link.lent)
         and not link.tokens_only
         and bool(link.types)
         and not _lands_only(link)

@@ -67,7 +67,13 @@ from mtg_utils._analysis.card_reads import part_of
 from mtg_utils._analysis.links import ability_boost_impact as abi
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
-from mtg_utils._analysis.links import how_many, how_often, own_casts, own_counts
+from mtg_utils._analysis.links import (
+    having,
+    how_many,
+    how_often,
+    own_casts,
+    own_counts,
+)
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
@@ -779,6 +785,10 @@ def _comes(b: BoostLink) -> tuple[float, float, int] | None:
         else 0.0
     )
     if b.delivery == _ATTACKS:
+        if b.watch_narrowed == bi.SADDLED:
+            # "whenever this creature attacks while saddled" (CR 702.171b): the counted
+            # share of a Mount's attacks, as its boosts are read (row B8.3)
+            rate *= having.turn_counts()["saddled"]
         return (0.0, rate, 0) if attack else None
     if b.delivery == _DIES:  # its own death: once, its source gone
         return None

@@ -395,6 +395,8 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
         held, whole = gates.unit_gates(card, *at, link) if at else ((), False)
     else:
         held, whole = (), True
+    modes = gates.of_its_modes(link, card)
+    held = held if modes is None else (*held, modes)
     of_held = [err for gate in held for err in of_gate(gate)]
     if getattr(link, "loss_if", False):
         of_held = [_of_its_loss(err) for err in of_held]

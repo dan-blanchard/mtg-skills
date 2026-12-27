@@ -8,6 +8,7 @@ import pytest
 
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.labels import (
+    card_edict_links,
     card_outlet_links,
     is_removal,
     is_sacrifice_outlet,
@@ -190,12 +191,10 @@ def test_a_sacrifice_its_controller_makes_is_no_outlet(name):
     )
 
 
+# invariant: a card put onto the battlefield from a graveyard was nobody's creature
 @pytest.mark.parametrize(
     "name",
     [
-        # "Gain control of target creature. … Sacrifice it at the beginning
-        # of the next end step."
-        "Slave of Bolas",
         # "Put target creature card from an opponent's graveyard onto the
         # battlefield under your control. … Sacrifice it …"
         "Macabre Mockery",
@@ -209,6 +208,19 @@ def test_a_sacrifice_you_are_told_to_make_is_an_outlet(name):
     ]
     assert {link.whose for link in links} == {"yours"}
     assert card_outlet_links(test_card(name))
+
+
+def test_a_creature_taken_and_then_sacrificed_is_its_owners_loss_too():
+    """ "Gain control of target creature. ... Sacrifice it at the beginning of the next
+    end step": yours as it goes, so an outlet (CR 701.21a), and the removal of whoever's
+    it was (known-top-a); no edict: nobody else chooses."""
+    name = "Slave of Bolas"
+    (link,) = [
+        one for one in card_leave_links(test_card(name)) if one.route == "sacrifice"
+    ]
+    assert (link.whose, link.lent) == ("either", True)
+    assert card_outlet_links(test_card(name))
+    assert not card_edict_links(test_card(name))
 
 
 @pytest.mark.parametrize("name", ["Heart Wolf", "Kjeldoran Guard"])

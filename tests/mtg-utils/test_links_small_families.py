@@ -177,8 +177,9 @@ def test_a_raise_by_a_count_of_targets_stays_open():  # invariant: Fireball's ow
     assert words == {ci.OWN_ARRIVAL_UNPRICED}
 
 
-def test_a_spell_or_creature_returned_is_the_leaves():  # invariant: an Or target
-    assert not any("Bounce/spell" in a.kinds for a in _classed("Unsubstantiate"))
+def test_a_spell_or_creature_returned_is_both():
+    """The creature is the leaves'; the spell, the target's other arm, a kind beside."""
+    assert any("Bounce/spell" in a.kinds for a in _classed("Unsubstantiate"))
 
 
 def test_suspends_last_ability_is_the_cards_own_cast():

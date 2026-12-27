@@ -113,15 +113,15 @@ def test_a_gated_combat_trigger_reads_its_rate(board):
     """Bill Ferny, Bree Swindler ({1}{U}): "Whenever Bill Ferny becomes
     blocked, choose one — • Create a Treasure token. • Target opponent gains
     control of target Horse you control. If they do, remove Bill Ferny from
-    combat and create three Treasure tokens." The three Treasures are gated
-    (counted once at the cast: 0.70 x 3 x 0.8372 = 1.7582). At their rate
-    they come each time it is blocked, from the turn after its cast: 0.70 x
-    3 x 0.42 x 0.25 x 1.9390 = 0.4275, the smaller; the one-Treasure mode
-    reads a third of the ungated rate."""
-    rep = COND * 3 * board.attack_rate * board.blocked * _out(2, board, "creature", 1)
+    combat and create three Treasure tokens." The three Treasures ask a Horse of
+    yours, which hardly a turn has (once the one condition value, 0.70: 0.4275), so
+    the one Treasure is what a block brings. At its rate it comes each time it is
+    blocked, from the turn after its cast: 0.42 x 0.25 x 1.9390 = 0.2036, less than
+    once at the cast (0.8372)."""
+    rep = board.attack_rate * board.blocked * _out(2, board, "creature", 1)
     card = test_card("Bill Ferny, Bree Swindler")
     assert mana_made(card, board) == pytest.approx(rep, rel=WITHIN)
-    assert rep < 0.5 * COND * 3 * cast_by(3, board, "creature")
+    assert rep < 0.5 * cast_by(3, board, "creature")
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)

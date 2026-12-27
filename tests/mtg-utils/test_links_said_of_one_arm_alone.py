@@ -1,0 +1,237 @@
+"""What a sheet never said, or said of one arm alone (ADR-0070's amendment of 2026-12-26
+of that name): real cards on limited's board, each worked by hand first."""
+
+from mtg_utils._analysis.links import ability_classes as ac
+from mtg_utils._analysis.links import countering as co
+from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links.animated import presence
+from mtg_utils._analysis.links.countering import card_countering_links
+from mtg_utils._analysis.links.effect_events import SPELL_RETURNED
+from mtg_utils._analysis.links.families import (
+    FAMILIES,
+    effect_event_links,
+    figures_of,
+)
+from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.learned import learned_lines
+from mtg_utils._analysis.links.life import card_life_links
+from mtg_utils._analysis.links.protection import card_protection_links
+from mtg_utils._analysis.value_readout import card_readout
+from mtg_utils.testkit import test_card
+
+LIMITED = BOARDS["limited"]
+
+
+def _figure(card: dict, family: str, part: str, board=LIMITED) -> float:
+    """``card``'s figure on limited's board, its own logged counts read."""
+    fam = next(one for one in FAMILIES if one.name == family)
+    found = figures_of(fam, card, board, None)
+    return sum(one.value or 0 for one in found if one.part == part)
+
+
+# ── one token, eaten or given up ─────────────────────────────────────────────────────
+def test_a_food_given_up_is_not_eaten_too():
+    """Sweettooth Witch brings one Food and pays with a Food (CR 701.21a): .84 made, .70
+    of tokens used at all, .29 a copy logged as given up: (.59 - .29) x 3 life = .9. The
+    whole share eaten read 1.72."""
+    witch = test_card("Sweettooth Witch")
+    assert 0.6 < _figure(witch, "life", "yours") < 1.1
+
+
+def test_where_every_food_is_given_up_none_is_an_answer_and_no_open_line():
+    """Samwise Gamgee's Foods, three a use, all go back into his own line."""
+    samwise = test_card("Samwise Gamgee")
+    assert _figure(samwise, "life", "yours") == 0
+    assert not card_readout(samwise, LIMITED).not_read
+
+
+def test_the_spell_half_brings_the_food_its_creature_gives_up():
+    """Bakery Raid brings Hollow Scavenger's Food: .76 made a copy, .29 logged as given
+    up for +2/+2: (.70 x .76 - .29) x 3 = .7. Read half by half it was 1.55."""
+    scavenger = test_card("Hollow Scavenger // Bakery Raid")
+    assert 0.4 < _figure(scavenger, "life", "yours") < 1.0
+
+
+# ── a hand given up when it is nearly empty ──────────────────────────────────────────
+def test_an_offer_for_as_many_cards_as_spells_cast_is_read_off_its_own_uses():
+    """Narset, Jeskai Waymaster: 1.66 offers a copy, .344 of them taken, each for 2.05
+    cards and .99 given up (hands.py): 1.66 x .344 x 1.06 x .95 = .58 cards. No file
+    held how many spells she counts, so the line had no figure."""
+    narset = test_card("Narset, Jeskai Waymaster")
+    assert 0.45 < _figure(narset, "draw", "yours") < 0.7
+
+
+def test_the_hand_given_up_is_the_one_its_players_held():
+    """Fugitive Codebreaker is turned up .24 times a copy with .54 cards in hand: .24 x
+    (3 - .54) x .95 = .55 cards; the hands of fewer than three cards, 1.1 on average,
+    read .41. Stoke Genius is cast .47 times with .58 cards: .47 x 1.42 x .95 = .63."""
+    assert 0.48 < _figure(test_card("Fugitive Codebreaker"), "draw", "yours") < 0.63
+    stoke = test_card("Hearth Elemental // Stoke Genius")
+    assert 0.57 < _figure(stoke, "draw", "yours") < 0.7
+
+
+# ── as many as discarded ─────────────────────────────────────────────────────────────
+def test_as_many_as_it_draws_are_discarded():
+    """Horrid Shadowspinner draws as many as its power, two, and discards that many: .63
+    attacks x .95 x 2 = 1.2 each way, 1.2 cards seen past what is kept at a quarter: .30.
+    Spymaster's Vault's connive X (CR 701.50a) is .61 each way: .15."""
+    assert 0.24 < _figure(test_card("Horrid Shadowspinner"), "draw", "yours") < 0.36
+    assert 0.1 < _figure(test_card("Spymaster's Vault"), "draw", "yours") < 0.2
+
+
+def test_the_cards_exchanged_are_worth_what_any_exchange_is():
+    """Colossus of the Blood Age: "discard any number of cards, then draw that many cards
+    plus one", .29 a copy, 1.05 cards exchanged each time (hands.py): .28 x (1 + .26) =
+    .35 cards. The one card alone read .28."""
+    colossus = test_card("Colossus of the Blood Age")
+    assert 0.32 < _figure(colossus, "draw", "yours") < 0.4
+
+
+def test_a_counter_bought_with_a_discard_comes_as_often_as_the_discard():
+    """Inti, Seneschal of the Sun: "you may discard a card. When you do, put a +1/+1
+    counter ...": 1.2 attacks with it out, .76 with a creature there: .93 counters. Held
+    to one a game by a condition that is its own offer, it read .65."""
+    inti = test_card("Inti, Seneschal of the Sun")
+    assert 0.8 < _figure(inti, "boost", "counters placed") < 1.15
+
+
+# ── a Role's own trigger ─────────────────────────────────────────────────────────────
+def test_a_sorcerer_role_scries_as_its_creature_attacks():
+    """CR 111.10n: "Whenever this creature attacks, scry 1". Unassuming Sage: .67 Roles
+    a copy x .95 on its delivery twice, .7 attacks each after the turn it comes, a scry
+    at a quarter of a card: .1. Spellbook Vendor makes 1.8 on creatures that may attack
+    at once, about 1.1 attacks each: .44. Living Lectern: its card, .43, and .08."""
+    assert 0.06 < _figure(test_card("Unassuming Sage"), "draw", "yours") < 0.16
+    assert 0.3 < _figure(test_card("Spellbook Vendor"), "draw", "yours") < 0.6
+    assert 0.47 < _figure(test_card("Living Lectern"), "draw", "yours") < 0.57
+
+
+# ── a spell sent back from the stack ─────────────────────────────────────────────────
+def test_a_spell_sent_back_is_the_other_arm_of_the_permanents():
+    """Sink into Stupor and Aang's airbend send a spell back to be cast again: learned
+    as Reprieve's is, beside the permanent's figure, marked as the target's second
+    option. Sudden Setback's goes to its owner's library: read as Memory Lapse is, .54
+    casts a copy, each at a spell: at most .54."""
+    aang = test_card("Aang, Swift Savior // Aang and La, Ocean's Fury")
+    for card in (test_card("Sink into Stupor // Soporific Springs"), aang):
+        (sent,) = effect_event_links(card)
+        assert sent.verb == SPELL_RETURNED
+        assert _figure(card, "leave", "theirs") > 0
+    assert sent.option is not None  # (Sink's own choice is of its two halves)
+    assert sent.option.option == 1
+    setback = test_card("Sudden Setback")
+    (link,) = co.card_stack_links(setback)
+    assert link.sent_back
+    assert link.option is not None
+    assert not card_countering_links(setback)  # no counter: ward asks, a role reads
+    stopped = _figure(setback, "countering", "measured")
+    stopped += _figure(setback, "countering", "inferred")
+    assert 0.3 < stopped < 0.54
+
+
+# ── an effect hidden behind another's figure ─────────────────────────────────────────
+def test_a_lifelink_beside_a_save_is_read_too():
+    """Lotusguard Disciple gives lifelink and indestructible for the turn: the save was
+    read, the lifelink set aside with it as a protection. One turn's lifelink on one
+    creature of yours, .95 uses a copy: a tenth of a point, as it is alone. Ezrim gains
+    ONE of vigilance, lifelink and hexproof: each read alone, the best counts."""
+    assert 0.08 < _figure(test_card("Lotusguard Disciple"), "boost", "yours") < 0.2
+    ezrim = test_card("Ezrim, Agency Chief")
+    assert 0.04 < _figure(ezrim, "boost", "yours") < 0.15
+    assert _figure(ezrim, "protection", "yours") > 0.3
+
+
+# ── a kind or a condition nobody asked ───────────────────────────────────────────────
+def test_a_mode_that_gives_a_horse_away_asks_a_horse():
+    """Bill Ferny, Bree Swindler: three Treasures for a Horse of yours (CR 700.2b), which
+    .02 of the turns find: his one Treasure, .19 made a copy, is what he brings. Read at
+    the one condition value the Horse's three won: .40."""
+    bill = test_card("Bill Ferny, Bree Swindler")
+    assert 0.12 < _figure(bill, "mana", "made") < 0.27
+
+
+# invariant: the count of a kind on the board is asked for a Horse, not for its own
+def test_a_treasure_given_away_is_the_one_the_card_makes():
+    """Discerning Financier gives a Treasure for its card, .17 uses a copy: the average
+    deck's count of Treasures (.02 of those uses) is none of its own."""
+    financier = test_card("Discerning Financier")
+    (given,) = [
+        fig
+        for fig in card_readout(financier, LIMITED).families
+        if fig.family == "effect events"
+    ]
+    assert 0.12 < sum(fig.value for fig in given.figures) < 0.22
+
+
+def test_a_save_on_a_saddled_mounts_attack_waits_for_the_saddle():
+    """Unswerving Sloth is indestructible "whenever this creature attacks while saddled"
+    (CR 702.171b): .608 of a Mount's attacks are. .61 points at every attack."""
+    sloth = test_card("Unswerving Sloth")
+    assert 0.3 < _figure(sloth, "protection", "yours") < 0.45
+
+
+def test_up_to_x_modes_ask_that_x_is_one():
+    """Bumi, King of Three Trials: "choose up to X, where X is the number of Lesson
+    cards in your graveyard" (CR 700.2d): with none he does nothing. .65 of the turns a
+    six-drop comes on hold one or more: the earthbend 7.43 points at every cast, 4.85.
+    Hawkeye, Master Marksman's arrows are up to three in one use, and say so."""
+    bumi = test_card("Bumi, King of Three Trials")
+    assert 4 < _figure(bumi, "made body", "yours") < 5.8
+    assert 1.2 < _figure(bumi, "boost", "yours") < 2
+    assert 0.2 < _figure(bumi, "draw", "yours") < 0.38
+    for link in card_life_links(test_card("Hawkeye, Master Marksman")):
+        assert link.option is not None
+        assert (link.option.chosen, link.option.more) == (1, 3)
+
+
+def test_what_nobody_reads_beside_a_figure_says_so():
+    """An emblem that is "no maximum hand size" alone beside the cards drawn, and a
+    creature turned face up beside a boost, each had no line and no word."""
+    for name, silent in (
+        ("Spirit Water Revival", "CreateEmblem"),
+        ("Hustle // Bustle", "TurnFaceUp/another"),
+    ):
+        row = fm.card_row(test_card(name))
+        assert silent in {one for a in ac.classify(row) for one in a.silent}
+
+
+def test_a_copy_bought_with_x_is_the_better_of_the_two():
+    """Mockingbird may be a copy of what its X pays for: its own 1/1 flier 6.6 points,
+    your average creature of the turn above it where there is one."""
+    assert 7.2 < presence(test_card("Mockingbird"), LIMITED).value < 9.5
+
+
+# ── options of one choice, and what was lost or not there ────────────────────────────
+def test_the_options_of_one_choice_are_marked_on_every_row():
+    """Orcish Medicine's lifelink OR its save (CR 608.2d); Windcrag Siege's Mardu line,
+    learned beside Jeskai's Goblins."""
+    (save,) = card_protection_links(test_card("Orcish Medicine"))
+    assert save.option is not None
+    assert (save.option.option, save.option.printed) == (1, 2)
+    (mardu,) = learned_lines(test_card("Windcrag Siege"), LIMITED)
+    assert mardu.option is not None
+    assert mardu.option.choice.endswith("|entered")
+
+
+def test_a_stolen_creature_given_up_is_a_removal():
+    """In Thrall to the Pit, kicked (seven mana): the creature it took is sacrificed (CR
+    701.21a), gone for good. .707 casts a copy, about a sixth of them kicked."""
+    thrall = test_card("In Thrall to the Pit")
+    assert 0.06 < _figure(thrall, "leave", "theirs") < 0.2
+
+
+def test_a_death_on_the_attack_is_one_on_your_own_turn():
+    """Garna, Bloodfist of Keld: .75 of your creatures die beside her; about a third of a
+    round's do on your turn, when they can be attacking (CR 508.1a): .26 cards, and one
+    damage for each of the rest, .49. At the one condition value: .52 and .23."""
+    garna = test_card("Garna, Bloodfist of Keld")
+    assert 0.2 < _figure(garna, "draw", "yours") < 0.34
+    assert 0.4 < _figure(garna, "life", "theirs") < 0.6
+
+
+def test_a_crafted_things_lines_come_as_often_as_it_is_crafted():
+    """Clay-Fired Bricks is crafted .54 times a copy (CR 702.167a; logged): two Gnomes
+    each time, .94 with the copies a game ends before; read from seven mana and an
+    artifact in time, .32."""
+    bricks = test_card("Clay-Fired Bricks // Cosmium Kiln")
+    assert 0.75 < _figure(bricks, "body", "turned over: yours") < 1.08

@@ -3,9 +3,9 @@ title: A card's own counts in limited: its casts, the uses of its abilities, its
 files:
   - mtg-utils/src/mtg_utils/data/own_counts.json
 kind: measured
-script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast), then add_still.py (impact/own-shares/: `still`), then write_hands.py and write_mantle.py (impact/mend-judged-top-price/: `drawn`, `hand_given`, Lunarch Mantle's `handed`), then counts.py and write_shares.py (impact/mend-judged-top-often/)
+script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast), then add_still.py (impact/own-shares/: `still`), then write_hands.py and write_mantle.py (impact/mend-judged-top-price/: `drawn`, `hand_given`, Lunarch Mantle's `handed`), then counts.py and write_shares.py (impact/mend-judged-top-often/), then hands.py and write_hands.py (impact/known-top-a/: `hand_given`, `cards`, `exchanged`, Narset's `drawn`)
 sha256:
-  - 3b0325346415cbde3cae80b4461b24641f2fcd568f4afb899606bf29d27d90c1
+  - 865a44433939b214375788a195a4a0f75223dbc5f55d594e3710c7620ca4d6fc
 ---
 
 ## WHAT IT DOES
@@ -142,6 +142,15 @@ most often with nothing in it, and a discard misses that. `drawn` is its share b
 card out and no offer draw: .627 of 7,336 and .558 of 16,236, where the discard tells .323 and .337; `hand_given` the cards given up at each one
 taken, .65 and .76. A second count by another program: .647 and .584, .65 and .76. Their `accepted` stays in the file as the least it can
 be, as does that of Sauron, the Dark Lord, whose takes nobody counted (`impact/mend-judged-top-price/hands.py`, `write_hands.py`).
+
+**The hand given up, on three more cards** (`impact/known-top-a/hands.py`): the cards discarded on the turns of the player's own on which the line
+was used once: Battlewing Mystic .672 (14,592 uses), Fugitive Codebreaker .541 (3,091; the log lists none of a player's draws and few of their
+discards on the other player's turn), Stoke Genius .585 (25,328 casts, `hand_given` beside the card's name: a spell has no line of its own).
+Each drew what it prints (2, 3 and 2) on the turns where nothing else was logged. **Narset, Jeskai Waymaster** draws as many cards as spells were
+cast that turn: an offer was taken where that many cards came and that many are the hand as the turn ends, less how often a turn of that many
+spells shows that without her (.6% of one spell, 1.9% of two, 4.2% of three): .344 of 15,606 (`drawn`), 2.05 cards each (`cards`), .99 given up.
+**"Discard any number of cards, then draw that many cards plus one"** (Colossus of the Blood Age): `exchanged`, 1.05 cards discarded on its
+player's own turn, over the 2,885 turns that show one card more drawn than discarded. Counted once each: nobody has counted them again.
 
 **An offer nobody pays for** ("you may exile it. You may play that card from exile this turn") is not told by the uses, for the trigger goes on
 the stack before the player chooses. Of one card what the taken offer does shows in the log: a creature of the player's that was

@@ -888,6 +888,33 @@ def given_to_another(card: dict, board: Board) -> Mapping[str, float]:
     return given
 
 
+def given_beside(card: dict, kind: str, made: float, board: Board) -> float:
+    """PER TOKEN of ``kind`` ("Food") the card makes, ``made`` a copy: how many another
+    of its lines was logged to give up for its own effect ("{2}, Sacrifice a Food:
+    Target player loses 2 life"). One token is given up or used for its own ability,
+    never both (CR 701.21a). The share of tokens used at all holds both, so what is
+    given comes off it. Nothing where the line has no count; HIGH where another card
+    takes them too."""
+    from mtg_utils._analysis.links import own_counts
+    from mtg_utils._analysis.links.deaths import card_leave_links
+
+    if not (board.own_counts and made > 0):
+        return 0.0
+    # (a token its spell half brings, its permanent half may give up)
+    halves = [half for half in (card, card.get(gates.OTHER_HALF)) if half]
+    gone = 0.0
+    for half, link in ((h, one) for h in halves for one in card_leave_links(h, "you")):
+        if link.route != "sacrifice" or link.whose != "yours":
+            continue
+        if f"{_OF_KIND}{kind}" not in link.narrowed:
+            continue
+        counted = getattr(own_counts.on(half, link, board), "own_use", None)
+        if counted is not None and counted.mark != own_counts.SILENT:
+            each = link.amount or max(link.sacrifices, link.gives, 1)
+            gone += sum(counted.uses) * counted.taken * each
+    return gone / made
+
+
 def lives_by_more(link: TokenBodyLink) -> bool:
     """A 0/0 its maker puts counters on, or raises by a static of its own, lives (CR
     704.5f)."""

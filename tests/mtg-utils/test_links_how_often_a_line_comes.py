@@ -267,9 +267,10 @@ def test_an_arrival_is_the_first_that_its_own_line_saw():
     """The back face's "{T}: Create a 4/4 ... Activate only if this artifact or another
     artifact entered the battlefield under your control this turn": it turns over the
     turn it comes itself, no creature, so that turn has its arrival (CR 302.6): the
-    share of turns with one .57 for .32, .106 Golems of its few turnings (.057)."""
+    share of turns with one .57 for .32. Crafted .37 times a copy by its own count, on
+    turn 8 on average, some 1.5 turns before the end: .85 Golems a turning, .30."""
     manufactory = test_card("Master's Guide-Mural // Master's Manufactory")
-    assert 0.085 < _figure(manufactory, "body", "turned over: yours") < 0.13
+    assert 0.24 < _figure(manufactory, "body", "turned over: yours") < 0.36
 
 
 # ── the second time in one turn ──────────────────────────────────────────────────────

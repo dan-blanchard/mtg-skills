@@ -102,6 +102,7 @@ from mtg_utils._analysis.links.countering import (
     CounterArm,
     CounteringLink,
     card_countering_links,
+    card_stack_links,
 )
 from mtg_utils._analysis.links.impact import (
     LIMITED,
@@ -1051,7 +1052,7 @@ def spells_stopped(card: dict, board: Board) -> CounterStopped:
     ``board``, per seen copy (:class:`CounterStopped`): the best of its
     counted links (one cast stops at most one spell), each link counted 0 in
     ``left`` with its word."""
-    links = at_its_count(card, card_countering_links(card), board)
+    links = at_its_count(card, card_stack_links(card), board)
     if not links:
         return CounterStopped()
     group = _group_of(card, links)

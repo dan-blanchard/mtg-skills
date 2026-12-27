@@ -677,6 +677,10 @@ LAND_LEFT = "the lands a turn with a creature cast leaves unspent (haste_given.j
 HASTE_BOUGHT = "how often a creature is given up for its attack (haste_given.json)"
 ARRIVALS_READ = "your creature arrivals a turn (Board.arrivals)"
 UNREAD_NO_COLUMN = "a keyword it grants with no measured column (unread)"
+FIRST_COUNT = (
+    "LOW: the first of the counts it adds up, what it counts in play (no file holds"
+    " the cards of the kind in your graveyard)"
+)
 CAME_TURN = (
     "the attack of the turn it is placed on: half a round, on a creature that was"
     " there before it"
@@ -3952,6 +3956,8 @@ def _anthem_marks(link: BoostLink) -> tuple[str, ...]:
         marks.append(UNREAD_NO_COLUMN)
     if link.side == "each":
         marks.append(ANTHEM_THEIRS)
+    if link.first_of_a_sum:
+        marks.append(FIRST_COUNT)
     return tuple(marks)
 
 
@@ -4440,6 +4446,34 @@ def bearer_fires(
     turns = bearer_turns(card, board)
     early = {came: share for came, share, _rows in turns}
     out = [(came, rows) for came, _early, rows in turns]
+    return how_often.over(event, board, out, early)
+
+
+def role_fires(
+    card: dict, role: str, unit: str, board: Board, event: how_often.Event
+) -> tuple[tuple[int, float], ...]:
+    """How often ``event``, what the own trigger of the ``role`` token ``unit`` of the
+    card makes waits for (``draws.ROLE_SELECTS``), comes on each own turn while the Role
+    is on its creature: made as often as its raise is read, on a creature that is there
+    to take it, and gone with that one (CR 704.5m). A creature that was there before
+    attacks with it on the turn it comes. HIGH where a second Role goes on the same
+    creature, whose first is gone then (CR 303.7a)."""
+    makers = (one for one in card_boost_links(card) if one.token == role)
+    made = next((one for one in makers if one.unit == unit), None)
+    if made is None:
+        return ()
+    made = at_its_count(fed.on(gates.beside(made, card), card, board), card, board)
+    if made.price == "mana":
+        made = replace(made, price="", conditional=False)
+    itself = made.who == "self"
+    share = chance(_as_life(made))
+    out, early = [], {}
+    for turn, count in _profile(made, card, board, [])[0]:
+        there = 1.0 if itself else pick_reach(made, card, board, turn)[0]
+        stay = token_stay(turn, board, one_turn=False)
+        out.append((turn, tuple((at, count * share * there * q) for at, q in stay)))
+        if not itself and turn > 1:
+            early[turn] = _count(board, turn - 1)["p_at_least_1"]
     return how_often.over(event, board, out, early)
 
 
@@ -6023,6 +6057,8 @@ def link_boosted(
     count a key names at the levels of that count (:func:`_counted_part`); ``when``:
     read on that share of each own turn alone (:func:`weighed`); ``many``: the counters
     one use of a repeating counter on its own body places (:func:`_walk`)."""
+    if when is None and (there := gates.modes_open(link, card, board)) is not None:
+        return link_boosted(link, card, board, there, many)
     link = at_its_count(fed.on(gates.beside(link, card), card, board), card, board)
     board = from_the_hand(card, link, board)
     if link.token:

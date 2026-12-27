@@ -1139,7 +1139,7 @@ BAR_WORDS: Mapping[str, str] = {
 
 
 #: The word of a removal that may take a spell instead (``DeathLink.or_spell``).
-OR_A_SPELL = "LOW: a spell on the stack, its other target, is read by no number"
+OR_A_SPELL = "a spell on the stack, its other target, stands beside it (one of the two)"
 
 #: The word of a kill held until a creature of a kind has fought (G787).
 PARTNER_WAIT = (
@@ -2836,10 +2836,10 @@ FAMILIES: tuple[Family, ...] = (
         "countering",
         units=(SPELLS_STOPPED,),
         label="counterspells",
-        built=lambda card, _side: co.card_countering_links(card),
+        built=lambda card, _side: co.card_stack_links(card),
         # every link is counted, each read 0 with its word where the number does
         # not size it
-        counted=lambda card, _side: co.card_countering_links(card),
+        counted=lambda card, _side: co.card_stack_links(card),
         value=_counter_value,
         status=lambda name, _link, _board: name,
         why=cn.link_word_alone,

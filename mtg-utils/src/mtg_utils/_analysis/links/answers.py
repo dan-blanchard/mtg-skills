@@ -317,6 +317,8 @@ def _name(unit: AbilityUnit, node: object) -> str:
     goes, a counter by what it does, a card put back into a library by whose."""
     tag = tag_of(node) or ""
     target = tag_of(getattr(node, "target", None)) or ""
+    if event_name(unit, node) == SPELL_RETURNED:
+        return SPELL_RETURNED
     if tag in _MOVES:
         to = str(getattr(node, "destination", None) or "")
         if to == "Battlefield" and target == "Any" and _found_by_them(unit, node):
@@ -346,10 +348,10 @@ def _name(unit: AbilityUnit, node: object) -> str:
         for_good = getattr(node, "duration", MISSING) in (None, MISSING)
         if for_good and not _copies_no_creature(node):
             return COPY_AS_IT_ENTERS
-    if tag == "Bounce" and event_name(unit, node) == SPELL_RETURNED:
-        return SPELL_RETURNED
     if tag == "Sacrifice" and target in (_SELF, _HANDED_BY):
         return f"{tag}/self"  # what the line spends of its own card
+    if tag == "TurnFaceUp" and target == "Typed":
+        return f"{tag}/another"  # "you may turn a creature you control face up"
     if tag == "RevealHand" and target == "Controller":
         return f"{tag}/yours"  # a card of your own hand shown: no effect
     if tag == "GrantCastingPermission" and (

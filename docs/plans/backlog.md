@@ -9552,3 +9552,16 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   spare to tap by turn is counted nowhere. LOW on the sheet.
 - **One reader more**: `boost_impact.holding` asks a boost's condition by the link's own `asks` fields, for eight callers, where every other family asks
   `gates`' gates of the line. The enduring story's own copy is gone (`gates.while_it_stands` reads it).
+
+## Left by `known-top-a` (2026-12-26; every row in `~/mtg/tuner-work/cause-graph/impact/known-top-a/faults.tsv`)
+
+- **Counts to derive again by someone else**: the hands given up and the cards exchanged (`own_counts.json`), the Foods eaten beside those given up
+  (.59 of the Foods made where nothing else takes them, against the .70 carried from Clues).
+- **"With lesser power" is no part of phase's reading** of a put from the hand (Shadowfax, Lord of Horses): our parser's, then the number's.
+- **A second Role on one creature** puts the first into the graveyard (CR 303.7a): each Role's scry is read as if it stayed. HIGH for Spellbook Vendor.
+- **"Choose up to X" is read as one mode** where X is counted or paid for (Bumi, King of Three Trials; The Ruinous Wrecking Crew; Hawkeye, Master
+  Marksman's one for each {1}): what a use takes together is said, not read. LOW.
+- **Artificer cards in a graveyard** are counted nowhere (Cid, Timeless Artificer), nor is a creature turned face up by another card, nor a
+  loyalty counter put on a planeswalker by one: each says so.
+- **A kicker that returns a land** is paid on .44 of the casts by the log (Chocobo Kick, 69,651 casts of one a turn), .5 by the ladder's step it stands at.
+- **The read-back's learned lines do not print their option** (`LearnedLine.option`: Windcrag Siege): one field more in `tools/box/readback.py`.

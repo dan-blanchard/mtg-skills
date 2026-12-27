@@ -219,11 +219,18 @@ class Use(NamedTuple):
     #: counted, by their "when you do". The uses are then a lower bound and ``accepted``
     #: the most it can be, and the two together hold.
     takes_counted: bool = False
-    #: Of an offer to discard the hand for cards, the cards given up at each one taken,
-    #: a hand of none as 0; ``None`` where nobody counted them. Its :attr:`accepted` is
-    #: then by the cards DRAWN (the file's ``drawn``): the discard of its own
-    #: ``accepted`` misses the empty hands, and is the least it can be.
+    #: Of a line that discards the hand for cards, the cards given up at each use (of an
+    #: offer at each one taken), a hand of none as 0; ``None`` where nobody counted
+    #: them. An offer's :attr:`accepted` is then by the cards DRAWN (the file's
+    #: ``drawn``): the discard of its own ``accepted`` misses the empty hands, and is
+    #: the least it can be.
     hand_given: float | None = None
+    #: Of an offer whose number of cards counts something ("draw cards equal to the
+    #: number of spells you've cast this turn"), the cards drawn at each one taken.
+    cards: float | None = None
+    #: Of "discard any number of cards, then draw that many cards plus one", the cards
+    #: discarded a use.
+    exchanged: float | None = None
     #: Whether the uses are in the count of the card's printed line, and none here
     #: (:func:`_its_own_line_handed`).
     in_the_printed: bool = False
@@ -344,6 +351,18 @@ def small_hand(card: dict, most: int) -> float | None:
     return float(held["share"])
 
 
+def hand_given(card: dict, link: object, board: Board) -> float | None:
+    """The cards given up with a hand at each use of ``link``'s line on a board that
+    reads own counts: the line's own, or the casts' of a spell; ``None`` where nobody
+    counted them."""
+    counted: Use | None = getattr(where_read(card, link, board), "own_use", None)
+    if counted is not None:
+        return counted.hand_given
+    if not board.own_counts or getattr(link, "delivery", "") != "spell":
+        return None
+    return (_entry(card) or {}).get("hand_given")
+
+
 def use(card: dict, unit: str) -> Use | None:
     """The count of the ability unit ``unit`` (``<face>|<index>``) of the card, ``None``
     where its paragraph has none."""
@@ -379,6 +398,8 @@ def _use_at(card: dict, tree: ConceptTree, index: int) -> Use | None:
         unit=f"{tree.name}|{index}",
         accepted_from=line.get("accepted_from", "") if drawn is None else "",
         hand_given=line.get("hand_given"),
+        cards=line.get("cards"),
+        exchanged=line.get("exchanged"),
         second=line.get("second"),
         followed=line.get("followed"),
         size=line.get("size"),
@@ -1103,11 +1124,29 @@ def on[L](card: dict, link: L, board: Board) -> L:
         counted = _at_most_once(counted, card)
     held = replace(cast("Any", link), own_use=counted)
     if not counted.holds:
+        if counted.accepted is not None and _is_the_offers_own(link):
+            left = tuple(one for one in held.unpriced if one != _A_CONDITION)
+            held = replace(held, conditional=False, condition="", unpriced=left)
         asked = gates.asks_before_its_use(held, card)
         return replace(held, own_use=counted._replace(asked=asked))
     if board.read_before and line in board.read_before:
         held = replace(held, own_use=counted._replace(uses=()))
     return gates.held_by_its_count(held, card)
+
+
+#: The count-once word of a line that waits for something (``legacy.A_CONDITION``).
+_A_CONDITION = "a condition"
+
+
+def _is_the_offers_own(link: object) -> bool:
+    """Whether what ``link`` waits for is the offer of its own line, taken ("you may
+    discard a card. When you do, put a +1/+1 counter on target attacking creature", CR
+    603.12): with the takes counted it is no condition any more, and comes as often as
+    what is paid for it (Inti, Seneschal of the Sun)."""
+    asked = getattr(link, "condition", "")
+    triggered = str(getattr(link, "delivery", "")).startswith("triggered:")
+    offers = asked in gates.PAID_THEN and hasattr(link, "unpriced")
+    return triggered and offers and bool(getattr(link, "conditional", False))
 
 
 def _its_own_line_handed(card: dict, tree: ConceptTree, index: int) -> Use | None:

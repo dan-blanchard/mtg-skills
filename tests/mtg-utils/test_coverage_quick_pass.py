@@ -404,7 +404,8 @@ def test_explore_of_the_opponent_s_maps_is_their_cards():
         ("Beseech the Mirror", "N2", "Bargain", "partly"),
         # casualty's copy is read by the generic events family (decision 82)
         ("Make Disappear", "N2", "Casualty", "covered"),
-        ("Spirit Water Revival", "N2", "Waterbend", "covered"),
+        # its emblem ("no maximum hand size") is silent
+        ("Spirit Water Revival", "N2", "Waterbend", "partly"),
     ],
 )
 def test_a_new_no_value_kind_is_in(name, key, where, card_class):

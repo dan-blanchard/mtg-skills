@@ -53,7 +53,7 @@ from mtg_utils._analysis.links.boosts import (
     in_delayed_trigger,
     later_event_row,
 )
-from mtg_utils._analysis.links.choices import Option, as_often, option_of
+from mtg_utils._analysis.links.choices import Option, as_often, on_the_stack, option_of
 from mtg_utils._analysis.links.deaths import (
     _narrowing,
     _population_before,
@@ -94,6 +94,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_core_types,
     filter_inzone_zones,
     filter_predicates,
+    filter_subtypes,
     fixed_count,
     flip_count,
     iter_static_defs,
@@ -104,6 +105,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     restriction_player_reach,
     search_filter_land_facts,
     settap_state,
+    stack_object_kinds,
+    static_mode_tag,
     tag_of,
     triggering_player_side,
     unpreventable,
@@ -483,7 +486,7 @@ def event_name(unit: AbilityUnit, node: object) -> str:
         return SLOWED
     if tag == "RevealHand" and _only_seen(unit, node):
         return HAND_SEEN
-    if tag == "Bounce" and _returns_a_spell(node):
+    if _returns_a_spell(unit, node):
         return SPELL_RETURNED
     if tag == "ExileTop" and _their_cards_gone(unit, node):
         return THEIR_TOP
@@ -547,12 +550,20 @@ def _only_seen(unit: AbilityUnit, node: object) -> bool:
     return not ours and all(c.node is node for c in unit.effects)
 
 
-def _returns_a_spell(node: object) -> bool:
-    """Whether what the return names is a spell (on the stack, CR 112.1) and nothing
-    else: "target spell or nonland permanent" (Press the Enemy) is a leave link's."""
-    target = getattr(node, "target", None)
-    arms = getattr(target, "filters", None) if tag_of(target) == "And" else [target]
-    return any(tag_of(arm) == "StackSpell" for arm in arms or ())
+def _returns_a_spell(unit: AbilityUnit, node: object) -> bool:
+    """Whether ``node`` sends a spell (on the stack, CR 112.1) back to its owner, who
+    may cast it again: into a hand, or into exile with leave to cast it from there
+    (airbend, CR 701.65a: for {2}). Of "target spell or nonland permanent" the spell
+    alone: the permanent is a leave link's."""
+    if "spell" not in stack_object_kinds(getattr(node, "target", None)):
+        return False
+    tag = tag_of(node)
+    handed = (
+        tag_of(c.node) == "GrantCastingPermission"
+        and tag_of(getattr(c.node, "grantee", None)) == "ObjectOwner"
+        for c in unit.effects
+    )
+    return tag == "Bounce" or (tag == "ChangeZone" and any(handed))
 
 
 #: "Its controller may search their library": the controller of what the line removes.
@@ -805,10 +816,19 @@ def _on_yours(unit: AbilityUnit, node: object) -> bool:
     )
 
 
+def _hand_size_alone(static: object) -> bool:
+    return static_mode_tag(static) == "NoMaximumHandSize"
+
+
 def _misnamed(unit: AbilityUnit, node: object) -> bool:
     """Whether a static ``node`` hands out has a mode of the table's ``beside_out``,
-    on a creature the line does not say is yours (:func:`_on_yours`)."""
-    if _on_yours(unit, node):
+    on a creature the line does not say is yours (:func:`_on_yours`); or an emblem says
+    "you have no maximum hand size" (CR 402.2) and nothing else, a crumb beside another
+    effect and no emblem's worth (Spirit Water Revival)."""
+    if tag_of(node) == "CreateEmblem":
+        statics = list_field(node, "statics")
+        return bool(statics) and all(map(_hand_size_alone, statics))
+    if tag_of(node) != GENERIC or _on_yours(unit, node):
         return False
     return any(mode in table()["beside_out"] for mode in _modes(node))
 
@@ -1258,7 +1278,12 @@ def _flip_repeated(unit: AbilityUnit, nodes: Sequence[object]) -> frozenset[int]
 #: opponent's sent back) are chosen as the spell is.
 #: A permanent of yours of one kind, counted as the board holds it.
 OF_A_KIND = frozenset({TURNED, SAGA_BACK, *(f"PutCounter/{c}" for c in _ON_YOURS)})
-_PICKS = frozenset({"CopySpell", ABILITY_COPIED, "SetRoomDoorLock", UNTAP}) | OF_A_KIND
+#: One given to an opponent, of a kind the board holds as it holds any creature of one.
+_GIVEN = "GiveControl"
+_PICKS = (
+    frozenset({"CopySpell", ABILITY_COPIED, "SetRoomDoorLock", UNTAP, _GIVEN})
+    | OF_A_KIND
+)
 _ON_THE_STACK = frozenset({"StackSpell", "StackAbility"})
 _ANY_KIND = frozenset({"Non:Land", "Another"})
 #: Between the subtypes one target may be of (:func:`_picks`).
@@ -1293,13 +1318,24 @@ def _picky(unit: AbilityUnit, node: object, name: str) -> bool:
     return bool(set(_narrowing(target)) - _ANY_KIND)
 
 
+def _made_here(tree: ConceptTree, node: object, name: str) -> bool:
+    """Whether what a line gives an opponent is a token the card itself makes
+    (Discerning Financier's Treasure): the average deck's count is none of it."""
+    kinds = set(filter_subtypes(getattr(node, "target", None)))
+    return name == _GIVEN and any(
+        tag_of(one) == "Token" and kinds & set(list_field(one, "types"))
+        for unit in tree.units
+        for one in iter_typed_nodes(unit.node)
+    )
+
+
 def _picks(node: object, name: str) -> str:
     """The subtypes of the one permanent of yours the effect names, or the key of the
     creature of one size a "can't be blocked" for a turn asks for
     (:attr:`EffectEventLink.picks`); ``""`` for any other target (a kind the card may
     be itself: Walking Bulwark's defender)."""
     target = getattr(node, "target", None)
-    if name in OF_A_KIND:
+    if name in OF_A_KIND or name == _GIVEN:
         arms = list_field(target, "filters") or (target,)
         kinds = [k for arm in arms for k in _narrowing(arm)]
         return ANY_OF.join(k for k in kinds if k.startswith("Subtype:"))
@@ -1433,10 +1469,11 @@ def _unit_links(
         out.append(
             replace(
                 base,
-                option=option_of(tree, unit, node=node),
+                option=option_of(tree, unit, node=node)
+                or (on_the_stack(tree.name, node) if name == SPELL_RETURNED else None),
                 verb=name,
                 whole=whole,
-                misnamed=tag_of(node) == GENERIC and _misnamed(unit, node),
+                misnamed=_misnamed(unit, node),
                 variant=_handed_rule(node)
                 if name == HANDED_RULE
                 else "yours"
@@ -1455,6 +1492,7 @@ def _unit_links(
                 picked_from=_picked_from(node) if name == GRAVEYARD_CAST else "",
                 picky=(
                     picky := _picky(unit, node, name)
+                    and not _made_here(tree, node, name)
                     and not (name == TURNED and _brings_its_kind(tree))
                 ),
                 picks=_picks(node, name) if picky else "",

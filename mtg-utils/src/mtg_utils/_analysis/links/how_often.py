@@ -236,6 +236,9 @@ class Event:
     nontoken: bool = False
 
 
+#: An attack of the creature a trigger is on, at the board's rate.
+OWN_ATTACK = Event(f"{COMBAT}:attacks")
+
 #: A creature with a counter, an Aura of yours or an Equipment on it (CR 700.9).
 _MODIFIED = "Modified"
 
@@ -502,7 +505,7 @@ def _of_the_card_itself(face: ConceptTree, unit: AbilityUnit) -> Event | None:
     attack at the board's rate, any other as a card's (:func:`event_of`)."""
     itself = tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
     if itself and unit.trigger_event == "attacks":
-        return Event(f"{COMBAT}:attacks")
+        return OWN_ATTACK
     return event_of(face, unit)
 
 

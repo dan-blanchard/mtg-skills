@@ -120,9 +120,11 @@ def test_a_line_with_a_save_s_figure_is_the_protection_number_s():
     ids=lambda v: v["name"],
 )
 def test_a_keyword_that_is_no_save_is_not_the_save_s(card):
-    """G796 (4): the save's figure stands on the card and answers for the save alone."""
+    """G796 (4): the save's figure stands on the card and answers for the save alone:
+    the keyword beside it has a figure of its own (it had the save's word)."""
     assert _by_unit(card, "protection")
-    assert any(boosts.PROTECTION_WORD in word for word in _words(card).values())
+    assert not _words(card)
+    assert max(_by_unit(card, "boosts").values()) > 0
 
 
 # invariant: open before and after: the protection number itself has only a word
@@ -136,7 +138,9 @@ def test_a_keyword_that_is_no_save_is_not_the_save_s(card):
     ids=lambda v: v["name"],
 )
 def test_a_save_with_only_a_word_carries_nothing(card):
-    assert any(boosts.PROTECTION_WORD in word for word in _words(card).values())
+    """(Doors of Durin's trample is read beside its hexproof, whose word stays.)"""
+    open_words = (boosts.PROTECTION_WORD, save_impact.TRIGGERED)
+    assert any(word in said for said in _words(card).values() for word in open_words)
 
 
 # invariant: what a cast gives up is no removal, an ability it hands out is one

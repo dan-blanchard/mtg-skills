@@ -1129,6 +1129,10 @@ def _of_its_holders(kind: str, least: int, looked: str, card: dict) -> float | N
     return own_counts.small_hand(card, least)
 
 
+#: What an event's creature was, looked back at as it left the battlefield (CR 603.10a).
+_WAS_ATTACKING = f"{having.TARGET}Attacking"
+
+
 def _gate(cond: object, card: dict, link: object) -> Gate | None:
     """The gate of a typed condition as ``link`` asks it; ``None`` where ``holds`` names
     none or no file answers it."""
@@ -1141,6 +1145,11 @@ def _gate(cond: object, card: dict, link: object) -> Gate | None:
     kind, least, others = asks
     if kind == LEVEL:
         return level_gate(card, least)
+    if kind == _WAS_ATTACKING and _yours_leaves(link, card):
+        # "whenever another creature you control dies, draw a card if it was attacking"
+        # (Garna, Bloodfist of Keld): your creatures attack on your own turn (CR
+        # 508.1a), so no more often than the part of their leavings your turn has (HIGH)
+        return Gate(holds.YOUR_TURN, when=AS_YOURS_LEAVES)
     may_be_it = out_and_named(kind, card, link, others=others)
     if kind == rare_conditions.DECLINED:
         # whether an offer is taken up is the outcome record's: it weighs both arms
@@ -1377,6 +1386,23 @@ def _waits_on_another(tree: ConceptTree, index: int) -> bool:
     )
 
 
+def _of_what_it_gives(unit: AbilityUnit, link: object) -> tuple[Gate, ...]:
+    """What an "if they do" asks where the instruction before it gives an opponent one
+    of your creatures of a kind ("Target opponent gains control of target Horse you
+    control. If they do, ... create three Treasure tokens"): one of that kind of yours,
+    without which the mode cannot be chosen (CR 700.2b)."""
+    option = getattr(link, "option", None)
+    if option is None or not getattr(link, "conditional", False):
+        return ()
+    modes = list_field(getattr(unit.node, "execute", unit.node), "mode_abilities")
+    given = getattr(dict(enumerate(modes)).get(option.option), "effect", None)
+    target = getattr(given, "target", None)
+    if tag_of(given) != "GiveControl" or getattr(target, "controller", None) != "You":
+        return ()
+    kinds = sorted(filter_subtypes(target))
+    return (Gate(f"Subtype:{kinds[0]}", out=True),) if len(kinds) == 1 else ()
+
+
 def unit_gates(
     card: dict, tree: ConceptTree, index: int, link: object
 ) -> tuple[tuple[Gate, ...], bool]:
@@ -1385,6 +1411,8 @@ def unit_gates(
     together. Where no one instruction is found, the one condition the unit states, on
     the whole line or on one effect of it; of several, the one that gates the others."""
     node = tree.units[index].node
+    if given := _of_what_it_gives(tree.units[index], link):
+        return given, True
     way = _on_its_way(tree, index, link)
     to_use = [] if way else list(restricting_conditions(node))
     stated = way[0] if way else _stated(node) or to_use
@@ -1975,6 +2003,32 @@ def since_word(link: object, card: dict) -> str:
     return SINCE_YOUR_LAST if since else ""
 
 
+def of_its_modes(link: object, card: dict) -> Gate | None:
+    """What a choice counts to say how many of its modes one use takes ("choose up to X,
+    where X is the number of Lesson cards in your graveyard": Bumi, King of Three
+    Trials), that you have ONE: with none, no mode is taken. Read as one mode where
+    there are two or three (LOW); ``None`` for any other choice and a count no file
+    holds."""
+    if getattr(link, "option", None) is None or (at := unit_of(card, link)) is None:
+        return None
+    for node in iter_typed_nodes(at[0].units[at[1]].node):
+        most = getattr(getattr(node, "modal", None), "dynamic_max_choices", None)
+        if kind := holds.buried_kind(getattr(most, "qty", None), asked=True):
+            return Gate(kind, when=looked_at(link, kind))
+    return None
+
+
+def modes_open(link: object, card: dict, board: Board) -> When | None:
+    """:func:`of_its_modes` by own turn (:func:`when`), for a number whose links carry
+    no gates of their own."""
+    from mtg_utils._analysis.links.impact import printed_value, stays_as
+
+    gate = of_its_modes(link, card)
+    if gate is None:
+        return None
+    return when(gate, printed_value(card), board, stays_as(card))
+
+
 def on[L](link: L, card: dict) -> L:
     """``link`` read past the condition its gates (its family's ``waits_for`` field)
     answer, the gates on it: what else the line asks stays the link's condition. The arm
@@ -2000,7 +2054,8 @@ def on[L](link: L, card: dict) -> L:
     arm = _arm(one)
     given = arm is not None and arm.arm == "taken"
     if not (one.conditional or arm):
-        return link
+        modes = of_its_modes(link, card)
+        return replace(one, waits_for=(modes,)) if modes else link
     if row := _attack_row(tree.units[index], one):
         from mtg_utils._analysis.links import how_often
 

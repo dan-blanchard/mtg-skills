@@ -684,15 +684,21 @@ def _out_word(
         return ANIMATION
     kws = frozenset(k for lk in held for k in folded_keywords(lk))
     word = ""
-    # a boost beside a save (row B6b.4): one protective keyword, no "when you do"
+    # a boost, or a keyword with rents of its own (lifelink, CR 702.15b), beside a save
+    # (row B6b.4): one protective keyword, no "when you do"
     saves = kws & PROTECTIVE_KEYWORDS
+    rented = kws & set(bp.KEYWORD_COLUMNS)
+    raised = any(_pt(lk) for lk in held)
     beside = (
         alone
         and len(saves) == 1
-        and any(_pt(lk) for lk in held)
+        and (rented or raised)
         and not any(lk.condition == _WHEN_YOU_DO for lk in held)
     )
-    if saves and not beside:
+    chosen = _CHOICE in link.unit_effects and not link.picked
+    if saves and rented and chosen and not raised:
+        word = KEYWORD_CHOICE  # one of them is taken: each is read alone
+    elif saves and not beside:
         word = PROTECTION_WORD
     elif any(lk.parked for lk in held):
         word = PARKED_WORD
@@ -1597,16 +1603,16 @@ def _unit_boost(
     # a mode read for its own option keeps the word its ability has on the whole
     # card: the run rated no modal ability
     word = ability_word(link, whole(card), lifted=lifted, alone=alone, level=level)
+    if folded_keywords(link) == {bp.HASTE} and not _pt(link):
+        counted = bi.at_its_count(link, card, board)
+        given = bi.haste_part(counted, card, board, ABILITY)
+        return given or bi.Part(ABILITY, link.unit, link.ability, word=word)
     if word == KEYWORD_CHOICE and not link.picked:
         got = _best_keyword(
             link, card, board, lifted=lifted, alone=alone, level=level, when=when
         )
         if got.value:
             return got
-    if folded_keywords(link) == {bp.HASTE} and not _pt(link):
-        counted = bi.at_its_count(link, card, board)
-        given = bi.haste_part(counted, card, board, ABILITY)
-        return given or bi.Part(ABILITY, link.unit, link.ability, word=word)
     held = rare_conditions.a_card_to_discard(link) if word == PRICE_WORD else None
     if held is not None:
         # "you may discard a card. If you do": as often as you have one (the card itself

@@ -30,6 +30,7 @@ from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.boosts import WORN, _unit_asks
+from mtg_utils._analysis.links.choices import option_of
 from mtg_utils._analysis.links.creature_body import body_of
 from mtg_utils._analysis.links.impact import (
     Board,
@@ -46,6 +47,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from mtg_utils._analysis.links.boosts import BoostLink
+    from mtg_utils._analysis.links.choices import Option
     from mtg_utils._analysis.links.life import LifeLink
     from mtg_utils._analysis.links.mana import ManaLink
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
@@ -65,6 +67,18 @@ class LearnedLine:
     side: str
     measure: str
     amount: float
+    #: The option of a choice the whole line is ("choose Mardu or Jeskai": Windcrag
+    #: Siege), at its full amount beside the other's (decision 122); ``None`` for a
+    #: line that holds whatever is chosen.
+    option: Option | None = None
+
+
+def _whole_line_is(card: dict, a: ac.Ability) -> Option | None:
+    """:attr:`LearnedLine.option` of an ability of ``card``."""
+    tree = next((t for t in trees_for(dict(card)) if t.name == a.face), None)
+    if tree is None or not 0 <= a.unit < len(tree.units):
+        return None
+    return option_of(tree, tree.units[a.unit])
 
 
 def _asked_once(
@@ -317,6 +331,7 @@ def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
             (a.face, a.unit), faces.get((a.face, None), (card, board))
         )
         in_force = row["in_force_by_face"].get(a.face, row["in_force"])
+        option = _whole_line_is(its_card, a)
         for key in a.kinds:
             if _permission_said_twice(row, read, a, key):
                 continue
@@ -343,7 +358,7 @@ def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
             else:
                 amounts = _events(its_card, its_board, row, a, key)
             out += [
-                LearnedLine(key, kind.group, kind.side, kind.measure, amount)
+                LearnedLine(key, kind.group, kind.side, kind.measure, amount, option)
                 for amount in amounts
             ]
     return tuple(out)

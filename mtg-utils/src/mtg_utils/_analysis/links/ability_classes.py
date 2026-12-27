@@ -703,9 +703,21 @@ ZERO_ANSWERS = frozenset(
         nc.NO_LOSS,
         pa.NOTHING_BOUGHT,
         lim.OTHER_CAST,
+        lim.GIVEN_BESIDE,
         ck.NO_SECOND_COPY,
         picks.LEAST_GIVEN,
         picks.LEAST_AGAIN,
+    }
+)
+#: Of them, those counted beside another effect of the line too: a raise under the
+#: run's, a pick that costs no creature, a token another line of the card gives up.
+_ZERO_BESIDE = frozenset(
+    {
+        bi.NO_GAIN,
+        tr.SMALL_PUMP,
+        picks.LEAST_GIVEN,
+        picks.LEAST_AGAIN,
+        lim.GIVEN_BESIDE,
     }
 )
 #: Of them, the readings a quick-pass ROW chose (SF.1, SF.2, S2.1; G609), and the zero
@@ -1061,7 +1073,7 @@ def _silent(
         for o in face_units
     )
     names = u.get("typed") or ()
-    if set(u.get("emblem") or ()) == {NO_MAXIMUM_HAND_SIZE}:
+    if u["effects"] == [answers.EMBLEM] and set(u["emblem"]) == {NO_MAXIMUM_HAND_SIZE}:
         names = [name for name in names if name != answers.EMBLEM]  # N15's own
     if any(lk["verb"] == "HideawayConceal" for o in others for lk in o["links"]):
         # the hideaway's own link counts the play this line makes (CR 607.2a)
@@ -1248,17 +1260,13 @@ def _a_class(
         and all(_zero_answer(lk) for lk in reading)
         and (
             _only_the_move(links, effects, cr=cr, parked=parked, statics=statics)
-            or (
-                not parked
-                and {lk["why"] for lk in reading}
-                <= {bi.NO_GAIN, tr.SMALL_PUMP, picks.LEAST_GIVEN, picks.LEAST_AGAIN}
-            )
+            or (not parked and {lk["why"] for lk in reading} <= _ZERO_BESIDE)
         )
     ):
         # every link reads 0 as its number's own answer and the unit's links (of any
-        # role) type every effect it has: counted (the Q0 batch). A raise under the
-        # run's, or a pick that costs no creature, beside another effect is counted as
-        # one of its own is, and the other effect is asked for by name (:func:`_silent`)
+        # role) type every effect it has: counted (the Q0 batch). One of
+        # :data:`_ZERO_BESIDE` beside another effect is counted as one of its own is,
+        # and the other effect is asked for by name (:func:`_silent`)
         fams = ",".join(sorted({lk["family"] for lk in reading}))
         why = min(lk["why"] for lk in reading)
         return A, f"{ZERO}: {why}", fams, 0.0, _worst(map(_zero_input, reading))

@@ -80,6 +80,7 @@ Nothing reads this number yet: the tuner's swap loop is unchanged.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, Protocol
@@ -98,6 +99,7 @@ from mtg_utils._analysis.links import (
     quick_pass,
     rare_conditions,
     taken_together,
+    token_counts,
     turn_events,
 )
 from mtg_utils._analysis.links.bodies import BodyLink, body_links, token_makers
@@ -189,6 +191,11 @@ CHOICE = "the payer's choice: the arm that loses no life"
 #: opponents' read alone (G698 as G802 (2) mends it).
 YOURS_TO_HOLD = (
     "unsized: your own spells on their turn, yours to hold: no file counts them"
+)
+#: A token's own life where the card gives each one up another way
+#: (:func:`_each_given_up`).
+GIVEN_BESIDE = (
+    "0: the card's own other line gives up as many of its tokens as are used at all"
 )
 #: Life a keyword's cost pays for the card's other cast (:func:`_of_its_other_cast`).
 OTHER_CAST = "paid by the card's other cast, never by the one from the hand"
@@ -396,7 +403,7 @@ def _amount(link: LifeLink, turn: int, board: Board, card: dict, note: Note) -> 
     if link.verb in LIFE_TOKENS:
         # (one for each of a group: as many as the card's own player had where that
         # was counted, else one, a floor, at its own amount)
-        got = _token(link, note) * float(link.amount or link.each or 0)
+        got = _token(link, card, board, note) * float(link.amount or link.each or 0)
         held = own_deck.levels(link.amount_key, card, board, turn)
         return got * (sum(n * share for n, share in held) if held else 1)
     if link.amount is not None:
@@ -520,12 +527,13 @@ def amount_word(link: LifeLink, card: dict, board: Board) -> str:
     return YOUR_LOSS if link.amount_key == how_many.SOME else UNREAD_AMOUNT
 
 
-def _token(link: LifeLink, note: Note) -> float:
+def _token(link: LifeLink, card: dict, board: Board, note: Note) -> float:
     """The uses one making of a predefined token gives (a Food's "{2}, {T},
     Sacrifice this token: You gain 3 life", CR 111.10b): the tokens made
     (a count at the stated :data:`~mana_impact.UNCOUNTED`) at the one
     measured share of tokens cracked per token made (``token_cracked``,
-    measured on Clues and carried to every other token)."""
+    measured on Clues and carried to every other token), less those another line of
+    the card was logged to give up (``token_counts.given_beside``)."""
     made = float(link.made) if link.made is not None else UNCOUNTED
     if link.made is None:
         _note(note, "UNCOUNTED")
@@ -533,7 +541,22 @@ def _token(link: LifeLink, note: Note) -> float:
         # nobody cracks it: it goes with its creature (a Wicked Role)
         return made
     _note(note, "token_cracked")
-    return made * float(_figure("token_cracked", "value"))
+    given = token_counts.given_beside(
+        card, link.verb, _made_of(link, card, board), board
+    )
+    return made * max(0.0, float(_figure("token_cracked", "value")) - given)
+
+
+def _made_of(link: LifeLink, card: dict, board: Board) -> float:
+    """The tokens of ``link``'s kind a copy of the card makes over a game."""
+    if not board.own_counts:
+        return 0.0
+    makers = (one for one in card_life_links(card) if one.verb == link.verb)
+    return math.fsum(
+        count * (one.made if one.made is not None else UNCOUNTED)
+        for one in makers
+        for _turn, count in counted_uses(reading(one, card, board), card, board)
+    )
 
 
 def link_life(
@@ -904,7 +927,15 @@ def left_word(link: LifeLink, card: dict, board: Board) -> str:
         or amount_word(link, card, board)
         or (YOURS_TO_HOLD if _held_unread(link, card, board) else "")
         or (OTHER_CAST if _of_its_other_cast(link, card, board) else "")
+        or (GIVEN_BESIDE if _each_given_up(link, card, board) else "")
     )
+
+
+def _each_given_up(link: LifeLink, card: dict, board: Board) -> bool:
+    """Whether another line of the card gives up as many of the tokens it makes as are
+    used at all (:func:`_token`): none is left for the token's own ability."""
+    made = link.verb in LIFE_TOKENS and not link.own_death
+    return made and not _token(link, card, board, None)
 
 
 def _of_its_other_cast(link: LifeLink, card: dict, board: Board) -> bool:

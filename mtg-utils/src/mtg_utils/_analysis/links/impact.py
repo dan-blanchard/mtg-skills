@@ -5519,8 +5519,11 @@ def given_fires(
     creature it is on (``boost_impact.bearer_fires``), at its own count where ``board``
     reads one."""
     from mtg_utils._analysis.links import own_counts
-    from mtg_utils._analysis.links.boost_impact import bearer_fires
+    from mtg_utils._analysis.links.boost_impact import bearer_fires, role_fires
+    from mtg_utils._analysis.links.draws import ROLE_SELECTS
 
+    if (role := getattr(link, "verb", "")) in ROLE_SELECTS:
+        return role_fires(card, role, getattr(link, "unit", ""), board, event)
     if link.delivery == "granted:token":
         return token_fires(card, link, board, event)
     counted = own_counts.on(card, link, board)

@@ -420,8 +420,10 @@ def _craft_of(card: dict, front: ConceptTree) -> Turning | None:
 
 def crafted_thing(card: dict) -> Turning | None:
     """The craft of a card whose back is NO creature (:func:`way` reads none): its
-    back's lines count from the turn it is crafted (``faces.reads``) as a creature's do;
-    a creature in front and an unread back keep their own answers."""
+    back's lines count from the turn it is crafted (``faces.reads``) as a creature's do,
+    by its craft's own counted uses where they are logged (Clay-Fired Bricks: .54 a
+    copy, where seven mana and an artifact on time are .10); a creature in front and an
+    unread back keep their own answers."""
     front, behind = _front_tree(card), _back_tree(card)
     if front is None or behind is None or "Craft" not in front.card_keywords:
         return None
@@ -429,7 +431,13 @@ def crafted_thing(card: dict) -> Turning | None:
     if creature or back_body(card).crew is not None:
         return None
     how = _craft_of(card, front)
-    return None if how is None else _by_its_own(how, card)
+    if how is None:
+        return None
+    crafts = next(n for n, unit in enumerate(front.units) if turns_over(unit))
+    # a craft's own count holds the chance of its material (G758), whatever its mark
+    counted = own_counts.use(card, f"{front.name}|{crafts}")
+    uses = () if counted is None else counted.uses
+    return replace(_by_its_own(how, card), uses=uses, stays=stays_as(card))
 
 
 @card_read("back_face_way")

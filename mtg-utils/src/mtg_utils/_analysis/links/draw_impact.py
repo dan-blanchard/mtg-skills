@@ -495,7 +495,7 @@ def amount_word(link: DrawLink, card: dict, board: Board) -> str:
     other link."""
     if link.route in ("select", "discard") or link.own_name:
         return ""  # (how many copies of its own a deck holds is counted)
-    if link.discards is None and not link.amount_least:
+    if link.discards is None and not (link.amount_least or link.discards_as_many):
         return GIVES_UP_SOME
     if link.amount is not None:
         return ""
@@ -565,6 +565,9 @@ def link_cards(
     taken = 0.0
     if link.discards:
         taken += float(link.discards)
+    elif link.discards_as_many:
+        taken += _amount(link, turn, note, counted)
+        filtered += taken
     elif link.discards is None:
         # a counted discard ("discard any number of cards"): as many as the
         # use counts (a wheel's hand), else the stated uncounted amount
@@ -1424,12 +1427,24 @@ def counted_look(
 
 def _counted(link: DrawLink, card: dict, board: Board, turn: int) -> float | None:
     """How many cards a counted amount comes to on own turn ``turn``
-    (``how_many.one_use``, row :data:`COUNTED_ROW`); ``None`` for "that many" of an
+    (``how_many.one_use``, row :data:`COUNTED_ROW`), or as many as its own uses drew
+    where those were counted (``own_counts.Use.cards``); ``None`` for "that many" of an
     event and where no file answers."""
+    own = getattr(own_counts.where_read(card, link, board), "own_use", None)
+    if own is not None and own.cards is not None:
+        return own.cards
     if link.amount_at is None or link.amount_at[0] == how_many.SOME:
         return None
     got = how_many.one_use(link.amount_at, link, card, board, turn)
     return None if got is None else got * qp.factor(qp.row(COUNTED_ROW))
+
+
+def _exchanged(link: DrawLink) -> float:
+    """The cards a use changes for others where its line discards any number of them and
+    draws that many plus one, whose one is the link's (:attr:`DrawLink.amount`): as many
+    as the card's own uses did (``own_counts.Use.exchanged``)."""
+    counted = link.own_use
+    return 0.0 if counted is None else counted.exchanged or 0.0
 
 
 def _small_hand(link: DrawLink, card: dict, board: Board, turn: int) -> float | None:
@@ -1437,15 +1452,17 @@ def _small_hand(link: DrawLink, card: dict, board: Board, turn: int) -> float | 
     than the average hand on the turn the card comes ("discard your hand, then draw two
     cards"): the mean of the counted hands with fewer cards than it draws. Its player
     picks the moment (casts it, kicks it, says yes to "you may") and gives up no larger
-    one; the uses are those that were made. An offer whose own takes were counted gives
-    up the hands counted there (``own_counts.Use.hand_given``). ``None`` for a wheel of
+    one; the uses are those that were made. A card whose own uses were counted gives up
+    the hands counted there (``own_counts.hand_given``). ``None`` for a wheel of
     seven or of every player's, which takes the hand there is (ruling 7), and where no
     file counts hands."""
-    if not link.hand or link.whose != "yours" or link.counts or link.amount is None:
+    if not link.hand or link.whose != "yours":
         return None
-    counted = getattr(own_counts.where_read(card, link, board), "own_use", None)
-    if counted is not None and counted.hand_given is not None:
-        return counted.hand_given
+    given = own_counts.hand_given(card, link, board)
+    if given is not None:
+        return given
+    if link.counts or link.amount is None:
+        return None
     if link.amount >= _hand_at(max(1, round(printed_value(card)))):
         return None
     spread = how_many.levels_of(
@@ -2123,6 +2140,7 @@ def _over_a_game(
             counted=named,
             hand=_small_hand(link, card, board, turn),
         )
+        got += Cards(filtered=_exchanged(link))
         if _seeks(link):
             # its costs are paid whatever the library holds
             apart = _sought_apart(link)

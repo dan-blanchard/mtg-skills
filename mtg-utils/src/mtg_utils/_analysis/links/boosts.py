@@ -416,6 +416,9 @@ class BoostLink:
     #: own (CR 122.1a), else 1 for each stat the count raises ("+1/+0 for each":
     #: ``(1, 0)``); ``(0, 0)`` where :attr:`counts` is ``""``.
     count_per: tuple[int, int] = (0, 0)
+    #: Whether :attr:`counts` is the first of several counts a static adds up ("for each
+    #: Artificer you control and each Artificer card in your graveyard"): a floor.
+    first_of_a_sum: bool = False
     #: The keywords granted (folded: ``reads.normalised_keyword_name``), a keyword
     #: counter's included (CR 122.1b).
     keywords: tuple[str, ...] = ()
@@ -1619,6 +1622,8 @@ def _static_links(
                         amount=how,
                         counts=counts,
                         count_per=count_per,
+                        first_of_a_sum=bool(counts)
+                        and any(tag_of(q) == "Sum" for _s, q in _mod_stats(mods)),
                         x_signs=x_signs,
                         lowered_count=-1 in pt_mod_signs(sdef),
                         keywords=keywords,

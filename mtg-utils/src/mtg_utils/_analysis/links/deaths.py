@@ -116,6 +116,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     chosen_into_the_set,
     chosen_per_opponent,
     combat_with_one_object,
+    control_of_its_target,
     corrected_scope,
     cost_mana_value,
     counter_kind_any,
@@ -1220,6 +1221,11 @@ class DeathLink:
     #: How many permanents of yours a sacrifice paid as a cost gives up each use
     #: ("Sacrifice two artifacts": 2), 1 for any other link and for an X.
     gives: int = field(default=1, compare=False)
+    #: Whether what it sacrifices is the creature the same ability has just gained
+    #: control of ("Gain control of target creature. ... Sacrifice it at the beginning
+    #: of the next end step", Slave of Bolas): yours to give up as it goes (CR 701.21a,
+    #: an outlet, ``labels.makes_you_sacrifice``), and a removal of whoever's it was.
+    lent: bool = field(default=False, compare=False)
     #: What the arm of a sacrifice's choice that is no creature is narrowed to
     #: ("another creature or a Treasure": ``Subtype:Treasure``; "a token or a land",
     #: "another creature or a token": ``Token``), which :attr:`narrowed` (every
@@ -1621,6 +1627,7 @@ def _death_link(
     gives_up: bool = False,
     sacrifices: int = 0,
     gives: int = 1,
+    lent: bool = False,
     arm: tuple[str, ...] = (),
     spends: tuple[tuple[str, int], ...] = (),
     counter_uses: Uses | None = None,
@@ -1708,6 +1715,7 @@ def _death_link(
         gives_up=gives_up,
         sacrifices=sacrifices,
         gives=gives,
+        lent=lent,
         arm=arm,
         spends=spends,
         counter_uses=counter_uses,
@@ -3012,6 +3020,7 @@ def _link(
         gives=(_cost_count(getattr(node, "count", None)) or 1)
         if route == "sacrifice" and role == "cost"
         else 1,
+        lent=route == "sacrifice" and an_it and _just_taken(unit, target),
         arm=_arm_narrowed(target) if route == "sacrifice" else (),
         amount_x=_amount_is_x(node),
         targets=_chosen_a_side(root, choice)
@@ -4640,6 +4649,12 @@ def _trigger_object_is_creature(
     return None
 
 
+def _just_taken(unit: AbilityUnit | None, target: object) -> bool:
+    """Whether ``target`` is the permanent ``unit`` has gained control of."""
+    taken = unit is not None and control_of_its_target(unit) is not None
+    return taken and tag_of(target) in _FILTERS
+
+
 def _sacrificed_it_side(
     unit: AbilityUnit, node: TypedMirrorNode, target: object, reading: str
 ) -> str:
@@ -4660,7 +4675,12 @@ def _sacrificed_it_side(
     if reading == "card":
         return "self"
     if reading != "controller":
-        return "yours"
+        # but one the ability has just taken from its owner is gone for good, the
+        # removal it is: "gain control of target creature until end of turn. ... if
+        # this spell was kicked, sacrifice that creature at the beginning of the next
+        # end step" (In Thrall to the Pit)
+        taken = _just_taken(unit, target)
+        return _side(filter_controller(target, unit), "either") if taken else "yours"
     if tag_of(target) in _FILTERS:
         return _side(filter_controller(target, unit), "either")
     return "theirs" if _it_side(unit, node, target) == "theirs" else "either"

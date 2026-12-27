@@ -1619,11 +1619,11 @@
    "lift": null,
    "factor": {
     "value": 1,
-    "what": "the P/T half alone"
+    "what": "what is no save, alone"
    },
    "status": "quick pass",
    "direction": "either",
-   "why": "a one-turn power and toughness beside a save in one line: the protection number reads the save, this the P/T, at its own use rate; one protective keyword only, and never an amount paid as the ability resolves",
+   "why": "a one-turn power and toughness, or a keyword with rents of its own (lifelink, vigilance), beside a save in one line: the protection number reads the save, this the rest, at its own use rate; one protective keyword only, and never an amount paid as the ability resolves",
    "decision": "decisions 13, 74, 75, 79, 88; G434, G446, G477, G482, G484; batch B6b",
    "example": "Rampaging Spiketail"
   },

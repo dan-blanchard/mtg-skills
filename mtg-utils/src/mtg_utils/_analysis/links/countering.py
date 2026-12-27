@@ -48,6 +48,7 @@ from mtg_utils._analysis.links.boosts import _condition, _condition_reads
 from mtg_utils._analysis.links.choices import (
     Option,
     of_its_half,
+    on_the_stack,
     option_of,
     spell_modes,
 )
@@ -129,6 +130,13 @@ EFFECT_READS: dict[str, str] = {
     "Counter": "one",
     "CounterAll": "all",
 }
+
+#: phase effect tags that take a spell off the stack and counter nothing (CR 701.6a says
+#: what a counter does), by where the spell goes (:attr:`CounteringLink.destination`):
+#: "The owner of target spell or nonland permanent puts it on their choice of the top or
+#: bottom of their library" (read as on top, where it is drawn again). A spell returned
+#: to a hand is the events family's (``effect_events.SPELL_RETURNED``).
+SENT_BACK: dict[str, str] = {"PutOnTopOrBottom": "library_top"}
 
 _COPY = "a copy of an object, with whatever counter ability that object has"
 _CAST = "a cast of a card that may counter"
@@ -472,6 +480,10 @@ class CounteringLink:
     #: counters: Delay, CR 702.62b); ``""`` where it counters no spell (an
     #: ability countered goes nowhere: it is no card).
     destination: str = ""
+    #: Whether it counters nothing and takes the spell off the stack another way
+    #: (:data:`SENT_BACK`): no link of :func:`countering_links`, one of
+    #: :func:`card_stack_links`.
+    sent_back: bool = False
     #: Each arm of the target (:class:`CounterArm`); one arm for a target
     #: that is no ``Or``; ``()`` where the tree names no filter.
     arms: tuple[CounterArm, ...] = ()
@@ -806,10 +818,29 @@ def _unless(root: object, node: object) -> tuple[str, int | None]:
     return tag, cost_mana_asked(cost) if tag == "Mana" else None
 
 
+def _sent_back(node: object) -> str:
+    """Where an instruction sends a spell of the stack without countering it
+    (:data:`SENT_BACK`); ``""`` for any other."""
+    where = SENT_BACK.get(tag_of(node) or "", "")
+    names = where and "spell" in stack_object_kinds(getattr(node, "target", None))
+    return where if names else ""
+
+
+def _on_the_stack(obj: _Object) -> _Object:
+    """``obj`` as the arm of its target that is a spell: the permanent it may take in
+    its place is the leave links'."""
+    arms = list_field(obj.filt, "filters") if tag_of(obj.filt) == "Or" else ()
+    spells = [arm for arm in arms if stack_object_kinds(arm)]
+    return replace(obj, filt=spells[0]) if spells else obj
+
+
 def _link(read: _Read, steps: list[_Step], at: int) -> CounteringLink:
     step = steps[at]
     node = step.node
     obj = _named_object(read, steps, at, node)
+    sent = _sent_back(node)
+    if sent:
+        obj = _on_the_stack(obj)
     whose = _whose(obj, read)
     what = _what(obj)
     filt = obj.filt
@@ -839,7 +870,9 @@ def _link(read: _Read, steps: list[_Step], at: int) -> CounteringLink:
         card=read.tree.name,
         rule=RULE,
         verb=tag_of(node) or "",
-        reach=EFFECT_READS[tag_of(node) or ""],
+        sent_back=bool(sent),
+        option=on_the_stack(read.tree.name, node) if sent else None,
+        reach=EFFECT_READS.get(tag_of(node) or "", "one"),
         what=what,
         types=_types(arms),
         narrowed=_narrowing(filt),
@@ -851,7 +884,8 @@ def _link(read: _Read, steps: list[_Step], at: int) -> CounteringLink:
         named_by=obj.named_by,
         unless_cost=unless_cost,
         unless_mana=unless_mana,
-        destination=countered_spell_destination(
+        destination=sent
+        or countered_spell_destination(
             node, [s.node for s in steps[at + 1 :] if s.body == step.body]
         )
         if "spell" in what
@@ -877,7 +911,7 @@ def _root_links(read: _Read) -> list[CounteringLink]:
     return [
         _link(read, steps, at)
         for at, step in enumerate(steps)
-        if tag_of(step.node) in EFFECT_READS
+        if tag_of(step.node) in EFFECT_READS or _sent_back(step.node)
     ]
 
 
@@ -985,7 +1019,7 @@ def _tree_links(tree: ConceptTree) -> tuple[CounteringLink, ...]:
                     repeatable=repeatable,
                     ability=key,
                     unit=f"{tree.name}|{index}",
-                    option=option_of(tree, unit, mode=link.mode),
+                    option=link.option or option_of(tree, unit, mode=link.mode),
                     cast=unit.origin == "ability" and unit.kind == "Spell",
                     from_hand=link.from_hand or "|hand:" in key,
                     unpriced=tuple(dict.fromkeys(words)),
@@ -1102,15 +1136,26 @@ def _ward_links(tree: ConceptTree) -> list[CounteringLink]:
     return out
 
 
+def stack_links(tree: ConceptTree) -> tuple[CounteringLink, ...]:
+    """Every way one tree's text takes a spell or ability off the stack: counters it, or
+    sends a spell back (:data:`SENT_BACK`). Walked once a tree (``reads.memo_on``)."""
+    return memo_on(tree, "_xw_stack_links", _tree_links)
+
+
 def countering_links(tree: ConceptTree) -> tuple[CounteringLink, ...]:
-    """Every way one tree's text counters a spell or ability. Walked once a
-    tree (``reads.memo_on``)."""
-    return memo_on(tree, "_xw_countering_links", _tree_links)
+    """Every way one tree's text counters a spell or ability."""
+    return tuple(link for link in stack_links(tree) if not link.sent_back)
 
 
 @card_read("countering_links")
 def card_countering_links(card: dict) -> tuple[CounteringLink, ...]:
-    """:func:`countering_links` over every face's tree of ``card``; a link on
+    """:func:`countering_links` over every face's tree of ``card``."""
+    return tuple(link for link in card_stack_links(card) if not link.sent_back)
+
+
+@card_read("stack_links")
+def card_stack_links(card: dict) -> tuple[CounteringLink, ...]:
+    """:func:`stack_links` over every face's tree of ``card``; a link on
     a face the card reaches only by transforming says so (``back_face``)."""
     front = str(card.get("name") or "").split(" // ")[0]
     turned = card.get("layout") in _TURNED_LAYOUTS
@@ -1123,5 +1168,5 @@ def card_countering_links(card: dict) -> tuple[CounteringLink, ...]:
         if turned and tree.name != front
         else link
         for tree in trees_for(dict(card))
-        for link in of_its_half(tree, countering_links(tree))
+        for link in of_its_half(tree, stack_links(tree))
     )

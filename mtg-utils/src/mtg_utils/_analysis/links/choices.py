@@ -77,6 +77,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     owner_index,
     replacement_event_tag,
     settap_state,
+    stack_object_kinds,
     static_mode_tag,
     triggers_once_an_object,
     watches_itself,
@@ -530,7 +531,13 @@ def _ability_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
             plain = Option(
                 f"{tree.name}|{index}", modes.index(wrapper), chosen, len(modes)
             )
-            option = _limited(plain, mode_limits(getattr(parent, "modal", None)))
+            modal = cast("Any", getattr(parent, "modal", None))
+            option = _limited(plain, mode_limits(modal))
+            if tag_of(getattr(modal, "dynamic_max_choices", None)):
+                # "choose up to X" (Bumi, King of Three Trials; Hawkeye, Master
+                # Marksman's one for each {1}): up to all it prints in one use, on a
+                # count of its own that :func:`raised_when` does not name
+                option = option._replace(more=min(modal.max_choices, len(modes)))
             yield (id(unit), option.option), option
             for node in iter_typed_nodes(nodes.get(wrapper)):
                 yield id(node), option
@@ -570,10 +577,12 @@ def _either_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
             if not (tapping or tokens or keywords):
                 continue
             for at, effect in enumerate(effects):
-                yield (
-                    id(effect),
-                    Option(f"{tree.name}|{index}|either", at, 1, len(effects)),
-                )
+                arm = Option(f"{tree.name}|{index}|either", at, 1, len(effects))
+                yield id(effect), arm
+                # the save a keyword is ("lifelink or indestructible": Orcish Medicine)
+                # is read at its static, not at the effect that holds it
+                for static in list_field(effect, "static_abilities"):
+                    yield id(static), arm
 
 
 def _entered_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
@@ -714,6 +723,18 @@ def _endure_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
                         (_ENDURED, id(node), body),
                         Option(f"{tree.name}|{index}|endure", at, 1, len(arms)),
                     )
+
+
+def on_the_stack(face: str, node: object) -> Option | None:
+    """ "Return target spell or nonland permanent to its owner's hand": what a use does
+    to a spell on the stack (CR 112.1), the target's second option beside a permanent's
+    figure; ``None`` where ``node`` takes spells alone."""
+    target = getattr(node, "target", None)
+    arms = list_field(target, "filters") if tag_of(target) == "Or" else ()
+    spells = [arm for arm in arms if stack_object_kinds(arm)]
+    if not 0 < len(spells) < len(arms):
+        return None
+    return Option(f"{face}|on the stack", 1, 1, 2)
 
 
 def counters_or_body(

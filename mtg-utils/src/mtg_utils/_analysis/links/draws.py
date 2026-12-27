@@ -232,6 +232,12 @@ CARD_TOKENS: dict[str, TokenRow] = {
     ),
 }
 
+#: The Role tokens whose own trigger lets their controller choose among the top cards as
+#: the creature they are on attacks, each with its defining subrule and the cards seen.
+#: 111.10n: "Enchanted creature gets +1/+1 and has 'Whenever this creature attacks, scry
+#: 1.'"
+ROLE_SELECTS: dict[str, tuple[str, int]] = {"Sorcerer Role": ("CR 111.10n", 1)}
+
 #: Keyword abilities whose own rule puts a card at its controller's disposal,
 #: which phase leaves to its engine (no effect node carries them): keyword ->
 #: (defining subrule, route). 702.85a: cascade exiles "until you exile a
@@ -719,6 +725,10 @@ class DrawLink:
     discard_when: str = ""
     #: Whether a discard is at random (CR 701.9b).
     discard_random: bool = False
+    #: Whether a counted discard after it (``discards`` ``None``) is as many cards as
+    #: it draws: "connives X" (CR 701.50a), "draw cards equal to its power. If you do,
+    #: discard that many cards".
+    discards_as_many: bool = False
     #: Whether a condition of its own gates what the same ability takes from the hand
     #: ("Then discard a card unless you control another creature with power 2 or
     #: less", "Then if you don't control a legendary creature, put a card from your
@@ -1373,6 +1383,7 @@ class _Hand:
     discards: int | None = 0
     discard_when: str = ""
     discard_random: bool = False
+    as_many: bool = False
     returned: int | None = 0
     hand: str = ""
     keep_for_life: int | None = None
@@ -1491,8 +1502,9 @@ def _takes(
                     out.escaped = (*out.escaped, (arm, n, _when(i, at)))
                 continue
             else:
-                n, _kind, _counts = count_amount(getattr(node, "count", None))
+                n, _kind, counts = count_amount(getattr(node, "count", None))
                 out.discards = _add(out.discards, n)
+                out.as_many = i == at + 1 and counts == "PreviousEffectAmount"
                 out.loss_if = (
                     out.loss_if
                     or _gated_loss(root, node, steps[at])
@@ -2267,6 +2279,7 @@ def _gain_facts(read: _Read, at: int, whose: str, hands: _Hands) -> dict[str, An
     return {
         "discarded_later": later,
         "discards": took.discards,
+        "discards_as_many": took.as_many,
         "discard_when": took.discard_when,
         "discard_random": took.discard_random,
         "returned": took.returned,
@@ -3087,6 +3100,7 @@ def _step_links(
         # 701.50a: "draws a card, then discards a card", that many times
         facts["discards"] = _add(amount, gained.get("discards", 0))
         facts["discard_when"] = "after"
+        facts["discards_as_many"] = amount is None and not gained.get("discards", 0)
         yield DrawLink(
             whose=whose, amount=amount, amount_kind=kind, counts=counts, **facts
         )
@@ -4852,7 +4866,7 @@ def _token_link(read: _Read, at: int) -> DrawLink | None:
     else:
         name = next((n for n in token_names(node) if n in CARD_TOKENS), "")
         if not name:
-            return None
+            return _role_link(read, step)
         amount, kind, counts = count_amount(getattr(node, "count", None))
         slot = getattr(node, "owner", None)
     whose = _whose(read.tree, read.unit, read.root, node, slot)
@@ -4862,6 +4876,28 @@ def _token_link(read: _Read, at: int) -> DrawLink | None:
     return DrawLink(
         whose=whose, amount=amount, amount_kind=kind, counts=counts, **facts
     )
+
+
+def _role_link(read: _Read, step: _Step) -> DrawLink | None:
+    """The trigger a Role token brings the creature it is made on
+    (:data:`ROLE_SELECTS`), each time that creature attacks while the Role is on it;
+    what its maker asks and how often it comes is read with the Role's raise
+    (the boost number's ``role_fires``)."""
+    node = step.node
+    name = next((n for n in token_names(node) if n in ROLE_SELECTS), "")
+    if not name:
+        return None
+    rule, sees = ROLE_SELECTS[name]
+    whose = _whose(read.tree, read.unit, read.root, node, getattr(node, "owner", None))
+    facts = _base(read, step, "select", name, rule, whose)
+    facts |= {
+        "delivery": "granted:token",
+        "repeatable": True,
+        "conditional": False,
+        "unpriced": (),
+        "given_event": how_often.OWN_ATTACK,
+    }
+    return DrawLink(whose=whose, amount=sees, amount_kind="fixed", counts="", **facts)
 
 
 # ── a unit, its grants, a card's statics and keywords ──────────────────────────
