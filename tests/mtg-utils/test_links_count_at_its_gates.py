@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils import testkit
-from mtg_utils._analysis.links import animated, gates, own_counts
+from mtg_utils._analysis.links import animated, gates, own_counts, waking
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links.impact import BOARDS
 from mtg_utils._analysis.value_readout import card_readout
@@ -149,3 +149,44 @@ def test_the_flight_of_a_woken_vehicle_is_read_once() -> None:
     }
     assert set(parts) == {"yours", "counters placed"}
     assert figure("Phantom Train", "boosts", "counters placed") == 0
+
+
+def test_the_crewed_body_beside_a_waking_has_the_same_counters() -> None:
+    """What a waking brings is the woken body over the crewed one, each with every counter
+    laid by then: the counter's own worth is the boost number's."""
+    card = testkit.test_card("Voyager Glidecar")
+    how, tree = animated.becomes(card), animated._front_tree(card)
+    assert how is not None
+    assert how.counters == 1
+    asked: list[tuple[int, int]] = []
+
+    def crewed(turn: int, counters: int) -> float:
+        asked.append((turn, counters))
+        return 0.0
+
+    turns = [(turn, 1.0) for turn in range(4, 12)]
+    unit, used = tree.units[how.units[0]], dict(turns)
+    waking.brought(how.body, unit, used, turns, crewed, how.counters, LIMITED)
+    # one use a turn, where three creatures are there to tap
+    laid = [counters for _turn, counters in asked]
+    assert laid == sorted(laid)
+    assert 1 <= laid[-1] <= len(turns)
+
+
+def test_our_own_uses_are_brought_down_by_the_logged_share_too() -> None:
+    """A count that only bounds ours holds the uses on which the Angel came, so ours are
+    those as well before the two are laid side by side: .53 uses, between the count and
+    the most it is read at, stay .53 times the share, and are not cut to the most."""
+    card = testkit.test_card("Shilgengar, Sire of Famine")
+    draw = next(f for f in fm.FAMILIES if f.name == "draw")
+    assert draw.counted is not None
+    for side in draw.sides:
+        for link in draw.counted(card, side):
+            read = own_counts.on(card, link, LIMITED)
+            use = read.own_use
+            assert use.bounds
+            assert use.met < 1
+            logged = sum(use.uses) / use.met
+            ours = logged * (1 + use.ceiling_times) / 2
+            ((_turn, uses),) = own_counts.level(read, ((6, ours),))
+            assert uses == pytest.approx(ours * use.met)

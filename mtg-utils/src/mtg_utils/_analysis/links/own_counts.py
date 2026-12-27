@@ -1260,7 +1260,7 @@ def on[L](card: dict, link: L, board: Board) -> L:
         return link
     # asked before the size lifts it: what the line's uses are taken at the share of
     asked = getattr(link, "conditional", False) or getattr(link, "waits_for", ())
-    share_met = met(card, link, board) if asked else None
+    share_met = met(card, link, board) if asked or _is_the_rest(link) else None
     link = _held_by_its_size(card, link, board)
     tree, index = at
     line = _named(card, tree, index)
