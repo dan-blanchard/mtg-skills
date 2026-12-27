@@ -69,8 +69,7 @@ def _asked_beside_their_count(name: str) -> list[tuple[fm.Family, str, object]]:
         for side in family.sides
         for link in family.counted(card, side)
         for read in [own_counts.where_read(card, gates.on(link, card), LIMITED)]
-        if getattr(read, "own_use", None) is not None
-        and getattr(read, "waits_for", ())
+        if getattr(read, "own_use", None) is not None and getattr(read, "waits_for", ())
     ]
 
 
@@ -109,7 +108,9 @@ def test_half_the_chance_is_half_the_number(
     monkeypatch.setattr(gates, "when", halved)
     read = {
         family.name: (half, one)
-        for (family, _side, _link), half, one in zip(found, values(), whole, strict=True)
+        for (family, _side, _link), half, one in zip(
+            found, values(), whole, strict=True
+        )
         if one
     }
     assert families <= set(read)

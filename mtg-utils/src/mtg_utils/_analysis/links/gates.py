@@ -2432,7 +2432,7 @@ def answered_by_a_count[L](link: L) -> L:
     (``own_counts.met``): past the condition, its gates and the arm it picks."""
     one, arm = cast("Any", link), _arm(link)
     past = replace(
-        cast("Any", _past(one)),
+        _past(one),
         **({"waits_for": ()} if hasattr(one, "waits_for") else {}),
     )
     if arm is None:

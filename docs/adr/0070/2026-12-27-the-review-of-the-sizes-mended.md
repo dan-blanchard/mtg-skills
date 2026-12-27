@@ -10,6 +10,11 @@ reviewer's own); six printed lines read within 4%.
 **A condition's own share** (`met`). Where a card's log says on what share of its uses a line's condition held, that share is read
 in place of the condition: on the line's counted uses, or, of a spell's draw, on its casts. A figure so counted is the card's own.
 
+**What a line asks as it resolves** ("if the sacrificed creature was legendary", CR 608.2c) is in none of its logged uses, so every
+number asks it of the line's own count exactly once, whether that count stands for our uses or only bounds them
+(`own_counts.at_its_gates`), or reads `met` and asks nothing. What does not wait for the question is not weighed by it: the arm an
+"instead" leaves reads the rest of `met`, and a counter a Vehicle's own line lays on it is placed with a crew or without.
+
 **Asked once.** A size is the mean over every use, so the price of a "you may" beside it is asked "may you" no second time. A draw
 that the card's own line replaces with no draw, whenever it could be made, is none (CR 614.6). A hand exiled for cards is taken off
 them. A Spacecraft's boost waits for the charging its body's number pays for.
