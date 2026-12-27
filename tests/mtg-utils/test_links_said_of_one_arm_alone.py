@@ -46,8 +46,9 @@ def _figure(card: dict, family: str, part: str, board=LIMITED) -> float:
         ("Sweettooth Witch", 0.45, 0.8),
         # its spell half brings the Food its creature gives up: .74 made; its log .60
         ("Hollow Scavenger // Bakery Raid", 0.4, 0.68),
-        # .81 Foods eaten at .256 = .62, less the .34 her draw costs; it read -.34
-        ("Greta, Sweettooth Scourge", 0.0, 0.4),
+        # .81 Foods eaten at .256 = .62, less the .19 her draw costs: .362 draws logged,
+        # .556 of them in the average deck, which holds fewer Foods; it read -.34
+        ("Greta, Sweettooth Scourge", 0.3, 0.55),
         # .84 made in The Lord of the Rings' decks that give Foods up, .378 eaten. Where
         # he is alone .45 a cast is; it read none
         ("Samwise Gamgee", 0.75, 1.1),

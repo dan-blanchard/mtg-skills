@@ -101,7 +101,8 @@ def unanswered(it: dict) -> set[str]:
         (test_card("Kheru Spellsnatcher"), "card draw", "yours", 0.13, 0.19),
         # .44 uses, half cast the same turn, an instant or sorcery in their graveyard
         # two times in three
-        (test_card("Nita, Forum Conciliator"), "card draw", "yours", 0.12, 0.18),
+        # .44 uses logged, .942 of them in the average deck, half the spells cast
+        (test_card("Nita, Forum Conciliator"), "card draw", "yours", 0.16, 0.24),
         # .5515 arrivals: a card to the hand on eleven faces of twenty, a quarter of
         # one, on top of the library, on nine
         (test_card("Aberrant Mind Sorcerer"), "card draw", "yours", 0.33, 0.40),
