@@ -3,9 +3,9 @@ title: A card's own counts in limited: its casts, the uses of its abilities, its
 files:
   - mtg-utils/src/mtg_utils/data/own_counts.json
 kind: measured
-script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast)
+script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast), then add_still.py (impact/own-shares/: `still`)
 sha256:
-  - 6cdd317e9728351391b1df82b08f24b707cff0311eb7faa77d11a2c8c00d7cac
+  - 99bf647201beea5db830f985ad70f30e7c9396c198c35da21075e66037790c7c
 ---
 
 ## WHAT IT DOES
@@ -105,6 +105,14 @@ step): the share of first casts whose copy is no longer there as that turn ends,
 not there either (.03 to .05). So a copy that stays is `casts` less `casts_warped` and with `casts_again`. The control: how many ends of one's own turns
 a copy of 26 warp creatures stands there, by the logs' own lists, is .98 of what that gives, and .97 for the 101 other creatures of the set; by the first casts alone it
 was 1.35. Timeline Culler, which is cast for its warp cost from the graveyard too, has no `casts_warped`.
+
+**The share still out as the game ends** (`still`, beside `stay`): of the copies that came, how many lay there at the end of the game's last
+turn. The count that wrote `stay` and `came` had it (`still_out` over the arrivals, `counts-file-3/by-deck/counts.json`); `add_still.py`
+(40059907ab90e0d7) lays it beside them and touches nothing else. What a card's own lines end can be no more than the casts less this share, so a
+reader needs it to know what is left for a line nobody counted. Another count of the same logs by its own queries (`impact/own-counts/stay_rows.json`)
+gives, a copy seen, .024 more on average over the 850 cards both hold; the farthest are cards that begin the game in play. Only of a card of one face: a Room lies there under the
+name of either door and a card that turns over under its back's, and the count followed one of them (for ten Rooms `stay` itself is far
+too short by the same cause: Dazzling Theater 0.0 turns, the other count 3.3).
 
 **The share of an offer that is taken** (`accepted`). Of 52 lines their own "when you do" tells it (CR 603.12), of 33 a discard on that
 turn. Where a permanent is given up and no "when you do" follows (34 lines), it was read until 2026-12-26 by "a permanent of the asked kind

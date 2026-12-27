@@ -687,6 +687,8 @@ def counted(card: dict, board: Board) -> Callable[[DeathLink, float], float]:
         uses = buys.uses
         if uses is None and _uncounted(card, link, board):
             return 0.0
+        if uses is None:
+            own = min(own, _logged(card, link, board))
         most = _NOTHING if uses is None else uses * (link.amount or 1)
         # a price names what is given up and finds it as often as it is paid: a
         # narrowing's weight ("two Saprolings", .1 of a creature) is a removal's
@@ -707,6 +709,16 @@ def counted(card: dict, board: Board) -> Callable[[DeathLink, float], float]:
         return got * price(link)
 
     return read
+
+
+def _logged(card: dict, link: DeathLink, board: Board) -> float:
+    """The most a payment for something no number sizes was made: as often as the line
+    was logged, where it has a count (Dauntless Dismantler's sweep of artifacts; the
+    Treasure that makes Capenna Express a creature)."""
+    held = own_counts.where_read(card, link, board).own_use
+    if held is None or held.mark in (own_counts.AT_LEAST, own_counts.REST):
+        return _NOTHING
+    return sum(held.uses) * held.taken * (held.ceiling_times or 1)
 
 
 def _a_land_will_do(link: DeathLink) -> bool:
@@ -927,7 +939,8 @@ def split(card: dict, link: DeathLink, board: Board) -> dict[str, float]:
     uses = buys.uses
     if uses is None and _uncounted(card, link, board):
         return {}
-    made = (own if uses is None else min(own, uses)) * (link.amount or 1)
+    most = _logged(card, link, board) if uses is None else uses
+    made = min(own, most) * (link.amount or 1)
     made *= buys.chance
     if takes_or_discards(card, link):
         # "sacrifice an artifact or discard a card": one of the two

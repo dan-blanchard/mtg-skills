@@ -605,7 +605,8 @@ def test_every_familys_link_can_carry_its_count():
 #: and, for what a card hands to its bearer, ``impact/granted-lines/attach.py``, then
 #: ``impact/mend-popular-gaps/write_down.py`` (``casts_down``) and ``write_done.py``
 #: and ``impact/own-casts-2/build.py`` (``casts_again``, ``casts_warped``)
-FILE_SHA256 = "6cdd317e9728351391b1df82b08f24b707cff0311eb7faa77d11a2c8c00d7cac"
+#: and ``impact/own-shares/add_still.py`` (``still``)
+FILE_SHA256 = "99bf647201beea5db830f985ad70f30e7c9396c198c35da21075e66037790c7c"
 
 
 def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():

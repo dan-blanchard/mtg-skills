@@ -25,6 +25,8 @@ The file, with one made-up card (own turn 1 first in every list)::
         "stay": [[], [1, 0.8], [1]],            by arrival turn: the share still out at
                                                 that turn's end and at each later one's
         "came": [0, 700, 400],                  the copies each row of it stands on
+        "still": 0.4,                           of those, the share still out as the
+                                                game ends
         "lines": {"0|0123456789abcdef": {       face number | the paragraph's key
             "uses": [0, 0.3, 0.4],              one average copy's uses by own turn
             "copies": 1200, "mark": "own",
@@ -60,7 +62,9 @@ one that asks what else its player has, keeps our reading, neither down (a lower
 is no ceiling) nor up (its holders built their decks round it). A line whose offer was
 seen taken (``done``) is read by that, whoever sets it off (:func:`_mark_of`), and an
 offer handed to the card's bearer whose taken ones are all counted holds by those
-(:attr:`Use.takes_counted`).
+(:attr:`Use.takes_counted`). :data:`REST` is no mark of the file: a line without a count
+that takes the same thing of the copy as counted ones is read at most at what those
+leave (``shares``).
 
 **The two calls of a number**: :func:`on` where it reads its link past the gates
 (``gates.on``, ``fed.on``), and :func:`level` where its uses by turn leave it. The
@@ -82,7 +86,7 @@ from dataclasses import replace
 from importlib.resources import files
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
-from mtg_utils._analysis.links import gates, how_often, land_uses, wants
+from mtg_utils._analysis.links import gates, how_often, wants
 from mtg_utils._analysis.links.choices import loyalty_of
 from mtg_utils._analysis.links.deaths import energy_given
 from mtg_utils._analysis.links.life import LIFE_TOKENS
@@ -93,7 +97,6 @@ from mtg_utils._card_ir.crosswalk.core import (
     trigger_def_unit,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
-    ability_cost,
     after_its_own_end,
     change_zone_dirs,
     chapter_number,
@@ -129,6 +132,9 @@ OWN, CEILING, PRINTED_ONLY, SILENT = "own", "ceiling", "printed only", "silent"
 _NO_OBJECT = frozenset({"Controller", "Player", "ScopedPlayer", "SelfRef"})
 _PAID_FOR = ("activated", "loyalty")
 AT_LEAST = "at least"
+#: The mark of a line nobody counted, whose uses are at most what the counted lines of
+#: its card leave of the one copy (``shares.rest``). The file holds none.
+REST = "the rest"
 #: The marks a program sets, the strictest last: a paragraph of two units has one.
 MARKS = (OWN, CEILING, PRINTED_ONLY)
 
@@ -295,6 +301,13 @@ def came_on(card: dict) -> tuple[int, ...]:
     return tuple((_entry(card) or {}).get("came", ()))
 
 
+def still_out(card: dict) -> float | None:
+    """Of the card's copies that came onto the battlefield, the share still there as the
+    game ends; ``None`` where it is not counted."""
+    entry = _entry(card)
+    return None if entry is None or not _enough(entry) else entry.get("still")
+
+
 def least_copies() -> int:
     """The copies under which a count says too little."""
     return table()["meta"]["least_copies"]
@@ -319,7 +332,7 @@ def _use_at(card: dict, tree: ConceptTree, index: int) -> Use | None:
         return None
     named = _line(entry["name"], tree.name, key)
     line = entry["lines"].get(named)
-    if line is None or not _enough(line) or not _is_logged(tree.units[index]):
+    if line is None or not _enough(line) or not is_logged(tree.units[index]):
         return None
     # (the casts are the front's arrivals: a back comes when it is turned)
     arrives = card if named.startswith("0|") else None
@@ -373,31 +386,6 @@ def _is_of_its_bearer(link: object) -> bool:
 def _mark_of(line: Mapping[str, Any]) -> str:
     """The mark a line is read by: what was seen done is a count of the line's own."""
     return OWN if "done" in line else line["mark"]
-
-
-def beside_its_mana(card: dict, face: str, *, ends: bool) -> Profile:
-    """By own turn, how often a seen copy of ``card`` was used by the counted abilities
-    of ``face`` that make no mana and that tap the permanent for their price (CR 107.5),
-    or with ``ends`` give the permanent itself up: what its mana, which the log hardly
-    ever lists, does not get. Only a count that stands in our reading's place
-    (:data:`OWN`)."""
-    spent: dict[int, float] = {}
-    for tree in _trees(card):
-        for index, unit in enumerate(tree.units if tree.name == face else ()):
-            if unit.origin != "ability" or unit.kind != "Activated":
-                continue
-            taps = ability_cost(getattr(unit.node, "cost", None)).tap
-            if not (land_uses.gives_itself_up(unit) if ends else taps):
-                continue
-            if any(tag_of(effect.node) == "Mana" for effect in unit.effects):
-                continue
-            counted = _use_at(card, tree, index)
-            if counted is None or counted.mark != OWN:
-                continue
-            for turn, count in enumerate(counted.uses, start=1):
-                if count:
-                    spent[turn] = spent.get(turn, 0.0) + count * counted.taken
-    return tuple(sorted(spent.items()))
 
 
 def arrivals(card: dict) -> float | None:
@@ -461,7 +449,7 @@ def _line(name: str, face: str, key: str) -> str:
     return f"{faces.index(face) if face in faces else 0}|{key}"
 
 
-def _is_logged(unit: AbilityUnit) -> bool:
+def is_logged(unit: AbilityUnit) -> bool:
     """Whether the log writes a use of the unit down: an ability that goes off or is
     paid for. A static and a replacement are never used. A mana ability uses no stack
     (CR 605.3b, 605.4a) and is hardly ever listed, so the few uses the log has of one
@@ -492,7 +480,7 @@ def _of_the_unit(
     is left in equal parts among the other units, which do the same."""
     keys, units = _keys(tree), tree.units
     mine = [
-        n for n, key in enumerate(keys) if key == keys[index] and _is_logged(units[n])
+        n for n, key in enumerate(keys) if key == keys[index] and is_logged(units[n])
     ]
     if len(mine) == 1:
         return uses
@@ -559,7 +547,7 @@ def lines(card: dict) -> tuple[Line, ...]:
     held: dict[str, dict[str, str]] = {}
     for tree in _trees(card):
         for index, (unit, key) in enumerate(zip(tree.units, _keys(tree), strict=True)):
-            if key and _is_logged(unit):
+            if key and is_logged(unit):
                 line = _line(card["name"], tree.name, key)
                 marks = held.setdefault(line, {})
                 marks[f"{tree.name}|{index}"] = _mark_at(card, tree, index)
@@ -892,7 +880,7 @@ def held_lines(card: dict) -> frozenset[str]:
         _line(entry["name"], tree.name, key)
         for tree in trees_for(dict(card))
         for unit, key in zip(tree.units, _keys(tree), strict=True)
-        if key and _is_logged(unit)
+        if key and is_logged(unit)
     }
     held = {n for n, one in entry["lines"].items() if _mark_of(one) == OWN}
     given = {
@@ -925,6 +913,8 @@ def said(card: dict, link: object, board: Board) -> str:
     entry = _entry(card)
     if counted is None or entry is None:
         return ""
+    if counted.mark == REST:
+        return f"at most {math.fsum(counted.uses):.2f} a copy: what its counts leave"
     taken = "" if counted.accepted is None else f", {counted.accepted:.2f} of it taken"
     if counted.accepted_from:
         taken += f" ({SHARE_FROM[counted.accepted_from]})"
@@ -993,7 +983,9 @@ def on[L](card: dict, link: L, board: Board) -> L:
     else:
         counted = use(card, f"{tree.name}|{index}")
     if counted is None or counted.mark == SILENT:
-        return link
+        from mtg_utils._analysis.links.shares import beside_the_counted
+
+        return beside_the_counted(card, link, tree, index, board)
     counted = _of_its_event(counted, card, tree, index, link)
     if counted.accepted is not None and _where_refused(link):
         counted = counted._replace(accepted=1 - counted.accepted)
@@ -1140,7 +1132,7 @@ def aimed(card: dict, link: object, zone: str = "") -> bool:
     you do, ... target creature"), so it was there only where the offers taken are
     counted. ``zone``: the target asked for is in that zone."""
     counted: Use | None = getattr(link, "own_use", None)
-    if counted is None:
+    if counted is None or counted.mark == REST:
         return False
     at = gates.unit_of(card, link)
     if at is None:

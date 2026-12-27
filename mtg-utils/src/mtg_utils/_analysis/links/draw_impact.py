@@ -1744,12 +1744,11 @@ def cycled_turns(card: dict, board: Board) -> tuple[tuple[int, float], ...]:
 
 def _cycled(link: DrawLink, card: dict, board: Board, note: Note) -> float:
     """How often a seen copy's cycling, or a line that rides on it, is used: at its own
-    count where ``board`` reads one, else :func:`cycled_share`."""
+    count where ``board`` reads one, else :func:`cycled_share`, at most what the counted
+    casts leave of the copies (``shares``)."""
     own = own_counts.on(card, link, board)
-    if own.own_use is not None and own.own_use.holds:
-        own_counts.told(own, note)
-        return sum(count for _turn, count in own_counts.level(own, ()))
-    return cycled_share(card, note)
+    share = cycled_share(card, own_counts.told(own, note))
+    return sum(count for _turn, count in own_counts.level(own, ((1, share),)))
 
 
 def link_draws(

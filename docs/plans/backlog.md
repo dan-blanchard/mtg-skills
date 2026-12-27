@@ -5375,7 +5375,9 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   So the removal, mana and token numbers of a cycling card read long by the copies that were
   cycled away. Dan's ruling of 2026-12-02 uses the measured cycled share for the card-draw
   number; the other numbers' cast share for cards with a from-hand use is a later slice (the
-  same holds for channel and other from-hand abilities, unmeasured).
+  same holds for channel and other from-hand abilities, unmeasured). Settled for a card with its own
+  counts on limited (2026-12-26, ADR-0070's amendment "the counted lines of a card add"): cast and
+  cycled as often as its copies were, at most one copy together.
 - **How often a spell is stopped in Commander: a known gap** (2026-12-02). On limited an
   unconditional draw gives 0.97 of its text per cast (about 2% the spell or permanent being
   stopped: on those turns the opponent cast an instant or sorcery 90% of the time; the rest a
@@ -9477,3 +9479,14 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   plain cast's number: LOW, each under .02% of limited's play.
 - **PARSER: "Enchant nonland permanent"** (Minimus Containment and four more) has no Enchant filter in phase's record; "exile its
   controller's graveyard" (Burn Away) is given the creature as its target, not the player.
+## Left by `own-shares` (2026-12-26; `~/mtg/tuner-work/cause-graph/impact/own-shares/`)
+
+- **The stay of about ten Rooms in `own_counts.json` is far too short**: the count followed one door's name (Dazzling Theater 0.0 turns where
+  another count of the same logs has 3.3, Charred Foyer, Walk-In Closet, Funeral Room, Smoky Lounge, Central Elevator, Greenhouse, Defiled
+  Crypt, Dollmaker's Shop). `own_stay` reads it. LOW; to be counted again under both doors' names. Until then no Room has a `still`.
+- **What a card of two faces has left to end or to tap** is not read: its casts and its stay are not told apart by face, so a line of it that
+  nobody counted keeps its own reading. HIGH.
+- **Two abilities are read as giving their permanent up at every use** and do so at the fourth use of a turn (Dragon Whelp) or by one of
+  three modes (Three Bowls of Porridge): `reads.removes_its_card` says "always".
+- **A wall outstays the creatures of its cost** (Rune-Sealed Wall tapped 1.9 times a copy over 1.4 turns by the kind's stay; Sparring Dummy,
+  Dazzling Ramparts): the turns a creature could tap read short for a defender. LOW.

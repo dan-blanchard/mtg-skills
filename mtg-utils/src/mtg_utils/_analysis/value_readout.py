@@ -48,6 +48,7 @@ from mtg_utils._analysis.links.impact import (
 )
 from mtg_utils._analysis.links.opened import as_read
 from mtg_utils._analysis.links.own_counts import FROM_HAND
+from mtg_utils._analysis.links.shares import accounts
 from mtg_utils._analysis.links.taken_together import how_taken
 from mtg_utils._analysis.links.ways import (
     as_cast,
@@ -121,6 +122,8 @@ class CardReadout:
     prices: tuple[str, ...] = ()
     #: How often its own copies were cast, beside its kind (:func:`casts_said`).
     casts: str = ""
+    #: What its lines take of the one copy, and of its one tap (``shares.accounts``).
+    accounts: tuple[str, ...] = ()
 
 
 def casts_said(card: dict, board: Board) -> str:
@@ -320,6 +323,7 @@ def card_readout(
         gift=fm.gift_word(card),
         prices=pr.no_figure_says(card, board),
         casts=casts_line,
+        accounts=tuple(one.said for one in accounts(card, board)),
     )
 
 
@@ -591,6 +595,7 @@ def readout_json(r: CardReadout) -> dict:
         "gift": r.gift,
         "prices": list(r.prices),
         **({"casts": r.casts} if r.casts else {}),
+        **({"accounts": list(r.accounts)} if r.accounts else {}),
     }
 
 

@@ -522,17 +522,18 @@ def test_the_mana_of_a_counted_line_is_spent_on_the_turns_it_came():
 
 def test_a_tap_for_mana_keeps_the_turns_the_other_tap_leaves():
     """The Survivor's mill was paid for .11 times a copy, the Heirloom gave trample 1.09
-    times: on those turns neither can be tapped for mana (CR 107.5). A creature waits a
-    turn (CR 302.6), so fewer of the Survivor's turns were open to its mana."""
-    for name, taken in (("Pelargir Survivor", 0.088), ("Herd Heirloom", 1.094)):
+    times: on those turns neither can be tapped for mana (CR 107.5). The Survivor's mill
+    waits a turn as its mana does (CR 302.6): every one of those turns was open to it."""
+    for name, taken in (("Pelargir Survivor", 0.11), ("Herd Heirloom", 1.094)):
         gone = _mana(name, counted=False)[0] - _mana(name)[0]
         assert gone == pytest.approx(taken, abs=0.01)
 
 
 def test_mana_that_costs_the_card_gets_what_the_other_ending_leaves():
-    """Courier's Briefcase was cast .854 times a copy and gave .155 of them up for three
-    cards: .70 at most were sacrificed for mana."""
-    assert _mana("Courier's Briefcase")[0] == pytest.approx(0.70, abs=0.01)
+    """Courier's Briefcase was cast .846 times a copy, gave .149 of them up for three
+    cards and lay there as the game ended .27 of the times it came (.228): .47 at most
+    were sacrificed for mana."""
+    assert _mana("Courier's Briefcase")[0] == pytest.approx(0.469, abs=0.01)
     assert _mana("Courier's Briefcase", counted=False)[0] > 0.8
 
 
@@ -545,14 +546,13 @@ def test_mana_with_nothing_beside_it_that_was_counted_stays():
         assert _mana(name) == _mana(name, counted=False)
 
 
-# invariant: nothing held that a ceiling takes no turn from the tap
-def test_a_ceiling_on_another_tap_takes_none_of_the_mana():
+def test_a_ceiling_on_another_tap_was_a_tap_all_the_same():
     """Potioner's Trove gains life by a second tap, only after an instant or a sorcery:
-    1.26 times is a ceiling on that, and says of no turn that the tap was gone. Cast .86
-    times, on turn three at the soonest, its copies stood 4.63 turns: 3.4 to 4.63 taps
-    for mana, as many as without the count of the other tap."""
-    assert 3.4 < _mana("Potioner's Trove")[0] < 4.63
-    assert _mana("Potioner's Trove") == _mana("Potioner's Trove", counted=False)
+    1.26 taps a copy were logged for that. How often another deck could is why the count
+    is a ceiling; those that were are gone for its mana (CR 107.5). Its copies stood
+    4.6 turns: 4.594 less 1.262 are left."""
+    gone = _mana("Potioner's Trove", counted=False)[0] - _mana("Potioner's Trove")[0]
+    assert gone == pytest.approx(1.262, abs=0.01)
 
 
 # invariant: a deck built for the card sets it off, ours stays

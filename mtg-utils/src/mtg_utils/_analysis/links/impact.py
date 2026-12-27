@@ -8757,34 +8757,12 @@ def _better[V](first: V, second: V, worth: Callable[[V], float]) -> V:
     return second if worth(second) > worth(first) else first
 
 
-def _counted_line(link: object) -> str:
-    """Which count of its card ``link`` reads (``own_counts.where_read``), by its unit
-    and the uses that are the unit's; ``""`` where no count takes the place of our
-    reading."""
-    own = getattr(link, "own_use", None)
-    return f"{own.unit}:{own.uses}" if own is not None and own.holds else ""
-
-
 def _sum_keys(scored: Sequence[tuple[Any, Any]]) -> list[tuple[str, str]]:
-    """The face and the key each link of ``scored`` is summed under (:func:`sum_key`).
-    Two lines of a face the log counted apart are shares of the same copies, and both
-    happened: each under a key of its own, whatever one use of either takes (G769
-    (3)). So are two events of one line ("When enchanted creature becomes tapped or is
-    dealt damage, destroy it"): each holds its share of the line's count, and together
-    they are all of it."""
-    lines = [_counted_line(link) for _got, link in scored]
-    counted: dict[str, set[str]] = {}
-    for (_got, link), line in zip(scored, lines, strict=True):
-        if line:
-            counted.setdefault(sum_key(link)[0], set()).add(line)
-    out: list[tuple[str, str]] = []
-    for (_got, link), line in zip(scored, lines, strict=True):
-        face, ability = sum_key(link)
-        if line and len(counted[face]) > 1:
-            after = "graveyard:" if ability.startswith("graveyard:") else ""
-            ability = f"{after}counted:{line}|{ability}"
-        out.append((face, ability))
-    return out
+    """The face and the key each link of ``scored`` is summed under (:func:`sum_key`;
+    the lines the log counted apart, ``shares.sum_keys``)."""
+    from mtg_utils._analysis.links import shares
+
+    return shares.sum_keys(scored, sum_key)
 
 
 def best_by_ability[V](
@@ -8815,17 +8793,25 @@ def best_by_ability[V](
 
     An ability that ends the card is the alternative to what repeats over its stay
     alone: what has already gone off then, or goes off with it, is added beside
-    (:func:`beside_its_end`). ``losses_stay`` (the life number's, with no floor): a
-    choice's loss is the price of what another number counts, no worse arm to pass
-    over, so a choice reads its best gain and its heaviest loss. ``even``: whether a
-    value worth nothing is two sides' that cancel, which stands where the card has
+    (:func:`beside_its_end`), and so is what the log counted. Two faces each with a
+    counted line both happened: they add. ``losses_stay`` (the life number's, with no
+    floor): a choice's loss is the price of what another number counts, no worse arm to
+    pass over, so a choice reads its best gain and its heaviest loss. ``even``: whether
+    a value worth nothing is two sides' that cancel, which stands where the card has
     nothing else ("you and that player each gain that much life" — Angel of Destiny)."""
+    from mtg_utils._analysis.links.shares import counted_line
+
     faces: dict[str, dict[str, V]] = {}
     lost: dict[tuple[str, str], V] = {}
     apart: dict[tuple[str, str], bool] = {}
     keys = _sum_keys(scored)
+    counted: set[str] = set()  # the faces a count of their own is read on
     for (got, link), (face, ability) in zip(scored, keys, strict=True):
-        apart[face, ability] = apart.get((face, ability), True) and beside_its_end(link)
+        held = bool(counted_line(link))
+        stands = held or beside_its_end(link)
+        apart[face, ability] = apart.get((face, ability), True) and stands
+        if held:
+            counted.add(face)
         mine = faces.setdefault(face, {})
         if losses_stay and worth(got) < 0:
             was = lost.get((face, ability))
@@ -8906,7 +8892,12 @@ def best_by_ability[V](
             cast = other if cancels else _better(cast, other, worth)
         return cast
 
-    found = best(face_value(face, values) for face, values in faces.items())
+    worths = {face: face_value(face, values) for face, values in faces.items()}
+    if len(counted) > 1:
+        both = total(worths.pop(face) for face in list(worths) if face in counted)
+        found = best([both, *worths.values()])
+    else:
+        found = best(worths.values())
     return zero if found is None else found
 
 

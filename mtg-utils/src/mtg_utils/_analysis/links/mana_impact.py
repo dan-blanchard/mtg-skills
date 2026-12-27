@@ -64,6 +64,7 @@ from mtg_utils._analysis.links import (
     land_uses,
     own_casts,
     own_counts,
+    shares,
 )
 from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import quick_pass as qp
@@ -250,19 +251,26 @@ def _stays(card: dict, link: ManaLink | None = None) -> Stays:
     curve (``survives_rock`` / ``survives_mana_creature``); anything else as
     ``impact.stays_as`` reads it (an Aura that adds mana to a land — Wild
     Growth — and a Treasure maker on the general noncreature curve)."""
+    if link is not None and link.kind == "mana":
+        return stay_of_a_source(card)
+    front = str(card.get("type_line") or "").partition("//")[0].partition("—")[0]
+    return "land" if "Land" in front else stays_as(card)
+
+
+def stay_of_a_source(card: dict) -> Stays:
+    """:func:`_stays` of a card one of whose own lines adds mana."""
     front = str(card.get("type_line") or "").partition("//")[0].partition("—")[0]
     if "Land" in front:
         return "land"
-    if link is not None and link.kind == "mana":
-        if "Creature" in front:
-            return "mana_creature"
-        aura = "Aura" in str(card.get("type_line") or "").partition("//")[0]
-        if (
-            not aura
-            and "Planeswalker" not in front
-            and ("Artifact" in front or "Enchantment" in front)
-        ):
-            return "rock"
+    if "Creature" in front:
+        return "mana_creature"
+    aura = "Aura" in str(card.get("type_line") or "").partition("//")[0]
+    if (
+        not aura
+        and "Planeswalker" not in front
+        and ("Artifact" in front or "Enchantment" in front)
+    ):
+        return "rock"
     return stays_as(card)
 
 
@@ -517,29 +525,24 @@ def _left_by_the_others(
 ) -> tuple[tuple[int, float], ...]:
     """``profile``, the uses of an ability that makes mana and has no count, less what
     the counts of the same permanent's other abilities take of it: the turns they tap it
-    (CR 107.5), and for mana that costs the permanent itself, the copies they ended."""
+    (CR 107.5), and for mana that costs the permanent itself, the copies they ended and
+    those still out as the game ends (``shares.left_to_end``)."""
     if not board.own_counts or link.kind != "mana" or link.delivery != "activated":
         return profile
     face = link.ability.partition("|")[0]
     if link.spends_itself:
-        copies = sum(
-            share * board.reaches[turn]
-            for turn, share in board.arrival.turns(
-                when, board.reaches, arrival_class(stays)
-            )
-        )
-        ended = sum(n for _t, n in own_counts.beside_its_mana(card, face, ends=True))
+        left = shares.left_to_end(card)
         whole = sum(count for _turn, count in profile)
-        most = max(0.0, copies - ended)
-        if not ended or whole <= most:
+        if left is None or whole <= left:
             return profile
-        return tuple((turn, count * most / whole) for turn, count in profile)
+        return tuple((turn, count * left / whole) for turn, count in profile)
     if not link.tap:
         return profile
-    taps = dict(own_counts.beside_its_mana(card, face, ends=False))
+    taps = shares.taps_beside_mana(card, face)
     if not taps:
         return profile
-    there = dict(turn_weights(when, board, stays))
+    # (a creature's other tap waits for its second turn as its mana does, CR 302.6)
+    there = dict(turn_weights(when, board, stays, 1 if link.sick else 0))
     return tuple(
         (turn, count * max(0.0, 1 - taps.get(turn, 0.0) / there[turn]))
         if there.get(turn)
