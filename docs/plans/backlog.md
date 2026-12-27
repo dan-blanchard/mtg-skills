@@ -9570,7 +9570,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   loyalty counter put on a planeswalker by one: each says so.
 - **A kicker that returns a land** is paid on .44 of the casts by the log (Chocobo Kick, 69,651 casts of one a turn), .5 by the ladder's step it stands at.
 - **A kicker of another colour is paid twice as often as we read it** (measured, not wired; `~/mtg/tuner-work/cause-graph/impact/mend-known-top/
-  kicked_spells.json`): 24 instants and sorceries of Dominaria United were kicked on .26 to .80 of their casts (.52 at the mean), read at .18 to
+  kicked_spells.json`): 22 instants and sorceries of Dominaria United were kicked on .26 to .80 of their casts (.53 at the mean), read at .16 to
   .35 (`ways._joint` times the share of turns a spell is cast). Eleven of the fifteen creatures whose own line counts the kick are paid above the
   reading too. The sheet says LOW for what only a kicked spell does. The table is ready to be a file of its own once someone else counts it again.
 - **The attack of tokens given haste as they come** is read at every creature's first able turn (.45 of small ones, less the blocked;

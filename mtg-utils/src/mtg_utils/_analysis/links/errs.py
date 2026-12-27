@@ -349,8 +349,8 @@ HASTY_TOKENS = Err(
 
 #: What an instant or sorcery does only if it was kicked, its kicker of a colour the
 #: card has not: read at the turns whose lands pay both, and of those the share on which
-#: a spell in hand is cast. Of the 24 of Dominaria United .26 to .80 of the casts were
-#: kicked, .52 at the mean, where .18 to .35 are read (In Thrall to the Pit .44, .16).
+#: a spell in hand is cast. Of the 22 of Dominaria United .26 to .80 of the casts were
+#: kicked, .53 at the mean, where .16 to .35 are read (In Thrall to the Pit .44, .16).
 SELDOM_KICKED = Err(
     "CR 702.33a",
     LOW,

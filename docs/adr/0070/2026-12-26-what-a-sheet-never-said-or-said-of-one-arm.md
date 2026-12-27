@@ -48,8 +48,8 @@ cards for .52, .49 damage for .23). A crafted thing's own lines come as often as
 **Two words more.** A Treasure made beside a card, a counter or an answer by a use that asks as much mana as it gives counts at every use
 and says HIGH: nobody charges the mana (`errs.GROSS`, G805: Collector's Vault, Reckless Lackey, Boneyard Desecrator). What an instant or
 sorcery does only if kicked with another colour says LOW (`errs.SELDOM_KICKED`, CR 702.33a; In Thrall to the Pit, Tolarian Geyser's life):
-its kicker is read at the lands and colours of the turn, .25 of the casts at the mean of 24 such spells, and their own casts were kicked
-.52 of the time (`impact/mend-known-top/kicked_spells.json`).
+its kicker is read at the lands and colours of the turn, .25 of the casts at the mean of 22 such spells, and their own casts were kicked
+.53 of the time (`impact/mend-known-top/kicked_spells.json`).
 
 ## BEFORE ANYTHING READS THIS NUMBER
 
