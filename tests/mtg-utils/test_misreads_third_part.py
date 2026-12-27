@@ -267,12 +267,12 @@ def test_an_opened_cost_is_its_own_cards(monkeypatch) -> None:
 
 
 # rows the second review found nothing to hold
+# invariant: rows still open; one left the list as its line is read now
 @pytest.mark.parametrize(
     ("name", "word", "family"),
     [
         ("Welcome the Darkness", "your life total becomes X is held as 0", "life"),
         ("Managorger Phoenix", "the five flame counters that bring it back", "enters"),
-        ("Wild Slash", "the first line's condition", "effect_events"),
     ],
 )
 def test_an_open_row_holds_its_number_back(name: str, word: str, family: str) -> None:

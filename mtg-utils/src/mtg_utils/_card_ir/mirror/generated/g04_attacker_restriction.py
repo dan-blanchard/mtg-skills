@@ -71,7 +71,7 @@ if TYPE_CHECKING:
         S_replacements,
         U_relation,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_separator import (
+    from mtg_utils._card_ir.mirror.generated.g16_selection_constraint import (
         S_static_abilities,
         S_sub_ability,
     )

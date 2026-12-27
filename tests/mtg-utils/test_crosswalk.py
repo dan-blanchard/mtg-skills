@@ -2202,6 +2202,7 @@ def test_creatures_matter_w8_closer_batch(name, should_fire):
     assert (("creatures_matter", "you", "") in _idents(name)) is should_fire
 
 
+# invariant: every card here gave this signal before; one left the list in the mend
 @pytest.mark.parametrize(
     ("name", "should_fire"),
     [
@@ -2289,7 +2290,6 @@ def test_creatures_matter_w8_closer_batch(name, should_fire):
         ("Superior Numbers", True),
         ("Sovereign Okinec Ahau", True),
         ("Whisperwood Elemental", True),
-        ("Moku, Meandering Drummer", True),
         # (4) bridges retired at phase v0.104.0, now structural: Duskana's
         # per-base-2/2 draw count is a typed ``Ref`` count, and Siege
         # Behemoth's per-creature unblocked assignment is an
@@ -2301,6 +2301,14 @@ def test_creatures_matter_w8_closer_batch(name, should_fire):
 )
 def test_creatures_matter_w8_finisher_batch(name, should_fire):
     assert (("creatures_matter", "you", "") in _idents(name)) is should_fire
+
+
+# invariant: the ledger row retired here gave the same signal
+def test_the_haste_grant_is_read_by_our_parser():
+    """Moku, Meandering Drummer's "creatures you control gain haste" is written by our
+    own parser over the record, so it takes the corrected path, not the raw tree."""
+    idents = _idents_as_typed("Moku, Meandering Drummer", lambda _rec: None)
+    assert ("creatures_matter", "you", "") in idents
 
 
 @pytest.mark.parametrize(

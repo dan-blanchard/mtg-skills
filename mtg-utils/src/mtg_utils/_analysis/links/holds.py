@@ -174,7 +174,7 @@ def asked(cond: object) -> tuple[str, int, bool] | None:
         return None
     leaf, least = cast("Any", leaves[0]), 1
     filt = getattr(leaf, "filter", None)
-    if tag_of(leaf) == "TargetMatchesFilter":
+    if tag_of(leaf) in ("TargetMatchesFilter", "SpellTargetsFilter"):
         held = kind_held(filt, anyones=True)
         return (having.TARGET + held[0], least, held[1]) if held else None
     if tag_of(leaf) not in ("IsPresent", "ControlsType"):

@@ -23,6 +23,7 @@ from mtg_utils._card_ir.oracle.context import (
     kinds_of,
 )
 from mtg_utils._card_ir.oracle.oracle_nom import (
+    ALL_OF,
     ANY_COUNTER_NOUN,
     ANY_OF,
     ARTICLE,
@@ -114,7 +115,15 @@ STATES_OF_ONE = {
     "legendary": _prop("HasSupertype", value="Legendary"),
     "enchanted": _prop("HasAttachment", kind="Aura"),
     "equipped": _prop("HasAttachment", kind="Equipment"),
+    "renowned": _prop("Renowned"),
 }
+#: How many colors an object has (CR 105.2).
+COLOR_COUNT = one_of(
+    {
+        "colorless": _prop("ColorCount", comparator="EQ", count=0),
+        "multicolored": _prop("ColorCount", comparator="GE", count=2),
+    }
+)
 #: One adjective in front of a noun: those and the rest. "Target enchanted creature" and
 #: "equipped creatures you control" are any with an Aura or an Equipment on them (CR
 #: 303.4b, 301.5a), while a bare "enchanted creature" is the one this card is attached
@@ -134,6 +143,7 @@ _STATES = {
 }
 _ADJECTIVE = comb.alt(
     one_of(_STATES),
+    COLOR_COUNT,
     COLOR.map(lambda color: _prop("HasColor", color=color)),
 )
 
@@ -778,7 +788,7 @@ def _said(
 #: What a card calls an object it named before: "that creature", "those lands"; the two
 #: phase tells apart from the rest behind "where X is" (``oracle_quantity``) first.
 CALLED = ("creature", "permanent", "card", "artifact", "land", "enchantment")
-_THAT = one_of({kind: kind for kind in CALLED})
+_THAT = one_of({kind: kind for kind in (*CALLED, "token")})
 _BEARER = one_of(
     {
         "enchanted creature": ("Creature", "EnchantedBy"),
@@ -925,6 +935,12 @@ def so_many(ctx: ParseContext) -> comb.Parser[tuple[int, Thing]]:
     return comb.Parser(go)
 
 
+def one_of_a_kind(ctx: ParseContext) -> comb.Parser[Thing]:
+    """ "a creature you control", "another creature you control"."""
+    a_kind = map_opt(so_many(ctx), lambda read: read[1] if read[0] == 1 else None)
+    return comb.alt(another(ctx), a_kind)
+
+
 def any_number_apart(ctx: ParseContext) -> comb.Parser[dict]:
     """ "any number of creatures with different powers": the filter each of them is of,
     with the limit on the choice as a whole."""
@@ -962,8 +978,7 @@ def another(ctx: ParseContext) -> comb.Parser[Thing]:
 def one_or_another(ctx: ParseContext) -> comb.Parser[Thing]:
     """ "another creature or a token", "an artifact or another creature": one object,
     of either kind, each said with a word of its own."""
-    a_kind = map_opt(so_many(ctx), lambda read: read[1] if read[0] == 1 else None)
-    one = comb.alt(another(ctx), a_kind)
+    one = one_of_a_kind(ctx)
 
     def either(read: list) -> Thing:
         both = [n for one in read for n in one.node.get("filters", [one.node])]
@@ -972,6 +987,17 @@ def one_or_another(ctx: ParseContext) -> comb.Parser[Thing]:
 
     return say(one, "or", one).map(lambda read: either([read[0], read[1]]))
 
+
+_A_KIND_OF_SPELL = comb.alt(
+    say(comb.opt(comb.value(FACE_DOWN, lit("face-down"))), _TYPE).map(
+        lambda read: Filter((read[1],), None, (read[0],) if read[0] else ())
+    ),
+    comb.value(Filter(("Card",), None, (_prop("Historic"),)), lit("historic")),
+    comb.value(Filter(("Card",), None, (FACE_DOWN,)), lit("face-down")),
+)
+#: "instant and sorcery", "artifact, instant, and sorcery", "historic", "face-down": of
+#: any of which "spells" are.
+KINDS_OF_SPELLS = separated(_A_KIND_OF_SPELL, *ALL_OF).map(lambda read: joined(read[0]))
 
 #: The words behind "a" for a spell: "creature spell", "blue or black spell", "spell
 #: with mana value 3 or less", "spell from your hand".

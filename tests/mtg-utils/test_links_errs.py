@@ -38,6 +38,7 @@ EXAMPLES = {
     "R2E.nonbasic.j2": testkit.test_card("Omega, Heartless Evolution"),
     "R2E.large_creature.j2": testkit.test_card("Baxter Building"),
     "R2E.small_creature.j2": testkit.test_card("Splitskin Doll"),
+    "R2E.colorless_creature.j2": testkit.test_card("Ghostfire Blade"),
 }
 
 
@@ -109,3 +110,26 @@ def test_a_counted_part_says_its_word_beside_a_part_nobody_counts():
     tapped part is counted and says LOW, though who controls a Glimmer is not."""
     said = _words(testkit.test_card("Glimmer Seeker"))
     assert any(w.startswith("LOW (R2E.tapped.j2): ") for w in said)
+
+
+@pytest.mark.parametrize(
+    ("name", "family", "said"),
+    [
+        (
+            "Invasion of Pyrulea // Gargantuan Slabhorn",
+            "card draw",
+            "LOW (CR 701.22a): ",
+        ),
+        ("Glimpse the Impossible", "tokens", "LOW (TK.5): "),
+    ],
+)
+def test_a_figure_read_low_by_its_own_lines_shape_says_so(name, family, said):
+    read = vr.card_readout(testkit.test_card(name), im.LIMITED)
+    words = [
+        w
+        for fam in read.families
+        if family in fam.family
+        for f in fam.figures
+        for w in f.words
+    ]
+    assert any(w.startswith(said) for w in words), words

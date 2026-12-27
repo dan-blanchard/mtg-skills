@@ -207,10 +207,9 @@ def test_the_raids_damage_goes_where_the_four_would():
     card = testkit.test_card("Arrow Storm")
     tree = _front_tree(card)
     (unit,) = tree.units
-    amounts = [
-        getattr(getattr(c.node, "amount", None), "value", 0) for c in unit.effects
-    ]
-    assert sorted(amounts) == [4, 5]
+    # the third effect: "the damage can't be prevented"
+    dealt = [getattr(c.node, "amount", None) for c in unit.effects]
+    assert sorted(amount.value for amount in dealt if amount) == [4, 5]
 
 
 def _ability(name, unit):

@@ -832,15 +832,13 @@ def static_token(text: str) -> str | None:
     return None
 
 
-# ── Replacement idioms: the redirect, the counter bonus, the exile instead ──────
+# ── Replacement idioms: the redirect, the exile instead ─────────────────────────
 # Replacement idioms whose effect IS the replacement (CR 614.1a), so the verb
-# inside them ("put … counters", "dealt to") names the replaced event, not an
+# inside them ("dealt to", "putting it into") names the replaced event, not an
 # instruction the imperative grammar should read. Each is anchored to its own
-# sentence: a clause that OPENS on one reads as the idiom (Prairie Dog's "if you
-# would put one or more +1/+1 counters on a creature you control, put that many
-# plus one … instead" — otherwise a ``place_counter`` the seam refuses as a
-# replacement); one met in a later sentence is a later instruction of the clause
-# (``recovery._later_clauses``), and the verb grammar reads the clause without it.
+# sentence: a clause that OPENS on one reads as the idiom; one met in a later sentence
+# is a later instruction of the clause (``recovery._later_clauses``), and the verb
+# grammar reads the clause without it.
 # Phase v0.104.0 parks each as an ``Unimplemented`` residue; a phase fix types the
 # replacement and the token's fire count drops to 0 (``bump-phase-pin`` flags it).
 #
@@ -849,8 +847,7 @@ def static_token(text: str) -> str | None:
 # Royal Guard, Shimian Night Stalker, Oracle's Attendants, Karona's Zealot, Ascent
 # of the Worthy twice, Kor Chant, Kor Dirge, Sivvi's Valor, Turn the Tables, Blood of
 # the Martyr, Personal Incarnation, Captain's Maneuver, Ward of Piety, Hazduhr the
-# Abbot, Glarecaster, Mirrorwood Treefolk, Treacherous Link, Megatron);
-# ``counter_bonus`` exactly 2 (Prairie Dog, Zabaz, the Glimmerwasp).
+# Abbot, Glarecaster, Mirrorwood Treefolk, Treacherous Link, Megatron).
 REPLACEMENT_TOKENS: tuple[tuple[re.Pattern[str], str], ...] = (
     # A redirection effect (CR 614.9: damage that would be dealt to one battle,
     # creature, planeswalker or player is dealt to another instead): "All combat
@@ -862,20 +859,6 @@ REPLACEMENT_TOKENS: tuple[tuple[re.Pattern[str], str], ...] = (
             r"\bdamage\b[^.]*?\bwould be dealt\b[^.]*\bdealt to\b", re.IGNORECASE
         ),
         "damage_redirect",
-    ),
-    # A counter-placement bonus (CR 122.1, 614.1a): "if you would put one or more
-    # +1/+1 counters on a creature you control, put that many plus one … instead"
-    # (Prairie Dog), "If a modular triggered ability would put one or more +1/+1
-    # counters on a creature you control, that many plus one … instead" (Zabaz).
-    # Counters on a permanent only: a player's counters ("If you would get one or
-    # more counters" — Winding Constrictor's second sentence, Izzet
-    # Generatorium's {E}) are another mechanic.
-    (
-        re.compile(
-            r"\bput one or more\b[^.]*\bcounters? on\b[^.]*\bthat many plus\b",
-            re.IGNORECASE,
-        ),
-        "counter_bonus",
     ),
     # A spell exiled instead of going to a graveyard (CR 614.1a): "you may exile
     # that spell instead of putting it into its owner's graveyard as it resolves"
@@ -3371,19 +3354,6 @@ def each_player_keeps(description: str) -> int | None:
         return None
     word = m.group(1).lower()
     return int(word) if word.isdigit() else _NUMBER_WORDS[word]
-
-
-def namesakes_in_your_graveyard(description: str, name: str) -> int:
-    """How many other copies of the card ``name`` a cost asks from your graveyard ("two
-    other cards named Say Its Name from your graveyard"), 0 for any other text."""
-    m = re.fullmatch(
-        rf"(\w+) other cards? named {re.escape(name.lower())} from your graveyard",
-        description.strip().lower(),
-    )
-    if m is None:
-        return 0
-    word = m.group(1)
-    return int(word) if word.isdigit() else _NUMBER_WORDS.get(word, 0)
 
 
 def another_creature(description: str) -> bool:

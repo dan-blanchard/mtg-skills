@@ -2745,6 +2745,24 @@ def _replacement_doubler_lanes(tree: ConceptTree) -> list[Signal]:
             seen.add((key, subject))
             out.append(Signal(key, "you", subject, raw, tree.name, "high"))
 
+    def more_counters(node: TypedMirrorNode, raw: str) -> None:
+        """Of an ``AddCounter`` replacement of the card's own, or of one an effect
+        sets up for a turn (Prairie Dog)."""
+        qm = replacement_qty_mod(node)
+        vc = getattr(node, "valid_card", None)
+        if (
+            qm is None
+            or qm[0] not in _INCREASE_QTY_MODS
+            or filter_controller(vc) not in (None, "You")
+        ):
+            return
+        fire("counter_doubling", raw)
+        fire("counter_replace_bonus", raw)
+        if tag_of(getattr(node, "counter_match", None)) is None and (
+            _reaches_planeswalkers(vc)
+        ):
+            fire("counter_doubling", raw, _LOYALTY)
+
     for unit in tree.units:
         if unit.origin != "replacement":
             continue
@@ -2765,19 +2783,7 @@ def _replacement_doubler_lanes(tree: ConceptTree) -> list[Signal]:
             subtypes, cores = replacement_token_types(node)
             out.extend(typed_token_payoff_signals(subtypes, cores, raw, tree.name))
         elif ev == "AddCounter":
-            qm = replacement_qty_mod(node)
-            vc = getattr(node, "valid_card", None)
-            if (
-                qm is not None
-                and qm[0] in _INCREASE_QTY_MODS
-                and filter_controller(vc) in (None, "You")
-            ):
-                fire("counter_doubling", raw)
-                fire("counter_replace_bonus", raw)
-                if tag_of(getattr(node, "counter_match", None)) is None and (
-                    _reaches_planeswalkers(vc)
-                ):
-                    fire("counter_doubling", raw, _LOYALTY)
+            more_counters(node, raw)
         elif ev == "DamageDone":
             mod = replacement_damage_mod(node)
             if mod in _DAMAGE_AMP_MODS:
@@ -2815,13 +2821,6 @@ def _replacement_doubler_lanes(tree: ConceptTree) -> list[Signal]:
             fire("damage_doubling", _site_raw(unit.node), "repeat")
         if doubles_opponents_life_loss(unit):
             fire("damage_doubling", _site_raw(unit.node), "life_loss")
-    # A "that many plus N" bonus phase v0.104.0 parks as a residue, recovered by
-    # the ``counter_bonus`` token (Prairie Dog's activated one, Zabaz's modular
-    # one): the typed arm's Plus mod, read off the clause, your side only.
-    for c in tree.effect_concepts("counter_bonus"):
-        if c.recovered_by == "counter_bonus" and not is_theirs(c):
-            fire("counter_doubling", c.raw)
-            fire("counter_replace_bonus", c.raw)
     # The one-shot doublers, an ability one grants included (Evolution Vat's
     # "{2}{G}{U}: Double the number of +1/+1 counters on this creature", Level
     # Up's attack trigger).
@@ -2836,6 +2835,9 @@ def _replacement_doubler_lanes(tree: ConceptTree) -> list[Signal]:
                 # counters" as an owner-less token replacement.
                 rep = getattr(c.node, "replacement", None)
                 if not isinstance(rep, TypedMirrorNode):
+                    continue
+                if replacement_event_tag(rep) == "AddCounter":
+                    more_counters(rep, _site_raw(unit.node))
                     continue
                 qm = replacement_qty_mod(rep)
                 if (

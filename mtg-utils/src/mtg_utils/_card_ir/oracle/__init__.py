@@ -14,6 +14,7 @@ are named as phase's:
 * ``oracle_quantity``: what an amount counts ("where X is", "equal to", "for each").
 * ``oracle_effect``: the instructions and the sentence of them.
 * ``oracle_trigger``: the words of a trigger's event.
+* ``oracle_cost``: what stands in front of an ability's colon.
 * ``oracle_static``, ``oracle_replacement``: a line that is no instruction and no
   trigger; ``oracle_dispatch``: which of them reads it, and phase's nodes for it.
 * ``doc``, ``walk``, ``assembly``: the printed sentence a parked fragment stands in,
@@ -36,6 +37,7 @@ from dataclasses import replace
 from mtg_utils._card_ir.oracle import (
     assembly,
     oracle_condition,
+    oracle_cost,
     oracle_dispatch,
     oracle_trigger,
 )
@@ -47,10 +49,29 @@ def type_parked_sentences(rec: dict) -> bool:
     """Every parked instruction of ``rec`` whose printed sentence is read whole."""
     done = False
     for place in list(places(rec)):
-        if any(parked(body) for body in links(place.head)):
+        if any(parked(body) is not None for body in links(place.head)):
             numbered = replace(place, group=next_group(rec))
             done = type_every_parked(numbered) or done
     return done
+
+
+def part_the_two(rec: dict) -> bool:
+    """Both subjects of "~ gets +1/+0 and creatures you control gain trample until end
+    of turn", where phase has one."""
+    done = [assembly.part_the_two(place) for place in list(places(rec))]
+    return any(done)
+
+
+def split_the_found(rec: dict) -> bool:
+    """Each of the two cards a search found where the words put it."""
+    done = [assembly.split_the_found(place) for place in list(places(rec))]
+    return any(done)
+
+
+def limit_the_activations(rec: dict) -> bool:
+    """Every "Activate only if ..." phase parked as an instruction."""
+    done = [assembly.limit_the_activation(place) for place in list(places(rec))]
+    return any(done)
 
 
 def write_over_phase(rec: dict) -> bool:
@@ -85,11 +106,14 @@ def _of_lines(
     yield from oracle_dispatch.beside_lines(rec, rules)
 
 
+def _printed(rec: dict) -> str:
+    return str(rec.get("oracle_text") or "")
+
+
 def _over(rec: dict) -> tuple[assembly.WriteOver, ...]:
     """The rules that may write over phase in ``rec``: those of whose words it prints
     one."""
-    printed = str(rec.get("oracle_text") or "")
-    return assembly.of_words(assembly.WRITES_OVER, printed)
+    return assembly.of_words(assembly.WRITES_OVER, _printed(rec))
 
 
 #: Each rule types what it reads in the record it is given and says whether it did.
@@ -97,7 +121,13 @@ RULES: tuple[Callable[[dict], bool], ...] = (
     oracle_dispatch.type_the_events,
     type_parked_sentences,
     oracle_dispatch.type_parked_lines,
+    oracle_dispatch.lower_the_equip_cost,
+    oracle_dispatch.type_the_empty_statics,
+    part_the_two,
+    split_the_found,
+    limit_the_activations,
     write_over_phase,
+    oracle_cost.type_the_costs,
     *oracle_trigger.RULES,
     *oracle_condition.RULES,
 )
@@ -105,16 +135,22 @@ RULES: tuple[Callable[[dict], bool], ...] = (
 
 def _worth_reading(rec: dict) -> bool:
     """Whether a rule can have work in ``rec``: something parked, an event left as
-    words, a turn said, an "if" behind an event, a condition left as text, or the words
-    of a rule that writes over phase."""
+    words, a turn said, an "if" behind an event, a condition left as text, a static
+    ability that does nothing, a part of a cost, or the words of a rule that writes over
+    phase."""
     if _over(rec) or oracle_condition.leaves_a_condition(rec):
         return True
-    if oracle_dispatch.leaves_an_event(rec):
+    if oracle_cost.leaves_a_cost(rec) or assembly.finds_two(rec):
+        return True
+    if assembly.changes_two(_printed(rec)):
+        return True
+    if oracle_dispatch.leaves_an_event(rec) or oracle_dispatch.leaves_a_static(rec):
         return True
     said = (oracle_trigger.says_a_turn, oracle_trigger.asks_first)
     if any(says(trig) for trig in rec.get("triggers") or () for says in said):
         return True
-    return any(parked(body) for place in places(rec) for body in links(place.head))
+    held = (body for place in places(rec) for body in links(place.head))
+    return any(parked(body) is not None for body in held)
 
 
 def read_own_words(rec: dict) -> dict:

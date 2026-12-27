@@ -74,7 +74,7 @@ if TYPE_CHECKING:
         U_recipient,
         U_rhs,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_separator import (
+    from mtg_utils._card_ir.mirror.generated.g16_selection_constraint import (
         S_sub_ability,
         U_spell_cast_origin,
         U_tag,

@@ -45,7 +45,7 @@ _MARK_IT = "put the reading into the tree as a mark and read the mark"
 
 #: (file under ``mtg_utils``, site kind) -> sites. May only shrink.
 ALLOWED: dict[tuple[str, str], int] = {
-    ("_analysis/bridge_ledger.py", ".description"): 4,
+    ("_analysis/bridge_ledger.py", ".description"): 3,
     ("_analysis/bridge_ledger.py", ".raw"): 4,
     ("_analysis/commander_need.py", ".description"): 1,
     ("_analysis/ident_provenance.py", ".description"): 1,
@@ -73,7 +73,7 @@ ALLOWED: dict[tuple[str, str], int] = {
     ("_analysis/lanes/stax_and_tempo.py", ".description"): 4,
     ("_analysis/lanes/stax_and_tempo.py", ".raw"): 27,
     ("_analysis/lanes/triggers_damage.py", ".description"): 8,
-    ("_analysis/lanes/triggers_damage.py", ".raw"): 31,
+    ("_analysis/lanes/triggers_damage.py", ".raw"): 29,
     ("_analysis/lanes/triggers_damage.py", "recovery.OWN_POWER_RX"): 1,
     ("_analysis/lanes/triggers_damage.py", "recovery.POWER_TO_CREATURE_RX"): 1,
     ("_analysis/ranking.py", ".description"): 2,

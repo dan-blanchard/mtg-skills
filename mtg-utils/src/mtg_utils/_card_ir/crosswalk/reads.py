@@ -2226,6 +2226,19 @@ def filter_predicates(filt: object) -> tuple[str, ...]:
     return tuple(out)
 
 
+def namesakes_given(leaf: object, name: str) -> int:
+    """How many cards of its own ``name`` the cost ``leaf`` of a card exiles beside it
+    ("Exile this card and two other cards named Say Its Name from your graveyard"), 0
+    for any other cost."""
+    named = [
+        str(getattr(one, "name", "")).casefold()
+        for one in list_field(getattr(leaf, "filter", None), "properties")
+        if tag_of(one) == "Named"
+    ]
+    own = tag_of(leaf) == "Exile" and named == [name.casefold()]
+    return int(getattr(leaf, "count", 0)) if own else 0
+
+
 def filter_keywords(filt: object) -> tuple[str, ...]:
     """The ability-keyword names a typed filter REQUIRES via ``WithKeyword``
     properties ("creatures you control with flying" → ``("Flying",)``; the
@@ -13830,11 +13843,16 @@ def yours_granted_keywords(tree: ConceptTree) -> Iterator[str]:
 END_STEP_SACRIFICE_KEYWORDS = frozenset({"mobilize", "encore", "blitz", "unearth"})
 
 
+_GIVES_AN_ABILITY = frozenset({"Token", "GrantAbility", "GrantTrigger"})
+
+
 def _end_step_sacrifice_node(node: object) -> bool:
     """A ``CreateDelayedTrigger`` that fires at the beginning of the next end step
     (``AtNextPhase`` ``End``) and sacrifices or exiles a permanent, its own
     controller doing it: Saheeli, Radiant Creator's and Kiki-Jiki's token copies,
-    Sneak Attack's creature, an unearthed card."""
+    Sneak Attack's creature, an unearthed card. An ability it gives another object is
+    that object's (Glimpse the Impossible: "Those tokens have 'Sacrifice this
+    token: Add {C}.'")."""
     if tag_of(node) != "CreateDelayedTrigger":
         return False
     cond = getattr(node, "condition", None)
@@ -13843,8 +13861,12 @@ def _end_step_sacrifice_node(node: object) -> bool:
     ability = getattr(node, "effect", None)
     if player_scope_tag(getattr(ability, "player_scope", None)) in ("Opponent", "All"):
         return False
+    gives = [n for n in iter_typed_nodes(ability) if tag_of(n) in _GIVES_AN_ABILITY]
+    lent = {id(n) for giver in gives for n in iter_typed_nodes(giver)}
     for n in iter_typed_nodes(ability):
         tag = tag_of(n)
+        if id(n) in lent:
+            continue
         if tag == "Sacrifice" or (
             tag == "ChangeZone"
             and getattr(n, "origin", None) == "Battlefield"

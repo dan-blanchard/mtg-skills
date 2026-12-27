@@ -65,7 +65,7 @@ if TYPE_CHECKING:
         U_reference,
         U_right,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_separator import (
+    from mtg_utils._card_ir.mirror.generated.g16_selection_constraint import (
         S_static_abilities,
         U_spell_filter,
     )
@@ -299,6 +299,11 @@ class T_additional_filter__Cmc(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Cmc"
     comparator: str
     value: U_value
+
+
+@dataclass(frozen=True)
+class T_additional_filter__DoubleFaced(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "DoubleFaced"
 
 
 @dataclass(frozen=True)
@@ -913,6 +918,7 @@ type U_additional_cost = (
 )
 type U_additional_filter = (
     T_additional_filter__Cmc
+    | T_additional_filter__DoubleFaced
     | T_additional_filter__IsChosenCreatureType
     | T_additional_filter__MatchesLastChosenCardPredicate
     | T_additional_filter__PtComparison

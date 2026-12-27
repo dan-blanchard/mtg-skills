@@ -649,11 +649,11 @@ def test_a_link_carries_the_price_its_trigger_asks(name, price):
     assert _one_turn(name)[1].price == price
 
 
-# invariant: the kinds' reading, no card's own counts
+# invariant: the kinds' reading, no card's own counts; Moku left it, whose one payment
+# buys two kinds of effect
 @pytest.mark.parametrize(
     "name",
     [
-        "Moku, Meandering Drummer",
         "Valentin, Dean of the Vein",
         "Kitt Kanto, Mayhem Diva",
     ],

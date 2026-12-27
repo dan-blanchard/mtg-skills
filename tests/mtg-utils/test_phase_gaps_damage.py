@@ -137,17 +137,14 @@ def _residue_node(raw: str) -> ConceptNode:
 
 _REDIRECT = "All damage that would be dealt to you this turn is dealt to target "
 _REDIRECT += "creature instead"
-_BONUS = "if you would put one or more +1/+1 counters on a creature you control, "
-_BONUS += "put that many plus one +1/+1 counters on it instead"
 
 
+# invariant: one of its idioms went, for our parser types the replacement
 @pytest.mark.parametrize(
     ("raw", "tokens"),
     [
         (f"Draw a card. {_REDIRECT}", ["draw", "damage_redirect"]),
         (f"{_REDIRECT}. Draw a card", ["damage_redirect", "draw"]),
-        (f"Destroy target artifact. {_BONUS}", ["destroy", "counter_bonus"]),
-        (_BONUS, ["counter_bonus"]),
     ],
 )
 def test_a_replacement_idiom_is_its_own_sentences_reading(raw, tokens):
@@ -158,39 +155,16 @@ def test_a_replacement_idiom_is_its_own_sentences_reading(raw, tokens):
     assert [c.recovered_by for c in out] == tokens
 
 
-# ── counter_bonus: "that many plus one" parked as a residue ───────────────────
-
-
-@pytest.mark.retirement_canary
-@pytest.mark.parametrize("name", ["Prairie Dog"])
-def test_counter_bonus_is_still_a_residue_canary(name):
-    assert _parked(name, "that many plus one"), (
-        f"{name}: RETIRE-READY — phase now types the AddCounter replacement. Drop "
-        f"{name}; once none is left, delete the counter_bonus row of "
-        "clause_grammar.REPLACEMENT_TOKENS, its recovery.ALLOWLIST entry and the "
-        "counter_bonus arm of triggers_damage's replacement lane."
-    )
+# ── More counters put than would be, for a turn or for good ──────────────────
 
 
 @pytest.mark.parametrize(
-    ("name", "recovered"),
-    [
-        ("Prairie Dog", True),
-        # "that many plus one +1/+1 counters are put on it instead": phase's own
-        # ``AddCounter`` replacement since v0.148.0
-        ("Zabaz, the Glimmerwasp", False),
-    ],
+    "name",
+    ["Prairie Dog", "Brad Boimler, Eager Ensign", "Zabaz, the Glimmerwasp"],
 )
-def test_a_counter_bonus_serves_counter_replace_bonus(name, recovered):
-    assert bool(_recovered(name, "counter_bonus")) is recovered
+def test_more_counters_instead_serves_counter_replace_bonus(name):
+    """The two an ability sets up until end of turn, and one of the card's own."""
     assert {"counter_replace_bonus|you|", "counter_doubling|you|"} <= _idents(name)
-
-
-@pytest.mark.parametrize("name", ["Winding Constrictor", "Izzet Generatorium"])
-def test_a_players_counter_bonus_is_not_a_counter_placement(name):
-    """ "If you would get one or more counters / {E}" adds to a player, not to a
-    permanent: the counter_bonus idiom never reads it."""
-    assert not _recovered(name, "counter_bonus")
 
 
 # ── debuff: a -X/-X its parsers failed on, a -1/-1 counter on a target ────────

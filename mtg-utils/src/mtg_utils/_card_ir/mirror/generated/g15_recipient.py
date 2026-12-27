@@ -4,8 +4,8 @@ Codegen'd from ``tests/fixtures/phase_mirror_schema.json`` by
 ``mtg_utils._card_ir.mirror.codegen`` (run via ``build-card-ir-substrate``).
 
 Part of the generated typed-mirror package (see this directory's
-``__init__.py``). This module holds content keys ``recipient`` ..
-``selection_constraint`` (35 keys).
+``__init__.py``). This module holds content keys ``recipient`` .. ``selection``
+(34 keys).
 
 Class naming: ``S_<ckey>`` for a struct shape, ``T_<ckey>__<tag>`` for a tagged
 shape, ``U_<ckey>`` for the union of all tagged shapes at one content_key.
@@ -104,6 +104,8 @@ class S_replacement(TypedMirrorNode):
     valid_card: U_valid_card | None
     combat_scope: str = MISSING
     consume_on_apply: bool = MISSING
+    counter_match: U_counter_match = MISSING
+    counter_replacement_subject: str = MISSING
     damage_modification: U_damage_modification = MISSING
     damage_source_filter: U_damage_source_filter = MISSING
     damage_target_filter: str | MirrorVariant = MISSING
@@ -113,6 +115,7 @@ class S_replacement(TypedMirrorNode):
     shield_kind: MirrorVariant = MISSING
     token_owner_redirect: str = MISSING
     token_owner_scope: str = MISSING
+    valid_player: str = MISSING
 
 
 @dataclass(frozen=True)
@@ -871,26 +874,6 @@ class T_selection__Random(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Random"
 
 
-@dataclass(frozen=True)
-class T_selection_constraint__MatchEachFilter(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "MatchEachFilter"
-    filters: list[U_filters]
-
-
-@dataclass(frozen=True)
-class T_selection_constraint__SharesQualities(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "SharesQualities"
-    qualities: list[object]
-    relation: str
-
-
-@dataclass(frozen=True)
-class T_selection_constraint__TotalManaValue(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "TotalManaValue"
-    comparator: str
-    value: int
-
-
 # --- discriminated-union aliases (one per tagged content_key) ---
 
 type U_recipient = (
@@ -1020,8 +1003,3 @@ type U_scope = (
 )
 type U_segment = T_segment__CreatedPhase | T_segment__Phase | T_segment__Step
 type U_selection = T_selection__Chosen | T_selection__Random
-type U_selection_constraint = (
-    T_selection_constraint__MatchEachFilter
-    | T_selection_constraint__SharesQualities
-    | T_selection_constraint__TotalManaValue
-)

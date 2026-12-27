@@ -47,6 +47,7 @@ def test_a_figure_that_holds_something_else_carries_nothing(card, silent):
     assert silent in _words(card)
 
 
+# invariant: one of its cards left it, for its number reads the rest now
 @pytest.mark.parametrize(
     ("card", "silent"),
     [
@@ -54,8 +55,6 @@ def test_a_figure_that_holds_something_else_carries_nothing(card, silent):
         (test_card("Skulduggery"), "Pump"),
         # a keyword beside the protection number's that is no save
         (test_card("Lotusguard Disciple"), "GenericEffect/AddKeyword"),
-        # its Spawns' mana, and not the card it lets you play
-        (test_card("Glimpse the Impossible"), "Mana"),
     ],
     ids=lambda v: v.get("name") if isinstance(v, dict) else "",
 )

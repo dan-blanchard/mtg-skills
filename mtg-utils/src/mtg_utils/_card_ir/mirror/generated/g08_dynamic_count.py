@@ -172,13 +172,13 @@ if TYPE_CHECKING:
         U_scope,
         U_segment,
         U_selection,
-        U_selection_constraint,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_separator import (
+    from mtg_utils._card_ir.mirror.generated.g16_selection_constraint import (
         S_split,
         S_static_abilities,
         S_statics,
         S_sub_ability,
+        U_selection_constraint,
         U_separator,
         U_source,
         U_source_filter,

@@ -374,7 +374,26 @@ def with_otherwise(first: dict, second_: dict, words: str) -> dict:
 
 
 GAIN = {"type": "GainLife", "amount": fixed(1)}
+DRAW = {"type": "Draw", "count": fixed(1), "target": {"type": "Controller"}}
 TO_IT = damage(3, PARENT)
+
+
+@pytest.mark.parametrize(
+    ("said", "removed", "read"),
+    [
+        ("three or more charge counters", "charge", True),
+        ("three or more counters", "charge", True),
+        ("no counters", None, True),
+        # another kind than the instruction before took, or it told none
+        ("three or more +1/+1 counters", "charge", False),
+        ("no charge counters", None, False),
+    ],
+)
+def test_how_many_counters_were_removed_is_asked_of_their_kind(said, removed, read):
+    took = {"type": "RemoveCounter", "counter_type": removed, "target": CREATURE}
+    ctx = ParseContext().having_done({"effect": took})
+    asked = sentence(ctx, f"If {said} were removed this way, draw a card.")
+    assert (asked is not None) == read
 
 
 @pytest.mark.parametrize(
@@ -417,6 +436,26 @@ TO_IT = damage(3, PARENT)
         ),
         (
             "If it's white, ~ deals 3 damage to it. Otherwise, you gain 1 life if it's red.",
+            TO_IT,
+            GAIN,
+            False,
+        ),
+        # a "may" phase's body does not hold, on either half
+        (
+            "If it's white, you may have ~ deal 3 damage to it. Otherwise, you gain 1 life.",
+            TO_IT,
+            GAIN,
+            False,
+        ),
+        (
+            "If it's white, ~ deals 3 damage to it. Otherwise, you may draw a card.",
+            TO_IT,
+            DRAW,
+            False,
+        ),
+        # a first half that takes another instruction's place
+        (
+            "If it's white, instead ~ deals 3 damage to it. Otherwise, you gain 1 life.",
             TO_IT,
             GAIN,
             False,
@@ -611,8 +650,9 @@ def test_the_sentence_beside_a_refused_one_is_read(words):
 @pytest.mark.parametrize("seen", [{"type": "TriggeringSource"}, SELF])
 def test_its_controller_is_the_targets_alone(seen):
     """Phase's payer names the controller of what the instruction targets. "Whenever a
-    creature attacks, draw a card unless its controller pays {1}": of that creature
-    phase has no such word."""
+    creature attacks, draw a card unless its controller pays {1}": phase says the
+    attacker's controller by the same word (Kazuul, Tyrant of the Cliffs), and which of
+    the two "its" is this rule does not tell."""
     ctx = ParseContext(event=Named(seen))
     assert sentence(ctx, "Draw a card unless its controller pays {1}.") is None
     assert sentence(ctx, "Draw a card unless you pay {1}.") is not None

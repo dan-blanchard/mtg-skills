@@ -96,6 +96,15 @@ def test_granted_dies_return_puts_another_permanent_in(name):
     assert ("permanent_etb", "you", "put") in _idents(name)
 
 
+@pytest.mark.parametrize("name", ["Cultivate", "Flourishing Bloom-Kin"])
+def test_a_search_that_splits_what_it_finds_puts_one_in(name):
+    """ "Put one onto the battlefield tapped and the other into your hand"; into your
+    hand and into your graveyard is none."""
+    put = ("permanent_etb", "you", "put")
+    assert put in _idents(name)
+    assert put not in _idents("Jarad's Orders")
+
+
 @pytest.mark.parametrize("name", ["Narcomoeba", "Bronzehide Lion"])
 def test_a_card_returning_itself_is_no_put(name):
     assert ("permanent_etb", "you", "put") not in _idents(name)

@@ -118,13 +118,15 @@ _WHO = comb.alt(lit("a player"), lit("an opponent"), lit("another player"))
 
 
 def _does(
-    verb: str, what: comb.Parser, *, an_object: bool = False
+    verb: str, what: comb.Parser, *, an_object: bool = False, mode: str | None = None
 ) -> comb.Parser[Said]:
-    """``verb`` and ``what`` of a player: "you gain life", "a player gains life"."""
+    """``verb`` and ``what`` of a player: "you gain life", "a player gains life".
+    ``mode``: phase's event, where who does it is all it holds beside."""
     you = say("you", verb, what)
     they = say(_WHO, f"{verb}s", what)
+    of_you = {"mode": mode, "valid_target": {"type": "Controller"}} if mode else None
     return comb.alt(
-        comb.value(Said(of_an_object=an_object), you),
+        comb.value(Said(of_an_object=an_object, fields=of_you), you),
         comb.value(Said(of_an_object=an_object, by_a_player=True), they),
     )
 
@@ -133,8 +135,8 @@ _A_SPELL = say(comb.alt(lit("another"), lit("an"), lit("a")), SPELL)
 _ENERGY = say(comb.alt(lit("one or more"), COUNT), "{E}")
 #: What a player does.
 _BY_A_PLAYER = comb.alt(
-    _does("gain", lit("life")),
-    _does("lose", lit("life")),
+    _does("gain", lit("life"), mode="LifeGained"),
+    _does("lose", lit("life"), mode="LifeLost"),
     _does("draw", lit("a card")),
     _does("expend", COUNT),
     _does("get", _ENERGY),
@@ -238,6 +240,38 @@ _HAPPENING = say(_WHEN, comb.alt(_BY_A_PLAYER, _TO_AN_OBJECT)).map(lambda read: 
 EVENT = comb.alt(_AT, _HAPPENING)
 #: The same up to its comma, with the turn it is limited to.
 _WHOLE = comb.seq(say(EVENT, comb.opt(say("during", _WHOSE))), comb.tag(","))
+_ON_YOURS = {"type": "DuringPlayersTurn", "player": {"type": "Controller"}}
+#: In which turns an event is counted, with what phase asks beside.
+_IN_TURNS = comb.alt(
+    comb.value({}, lit("each turn")),
+    comb.value({"condition": _ON_YOURS}, say("during each", "of your turns")),
+)
+
+
+def _first_time(words: str) -> tuple[dict | None, str] | None:
+    """ "whenever you gain life for the first time each turn,", "... during each of your
+    turns,": the fields of the event. Phase says "the first time" of a turn as an
+    ability that triggers once in it."""
+    first = say(_HAPPENING, "for the first time").run(words)
+    turns = first and comb.seq(comb.tag(" "), _IN_TURNS, comb.tag(",")).run(first[1])
+    if first is None or turns is None:
+        return None
+    ((said,), _), ((_space, beside, _comma), rest) = first, turns
+    once = {"constraint": {"type": "OncePerTurn"}, **beside}
+    return said.fields and {**said.fields, **once}, rest
+
+
+#: When what waits is done: phase's ``DelayedTriggerCondition``.
+_END_STEP = {"type": "AtNextPhase", "phase": "End"}
+_UPKEEP = {"type": "AtNextPhaseForPlayer", "phase": "Upkeep", "player": 0}
+AT_THE_NEXT = say(
+    "at",
+    "the beginning of",
+    comb.alt(
+        comb.value(_END_STEP, say("the next", "end step")),
+        comb.value(_UPKEEP, say("your next", "upkeep")),
+    ),
+).map(lambda read: read[0])
 
 
 def named_by(trig: dict | None) -> ParseContext:
@@ -249,7 +283,7 @@ def named_by(trig: dict | None) -> ParseContext:
     read = _WHOLE.run(str(trig.get("description") or ""))
     said = read[0][0][0] if read else None
     if said is None or said.of_an_object != (told.event is not None):
-        return ParseContext(event=UNTOLD)
+        return ParseContext(event=UNTOLD, exploits=told.exploits)
     told = replace(told, second=said.second)
     return told if said.on_a_player else replace(told, player=None)
 
@@ -257,9 +291,12 @@ def named_by(trig: dict | None) -> ParseContext:
 def event_of(words: str) -> dict | None:
     """The fields phase writes for the event of ``words``, where it is read whole up to
     its comma and this grammar tells them all."""
-    read = _WHOLE.run(words)
-    if read is None or event_end(words, (0, len(words))) != _behind(words, read[1]):
+    first, read = _first_time(words), _WHOLE.run(words)
+    told = first or read
+    if told is None or event_end(words, (0, len(words))) != _behind(words, told[1]):
         return None
+    if first is not None or read is None:
+        return first and first[0]
     (said, whose), _comma = read[0]
     return said.fields if whose is None else None
 

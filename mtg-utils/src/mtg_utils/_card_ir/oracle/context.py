@@ -79,8 +79,10 @@ class ParseContext:
     player controls"). ``color``: the one "that color" is, in an instruction done "for
     each color". ``revealed``: the instruction before showed cards of your library
     ("from among them").
+    ``shown``: it showed one card alone, the top one, which "it" may be.
     ``this_way``: what the instruction before did, by the word an "if" behind asks it
-    with ("exiled", or "removed" of counters).
+    with ("exiled", or "removed" of counters). ``exploits``: the event is of a creature
+    that exploits another (CR 702.110b).
     ``hit``: the one target the card itself dealt damage to in the instruction before.
     ``moved_as`` outlasts an instruction that moves nothing, and is not told where two
     moved something."""
@@ -106,8 +108,12 @@ class ParseContext:
     theirs: str | None = None
     color: str | None = None
     revealed: bool = False
+    shown: bool = False
     hit: Named | None = None
     this_way: str | None = None
+    removed: str | None = None
+    exploits: bool = False
+    unplayed: dict | None = None
 
     def it(self) -> Named | None:
         """What "it" stands for: the object of the instruction before, else the event's;
@@ -187,9 +193,11 @@ class ParseContext:
         if (body.get("effect") or {}).get("type") in _MOVES:
             went = _moved_as(body) if went is None else None
         theirs = _whose_it_speaks_of(body) or self.theirs
-        done = replace(self, moved_as=went, several=_several_of(body), hit=_hit(body))
-        done = replace(done, this_way=_this_way(body))
-        return replace(done, theirs=theirs, revealed=_reveals(body))
+        hit = self.hit if _hits_again(body) else _hit(body)
+        done = replace(self, moved_as=went, several=_several_of(body), hit=hit)
+        done = replace(done, this_way=_this_way(body), removed=_removed(body))
+        shown = _reveals(body) and body["effect"].get("count") == 1
+        return replace(done, theirs=theirs, revealed=_reveals(body), shown=shown)
 
     def of_each(self, kinds: frozenset[str]) -> ParseContext:
         """The context of what is done for each of several: "it" is the one of them."""
@@ -241,6 +249,8 @@ EVENTS: dict[str, Event] = {
 #: The fields of a trigger that hold who or what its event is about.
 _ABOUT = ("valid_card", "valid_source", "valid_target")
 ANY_PLAYER = {"type": "Player"}
+#: The creature the event's exploited, as phase calls it.
+EXPLOITED = {"type": "EventTarget"}
 _SPELL = frozenset({"spell"})
 _PERMANENT = frozenset(t.lower() for t in PERMANENT_TYPES)
 
@@ -275,7 +285,7 @@ def of_trigger(trig: dict | None) -> ParseContext:
     named = EVENTS.get(mode) if isinstance(mode, str) else None
     beside = [trig.get(f) for f in _ABOUT if named is None or f != named.holds]
     if named is None or trig.get("batched") or not all(map(_no_object, beside)):
-        return ParseContext(event=UNTOLD)
+        return ParseContext(event=UNTOLD, exploits=mode == "Exploited")
     player = _that_player(trig, named)
     if named.holds is None:
         return ParseContext(player=player)
@@ -398,6 +408,12 @@ def _each_on_the_target(branches: Iterable[dict]) -> bool:
     return bool(held) and all(node == PARENT for node in held)
 
 
+#: The instructions that leave the one they act on what it was and where it was.
+_ON_THE_SAME = frozenset(
+    {"PreventDamage", "SetTapState", "PutCounter", "Pump", "GenericEffect"}
+)
+
+
 def acted_on(body: dict) -> Named | None:
     """The object a body phase typed acts on, as its ``target`` says it."""
     effect = body.get("effect") or {}
@@ -410,6 +426,8 @@ def acted_on(body: dict) -> Named | None:
         return None  # "target creature gains your choice of ...": still that one
     if target in (SELF, TRIGGERING):
         return Named(target)
+    if target == PARENT and kind in _ON_THE_SAME:
+        return None  # "prevent all damage that would be dealt to it": still that one
     many = (body.get("multi_target") or {}).get("max", 1)
     one = many in (1, {"type": "Fixed", "value": 1}) and not any(
         map(body.get, _SEVERAL)
@@ -442,6 +460,14 @@ def _hit(body: dict) -> Named | None:
     return Named(PARENT, kinds_of(target))
 
 
+def _hits_again(body: dict) -> bool:
+    """Whether the card deals damage to the one named before: "~ deals 5 damage to that
+    permanent or player"."""
+    effect = body.get("effect") or {}
+    dealt = effect.get("type") == "DealDamage" and not effect.get("damage_source")
+    return dealt and effect.get("target") == PARENT
+
+
 #: What an instruction did to the card it moved, by the zone it went to.
 _MOVED_AS = {"Hand": "returned", "Exile": "exiled"}
 _MOVES = frozenset({"ChangeZone", "ChangeZoneAll", "Bounce", "BounceAll"})
@@ -472,12 +498,25 @@ OF_A_GROUP = frozenset(
 _SHOWS = frozenset({"RevealTop", "RevealUntil"})
 
 
+#: What puts cards into a graveyard and leaves phase the set of them.
+_BURIES = _MOVES | {"Mill"}
+
+
 def _this_way(body: dict) -> str | None:
     effect = body.get("effect") or {}
     if effect.get("type") == "RemoveCounter":
         return "removed"
+    if effect.get("type") in _BURIES and effect.get("destination") == "Graveyard":
+        return "put into a graveyard"
     exiled = effect.get("type") in _MOVES and effect.get("destination") == "Exile"
     return "exiled" if exiled else None
+
+
+def _removed(body: dict) -> str | None:
+    """The kind of the counters ``body`` removed, where it says one."""
+    effect = body.get("effect") or {}
+    kind = effect.get("counter_type") if effect.get("type") == "RemoveCounter" else None
+    return kind if isinstance(kind, str) else None
 
 
 def _reveals(body: dict) -> bool:

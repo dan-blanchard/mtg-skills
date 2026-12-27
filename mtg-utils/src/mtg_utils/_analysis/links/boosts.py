@@ -3326,12 +3326,23 @@ def later_event_row(tree: ConceptTree, unit: AbilityUnit) -> str:
     return _event_facts(tree, unit)["event_row"] or NO_ROW
 
 
+def on_your_turn(trig: Any) -> bool:  # noqa: ANN401 - a typed trigger
+    """Whether your turn is all a trigger asks beside its event, as its limit or as its
+    condition (phase has the first where the limit says "the first time")."""
+    limit, asked = trigger_constraint_tag(trig), getattr(trig, "condition", MISSING)
+    if asked in (None, MISSING):
+        return limit == "OnlyDuringYourTurn"
+    return tag_of(asked) != "And" and holds.whose_turn(asked) == holds.YOUR_TURN
+
+
 def gained_row(unit: AbilityUnit) -> str:
-    """The row that counts "whenever you gain life", with no other condition (the first
-    gain of a turn too: two in one are seldom); ``""`` for any other trigger."""
+    """The row that counts "whenever you gain life", with no other condition than that
+    it is your turn (the first gain of a turn too: two in one are seldom); ``""`` for
+    any other trigger."""
     trig = cast("Any", unit.node)
     yours = tag_of(getattr(trig, "valid_target", None)) == "Controller"
     plain = getattr(trig, "condition", MISSING) in (None, MISSING)
+    plain = plain or on_your_turn(trig)
     return "gained" if unit.trigger_event == "life_gained" and yours and plain else ""
 
 

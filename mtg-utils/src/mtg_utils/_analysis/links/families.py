@@ -3007,6 +3007,7 @@ FAMILIES: tuple[Family, ...] = (
         # the riders it counts as untap steps kept down are its own numbers' parts
         folds=lambda link: (
             *(("PutCounter/stun",) if tp.STUN in link.kept_by else ()),
+            *(("ChooseFromZone",) if any(on.one for on in link.riders) else ()),
             *(
                 ("GenericEffect/AddStaticMode",)
                 if {tp.NEXT_UNTAP, tp.WHILE_CONTROLLED} & set(link.kept_by.split("+"))

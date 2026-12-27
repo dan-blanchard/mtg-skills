@@ -44,6 +44,7 @@ def test_a_one_shot_end_step_sacrifice_is_read(name):
     assert "end_step_sacrifice|you|" in _idents(name)
 
 
+# invariant: ending one turn keeps none of these, on the base either
 @pytest.mark.parametrize(
     "name",
     [
@@ -52,6 +53,8 @@ def test_a_one_shot_end_step_sacrifice_is_read(name):
         "Ball Lightning",
         # Dash returns the permanent to its owner's hand (CR 702.109a).
         "Kolaghan, the Storm's Fury",
+        # What it makes at the end step may be sacrificed for mana by its owner.
+        "Glimpse the Impossible",
     ],
 )
 def test_a_recurring_trigger_or_a_return_to_hand_is_not(name):

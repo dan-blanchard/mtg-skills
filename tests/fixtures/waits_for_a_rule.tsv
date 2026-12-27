@@ -4,14 +4,9 @@ C2	Azure Beastbinder	test_links_p3_effects.py::test_a_figure_is_the_hand_figure[
 C2	Tom, Bert, and William	test_links_packet_effects_1.py::test_the_line_is_read[Tom, Bert, and William-1]
 C3	Security Rhox	test_links_p3_shared.py::test_another_cost_takes_the_casts_it_can_pay[Security Rhox-asks1-5-0.007-0.011]
 C7	Medomai the Ageless	test_links_p3_worth.py::test_a_body_its_own_text_limits[Medomai the Ageless-9.0-12.5-R2T.G3.w3]
-C8	Arrow Storm	test_links_instead_outcomes.py::test_an_instead_held_keeps_mains_reading[Arrow Storm-0.496]
-C8	Arrow Storm	test_links_mends_b.py::test_a_figure_is_the_hand_figure[Arrow Storm-life-aimed-2.7-3.3]
-C8	Arrow Storm	test_links_p3_boosts_1.py::test_the_raids_damage_goes_where_the_four_would
-C8	Arrow Storm	test_links_reads_cond.py::test_an_instead_reads_the_same_in_removal_and_life[Arrow Storm]
 C8	Rampaging Geoderm	test_links_p3_boosts_1.py::test_a_boost_of_the_wearer_is_near_its_hand_figure[Rampaging Geoderm-0-0.48-0.8]
 E2	Unstable Experiment	test_links_by_a_card.py::test_the_counter_is_placed_where_the_card_is_no_land[Unstable Experiment-limited2-brawl2]
 E2	Unstable Experiment	test_links_by_a_card.py::test_who_takes_the_counter[Unstable Experiment-one-yours]
-E2	Wargling	test_links_p3_effects.py::test_the_wolf_s_trample_adds_to_its_own_power
 E3	Conduit of Storms // Conduit of Emrakul	test_links_round2_base_mends.py::test_the_reviews_cards[Conduit of Storms-mana-had a use-0.12]
 E3	Conduit of Storms // Conduit of Emrakul	test_links_words_worth.py::test_the_mana_words[Conduit of Storms-0.177-0.217]
 E3	Koya, Death from Above	test_links_p3_effects.py::test_a_price_beside_the_cast_is_on_the_link
@@ -19,19 +14,16 @@ E3	Koya, Death from Above	test_links_p3_effects.py::test_creatures_removed[Koya,
 E4	Monstrous War-Leech	test_links_p3_effects.py::test_a_size_the_graveyard_gives[Monstrous War-Leech-11.55-14.2]
 E4	Urborg Lhurgoyf	test_links_packet_cards_1.py::test_a_kicked_mill_is_no_that_many
 E5	Ares, God of War	test_links_packet_effects_4.py::test_what_a_line_nobody_answered_for_reads[Ares, God of War-draw-yours-0.5-0.615]
-E5	Flourishing Bloom-Kin	test_links_road_parser.py::test_the_figures_of_mended_clauses[Flourishing Bloom-Kin-card draw-yours-0.6-1.0]
 E6	Mage's Attendant	test_links_p3_bodies.py::test_a_tokens_own_counter_is_in_the_tree
 E6	Ochre Jelly	test_crosswalk.py::test_had_counter_threshold_copy_counters
 E6	Ral and the Implicit Maze	test_links_p3_bodies.py::test_a_named_tokens_own_trigger_is_in_the_tree
 E7	Ninja Teen	test_links_packet_effects_2.py::test_the_line_is_learned_under_its_kind[Ninja Teen-4-static:GraveyardCastPermission]
 K1	Cut Short	test_links_road_parser.py::test_the_figures_of_mended_clauses[Cut Short-removal-theirs-0.4-0.76]
-K4	Aerith Rescue Mission	test_links_p2_effects_2.py::test_a_figure_is_the_hand_figure[Aerith Rescue Mission-taps-theirs: kept down-0.66-0.81]
 K4	Bane of Bala Ged	test_links_road_parser.py::test_the_figures_of_mended_clauses[Bane of Bala Ged-removal-theirs-0.11-0.13]
 K4	Wicked Slumber	test_links_p2_effects_2.py::test_a_figure_is_the_hand_figure[Wicked Slumber-taps-theirs: kept down-1.35-1.65]
 K5	Burn Away	test_links_p3_shared.py::test_burn_away_takes_the_whole_graveyard
 K5	Burn Away	test_links_packet_effects_3.py::test_a_figure_is_the_hand_figure[Burn Away-graveyard-theirs-1.2-2.1]
 K5	Burn Away	test_links_packet_effects_3.py::test_the_line_is_read[Burn Away-0]
-OWN	Glimpse the Impossible	test_links_words_as_figures.py::test_a_tokens_ability_handed_to_it_by_the_next_sentence_is_its_own
 OWN	Rogue Class	test_links_packet_effects_4.py::test_a_line_another_line_or_the_games_carry[Rogue Class-2-N10]
 Q1	Anzrag's Rampage	test_phase_gaps_resources.py::test_anzrags_rampage_exiles_the_top_cards
 Q1	Fall of Cair Andros	test_links_packet_bodies_1.py::test_what_a_counted_made_body_counts[Fall of Cair Andros--n:some]
@@ -41,9 +33,6 @@ S1	Aether Refinery	test_links_token_count.py::test_the_token_count_reads_the_row
 S2	Raffine's Guidance	test_links_p2_effects_1.py::test_a_line_the_games_are_to_weigh[Raffine's Guidance-static:GraveyardCastPermission/self-1-1]
 S5	Osteomancer Adept	test_links_packet_effects_4.py::test_what_a_line_nobody_answered_for_reads[Osteomancer Adept-effect_events-CastFromZone: yours-0.384-0.47]
 S5	Osteomancer Adept	test_phase_gaps_resources.py::test_osteomancer_adept_forages_by_its_typed_cost
-ST1	Unable to Scream	test_links_packet_effects_1.py::test_the_line_is_read[Unable to Scream-1]
-ST1	Unable to Scream	test_links_wave1_mends.py::test_a_lock_on_turning_face_up_is_read_as_nothing
-T3	Cat Collector	test_links_p3_worth.py::test_the_first_life_gain_of_your_turns
 T3	Geralf, the Fleshwright	test_links_reads_event.py::test_a_spell_after_your_first_of_the_turn_makes_a_zombie
 learn	Case of the Filched Falcon	test_links_p3_effects.py::test_a_figure_is_the_hand_figure[Case of the Filched Falcon-made body-yours-4.2-5.2]
 learn	Evolved Sleeper	test_links_p3_effects.py::test_no_line_is_left_open[Evolved Sleeper]

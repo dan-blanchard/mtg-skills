@@ -24,7 +24,12 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 from mtg_utils._card_ir import _combinators as comb
-from mtg_utils._card_ir.oracle import doc, oracle_replacement, oracle_static
+from mtg_utils._card_ir.oracle import (
+    doc,
+    oracle_cost,
+    oracle_replacement,
+    oracle_static,
+)
 from mtg_utils._card_ir.oracle.assembly import (
     TRIGGER,
     Beside,
@@ -32,23 +37,61 @@ from mtg_utils._card_ir.oracle.assembly import (
     WriteOver,
     all_said,
     differences,
+    instructions_of,
     of_words,
 )
-from mtg_utils._card_ir.oracle.context import PARENT, TRIGGERING, ParseContext
-from mtg_utils._card_ir.oracle.oracle_nom import ABILITY_WORD, whole
+from mtg_utils._card_ir.oracle.context import PARENT, SELF, TRIGGERING, ParseContext
+from mtg_utils._card_ir.oracle.oracle_nom import (
+    ABILITY_WORD,
+    say,
+    whole,
+)
 from mtg_utils._card_ir.oracle.oracle_static import Nodes
 from mtg_utils._card_ir.oracle.oracle_trigger import event_end, event_of, triggers
-from mtg_utils._card_ir.oracle.walk import Place, parked
+from mtg_utils._card_ir.oracle.walk import Place, links, parked
 
 #: The lists of a card its lines stand in, but for the instructions and the triggers.
 LISTS = (oracle_static.STATIC, oracle_replacement.REPLACEMENT)
+_AS_IT_ENTERS = say("as ~ enters", ",")
+
+
+def _is_a_choice(body: dict) -> bool:
+    return body["effect"]["type"] == "TargetOnly"
+
+
+def _as_it_enters(_ctx: ParseContext) -> comb.Parser[Nodes]:
+    """ "As ~ enters, discard your hand.", "As ~ enters, if it was kicked, mill four
+    cards.": what is done as it enters, no trigger (CR 614.1c)."""
+
+    def go(s: str) -> tuple[Nodes, str] | None:
+        read = _AS_IT_ENTERS.run(s)
+        if read is None:
+            return None
+        rest = read[1].strip()
+        asked = oracle_replacement.IF_KICKED.run(rest)
+        kicked, rest = asked or (None, rest)
+        does = instructions_of(Place({}, rest.strip(), own=True))
+        if does is None or any(map(_is_a_choice, links(does))):
+            return None  # what is chosen as it enters phase writes in forms apart
+        enters = oracle_replacement.replacing(
+            "Moved",
+            execute=does,
+            valid_card=SELF,
+            condition=kicked,
+            destination_zone="Battlefield",
+        )
+        return ((oracle_replacement.REPLACEMENT, enters),), ""
+
+    return comb.Parser(go)
+
+
 #: A line behind its ability word, which has no rules meaning (CR 207.2c).
 _LINE = comb.preceded(
     comb.opt(ABILITY_WORD),
     comb.alt(
         *(
             arm(ParseContext())
-            for arm in (*oracle_static.ARMS, *oracle_replacement.ARMS)
+            for arm in (*oracle_static.ARMS, *oracle_replacement.ARMS, _as_it_enters)
         )
     ),
 )
@@ -69,14 +112,21 @@ def read_line(words: str) -> Nodes | None:
     return whole(_LINE, words)
 
 
+def _past_its_word(line: str) -> str:
+    word = ABILITY_WORD.run(line)
+    return line if word is None else word[1]
+
+
 def _of(rec: dict, words: str) -> int | None:
-    """The number of the one printed line that says ``words``, all of it."""
+    """The number of the one printed line that says ``words``, all of it: phase leaves
+    out the ability word in front of some."""
     printed = str(rec.get("oracle_text") or "")
     spans = doc.lines(printed)
     said = [
         n
         for n, span in enumerate(spans)
         if doc.says_the_line(words, printed[slice(*span)])
+        or doc.says_the_line(words, _past_its_word(printed[slice(*span)]))
     ]
     return said[0] if len(said) == 1 else None
 
@@ -175,6 +225,64 @@ def type_parked_lines(rec: dict) -> bool:
     return done
 
 
+#: An ability of the card itself, by the keyword it is (CR 702.6a).
+_ITS_EQUIP = comb.tag("~'s equip ability ")
+
+
+def _said_of_equip(line: dict) -> dict | None:
+    """What ``line`` says its card's equip ability costs less by, and when."""
+    of = _ITS_EQUIP.run(line["description"])
+    return whole(oracle_cost.LESS_FOR_SOME, of[1]) if of else None
+
+
+def lower_the_equip_cost(rec: dict) -> bool:
+    """ "~'s equip ability costs {2} less to activate if it targets a colorless
+    creature.": a line about another ability of the card, which phase parked whole. It
+    is a part of that ability, as phase has "This ability costs {1} less to activate if
+    it targets ..." of the one it stands behind."""
+    abilities = rec.get("abilities") or ()
+    equips = [a for a in abilities if a.get("ability_tag") == oracle_cost.EQUIP]
+    parks = [held for held in abilities if _whole_and_unread(rec, held) is not None]
+    told = [(held, less) for held in parks if (less := _said_of_equip(held))]
+    if len(equips) != 1 or len(told) != 1 or equips[0].get("cost_reduction"):
+        return False
+    ((line, less),) = told
+    equips[0]["cost_reduction"] = less
+    rec["abilities"] = [ability for ability in abilities if ability is not line]
+    return True
+
+
+def _asks_and_does_nothing(node: dict) -> bool:
+    """Whether phase read no more of a line than its "as long as": a static ability of
+    the card itself that changes nothing."""
+    what = (node.get("mode"), node.get("affected"))
+    does = node.get("modifications")
+    return what == ("Continuous", SELF) and not does and bool(node.get("condition"))
+
+
+def leaves_a_static(rec: dict) -> bool:
+    return any(map(_asks_and_does_nothing, rec.get("static_abilities") or ()))
+
+
+def type_the_empty_statics(rec: dict) -> bool:
+    """Every such static ability whose line is read whole: what was read in its place,
+    where it is one node and it asks what phase had it ask."""
+    done = False
+    for at, held in enumerate(rec.get("static_abilities") or ()):
+        words = held.get("description")
+        if not isinstance(words, str) or not _asks_and_does_nothing(held):
+            continue
+        read = read_line(words)
+        if read is None or len(read) != 1 or _of(rec, words) is None:
+            continue
+        ((where, node),) = read
+        if where != oracle_static.STATIC or node["condition"] != held["condition"]:
+            continue
+        rec["static_abilities"][at] = {**node, "description": words}
+        done = True
+    return done
+
+
 # ── A trigger's head ─────────────────────────────────────────────────────────
 
 
@@ -220,6 +328,16 @@ def _filled_otherwise(trig: dict, said: dict) -> bool:
     )
 
 
+def _type_the_whole(trig: dict, said: dict) -> bool:
+    """A trigger of which phase has the words alone, its instructions among them."""
+    words = str(trig.get("description") or "")
+    here = Place({}, words, {**trig, **said}, behind=False, own=True)
+    body = instructions_of(here)
+    if body is not None:
+        trig.update(said, execute=body)
+    return body is not None
+
+
 def type_the_events(rec: dict) -> bool:
     """The event of each trigger phase left without one, where its words are read whole,
     phase filled none of its fields otherwise, and phase's body is what the words behind
@@ -228,9 +346,10 @@ def type_the_events(rec: dict) -> bool:
     for trig in filter(_untold, triggers(rec.get("triggers"))):
         words, body = str(trig.get("description") or ""), trig.get("execute")
         said = event_of(words)
-        if said is None or trig.get("condition") or not isinstance(body, dict):
+        if said is None or trig.get("condition") or _filled_otherwise(trig, said):
             continue
-        if _filled_otherwise(trig, said):
+        if not isinstance(body, dict):
+            done = _type_the_whole(trig, said) or done
             continue
         whole = {**trig, **said}
         differ = all_said(Place(body, words, whole, behind=False, own=True))

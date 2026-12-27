@@ -212,6 +212,7 @@ NO_COLOR = {"type": "ManaSpentCondition", "text": "{C} was spent to cast it"}
     [
         ("if X is 5 or more", _count(PAID_X, "GE", 5)),
         ("if X is 2", _count(PAID_X, "EQ", 2)),
+        ("if X was 5 or greater", _count(PAID_X, "GE", 5)),
         ("if {U} was spent to cast it", {**SPENT_BLUE, "minimum": 1}),
         ("if {U}{U} was spent to cast ~", {**SPENT_BLUE, "minimum": 2}),
         (
@@ -221,7 +222,7 @@ NO_COLOR = {"type": "ManaSpentCondition", "text": "{C} was spent to cast it"}
         ("if {C} was spent to cast it", NO_COLOR),
         ("if {C} wasn't spent to cast it", {"type": "Not", "condition": NO_COLOR}),
         # one word away
-        ("if X was 5 or more", None),
+        ("if X was greater", None),
         ("if X is 5 or more this turn", None),
         ("if X is greater", None),
         ("if {U} was spent to activate it", None),

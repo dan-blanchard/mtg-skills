@@ -3225,6 +3225,9 @@ def _puts_a_card_for_you(
         ):
             return False
         return _kept_onto_battlefield(node)
+    if tag == "SearchLibrary":  # one of the cards found goes there (Cultivate)
+        split = getattr(node, "split", None)
+        return getattr(split, "primary_destination", None) == "Battlefield"
     if tag not in ("ChangeZone", "ChangeZoneAll"):
         return False
     if change_zone_dirs(node)[1] != "Battlefield":

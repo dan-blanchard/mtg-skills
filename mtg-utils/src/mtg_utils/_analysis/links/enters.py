@@ -74,7 +74,6 @@ from mtg_utils._analysis.links.life import (
 )
 from mtg_utils._analysis.links.outcomes import Branch, other_arm
 from mtg_utils._analysis.links.supplies import Uses, add_spends, fewer_uses
-from mtg_utils._card_ir.crosswalk.core import namesakes_given
 from mtg_utils._card_ir.crosswalk.reads import (
     OBJECT_CONTROLLER_TAGS,
     OPPONENT_ACTOR_TAGS,
@@ -111,6 +110,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     list_field,
     memo_on,
     moved_a_land,
+    namesakes_given,
     once_with_its_removal,
     or_arms,
     puts_under_your_control,
@@ -559,7 +559,7 @@ class EnterLink:
     #: named Magnifying Glass and/or a card named Thinking Cap": 2).
     names: int = 0
     #: How many other copies of the card itself its cost exiles from your graveyard
-    #: (``core.namesakes_given``).
+    #: (``reads.namesakes_given``).
     namesakes: int = 0
     #: Whether the same ability exiled the card itself from the battlefield before
     #: ("exile it, then return it to the battlefield transformed"): no card arrives.
@@ -1655,7 +1655,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         role_later=role_later,
         names=_names(read, found),
         namesakes=sum(
-            namesakes_given(leaf)
+            namesakes_given(leaf, read.tree.name)
             for leaf in iter_cost_leaves(getattr(read.unit.node, "cost", None))
         ),
         own_blink=found.named_by in ("unread", "found") and _own_blink(read, node),

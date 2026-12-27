@@ -42,8 +42,7 @@ With the legacy IR gone, a ``dropped_clause`` row may also serve a clause phase
 drops whole that no path ever served (Decimator Beetle's -1/-1 counter, Heir of
 the Ancient Fang's modified condition), each bounded by its census. Beyond that,
 breadth is the typed substrate's job. A row emits one key: a dropped clause that
-belongs to two lanes reaches only the row's (Zealous Persecution's one-sided
--1/-1 sweep is ``debuff_makers``, never ``mass_removal``) — that is the row's
+belongs to two lanes reaches only the row's — that is the row's
 limit, not a second row to add. A bridge that "could also" open a sibling lane
 records that as a note for the grammar sprint instead of widening its own read.
 """
@@ -171,24 +170,6 @@ def _says(rx: re.Pattern[str], texts: Iterable[str]) -> bool:
     match share: the gap asks it of the residue carrying the row's own clause,
     the match of the text that residue preserves."""
     return any(rx.search(t) for t in texts)
-
-
-def _selfref_def_says(tree: ConceptTree, rx: re.Pattern[str]) -> bool:
-    """Whether a static def scoped to the card itself (``SelfRef``) carries a
-    keyword grant (``AddKeyword``) and says ``rx`` in its own description: phase
-    folding a team grant into the card's own pump def (Moku, Meandering
-    Drummer's "gets +2/+1 and creatures you control gain haste"), the grant text
-    surviving on the mis-scoped def. A grant inside a quoted trigger the card
-    gives itself is a ``GrantTrigger``, scoped right (Teroh's Vanguard)."""
-    return any(
-        tag_of(getattr(sdef, "affected", None)) == "SelfRef"
-        and any(
-            tag_of(m) == "AddKeyword" for m in getattr(sdef, "modifications", ()) or ()
-        )
-        and rx.search(getattr(sdef, "description", "") or "")
-        for unit in tree.iter_units()
-        for sdef in unit.static_defs()
-    )
 
 
 # ── Night Shift of the Living Dead → lifeloss_makers ─────────────────────────
@@ -1044,30 +1025,6 @@ def _lightning_runner_gap(tree: ConceptTree) -> bool:
 
 def _lightning_runner_match(tree: ConceptTree) -> bool:
     return bool(_LIGHTNING_RUNNER_UNTAP_RX.search(tree.oracle or ""))
-
-
-# (6) Moku, Meandering Drummer's "Moku gets +2/+1 AND CREATURES YOU CONTROL
-# GAIN HASTE until end of turn" (CR 113.10 ability grant) — phase folds
-# BOTH clauses into ONE ``S_static_abilities`` def whose ``affected`` is
-# ``SelfRef`` (Moku's own +2/+1) even though the SAME def's own
-# ``modifications`` list also carries the team ``AddKeyword('Haste')`` —
-# an upstream mis-scope (the def's OWN ``description`` still names "and
-# creatures you control gain haste" verbatim, so the grant text survives,
-# just attributed to the wrong ``affected`` population for
-# :func:`~mtg_utils._analysis.lanes.
-# _iter_creatures_matter_static_defs`'s ``affected``-filter check to find
-# it as a team anthem).
-_MOKU_HASTE_GRANT_RX = re.compile(
-    r"gets? \+\d+/\+\d+ and creatures you control gain haste", re.IGNORECASE
-)
-
-
-def _moku_haste_grant_gap(tree: ConceptTree) -> bool:
-    return _selfref_def_says(tree, _MOKU_HASTE_GRANT_RX)
-
-
-def _moku_haste_grant_match(tree: ConceptTree) -> bool:
-    return _moku_haste_grant_gap(tree)
 
 
 def _hollow_static_says(tree: ConceptTree, rx: re.Pattern[str]) -> bool:
@@ -3166,31 +3123,6 @@ BRIDGES: dict[str, Bridge] = {
             match=_lightning_runner_match,
         ),
         Bridge(
-            bridge_id="moku_haste_grant_misscoped_selfref",
-            key="creatures_matter",
-            # A misparse — the grant survives on a mis-scoped def ("not dropped
-            # outright"), so phase tried and failed; never a dropped clause.
-            kind="upstream_parse_failure",
-            todo=(
-                "upstream phase-rs report candidate (Dan posts): a "
-                "static def folds 'Moku gets +2/+1 AND creatures you "
-                "control gain haste' into ONE affected=SelfRef def whose "
-                "OWN modifications list also carries the team "
-                "AddKeyword('Haste') — the grant is mis-scoped to the "
-                "wrong affected population, not dropped outright (the "
-                "def's own description still names it) — retires on a "
-                "phase bump that splits the conjunctive grant into its "
-                "own team-scoped def"
-            ),
-            census=(
-                "1 hit / 105,561 commander-legal (Moku, Meandering "
-                "Drummer), phase v0.20.0, 2026-07-12"
-            ),
-            pins=("Moku, Meandering Drummer",),
-            gap=_moku_haste_grant_gap,
-            match=_moku_haste_grant_match,
-        ),
-        Bridge(
             bridge_id="illusionists_gambit_additional_combat_swallowed",
             key="extra_combats",
             kind="upstream_parse_failure",
@@ -3646,12 +3578,10 @@ _ONE_SIDED_SWEEP_RX = re.compile(
 
 
 # A shrink phase drops with no node: Decimator Beetle's attack trigger keeps only
-# its "remove a -1/-1 counter" half; Zealous Persecution keeps only its anthem
-# half. A row emits one key, so Zealous Persecution's one-sided sweep reaches
-# ``debuff_makers`` here and never ``mass_removal``.
+# its "remove a -1/-1 counter" half.
 _DROPPED_SHRINK_RX = re.compile(
     r"\bput a -1/-1 counter on up to one target creature defending player "
-    r"controls\b|\bcreatures your opponents control get -\d+/-\d+\b",
+    r"controls\b",
     re.IGNORECASE,
 )
 # A modified reference phase drops: a replacement's "if you control a modified
@@ -3694,10 +3624,8 @@ def _redirect_parked(tree: ConceptTree) -> bool:
 
 # ── team_boost_or_grant: a team keyword grant phase loses ─────────────────────────────
 # "creatures you control gain <evergreen keyword>" (CR 702), the grant
-# ``lanes.triggers_damage`` reads off an AddKeyword over your creatures: folded
-# into the card's own SelfRef pump (Moku's "gets +2/+1 and creatures you control
-# gain haste", Wargling's trample — the Moku misparse the creatures_matter row
-# bridges) or on an aftermath half phase has no record for (Appeal // Authority's
+# ``lanes.triggers_damage`` reads off an AddKeyword over your creatures: on an
+# aftermath half phase has no record for (Appeal // Authority's
 # "Creatures you control gain vigilance"); one dropped beside a PumpAll (Tromp
 # the Domains) the lane reads off the recovery stage's decoration
 # (``crosswalk.pump_keyword_grants``). The lane's own team test
@@ -3715,12 +3643,6 @@ _TEAM_GAIN_KEYWORD_RX = re.compile(
     rf"(?:{_TEAM_GAIN_KEYWORDS})\b",
     re.IGNORECASE | re.MULTILINE,
 )
-
-
-def _team_grant_on_self(tree: ConceptTree) -> bool:
-    """A SelfRef static def whose own text grants your team a keyword (the
-    misparse :func:`_moku_haste_grant_gap` reads, any keyword)."""
-    return _selfref_def_says(tree, _TEAM_GAIN_KEYWORD_RX)
 
 
 def _text_only_face(tree: ConceptTree) -> bool:
@@ -3760,15 +3682,13 @@ BRIDGES.update(
                     "upstream phase-rs report candidate (Dan posts): a -1/-1 "
                     "shrink dropped with no node — Decimator Beetle's 'put a -1/-1 "
                     "counter on up to one target creature defending player "
-                    "controls', Zealous Persecution's 'creatures your opponents "
-                    "control get -1/-1'. Retires on the bump that types the "
-                    "PutCounter / PumpAll"
+                    "controls'. Retires on the bump that types the PutCounter"
                 ),
                 census=(
-                    "2 hits / 32,046 commander-legal (Decimator Beetle, Zealous "
-                    "Persecution), MTGJSON 2026-10-17 @ phase v0.104.0"
+                    "1 hit / 32,046 commander-legal (Decimator Beetle), MTGJSON "
+                    "2026-10-17 @ phase v0.104.0"
                 ),
-                pins=("Decimator Beetle", "Zealous Persecution"),
+                pins=("Decimator Beetle",),
                 gap=_no_shrink_node,
                 match=_oracle_match(_DROPPED_SHRINK_RX),
             ),
@@ -3839,26 +3759,6 @@ BRIDGES.update(
                 pins=("Emissary of Grudges", "Meddle", "Quicksilver Dragon"),
                 gap=_redirect_parked,
                 match=_oracle_match(_SPELL_REDIRECT_RX),
-            ),
-            Bridge(
-                bridge_id="team_keyword_grant_misscoped_selfref",
-                key="team_boost_or_grant",
-                kind="upstream_parse_failure",
-                todo=(
-                    "the moku_haste_grant_misscoped_selfref report (Dan posts), "
-                    "any keyword: 'gets +N/+N and creatures you control gain "
-                    "<keyword>' folds into one SelfRef def (Moku, Meandering "
-                    "Drummer's haste, Wargling's trample). Retires on the bump "
-                    "that splits the team grant into its own def"
-                ),
-                census=(
-                    "2 hits / 32,046 commander-legal (Moku, Meandering Drummer, "
-                    "Wargling; Optimus Prime, Inspiring Leader too, legal "
-                    "nowhere), MTGJSON 2026-10-17 @ phase v0.104.0"
-                ),
-                pins=("Moku, Meandering Drummer",),  # Wargling: open_lines.json
-                gap=_team_grant_on_self,
-                match=_oracle_match(_TEAM_GAIN_KEYWORD_RX),
             ),
             Bridge(
                 bridge_id="team_keyword_grant_aftermath_face",

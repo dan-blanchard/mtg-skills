@@ -627,34 +627,6 @@
    ]
   },
   {
-   "card": "Goblin Maskmaker",
-   "field": "triggers",
-   "said": "Whenever ~ attacks, face-down spells you cast this turn cost {1} less to cast.",
-   "read": "279d55797f1f7d959d01537c02046241cdd72ad23e7736b8d276224c69ee5a31",
-   "word": "only face-down spells cost less: the saving is read on every spell",
-   "stands": [
-    "ambush",
-    "body",
-    "boost",
-    "countering",
-    "draw",
-    "effect_events",
-    "enters",
-    "graveyard",
-    "leave",
-    "life",
-    "locks",
-    "made body",
-    "mana",
-    "mill",
-    "protection",
-    "second cast",
-    "taken",
-    "taps",
-    "token body"
-   ]
-  },
-  {
    "card": "Dreadmaw's Ire",
    "field": "abilities",
    "said": "Until end of turn, target attacking creature gets +2/+2 and gains trample and \"Whenever ~ deals combat damage to a player, destroy target artifact that player controls.\"",
@@ -935,17 +907,6 @@
    "mended": "phase's new name for the kicked spell is written back in the old one; the list itself is read right"
   },
   {
-   "card": "Aerith Rescue Mission",
-   "field": "abilities",
-   "said": null,
-   "read": "4b8b70ee74a71de9505f3e0b9886c45932706081a4ce9e371ad847ee6ff9637e",
-   "word": "the stun counter goes on ONE of the three tapped",
-   "holds": [
-    "SetTapState",
-    "PutCounter"
-   ]
-  },
-  {
    "card": "Arc Spitter",
    "field": "static_abilities",
    "said": "Equipped creature has \"{1}: ~ deals 1 damage to target creature that's blocking it.\"",
@@ -1069,25 +1030,11 @@
    "word": "attacking with total power 12 or greater, the first time each turn, is parked: the event is unread"
   },
   {
-   "card": "Flourishing Bloom-Kin",
-   "field": "triggers",
-   "said": "When ~ is turned face up, search your library for up to two Forest cards and reveal them. Put one of them onto the battlefield tapped and the other into your hand, then shuffle.",
-   "read": "829ee782f060187dc5836b9359304ee471ebb991fc622939bc47a3d44e61c124",
-   "word": "one Forest to the battlefield, the other to the hand; held as both put"
-  },
-  {
    "card": "Hide in Plain Sight",
    "field": "abilities",
    "said": "Look at the top five cards of your library, cloak two of them, and put the rest on the bottom of your library in a random order.",
    "read": "e00c3a5f3e2835a5bcf7ed807ad57efcc452709662f5c3a9a76e8872eb39f6dc",
    "word": "two of the five are cloaked; the cloak is dropped"
-  },
-  {
-   "card": "Invasion of Pyrulea",
-   "field": "triggers",
-   "said": "When this Siege enters, scry 3, then reveal the top card of your library. If it's a land or double-faced card, draw a card.",
-   "read": "f004c90b19ac4cc7ea812a3aa5ea1288afcd6f604fa34f69eb50d24f699dfc1d",
-   "word": "the draw is under \"if it's a land or double-faced card\""
   },
   {
    "card": "Invasion of Regatha",
@@ -1190,20 +1137,6 @@
    "word": "the opponent chooses which of the two is hit"
   },
   {
-   "card": "Unable to Scream",
-   "field": "static_abilities",
-   "said": "As long as enchanted creature is face down, it can't be turned face up.",
-   "read": "41d7e2d3cdd2e91f46828b61c1c258375b4eff7cb674a0be08ef1b42f4c2b379",
-   "word": "can't be turned face up; held as a static that does nothing"
-  },
-  {
-   "card": "Wargling",
-   "field": "triggers",
-   "said": "Whenever ~ attacks while you control a creature with power 4 or greater, until end of turn, ~ gets +1/+0 and creatures you control gain trample.",
-   "read": "61387401eaa4f052c5945c459c093f8cb1b0e28a6d51971d84d6b6e3189d19f5",
-   "word": "creatures you control gain trample is not on them"
-  },
-  {
    "card": "Wicked Slumber",
    "field": "abilities",
    "said": "Tap up to two target creatures. Put a stun counter on either of them. Then put a stun counter on either of them.",
@@ -1211,22 +1144,12 @@
    "word": "each counter goes on ONE of the two"
   },
   {
-   "card": "Wild Slash",
-   "field": "abilities",
-   "said": null,
-   "read": "110ab83bab6a4bdd77f4b6ff87b73c232778099c72829339eb4aab06f9a71309",
-   "word": "the first line's condition (a creature with power 4 or greater) is dropped",
-   "only": "Wild Slash",
-   "holds": [
-    "AddRestriction"
-   ]
-  },
-  {
    "card": "Flywheel Racer",
    "field": "abilities",
    "said": "{T}: Add one mana of any color. Activate only if ~ is a creature.",
    "read": "059c3a5ce5f071acd317eae266e374cbd63a521a9f04ccd8035b0ec374006edf",
-   "word": "only while it is a creature: the limit is parked, the mana read free"
+   "word": "LOW: how often its mana is used in a turn cycle is not counted",
+   "mended": "the limit on the ability is its own"
   },
   {
    "card": "Transmutation Font",

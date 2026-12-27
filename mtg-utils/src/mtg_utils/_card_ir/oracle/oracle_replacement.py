@@ -1,7 +1,9 @@
 """A line that replaces an event (phase: ``parser/oracle_replacement.rs``).
 
-``If <source> would deal <damage> to <whom>, it deals <so much> instead`` (CR 614.1a).
-The whole line, or nothing: what is read is every node phase writes for it.
+``If <source> would deal <damage> to <whom>, it deals <so much> instead`` and ``If one
+or more <kind> counters would be put on <what>, <so many> are put on it instead``
+(CR 614.1a). The whole line, or nothing: what is read is every node phase writes for it.
+The same behind "until end of turn, " is an instruction (``oracle_effect.imperative``).
 
 To add a line: an arm in ``ARMS``; its node is phase's by :func:`replacing`, which has
 the fields every replacement holds and beside them those the arm names.
@@ -12,9 +14,10 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from mtg_utils._card_ir import _combinators as comb
-from mtg_utils._card_ir.oracle.context import ParseContext
+from mtg_utils._card_ir.oracle.context import Named, ParseContext
 from mtg_utils._card_ir.oracle.oracle_condition import DAMAGE_KIND
 from mtg_utils._card_ir.oracle.oracle_nom import (
+    ANY_COUNTER_NOUN,
     ARTICLE,
     COLOR,
     NUMBER,
@@ -24,7 +27,12 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     one_of,
     say,
 )
-from mtg_utils._card_ir.oracle.oracle_target import PARITY, Filter
+from mtg_utils._card_ir.oracle.oracle_target import (
+    PARITY,
+    Filter,
+    already_named,
+    one_of_a_kind,
+)
 
 #: What a line gives: each node, and the list of the card it belongs in.
 Nodes = tuple[tuple[str, dict], ...]
@@ -148,7 +156,60 @@ def _more_damage(s: str) -> tuple[Nodes, str] | None:
     return ((REPLACEMENT, node),), ends[1]
 
 
+#: "if it was kicked", of the card as it enters: phase's ``ReplacementCondition``.
+IF_KICKED = comb.value({"type": "CastViaKicker"}, say("if it was kicked", ","))
+
+
+# ── Counters that would be put ───────────────────────────────────────────────
+
+_ONE_OR_MORE = say("one or more", ANY_COUNTER_NOUN).map(lambda read: read[0])
+#: How many are put instead: phase's ``QuantityModification``.
+_SO_MANY = comb.alt(
+    say("that many plus", NUMBER).map(lambda read: {"type": "Plus", "value": read[0]}),
+    comb.value({"type": "Times", "factor": 2}, lit("twice that many")),
+)
+_OF_EACH_KIND = say("of each of", "those kinds of counters")
+#: Of what you do yourself: phase's names for a replacement asked of who puts them, not
+#: of whom they are put on.
+_OF_YOURS = {"valid_player": "You", "counter_replacement_subject": "Actor"}
+
+
+def _more_counters(ctx: ParseContext) -> comb.Parser[Nodes]:
+    """ "If one or more +1/+1 counters would be put on a creature you control, that many
+    plus one +1/+1 counters are put on it instead.", and the same of those you would
+    put."""
+    what = one_of_a_kind(ctx)
+
+    def go(s: str) -> tuple[Nodes, str] | None:
+        put = say("if", _ONE_OR_MORE, "would be put on", what).run(s)
+        read = put or say("if you would put", _ONE_OR_MORE, "on", what).run(s)
+        if read is None:
+            return None
+        (kind, thing), rest = read
+        so_many = say(_SO_MANY, ANY_COUNTER_NOUN if kind else _OF_EACH_KIND)
+        it = already_named(ctx.after(Named(thing.node, thing.kinds)))
+        put_on_it = say("are put on", it) if put else say("on", it)
+        first = comb.tag(", ") if put else comb.tag(", put ")
+        ends = comb.seq(first, say(so_many, put_on_it, "instead")).run(rest)
+        if ends is None:
+            return None
+        (_comma, ((many, again), (called,))), left = ends
+        if called.node != thing.node or (kind and again != kind):
+            return None
+        node = replacing(
+            "AddCounter",
+            valid_card=thing.node,
+            quantity_modification=many,
+            counter_match={"type": "OfType", "data": kind} if kind else None,
+            **({} if put else _OF_YOURS),
+        )
+        return ((REPLACEMENT, node),), left
+
+    return comb.Parser(go)
+
+
 #: An arm reads a whole line, but for its full stop.
 ARMS: tuple[Callable[[ParseContext], comb.Parser[Nodes]], ...] = (
     lambda _ctx: comb.Parser(_more_damage),
+    _more_counters,
 )

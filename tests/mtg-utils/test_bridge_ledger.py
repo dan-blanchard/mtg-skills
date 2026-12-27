@@ -291,12 +291,6 @@ _MISPARSE_ROWS = {
         "RevealUntil.kept_destination parsed as 'Hand' when the revealer and "
         "the putter differ"
     ),
-    "moku_haste_grant_misscoped_selfref": (
-        "the haste grant to OTHER creatures parsed as a SelfRef static def"
-    ),
-    "team_keyword_grant_misscoped_selfref": (
-        "a team keyword grant parsed into the card's own SelfRef pump def"
-    ),
     "global_ruin_tracked_set_sacrifice": (
         "the sacrifice of the unchosen lands parsed as Sacrifice{TrackedSet, 1}"
     ),
@@ -358,7 +352,6 @@ _STRUCTURE_MATCHED_ROWS = {
     "kaya_emblem_cast_from_exile_drop": (
         "the emblem's CastFromZone lost its in-exile filter"
     ),
-    "moku_haste_grant_misscoped_selfref": "a misparse (see _MISPARSE_ROWS)",
     "keyword_dropped_paylife": (
         "the match reads the keyword rows crosswalk.core recovers from the residue"
     ),

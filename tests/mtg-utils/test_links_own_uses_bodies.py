@@ -668,9 +668,10 @@ def test_a_power_up_is_cheaper_on_no_more_casts_than_it_was_used():
 
 
 def test_spells_cost_less_on_the_turns_the_line_was_used():
-    """1.739 attacks of Goblin Maskmaker, .82 face-down spells after each at most;
-    Tamiyo's seven loyalty was reached by .014 copies."""
-    assert 1.2 < _saved("Goblin Maskmaker", "yours") < 1.45
+    """1.739 attacks of Goblin Maskmaker, .82 spells after each, and one of ten of them
+    face down (the ladder's "seldom": no file counts them); Tamiyo's seven loyalty was
+    reached by .014 copies."""
+    assert 0.12 < _saved("Goblin Maskmaker", "yours") < 0.17
     assert _saved("Tamiyo, Field Researcher", "yours") < 0.03
     assert _saved("Tamiyo, Field Researcher", "yours", counted=False) > 0.09
 

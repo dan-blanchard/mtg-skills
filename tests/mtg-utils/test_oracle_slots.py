@@ -66,7 +66,6 @@ STILL_OPEN: dict[str, str] = {
     "Avacyn's Judgment": "'instead', X damage divided among 'those permanents'",
     "Welcome to the Fold": "'instead', a control of 'that creature' with a condition",
     "From Under the Floorboards": "'instead create X of those tokens'",
-    "Invasion of Pyrulea": "phase drops the condition on the card revealed",
     "Nick Fury, Agent of S.H.I.E.L.D.": "phase drops the condition on the card put",
     "Tetzin, Gnome Champion": "a trigger's event, whose adjective is a subtype",
     "The Golden-Gear Colossus": "phase drops what the target is, and whose",
@@ -571,6 +570,7 @@ BOUNTY, WITHERED = _with_a_counter("bounty"), _with_a_counter("M1M1")
 READ_APART = {
     "Overgrown Pest": "three sentences of one look, which `take_of_a_look` lays together",
     "Storybook Ride": "the sentences behind the first are phase's own",
+    "Invasion of Pyrulea": "the sentence in front of it is phase's own",
     "Desolation": "the sentence behind the first is phase's own",
     "Oblivious Bookworm": "phase lets go of the 'if you do' in front of an 'unless'",
     "Concert Kaboomist": "v0.133.0 writes 'Card' beside what is no creature",

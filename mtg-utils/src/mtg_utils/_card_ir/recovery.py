@@ -49,7 +49,6 @@ from mtg_utils._card_ir.clause_grammar import (
     names_one_players,
     names_the_population,
     names_your_own_target,
-    namesakes_in_your_graveyard,
     opens_on_an_event,
     parked_discard_count,
     parked_limit,
@@ -94,7 +93,6 @@ from mtg_utils._card_ir.crosswalk import (
 )
 from mtg_utils._card_ir.crosswalk.core import (
     GRANTED_RECOVERY_ATTR,
-    NAMESAKES_ATTR,
     UNPARSED_COST_ATTR,
 )
 from mtg_utils._card_ir.crosswalk.protection import TO_SELF
@@ -606,8 +604,8 @@ ALLOWLIST: dict[str, TokenRule] = {
 }
 
 
-# ── The redirect, the counter bonus, the exile instead and the shrink ───────────
-# Four idioms phase parks whole (``clause_grammar.REPLACEMENT_TOKENS`` /
+# ── The redirect, the exile instead and the shrink ──────────────────────────────
+# Three idioms phase parks whole (``clause_grammar.REPLACEMENT_TOKENS`` /
 # its ``debuff`` static row; each row states its corpus precision). Each earns a
 # concept of its own that only its lane reads (``recovered_by``), so no other
 # ``deal_damage`` / ``place_counter`` / ``pump`` reader picks it up — a redirect
@@ -631,15 +629,6 @@ ALLOWLIST.update(
         # ``crosswalk.diverts_from_graveyard`` reads it.
         "exile_instead": TokenRule(
             concept="exile_instead", category="exile_instead", in_replacements=True
-        ),
-        # A "that many plus N" counter-placement bonus (CR 122.1, 614.1a):
-        # ``counter_replace_bonus`` / ``counter_doubling`` read it, beside their
-        # typed ``AddCounter`` replacement arm.
-        "counter_bonus": TokenRule(
-            concept="counter_bonus",
-            category="counter_bonus",
-            in_replacements=True,
-            reads_clause=True,
         ),
         # A -X/-X shrink phase's static parser failed on (CR 613.4c):
         # ``debuff_makers`` reads it.
@@ -2537,15 +2526,6 @@ def mark_unparsed_costs(tree: ConceptTree) -> None:
             read = _unparsed_cost(node)
             if read is not None:
                 object.__setattr__(node, UNPARSED_COST_ATTR, read)
-            copies = (
-                namesakes_in_your_graveyard(
-                    str(getattr(node, "description", "")), tree.name
-                )
-                if tag_of(node) == "Unimplemented"
-                else 0
-            )
-            if copies:
-                object.__setattr__(node, NAMESAKES_ATTR, copies)
 
 
 def apply_unimplemented_recovery(

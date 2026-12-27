@@ -31,13 +31,15 @@ from mtg_utils._card_ir.oracle.oracle_condition import (
     INSTEAD,
     Condition,
     both,
+    condition,
+    for_an_activation,
     instead,
     lower,
     spoken_of,
     zone_asked,
 )
 from mtg_utils._card_ir.oracle.oracle_effect.body import AT_REST
-from mtg_utils._card_ir.oracle.oracle_effect.imperative import who_acts
+from mtg_utils._card_ir.oracle.oracle_effect.imperative import later, who_acts
 from mtg_utils._card_ir.oracle.oracle_effect.sequence import (
     LOOKED_AT,
     TAKEN_FROM_THEM,
@@ -46,9 +48,13 @@ from mtg_utils._card_ir.oracle.oracle_effect.sequence import (
     Sentence,
     sentence,
 )
+from mtg_utils._card_ir.oracle.oracle_effect.subject import changes_of
+from mtg_utils._card_ir.oracle.oracle_effect.token import of_those_tokens
 from mtg_utils._card_ir.oracle.oracle_effect.zone_change import (
     CHOSEN_AND_THE_REST,
     ONE_A_PAIR,
+    TWO_AT_MOST,
+    one_and_the_other,
 )
 from mtg_utils._card_ir.oracle.oracle_nom import (
     ABILITY_WORD,
@@ -60,11 +66,12 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     whole,
 )
 from mtg_utils._card_ir.oracle.oracle_trigger import (
+    AT_THE_NEXT,
     EVENT_WORD,
     event_end,
     named_by,
 )
-from mtg_utils._card_ir.oracle.walk import Place, links, parked
+from mtg_utils._card_ir.oracle.walk import Place, links, parked, places
 
 #: A body's fields that no instruction's words say: what kind of body it is, how it was
 #: paid for and when it may be, how it hangs on the one before.
@@ -171,13 +178,20 @@ def _start(place: Place, span: doc.Span) -> int | None:
     return span[0]
 
 
+def _past_its_word(place: Place, span: doc.Span) -> doc.Span:
+    """``span`` without the ability word in front of it: of a line of its own that is
+    done instead of the ability's first instruction (CR 614.15)."""
+    word = ABILITY_WORD.run(place.words[slice(*span)])
+    return span if word is None else (span[1] - len(word[1]), span[1])
+
+
 def _reads(place: Place, ctx: ParseContext, at: doc.Span) -> list[_Read] | None:
     """The instructions of every sentence ``at`` touches."""
     out: list[_Read] = []
     for i, span in enumerate(doc.sentences(place.words)):
         if span[1] <= at[0] or span[0] >= at[1]:
             continue
-        start = _start(place, span) if i == 0 else span[0]
+        start = _start(place, span) if i == 0 else _past_its_word(place, span)[0]
         if start is None:
             return None
         read = sentence(ctx, place.words[: span[1]], start)
@@ -254,7 +268,16 @@ def _accounts_for(body: dict, read: _Read, *, this_turn: bool) -> bool:
         held.pop("duration")
     if _bounds_a_set(body, read):
         held.pop("multi_target")
+    if _numbers_nothing(body):
+        held.pop("declares_chosen_group")
     return all(value in (said.get(k), before.get(k)) for k, value in held.items())
+
+
+def _numbers_nothing(body: dict) -> bool:
+    """Whether phase numbered a choice in the words it parked that no body behind them
+    names: "that permanent or player" is the target chosen before."""
+    number = body.get("declares_chosen_group")
+    return number is not None and not _speaks_of(body.get("sub_ability"), number)
 
 
 def _of_an_amount(place: Place, read: _Read, end: int) -> bool:
@@ -293,6 +316,14 @@ def chained(reads: list[_Read], then: dict | None = None) -> dict | None:
     return then
 
 
+def instructions_of(place: Place) -> dict | None:
+    """Every instruction ``place`` says, as phase chains them, where phase has none."""
+    reads = _reads(place, _context(place, [], 0), (0, len(place.words)))
+    if not reads or any(read.of_the_trigger or read.instead for read in reads):
+        return None
+    return chained([replace(reads[0], opens=False), *reads[1:]])
+
+
 def _not_so_long(place: Place, read: _Read) -> None:
     """Phase took the amount's own "this turn" for how long the whole sentence lasts
     and wrote it on the ability's head, an instruction that is over at once."""
@@ -317,6 +348,8 @@ def _write(place: Place, body: dict, inside: list[_Read]) -> None:
         trig["optional"] = True
     if _bounds_a_set(body, first):
         body["multi_target"] = None
+    if first.clause.body.declares is None and _numbers_nothing(body):
+        body.pop("declares_chosen_group")
     body["effect"] = first.clause.body.effect
     if first.clause.body.duration is None and body.get("duration"):
         body["duration"] = None  # the amount's own "this turn"
@@ -378,6 +411,7 @@ def type_parked(place: Place, chain: list[dict], i: int) -> bool:
     stands = doc.standing_at(parked(chain[i]) or "", place.words)
     if stands is None:
         return False
+    stands = _past_its_word(place, stands) if i else stands
     for first in range(i, -1, -1):
         reads = _reads(place, _context(place, chain, first), stands)
         if not reads:
@@ -586,6 +620,81 @@ def take_of_a_look(place: Place, chain: list[dict], i: int) -> bool:
     return True
 
 
+#: That what was not played is still there.
+_IF_UNPLAYED = comb.alt(
+    say("if any of", "those cards", "remain exiled"),
+    say("if you haven't", "played it"),
+)
+_COMMA = comb.tag(", ")
+_THOSE_TOKENS = lit("Those tokens have")
+
+
+def _played_from_exile(body: dict) -> dict | None:
+    """The cards ``body`` lets a player play from exile, as phase's node."""
+    effect = body.get("effect") or {}
+    permission = (effect.get("permission") or {}).get("type")
+    cards = effect.get("target")
+    whole = isinstance(cards, dict) and cards.get("type") == "TrackedSet"
+    return cards if permission == "PlayFromExile" and whole else None
+
+
+def _later_if_unplayed(words: str) -> tuple[dict, str] | None:
+    """ "At the beginning of the next end step, if any of those cards remain exiled, put
+    ...": when, and the words of what is done then."""
+    waits = comb.seq(AT_THE_NEXT, _COMMA).run(words)
+    asked = waits and comb.seq(_IF_UNPLAYED, _COMMA).run(waits[1])
+    return (waits[0][0], asked[1]) if waits and asked else None
+
+
+def _nothing_without_them(reads: tuple[Clause, ...]) -> bool:
+    """Whether nothing is done where no card was left: what stands behind the first
+    instruction is done as many times as cards were moved."""
+    counts = (read.body.effect.get("count") for read in reads[1:])
+    many = (held.get("qty") for held in counts if isinstance(held, dict))
+    of_them = [qty for qty in many if qty and qty.get("destination") == "Graveyard"]
+    return len(of_them) == len(reads) - 1
+
+
+def bury_the_unplayed(place: Place, chain: list[dict], i: int) -> bool:
+    """ "At the beginning of the next end step, if any of those cards remain exiled, put
+    them into your graveyard, then create a token for each card put into your graveyard
+    this way.": phase parks it without its words, behind the instruction that lets the
+    cards be played. What is said of "those tokens" behind it is done with them."""
+    wordless = i > 0 and not parked(chain[i])
+    cards = _played_from_exile(chain[i - 1]) if wordless else None
+    spans = doc.sentences(place.words)
+    opens = (
+        (n, _later_if_unplayed(place.words[slice(*at)])) for n, at in enumerate(spans)
+    )
+    said = [(n, read) for n, read in opens if read is not None]
+    if cards is None or len(said) != 1:
+        return False
+    ((n, (when, rest)),) = said
+    end = spans[n][1]
+    ctx = ParseContext(unplayed=cards)
+    read = sentence(ctx, place.words[:end], end - len(rest))
+    if read is None or read.guard or not _nothing_without_them(read.clauses):
+        return False
+    first = read.clauses[0].body.effect
+    if first.get("target") != cards or any(c.only_if for c in read.clauses):
+        return False
+    then, behind = chain[i].get("sub_ability"), None
+    of_tokens = place.words[slice(*spans[n + 1])] if n + 1 < len(spans) else ""
+    if then is not None and _THOSE_TOKENS.run(of_tokens) is not None:
+        if then["effect"]["type"] != "GenericEffect":
+            return False
+        behind, then = {**then, "sub_ability": None}, then.get("sub_ability")
+        behind = of_those_tokens(behind)
+    done = chained(
+        [_Read(c, opens=False, condition=None, guard_at=None) for c in read.clauses],
+        behind,
+    )
+    if done is None:
+        return False
+    chain[i].update(effect=later(when, done, of_a_set=True), sub_ability=then)
+    return True
+
+
 def card_a_pair(place: Place, chain: list[dict], i: int) -> bool:
     """ "Reveal the top ten cards of your library. For each color pair, choose a card
     that's exactly those colors from among them. Put the chosen cards into your hand and
@@ -640,7 +749,7 @@ def if_not(place: Place, chain: list[dict], i: int) -> bool:
     behind = len(place.words) - len(otherwise_of(place))
     second = sentence(read.before.guarded(spoken), place.words[: spans[n][1]], behind)
     asks = second is None or second.guard or any(c.only_if for c in second.clauses)
-    if second is None or asks or second.instead:
+    if second is None or asks or second.instead or so[0].instead:
         return False
     if_so, else_ = chain[first:i], chain[i + 1 : stop]
     not_so = [_Read(c, k == 0, c.only_if, None) for k, c in enumerate(second.clauses)]
@@ -675,10 +784,12 @@ def _is_otherwise(place: Place, at: doc.Span) -> bool:
 
 
 def _is_as_read(bodies: list[dict], reads: list[_Read], but_for: str = "") -> bool:
-    """Whether phase has ``bodies`` as we read them, their condition apart; ``but_for``:
-    and one field of the effect, which phase may have lost with the condition."""
+    """Whether phase has ``bodies`` as we read them, no more and no less, their
+    condition apart; ``but_for``: and one field of the effect, which phase may have lost
+    with the condition."""
     return len(bodies) == len(reads) and all(
         _agrees(body, read)
+        and all(body.get(k) == v for k, v in read.clause.body.fields().items())
         and _accounts_for({**body, "condition": None}, read, this_turn=False)
         and _same(
             _but_for(but_for, read.clause.body.effect),
@@ -693,7 +804,13 @@ def _but_for(field: str, effect: dict) -> dict:
 
 
 #: How a parked body is read: alone, or with the typed ones beside it.
-_OF_A_PARKED = (type_parked, take_of_a_look, card_a_pair, if_not)
+_OF_A_PARKED = (
+    type_parked,
+    take_of_a_look,
+    card_a_pair,
+    if_not,
+    bury_the_unplayed,
+)
 
 
 # ── A sentence phase typed itself, and typed wrongly in the field a rule names ───
@@ -752,6 +869,9 @@ MOVED = "moved"
 #: In ``Field.writes``: nothing belongs in the field, for phase took words of another of
 #: the line's fields for it: "put there this turn" for how long the instruction lasts.
 TAKEN = "taken"
+#: In ``Field.writes``: any form the field holds. An "if" that phase dropped is the same
+#: fault whatever it asks.
+ANYTHING = "anything"
 #: How a repeat is timed: it leaves with a repeat that has moved.
 _REPEAT, _TIMING = "repeat_for", "repeat_timing"
 
@@ -849,6 +969,16 @@ WRITES_OVER: tuple[WriteOver, ...] = (
         "Typed",
         ("SelfRef",),
     ),
+    # "Instant and sorcery spells you cast this turn cost {1} less to cast": which
+    # spells, dropped, so that every one of yours is cheaper: 7 cards of the pool
+    # (2026-12-26)
+    WriteOver(
+        (("spells", "you", "cast"),),
+        "ModifyCost",
+        "spell_filter",
+        ANYTHING,
+        (DROPPED,),
+    ),
     # "If a source you control with an odd mana value would deal damage": whose damage,
     # dropped, which phase has of "a red source you control": 1 card of the pool
     # (2026-12-26)
@@ -859,6 +989,10 @@ WRITES_OVER: tuple[WriteOver, ...] = (
         "Typed",
         (DROPPED,),
     ),
+    # "Ferocious — If you control a creature with power 4 or greater, damage can't be
+    # prevented this turn": an "if" of which phase kept nothing, so that it is always
+    # done: 9 cards of the pool (2026-12-26)
+    WriteOver(("if",), BODY, "condition", ANYTHING, (DROPPED,)),
     # "equipped" and ``EquippedBy`` join it (Dáin Ironfoot, Item Shopkeep, Cloud,
     # Ex-SOLDIER) when the links' boosts have a number for a pick narrowed by
     # ``HasAttachment``: tried 2026-12-25, the first two lose theirs. "Equipped
@@ -972,7 +1106,8 @@ def _is(value: object, form: str) -> bool:
     """Whether ``value`` is of phase's ``form``: by its ``type``, by the key phase tells
     it by, or as a bare word."""
     if isinstance(value, dict):
-        return value.get("type", next(iter(value), None)) == form
+        named = value.get("type", next(iter(value), None))
+        return named == form or (form == ANYTHING and named is not None)
     return isinstance(value, str) and value == form
 
 
@@ -1027,6 +1162,8 @@ def _left_out(part: Field, diff: Difference) -> bool:
     """Whether the sentence says the form ``part`` writes in what differs, and phase
     has it nowhere there: in the part's own field, or in an instruction, a filter or a
     number of instructions that is another one altogether."""
+    if part.writes == ANYTHING and not _at_rest(diff.typed):
+        return False  # phase has a form there, and says it its own way
     beside = _holds(diff.said, part.writes) and not _holds(diff.typed, part.writes)
     return beside or _at_its_field(part, diff)
 
@@ -1201,6 +1338,125 @@ def beside(place: Place, rules: tuple[WriteOver, ...]) -> Iterator[Beside]:
         if reads is None:
             continue
         yield Beside(printed, own, _compared(place, bodies, reads))
+
+
+# ── Two subjects and one "until end of turn", of which phase has one ─────────────
+
+_CHANGED = ("gets", "get", "gains", "gain")
+_OF_THEM = comb.phrase(("of",), ("them",))
+
+
+def changes_two(words: str) -> bool:
+    """Whether ``words`` say twice that something gets or gains, or do something to
+    "one of them"."""
+    verb, one = comb.find_word(_CHANGED), comb.find_word(("one",))
+    first, here = verb.run(words), one.run(words)
+    while here is not None and _OF_THEM.run(here[1]) is None:
+        here = one.run(here[1])
+    return here is not None or bool(first and verb.run(first[1]))
+
+
+def _of_the_first(body: dict, one: dict, other: dict) -> bool:
+    """Whether phase's one ``body`` is the first of the two effects, or gives the first
+    subject what the second gets."""
+    typed = body["effect"]
+    if _same(one, typed):
+        return True
+    whom = [static["affected"] for static in typed.get("static_abilities") or ()]
+    gets, second = changes_of(one), changes_of(other)
+    held = bool(gets and second) and changes_of(typed) == [*gets, *second]
+    return held and whom == [one.get("target")]
+
+
+def part_the_two(place: Place) -> bool:
+    """ "~ gets +1/+0 and creatures you control gain trample until end of turn": phase
+    has one body for the two, and gives both to the first or loses the second. "Tap up
+    to three target creatures. Put a stun counter on one of them.": it has the counter,
+    on all of them, and lost the choice of the one."""
+    done, chain = False, [*links(place.head)]
+    if not changes_two(place.words):
+        return False
+    for span, front, bodies in _sentences(place):
+        if len(bodies) != 1 or parked(bodies[0]) is not None:
+            continue
+        reads = _reads(place, _context(place, chain, front), span)
+        match reads:
+            case [first, second]:
+                (body,) = bodies
+            case _:
+                continue
+        one, other = first.clause.body, second.clause.body
+        if one.also is not other:
+            continue
+        chosen = one.effect["type"] == "ChooseFromZone"
+        if chosen and not _same(other.effect, body["effect"]):
+            continue
+        if not chosen and not _of_the_first(body, one.effect, other.effect):
+            continue
+        at_rest = {**body, "effect": one.effect}
+        if _compared(place, [at_rest], [first]):
+            continue
+        then = _new(second, body.get("sub_ability"))
+        body.update(effect=one.effect, sub_ability=then)
+        done = True
+    return done
+
+
+# ── Two cards a search found, one here and the other there ───────────────────────
+
+
+def _finds_two(body: dict) -> bool:
+    """Whether ``body`` searches for up to two cards, and says no place for each."""
+    effect = body.get("effect") or {}
+    if effect.get("type") != "SearchLibrary" or effect.get("split") is not None:
+        return False
+    return effect["count"] in TWO_AT_MOST
+
+
+def finds_two(rec: dict) -> bool:
+    return any(_finds_two(b) for place in places(rec) for b in links(place.head))
+
+
+def split_the_found(place: Place) -> bool:
+    """ "Search your library for up to two Forest cards and reveal them. Put one of them
+    onto the battlefield tapped and the other into your hand, then shuffle.": phase has
+    both cards go where the first does."""
+    chain, spans = [*links(place.head)], doc.sentences(place.words)
+    i = next((i for i, body in enumerate(chain) if _finds_two(body)), len(chain))
+    moves = [body["effect"]["type"] for body in chain[i + 1 : i + 4]]
+    if not place.own or moves != ["ChangeZone", "ChangeZone", "Shuffle"]:
+        return False
+    told = [_said_of(place, comb.Parser(one_and_the_other), at) for at in spans[1:]]
+    said = [split for split in told if split is not None]
+    if len(said) != 1 or chain[i + 2].get("sub_link") != _NEXT_SENTENCE:
+        return False
+    chain[i]["effect"]["split"] = said[0]
+    chain[i]["sub_ability"] = chain[i + 3]
+    return True
+
+
+# ── "Activate only if" ───────────────────────────────────────────────────────────
+
+
+def limit_the_activation(place: Place) -> bool:
+    """ "Activate only if enchanted creature is untapped.": a limit on who activates the
+    ability (CR 602.1b), which phase parked as its last instruction."""
+    *front, last = links(place.head)
+    words = parked(last)
+    stands = None if words is None else doc.standing_at(words, place.words)
+    if not front or stands is None or place.head.get("kind") != "Activated":
+        return False
+    ctx = ParseContext()
+    told = say("activate only if", condition(ctx))
+    at = doc.sentences(place.words)[-1]
+    read = whole(told, place.words[slice(*at)]) if stands[0] == at[0] else None
+    asked = read and for_an_activation(read[0], ctx)
+    if not asked:
+        return False
+    held = place.head.get("activation_restrictions") or []
+    place.head["activation_restrictions"] = [*held, asked]
+    front[-1]["sub_ability"] = None
+    return True
 
 
 def all_said(place: Place) -> list[Difference] | None:

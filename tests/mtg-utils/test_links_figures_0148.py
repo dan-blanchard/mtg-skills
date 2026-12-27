@@ -68,21 +68,25 @@ def test_a_card_reads_the_row_it_was_counted_on() -> None:
     assert 0.65 < _figures("Dragon's Fire", "leave")["theirs"] < 0.67
 
 
-# --- the plain half of an "instead" whose better half nobody reads (G743 (3)) --------
+# --- the two halves of an "instead", each on its turns (G743 (3)) ---------------------
 
 
 @pytest.mark.parametrize(
-    ("board", "low", "high"),
+    ("name", "board", "low", "high"),
     [
-        (LIMITED, 2.4, 2.7),  # 4 x .641 of seen copies cast
-        (BRAWL, 1.6, 1.8),  # 4 x .429
+        # 4 x .641 of seen copies cast, 1 more on the turns you attacked (.84 of them)
+        ("Arrow Storm", LIMITED, 2.95, 3.2),
+        ("Arrow Storm", BRAWL, 1.95, 2.15),  # 4.84 x .429
+        # 2 more with seven cards in your graveyard, on one cast of five
+        ("Lightning Surge", LIMITED, 2.65, 2.95),
+        ("Lightning Surge", BRAWL, 1.75, 1.95),
     ],
 )
-def test_the_plain_half_is_paid_whole(board: im.Board, low: float, high: float) -> None:
-    storm = _figures("Arrow Storm", "life", board)["aimed"]
-    assert low < storm < high
-    # "Threshold": the same clause of another word, at the same mana
-    assert _figures("Lightning Surge", "life", board)["aimed"] == pytest.approx(storm)
+def test_an_instead_is_paid_on_its_turns(
+    name: str, board: im.Board, low: float, high: float
+) -> None:
+    aimed = _figures(name, "life", board)["aimed"]
+    assert low < aimed < high
 
 
 # --- what follows an option that does a thing of its own (G743 (5)) ------------------

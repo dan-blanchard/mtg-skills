@@ -74,7 +74,7 @@ if TYPE_CHECKING:
         U_right,
         U_selection,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_separator import (
+    from mtg_utils._card_ir.mirror.generated.g16_selection_constraint import (
         S_sub_ability,
         U_source_filter,
         U_subtype_filter,

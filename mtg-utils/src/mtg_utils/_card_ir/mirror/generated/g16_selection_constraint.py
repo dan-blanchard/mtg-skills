@@ -4,8 +4,8 @@ Codegen'd from ``tests/fixtures/phase_mirror_schema.json`` by
 ``mtg_utils._card_ir.mirror.codegen`` (run via ``build-card-ir-substrate``).
 
 Part of the generated typed-mirror package (see this directory's
-``__init__.py``). This module holds content keys ``separator`` ..
-``tap_display`` (27 keys).
+``__init__.py``). This module holds content keys ``selection_constraint`` ..
+``tap_display`` (28 keys).
 
 Class naming: ``S_<ckey>`` for a struct shape, ``T_<ckey>__<tag>`` for a tagged
 shape, ``U_<ckey>`` for the union of all tagged shapes at one content_key.
@@ -185,6 +185,26 @@ class S_supplier(TypedMirrorNode):
 
 
 # --- tagged shapes (discriminated enum nodes) ---
+
+
+@dataclass(frozen=True)
+class T_selection_constraint__MatchEachFilter(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "MatchEachFilter"
+    filters: list[U_filters]
+
+
+@dataclass(frozen=True)
+class T_selection_constraint__SharesQualities(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "SharesQualities"
+    qualities: list[object]
+    relation: str
+
+
+@dataclass(frozen=True)
+class T_selection_constraint__TotalManaValue(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "TotalManaValue"
+    comparator: str
+    value: int
 
 
 @dataclass(frozen=True)
@@ -527,6 +547,11 @@ class T_subject__EventSource(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_subject__EventTarget(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "EventTarget"
+
+
+@dataclass(frozen=True)
 class T_subject__LastRevealed(TypedMirrorNode):
     _tag: ClassVar[str | None] = "LastRevealed"
 
@@ -638,6 +663,11 @@ class T_tap_display__Creature(TypedMirrorNode):
 
 # --- discriminated-union aliases (one per tagged content_key) ---
 
+type U_selection_constraint = (
+    T_selection_constraint__MatchEachFilter
+    | T_selection_constraint__SharesQualities
+    | T_selection_constraint__TotalManaValue
+)
 type U_separator = (
     T_separator__Controller | T_separator__ElectedOpponent | T_separator__TargetOpponent
 )
@@ -699,6 +729,7 @@ type U_subject = (
     | T_subject__Controller
     | T_subject__CurrentCombat
     | T_subject__EventSource
+    | T_subject__EventTarget
     | T_subject__LastRevealed
     | T_subject__Named
     | T_subject__Objects

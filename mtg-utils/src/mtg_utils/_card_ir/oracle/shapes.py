@@ -30,6 +30,12 @@ class Shape:
 
 SHAPES: tuple[Shape, ...] = (
     Shape(
+        at="subject",
+        node={"type": "EventTarget"},
+        phase="ObjectScope::EventTarget, crates/phase-ast/src/types/ability.rs",
+        card="Henry Wu, InGen Geneticist",
+    ),
+    Shape(
         at="conditions",
         node={
             "type": "HasCounters",
@@ -49,5 +55,32 @@ SHAPES: tuple[Shape, ...] = (
         "inside And { filters }, among the cards shown and of a kind, no card of "
         "phase's has it",
         card="Niv-Mizzet Reborn",
+    ),
+    Shape(
+        at="replacement",
+        node={
+            "event": "AddCounter",
+            "execute": None,
+            "mode": {"type": "Mandatory"},
+            "valid_card": None,
+            "description": None,
+            "condition": None,
+            "quantity_modification": {"type": "Plus", "value": 1},
+            "counter_match": {"type": "OfType", "data": "P1P1"},
+            "valid_player": "You",
+            "counter_replacement_subject": "Actor",
+        },
+        # a line of a card has counter_match, valid_player and
+        # counter_replacement_subject: none an effect sets up for a while
+        phase="Effect::AddTargetReplacement, crates/phase-ast/src/types/ability.rs",
+        card="Prairie Dog",
+    ),
+    Shape(
+        at="conditions",
+        node={"type": "RevealedHasCardType", "card_types": ["Land"]},
+        # no card of phase's has it inside an Or
+        phase="AbilityCondition::RevealedHasCardType, "
+        "crates/phase-ast/src/types/ability.rs",
+        card="Invasion of Pyrulea",
     ),
 )

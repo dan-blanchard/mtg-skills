@@ -121,9 +121,10 @@ def test_a_discard_for_who_has_no_creature():
 
 
 def test_the_first_life_gain_of_your_turns():
-    # .10 a turn over 2.3 turns, and its own Food's .7 x .84, less where it left first
+    # .09 on turn 3 to .17 on turn 7 over 2.6 turns (the curve of the turns with a gain)
+    # are .37, and its own Food's .7 x .87, less where it left first
     got = bodies(test_card("Cat Collector"), LIMITED)
-    assert 0.66 <= got <= 0.88, got
+    assert 0.76 <= got <= 1.0, got
 
 
 @pytest.mark.parametrize(

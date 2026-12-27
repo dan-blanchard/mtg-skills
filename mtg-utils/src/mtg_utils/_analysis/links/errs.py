@@ -12,11 +12,11 @@ counts, said where nobody counted what the card's own player has (``own_deck``).
 condition's negation (``not:``) the direction turns round; of "this or that" each arm
 says its own.
 
-Eleven words come otherwise: :data:`OWN_COLOUR`, :data:`HALF_OF_A_TYPE`,
+Thirteen words come otherwise: :data:`OWN_COLOUR`, :data:`HALF_OF_A_TYPE`,
 :data:`A_SECOND_LAND`, :data:`AN_EMPTY_HAND`, :data:`A_TAP_OF_ANOTHER`, :data:`WORN`,
-:data:`TO_USE` and those of :func:`_of_what_it_does` are built here, and a draw of two
-to the X cards says both directions of its own row (``how_many.TWO_TO_X_ROW``,
-``says``).
+:data:`TO_USE`, :data:`SCRIED_FOR`, :data:`ONE_OF_THE_LEFT` and those of
+:func:`_of_what_it_does` are built here, and a draw of two to the X cards says both
+directions of its own row (``how_many.TWO_TO_X_ROW``, ``says``).
 """
 
 from __future__ import annotations
@@ -219,6 +219,52 @@ def _waits_for_a_second_land(link: object, card: dict, board: Board) -> bool:
     return counted is None or counted.second is None
 
 
+#: A draw asked of the card revealed after your own scry, which puts such a card there
+#: more often than the one condition value says.
+SCRIED_FOR = Err(
+    "CR 701.22a",
+    LOW,
+    "a draw asked of the card revealed after a scry, at the one condition value: the"
+    " scry leaves the card asked for on top more often than that",
+)
+
+
+#: Tokens for each of several exiled cards that were left, a number no count of the
+#: board gives: read as one.
+ONE_OF_THE_LEFT = Err(
+    "TK.5",
+    LOW,
+    "a token for each card left of several exiled off your library, read as one",
+)
+
+
+def _of_its_line(link: object, card: dict, board: Board) -> list[Err]:
+    """:data:`SCRIED_FOR` and :data:`ONE_OF_THE_LEFT` where the line of ``link`` has
+    the shape of one."""
+    from mtg_utils._analysis.links import token_counts
+    from mtg_utils._analysis.links.draws import DrawLink
+    from mtg_utils._analysis.links.token_bodies import TokenBodyLink
+    from mtg_utils._card_ir.crosswalk import tag_of
+    from mtg_utils._card_ir.crosswalk.reads import iter_typed_nodes
+
+    draw = isinstance(link, DrawLink) and link.verb == "Draw" and link.conditional
+    tokens = isinstance(link, TokenBodyLink) and token_counts.number_unread(
+        card, link, board
+    )
+    at = gates.unit_of(card, link) if draw or tokens else None
+    if not at:
+        return []
+    nodes = list(iter_typed_nodes(at[0].units[at[1]].node))
+    tags = {tag_of(n) for n in nodes}
+    if draw:
+        return [SCRIED_FOR] if {"Scry", "RevealedHasCardType"} <= tags else []
+    several = any(
+        tag_of(n) == "ExileTop" and getattr(getattr(n, "count", None), "value", 0) > 1
+        for n in nodes
+    )
+    return [ONE_OF_THE_LEFT] if several and "FilteredTrackedSetSize" in tags else []
+
+
 def _asks_its_colour(link: object, card: dict) -> bool:
     """Whether the trigger ``link`` reads is asked of a colour its card is."""
     from mtg_utils._analysis.links.boosts import event_read
@@ -336,6 +382,7 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     counted = _held_by_its_count(link, card, board)
     found = [] if counted is not None else _of_its_event(link, card, board)
     found += [A_SECOND_LAND] if _waits_for_a_second_land(link, card, board) else []
+    found += _of_its_line(link, card, board)
     asked = getattr(counted, "waits_for", ())
     if counted is not None and (asked or not getattr(counted, "conditional", False)):
         held, whole = asked, True

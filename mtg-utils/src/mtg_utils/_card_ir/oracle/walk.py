@@ -101,6 +101,8 @@ def _chain(
     cost: dict | None = None,
     own: bool = False,
 ) -> Iterator[Place]:
+    if own:
+        words = " ".join((words, *_lines_behind(head, words)))
     yield Place(head, words, trig, behind, cost=cost, own=own)
     for body in links(head):
         yield from _under(body.get("effect", {}), words)
@@ -124,6 +126,17 @@ def _chain(
                 )
 
 
+def _lines_behind(head: dict, words: str) -> Iterator[str]:
+    """The printed lines of their own that phase hangs on an instruction of ``head`` and
+    parks whole: "<ability word> — If <condition>, instead ~ deals ..."."""
+    for body in links(head):
+        said = body.get("description")
+        if not isinstance(said, str) or said != parked(body):
+            continue
+        if doc.standing_at(said, words) is None:
+            yield said
+
+
 def places(rec: dict) -> Iterator[Place]:
     """Each place of ``rec``."""
     words = str(rec.get("oracle_text") or "")
@@ -133,6 +146,9 @@ def places(rec: dict) -> Iterator[Place]:
             paid = {"mana": rec.get("mana_cost"), "more": rec.get("additional_cost")}
             if spell and (mode := _mode(rec, node)) is not None:
                 yield from _chain(node, mode, None, behind=False, cost=paid, own=True)
+                continue
+            if spell and (line := _left_over(rec, node)) is not None:
+                yield from _chain(node, line, None, behind=False, cost=paid, own=True)
                 continue
             if (said := _chapter(node, words)) is not None:
                 yield from _chain(node["execute"], said, None, behind=False, own=True)
@@ -158,3 +174,18 @@ def _mode(rec: dict, node: dict) -> str | None:
     return next(
         (str(w) for w, mode in zip(said, modes, strict=True) if mode is node), None
     )
+
+
+def _left_over(rec: dict, node: dict) -> str | None:
+    """The words of the one printed line that no node of ``rec`` holds, where ``node``
+    is the one ability phase gives no words and parks nothing of: phase has none for a
+    line about damage that can't be prevented, or is."""
+    held = [held for name in FIELDS for held in rec.get(name) or ()]
+    without = [other for other in held if not other.get("description")]
+    if len(without) != 1 or without[0] is not node or any(map(parked, links(node))):
+        return None
+    printed = str(rec.get("oracle_text") or "")
+    lines = [printed[slice(*span)] for span in doc.lines(printed)]
+    said = [str(other["description"]) for other in held if other is not node]
+    left = [line for line in lines if not any(doc.says_the_line(w, line) for w in said)]
+    return left[0] if len(left) == 1 else None

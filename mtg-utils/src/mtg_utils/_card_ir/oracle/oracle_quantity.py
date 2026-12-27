@@ -217,6 +217,25 @@ def those(ctx: ParseContext) -> comb.Parser[dict]:
     return map_opt(say("of those", _SEVERAL), told)
 
 
+def _buried(ctx: ParseContext) -> comb.Parser[dict]:
+    """ "Creature card put into your graveyard this way": of the cards the instruction
+    before moved there."""
+    if ctx.this_way != "put into a graveyard":
+        return comb.alt()
+
+    def count(read: list) -> dict | None:
+        kinds, _joints = read[0]
+        one = kinds[0]
+        if len(kinds) != 1 or one.controller or one.properties:
+            return None
+        into = {"filter": one.node(), "destination": "Graveyard"}
+        return _ref("FilteredTrackedSetSize", **into)
+
+    whose = one_of(dict.fromkeys(("a", "your", "their"), True))
+    where = say("put into", whose, "graveyard this way")
+    return map_opt(say(filters(ctx, moved=True), where), count)
+
+
 def _devoured(ctx: ParseContext) -> comb.Parser[dict]:
     """ "Creature it devoured", "Goblins it devoured": what this permanent sacrificed to
     its devour ability as it entered (CR 702.82b), a slot of ours. Without a filter it
@@ -327,6 +346,18 @@ _SPELLS_CAST = say(comb.opt(SPELL_KIND), SPELLS, "you've cast", WINDOW).map(
         "qty": spells_cast("Controller", read[0], window=read[2]),
     }
 )
+_ALL_BUT_ONE = comb.tag(" other than the first")
+
+
+def _spells_you_cast(s: str) -> tuple[dict, str] | None:
+    """Those spells, all of them or "other than the first": one fewer, in phase's form
+    of "each creature blocking it beyond the first" (Balduvian War-Makers)."""
+    cast = _SPELLS_CAST.run(s)
+    first = _ALL_BUT_ONE.run(cast[1]) if cast else None
+    if cast is None or first is None:
+        return cast
+    fewer = {"type": "Offset", "inner": cast[0], "offset": -1}
+    return {"type": "ClampMin", "inner": fewer, "minimum": 0}, first[1]
 
 
 def player(controller: str | None) -> dict:
@@ -368,10 +399,11 @@ def counted(ctx: ParseContext) -> comb.Parser[dict]:
     def go(s: str) -> tuple[dict, str] | None:  # built where the words come to it
         zones = comb.alt(_IN_A_ZONE, _OF_A_KEYWORD)
         kinds = (
+            _buried(ctx),
             _devoured(ctx),
             _doors(ctx),
             _DEEDS,
-            _SPELLS_CAST,
+            comb.Parser(_spells_you_cast),
             _objects(ctx),
             those(ctx),
         )

@@ -6929,6 +6929,14 @@ the 52 lines are in `~/mtg/tuner-work/cause-graph/impact/unread-top-numbers/`.
 - "Counters put on it this turn" (Kid Loki) holds the card's own trigger alone, and Warden of the Grove's X is one
   counter whatever turn it is: both LOW.
 
+## Left by `unread-top-parser` (2026-12-26)
+
+- Grinning Totem goes into the preset `self-mill`, wrong: the card it takes is the opponent's and goes to its owner's graveyard
+  (CR 400.3). `_analysis/lanes/graveyard_lifeloss.py`, `self_mill_fill`, takes every move of a tracked set to a graveyard for the
+  rest of what you revealed; the parser's rule for it writes the first that is not.
+- Flywheel Racer's mana is left out, its line open: the number counts an "activate only if" ability once, not once in each turn
+  cycle its Vehicle is crewed (`body_presence.crewable` is not read there).
+
 ## Settled: don't re-suggest
 
 - **What `arena-crosscheck` doesn't check: recorded limits of the tool** (Dan,

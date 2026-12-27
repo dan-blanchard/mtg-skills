@@ -99,6 +99,8 @@ def map_opt[T, U](parser: comb.Parser[T], f: Callable[[T], U | None]) -> comb.Pa
 
 #: What stands between the words any one of which will do: "blue or red".
 ANY_OF = (" or ", " and/or ")
+#: The joints of a list of which each one is meant.
+ALL_OF = (", and ", ", ", " and ")
 #: The two words that join two of a kind, by phase's word for both.
 JOINED = {"and": "And", "or": "Or"}
 
@@ -224,7 +226,7 @@ PLAIN_KEYWORDS = {
 #: A keyword that is one word of the rules and nothing beside it (CR 702).
 KEYWORD = one_of(PLAIN_KEYWORDS)
 #: "flying", "trample and haste", "flying, vigilance, and lifelink".
-KEYWORDS = separated(KEYWORD, ", and ", ", ", " and ").map(lambda read: read[0])
+KEYWORDS = separated(KEYWORD, *ALL_OF).map(lambda read: read[0])
 
 #: The kinds of counter the pool prints on an object (CR 122.1), by the name phase
 #: keeps for each: the word itself, but for the two that change a size by one.

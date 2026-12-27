@@ -50,7 +50,7 @@ if TYPE_CHECKING:
         U_relation,
         U_scope,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_separator import (
+    from mtg_utils._card_ir.mirror.generated.g16_selection_constraint import (
         U_source,
         U_stickers,
     )

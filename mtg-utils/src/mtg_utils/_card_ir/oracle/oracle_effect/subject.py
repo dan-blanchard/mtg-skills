@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from mtg_utils._card_ir import _combinators as comb
-from mtg_utils._card_ir.oracle.context import PARENT, ParseContext
+from mtg_utils._card_ir.oracle.context import PARENT, UNTOLD, ParseContext
 from mtg_utils._card_ir.oracle.oracle_effect.body import Arm, Body, on
 from mtg_utils._card_ir.oracle.oracle_nom import (
     DURATION,
@@ -69,6 +69,16 @@ def _changed(size: tuple | None, keywords: list[str]) -> list[dict]:
     return [*(sized if size else []), *held]
 
 
+def changes_of(effect: dict) -> list[dict]:
+    """What an effect for a while changes, as the one static ability of it says that:
+    nothing where it has another number of them, or its size is counted."""
+    if effect["type"] in ("Pump", "PumpAll"):
+        size = tuple(effect[side].get("value") for side in ("power", "toughness"))
+        return _changed(size, []) if all(isinstance(n, int) for n in size) else []
+    statics = effect.get("static_abilities") or ()
+    return statics[0]["modifications"] if len(statics) == 1 else []
+
+
 def _side(side: int | dict) -> dict:
     """A side as a pump of one size alone holds it."""
     if isinstance(side, dict):
@@ -128,19 +138,45 @@ def _for_a_while(who: comb.Parser[Thing], what: comb.Parser) -> comb.Parser[Body
     return comb.alt(behind, front)
 
 
+_SIZE = say(_GETS, SIZE_CHANGE).map(lambda r: (r[1], []))
+_KEYWORDS = say(_GAINS, KEYWORDS).map(lambda r: (None, r[1]))
+_CHANGE = comb.alt(
+    say(_GETS, SIZE_CHANGE, "and", _GAINS, KEYWORDS).map(lambda r: (r[1], r[3])),
+    say(_GAINS, KEYWORDS, "and", _GETS, SIZE_CHANGE).map(lambda r: (r[3], r[1])),
+    _SIZE,
+    _KEYWORDS,
+)
+
+
 def gets_or_gains(ctx: ParseContext) -> comb.Parser[Body]:
     """ "<object> gets +N/+N [and gains <keywords>] until end of turn", and the two
     verbs of the one subject the other way round."""
-    both = comb.alt(
-        say(_GETS, SIZE_CHANGE, "and", _GAINS, KEYWORDS).map(lambda r: (r[1], r[3])),
-        say(_GAINS, KEYWORDS, "and", _GETS, SIZE_CHANGE).map(lambda r: (r[3], r[1])),
-    )
-    size = say(_GETS, SIZE_CHANGE).map(lambda r: (r[1], []))
-    keywords = say(_GAINS, KEYWORDS).map(lambda r: (None, r[1]))
-    what = comb.alt(both, size, keywords).map(
+    what = _CHANGE.map(
         lambda changed: lambda thing, lasts: _boost(thing, *changed, lasts)
     )
     return _for_a_while(_whom(ctx), what)
+
+
+def two_for_a_while(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "~ gets +1/+0 and creatures you control gain trample until end of turn": two
+    subjects, each with its own change, and one "until end of turn" for both, behind or
+    in front."""
+
+    def two(s: str) -> tuple[tuple, str] | None:
+        first = say(_whom(ctx), _CHANGE, "and").run(s)
+        if first is None:
+            return None
+        (thing, change), rest = first
+        second = say(_whom(ctx.after(thing.named())), _CHANGE).run(rest[1:])
+        return second and (((thing, change), tuple(second[0])), second[1])
+
+    def bodies(both: tuple, lasts: str) -> Body:
+        one, other = (_boost(thing, *change, lasts) for thing, change in both)
+        return replace(one, also=other, acted_on=UNTOLD)
+
+    behind = say(comb.Parser(two), DURATION).map(lambda r: bodies(*r))
+    front = say(DURATION, ",", comb.Parser(two)).map(lambda r: bodies(r[1], r[0]))
+    return comb.alt(behind, front)
 
 
 # ── A base size ──────────────────────────────────────────────────────────────
@@ -175,4 +211,5 @@ def has_base_size(ctx: ParseContext) -> comb.Parser[Body]:
     return _for_a_while(_whom(ctx), what)
 
 
-ARMS: tuple[Arm, ...] = (gets_or_gains, has_base_size)
+#: The two before the one, which would leave the second without its "until end of turn".
+ARMS: tuple[Arm, ...] = (two_for_a_while, gets_or_gains, has_base_size)

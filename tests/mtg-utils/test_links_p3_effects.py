@@ -190,8 +190,11 @@ def test_the_lock_falls_where_its_creature_pays() -> None:
 
 
 def test_the_wolf_s_trample_adds_to_its_own_power() -> None:
+    # +1/+0 and the team's trample, on the attacks beside a creature of power 4: .02 of
+    # its turns on turn 3, .19 on turn 6 (Heir of the Wilds' +1/+1 on the same: .09)
     wolf = test_card("Wargling")
-    assert 0.24 <= _figure(wolf, "boost", "yours") <= 0.36
+    # (.06 with both on himself, as phase has it)
+    assert 0.07 <= _figure(wolf, "boost", "yours") <= 0.11
 
 
 @pytest.mark.parametrize(

@@ -132,7 +132,17 @@ SLOTS: tuple[Slot, ...] = (
     Slot(
         name="FilterProp::DoubleFaced",
         looks=(Look(says="DoubleFaced"),),
-        nodes=(Node(at="properties", node={"type": "DoubleFaced"}),),
+        nodes=(
+            Node(at="properties", node={"type": "DoubleFaced"}),
+            Node(
+                at="conditions",
+                node={
+                    "type": "RevealedHasCardType",
+                    "card_types": [],
+                    "additional_filter": {"type": "DoubleFaced"},
+                },
+            ),
+        ),
     ),
     Slot(
         name="Effect::LookAtFaceDown",

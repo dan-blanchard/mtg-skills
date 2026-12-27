@@ -2471,6 +2471,12 @@
     },
     {
       "ckey": "additional_filter",
+      "tag": "DoubleFaced",
+      "count": 1,
+      "fields": {}
+    },
+    {
+      "ckey": "additional_filter",
       "tag": "IsChosenCreatureType",
       "count": 3,
       "fields": {}
@@ -7337,6 +7343,25 @@
     },
     {
       "ckey": "conditions",
+      "tag": "RevealedHasCardType",
+      "count": 2,
+      "fields": {
+        "additional_filter": {
+          "kinds": [
+            "tagged"
+          ],
+          "seen": 1
+        },
+        "card_types": {
+          "kinds": [
+            "list"
+          ],
+          "seen": 2
+        }
+      }
+    },
+    {
+      "ckey": "conditions",
       "tag": "ScopedPlayerMatches",
       "count": 16,
       "fields": {
@@ -9275,13 +9300,13 @@
     {
       "ckey": "counter_match",
       "tag": "OfType",
-      "count": 23,
+      "count": 24,
       "fields": {
         "data": {
           "kinds": [
             "str"
           ],
-          "seen": 23
+          "seen": 24
         }
       }
     },
@@ -17986,7 +18011,7 @@
     {
       "ckey": "mode",
       "tag": "Mandatory",
-      "count": 2853,
+      "count": 2854,
       "fields": {}
     },
     {
@@ -23533,13 +23558,13 @@
     {
       "ckey": "quantity_modification",
       "tag": "Plus",
-      "count": 20,
+      "count": 21,
       "fields": {
         "value": {
           "kinds": [
             "int"
           ],
-          "seen": 20
+          "seen": 21
         }
       }
     },
@@ -25535,6 +25560,12 @@
       "ckey": "subject",
       "tag": "EventSource",
       "count": 5,
+      "fields": {}
+    },
+    {
+      "ckey": "subject",
+      "tag": "EventTarget",
+      "count": 1,
       "fields": {}
     },
     {
@@ -32256,7 +32287,7 @@
     },
     {
       "ckey": "replacement",
-      "count": 176,
+      "count": 177,
       "fields": {
         "combat_scope": {
           "kinds": [
@@ -32269,13 +32300,25 @@
             "null",
             "tagged"
           ],
-          "seen": 176
+          "seen": 177
         },
         "consume_on_apply": {
           "kinds": [
             "bool"
           ],
           "seen": 79
+        },
+        "counter_match": {
+          "kinds": [
+            "tagged"
+          ],
+          "seen": 1
+        },
+        "counter_replacement_subject": {
+          "kinds": [
+            "str"
+          ],
+          "seen": 1
         },
         "damage_modification": {
           "kinds": [
@@ -32301,7 +32344,7 @@
             "null",
             "str"
           ],
-          "seen": 176
+          "seen": 177
         },
         "destination_zone": {
           "kinds": [
@@ -32313,14 +32356,14 @@
           "kinds": [
             "str"
           ],
-          "seen": 176
+          "seen": 177
         },
         "execute": {
           "kinds": [
             "null",
             "struct"
           ],
-          "seen": 176
+          "seen": 177
         },
         "expiry": {
           "kinds": [
@@ -32332,13 +32375,13 @@
           "kinds": [
             "tagged"
           ],
-          "seen": 176
+          "seen": 177
         },
         "quantity_modification": {
           "kinds": [
             "tagged"
           ],
-          "seen": 1
+          "seen": 2
         },
         "shield_kind": {
           "kinds": [
@@ -32363,7 +32406,13 @@
             "null",
             "tagged"
           ],
-          "seen": 176
+          "seen": 177
+        },
+        "valid_player": {
+          "kinds": [
+            "str"
+          ],
+          "seen": 1
         }
       }
     },

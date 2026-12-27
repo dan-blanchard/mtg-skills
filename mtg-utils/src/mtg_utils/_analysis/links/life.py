@@ -973,7 +973,12 @@ def _asks_for_a_permanent(read: _Read, node: object) -> bool:
         condition = getattr(condition, "inner", None)
     if tag_of(condition) != "TargetMatchesFilter":
         return False
-    arms = or_arms(getattr(condition, "filter", None))
+    return _permanents_alone(getattr(condition, "filter", None))
+
+
+def _permanents_alone(node: object) -> bool:
+    """Whether every kind the filter ``node`` allows is one a player has no part in."""
+    arms = or_arms(node)
     return bool(arms) and all(filter_core_types(arm) for arm in arms)
 
 
@@ -994,8 +999,7 @@ def _is_that_permanent(read: _Read, node: object) -> bool:
     permanent": Torch the Tower)."""
     for earlier in _before(read, node):
         if tag_of(earlier) in ("DealDamage", "TargetOnly"):
-            arms = or_arms(getattr(earlier, "target", None))
-            return bool(arms) and all(filter_core_types(arm) for arm in arms)
+            return _permanents_alone(getattr(earlier, "target", None))
     return False
 
 

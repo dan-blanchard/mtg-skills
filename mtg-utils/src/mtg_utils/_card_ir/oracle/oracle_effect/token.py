@@ -17,6 +17,7 @@ from mtg_utils._card_ir.oracle.context import (
 from mtg_utils._card_ir.oracle.oracle_effect.body import CONTROLLER, Arm, Body
 from mtg_utils._card_ir.oracle.oracle_effect.subject import _digits, static
 from mtg_utils._card_ir.oracle.oracle_nom import (
+    ALL_OF,
     AMOUNT,
     COLOR,
     KEYWORDS,
@@ -44,7 +45,7 @@ _SIZE = comb.alt(
     comb.value(({"type": "Quantity", "value": X},) * 2, lit("X/X")),
 )
 _COLORS = comb.alt(
-    separated(COLOR, ", and ", ", ", " and ").map(lambda read: read[0]),
+    separated(COLOR, *ALL_OF).map(lambda read: read[0]),
     comb.value([], lit("colorless")),
 )
 
@@ -53,6 +54,19 @@ def _several(s: str) -> tuple[list[str], str] | None:
     """One subtype or two: "Soldier", "Elf Warrior"."""
     read = say(SUBTYPE, comb.opt(SUBTYPE), comb.opt(SUBTYPE)).run(s)
     return ([name for name in read[0] if name], read[1]) if read else None
+
+
+#: The tokens the instruction before made.
+_JUST_MADE = {"type": "LastCreated"}
+
+
+def of_those_tokens(body: dict) -> dict:
+    """ "Those tokens have ...", whose tokens phase parked: it took the set handed on
+    before them for "those"."""
+    effect = body["effect"]
+    held = [{**one, "affected": _JUST_MADE} for one in effect["static_abilities"]]
+    said = {"static_abilities": held, "duration": "Permanent", "target": _JUST_MADE}
+    return {**body, "effect": {**effect, **said}}
 
 
 def _token(owner: dict, count: int | dict, *, tapped: bool, **said: object) -> Body:
@@ -64,7 +78,7 @@ def _token(owner: dict, count: int | dict, *, tapped: bool, **said: object) -> B
         "enters_attacking": False,
         **said,
     }
-    one = Named({"type": "LastCreated"}, frozenset({"token"}))
+    one = Named(_JUST_MADE, frozenset({"token"}))
     if isinstance(count, dict):  # "where X is its power": of what was named before
         return Body(effect)
     return Body(effect, acted_on=one if count == 1 else UNTOLD)

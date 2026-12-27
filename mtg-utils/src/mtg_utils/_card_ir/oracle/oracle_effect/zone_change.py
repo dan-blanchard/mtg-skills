@@ -203,6 +203,31 @@ CHOSEN_AND_THE_REST = say(
 )
 
 
+_TAPPED_THERE = {"primary_destination": "Battlefield", "primary_enter_tapped": True}
+#: The count of a search for two cards, as phase has it.
+TWO_AT_MOST = (fixed(2), {"type": "UpTo", "max": fixed(2)})
+_PUT_ONE = say("put one", comb.opt(say("of", one_of({"them": 1, "those cards": 1}))))
+#: "onto the battlefield tapped and the other into your hand, then shuffle".
+_HERE_AND_THERE = say(
+    one_of(
+        {
+            "onto the battlefield tapped": _TAPPED_THERE,
+            "into your hand": {"primary_destination": "Hand"},
+        }
+    ),
+    "and the other",
+    one_of({"into your hand": "Hand", "into your graveyard": "Graveyard"}),
+    ", then shuffle",
+).map(lambda read: {**read[0], "primary_count": 1, "rest_destination": read[1]})
+
+
+def one_and_the_other(s: str) -> tuple[dict, str] | None:
+    """ "Put one of them onto the battlefield tapped and the other into your hand, then
+    shuffle", of the two cards a search found: phase's ``SearchDestinationSplit``."""
+    one = _PUT_ONE.run(s)
+    return comb.preceded(comb.tag(" "), _HERE_AND_THERE).run(one[1]) if one else None
+
+
 _HOME = one_of({"to its owner's hand": 1, "to their owners' hands": 2})
 #: Whose control a card returned to the battlefield enters under. Where nothing is
 #: said it is the player's the effect instructs (CR 110.2a).
@@ -274,6 +299,19 @@ def put_the_card(ctx: ParseContext) -> comb.Parser[Body]:
     return map_opt(say("put", already_named(ctx), one_of(where)), body)
 
 
+def bury_the_unplayed(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "put them into your graveyard", of the cards exiled to be played that still are
+    in exile: a card goes to its owner's graveyard whoever puts it there (CR 400.3)."""
+    if ctx.unplayed is None:
+        return comb.alt()
+    them = Thing(ctx.unplayed, "named", frozenset({"card"}))
+    body = Body({**_moved(them, "Graveyard", ctx), "origin": "Exile"})
+    it = one_of({"it": "one", "them": "many"})
+    whose = one_of({"your": "you", "its owner's": "one", "their owners'": "many"})
+    yard = one_of({"graveyard": "one", "graveyards": "many"})
+    return say("put", it, "into", whose, yard).map(lambda _read: body)
+
+
 def each_returns_all(_ctx: ParseContext) -> comb.Parser[Body]:
     """ "each player returns all creature cards from their graveyard to the
     battlefield"."""
@@ -299,5 +337,6 @@ ARMS: tuple[Arm, ...] = (
     return_to_hand,
     return_to_battlefield,
     put_the_card,
+    bury_the_unplayed,
     each_returns_all,
 )

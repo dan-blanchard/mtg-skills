@@ -14,8 +14,13 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from mtg_utils._card_ir import _combinators as comb
-from mtg_utils._card_ir.oracle.context import ParseContext
-from mtg_utils._card_ir.oracle.oracle_condition import condition, lower
+from mtg_utils._card_ir.oracle.context import SELF, ParseContext
+from mtg_utils._card_ir.oracle.oracle_condition import (
+    condition,
+    lower,
+    spoken_of,
+)
+from mtg_utils._card_ir.oracle.oracle_cost import by_paying
 from mtg_utils._card_ir.oracle.oracle_effect.subject import static
 from mtg_utils._card_ir.oracle.oracle_nom import lit, map_opt, one_of, say
 from mtg_utils._card_ir.oracle.oracle_target import (
@@ -87,9 +92,12 @@ _NOR_ITS_ABILITIES = comb.preceded(
     _EXEMPT,
 ).map(_not_activated)
 _CANNOT = say("can't", one_of(_CANT)).map(lambda read: read[0])
+_NOT_TURNED_UP = comb.value(
+    (_Verb("CantBeTurnedFaceUp"),), say("can't", "be turned face up")
+)
 
 #: What stands behind the object of a line.
-_DOES = comb.alt(_NOR_ITS_ABILITIES, _CANNOT)
+_DOES = comb.alt(_NOR_ITS_ABILITIES, _NOT_TURNED_UP, _CANNOT)
 
 
 # ── How long ─────────────────────────────────────────────────────────────────
@@ -126,6 +134,36 @@ def _of_an_object(ctx: ParseContext) -> comb.Parser[Nodes]:
     return comb.Parser(go)
 
 
+def _all_must_block(ctx: ParseContext) -> comb.Parser[Nodes]:
+    """ "all creatures able to block enchanted creature do so" (CR 509.1c)."""
+    whom = comb.alt(already_named(ctx), group(ctx), bare_group(ctx))
+    said = say("all creatures", "able to block", whom, "do so")
+    must = _Verb("MustBeBlockedByAll", of=lambda _affected: {})
+    return said.map(lambda read: _made(read[0], (must,), None))
+
+
+def _as_long_as(ctx: ParseContext) -> comb.Parser[Nodes]:
+    """ "As long as <condition>, <the rest of the line>": the condition is of each of
+    its nodes, and what it speaks of is what "it" is behind it."""
+
+    def go(s: str) -> tuple[Nodes, str] | None:
+        asks = comb.seq(comb.tag("as long as "), condition(ctx), comb.tag(", ")).run(s)
+        if asks is None:
+            return None
+        (_as, asked, _comma), rest = asks
+        node = lower(asked, "static", ctx)
+        about = replace(ctx, event=spoken_of(asked) or ctx.event)
+        read = comb.alt(*(arm(about) for arm in _BEHIND_A_CONDITION)).run(rest)
+        if node is None or read is None:
+            return None
+        nodes, rest = read
+        if any(held["condition"] for _list, held in nodes):
+            return None
+        return tuple((at, {**held, "condition": node}) for at, held in nodes), rest
+
+    return comb.Parser(go)
+
+
 # ── What a player can't do with an object ────────────────────────────────────
 
 
@@ -145,8 +183,37 @@ def _opponents_cannot(ctx: ParseContext) -> comb.Parser[Nodes]:
     return said.map(lambda read: _made(read[1], read[0], None))
 
 
+# ── The card itself, cast from the graveyard ─────────────────────────────────
+
+_FROM_THE_YARD = say(
+    "you may cast",
+    one_of({"this card": SELF, "~": SELF}),
+    "from your graveyard",
+    comb.Parser(by_paying),
+    "rather than paying",
+    "its mana cost",
+)
+
+
+def _cast_for_another_cost(_ctx: ParseContext) -> comb.Parser[Nodes]:
+    """ "You may cast ~ from your graveyard by paying {B}{B} and sacrificing two
+    creatures rather than paying its mana cost." (CR 118.9)."""
+
+    def node(read: list) -> Nodes:
+        cost = {"cost": read[1], "mode": "Alternative"}
+        may = {"frequency": "Unlimited", "play_mode": "Cast", "extra_cost": cost}
+        made = static({"GraveyardCastPermission": may}, SELF, [], None)
+        return ((STATIC, {**made, "active_zones": ["Graveyard"]}),)
+
+    return _FROM_THE_YARD.map(node)
+
+
+_BEHIND_A_CONDITION = (_all_must_block, _of_an_object)
 #: An arm reads a whole line, but for its full stop.
 ARMS: tuple[Callable[[ParseContext], comb.Parser[Nodes]], ...] = (
     _opponents_cannot,
+    _all_must_block,
     _of_an_object,
+    _as_long_as,
+    _cast_for_another_cost,
 )

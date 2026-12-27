@@ -978,9 +978,13 @@ def _casts(link: BoostLink, card: dict, board: Board, noted: list[str]) -> float
 def rider(link: BoostLink, card: dict) -> bool:
     """Whether ``link`` is a second effect under a condition of its own, beside an
     unconditional one of the same unit that the numbers read: nobody sizes it, so it
-    takes :data:`CONDITIONAL` and never the first effect's figure."""
+    takes :data:`CONDITIONAL` and never the first effect's figure. What one payment
+    buys with it ("If you do, ~ gets +2/+1 and creatures you control gain haste") is as
+    conditional as it is."""
     return link.conditional and any(
-        lk.unit == link.unit and one_turn(lk) and not (lk.conditional or lk.parked)
+        lk.unit == link.unit
+        and one_turn(lk)
+        and not (lk.conditional or lk.parked or lk.price)
         for lk in card_boost_links(card)
     )
 

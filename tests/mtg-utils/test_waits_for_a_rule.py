@@ -18,7 +18,7 @@ from mtg_utils._card_ir.open_lines import open_rows
 HERE = Path(__file__).parent
 
 #: take a row out and lower this; never raise it
-MOST = 58
+MOST = 40
 
 #: phase drops these cards' words with no mark: the line waits while the record's
 #: field still does not say the word
@@ -26,8 +26,6 @@ DROPPED = {
     "Security Rhox": ("casting_options", "Treasure"),
     # the Wizard token's own "{1}, Sacrifice this token: Counter ..." is not typed
     "Mage's Attendant": ("triggers", '"type": "Counter"'),
-    # the trigger's whole sentence stands as an unknown mode
-    "Cat Collector": ("triggers", '"mode": "LifeGained"'),
 }
 
 
@@ -73,6 +71,7 @@ def test_every_listed_test_exists():
     assert listed - found == set()
 
 
+# invariant: the list is held to what still waits, before and after a slice
 def test_every_listed_card_still_has_a_line_waiting():
     marked = {row["card"] for row in open_rows().values()}
     cards = {card for rule, card, _test in waiting_rows() if rule != "learn"}

@@ -87,7 +87,7 @@ if TYPE_CHECKING:
         S_rulings,
         U_sacrifice_filter,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_separator import (
+    from mtg_utils._card_ir.mirror.generated.g16_selection_constraint import (
         S_static_abilities,
         U_solve_condition,
         U_source_filter,

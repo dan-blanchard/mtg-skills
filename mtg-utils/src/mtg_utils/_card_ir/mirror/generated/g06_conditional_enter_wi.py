@@ -24,6 +24,7 @@ from mtg_utils._card_ir.mirror.runtime import (
 
 if TYPE_CHECKING:
     from mtg_utils._card_ir.mirror.generated.g03_activation_restricti import (
+        U_additional_filter,
         U_amount,
     )
     from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
@@ -71,7 +72,7 @@ if TYPE_CHECKING:
         U_scaling,
         U_selection,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_separator import (
+    from mtg_utils._card_ir.mirror.generated.g16_selection_constraint import (
         U_subject,
         U_tap_display,
     )
@@ -324,6 +325,13 @@ class T_conditions__QuantityQuality(TypedMirrorNode):
     _tag: ClassVar[str | None] = "QuantityQuality"
     quality: U_quality
     quantity: U_quantity
+
+
+@dataclass(frozen=True)
+class T_conditions__RevealedHasCardType(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "RevealedHasCardType"
+    card_types: list[MirrorVariant]
+    additional_filter: U_additional_filter = MISSING
 
 
 @dataclass(frozen=True)
@@ -884,6 +892,7 @@ type U_conditions = (
     | T_conditions__QuantityCheck
     | T_conditions__QuantityComparison
     | T_conditions__QuantityQuality
+    | T_conditions__RevealedHasCardType
     | T_conditions__ScopedPlayerMatches
     | T_conditions__SourceAttackedThisCombat
     | T_conditions__SourceEnteredThisTurn

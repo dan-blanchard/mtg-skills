@@ -6761,6 +6761,29 @@
    "decision": "74, 75, 80",
    "example": "Rat King, Verminister",
    "mark": "quick pass R2N.step.c6: a second copy of the card returned"
+  },
+  {
+   "id": "R2E.colorless_creature.j2",
+   "word": "errs.ERRS",
+   "family": "every",
+   "formula": "colorless creatures in the average deck, not in the deck that plays this one; face-down creatures are not among them",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the reading is the reader's own; the row says which way it errs"
+   },
+   "asks": {
+    "conditions": [
+     "Creature & ColorCount:EQ:0"
+    ],
+    "events": [],
+    "looked": ""
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "LOW: a deck that plays such a card holds more colorless creatures than the average deck, and a face-down creature is colorless too",
+   "decision": "267",
+   "example": "Ghostfire Blade"
   }
  ],
  "beyond": {

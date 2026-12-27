@@ -100,7 +100,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     since_your_last_turn,
     tag_of,
     token_creator_side,
-    trigger_constraint_tag,
     trigger_def_event,
     triggers_once_an_object,
     unit_repeats,
@@ -723,7 +722,7 @@ def links_of(
             gated, on_turns = (
                 _timing_words(tree, unit, node, price) if conditional else (False, "")
             )
-            if gains and trigger_constraint_tag(unit.node) == "OnlyDuringYourTurn":
+            if gains and boosts.on_your_turn(unit.node):
                 on_turns = "own"
             link = BodyLink(
                 made_in=f"{tree.name}|{index}",

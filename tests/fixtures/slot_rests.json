@@ -337,6 +337,57 @@
       }
     },
     {
+      "card": "Invasion of Pyrulea",
+      "starts": "When this Siege enters",
+      "exchanged": [
+        "double-faced",
+        "creature"
+      ],
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "Scry",
+            "count": {
+              "type": "Fixed",
+              "value": 3
+            },
+            "target": {
+              "type": "Controller"
+            }
+          },
+          "sub_ability": {
+            "effect": {
+              "type": "RevealTop",
+              "player": {
+                "type": "Controller"
+              },
+              "count": 1
+            },
+            "sub_ability": {
+              "effect": {
+                "type": "Draw",
+                "count": {
+                  "type": "Fixed",
+                  "value": 1
+                },
+                "target": {
+                  "type": "Controller"
+                }
+              },
+              "condition": {
+                "type": "RevealedHasCardType",
+                "card_types": [
+                  "Land",
+                  "Creature"
+                ]
+              }
+            }
+          }
+        },
+        "asks": null
+      }
+    },
+    {
       "card": "Smoke Teller",
       "starts": "{1}{U}",
       "exchanged": [

@@ -41,6 +41,7 @@ untap.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from itertools import takewhile
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.card_reads import card_read
@@ -191,8 +192,22 @@ class Rider(NamedTuple):
     one: bool = False
 
 
+def chooses_one_of_them(node: object) -> bool:
+    """Whether ``node`` chooses one of the targets of the instruction before it."""
+    among = getattr(node, "candidate_source", None)
+    return (
+        tag_of(node) == "ChooseFromZone"
+        and "ParentTargets" in (among, tag_of(among))
+        and getattr(node, "count", None) == 1
+    )
+
+
 def _one_of_several(unit: AbilityUnit, node: object) -> bool:
-    """Whether the instruction ``node`` names its own number of the tapped, one."""
+    """Whether the instruction ``node`` names its own number of the tapped, one, or one
+    of them was chosen for it (phase's ``ChooseFromZone`` among the targets)."""
+    before = [c.node for c in takewhile(lambda c: c.node is not node, unit.effects)]
+    if before and chooses_one_of_them(before[-1]):
+        return True
     several = effect_wrapper_field(unit.node, node, "multi_target")
     most = getattr(several, "max", None)
     return tag_of(most) == "Fixed" and getattr(most, "value", None) == 1
