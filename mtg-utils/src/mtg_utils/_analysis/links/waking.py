@@ -7,7 +7,7 @@ by a line that also lays a counter on it. Read by :mod:`animated`; no number but
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
@@ -63,14 +63,15 @@ def brought(
     unit: AbilityUnit,
     used: Mapping[int, float],
     weights: Sequence[tuple[int, float]],
-    crewed: Mapping[int, float],
+    crewed: Callable[[int, int], float],
     counters: int,
     board: Board,
 ) -> float:
     """What a waking with ``counters`` +1/+1 counters brings a Vehicle over a game: each
     use half a round of the body it is then (all the counters laid by earlier uses on
-    it, whole ones alone) over what it is worth ``crewed`` that turn, less the creatures
-    the use taps, never below 0."""
+    it, whole ones alone) over what it is worth ``crewed`` that turn with the same
+    counters (what those add is the boost number's), less the creatures the use taps,
+    never below 0."""
     half, taps = qp.factor(qp.row(GROWN)), tapped_creatures(unit)
     total = laid = 0.0
     for turn, weight in weights:
@@ -91,7 +92,7 @@ def brought(
             )
         )
         price = taps * bp._plain_rent("yours", 1, turn)  # noqa: SLF001
-        total += share * max(0.0, half * (whole - crewed.get(turn, 0.0)) - price)
+        total += share * max(0.0, half * (whole - crewed(turn, grown)) - price)
     return total
 
 

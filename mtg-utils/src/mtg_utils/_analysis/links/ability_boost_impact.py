@@ -1599,6 +1599,9 @@ def _unit_boost(
             open_case, card, board, lifted=lifted, alone=alone, level=level, when=there
         )
         return bi.if_solved(got, link) if got.value else got
+    if bi.read_by_its_body(link, card):
+        # (a Vehicle its own line wakes and gives flying: the body it is then)
+        return bi.Part(ABILITY, link.unit, link.ability, word=bi.ITS_BODY)
     if (on := bi.awake_on(link, card, board)) is not None:
         got = _unit_boost(
             replace(link, awake=True),

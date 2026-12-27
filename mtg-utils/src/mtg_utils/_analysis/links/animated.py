@@ -727,9 +727,13 @@ def _woken(card: dict, how: Becomes, board: Board) -> float:
         for turn, q in lim.counted_uses(read, card, board):
             used[turn] = used.get(turn, 0.0) + q * lim.chance(link)
     if how.body is not None:
-        weights = bp.weights(card, board)
-        crewed = {turn: _crewed(base, board, turn) for turn, _weight in weights}
-        unit = tree.units[how.units[0]]
+        unit, weights = tree.units[how.units[0]], bp.weights(card, board)
+
+        def crewed(turn: int, grown: int) -> float:
+            size = (base.power or 0) + grown, (base.toughness or 0) + grown
+            body = replace(base, power=size[0], toughness=size[1])
+            return _crewed(body, board, turn)
+
         return waking.brought(
             how.body, unit, used, weights, crewed, how.counters, board
         )

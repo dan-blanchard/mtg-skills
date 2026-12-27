@@ -1362,10 +1362,22 @@ def _body_word(body: CreatureBody) -> str:
     return UNREAD_BODY if bp.kind_of(body) is None else ""
 
 
-def _its_body(link: BoostLink, card: dict) -> bool:
+def _stays_past_its_waking(card: dict) -> bool:
+    """Whether a counter that a Vehicle's own line lays as it wakes it is there on other
+    turns of the Vehicle as a creature: one that can be crewed too (CR 702.122a). The
+    body presence reads the turn it was woken (:mod:`waking`), this number the rest."""
+    from mtg_utils._analysis.links.animated import GROWN, becomes
+
+    how = becomes(card)
+    return how is not None and how.kind == GROWN and card_body(card).crew is not None
+
+
+def read_by_its_body(link: BoostLink, card: dict) -> bool:
     """Whether the body presence reads the link's unit as the card's own body
     (:data:`ITS_BODY`)."""
     if link.who != "self":
+        return False
+    if link.held == COUNTER and _stays_past_its_waking(card):
         return False
     face, _bar, index = link.unit.rpartition("|")
     front = str(card.get("name") or "").partition(" // ")[0]
@@ -1449,7 +1461,7 @@ def unsized_word(link: BoostLink, card: dict) -> str:
         return PARKED_WORD
     if word := uncounted_ask(link, card):
         return word
-    if _its_body(link, card):
+    if read_by_its_body(link, card):
         return ITS_BODY
     if _attached(link):
         return _attached_word(link, card)
@@ -5345,7 +5357,7 @@ def its_own_statics(
     for link in card_boost_links(card):
         if link.held != STATIC or link.conditional or link.side != "yours":
             continue
-        if _its_body(link, card) or not _own_creature(link, card):
+        if read_by_its_body(link, card) or not _own_creature(link, card):
             continue
         group = link.who == GROUP and not link.others
         kind = tuple(t for t in link.narrowed if t != _ATTACKING)
@@ -6225,7 +6237,7 @@ def link_boosted(
         bestowed = _bestowed(link, card, board)
         if bestowed is not None:
             return bestowed
-    if counted and not _its_body(link, card):
+    if counted and not read_by_its_body(link, card):
         read = _counted_part(link, card, board, when)
         if link.verb == _PLACED_ON_ALL and _sizes_its_tokens(link, card):
             return replace(read, value=0.0, word=ITS_SIZE)
@@ -6262,10 +6274,13 @@ def link_boosted(
     if word == NO_CREATURE and _handed_on(link, card):
         return Part(kind, link.unit, link.ability, word=HANDED_ON)
     if word == NO_CREATURE and (on := awake_on(link, card, board)) is not None:
-        read = link_boosted(
-            replace(link, awake=True), card, board, both(when, on), many
-        )
-        return qp.quick(read, qp.row(bp.CREW_ROW)) if read.value else read
+        stands = replace(link, awake=True)
+        read = link_boosted(stands, card, board, both(when, on), many)
+        if not read.value:
+            return read
+        # a counter is put on it whether or not a crew is there
+        placed = link_boosted(stands, card, board, when, many).events
+        return qp.quick(replace(read, events=placed), qp.row(bp.CREW_ROW))
     if word == HASTE_WORD and when is None:
         crewed = _crewed_haste(link, card, board, kind)
         if crewed is not None:

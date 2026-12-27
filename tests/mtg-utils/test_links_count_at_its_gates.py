@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils import testkit
-from mtg_utils._analysis.links import gates, own_counts
+from mtg_utils._analysis.links import animated, gates, own_counts
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links.impact import BOARDS
 from mtg_utils._analysis.value_readout import card_readout
@@ -42,6 +42,15 @@ def figure(name: str, family: str, part: str) -> float:
         # .393 logged uses, an outlaw given up on .67 of them, .63 of the Treasures with
         # a use: .166 (.25 with no question asked)
         ("Boneyard Desecrator", "mana", "had a use", 0.13, 0.2),
+        # 1.215 logged uses x .95 that resolve, a counter each, crewed or not
+        ("Voyager Glidecar", "boosts", "counters placed", 1.05, 1.25),
+        # that counter for good on the turns it is crewed (.94 by the middle turns), some
+        # 1.4 points each; its flight is its body's own number
+        ("Voyager Glidecar", "boosts", "yours", 1.2, 1.75),
+        # .678 logged uses x .95 that resolve: a counter is laid with a crew or without
+        ("Dreadmobile", "boosts", "counters placed", 0.62, 0.67),
+        # .644 counters x 1.41 points a counter x crewed .94
+        ("Dreadmobile", "boosts", "yours", 0.75, 0.95),
     ],
 )
 def test_a_line_asks_its_question_of_its_own_count(
@@ -60,7 +69,8 @@ def _asked_beside_their_count(name: str) -> list[tuple[fm.Family, str, object]]:
         for side in family.sides
         for link in family.counted(card, side)
         for read in [own_counts.where_read(card, gates.on(link, card), LIMITED)]
-        if getattr(read, "own_use", None) is not None and getattr(read, "waits_for", ())
+        if getattr(read, "own_use", None) is not None
+        and getattr(read, "waits_for", ())
     ]
 
 
@@ -99,9 +109,7 @@ def test_half_the_chance_is_half_the_number(
     monkeypatch.setattr(gates, "when", halved)
     read = {
         family.name: (half, one)
-        for (family, _side, _link), half, one in zip(
-            found, values(), whole, strict=True
-        )
+        for (family, _side, _link), half, one in zip(found, values(), whole, strict=True)
         if one
     }
     assert families <= set(read)
@@ -123,3 +131,20 @@ def test_what_did_not_come_is_the_rest_of_the_uses() -> None:
     assert None not in shares
     assert sum(shares) == pytest.approx(1)
     assert max(shares) > 0.98
+
+
+def test_the_flight_of_a_woken_vehicle_is_read_once() -> None:
+    """Voyager Glidecar's "becomes an artifact creature and gains flying": the body it is
+    then holds the flight, and Phantom Train, which no crew ever moves, its counters."""
+    card = testkit.test_card("Voyager Glidecar")
+    how = animated.becomes(card)
+    assert how is not None
+    assert how.kind == animated.GROWN
+    parts = {
+        one.part: one.value
+        for read in card_readout(card, LIMITED).families
+        if read.family == "boosts"
+        for one in read.figures
+    }
+    assert set(parts) == {"yours", "counters placed"}
+    assert figure("Phantom Train", "boosts", "counters placed") == 0
