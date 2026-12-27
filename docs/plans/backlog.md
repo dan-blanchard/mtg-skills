@@ -9560,8 +9560,8 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 
 ## Left by `known-top-a` (2026-12-26; every row in `~/mtg/tuner-work/cause-graph/impact/known-top-a/faults.tsv`)
 
-- **Counts to derive again by someone else**: the hands given up and the cards exchanged (`own_counts.json`), the Foods eaten beside those given up
-  (.59 of the Foods made where nothing else takes them, against the .70 carried from Clues).
+- **Counts to derive again by someone else**: the hands given up and the cards exchanged (`own_counts.json`), the Foods eaten by set
+  (`general_inputs.json`, `food_eaten`).
 - **"With lesser power" is no part of phase's reading** of a put from the hand (Shadowfax, Lord of Horses): our parser's, then the number's.
 - **A second Role on one creature** puts the first into the graveyard (CR 303.7a): each Role's scry is read as if it stayed. HIGH for Spellbook Vendor.
 - **"Choose up to X" is read as one mode** where X is counted or paid for (Bumi, King of Three Trials; The Ruinous Wrecking Crew; Hawkeye, Master
@@ -9569,4 +9569,14 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **Artificer cards in a graveyard** are counted nowhere (Cid, Timeless Artificer), nor is a creature turned face up by another card, nor a
   loyalty counter put on a planeswalker by one: each says so.
 - **A kicker that returns a land** is paid on .44 of the casts by the log (Chocobo Kick, 69,651 casts of one a turn), .5 by the ladder's step it stands at.
+- **A kicker of another colour is paid twice as often as we read it** (measured, not wired; `~/mtg/tuner-work/cause-graph/impact/mend-known-top/
+  kicked_spells.json`): 24 instants and sorceries of Dominaria United were kicked on .26 to .80 of their casts (.52 at the mean), read at .18 to
+  .35 (`ways._joint` times the share of turns a spell is cast). Eleven of the fifteen creatures whose own line counts the kick are paid above the
+  reading too. The sheet says LOW for what only a kicked spell does. The table is ready to be a file of its own once someone else counts it again.
+- **The attack of tokens given haste as they come** is read at every creature's first able turn (.45 of small ones, less the blocked;
+  `boost_impact.MADE_HASTE_ROW`), and the life of those with lifelink at what prints haste (.56, .47): Midnight Mayhem's Gremlins attack at once
+  .93 of the time before turn seven, .83 after (32,104 casts, `gremlins.py` beside the table above). LOW, said on the lifelink's cards alone.
+- **A Clue its own line gives up** (Alquist Proft, Tamiyo's Journal, Ezrim) is cracked .60 to .64 of the times in the decks that hold such a card,
+  .70 read: the sheet says HIGH; a Treasure's use cannot be counted at all (CR 605.3b).
+- **The Young Hero Role of Return Triumphant** has no figure and no word.
 - **The read-back's learned lines do not print their option** (`LearnedLine.option`: Windcrag Siege): one field more in `tools/box/readback.py`.
