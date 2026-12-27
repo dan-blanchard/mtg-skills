@@ -1466,11 +1466,13 @@ def _unit_links(
         untapped = _group_facts(unit, node, base.delivery)
         if untapped:
             count, how_many = _combats_added(tree, unit, node), GROUP
+        option = option_of(tree, unit, node=node)
+        if name == SPELL_RETURNED:
+            option = on_the_stack(tree, node, option)
         out.append(
             replace(
                 base,
-                option=option_of(tree, unit, node=node)
-                or (on_the_stack(tree.name, node) if name == SPELL_RETURNED else None),
+                option=option,
                 verb=name,
                 whole=whole,
                 misnamed=_misnamed(unit, node),

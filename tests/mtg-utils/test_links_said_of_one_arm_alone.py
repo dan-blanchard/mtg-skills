@@ -21,7 +21,7 @@ from mtg_utils._analysis.links.learned import learned_lines
 from mtg_utils._analysis.links.life import card_life_links
 from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._analysis.links.protection import card_protection_links
-from mtg_utils._analysis.value_readout import card_readout
+from mtg_utils._analysis.value_readout import card_readout, option_readouts
 from mtg_utils.testkit import test_card
 
 LIMITED = BOARDS["limited"]
@@ -183,15 +183,29 @@ def test_a_sorcerer_role_scries_as_its_creature_attacks():
 def test_a_spell_sent_back_is_the_other_arm_of_the_permanents():
     """Sink into Stupor and Aang's airbend send a spell back to be cast again: learned
     as Reprieve's is, beside the permanent's figure, marked as the target's second
-    option. Sudden Setback's goes to its owner's library: read as Memory Lapse is, .54
+    option; Sink, played as its land or cast at one of the two, has three. Sudden Setback's goes to its owner's library: read as Memory Lapse is, .54
     casts a copy, each at a spell: at most .54."""
     aang = test_card("Aang, Swift Savior // Aang and La, Ocean's Fury")
-    for card in (test_card("Sink into Stupor // Soporific Springs"), aang):
+    sink = test_card("Sink into Stupor // Soporific Springs")
+    for card in (sink, aang):
         (sent,) = effect_event_links(card)
         assert sent.verb == SPELL_RETURNED
         assert _figure(card, "leave", "theirs") > 0
-    assert sent.option is not None  # (Sink's own choice is of its two halves)
+    assert sent.option is not None
     assert sent.option.option == 1
+    for card, uses in ((sink, 3), (aang, 1)):
+        ways = [
+            {
+                one.family
+                for one in way.families
+                if any(fig.value for fig in one.figures)
+            }
+            for way in option_readouts(card, LIMITED)
+        ]
+        assert len(ways) == 1 + uses  # what always happens beside them
+        assert not any({"removal", "effect events"} <= way for way in ways)
+        assert any("removal" in way for way in ways)
+        assert any("effect events" in way for way in ways)
     setback = test_card("Sudden Setback")
     (link,) = co.card_stack_links(setback)
     assert link.sent_back

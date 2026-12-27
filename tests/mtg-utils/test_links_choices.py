@@ -221,7 +221,8 @@ def test_every_link_of_an_option_carries_it() -> None:
     """Across the card snapshot: a link of a unit that IS an option (a spell's mode, a
     loyalty ability) carries that option, in every family, so no family can read one as
     an effect that always happens. A family whose links name no unit (the mana links)
-    names the ability key those units share."""
+    names the ability key those units share. What a half does to a spell is one option
+    past the halves printed (Sink into Stupor)."""
     snapshot = json.loads(SNAPSHOT.read_text(encoding="utf-8"))["cards"]
     seen: set[str] = set()
     for name in snapshot:
@@ -241,7 +242,10 @@ def test_every_link_of_an_option_carries_it() -> None:
             for link in (lk for side in fam.sides for lk in fam.built(card, side)):
                 unit, ability = fam.unit(link), getattr(link, "ability", "")
                 if unit in units:
-                    assert link.option == units[unit], (name, fam.name, ability)
+                    held = units[unit]
+                    spell = held._replace(option=held.printed)
+                    either = {held} | ({spell} & set(ch.card_options(card)))
+                    assert link.option in either, (name, fam.name, ability)
                     seen.add(fam.name)
                 elif not unit and keys.get(ability) == {True}:
                     assert link.option in units.values(), (name, fam.name, ability)

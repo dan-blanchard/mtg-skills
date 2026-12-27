@@ -398,6 +398,45 @@ def _given_up_options(
                 yield (_GIVEN_UP, id(unit)), mana
 
 
+#: What a use does to a spell where its target may be a permanent as well (CR 112.1):
+#: ``<face>|on the stack``.
+_STACK = "on the stack"
+
+
+def _stack_options(
+    tree: ConceptTree, held: Mapping[object, Option]
+) -> Iterator[tuple[object, Option]]:
+    """ "Return target spell or nonland permanent to its owner's hand": the spell, the
+    target's second option beside the permanent's figure, which bears no mark. A half
+    (:func:`halves`) has one option more for it: Sink into Stupor returns a permanent,
+    returns a spell or is played as its land. ``held``: the other choices of the face;
+    a mode keeps its own mark."""
+    half = held.get(_HALF)
+    modes = {key[0] for key in held if isinstance(key, tuple)}
+    for unit in tree.units:
+        if id(unit) in held or id(unit) in modes:
+            continue
+        for node in iter_typed_nodes(unit.node):
+            target = getattr(node, "target", None)
+            arms = list_field(target, "filters") if tag_of(target) == "Or" else ()
+            spells = [arm for arm in arms if stack_object_kinds(arm)]
+            if id(node) not in held and 0 < len(spells) < len(arms):
+                yield (
+                    (_STACK, id(node)),
+                    half._replace(option=half.printed)
+                    if half
+                    else Option(f"{tree.name}|{_STACK}", 1, 1, 2),
+                )
+
+
+def on_the_stack(
+    tree: ConceptTree, node: object, held: Option | None = None
+) -> Option | None:
+    """The option of what ``node`` does to a spell (:func:`_stack_options`); ``held``,
+    the option of the whole instruction, where it takes spells alone or is a mode."""
+    return _options(tree).get((_STACK, id(node)), held)
+
+
 def own_choice(option: Option | None) -> Option | None:
     """``option`` where it is the line's own choice (a mode, a walker's ability, a
     casting): the half of a split or modal card a line is printed on (:func:`halves`)
@@ -725,18 +764,6 @@ def _endure_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
                     )
 
 
-def on_the_stack(face: str, node: object) -> Option | None:
-    """ "Return target spell or nonland permanent to its owner's hand": what a use does
-    to a spell on the stack (CR 112.1), the target's second option beside a permanent's
-    figure; ``None`` where ``node`` takes spells alone."""
-    target = getattr(node, "target", None)
-    arms = list_field(target, "filters") if tag_of(target) == "Or" else ()
-    spells = [arm for arm in arms if stack_object_kinds(arm)]
-    if not 0 < len(spells) < len(arms):
-        return None
-    return Option(f"{face}|on the stack", 1, 1, 2)
-
-
 def counters_or_body(
     unit: AbilityUnit,
 ) -> tuple[TypedMirrorNode, TypedMirrorNode, int] | None:
@@ -925,7 +952,11 @@ def _options(tree: ConceptTree) -> dict[object, Option]:
             **dict(_endure_options(t)),
             **dict(_half_option(t)),
         }
-        return {**dict(_given_up_options(t, held)), **held}
+        return {
+            **dict(_given_up_options(t, held)),
+            **dict(_stack_options(t, held)),
+            **held,
+        }
 
     return memo_on(tree, "_xw_options", walked)
 

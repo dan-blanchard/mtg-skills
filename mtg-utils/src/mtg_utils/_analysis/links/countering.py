@@ -871,7 +871,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> CounteringLink:
         rule=RULE,
         verb=tag_of(node) or "",
         sent_back=bool(sent),
-        option=on_the_stack(read.tree.name, node) if sent else None,
+        option=on_the_stack(read.tree, node) if sent else None,
         reach=EFFECT_READS.get(tag_of(node) or "", "one"),
         what=what,
         types=_types(arms),
