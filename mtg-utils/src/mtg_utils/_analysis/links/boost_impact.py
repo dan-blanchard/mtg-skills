@@ -2532,25 +2532,36 @@ def _on_your_turn(link: BoostLink, board: Board) -> Callable[[int], float] | Non
 
 
 def _first_attacks(
-    card: dict, made: TokenBodyLink, board: Board, yours: Callable[[int], float]
+    card: dict,
+    made: TokenBodyLink,
+    board: Board,
+    yours: Callable[[int], float],
+    *,
+    gains: bool = False,
 ) -> float:
     """What the tokens a line makes on your own turn (its share ``yours``) bring by
     attacking that very turn, in the opponent's life points: each as often as a creature
     of its size does on its first able turn, less those blocked. (One that must attack,
-    CR 508.1d, reads the same: the attacks its player would not choose are blocked.)"""
+    CR 508.1d, reads the same: the attacks its player would not choose are blocked.)
+    ``gains``: what they deal to anybody, as lifelink counts it (CR 702.15b), so the
+    blocked ones' too, each as often as a creature printing haste of its size attacks
+    on the turn it comes."""
     from mtg_utils._analysis.links import token_counts
 
     first = bp.haste_arrival_input()["first"]["by_kind"]
 
-    def attack(body: CreatureBody) -> float:
-        rate = first.get(bp.kind_of(body))
-        if rate is None or bp.HASTE in body.keywords:
+    def attack(body: CreatureBody, turn: int) -> float:
+        kind = bp.kind_of(body)
+        rate = first.get(kind)
+        if kind is None or rate is None or bp.HASTE in body.keywords:
             return 0.0
+        if gains:
+            return bp.arrival_cell(kind, turn)["read"]["attack"] * (body.power or 0)
         return rate["attack"] * (1 - rate["blocked"]) * (body.power or 0)
 
     def each(turn: int) -> float:
         bodies = token_counts.bodies_on(card, made, board, turn)
-        return yours(turn) * sum(share * attack(body) for body, share in bodies)
+        return yours(turn) * sum(share * attack(body, turn) for body, share in bodies)
 
     return body_worth(card, made, board, each)
 
@@ -2615,16 +2626,27 @@ def made_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part | N
     return qp.quick(part, qp.row(MADE_HASTE_ROW))
 
 
+def drinks_at_once(link: BoostLink, card: dict, board: Board) -> bool:
+    """Whether ``link`` gives tokens its own line just made haste AND lifelink."""
+    if "lifelink" not in folded_keywords(link):
+        return False
+    part = made_haste(link, card, board, "")
+    return part is not None and part.life > 0
+
+
 def made_lifelink(card: dict, board: Board) -> float:
     """The life that tokens a line made and gave haste AND lifelink gain you as they
-    attack at once: what they deal the opponent (CR 702.15b; LOW: one that is blocked
-    gains you life too)."""
-    parts = [
-        made_haste(link, card, board, "")
+    attack at once: what they deal, blocked or not (CR 702.15b; :func:`_first_attacks`,
+    LOW: ``errs.HASTY_TOKENS``)."""
+    from mtg_utils._analysis.links.token_bodies import card_token_body_links
+
+    return sum(
+        _first_attacks(card, made, board, yours, gains=True)
         for link in card_boost_links(card)
-        if "lifelink" in folded_keywords(link)
-    ]
-    return sum(part.life for part in parts if part is not None)
+        if drinks_at_once(link, card, board)
+        for made in card_token_body_links(card)
+        if made.unit == link.unit and (yours := _on_your_turn(link, board)) is not None
+    )
 
 
 def _names_the_made(link: BoostLink, kinds: tuple[str, ...]) -> bool:

@@ -301,12 +301,16 @@ def test_an_offer_before_the_damage_is_theirs_to_take():
 
 
 def test_lifelink_on_tokens_that_attack_at_once_gains_what_they_deal():
-    """Midnight Mayhem's three Gremlins deal about a life as they come (CR 702.15b)."""
+    """Midnight Mayhem's three Gremlins deal the opponent about a life as they come, and
+    gain you what the blocked ones deal too (CR 702.15b): 2.7 Gremlins a copy at the .56
+    and .47 of the creatures that print haste, 1.4. The unblocked alone read .99. LOW:
+    2.7 of the three attack at once in its own log."""
     name = "Midnight Mayhem"
     dealt = figure(name, "boosts", "theirs, attacks of your creatures it gives haste")
     assert 0.8 < dealt < 1.2
     gained = figure(name, "boosts", "yours, a trick's lifelink")
-    assert gained == pytest.approx(dealt)
+    assert 1.25 < gained < 1.6
+    assert 1.25 < figure("Windcrag Siege", "boosts", "yours, a trick's lifelink") < 1.65
 
 
 def test_the_card_itself_on_the_bottom_is_no_card_found():

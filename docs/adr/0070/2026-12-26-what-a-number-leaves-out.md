@@ -38,19 +38,21 @@ the opponent's (Phyrexian Censor). A line an "instead" replaces is read by itsel
 **How many, and who decides.** A spell with one of several mana values is as rare as "the least of them or more"
 (Kozilek's Unsealing 2.53 to 1.46 Spawn; its log has 1.32 at least). A Rat comes for each creature of the opponents'
 that would have died (Vren, the Relentless 3.69 to .81); how often Vren's line is asked is unchanged, once a round where
-no log counts it. Half an X of Foods is two (The Goose Mother 1.52 to 3.04 life). Damage to a creature that its own
-controller may refuse kills nothing of theirs (Requiem Monolith 1.14 to 0); where that player aims it elsewhere
-(Pandemonium) it stands. An offer made before the damage is the opponent's to take, at the condition value where nobody
-counted it (Zoyowa Lava-Tongue 2.30 to 1.61). Tokens that attack as they come with lifelink gain what they deal (CR
-702.15b: Midnight Mayhem .99, Windcrag Siege 1.04). A copy given flying flies (The Jolly Balloon Man), and a put the
-card's own log counts has its points (Briarbridge Patrol .16).
+no log counts it. Half an X of Foods is two (The Goose Mother's life). Damage to a creature that its own controller may
+refuse kills nothing of theirs (Requiem Monolith 1.14 to 0); where that player aims it elsewhere (Pandemonium) it
+stands. An offer made before the damage is the opponent's to take, at the condition value where nobody counted it
+(Zoyowa Lava-Tongue 2.30 to 1.61). Tokens that attack as they come with lifelink gain what they deal (CR 702.15b), the
+blocked ones too, as often as a creature that prints haste attacks on the turn it comes: Midnight Mayhem 1.41, Windcrag
+Siege 1.42. A copy given flying flies (The Jolly Balloon Man), and a put the card's own log counts has its points
+(Briarbridge Patrol .16).
 
 ## BEFORE ANYTHING READS THESE NUMBERS
 
 Every figure above was worked by its builder alone; whoever reviews works a sample again. The figures of every legal card were
 compared with the base's: 44 of limited's pool moved and 41 outside it (`impact/known-top-b/moved-limited.tsv`,
-`moved-outside-limited.tsv`). No card's signals, jobs, presets or roles change; the creatures a game four removal cards take do:
-Requiem Monolith 1.14 to none, Hostile Takeover 1.56 to 1.81, Conduct Electricity .85 to .74, Trick Shot .83 to .72 (limited).
+`moved-outside-limited.tsv`). No card's signals, jobs, presets or roles change; the creatures a game five removal cards take do:
+Requiem Monolith 1.14 to none, Hostile Takeover 1.56 to 1.81, Conduct Electricity .85 to .74, Trick Shot .83 to .72, Hivespine Wolverine .54 to
+.25 (limited).
 
 - LOW: the kinds beside creatures are taken at the half a sweep takes of the creatures, a stated share; life paid for a cheaper
   spell counts only where the mana it cuts had a use; Springheart Nantuko's copies and what follows Reef Worm's first token.

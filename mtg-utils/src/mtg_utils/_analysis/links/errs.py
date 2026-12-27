@@ -334,10 +334,27 @@ GROSS = Err(
 )
 
 
-def _of_what_it_does(link: object, card: dict) -> tuple[Err, ...]:
+#: Tokens given haste and lifelink by the line that makes them, read as a creature that
+#: prints haste: of Midnight Mayhem's three Gremlins 2.8 attack at once before turn 7
+#: and 2.5 later (32,104 casts), where .56 and .47 of each are read.
+HASTY_TOKENS = Err(
+    "CR 702.15b",
+    LOW,
+    "tokens that come with haste and lifelink attack at once more often than the"
+    " creatures that print haste do",
+)
+
+
+def _of_what_it_does(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     """The rows of what ``link`` does that its number reads flat: a text backup hands
     on, a body sized by the card's own counters, a counter given to an opponent, a token
-    another line may give up, or whose use asks as much mana as it gives."""
+    another line may give up, or whose use asks as much mana as it gives, tokens that
+    gain you life as they come."""
+    from mtg_utils._analysis.links.boost_impact import drinks_at_once
+    from mtg_utils._analysis.links.boosts import BoostLink
+
+    if isinstance(link, BoostLink) and drinks_at_once(link, card, board):
+        return (HASTY_TOKENS,)
     verb = getattr(link, "verb", "")
     if verb in _USED_ALIKE and getattr(link, "whose", "") == "yours":
         mine = getattr(link, "ability", "")
@@ -446,7 +463,7 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
         if not own_deck.levels(key, card, board, 1):
             kind = key.removeprefix(having.YOURS)
             found += _met("amounts", [kind])
-    found += _of_what_it_does(link, card)
+    found += _of_what_it_does(link, card, board)
     if board.name == LIMITED.name:
         found = [one for one in found if one.row not in _COUNTED_ON_LIMITED]
     if getattr(own_counts.where_read(card, link, board), "own_use", None) is not None:
