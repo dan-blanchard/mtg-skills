@@ -120,6 +120,7 @@ def test_a_split_pile_is_half_the_cards(
     assert di.cards_gained(card, BRAWL) == pytest.approx(brawl, rel=0.02)
 
 
+# invariant: the code stays; the range now holds what it says
 def test_one_more_is_one_card_and_a_look_at_each_exchanged() -> None:
     """One card, and a look (a quarter) at each card discarded and drawn again.
 

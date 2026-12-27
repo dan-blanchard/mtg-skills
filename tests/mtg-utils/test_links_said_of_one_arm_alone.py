@@ -37,6 +37,7 @@ def _figure(card: dict, family: str, part: str, board=LIMITED) -> float:
 
 
 # ── one token, eaten or given up ─────────────────────────────────────────────────────
+# invariant: a payer's share does not move; it breaks where nobody reads the payer's
 @pytest.mark.parametrize(
     ("name", "least", "most"),
     [
@@ -171,6 +172,7 @@ def test_the_cards_exchanged_are_worth_what_any_exchange_is():
     assert 0.32 < _figure(colossus, "draw", "yours") < 0.4
 
 
+# invariant: it breaks where the asker is among the cards exchanged
 def test_cards_exchanged_that_nobody_counted_are_half_of_the_hand():
     """Brass's Tunnel-Grinder, the same line as it enters: .79 for the card past the ones
     discarded, and half of the hand it leaves (1.8; its log has 1.33 a cast) as a look, a
@@ -409,6 +411,7 @@ def test_a_crafted_things_lines_come_as_often_as_it_is_crafted():
 # ── what six changes to the reads would break ────────────────────────────────────────
 
 
+# invariant: it breaks where a Food given up stays on the board
 def test_the_foods_given_up_are_gone_from_the_board():
     """Night of the Sweets' Revenge taps its Foods for mana while they are there: one
     given up is as gone as one eaten, so .55 mana had a use. Read eaten alone, .62."""
@@ -416,6 +419,7 @@ def test_the_foods_given_up_are_gone_from_the_board():
     assert 0.5 < _figure(night, "mana", "had a use") < 0.585
 
 
+# invariant: it breaks where the share is called carried
 def test_the_share_of_foods_eaten_is_measured_on_what_it_reads():
     """Every other counted input is carried on a life link; this one was counted on
     Foods."""
@@ -423,6 +427,7 @@ def test_the_share_of_foods_eaten_is_measured_on_what_it_reads():
     assert input_status(FOOD_EATEN, LIMITED, link) == "measured"
 
 
+# invariant: it breaks where one kicked instruction is enough for the word
 @pytest.mark.parametrize("name", ["Urborg Repossession", "Tribute to Urborg"])
 def test_what_is_done_unkicked_too_is_not_seldom_kicked(name):
     """Unkicked, one returns its creature card and the other gives -2/-2: the kicker
@@ -437,6 +442,7 @@ def test_what_is_done_unkicked_too_is_not_seldom_kicked(name):
     )
 
 
+# invariant: it breaks where every paid Treasure is called gross
 def test_a_treasure_the_use_is_paid_for_is_not_gross():
     """Halo Scarab's mana buys the Treasure alone, so nothing beside it goes uncharged;
     Collector's Vault's comes with a card."""
