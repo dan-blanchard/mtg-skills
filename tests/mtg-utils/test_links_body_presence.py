@@ -418,6 +418,8 @@ def test_nothing_reads_the_number():
         # a cast from a graveyard reads the graveyard counts and the back face's
         # type alone, never the number (row CG.1)
         "_analysis/links/draw_impact.py",
+        # the word of a token held to one kind of creature: the body's type alone
+        "_analysis/links/errs.py",
         "_analysis/links/face_down.py",
         # the faces of a card that turns over, each read by every family
         "_analysis/links/faces.py",

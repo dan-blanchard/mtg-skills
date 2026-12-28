@@ -1970,8 +1970,9 @@ def _placement_link(
     node = c.node
     tag = tag_of(node) or ""
     entering = _entering_counters(node)
-    if _of_the_next_creature(unit, node):
-        # it waits for a creature spell of yours that very turn
+    if base.delivery.startswith("triggered:") and _of_the_next_creature(unit, node):
+        # it waits for a creature spell of yours that very turn; what you activate or
+        # cast yourself you keep for such a turn
         base = replace(base, condition=_NEXT_EVENT)
     put = node if entering is None else entering
     kind = counter_kind(put)

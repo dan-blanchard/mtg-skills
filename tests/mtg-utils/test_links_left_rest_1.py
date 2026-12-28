@@ -116,6 +116,8 @@ def test_a_counter_on_the_next_creature_cast_waits_for_one():
     copy, holds the chapter and the trigger it sets up alike and is not read for it."""
     placed = _of("Summon: Fenrir", "boosts", "counters placed")
     assert 0.38 < placed.value < 0.56
+    # Yuna's is an ability you activate: on the turn you have a creature to cast
+    assert _of("Yuna, Grand Summoner", "boosts", "counters placed").value > 0.8
 
 
 def test_a_dies_rows_come_at_the_faces_they_cover():

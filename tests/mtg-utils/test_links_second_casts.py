@@ -401,6 +401,8 @@ def test_nothing_reads_the_number():
     assert sorted(k for k, t in texts.items() if re.search(r"\bcast_again\(", t)) == [
         "_analysis/links/families.py",
         "_analysis/links/impact.py",
+        # the creatures tapped for a sorcery's second cast: how often, no figure of it
+        "_analysis/links/prices.py",
     ]
     assert sorted(k for k, t in texts.items() if "second_cast(" in t) == [
         "_analysis/links/cast_turn.py",
@@ -410,6 +412,7 @@ def test_nothing_reads_the_number():
         "_analysis/links/life_impact.py",
         # a warped copy's stay begins with its later cast
         "_analysis/links/own_casts.py",
+        "_analysis/links/prices.py",
     ]
     assert [k for k, t in texts.items() if "_second_cast_read" in t] == [
         "_analysis/links/families.py"

@@ -94,6 +94,7 @@ def figure(name: str, family: str, part: str) -> float:
         ("Demonic Junker", "boosts", "counters placed", 0.17, 0.27),
     ],
 )
+# invariant: the Junker's counters stood right before their row was asked for
 def test_an_unsized_line_has_its_size(
     name: str, family: str, part: str, low: float, high: float
 ) -> None:

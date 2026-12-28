@@ -331,9 +331,11 @@ def chance(key: str, number: int, board: Board) -> Callable[[int], float] | None
         shown = float(coloured_symbols()["at_least"].get(str(number), 0))
         return lambda _turn: shown * (1 - board.hand_land_share)
     if key == ABOVE_THE_START:
-        counted = having.life_above_the_start(board, 1) is not None
+        # counted on limited alone, whose players start at 20: elsewhere the one value
         above = having.life_above_the_start
-        return (lambda turn: above(board, turn) or 0.0) if counted else None
+        return lambda turn: (
+            board.conditional if (held := above(board, turn)) is None else held
+        )
     if having.life_at_most(number, board, 1) is None:
         return None
     return lambda turn: rest * (having.life_at_most(number, board, turn) or 0.0)

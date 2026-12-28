@@ -189,7 +189,8 @@ AN_EMPTY_HAND = Err(
 
 
 #: Your life above its start as often as the average deck's (``rare_conditions``),
-#: for a card that gains life itself: Elenda, Saint of Dusk has lifelink.
+#: for a card that gains life itself: Elenda, Saint of Dusk has lifelink, Cosmos Elixir
+#: gains 2 life a turn until you are above it.
 A_LIFE_OF_ITS_OWN = Err(
     "CR 702.15b",
     LOW,
@@ -234,10 +235,16 @@ def _of_its_loss(err: Err) -> Err:
     return err._replace(way=_TURNED.get(err.way, err.way))
 
 
-def _gains_as_it_hits(link: object, card: dict) -> bool:
-    """Whether the card's own hits gain it life (CR 702.15b)."""
+def _gains_life_itself(link: object, card: dict) -> bool:
+    """Whether the card itself gains you life, as it hits (CR 702.15b) or by a line, and
+    ``link`` is not what comes while you have not (Cosmos Elixir's life)."""
+    from mtg_utils._analysis.links.life import card_life_links
+
     at = gates.unit_of(card, link)
-    return at is not None and fed.gains_as_it_hits(at[0])
+    if at is None or any(arm.arm == "rest" for arm in getattr(link, "branch", ())):
+        return False
+    gained = (one.verb for one in card_life_links(card) if one.whose == "yours")
+    return fed.gains_as_it_hits(at[0]) or "GainLife" in gained
 
 
 def _waits_for_an_empty_hand(gate: Gate, board: Board) -> bool:
@@ -550,7 +557,7 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     small = any(_waits_for_an_empty_hand(gate, board) for gate in held)
     found += [AN_EMPTY_HAND] if small else []
     above = any(gate.kind == rare_conditions.ABOVE_THE_START for gate in held)
-    found += [A_LIFE_OF_ITS_OWN] if above and _gains_as_it_hits(link, card) else []
+    found += [A_LIFE_OF_ITS_OWN] if above and _gains_life_itself(link, card) else []
     if isinstance(link, ManaLink) and COST_WORDS["TapCreatures"] in link.unpriced:
         found.append(A_TAP_OF_ANOTHER)
     found += [TO_USE] if not whole and gates.uncounted_to_use(link, card) else []
