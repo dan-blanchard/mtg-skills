@@ -418,7 +418,8 @@ def life_above_the_start(board: Board, turn: int) -> float | None:
     """The counted chance that your life is above its starting total as your own turn
     ``turn`` starts: the rest of :func:`life_at_most` at the table's last life, the one
     limited starts with."""
-    held = life_at_most(len(_on(_lives()["at_most"], turn)), board, turn)
+    row = cast("list[float]", _on(_lives()["at_most"], turn))
+    held = life_at_most(len(row), board, turn)
     return None if held is None else 1 - held
 
 
