@@ -538,6 +538,9 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-27: [how large one use of a line is](0070/2026-12-27-how-large-one-use-of-a-line-is.md)
 - 2026-12-27: [the sizes, after their review](0070/2026-12-27-the-review-of-the-sizes-mended.md)
 - 2026-12-27: [the silent halves of the most played lines](0070/2026-12-27-the-silent-halves-of-the-most-played-lines.md)
+- 2026-12-27: [the most played cards still read wrong](0070/2026-12-27-the-most-played-cards-still-read-wrong.md)
+- 2026-12-27: [what a granted ability names, and ten more patterns phase cuts short](0070/2026-12-27-what-a-granted-ability-names-and-ten-more-patterns.md)
+- 2026-12-28: [when a Case is solved, and twelve more patterns phase cuts short](0070/2026-12-28-when-a-case-is-solved-and-twelve-more-patterns.md)
 
 ## Consequences
 
