@@ -660,6 +660,7 @@ ZERO_ANSWERS = frozenset(
         tr.SMALL_PUMP,
         bi.HANDED_ON,
         di.NEVER_DRAWN,
+        di.LOOK_OF_A_CAST,
         bi.PLAYER_BEARER,
         bi.HASTE_BY_ITS_BODY,
         bi.HASTE_AS_IT_DIED,
