@@ -827718,6 +827718,315 @@
     "type_line": "Sorcery"
    }
   },
+  "Finale of Revelation": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Draw X cards. If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game.",
+       "duration": null,
+       "effect": {
+        "count": {
+         "qty": {
+          "name": "X",
+          "type": "Variable"
+         },
+         "type": "Ref"
+        },
+        "target": {
+         "type": "Controller"
+        },
+        "type": "Draw"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": {
+         "inner": {
+          "comparator": "GE",
+          "lhs": {
+           "qty": {
+            "type": "CostXPaid"
+           },
+           "type": "Ref"
+          },
+          "rhs": {
+           "type": "Fixed",
+           "value": 10
+          },
+          "type": "QuantityCheck"
+         },
+         "type": "ConditionInstead"
+        },
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "destination": "Library",
+         "library_shuffle": {
+          "type": "TerminalShuffle"
+         },
+         "origin": "Graveyard",
+         "target": {
+          "type": "Controller"
+         },
+         "type": "ChangeZoneAll"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": {
+         "condition": null,
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "target": {
+           "type": "Controller"
+          },
+          "type": "Shuffle"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": {
+          "condition": null,
+          "cost": null,
+          "description": null,
+          "duration": null,
+          "effect": {
+           "count": {
+            "qty": {
+             "name": "X",
+             "type": "Variable"
+            },
+            "type": "Ref"
+           },
+           "target": {
+            "type": "Controller"
+           },
+           "type": "Draw"
+          },
+          "forward_result": false,
+          "kind": "Spell",
+          "optional": false,
+          "optional_targeting": false,
+          "sub_ability": {
+           "condition": null,
+           "cost": null,
+           "description": null,
+           "duration": null,
+           "effect": {
+            "scope": {
+             "type": "Single"
+            },
+            "state": {
+             "type": "Untap"
+            },
+            "target": {
+             "controller": null,
+             "properties": [],
+             "type": "Typed",
+             "type_filters": [
+              "Land"
+             ]
+            },
+            "type": "SetTapState"
+           },
+           "forward_result": false,
+           "kind": "Spell",
+           "multi_target": {
+            "max": {
+             "type": "Fixed",
+             "value": 5
+            },
+            "min": 0
+           },
+           "optional": false,
+           "optional_targeting": false,
+           "sub_ability": {
+            "condition": null,
+            "cost": null,
+            "description": null,
+            "duration": "Permanent",
+            "effect": {
+             "statics": [
+              {
+               "active_zones": [
+                "Command"
+               ],
+               "affected": null,
+               "affected_zone": null,
+               "characteristic_defining": false,
+               "condition": null,
+               "description": "You have no maximum hand size.",
+               "effect_zone": null,
+               "mode": "NoMaximumHandSize",
+               "modifications": []
+              }
+             ],
+             "triggers": [],
+             "type": "CreateEmblem"
+            },
+            "forward_result": false,
+            "kind": "Spell",
+            "optional": false,
+            "optional_targeting": false,
+            "sub_ability": null,
+            "target_prompt": null
+           },
+           "target_choice_timing": "Resolution",
+           "target_prompt": null
+          },
+          "target_prompt": null
+         },
+         "target_prompt": null
+        },
+        "target_prompt": null
+       },
+       "target_prompt": null
+      },
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Exile ~.",
+       "duration": null,
+       "effect": {
+        "destination": "Exile",
+        "enter_tapped": false,
+        "enter_transformed": false,
+        "enters_attacking": false,
+        "origin": null,
+        "owner_library": false,
+        "target": {
+         "type": "SelfRef"
+        },
+        "type": "ChangeZone"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Sorcery"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Blue"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "standard": "legal",
+      "standardbrawl": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 0,
+      "shards": [
+       "X",
+       "Blue",
+       "Blue"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "0a77e063-e8f6-4cb2-954e-74cf41ce73da",
+       "2b090b79-befd-4b18-ae9f-03a2bf516aef",
+       "4e80c2f5-985e-44b1-946c-403d6fd3daac",
+       "6630c34a-1a97-4e31-9d2c-1150b0aa903e",
+       "9bbe8f2e-3dfd-4ca9-999f-47524ec089c2"
+      ]
+     },
+     "name": "Finale of Revelation",
+     "non_ability_text": null,
+     "oracle_text": "Draw X cards. If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game.\nExile Finale of Revelation.",
+     "power": null,
+     "printings": [
+      "FDN",
+      "M3C",
+      "MKC",
+      "OTC",
+      "PWAR",
+      "WAR"
+     ],
+     "rarities": [
+      "mythic"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "755bd5d8-67f1-4f24-a4e8-d98edf2f2e03",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 2.0,
+    "color_identity": [
+     "U"
+    ],
+    "colors": [
+     "U"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "legal",
+     "standardbrawl": "legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{X}{U}{U}",
+    "name": "Finale of Revelation",
+    "oracle_id": "755bd5d8-67f1-4f24-a4e8-d98edf2f2e03",
+    "oracle_text": "Draw X cards. If X is 10 or more, instead shuffle your graveyard into your library, draw X cards, untap up to five lands, and you have no maximum hand size for the rest of the game.\nExile Finale of Revelation.",
+    "type_line": "Sorcery"
+   }
+  },
   "Finch Formation": {
    "phase_records": [
     {

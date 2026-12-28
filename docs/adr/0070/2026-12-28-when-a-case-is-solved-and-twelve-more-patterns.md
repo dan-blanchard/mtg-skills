@@ -44,5 +44,7 @@ them" is new: one card prints it.
 1. Nine rows of `data/open_lines.json` held these lines out of the numbers, and go at the merge. Two are worded anew: Case of the Locked
    Hothouse's solved line is read in half, and Zero Point Ballad's "if X is 6 or more" stands at the one condition value (HIGH).
 2. Fatal Grudge's edict is LOW (.12 creatures, by hand about .35): no number asks that what is given up shares a type.
+   The sheet says so now, and says HIGH of "if X is so much or more" and of a solved Case nobody counted (Case of the Ransacked Lab), of every
+   card read that way (`links/errs.py`).
 3. Necromantic Selection looks for its creature in the graveyards as they lay before it destroyed anything: LOW.
 4. Freelance Muscle and Rampaging Soulrager are read and have no number: their words say which count is missing.

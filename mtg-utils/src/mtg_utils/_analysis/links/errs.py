@@ -48,7 +48,11 @@ from mtg_utils._analysis.links.fed import PREDEFINED
 from mtg_utils._analysis.links.mana import ManaLink
 from mtg_utils._analysis.links.supplies import COST_WORDS
 from mtg_utils._card_ir.crosswalk.core import tag_of
-from mtg_utils._card_ir.crosswalk.reads import effect_wrapper_field, iter_typed_nodes
+from mtg_utils._card_ir.crosswalk.reads import (
+    effect_wrapper_field,
+    iter_typed_nodes,
+    list_field,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -431,6 +435,90 @@ def _only_if_kicked(link: object, card: dict, board: Board) -> bool:
     return done == {True}
 
 
+#: "If X is 6 or more" (Zero Point Ballad): every card that prints it asks 4 or more,
+#: beside the coloured mana of the same price.
+A_LARGE_X = Err(
+    "CR 107.3a",
+    HIGH,
+    "only if X is so much or more, at the one condition value: few casts have the mana"
+    " for that X",
+)
+#: What a Case has once it is solved, where no row names what solves it and no log its
+#: uses. Of the six Cases whose solved line has its own count, four use it .14 to .74 as
+#: often as it is read without one (Case of the Uneaten Feast .14, Case of the Filched
+#: Falcon .74), two as often or a little more (Case of the Crimson Pulse).
+A_SOLVED_CASE = Err(
+    "CR 702.169a",
+    HIGH,
+    "what the Case has once it is solved, at the one condition value: nobody counted"
+    " how often it is",
+)
+
+
+def _left_to_the_value(link: object, card: dict) -> list[Err]:
+    """:data:`A_LARGE_X` and :data:`A_SOLVED_CASE`, where the one condition value stands
+    for just that."""
+    from mtg_utils._analysis.links import boost_impact as bi
+
+    asked = [holds.unwrapped(part) for part in gates.uncounted(link, card)]
+    large = any(map(_asks_a_large_x, asked)) and not _alike_without_it(link, card)
+    found = [A_LARGE_X] if large else []
+    by_a_row = isinstance(link, bi.BoostLink) and bi.solved(link) is not None
+    waits = any(tag_of(part) == holds.IS_SOLVED for part in asked)
+    return [*found, *([A_SOLVED_CASE] if waits and not by_a_row else [])]
+
+
+def _asks_a_large_x(cond: object) -> bool:
+    """Whether ``cond`` is "if X is N or more", of the X paid."""
+    qty = getattr(getattr(cond, "lhs", None), "qty", None)
+    return tag_of(qty) == "CostXPaid" and getattr(cond, "comparator", None) == "GE"
+
+
+def _alike_without_it(link: object, card: dict) -> bool:
+    """Whether the line does as much of it in the other arm of an "instead" ("Draw X
+    cards. If X is 10 or more, instead ... draw X cards": Finale of Revelation)."""
+    at = gates.unit_of(card, link) if getattr(link, "branch", ()) else None
+    done = [one.node for one in at[0].units[at[1]].effects] if at else []
+    many = [
+        repr(getattr(one, "count", getattr(one, "amount", None)))
+        for one in done
+        if tag_of(one) == getattr(link, "verb", "")
+    ]
+    return len(many) > 1 and len({*many}) == 1
+
+
+#: "Each opponent sacrifices a permanent that shares a card type with it" (Fatal Grudge,
+#: Martyr's Bond), read as one of any type: the least of theirs, a land as often as not.
+SHARES_ITS_TYPE = Err(
+    "CR 701.21a",
+    LOW,
+    "a permanent of any type: that it shares one with the nonland permanent given up is"
+    " asked by no number, so a land is counted among what they may choose",
+)
+
+
+def _shares_the_type_given_up(link: object, card: dict) -> bool:
+    """Whether ``link`` is what an opponent has to sacrifice, of a card type of the
+    nonland permanent you gave up."""
+    taken = getattr(link, "verb", "") == "Sacrifice" and not getattr(
+        link, "avoidable", False
+    )
+    if not taken or "SharesQuality" not in getattr(link, "narrowed", ()):
+        return False
+    at = gates.unit_of(card, link)
+    unit = at[0].units[at[1]] if at else None
+    if unit is None:
+        return False
+    given = [unit.node, *(cost.node for cost in unit.costs)]
+    nodes = [node for one in given for node in iter_typed_nodes(one)]
+    alike = any(getattr(node, "quality", None) == "CardType" for node in nodes)
+    return alike and any(
+        getattr(word, "key", "") == "Non" and getattr(word, "inner", "") == "Land"
+        for node in nodes
+        for word in list_field(node, "type_filters")
+    )
+
+
 #: A made token that "can't block or be blocked by non-Spirit creatures" (CR 509.1b).
 BLOCKS_ONE_KIND = Err(
     "R2T.S2.w3",
@@ -561,6 +649,8 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     if isinstance(link, ManaLink) and COST_WORDS["TapCreatures"] in link.unpriced:
         found.append(A_TAP_OF_ANOTHER)
     found += [TO_USE] if not whole and gates.uncounted_to_use(link, card) else []
+    found += _left_to_the_value(link, card) if not whole else []
+    found += [SHARES_ITS_TYPE] if _shares_the_type_given_up(link, card) else []
     unread = getattr(link, "amount", None) is None and not getattr(link, "count", 0)
     if unread and growing.of_line(card, gates.line_of(link)):
         found += _met("conditions", [gates.GROWING], looked=_OUT)

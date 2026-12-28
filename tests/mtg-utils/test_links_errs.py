@@ -81,6 +81,24 @@ def test_a_negated_condition_errs_the_other_way():
         ("Warden of the Grove", "LOW (CR 701.63a): ", "Dusyut Earthcarver"),
         # a counter of the card's own on their creature, never a promised gift
         ("Sunset Saboteur", "STATED (CR 122.1a): in events", "Dawn's Truce"),
+        # what shares a type with a nonland permanent is no land; Braids's may be left
+        ("Fatal Grudge", "LOW (CR 701.21a): ", "Braids, Arisen Nightmare"),
+        ("Martyr's Bond", "LOW (CR 701.21a): ", "Diabolic Edict"),
+        # X is 6 or more; a sweep or a token is read at the casts that pay its X
+        ("Zero Point Ballad", "HIGH (CR 107.3a): ", "Martial Coup"),
+        ("Shatterskull Smashing", "HIGH (CR 107.3a): ", "Blue Sun's Twilight"),
+        # solved by four spells in a turn, by fifteen cards in the graveyard; the other
+        # two by what a row names, and by what is counted
+        (
+            "Case of the Ransacked Lab",
+            "HIGH (CR 702.169a): ",
+            "Case of the Trampled Garden",
+        ),
+        (
+            "Case of the Shifting Visage",
+            "HIGH (CR 702.169a): ",
+            "Case of the Gateway Express",
+        ),
     ],
 )
 def test_what_a_number_reads_flat_says_which_way_it_errs(name, said, like):
@@ -133,3 +151,25 @@ def test_a_figure_read_low_by_its_own_lines_shape_says_so(name, family, said):
         for w in f.words
     ]
     assert any(w.startswith(said) for w in words), words
+
+
+def test_as_much_done_in_either_arm_is_not_too_much():
+    """Finale of Revelation draws X cards, "if X is 10 or more, instead" shuffles the
+    graveyard in and draws X cards: the shuffle alone is read too often."""
+    read = vr.card_readout(testkit.test_card("Finale of Revelation"), im.LIMITED)
+    said = {
+        fam.family: any("(CR 107.3a)" in w for f in fam.figures for w in f.words)
+        for fam in read.families
+        if fam.figures
+    }
+    assert said["card draw"] is False
+    assert said["graveyard"] is True
+
+
+def test_a_case_whose_uses_are_counted_is_not_read_too_often():
+    """Case of the Crimson Pulse: .65 uses a copy, 14,938 copies, on limited's counted
+    board; where no count is read its solved line stands at the one condition value."""
+    card = testkit.test_card("Case of the Crimson Pulse")
+    word = "HIGH (CR 702.169a): "
+    assert not any(w.startswith(word) for w in _words(card, im.BOARDS["limited"]))
+    assert any(w.startswith(word) for w in _words(card))

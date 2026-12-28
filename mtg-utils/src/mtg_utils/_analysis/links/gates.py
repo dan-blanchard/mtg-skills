@@ -1548,6 +1548,17 @@ def uncounted_to_use(link: object, card: dict) -> bool:
     return any(_gate(part, card, link) is None for part in asked)
 
 
+def uncounted(link: object, card: dict) -> tuple[object, ...]:
+    """The parts of what ``link`` waits for that no reader here answers, so that the one
+    condition value stands for each."""
+    at = unit_of(card, link)
+    if at is None:
+        return ()
+    way = _on_its_way(*at, link)
+    stated = way[0] if way else _stated(at[0].units[at[1]].node)
+    return tuple(part for part in _parts(stated) if _gate(part, card, link) is None)
+
+
 def _makes_an_offer(node: object) -> bool:
     """Whether something ``node`` does is a player's to take or leave ("you may"; of a
     card in a hand shown, "you may choose")."""
