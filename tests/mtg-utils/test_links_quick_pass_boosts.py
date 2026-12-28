@@ -66,11 +66,9 @@ POINTS = {
     ),  # the step on the same creature, 2026-12-25
     # Q2.5, a thin cell read anyway: T1 (an attack trigger on itself) and A2 (an
     # activation on one creature); excludes 0, the word
-    ("Lightfoot Rogue", ab.THIN_ROW): (
-        1.233912,
-        1.128081,
-        1.039918,
-    ),  # the step on the same creature, 2026-12-25
+    # ... its die's rows each at its faces (CR 706.3a), 2026-12-27: deathtouch alone on
+    # .45, +1/+0 on .5, +3/+0 and first strike on .05, no longer all at once
+    ("Lightfoot Rogue", ab.THIN_ROW): (0.451747, 0.414437, 0.379895),
     ("Wildheart Invoker", ab.THIN_ROW): (
         0.201948,  # the step on the same creature, 2026-12-25
         0.160959,  # the step on the same creature, 2026-12-25

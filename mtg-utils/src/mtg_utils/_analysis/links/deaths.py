@@ -3589,10 +3589,15 @@ def _creatures_kept_in_all(root: object, node: TypedMirrorNode) -> int:
 
 
 def _goes_at(count: object) -> tuple[int, ...]:
-    """:attr:`DeathLink.goes_at` of a sacrifice's ``count``."""
-    counted = tag_of(getattr(count, "inner", None)) == "Ref" and _a_part_of_all(count)
+    """:attr:`DeathLink.goes_at` of a sacrifice's ``count``; empty where the half is of
+    more than creatures (Pox Plague's permanents): its player gives up the rest first."""
+    inner = getattr(count, "inner", None)
+    counted = tag_of(inner) == "Ref" and _a_part_of_all(count)
     each = getattr(count, "divisor", 0)
     if tag_of(count) != "DivideRounded" or not counted:
+        return ()
+    of = getattr(getattr(inner, "qty", None), "filter", None)
+    if filter_core_types(of) != ("Creature",):
         return ()
     return (1 if str(getattr(count, "rounding", "")) == "Up" else each, each)
 

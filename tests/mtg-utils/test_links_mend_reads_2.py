@@ -64,9 +64,10 @@ def test_the_card_is_one_of_them_only_where_it_can_be_the_target(name, low, high
 @pytest.mark.parametrize(
     ("name", "family", "part", "low", "high"),
     [
-        # one counter where another creature stands, one more where a Human does: .774 x
-        # (.9 + .33) / (.9 + .5), the Human beside it for the Human you have
-        ("Elder Cathar", "boosts", "counters placed", 0.61, 0.74),
+        # .553 deaths, another creature there on .62 of them: one counter each, and one
+        # more on the .46 of those where a Human stands: .34 + .16. (.66 was .34 and both
+        # of the Human's two; its own log, read elsewhere, has .62: this one is LOW)
+        ("Elder Cathar", "boosts", "counters placed", 0.44, 0.6),
         # turned over on turn 7 or later, another legendary creature beside it on .26 .28
         # .29 of those turns: .37 cards x .3, never a card each time by naming itself (its
         # own share of turning over, .51 and .73 for the .30 and .46 of its kind); in FIN

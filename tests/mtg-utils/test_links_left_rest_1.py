@@ -146,11 +146,12 @@ def test_a_life_above_its_start_is_counted():
     assert _of("Elenda, Saint of Dusk", "boosts", board=BRAWL).value > 0.6
 
 
-def test_all_but_the_enchanted_creature_is_no_kind_of_theirs():
-    """Sporogenic Infection, .81 casts a copy: the enchanted creature dies on .7 of
-    them, and "a creature other than enchanted creature" is sacrificed where they have
-    another, .4 to .6: 1.0 to 1.2. Read as a kind of creature at the stated half: .95."""
-    assert 1.0 < _of("Sporogenic Infection", "removal", "theirs").value < 1.25
+# invariant: the edict took a stated share before, a measured one now, near each other
+def test_an_edict_that_spares_its_host_takes_a_second_creature():
+    """Sporogenic Infection, .81 casts a copy: "a creature other than enchanted
+    creature" is sacrificed where they have a second one, .5 to .65 of the time, and the
+    enchanted one is dealt damage in half the games of the .74: .4 to .53 and .37."""
+    assert 0.75 < _of("Sporogenic Infection", "removal", "theirs").value < 0.92
 
 
 def test_all_but_the_enchanted_creature_is_their_whole_side():

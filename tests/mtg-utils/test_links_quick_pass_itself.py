@@ -185,14 +185,16 @@ def test_a_conditional_haste_keeps_the_rest_of_its_static_and_names_the_word():
         # RULE 1 (G450): one trigger, one rule, so the counted event replaces the one
         # counter (3.5778): life gained 1.0 / 1.18 (.262 a game, the sets that ask)
         ("Essence Channeler", 0.9860),  # the step on the same creature, 2026-12-25
-        ("Voice of the Blessed", 2.205),  # the step on the same creature, 2026-12-25
-        # counted: a crime .3 a turn (worked: .582 of them)
-        ("Vadmir, New Blood", 2.143),  # the step on the same creature, 2026-12-25
+        # ... and the static at four such counters, hardly ever there (2026-12-27)
+        ("Voice of the Blessed", 0.4927),
+        # counted: a crime .3 a turn (worked: .582 of them), four of them on .02
+        ("Vadmir, New Blood", 0.9363),
     ],
 )
 def test_a_static_on_itself_is_added_beside_an_unrated_counter_trigger(name, want):
     """G313.1: the +1/+1 counter trigger reads its growth figure (row B4.5) and the
-    static's quick part (1.3112 or 1.3643) is added to it, never the cap it was."""
+    static's quick part (1.3112 or 1.3643, at the share of the turns its counters are
+    there) is added to it, never the cap it was."""
     got = bi.boosted(testkit.test_card(name), BOARDS["limited"])
     assert _within(got.yours, want), (name, got.yours)
     assert got.status == qp.QUICK

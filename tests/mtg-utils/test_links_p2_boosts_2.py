@@ -102,7 +102,8 @@ def _links(name: str) -> tuple[BoostLink, ...]:
             0.121,
             0.154,
         ),  # the step on the same creature, 2026-12-25
-        ("Repeat Offender", EVENTS, "Suspect", 0.42, 0.51),
+        # ... and those suspect nothing: .47 - .12
+        ("Repeat Offender", EVENTS, "Suspect", 0.32, 0.4),
         # one mode of two alone: flying on one creature, half a round, at 1.48 turns
         # x .16 second draws: .2 uses at .35
         (

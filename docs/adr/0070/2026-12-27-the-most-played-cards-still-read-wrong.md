@@ -17,7 +17,8 @@ the tokens the card makes of one of them: At Knifepoint 1.50 points for 1.07; a 
 (Ardyn). A tap that stood nowhere stands as a price (Group Project -1.80 points).
 
 **X targets, and a half.** X of a cost is as many targets as the mana pays for (`how_many.x_of_the_cost`; tapping, loyalty): Icy Blast,
-Lost in the Maze. Half of a player's creatures is half of each count of them (`impact._a_part_taken`): Rush of Dread 1.06 for .73.
+Lost in the Maze. Half of a player's creatures is half of each count of them (`impact._a_part_taken`; half of all permanents keeps its
+reading): Rush of Dread 1.06 for .73.
 
 **One of several outcomes.** The rows of a die's table come at the faces they cover (`boosts._die_row`,
 `ability_boost_impact._by_their_rows`, CR 706.3a): Lightfoot Rogue .42 for 1.04, where three rows were one boost. The first arm of an
@@ -39,6 +40,7 @@ is not counted as often as it was given (`own_counts._given_to_itself`): Thief o
 the one opponent to lose is no win more (`effect_events_impact.WON_ALREADY`, CR 104.2a).
 
 **All but one permanent is no kind.** "Target creature other than enchanted creature" leaves out one, as "another" does, not half of a side
-(`deaths.ALL_BUT_ITS_HOST`): Secret Invasion .48 for .26.
+(`deaths.ALL_BUT_ITS_HOST`): Secret Invasion .48 for .26. An edict that spares the creature its card is on takes a second one, at the
+counted share (`impact._edict_takes`): Sporogenic Infection .87 for .95.
 
 Two words were added for what stays an estimate (`errs`: a life of its own, a card set aside).

@@ -384,10 +384,11 @@ def test_a_creature_that_comes_back_with_a_counter_has_it():
 
 
 def test_a_kicked_line_takes_as_many_as_there_are():
-    """The Eagles Are Coming!: .47 plain casts make one Bird, .19 kicked ones a Bird for
-    each of the three creatures you have by turns 7 to 10."""
+    """The Eagles Are Coming!: .66 casts, .39 of them kicked (4,839 logged; .29 before
+    they were counted): .40 plain ones make one Bird, .26 a Bird for each of the three
+    creatures you have by turns 7 to 10."""
     birds = value("The Eagles Are Coming!", "tokens", "yours")
-    assert birds == pytest.approx(0.47 + 0.19 * 3, abs=0.12)
+    assert birds == pytest.approx(0.40 + 0.26 * 3, abs=0.12)
     assert value("The Eagles Are Coming!", "removal", "yours") > 0.42
 
 

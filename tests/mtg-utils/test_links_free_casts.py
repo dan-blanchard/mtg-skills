@@ -136,8 +136,9 @@ def test_a_card_plotted_from_your_hand_is_no_free_cast():
     [
         # four legendary creatures: the play line's .0053 uses x 3.01
         ("Clive's Hideaway", 0.012, 0.020),
-        # an attack with three creatures: .091 x 3.01
-        ("Windbrisk Heights", 0.25, 0.30),
+        # an attack with three creatures: .091 turns of it x 3.01 at the most, and once
+        # for the one card aside: .063 (LOW: as if the same games had it each turn)
+        ("Windbrisk Heights", 0.16, 0.28),
         # two cards aside, played by one hit: .208 x 3.01
         ("Evercoat Ursine", 0.58, 0.67),
         # its combats outnumber the one card aside: the hideaway's .402 x 3.01

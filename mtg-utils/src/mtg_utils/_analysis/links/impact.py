@@ -3988,6 +3988,11 @@ def _edict_takes(
     if link.goes_at and named == 1:
         return _a_part_taken(link, board, side, turn, out=out, aimed=aimed)
     number = (link.amount or 1) * link.mode_times
+    if ALL_BUT_ITS_HOST in link.narrowed and side != "yours":
+        # "sacrifices a creature other than enchanted creature": the card is on one of
+        # that player's creatures, so it takes a second one
+        two, one = (board.named_at_least(side, n, 1.0, turn) for n in (2, 1))
+        return two / one if one else 0.0
     if aimed and side != "yours":
         first = board.timed_takes(((side, 1),), named, number)
         if not link.each_player:
