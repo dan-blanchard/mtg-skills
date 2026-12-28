@@ -1741,6 +1741,12 @@ def _asked_as_it_resolves(link: object, card: dict) -> bool:
         return True
     if one.delivery == "triggered:classlevelgained":
         return False
+    if (asks := getattr(one, "asks", ())) and asks[0] in getattr(
+        one, "watch_narrowed", ()
+    ):
+        # the kind whose own attack set the line off (``boosts._held_kind``): without
+        # one of them it is never logged
+        return False
     tree, index = at
     unit = tree.units[index]
     offered = _waits_on_another(tree, index)

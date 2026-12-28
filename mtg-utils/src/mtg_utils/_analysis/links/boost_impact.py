@@ -1759,8 +1759,11 @@ def taken_after(
     holds only uses that had all of these, so it bounds the FINISHED uses: ``when``
     (the number's own share of the turns; ``weighed_in``: its uses have it already),
     the line's own condition (``Use.asked``, which ``when`` holds once the link is
-    answered), and the creature its target asks for (:func:`creature_there`). ``None``
-    for a count that stands in place of ours."""
+    answered), and the creature its target asks for (:func:`creature_there`). A count
+    that may lift our reading (``Use.lifts``) is laid beside the LINE's uses, not beside
+    those at one of the sizes its amount counts (Raffine, Scheming Seer: "connives X"),
+    so there ``when`` is left out unless it is the line's own condition. ``None`` for a
+    count that stands in place of ours."""
     counted = link.own_use
     if counted is None or counted.holds:
         return None
@@ -1769,7 +1772,8 @@ def taken_after(
         if counted.asked and (when is None or link.conditional)
         else None
     )
-    shares = both(None if weighed_in else when, left)
+    apart = weighed_in or (counted.lifts and not counted.asked)
+    shares = both(None if apart else when, left)
     return both(shares, creature_there(link, card, board))
 
 

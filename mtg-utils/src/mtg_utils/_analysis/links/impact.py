@@ -3851,7 +3851,8 @@ def per_use(
             return min(picks * hit(takes), there * takes)
 
         count = takes_for(picks, takes)
-        if link.divided and link.amount:
+        # (a power grown by its own counters stands in ``count_size``: Orca, Siege Demon)
+        if link.divided and (dealt := int(link.count_size or link.amount or 0)):
             # damage divided among its targets (CR 601.2d): an even share to each of
             # as many of them as takes most; one that may have X targets (its link
             # says one) has the X it is read as paid with
@@ -3860,10 +3861,11 @@ def per_use(
                 takes_for(
                     link.mode_times * at,
                     _big_enough(
-                        replace(link, targets=at, amount=link.amount // at), board
+                        replace(link, targets=at, amount=dealt // at, count_size=0),
+                        board,
                     ),
                 )
-                for at in range(1, min(most, link.amount) + 1)
+                for at in range(1, min(most, dealt) + 1)
             )
     if link.combat and _COMBAT_STATES & set(link.narrowed):
         # the attacking or blocking creatures of the card's own combat (a

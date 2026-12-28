@@ -118,6 +118,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     SELF_LEAVE_EVENTS,
     ability_cost,
     after_its_own_end,
+    attack_trigger_side,
     change_zone_dirs,
     chapter_number,
     delayed_trigger_conditions,
@@ -139,6 +140,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     memo_on,
     quantity_threshold,
     removes_its_card,
+    trigger_constraint_tag,
     trigger_def_event,
     trigger_watched,
     watches_itself,
@@ -305,6 +307,12 @@ class Use(NamedTuple):
     def holds(self) -> bool:
         """Whether the count takes the place of our own reading."""
         return self.mark == OWN or self.takes_counted
+
+    @property
+    def lifts(self) -> bool:
+        """Whether the count is the least the line is read at, so that our reading may
+        be raised to it (:func:`level`)."""
+        return self.bounds or (self.mark, self.set_off) == (AT_LEAST, OWN)
 
     @property
     def bounds(self) -> bool:
@@ -909,6 +917,8 @@ def _others_set_it_off(unit: AbilityUnit, about: list[wants.WantLink]) -> bool:
     damaged_by_it = tag_of(getattr(node, "condition", None)) == _BY_ITS_DAMAGE
     if damaged_by_it or event in _ITS_OWN_DOING | _WITH_ANOTHER:
         return False
+    if is_your_attack(node) or _is_unread(node):
+        return False
     if _watches_its_own(trigger_watched(node)):
         chapter = event == "counter_added" and chapter_number(node)
         return event in _DONE_TO_IT and not (chapter or _an_opponents_alone(node))
@@ -918,6 +928,61 @@ def _others_set_it_off(unit: AbilityUnit, about: list[wants.WantLink]) -> bool:
     )
     lands = all(w.thing == "Land" and w.event == "enters" for w in watched)
     return not (watched and (theirs or lands))
+
+
+def is_your_attack(trigger: object) -> bool:
+    """Whether a trigger waits for its player's attack, whichever creature makes it
+    (CR 508.3a, 508.3d), or for a creature of theirs to be tapped on their own turn,
+    which is that attack nearly every time (CR 508.1f). Every deck attacks, so nothing
+    but what the line asks beside it (:func:`_asks_of_the_attack`) is a deck's own
+    (G807)."""
+    if attack_trigger_side(trigger) == "you":
+        return True
+    if not isinstance(trigger, TypedMirrorNode):
+        return False
+    event, named = trigger_def_event(trigger), ("valid_card", "valid_source")
+    if event == "attacks" and all(
+        getattr(trigger, one, None) in (None, MISSING) for one in named
+    ):
+        # a keyword's own attack, which phase writes without the card (mobilize, CR
+        # 702.181a), or an opponent attacked ("one or more of your opponents are")
+        return tag_of(getattr(trigger, "valid_target", None)) in (None, "Opponent")
+    return (
+        event == "taps"
+        and trigger_constraint_tag(trigger) == "OnlyDuringYourTurn"
+        and filter_controller_side(getattr(trigger, "valid_card", None)) == "you"
+    )
+
+
+def _is_unread(trigger: object) -> bool:
+    """Whether nobody has read yet what a trigger waits for (phase's ``Unknown`` mode
+    keeps its words: Sharae of Numbing Depths, set off by her own tap; Rigo, Streetwise
+    Mentor, by your attack). Nothing says then that other cards set it off, and the
+    average deck's rate of it is a step nobody counted, so its own count stands. The
+    day the event is read, :func:`_others_set_it_off` answers by it."""
+    return getattr(getattr(trigger, "mode", None), "key", None) == "Unknown"
+
+
+def _asks_of_the_attack(trigger: object, asked: tuple[object, ...]) -> bool:
+    """Whether a line your attack sets off asks more of it than that a creature attacks:
+    a kind of attacker ("one or more Elves", "a nontoken creature") or two of them and
+    more. That one attacks alone (CR 506.5) asks nothing of the deck."""
+    watched = trigger_watched(trigger)
+    if tag_of(watched) not in (None, "SelfRef") and (
+        list_field(watched, "type_filters") != ["Creature"]
+        or filter_predicates(watched)
+    ):
+        return True
+    return any(
+        tag_of(one) == "AttackersDeclaredCount"
+        and (
+            (getattr(one, "count", 1) or 1) > 1
+            or getattr(getattr(one, "subject", None), "filter", None)
+            not in (None, MISSING)
+        )
+        for condition in asked
+        for one in iter_typed_nodes(condition)
+    )
 
 
 def _watches_its_own(watched: object) -> bool:
@@ -947,6 +1012,11 @@ def _asks_what_else(
         return True
     others = [w for w in about if w.about == wants.OTHERS and w.whose != "theirs"]
     asked = gates.conditions_of_the_line(unit)
+    if unit.origin == "trigger" and is_your_attack(unit.node):
+        # (its own attack asks for no kind: it is the card)
+        itself = _watches_its_own(trigger_watched(unit.node))
+        if not itself and _asks_of_the_attack(unit.node, asked):
+            return True
     # (a kind asked for beside "if this creature is tapped" is asked as it resolves)
     of_others = any(tag_of(one) != "SourceIsTapped" for one in asked)
     if any(_counts_the_others(one, energy) for one in asked) or (
@@ -1843,8 +1913,7 @@ def level(
     most = held * counted.ceiling_times
     if counted.mark != AT_LEAST and ours > most:
         return tuple((turn, n * most / ours) for turn, n in profile)
-    least = counted.bounds or (counted.mark, counted.set_off) == (AT_LEAST, OWN)
-    if not least or ours >= held:
+    if not counted.lifts or ours >= held:
         return profile
     if counted.bounds or not ours:  # the count itself, or nothing of ours to raise
         stands, ours = own, _used(own, met)

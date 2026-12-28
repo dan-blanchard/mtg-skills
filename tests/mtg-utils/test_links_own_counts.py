@@ -289,7 +289,7 @@ _WHOLE = {
         ("Fiendish Panda|0", oc.PRINTED_ONLY),
         ("Heartfire Hero|0", oc.PRINTED_ONLY),
         ("Dazzling Angel|0", oc.PRINTED_ONLY),
-        ("Seasoned Consultant|0", oc.PRINTED_ONLY),
+        ("Seasoned Consultant|0", oc.CEILING),
         ("Basking Broodscale|1", oc.PRINTED_ONLY),
         # energy the card brings exactly enough of; a land given up
         ("Unstable Amulet|0", oc.OWN),
@@ -631,13 +631,15 @@ def test_every_familys_link_can_carry_its_count():
 #: ``followed``, ``size``, ``hand`` and two offers' ``accepted``), last
 #: ``impact/ceilings/write_scale.py`` (``average``, the marks it leaves ``own``),
 #: ``impact/mend-next-86/write_met.py`` (three lines' ``met``), and
-#: ``impact/mend-unread-top-parser-2/write_ransom.py`` (Hold for Ransom's ``handed``)
-FILE_SHA256 = "cfb62f2053e0921cedf8f835ca2df222d59f1478b6a9544b7b80a3b46629c242"
+#: ``impact/mend-unread-top-parser-2/write_ransom.py`` (Hold for Ransom's ``handed``),
+#: and ``impact/own-scale-1/write.py`` (whose a line of an event nobody read is)
+FILE_SHA256 = "92588a993cbd716034ccc2c46d49c5ec49b33b1f757fd3fbb7d04f66bc420c39"
 
 
 def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():
     """The file says it, since a number may not ask the lists of what a card asks of its
-    deck: 236 lower bounds, 26 of them the card's own, and 23 lines never logged."""
+    deck: 236 lower bounds, 38 of them the card's own (twelve that your attack sets
+    off among them, G807), and 23 lines never logged."""
     rows = [n for card in oc.table()["cards"].values() for n in card["lines"].values()]
     itself = [n for n in rows if n["mark"] in (oc.AT_LEAST, oc.SILENT)]
     assert all(n["set_off"] in oc.MARKS for n in itself)
@@ -650,7 +652,7 @@ def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():
     assert beside == {(oc.OWN, oc.CEILING)}
     bounds = [n["set_off"] for n in itself if n["mark"] == oc.AT_LEAST]
     # (one fewer since Reaper's Talisman's attacks alone are counted by what they do)
-    assert (len(itself), len(bounds), bounds.count(oc.OWN)) == (258, 236, 26)
+    assert (len(itself), len(bounds), bounds.count(oc.OWN)) == (258, 236, 38)
 
 
 def test_the_file_is_pinned():
@@ -1072,8 +1074,9 @@ def test_a_step_no_line_of_its_set_tells_takes_the_share_of_all_sets(
         ("Firja, Judge of Valor", 0.516, 0.942),
         # two copies trigger twice, and the log then lists neither
         ("Razzle-Dazzler", 1.290, 0.565),
-        # "whenever you attack with three or more creatures"
-        ("Seasoned Consultant", 0.812, 0.676),
+        # "whenever you attack with three or more creatures": .812, at the average
+        # deck's .946 of such attacks (G807)
+        ("Seasoned Consultant", 0.768, 0.676),
     ],
 )
 def test_a_line_the_board_tells_is_counted_by_its_event(name, uses, listed):
