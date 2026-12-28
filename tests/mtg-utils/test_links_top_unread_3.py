@@ -11,6 +11,7 @@ from mtg_utils._analysis.links import (
     ability_boost_impact,
     boost_impact,
     holds,
+    how_often,
     rare_conditions,
 )
 from mtg_utils._analysis.links.boosts import (
@@ -133,6 +134,18 @@ def test_one_answer_says_which_line_waits_for_the_case(name, origin, by):
     # (its enters trigger, which works at once, is none of them)
     assert [u.origin for u in tree.units if of_a_solved_case(u)] == [origin]
     assert solves(tree) == by
+
+
+def test_a_gift_given_is_a_deed_nobody_counted():
+    """Jolly Gerbils: .33 uses a copy counted on limited; elsewhere the step of a crime
+    or of evidence collected, an event of phase's own as they are."""
+    card = test_card("Jolly Gerbils")
+    (drawn,) = [k for k in card_draw_links(card) if k.delivery.startswith("triggered")]
+    assert drawn.delivery == "triggered:givegift"
+    assert how_often.placed_row("givegift") == "givegift"
+    steps = how_often._steps()
+    assert steps["givegift"] == steps["commitcrime"] == steps["collectevidence"]
+    assert 0.30 < _figure("Jolly Gerbils", "card draw", "yours", "cards") < 0.33
 
 
 def test_what_koya_exiles_is_kept_by_a_price_asked_later():
