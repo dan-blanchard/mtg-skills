@@ -668,6 +668,9 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     read at its own count, of what is asked as it resolves alone."""
     from mtg_utils._analysis.links.impact import LIMITED
 
+    # (a discard its own casts were counted to make asks the average board nothing)
+    made = own_counts.discard_made(card, link, board)
+    let_off = getattr(link, "loss_if", False) and made is None
     counted = _held_by_its_count(link, card, board)
     found = [] if counted is not None else _of_its_event(link, card, board)
     found += [A_SECOND_LAND] if _waits_for_a_second_land(link, card, board) else []
@@ -678,11 +681,7 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     asked = getattr(counted, "waits_for", ())
     if counted is not None and (asked or not getattr(counted, "conditional", False)):
         held, whole = asked, True
-    elif (
-        getattr(link, "conditional", False)
-        or getattr(link, "loss_if", False)
-        or gates.in_an_arm(link)
-    ):
+    elif getattr(link, "conditional", False) or let_off or gates.in_an_arm(link):
         at = gates.unit_of(card, link)
         held, whole = gates.unit_gates(card, *at, link) if at else ((), False)
     else:
@@ -690,7 +689,7 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     modes = gates.of_its_modes(link, card)
     held = held if modes is None else (*held, modes)
     of_held = [err for gate in held for err in of_gate(gate)]
-    if getattr(link, "loss_if", False):
+    if let_off:
         of_held = [_of_its_loss(err) for err in of_held]
     found += of_held
     waits = getattr(gates.on(link, card), "waits_for", None) or ()

@@ -1552,7 +1552,11 @@ def _made(
     one under another condition over the turns its line is used (``gates.share_asked``),
     or one "unless you pay", paid when it can be: the card's own casts where they were
     counted, else the ladder's step; ``None`` where no count answers (the one condition
-    value is read)."""
+    value is read). A discard its own casts were counted to make is that count."""
+    made = own_counts.discard_made(card, link, board)
+    if made is not None:
+        _note(note, DISCARD_COUNTED)
+        return made
     held = _held(link.loss_unless, link, card, board, turn)
     if held is not None:
         return 1 - held
@@ -2768,6 +2772,11 @@ LET_OFF = (
     "(LOW: a deck that plays the card has it more often, and its player waits for it)"
 )
 _ELSEWHERE[LET_OFF] = "carried"
+#: The same, as the card's own casts tell (``own_counts.discard_made``).
+DISCARD_COUNTED = (
+    "a card given up unless you have what lets you off: counted on its own casts"
+)
+_ELSEWHERE[DISCARD_COUNTED] = "measured"
 #: The inputs that err one way, said beside the cards gained.
 ERR_ONE_WAY = (PAID_OFF, LET_OFF)
 #: Row R2D.G4.c1: a card exiled from the cards looked at, that you may cast.

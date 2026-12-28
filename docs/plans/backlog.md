@@ -6,6 +6,14 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **The heaviest open rows whose number is wrong: what the slice `open-top-numbers` left** (2026-12-28; ADR-0070's amendment
+  "the heaviest open rows whose number is wrong"; each row with its reason in `impact/open-top-numbers/left.tsv`). First, by play:
+  toughness past what any creature's power reaches adds as much as the first points (Captain America's Shield); a sorcery's +1/+0 and
+  flying read off instants cast on defence (Honorbound Page); two units of one key that both happen, where the better alone counts
+  (`impact._uses`: Roxanne, Sizzling Soloist, Astrologian's Planisphere, Reptil); a body exiled as a price has no link (Nyx Weaver);
+  a card's own counted line that sets off its other line (Dour Port-Mage); X read as one where its own count is held (Warden of the
+  Grove, Unlicensed Hearse); the other arm of an "unless" (Combustion Man's damage). For the parser: "put this card from your
+  graveyard on top of your library" holds no graveyard (Gate Colossus: phase's `trigger_zones` say the battlefield).
 - **The numbers sixty cards were missing: what the slice `missing-numbers-1` left** (2026-12-28; ADR-0070's amendment "the numbers
   sixty cards were missing"; a reason for each row in `impact/missing-numbers-1/faults.tsv`). Thirty-six lines, .30% of limited's play:
   - Shapes more than one card has: a keyword counter on a creature a spell returns (Call a Surprise Witness; 4 cards), a card searched

@@ -21,6 +21,8 @@ The file, with one made-up card (own turn 1 first in every list)::
                                                 cost (the copy is gone as the turn ends)
         "casts_prepared": [0, 0.2, 0.3],        the casts of the copy its prepare spell
                                                 is, by own turn, whatever prepared it
+        "discards": 0.22,                       of its casts, the share that made the
+                                                discard its own line lets you off
         "sizes": {"0|0123456789abcdef":         how large one use of a line is that
             {"cards": 2.5, "tokens": 1.2}},     counts it (:func:`size_of_a_use`)
         "casts_lost": 0.6,                      the logs lose the turn it is cast on (of
@@ -422,6 +424,17 @@ def still_out(card: dict) -> float | None:
     game ends; ``None`` where it is not counted."""
     entry = _entry(card)
     return None if entry is None or not _enough(entry) else entry.get("still")
+
+
+def discard_made(card: dict, link: object, board: Board) -> float | None:
+    """Of the casts of a card that has you discard unless you have what lets you off
+    (a loss under a condition of its own on ``link``), the share on which the discard
+    was made, on a board that reads own counts: its player waits with the card for what
+    it asks, so the average board's chance is too high. ``None``: nobody counted it."""
+    let_off = getattr(link, "loss_if", False) or getattr(link, "loss_unless", None)
+    if not board.own_counts or not let_off or not getattr(link, "discards", 0):
+        return None
+    return (_entry(card) or {}).get("discards")
 
 
 def least_copies() -> int:

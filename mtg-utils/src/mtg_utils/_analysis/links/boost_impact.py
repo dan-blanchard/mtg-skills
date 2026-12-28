@@ -6473,7 +6473,9 @@ def link_boosted(
         return Part(_kind_of_link(link, card), link.unit, link.ability, word=word)
     if link.held == COUNTER and (word := UNCOUNTED_ROWS.get(link.event_row)):
         return Part(_kind_of_link(link, card), link.unit, link.ability, word=word)
-    if _spent(link, card):
+    if _spent(link, card) and not board.own_stay:
+        # (a card whose own copies' stay was counted is read over the turns until it is
+        # sacrificed: that stay ends with it)
         return Part(
             _kind_of_link(link, card), link.unit, link.ability, word=GRANTER_SPENT
         )

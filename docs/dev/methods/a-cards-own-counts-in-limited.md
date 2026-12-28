@@ -5,7 +5,7 @@ files:
 kind: measured
 script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast), then add_still.py (impact/own-shares/: `still`), then write_hands.py and write_mantle.py (impact/mend-judged-top-price/: `drawn`, `hand_given`, Lunarch Mantle's `handed`), then counts.py and write_shares.py (impact/mend-judged-top-often/), then hands.py and write_hands.py (impact/known-top-a/: `hand_given`, `cards`, `exchanged`, Narset's `drawn`), then amounts.py and write_sizes.py (impact/unread-shapes-unsized/: `sizes`, `met`) with impact/mend-unread-shapes-unsized/met.py, then asks.py, count.py, scale.py and write_scale.py (impact/ceilings/: `average`), then count.py and write_met.py (impact/mend-next-86/: `met` of three lines), then ransom.py and write_ransom.py (impact/mend-unread-top-parser-2/: Hold for Ransom's `handed`), then p1_uses.py and write_p1.py (impact/mend-next-88/: the sacrifice lines of five creatures, under ids the map holds as unmatched or shared), then p2_treasures.py and write_p2.py (the same folder: `treasures_spent`), then p3_bomb2.py and write_p3.py (`kills`), then p4_breaker.py and write_p4.py (`no_creature`), then p6_powerups.py and write_p6.py (`as_it_came` of two), then p7_station.py and write_p7.py (`station_taps`), then write_scale.py (impact/ceilings/) again and write.py (impact/own-scale-1/), last of all
 sha256:
-  - 02590223f8ed99745b397a93992946bccf32766b98e41f989e8f9a1a6fcf4240
+  - 9f4d89af489196d555aaea90e3d4e397af40be88a46efa6ade00057f2f9face2
 ---
 
 ## WHAT IT DOES
@@ -68,6 +68,12 @@ So of a kind the log lists more than a twentieth short:
   the share is under a half (its plain lines then lie as far apart as .00 and .50), the count is a LOWER BOUND, marked
   `at least`. It lifts our reading only of a line the card sets off itself, and never takes it down; a line other cards set
   off, or one that asks what else you have, keeps the average deck's reading (its holders are built round it).
+
+`discards` beside a card's casts is the share of them on which the discard was made that its own line lets you off ("unless you
+control another creature with power 2 or less"): own turns of one cast with a discard, less what the same games' own turns next to
+it discard anyway (`impact/open-top-numbers/discards.py`; Rush of Inspiration and Waterbending Lesson, counted before by another
+program, come out .238 for .240 and .608 for .625). Two cards: Splitskin Doll, Chart a Course. `write.py` of the same folder
+writes it, after every other program.
 
 `listed` beside a line is the share of its count the log has as uses: 969 lines have one and are not `at least`, and 236 are
 `at least`. Kinds nobody

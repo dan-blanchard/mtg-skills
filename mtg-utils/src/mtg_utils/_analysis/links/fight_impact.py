@@ -28,6 +28,10 @@ a price) is one known body: it is lost where the creature it fights has at least
 toughness in power (CR 704.5g), the share of creatures played that have
 (:func:`_by_its_size`; row :data:`ITS_SIZE_ROW`), once a fight the kill's number counts.
 
+A CHAPTER of a Saga and a LOYALTY ability that make a creature of yours fight come in
+your own main phase (CR 715.3c, 606.3), whosever creature it may fight: read as the
+sorcery (stated).
+
 What no cell was counted on reads NOTHING and keeps its word (:data:`UNCOUNTED`): an
 arriving creature of another body, a fight handed to other creatures, a spell's that
 waits on a condition, one whose creature gets something the tree does not say."""
@@ -174,8 +178,36 @@ def _arrival(card: dict, link: DeathLink) -> Mapping[str, Any] | None:
 
 def costs_its_fighter(card: dict, link: DeathLink) -> bool:
     """Whether a loss of your own fighter belongs to ``link``: it fights an opponent's
-    creature, or it may fight anyone's and its like was counted as it arrives."""
-    return link.fights_theirs or _arrival(card, link) is not None
+    creature, or it may fight anyone's and its like was counted as it arrives or is a
+    creature of yours that a chapter or a loyalty ability has fight."""
+    return (
+        link.fights_theirs
+        or _arrival(card, link) is not None
+        or (_by_a_permanent(link) and _yours_fights(card, link))
+    )
+
+
+def _by_a_permanent(link: DeathLink) -> bool:
+    """Whether a chapter or a loyalty ability starts the fight: in your own main
+    phase."""
+    return link.route == "fight" and (bool(link.chapter) or link.loyalty is not None)
+
+
+def _yours_fights(card: dict, link: DeathLink) -> bool:
+    """Whether the creature that fights is the card's own or one its text says you
+    control."""
+    face = _face(card, link)
+    if face is None:
+        return False
+    subjects = [
+        getattr(effect.node, "subject", None)
+        for effect in face.units[link.unit_index].effects
+        if tag_of(effect.node) == "Fight"
+    ]
+    return bool(subjects) and all(
+        tag_of(one) == "SelfRef" or getattr(one, "controller", None) == "You"
+        for one in subjects
+    )
 
 
 def _cell(card: dict, link: DeathLink) -> tuple[str, str] | None:
@@ -187,7 +219,7 @@ def _cell(card: dict, link: DeathLink) -> tuple[str, str] | None:
     if link.delivery != "spell":
         arrives = link.delivery == _ARRIVES and link.own_moment
         attached = arrives and _ATTACHMENTS & set(face.card_subtypes)
-        return (SORCERY, "stated") if attached else None
+        return (SORCERY, "stated") if attached or _by_a_permanent(link) else None
     if any(
         put.ability == link.ability and put.from_zone == "graveyard"
         for put in enters.card_enter_links(card)

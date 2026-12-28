@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils import testkit
-from mtg_utils._analysis.links import paid
+from mtg_utils._analysis.links import own_counts, paid
 from mtg_utils._analysis.links.impact import BOARDS, Board
 from mtg_utils._analysis.value_readout import card_readout
 
@@ -410,14 +410,14 @@ def test_a_granted_ability_that_gives_up_its_bearer_is_no_pick() -> None:
 @pytest.mark.parametrize(
     ("name", "low", "high"),
     [
-        # .944 casts x .95 x (1 - .505 x .75): the counted share of boards without
-        # another creature of power 2 or less. DSK's log has the discard rarer (.21)
-        ("Splitskin Doll", 0.53, 0.59),
-        # 1.683 cards x (1 - .205 x .75 / 2): the counted share of turns with no attack
-        ("Chart a Course", 1.48, 1.62),
+        # .944 casts x .95 x (1 - .219 x .75): the discard counted on its own casts
+        # (DSK), its player waits for the small creature; the average board says .505
+        ("Splitskin Doll", 0.70, 0.80),
+        # 1.683 cards x (1 - .271 x .75 / 2): counted on its own casts (LCI)
+        ("Chart a Course", 1.46, 1.54),
     ],
 )
-def test_a_discard_unless_is_made_as_often_as_its_condition_is_counted(
+def test_a_discard_unless_is_made_as_often_as_its_own_casts_made_it(
     name: str, low: float, high: float
 ) -> None:
     assert low <= figure(name, "card draw", "yours") <= high
@@ -440,7 +440,9 @@ def test_a_wheel_takes_the_hand_there_is() -> None:
     assert 1.7 <= figure("Weftwalking", "card draw", "yours") <= 2.05
 
 
-def test_a_let_off_read_for_the_average_deck_says_it_is_low() -> None:
+def test_a_let_off_read_for_the_average_deck_says_it_is_low(monkeypatch) -> None:
+    """Splitskin Doll as if nobody had counted its discards (counted, it says nothing)."""
+    monkeypatch.setattr(own_counts, "discard_made", lambda *_asked: None)
     (draw,) = [
         one
         for read in card_readout(testkit.test_card("Splitskin Doll"), COUNTED).families
