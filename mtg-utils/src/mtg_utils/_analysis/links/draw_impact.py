@@ -539,12 +539,25 @@ def _payer_word(link: DrawLink, card: dict, board: Board) -> str:
 LOOK_OF_A_CAST = "0: the look of its own free cast, counted with the cast"
 
 
+def _free_cast_of_a_look(link: DrawLink) -> bool:
+    return link.route == "play" and bool(link.free and link.looked)
+
+
 def _look_of_a_cast(link: DrawLink, card: dict) -> str:
     cast_here = link.route == "select" and any(
-        one.route == "play" and one.free and one.looked and one.unit == link.unit
+        _free_cast_of_a_look(one) and one.unit == link.unit
         for one in card_draw_links(card)
     )
     return LOOK_OF_A_CAST if cast_here else ""
+
+
+def _without_its_look(link: DrawLink, card: dict) -> DrawLink:
+    """``link``, a free cast from a look that is a link of its own in the same unit,
+    with none of the cards looked at beside the card cast."""
+    looked = _free_cast_of_a_look(link) and any(
+        one.route == "select" and one.unit == link.unit for one in card_draw_links(card)
+    )
+    return replace(link, filters=0) if looked else link
 
 
 def unread_word(link: DrawLink, card: dict, board: Board) -> str:
@@ -601,9 +614,7 @@ def link_cards(
     a wheel gives up, where a count of hands answers (:func:`_small_hand`)."""
     if link.repeats_event:
         link = _past_the_event(link)
-    # the look of a free cast is counted with the card cast: 0 beside it
-    looked_free = link.route == "play" and link.free and link.looked
-    filtered = 0.0 if looked_free else float(link.filters or 0)
+    filtered = float(link.filters or 0)
     taken = 0.0
     if link.discards:
         taken += float(link.discards)
@@ -1968,7 +1979,7 @@ def link_draws(
     if never_drawn(link, card):
         return Cards()
     unread = unread_word(link, card, board)
-    link = _as_many_as_its_uses(link, card, board)
+    link = _without_its_look(_as_many_as_its_uses(link, card, board), card)
     if unread == MAY_BE_NONE and link.hand and not link.optional:
         # how many it brings nobody knows; the hand it is drawn for goes all the same
         none = replace(link, amount=0, amount_kind="fixed", counts="", amount_at=None)

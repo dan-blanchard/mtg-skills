@@ -253,7 +253,8 @@ def test_an_exile_that_waits_for_one_of_two_kickers_had_its_target():
     ],
 )
 def test_life_offered_as_a_line_resolves_is_paid_as_often_as_taken(name, low, high):
-    assert test_card("The Kingpin of Crime") and test_card("Call of the Ring")
+    names = [test_card("The Kingpin of Crime"), test_card("Call of the Ring")]
+    assert name in [one["name"] for one in names]
     assert low < _figure(name, LIFE, "yours") < high
 
 

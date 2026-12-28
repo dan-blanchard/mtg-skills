@@ -1024,8 +1024,8 @@ def attacker_must_wear(tree: ConceptTree, unit: AbilityUnit) -> tuple[str, ...]:
         for one in held:
             if tag_of(one) == "HasAttachment":
                 worn.add(str(getattr(one, "kind", "")))
-            elif tag_of(one) in _WORN:
-                worn.add(_WORN[tag_of(one)])
+            elif wears := _WORN.get(tag_of(one) or ""):
+                worn.add(wears)
     made = {
         kind
         for one in tree.units

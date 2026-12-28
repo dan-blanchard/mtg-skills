@@ -429,8 +429,8 @@ def paid(card: dict, board: Board, shares: tuple[float, ...]) -> tuple[float, ..
 
 
 def _kicker_line(card: dict, link: DeathLink) -> _Paid | None:
-    """The count of the line of ``link`` where it waits for one of ``card``'s two kickers
-    and for nothing else ("if it was kicked with its {G} kicker")."""
+    """The count of the line of ``link`` where it waits for one of ``card``'s two
+    kickers and for nothing else ("if it was kicked with its {G} kicker")."""
     if (at := gates.unit_of(card, link)) is None:
         return None
     asked = gates.conditions_of_the_line(at[0].units[at[1]])
