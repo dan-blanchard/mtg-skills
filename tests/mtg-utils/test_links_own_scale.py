@@ -259,10 +259,11 @@ def test_life_offered_as_a_line_resolves_is_paid_as_often_as_taken(name, low, hi
 
 
 def test_a_look_is_nothing_beside_the_free_cast_from_it():
-    """Cosmic Cube was used 2.13 times a copy and casts at most one card a use."""
+    """Cosmic Cube was used 2.13 times a copy: a card cast at .75 of them in its
+    window, .95 delivered, 1.52, and nothing for the five cards looked past."""
     card = test_card("Cosmic Cube")
     assert card["name"] == "Cosmic Cube"
-    assert 1.3 < _figure("Cosmic Cube", DRAWS, "yours") < 2.13
+    assert 1.45 < _figure("Cosmic Cube", DRAWS, "yours") < 1.56
 
 
 # invariant: the slice's first head has it (a mutation of it survived its tests)
