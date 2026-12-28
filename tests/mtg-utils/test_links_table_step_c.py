@@ -1020,14 +1020,12 @@ def test_c11_a_parked_clause_reads_its_condition(name, board, side, hand):
         # 0.8011 / 0.8390; Oculus Whelp ({3}{U}, "As long as you control a
         # transformed permanent") the same.
         # commander: 0.8831 x 0.95 x 0.70 = 0.5873 (before the hold's level; repinned after slice H)
-        ("Expedition Diviner", LIMITED, 0.0774),
-        (
-            "Expedition Diviner",
-            BRAWL,
-            0.0483,
-        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        ("Expedition Diviner", COMMANDER, 0.051),  # repinned: hold's level (slice H)
-        ("Oculus Whelp", COMMANDER, 0.417),  # repinned: hold's level (slice H)
+        # Since 2026-12-27 as often as it DIES (.53 to .6 of the casts), no longer once
+        # as it arrives, and the other Wizard asked for at that later turn.
+        ("Expedition Diviner", LIMITED, 0.0534),
+        ("Expedition Diviner", BRAWL, 0.0244),
+        ("Expedition Diviner", COMMANDER, 0.0523),
+        ("Oculus Whelp", COMMANDER, 0.303),
         # Nimble Trapfinder ({1}{U}): "At the beginning of combat on your turn,
         # if you have a full party, creatures you control gain "Whenever this
         # creature deals combat damage to a player, draw a card" until end of

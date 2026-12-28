@@ -113,6 +113,7 @@ from mtg_utils._card_ir.crosswalk.core import (
     walk_effect_chain,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
+    SELF_LEAVE_EVENTS,
     ability_cost,
     after_its_own_end,
     change_zone_dirs,
@@ -136,6 +137,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     memo_on,
     quantity_threshold,
     removes_its_card,
+    trigger_def_event,
     trigger_watched,
     watches_itself,
 )
@@ -1282,7 +1284,7 @@ def on[L](card: dict, link: L, board: Board) -> L:
     link = _held_by_its_size(card, link, board)
     tree, index = at
     line = _named(card, tree, index)
-    if _another_objects(link):
+    if _another_objects(link) or _given_to_itself(tree.units[index], link):
         counted, line = _handed_use(card, link), _handed(line)
         if counted is None and (own := _its_own_line_handed(card, tree, index)):
             return replace(cast("Any", link), own_use=own)
@@ -1507,6 +1509,16 @@ def _another_objects(link: object) -> bool:
     eaten = given == "granted:token:activated"
     return given.startswith("granted:") and not (
         eaten and getattr(link, "verb", "") in LIFE_TOKENS
+    )
+
+
+def _given_to_itself(unit: AbilityUnit, link: object) -> bool:
+    """Whether ``link`` reads the trigger on its own death that the line of ``unit``
+    gives the card ("this creature gains 'when this creature leaves the battlefield,
+    ...'"): the count is of the giving, a spell cast; the card's death comes later."""
+    return getattr(link, "own_death", False) and any(
+        trigger_def_event(body) in SELF_LEAVE_EVENTS
+        for _kind, body in iter_nested_granted_bodies(unit.node)
     )
 
 

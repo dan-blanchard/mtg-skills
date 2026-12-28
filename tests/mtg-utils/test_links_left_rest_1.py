@@ -196,6 +196,23 @@ def test_a_death_trigger_the_card_gives_itself_waits_for_its_death():
     assert 0.2 < _of("Oculus Whelp", "card draw").value < 0.32
 
 
+def test_a_death_the_card_gives_itself_is_not_the_casts_count():
+    """Thief of Existence gains "when this creature leaves the battlefield, target
+    opponent draws a card" as it is cast: .75 to .95 casts, of which .53 leave: .4 to
+    .5 cards at the most, and .7 of that for what it asks; the cast's count is .71."""
+    given = _of("Thief of Existence", "card draw", "theirs: cards gained")
+    assert 0.25 < given.value < 0.5
+
+
+def test_a_chapters_own_trigger_is_not_the_chapters_count():
+    """The line's log holds the chapter and the trigger it sets up alike. Thunder of
+    Unity II and III: .64 to .8 of the copies get there, .75 to 1 creatures of yours
+    come on such a turn: 1.0 to 1.6 life; 3.4 by the log. The Last Ronin III: three
+    counters on .64 of the copies, one creature attacking alone on under half of them."""
+    assert 0.9 < _of("Thunder of Unity", "life", "theirs").value < 1.7
+    assert 0.6 < _of("The Last Ronin", "boosts", "counters placed").value < 1.2
+
+
 def test_what_another_player_turns_down_is_asked_once():
     """Braids's Frightful Return: its third chapter comes .64 times a copy, and .7 of
     the opponents give up nothing: 2 life of each, .85; asked twice it was .59."""
