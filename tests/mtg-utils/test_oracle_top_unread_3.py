@@ -45,6 +45,7 @@ def _one(many: int = 1) -> dict:
 # ── What a Case has once it is solved (CR 702.169b, 702.169c) ────────────────
 
 
+# invariant: what solves a Case is typed beside it, and its static line is as before
 @pytest.mark.parametrize(
     ("name", "field", "at"),
     [
@@ -107,6 +108,7 @@ def test_an_activated_ability_of_a_case_is_phases_own(name):
     assert after == before
 
 
+# invariant: refused before too, on a Case whose "To solve" phase reads
 @pytest.mark.parametrize("now", ["", "Landfall — ", "Solved: "])
 def test_another_word_in_front_waits_for_nothing(now):
     assert _changed("Case of the Lost Witness", "Solved — ", "Solved — ")
@@ -191,6 +193,7 @@ def test_a_case_that_asks_for_damage_is_left(name):
     assert after["solve_condition"]["type"] == "Text"
 
 
+# invariant: a canary, of phase's own record
 @pytest.mark.retirement_canary
 def test_phase_still_leaves_what_solves_the_case_as_text_canary():
     """RETIRE-READY when it fails: phase reads "<so many> creatures attacked this turn"

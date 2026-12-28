@@ -166,10 +166,11 @@ def test_as_much_done_in_either_arm_is_not_too_much():
     assert said["graveyard"] is True
 
 
-def test_a_case_whose_uses_are_counted_is_not_read_too_often():
-    """Case of the Crimson Pulse: .65 uses a copy, 14,938 copies, on limited's counted
-    board; where no count is read its solved line stands at the one condition value."""
+def test_a_case_whose_uses_are_counted_is_not_said_to_be_read_too_often():
+    """Case of the Crimson Pulse: .65 uses a copy, 14,938 copies on limited, more than
+    our reading without the count: no board calls that reading HIGH."""
     card = testkit.test_card("Case of the Crimson Pulse")
-    word = "HIGH (CR 702.169a): "
-    assert not any(w.startswith(word) for w in _words(card, im.BOARDS["limited"]))
-    assert any(w.startswith(word) for w in _words(card))
+    lab = testkit.test_card("Case of the Ransacked Lab")
+    for board in (im.LIMITED, *im.BOARDS.values()):
+        assert any("(CR 702.169a)" in w for w in _words(lab, board))
+        assert not any("(CR 702.169a)" in w for w in _words(card, board))
