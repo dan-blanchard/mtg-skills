@@ -514,8 +514,10 @@ def test_tokens_live_by_the_counters_put_on_every_creature_of_their_kind():
     assert 2.7 < sizes[9] < 3.5
     ((_link, counters),) = fm.link_rows(fm.by_name("boost"), card, LIMITED)
     assert (counters["value"], counters["why"]) == (0.0, bi.ITS_SIZE)
-    # they stay said: the tokens (1.76 of them) times the X of each, 2.6 on average
-    placed = _printed(card["name"], "boosts", "counters placed")
-    made = _printed(card["name"], "tokens", "yours")
-    assert 3.5 < placed < 5.6
-    assert 2.0 < placed / made < 3.2
+    # they stay said, at the prepared spell's own .338 casts a copy, on turn 8.6 in the
+    # mean: X is 2.9 there (.99 tokens) and X times X 9.0 (3.06 counters)
+    spell = "the prepared spell: "
+    placed = _printed(card["name"], "boosts", spell + "counters placed")
+    made = _printed(card["name"], "tokens", spell + "yours")
+    assert 2.6 < placed < 3.5
+    assert 2.7 < placed / made < 3.4

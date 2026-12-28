@@ -339,8 +339,9 @@ def test_the_army_goes_with_the_creature_that_dies():
         # of them: 1.25 returns, a counter each; 2.2 points a counter on turn 4, 1.4 on
         # turn 8
         ("Mistbreath Elder", (1.15, 1.35), (2.0, 2.4)),
-        # a counter each time it attacks and draws (.61), on one of your creatures: 1.8
-        ("Talion's Messenger", (0.5, 0.75), (1.1, 1.3)),
+        # a counter on each attack with a Faerie: 1.43 logged x .91, the average deck's
+        # share of them, x .95: 1.23, at 1.8 points
+        ("Talion's Messenger", (1.05, 1.4), (1.95, 2.55)),
         # the third token in one turn, seldom (.1) of half a token's arrival, on each of
         # 2.5 creatures: .13 counters at 2 points
         ("Belladonna Took", (0.08, 0.2), (0.15, 0.4)),
@@ -399,11 +400,11 @@ def test_the_step_of_the_third_time_is_not_read_for_the_second():
 # invariant: next-57's reading; only the helper above takes a board now
 def test_a_nonland_card_discarded_is_not_every_card_discarded():
     # invariant: Teo, Spirited Glider asks what was discarded: the one condition value
-    # (.7) of its half an attack, as before
+    # (.7) of its attacks: 1.32 logged x .94, the average deck's share, x .95: .83
     (link,) = card_boost_links(test_card("Teo, Spirited Glider"))
     assert link.line_asks is None
     placed = _figures("Teo, Spirited Glider", "boosts")["counters placed"]
-    assert 0.3 < placed < 0.42
+    assert 0.7 < placed < 0.96
 
 
 # invariant: next-57's reading; only the helper above takes a board now

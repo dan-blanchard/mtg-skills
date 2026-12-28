@@ -185,10 +185,11 @@ def test_cards_exchanged_that_nobody_counted_are_half_of_the_hand():
 
 def test_a_counter_bought_with_a_discard_comes_as_often_as_the_discard():
     """Inti, Seneschal of the Sun: "you may discard a card. When you do, put a +1/+1
-    counter ...": 1.2 attacks with it out, .76 with a creature there: .93 counters. Held
-    to one a game by a condition that is its own offer, it read .65."""
+    counter ...": 2.13 attacks logged with it out, the discard made on .82 of them, an
+    attacker there on .95: 1.65 counters. Held to one a game by a condition that is its
+    own offer, it read .65."""
     inti = test_card("Inti, Seneschal of the Sun")
-    assert 0.8 < _figure(inti, "boost", "counters placed") < 1.15
+    assert 1.4 < _figure(inti, "boost", "counters placed") < 1.9
 
 
 # ── a Role's own trigger ─────────────────────────────────────────────────────────────

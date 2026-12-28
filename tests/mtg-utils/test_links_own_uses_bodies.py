@@ -320,10 +320,11 @@ def test_a_step_of_its_own_body_is_taken_as_often_as_it_was():
 
 def test_a_price_of_what_else_there_is_keeps_its_own_share():
     """Kindly Stranger turns at delirium: .393 a copy at most, and nobody counted the
-    graveyards, so her back stands as often as the kind's curve says. Westvale Abbey gives
-    five creatures up to turn, which its players have no oftener than anyone: .228."""
+    graveyards; her back's "when this transforms into" was logged .378 times a copy, and
+    is that turning. Westvale Abbey gives five creatures up to turn, which its players
+    have no oftener than anyone: .228."""
     _card, how = _paid_turning("Kindly Stranger // Demon-Possessed Witch")
-    assert how.uses == ()
+    assert sum(how.uses) == pytest.approx(0.378, abs=0.001)
     _card, how = _paid_turning("Westvale Abbey // Ormendahl, Profane Prince")
     assert sum(how.uses) == pytest.approx(0.228, abs=0.001)
 

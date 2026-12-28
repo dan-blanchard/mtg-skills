@@ -19,9 +19,10 @@ preparation cards (`casts_prepared`), whatever prepared them: Deep Sight .84 a c
 (it had come with every cast of Landscape Painter), Demonic Tutor .66 (1.3).
 
 **That many tokens.** A line that makes "that many" tokens, or X of them, was read as one where no file held the number. The logs do: what came to the board
-on the use's turn, less what the same games' other turns bring, over the uses (`sizes`, `tokens`; thirty-one lines). Aatchik 4.47 Insects, Goldvein Hydra 4.46 Treasures, Old
+on the use's turn, less what the same games' other turns bring, over the uses (`sizes`, `tokens`; twenty-nine lines). Aatchik 4.47 Insects, Goldvein Hydra 4.46 Treasures, Old
 Gnawbone 4.21, Lathril 2.32 Elves, Ajani 17.1 Cats. Ten lines that print two or three read 3 to 11% under by it, so each is the least it was.
-Such a line does not grow again by the counters its own uses put (Assemble the Legion 3.89 Soldiers for 5.02).
+It never lowers a number that is read: Assemble the Legion's Soldiers were read at 2.5 a use, the logs' ordinals say 2.43 and this way 1.94, for the
+games' last turns are not in it and most of them come there.
 
 **One count for all of a line.** The gift's removal had its target, or the trigger would not have been logged (CR 603.3d: Scrapshooter, Troublemaker
 Ouphe); a turning whose own ability is only bounded is paid for as often as the back's trigger on that turning says (Kindly Stranger .39 mana for

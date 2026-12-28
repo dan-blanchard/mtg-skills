@@ -809,8 +809,7 @@ def at_its_count(
     left = _left_by_its_count(card, link, board)
     before = tuple((turn, n / left(turn)) for turn, n in used if left(turn))
     level = own_counts.level(link, before)
-    sized = own_counts.is_sized(card, link, board)
-    grows = of_line(card, link.line) if link.count is None and not sized else None
+    grows = of_line(card, link.line) if link.count is None else None
     if link.own_use.holds and grows is not None:
         level = grown(level, grows, cast_for(card, link), board, stays_as(card))
     return tuple((turn, n * left(turn)) for turn, n in level)

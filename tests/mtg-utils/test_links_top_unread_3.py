@@ -64,8 +64,11 @@ def test_the_trample_of_a_solved_case_is_no_smaller_for_the_word_solved():
     (link,) = (k for k in card_boost_links(card) if k.held == "turn")
     bare = replace(boost_impact.solved(link), solved_by=link.solved_by, condition="")
     read = ability_boost_impact.link_ability_boost
-    got = read(link, card, LIMITED).value
-    assert 0 < got == pytest.approx(read(bare, card, LIMITED, lifted=True).value)
+    ours = replace(LIMITED, own_counts=False)
+    got = read(link, card, ours).value
+    assert 0 < got == pytest.approx(read(bare, card, ours, lifted=True).value)
+    # and its own .91 logged uses lift the line that is read at fewer
+    assert got < read(link, card, LIMITED).value < 1.6 * got
 
 
 #: sha256 of data/solved_cases.json, written by

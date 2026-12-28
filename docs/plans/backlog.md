@@ -9678,4 +9678,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **The size of a hit, a loss or a graveyard for cards and life** ("you gain that much life", "exile up to that many cards": Bloodthirsty Conqueror, Froghemoth). Tokens have it now.
 - **A price paid as the line resolves** (evidence 4: Lamplight Phoenix), **a creature that goes with the boost** (Scrappy Bruiser, Attack-in-the-Box, Faunsbane Troll's Role), **a state from its own
   line** (Fleecemane Lion monstrous, the Case solved, Sephiroth's fourth resolution), **a legendary or a replaced token** (Zimone, Abyssal Harvester).
+- **A spell cast from among the cards looked at is one card a use** (Cosmic Cube: 1.9 cards a use are read, the look and the cast both; with its attacks at their own count that is 4.0 cards a
+  copy where 2.1 is the most there can be). The fault stood before this slice; its count makes it larger.
+- **A Treasure for each of your permanents** (Avengers: Under Siege): the mana made is read at 2.3 a use, the mana that had a use at 1.0 to 1.2 of them.
 - **Other events than your attack at their holders' own count** (creatures entering, artifacts given up, a crime), scaled as the attacks are: ruling G807 speaks of attacks alone.

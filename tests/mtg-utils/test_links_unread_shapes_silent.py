@@ -121,9 +121,9 @@ def unanswered(it: dict) -> set[str]:
             2.6,
             3.8,
         ),
-        # the mode the deck is built for: two in three; a copy's counters 1.9 and the
-        # menace .3 at the full mode, 1.38 of them placed
-        (test_card("Hollowmurk Siege"), "boosts", "yours", 2.6, 3.1),
+        # 1.90 logged attacks a copy, whichever mode it chose, an attacker there on .95:
+        # 1.80 counters, at the two points a counter and its menace had before
+        (test_card("Hollowmurk Siege"), "boosts", "yours", 3.1, 3.9),
         # .608 casts, 1.1 to 1.3 other spells the turn it is cast, a copy each
         (test_card("Amphibian Downpour"), "effect events", "Storm: yours", 0.55, 0.80),
         # 2.8 end steps a copy, a planeswalker out on one in a hundred

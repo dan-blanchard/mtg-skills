@@ -462,8 +462,9 @@ def test_a_creature_held_by_a_permanent_reads_that_permanents_stay():
 @pytest.mark.parametrize(
     ("name", "ours_at_least", "uses"),
     [
-        # "Whenever a Mount or Vehicle you control attacks": .217 a copy logged
-        ("Miriam, Herd Whisperer", 0.13, 0.217),
+        # "Whenever a Mount or Vehicle you control attacks": .217 a copy logged, x .437,
+        # what the average deck has of such attacks beside its holders'
+        ("Miriam, Herd Whisperer", 0.07, 0.217 * 0.437),
     ],
 )
 def test_the_ceiling_is_laid_on_the_uses_that_had_their_creature(

@@ -5,7 +5,7 @@ files:
 kind: measured
 script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast), then add_still.py (impact/own-shares/: `still`), then write_hands.py and write_mantle.py (impact/mend-judged-top-price/: `drawn`, `hand_given`, Lunarch Mantle's `handed`), then counts.py and write_shares.py (impact/mend-judged-top-often/), then hands.py and write_hands.py (impact/known-top-a/: `hand_given`, `cards`, `exchanged`, Narset's `drawn`), then amounts.py and write_sizes.py (impact/unread-shapes-unsized/: `sizes`, `met`) with impact/mend-unread-shapes-unsized/met.py, then asks.py, count.py, scale.py and write_scale.py (impact/ceilings/: `average`), then count.py and write_met.py (impact/mend-next-86/: `met` of three lines), then ransom.py and write_ransom.py (impact/mend-unread-top-parser-2/: Hold for Ransom's `handed`), then p1_uses.py and write_p1.py (impact/mend-next-88/: the sacrifice lines of five creatures, under ids the map holds as unmatched or shared), then p2_treasures.py and write_p2.py (the same folder: `treasures_spent`), then p3_bomb2.py and write_p3.py (`kills`), then p4_breaker.py and write_p4.py (`no_creature`), then p6_powerups.py and write_p6.py (`as_it_came` of two), then p7_station.py and write_p7.py (`station_taps`), then write_scale.py (impact/ceilings/) again and write.py (impact/own-scale-1/), last of all
 sha256:
-  - b58d22e8a9a3e3b1625d16227936a73424ba5c9e6bbf530e74067c6ff22700ad
+  - dd38ddcc8167d72d50d2356c34b8aa18ab8e74a9cbc8f1d5f62225f9f146409e
 ---
 
 ## WHAT IT DOES
@@ -208,9 +208,9 @@ A line whose event nobody has read keeps its own count whole. `write.py` marks t
 **The casts of a prepare spell** (`casts_prepared`, 36 cards). The log lists the cast of the copy (CR 723.3c) by the spell's own number. Counted by own turn, one made on the other player's turn with the own turn
 before it, at the reach of `casts`; the raw totals agree to the cast with those `count.py` had counted by name for the 32 whose spell's name is no other card's (`prepared.py`).
 
-**How many tokens a use made** (`sizes`, `tokens`, 31 lines: those that make a number the card counts and no file holds). What came to the board on the turn of the use, by the token's own name,
+**How many tokens a use made** (`sizes`, `tokens`, 29 lines: those that make a number the card counts and no file holds). What came to the board on the turn of the use, by the token's own name,
 less what as many of the same games' other turns bring, over the uses; not on a game's last turn. Ten lines that print two or three read 1.79 to 1.94 and 2.86 to 2.88 by it, so a figure is the least it was.
-Left out: fewer than 100 uses, tokens that are gone by the turn's end, and a size under one of tokens that can be (`made_lines.py`, `made.py`).
+Left out: a number our own reading has above it (Assemble the Legion: 2.43 by the ordinal of each logged use, `ordinals.py`, 1.94 by this way), fewer than 100 uses, tokens that are gone by the turn's end, and a size under one of tokens that can be (`made_lines.py`, `made.py`).
 Under 1 the product is read. Over 1 the holders' count is the least that is read and the product the most, and our own figure stands between the two: nobody
 saw what the average deck would do with more. The other
 144 stay without: nobody can count what a graveyard holds, evidence, energy, exploit, a second spell of a turn before, power put on by others. The control: the

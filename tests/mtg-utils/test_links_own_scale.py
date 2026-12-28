@@ -180,7 +180,7 @@ def test_that_many_tokens_are_as_many_as_logged(name, family, part, low, high):
     assert low <= _figure(name, family, part) <= high
 
 
-def test_a_counted_number_of_tokens_does_not_grow_again():
-    """A Soldier for each muster counter: 1.94 a use logged, over 2 uses a copy, not
-    that number on top of the growth."""
-    assert 3.4 <= _figure("Assemble the Legion", TOKENS, "yours") <= 4.3
+def test_a_least_count_of_tokens_does_not_lower_a_number_that_is_read():
+    """A Soldier for each muster counter: 2.43 a use by the ordinal of 4,322 logged ones.
+    What came to the board, 1.94, leaves out the games' last turns, where most come."""
+    assert 4.4 <= _figure("Assemble the Legion", TOKENS, "yours") <= 5.4
