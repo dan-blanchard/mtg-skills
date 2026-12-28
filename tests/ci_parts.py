@@ -15,43 +15,48 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-#: about how many seconds a slow file takes on GitHub's machine when it runs alone
-#: (2026-12-23: 101 is the mean of three runs there, the others were timed on a Mac, times
-#: 1.545; not every slow file is here): the first file of a part pays for what the next ones
-#: share, such as the trees of every snapshot card. Any other file counts as ``REST``, a
-#: binary fraction: with 0.35 the sums are rounded, and two versions of Python can then
-#: split the files differently
+#: about how many seconds a slow file takes on GitHub's machine, in its part (2026-12-28:
+#: from the logs of two runs there, every file of ten seconds and over; the first file of a
+#: part pays for what the next ones share, such as the trees of every snapshot card). Any
+#: other file counts as ``REST``, about their mean and a binary fraction: with 0.97 the sums
+#: are rounded, and two versions of Python can then split the files differently
 SLOW = {
-    "mtg-utils/test_signals_index_live.py": 130,
-    "mtg-utils/test_crosswalk.py": 128,
-    "mtg-utils/test_signals_index_arms.py": 102,
-    "deck-forge/test_signal_keys_real_cards.py": 101,
-    "mtg-utils/test_boost_lines.py": 72,
-    "deck-forge/test_roles.py": 71,
-    "mtg-utils/test_proof_kit.py": 52,
-    "mtg-utils/test_links_own_turns_2.py": 35,
-    "mtg-utils/test_every_row_is_read.py": 30,
-    "mtg-utils/test_links_legacy.py": 29,
-    "mtg-utils/test_links_terms.py": 28,
-    "mtg-utils/test_links_removal_keys.py": 27,
-    "mtg-utils/test_links_removes_under_you.py": 27,
-    "mtg-utils/test_links_edict_label.py": 26,
-    "mtg-utils/test_links_terms_deciders.py": 26,
-    "mtg-utils/test_links_removal_label.py": 25,
-    "mtg-utils/test_links_wipe_keys.py": 24,
-    "mtg-utils/test_links_choices.py": 22,
-    "mtg-utils/test_links_pairs.py": 22,
-    "mtg-utils/test_links_blink_keys.py": 21,
-    "mtg-utils/test_links_blink_label.py": 21,
-    "mtg-utils/test_tuner_fixing_search.py": 19,
-    "mtg-utils/test_slice_kit_prereview.py": 18,
-    "deck-forge/test_ranking.py": 16,
-    "deck-forge/test_rate.py": 16,
-    "mtg-utils/test_phase_bump.py": 12,
-    "mtg-utils/test_links_class_guards.py": 10,
-    "mtg-utils/test_slice_kit_repin_helper.py": 10,
+    "mtg-utils/test_crosswalk.py": 434,
+    "mtg-utils/test_no_words_said_otherwise.py": 230,
+    "mtg-utils/test_signals_index_live.py": 221,
+    "deck-forge/test_signal_keys_real_cards.py": 172,
+    "mtg-utils/test_signals_index_arms.py": 165,
+    "mtg-utils/test_boost_lines.py": 142,
+    "mtg-utils/test_oracle_restore.py": 113,
+    "deck-forge/test_roles.py": 104,
+    "mtg-utils/test_links_removes_under_you.py": 94,
+    "mtg-utils/test_links_edict_label.py": 93,
+    "mtg-utils/test_links_blink_keys.py": 92,
+    "mtg-utils/test_links_blink_label.py": 92,
+    "deck-forge/test_rate.py": 90,
+    "mtg-utils/test_oracle_write_over.py": 86,
+    "mtg-utils/test_our_rules_are_listed.py": 82,
+    "deck-forge/test_ranking.py": 74,
+    "mtg-utils/test_links_choices.py": 73,
+    "mtg-utils/test_links_pairs.py": 56,
+    "mtg-utils/test_links_own_ceilings.py": 33,
+    "mtg-utils/test_phase_bump.py": 33,
+    "mtg-utils/test_links_terms.py": 31,
+    "mtg-utils/test_proof_kit.py": 30,
+    "mtg-utils/test_slice_kit_prereview.py": 29,
+    "mtg-utils/test_links_class_guards.py": 28,
+    "mtg-utils/test_links_own_turns_2.py": 27,
+    "mtg-utils/test_links_legacy.py": 26,
+    "mtg-utils/test_slice_kit_merge.py": 23,
+    "mtg-utils/test_tuner_fixing_search.py": 20,
+    "mtg-utils/test_oracle_context.py": 15,
+    "mtg-utils/test_links_prices.py": 14,
+    "mtg-utils/test_links_own_cell_backs.py": 12,
+    "mtg-utils/test_links_second_full_reading.py": 12,
+    "mtg-utils/test_links_own_uses_boosts.py": 11,
+    "mtg-utils/test_slice_kit_repin_helper.py": 11,
 }
-REST = 0.375
+REST = 1.0
 
 
 def seconds(files: list[Path]) -> float:
