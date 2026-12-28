@@ -7,7 +7,7 @@ seen, on limited.
 creature of yours tapped on your own turn, CR 508.1f) was held as other cards' doing: its own count could only lower the kind's rate. Every
 deck attacks, so it is the card's own. Its count is scaled by the average deck's share of own turns with an attack over that of the decks that
 hold the card, counted by one program; one that asks for a kind or a number of attackers is scaled by the share of attack turns that have
-them. Captain America, Living Legend 2.27 untaps (.60 before), Bonny Pall 1.03 cards (.64), The Chief Warg .73 (.14), Rigo 1.21 (.13). Any
+them. A count that asks nothing beyond the attack is not scaled: it stands as it is (ruling G807 (2)). Captain America, Living Legend 2.27 untaps (.60 before), Bonny Pall 1.03 cards (.64), The Chief Warg .73 (.14), Rigo 1.21 (.13). Any
 player's attack, and an attack on you, stay others' doing. A line whose event phase leaves unread (Ertha Jo 1.53 copies for .12, Sharae .79
 cards for .11) has a count nobody can call others' doing: it stands (our own decision).
 
@@ -30,6 +30,14 @@ Ouphe); a turning whose own ability is only bounded is paid for as often as the 
 Fractal Tender's counters (.74), the life Lunar Convocation pays (.31 Bats for .03: the life gained is still asked).
 
 **Divided damage of a grown power** is divided on every board: Orca, Siege Demon removes .70 creatures on Commander, not .24 of one.
+
+**Mended after the review.** A prepared spell's Treasure is charged what its copy is cast for (Goblin Glasswright .13 of a mana, not .49), and
+a counted copy is not asked again for the spell it copies (Striking Palette .30 copies). A target that must be equipped is asked of the deck
+(Item Shopkeep). Another line's count is the least a line places a counter it waited for (Fractal Tender's increment .74). A token for each
+mana from a Cave is as many as the average deck's Caves (Bat Colony .35 Bats). An exile that waits for one of two kickers had its target
+(Wastescape Battlemage). A life payment offered as a line resolves is paid as often as taken (The Kingpin of Crime -.71). A look is worth
+nothing beside the free cast from it (Cosmic Cube 1.52). Another player's attack is not yours, though phase writes it as "you attack"
+(Argent Dais, Trouble in Pairs).
 
 What is left stands in the backlog. The turned body of a card with its own counted share keeps that share, about .6 of what the logged
 turnings would give over sixty cards: two counts that disagree, and nobody has said which is right.

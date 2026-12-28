@@ -5,7 +5,7 @@ files:
 kind: measured
 script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast), then add_still.py (impact/own-shares/: `still`), then write_hands.py and write_mantle.py (impact/mend-judged-top-price/: `drawn`, `hand_given`, Lunarch Mantle's `handed`), then counts.py and write_shares.py (impact/mend-judged-top-often/), then hands.py and write_hands.py (impact/known-top-a/: `hand_given`, `cards`, `exchanged`, Narset's `drawn`), then amounts.py and write_sizes.py (impact/unread-shapes-unsized/: `sizes`, `met`) with impact/mend-unread-shapes-unsized/met.py, then asks.py, count.py, scale.py and write_scale.py (impact/ceilings/: `average`), then count.py and write_met.py (impact/mend-next-86/: `met` of three lines), then ransom.py and write_ransom.py (impact/mend-unread-top-parser-2/: Hold for Ransom's `handed`), then p1_uses.py and write_p1.py (impact/mend-next-88/: the sacrifice lines of five creatures, under ids the map holds as unmatched or shared), then p2_treasures.py and write_p2.py (the same folder: `treasures_spent`), then p3_bomb2.py and write_p3.py (`kills`), then p4_breaker.py and write_p4.py (`no_creature`), then p6_powerups.py and write_p6.py (`as_it_came` of two), then p7_station.py and write_p7.py (`station_taps`), then write_scale.py (impact/ceilings/) again and write.py (impact/own-scale-1/), last of all
 sha256:
-  - af886091a8998a5462948596a97f8f09dbae63a2fde3b28efaa7116a3654c74c
+  - 02590223f8ed99745b397a93992946bccf32766b98e41f989e8f9a1a6fcf4240
 ---
 
 ## WHAT IT DOES
@@ -203,6 +203,8 @@ anyone has, and it is no rarity (.1 and over for both), the share is over 1 (26 
 
 **Your attack** (`asks_attack.py`, then `count.py` and `scale.py` of the same folder, then `write_scale.py`). A line your attack sets off is no other card's doing: its `average` is the average deck's
 share of own turns with an attack over that of the decks that hold the card, or, where it asks for a kind or a number of attackers, the same of the share of attack turns that have them.
+An attack count that asks nothing beyond the attack stands as it is (G807 (2)). A target that must wear an Equipment or an Aura asks for attack turns with one in play
+(the replay data holds no attachments: `impact/mend-own-scale-1/asks_attack.py`).
 A line whose event nobody has read keeps its own count whole. `write.py` marks these, and the lines that ask of the turn what another line of the card brings.
 
 **The casts of a prepare spell** (`casts_prepared`, 36 cards). The log lists the cast of the copy (CR 723.3c) by the spell's own number. Counted by own turn, one made on the other player's turn with the own turn
