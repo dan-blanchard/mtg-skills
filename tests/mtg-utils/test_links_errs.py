@@ -83,10 +83,12 @@ def test_a_negated_condition_errs_the_other_way():
         ("Sunset Saboteur", "STATED (CR 122.1a): in events", "Dawn's Truce"),
         # what shares a type with a nonland permanent is no land; Braids's may be left
         ("Fatal Grudge", "LOW (CR 701.21a): ", "Braids, Arisen Nightmare"),
-        ("Martyr's Bond", "LOW (CR 701.21a): ", "Diabolic Edict"),
+        ("Martyr's Bond", "LOW (CR 701.21a): ", "Spirit-Sister's Call"),
         # X is 6 or more; a sweep or a token is read at the casts that pay its X
         ("Zero Point Ballad", "HIGH (CR 107.3a): ", "Martial Coup"),
         ("Shatterskull Smashing", "HIGH (CR 107.3a): ", "Blue Sun's Twilight"),
+        # "if X is 3 or less" is no large X
+        ("Variable Solutions", "HIGH (CR 107.3a): ", "Silver Scrutiny"),
         # solved by four spells in a turn, by fifteen cards in the graveyard; the other
         # two by what a row names, and by what is counted
         (

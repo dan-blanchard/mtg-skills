@@ -501,16 +501,12 @@ SHARES_ITS_TYPE = Err(
 )
 
 
-def _shares_the_type_given_up(link: object, card: dict) -> bool:
-    """Whether ``link`` is what an opponent has to sacrifice, of a card type of what you
-    gave up, which is a nonland permanent on every card that prints it."""
+def _shares_the_type_given_up(link: object) -> bool:
+    """Whether ``link`` is what an opponent has to sacrifice, alike what you gave up:
+    of its card type, and that no land, on every card that prints it."""
     if getattr(link, "verb", "") != "Sacrifice" or getattr(link, "avoidable", False):
         return False
-    if "SharesQuality" not in getattr(link, "narrowed", ()):
-        return False
-    at = gates.unit_of(card, link)
-    nodes = at[0].units[at[1]].iter_typed() if at else ()
-    return any(getattr(node, "quality", None) == "CardType" for node in nodes)
+    return "SharesQuality" in getattr(link, "narrowed", ())
 
 
 #: A made token that "can't block or be blocked by non-Spirit creatures" (CR 509.1b).
@@ -644,7 +640,7 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
         found.append(A_TAP_OF_ANOTHER)
     found += [TO_USE] if not whole and gates.uncounted_to_use(link, card) else []
     found += _left_to_the_value(link, card) if not whole else []
-    found += [SHARES_ITS_TYPE] if _shares_the_type_given_up(link, card) else []
+    found += [SHARES_ITS_TYPE] if _shares_the_type_given_up(link) else []
     unread = getattr(link, "amount", None) is None and not getattr(link, "count", 0)
     if unread and growing.of_line(card, gates.line_of(link)):
         found += _met("conditions", [gates.GROWING], looked=_OUT)

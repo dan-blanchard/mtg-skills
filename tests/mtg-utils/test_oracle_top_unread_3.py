@@ -173,6 +173,7 @@ def test_so_many_attacked_this_turn(words, node):
         "Three or more creatures you control attacked this turn",
         "Three creatures attacked this turn",
         "Three or more creatures attacked this turn unless you control a Goblin",
+        "Three or more creatures attacked this turn. You lose 1 life",
     ],
 )
 def test_a_case_solved_otherwise_is_left(now):
