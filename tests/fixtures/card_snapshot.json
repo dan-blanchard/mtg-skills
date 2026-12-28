@@ -873195,6 +873195,391 @@
     "type_line": "Instant"
    }
   },
+  "Fractal Tender": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Elf",
+       "Wizard"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Green",
+      "Blue"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [
+      "Increment",
+      {
+       "Ward": {
+        "data": {
+         "generic": 2,
+         "shards": [],
+         "type": "Cost"
+        },
+        "type": "Mana"
+       }
+      }
+     ],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "standard": "legal",
+      "standardbrawl": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 3,
+      "shards": [
+       "Green",
+       "Blue"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "related_token_ids": [
+       "ad44b516-28bf-5949-b591-ea9cd4767bcd"
+      ],
+      "source_printing_ids": [
+       "ea7f5262-4ddb-410a-be72-4bac6af9b4ec"
+      ]
+     },
+     "name": "Fractal Tender",
+     "non_ability_text": null,
+     "oracle_text": "Ward {2}\nIncrement (Whenever you cast a spell, if the amount of mana you spent is greater than this creature's power or toughness, put a +1/+1 counter on this creature.)\nAt the beginning of each end step, if you put a counter on this creature this turn, create a 0/0 green and blue Fractal creature token and put three +1/+1 counters on it.",
+     "power": {
+      "type": "Fixed",
+      "value": 3
+     },
+     "printings": [
+      "SOS"
+     ],
+     "rarities": [
+      "uncommon"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2026-03-20",
+       "text": "An increment ability will only trigger if the permanent it's on is a creature. Similarly, if the permanent is no longer a creature when its increment ability resolves, the ability won't do anything."
+      },
+      {
+       "date": "2026-03-20",
+       "text": "Fractal Tender's last ability will check as each end step starts to see if you put a counter on Fractal Tender this turn. If you didn't, the ability won't trigger at all. It's not possible to put a counter on Fractal Tender during an end step in time to have the ability trigger."
+      },
+      {
+       "date": "2026-03-20",
+       "text": "If increment triggers, the comparison will happen again when the ability tries to resolve. If the amount of mana spent to cast that spell isn't greater than either of that creature's stats anymore, the ability will do nothing."
+      },
+      {
+       "date": "2026-03-20",
+       "text": "The increment ability resolves before the spell that caused it to trigger. It resolves even if that spell is countered or otherwise leaves the stack."
+      },
+      {
+       "date": "2026-03-20",
+       "text": "When comparing the mana spent to the creature's stats as the increment ability resolves, it's possible that the stat that is less than the mana spent changes from power to toughness or vice versa. For example, say you control a 1/3 creature with increment and you pay two mana to cast a spell. Since the amount of mana you spent is greater than the creature's power, increment will trigger. While the increment ability is on the stack, an effect gives the creature with increment +2/-2, making it a 3/1. When the increment ability resolves, the creature will still get a +1/+1 counter since the amount of mana you spent is greater than that creature's toughness."
+      },
+      {
+       "date": "2026-03-20",
+       "text": "Whenever you cast a spell, check the amount of mana you spent to cast it against the power and toughness of the creature with increment. If the amount of mana you spent isn't greater than either of that creature's stats, increment won't trigger at all."
+      }
+     ],
+     "scryfall_oracle_id": "cb45860a-1937-4803-b6d8-331a35be39fd",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 3
+     },
+     "triggers": [
+      {
+       "batched": false,
+       "condition": {
+        "conditions": [
+         {
+          "filter": {
+           "controller": null,
+           "properties": [],
+           "type": "Typed",
+           "type_filters": [
+            "Creature"
+           ]
+          },
+          "type": "SourceMatchesFilter"
+         },
+         {
+          "conditions": [
+           {
+            "comparator": "GT",
+            "lhs": {
+             "qty": {
+              "metric": {
+               "type": "Total"
+              },
+              "scope": "TriggeringSpell",
+              "type": "ManaSpentToCast"
+             },
+             "type": "Ref"
+            },
+            "rhs": {
+             "qty": {
+              "scope": {
+               "type": "Source"
+              },
+              "type": "Power"
+             },
+             "type": "Ref"
+            },
+            "type": "QuantityComparison"
+           },
+           {
+            "comparator": "GT",
+            "lhs": {
+             "qty": {
+              "metric": {
+               "type": "Total"
+              },
+              "scope": "TriggeringSpell",
+              "type": "ManaSpentToCast"
+             },
+             "type": "Ref"
+            },
+            "rhs": {
+             "qty": {
+              "scope": {
+               "type": "Source"
+              },
+              "type": "Toughness"
+             },
+             "type": "Ref"
+            },
+            "type": "QuantityComparison"
+           }
+          ],
+          "type": "Or"
+         }
+        ],
+        "type": "And"
+       },
+       "constraint": null,
+       "damage_kind": "Any",
+       "description": "Whenever you cast a spell, if the amount of mana you spent is greater than ~'s power or toughness, put a +1/+1 counter on ~.",
+       "destination": null,
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "counter_type": "P1P1",
+         "target": {
+          "type": "SelfRef"
+         },
+         "type": "PutCounter"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": "SpellCast",
+       "optional": false,
+       "origin": null,
+       "phase": null,
+       "secondary": false,
+       "trigger_zones": [
+        "Battlefield"
+       ],
+       "valid_card": null,
+       "valid_source": null,
+       "valid_target": {
+        "type": "Controller"
+       }
+      },
+      {
+       "batched": false,
+       "condition": {
+        "comparator": "GE",
+        "lhs": {
+         "qty": {
+          "actor": "Controller",
+          "counters": {
+           "type": "Any"
+          },
+          "target": {
+           "type": "SelfRef"
+          },
+          "type": "CounterAddedThisTurn"
+         },
+         "type": "Ref"
+        },
+        "rhs": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "type": "QuantityComparison"
+       },
+       "constraint": null,
+       "damage_kind": "Any",
+       "description": "At the beginning of each end step, if you put a counter on ~ this turn, create a 0/0 green and blue Fractal creature token and put three +1/+1 counters on it.",
+       "destination": null,
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "colors": [
+          "Green",
+          "Blue"
+         ],
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "enters_attacking": false,
+         "keywords": [],
+         "name": "Fractal",
+         "owner": {
+          "type": "Controller"
+         },
+         "power": {
+          "type": "Fixed",
+          "value": 0
+         },
+         "tapped": false,
+         "toughness": {
+          "type": "Fixed",
+          "value": 0
+         },
+         "type": "Token",
+         "types": [
+          "Creature",
+          "Fractal"
+         ]
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": {
+         "condition": null,
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "count": {
+           "type": "Fixed",
+           "value": 3
+          },
+          "counter_type": "P1P1",
+          "target": {
+           "type": "LastCreated"
+          },
+          "type": "PutCounter"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": null,
+         "target_prompt": null
+        },
+        "target_prompt": null
+       },
+       "mode": "Phase",
+       "optional": false,
+       "origin": null,
+       "phase": "End",
+       "secondary": false,
+       "trigger_zones": [
+        "Battlefield"
+       ],
+       "valid_card": null,
+       "valid_source": null,
+       "valid_target": null
+      }
+     ]
+    }
+   ],
+   "scryfall": {
+    "all_parts": [
+     {
+      "component": "token",
+      "id": "05386ae8-7b94-4820-9e2a-b9da41edd8f0",
+      "name": "Fractal",
+      "oracle_id": "23c6a041-b8ff-449c-8a2c-e3939668c017",
+      "type_line": "Token Creature — Fractal"
+     }
+    ],
+    "arena_available": true,
+    "cmc": 5.0,
+    "color_identity": [
+     "G",
+     "U"
+    ],
+    "colors": [
+     "G",
+     "U"
+    ],
+    "keywords": [
+     "Increment",
+     "Ward"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "legal",
+     "standardbrawl": "legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{3}{G}{U}",
+    "name": "Fractal Tender",
+    "oracle_id": "cb45860a-1937-4803-b6d8-331a35be39fd",
+    "oracle_text": "Ward {2}\nIncrement (Whenever you cast a spell, if the amount of mana you spent is greater than this creature's power or toughness, put a +1/+1 counter on this creature.)\nAt the beginning of each end step, if you put a counter on this creature this turn, create a 0/0 green and blue Fractal creature token and put three +1/+1 counters on it.",
+    "power": "3",
+    "toughness": "3",
+    "type_line": "Creature — Elf Wizard"
+   }
+  },
   "Fractalize": {
    "phase_records": [
     {

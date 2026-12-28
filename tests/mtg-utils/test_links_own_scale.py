@@ -48,6 +48,11 @@ def _figure(name: str, family: str, part: str, board: str = "limited") -> float:
         ("The Chief Warg|0", oc.CEILING),
         ("Zoraline, Cosmos Caller|0", oc.CEILING),
         ("Miriam, Herd Whisperer|0", oc.CEILING),
+        # what each asks of the turn is what another line of its own does
+        ("The Raven Man|1", oc.OWN),
+        ("Fractal Tender|1", oc.OWN),
+        # life paid is life lost (CR 119.4): the life gained is left to ask
+        ("Lunar Convocation|2", oc.CEILING),
         # any player's attack, an attack on you
         ("Aurelia, the Law Above|0", oc.PRINTED_ONLY),
         ("Sabotage Strategist|1", oc.PRINTED_ONLY),
@@ -162,6 +167,11 @@ def test_a_prepare_spell_stands_on_its_lines_where_nobody_reads_counts():
         ("Aatchik, Emerald Radian", TOKENS, "yours", 2.5, 3.0),
         # .29 activations x 17 Cats, a life total, on the few copies that get there
         ("Ajani, Caller of the Pride", TOKENS, "yours", 0.36, 0.48),
+        # a Bird on each turn of his own discard: .82 logged
+        ("The Raven Man", TOKENS, "yours", 0.74, 0.9),
+        ("Fractal Tender", TOKENS, "yours", 0.66, 0.82),
+        # .90 logged x .339, the turns the average deck gains life
+        ("Lunar Convocation", TOKENS, "yours", 0.26, 0.36),
         # X can be none: .61 artifacts an opponent has, not one
         ("Smaug, Wicked Worm", MANA, "made", 0.35, 0.6),
     ],

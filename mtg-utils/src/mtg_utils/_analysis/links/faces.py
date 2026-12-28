@@ -420,16 +420,16 @@ def _as_often(
 
 
 def _prepared(card: dict, board: Board) -> tuple[FaceRead, ...]:
-    """A preparation card: the permanent, and its spell on the casts the logs count of it
+    """A preparation card: the permanent, and its spell on the casts the logs count
     (``own_counts.Own.prepared``: they hold what prepared it, the mana and the wish).
     Where nobody counted them, one a line of its own prepares, on the turns the line
-    does, once your lands pay for both; empty for one that only enters prepared. A line under a condition prepares it once at most, at the
-    board's one condition value (one a file counts by turn, :func:`_counted_share`: as
-    often as it holds), but the card not being prepared is no condition
-    (``reads.says_not_prepared``); an event a file counts goes off at its counted
-    rate; a line past the second of a turn leaves the spell out. What waits for the
-    lands is one spell: no more casts on that turn than copies cast (CR 723.3a).
-    The cast with its own arrival is kept as it was."""
+    does, once your lands pay for both; empty for one that only enters prepared. A line
+    under a condition prepares it once at most, at the board's one condition value (one
+    a file counts by turn, :func:`_counted_share`: as often as it holds), but the card
+    not being prepared is no condition (``reads.says_not_prepared``); an event a file
+    counts goes off at its counted rate; a line past the second of a turn leaves the
+    spell out. What waits for the lands is one spell: no more casts on that turn than
+    copies cast (CR 723.3a). The cast with its own arrival is kept as it was."""
     tree, spell = _front_tree(whole(card)), card["card_faces"][1]
     if tree is None or _back_tree(card) is None:
         return ()

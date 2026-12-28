@@ -9666,3 +9666,16 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **A land put onto the battlefield from a reveal** (Nadu, Winged Wisdom) and **every card destroyed this way** (Sorin, Lord of Innistrad) are arrivals
   without a figure; a card chosen from what the same line destroyed is looked for in the graveyards as they lay before it (Necromantic Selection: LOW).
 - **What a token is afterwards** ("It's a black Zombie in addition ...", Necromantic Selection): phase gives the words to the card itself.
+
+## Left by `own-scale-1` (2026-12-28; a row a line in `~/mtg/tuner-work/cause-graph/impact/own-scale-1/left.tsv`)
+
+- **What a card's own lines bring about others.** Its own sweep's or edict's victims, its own tokens' deaths (Spiteful Banditry, Zodiark, Aatchik's Insects) and
+  its own Demon or Devils where "you control a Demon" is asked (Unholy Annex, Ob Nixilis, the Adversary) feed no line yet: `fed` holds counters, draws, discards and
+  sacrifices of its own.
+- **Two numbers of one trigger other cards set off**, each family at its own rate (Sharp-Eyed Rookie's counter 1.17, its Clue .61; Clement's return .86 beside 2.10 events).
+- **The turned body beside the turning's price.** The counted share of turned copies is about .6 of what the logged turnings would leave standing, over some sixty two-faced cards
+  (`own-scale-1/`, `both.py`): the price reads the turnings, the body the share. Which of the two is right is not known.
+- **The size of a hit, a loss or a graveyard for cards and life** ("you gain that much life", "exile up to that many cards": Bloodthirsty Conqueror, Froghemoth). Tokens have it now.
+- **A price paid as the line resolves** (evidence 4: Lamplight Phoenix), **a creature that goes with the boost** (Scrappy Bruiser, Attack-in-the-Box, Faunsbane Troll's Role), **a state from its own
+  line** (Fleecemane Lion monstrous, the Case solved, Sephiroth's fourth resolution), **a legendary or a replaced token** (Zimone, Abyssal Harvester).
+- **Other events than your attack at their holders' own count** (creatures entering, artifacts given up, a crime), scaled as the attacks are: ruling G807 speaks of attacks alone.

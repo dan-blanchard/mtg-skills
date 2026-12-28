@@ -494,7 +494,9 @@ def _turnings_seen(card: dict) -> own_counts.Curve:
     turned body are one event at one count (G793). ``()`` where it has none that
     holds."""
     back = _back_tree(card)
-    for index, unit in enumerate(back.units if back is not None else ()):
+    if back is None:
+        return ()
+    for index, unit in enumerate(back.units):
         itself = tag_of(getattr(unit.node, "valid_source", None)) == "SelfRef"
         if unit.trigger_event != "transformed" or not itself:
             continue

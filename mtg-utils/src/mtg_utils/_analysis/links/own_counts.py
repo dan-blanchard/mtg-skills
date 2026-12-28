@@ -22,8 +22,7 @@ The file, with one made-up card (own turn 1 first in every list)::
         "casts_prepared": [0, 0.2, 0.3],        the casts of the copy its prepare spell
                                                 is, by own turn, whatever prepared it
         "sizes": {"0|0123456789abcdef":         how large one use of a line is that
-            {"cards": 2.5, "theirs": 1.2}},     counts it (:func:`size_of_a_use`), or how
-                                                many ``tokens`` it made
+            {"cards": 2.5, "tokens": 1.2}},     counts it (:func:`size_of_a_use`)
         "casts_lost": 0.6,                      the logs lose the turn it is cast on (of
                                                 so many of its first sights): ``casts``
                                                 are not its casts and nothing reads them
@@ -70,7 +69,9 @@ card eats it) the count is the least the line is read at and the product the mos
 our own figure stands between the two (G806, :attr:`Use.bounds`). Where nobody could
 count the thing (a graveyard the log does not show filled) the count is a cap: our
 reading comes down to it and never up, and says so where it stands far below
-(:func:`read_low`);
+(:func:`read_low`). What another line of the card brings that turn it does not ask of
+its player (:func:`left_to_ask`); an attack of yours no other card sets off either
+(every deck attacks: :func:`is_your_attack`, G807), nor an event nobody has read;
 :data:`PRINTED_ONLY` other cards of its deck, which its fit reads: the count is shown
 beside the average deck's reading, which comes down to it too (its holders built their
 decks round it: no average deck does more) and never up. The count itself sets two:
@@ -1024,7 +1025,7 @@ def _asks_what_else(
     if unit.trigger_event in _WITH_ANOTHER:
         return True
     others = [w for w in about if w.about == wants.OTHERS and w.whose != "theirs"]
-    asked = gates.conditions_of_the_line(unit)
+    asked = left_to_ask(tree, unit)
     if unit.origin == "trigger" and is_your_attack(unit.node):
         # (its own attack asks for no kind: it is the card)
         itself = _watches_its_own(trigger_watched(unit.node))
@@ -1047,6 +1048,44 @@ def _asks_what_else(
     # logged, paid or not
     price = getattr(unit.node, "cost", None) if unit.kind == "Activated" else None
     return _is_paid_with_others(price, energy)
+
+
+def left_to_ask(tree: ConceptTree, unit: AbilityUnit) -> tuple[object, ...]:
+    """The conditions on the line ``unit`` (``gates.conditions_of_the_line``) that no
+    other line of its card meets (:func:`_its_lines_bring`): "if you gained and lost
+    life this turn" asks for the gain alone where the card pays the life."""
+    asked = gates.conditions_of_the_line(unit)
+    lines = [one for one in tree.units if one is not unit]
+    parts = [
+        part
+        for one in asked
+        for part in (list_field(one, "conditions") if tag_of(one) == "And" else (one,))
+    ]
+    left = tuple(one for one in parts if not _its_lines_bring(lines, one))
+    return left if len(left) < len(parts) else asked
+
+
+def _its_lines_bring(lines: list[AbilityUnit], condition: object) -> bool:
+    """Whether what a condition asks of the turn is what another of the card's own
+    ``lines`` does: a card discarded ("each opponent discards a card"), a counter put
+    on the card itself, life its player pays (CR 119.4: that much is lost)."""
+    qty = getattr(getattr(condition, "lhs", None), "qty", None)
+    tag, itself = tag_of(qty), tag_of(getattr(qty, "target", None)) == "SelfRef"
+    done = [effect.node for one in lines for effect in one.effects]
+    if tag == "CardsDiscardedThisTurn":
+        return any(tag_of(node) == "Discard" for node in done)
+    if tag == "CounterAddedThisTurn" and itself:
+        return any(
+            tag_of(node) == "PutCounter"
+            and tag_of(getattr(node, "target", None)) == "SelfRef"
+            for node in done
+        )
+    whose = tag_of(getattr(qty, "player", None))
+    return (tag, whose) == ("LifeLost", "Controller") and any(
+        tag_of(part) == "PayLife"
+        for one in lines
+        for part in iter_typed_nodes(getattr(one.node, "cost", None))
+    )
 
 
 def _is_paid_with_others(price: object, energy: int) -> bool:
