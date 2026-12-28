@@ -185,23 +185,6 @@ the fact; **Looked for**, the types read and the words they were searched by.
   second has none: `TriggerMode::TurnFaceUp` is the event, and a permanent that is face up does not say that it was turned.
 - **Looked for** on 2026-12-25 in `PlayerActionKind`, `QuantityRef`, `AbilityCondition`, `FilterProp`, by `face`, `turned`, `morph`.
 
-## PlayerActionKind::GiveGift
-
-- **Says**: "Whenever you give a gift" (Jolly Gerbils: "Whenever you give a gift, draw a card.").
-- **Declared** in `types/event_kinds.rs`, `PlayerActionKind`, last:
-
-```rust
-    /// CR 702.174c: the player gave a gift: an instant or sorcery spell of theirs whose gift was promised resolved, or the gift
-    /// trigger of a permanent of theirs did.
-    GiveGift,
-```
-
-- **Without it**: nothing changes, it is one more value.
-- **Today**: `TriggerMode::Unknown` with the words. `TriggerMode::PlayerPerformedAction` is the event of a deed, and its values name
-  no gift; `Effect::GiftDelivery` is what the giving does, and `AdditionalCostOrigin::Gift` what was promised as the spell was cast.
-- **Looked for** on 2026-12-27 in `PlayerActionKind`, `TriggerMode`, `QuantityRef`, `TriggerCondition`, by `gift`, `give`, `gave`, at
-  v0.148.0 and at main of that day.
-
 ## TurnWindow::SinceYourLastTurnEnded
 
 - **Says**: "since your last turn" (Marchesa, Resolute Monarch: "if you haven't been dealt combat damage since your last turn").
@@ -260,6 +243,7 @@ pub enum TapCause {
 - **Without it**: the trigger is of any tap, as now.
 - **Today**: `TriggerMode::Taps` with its `valid_card`, the words "to pay a teamwork cost" gone: the card draws for every attack.
   `AdditionalCostOrigin::Teamwork` (ability.rs:23241) is asked of a spell ("if it was cast using teamwork"), never of a tap.
+  Phase's main has one cause of a tap since 2026-12-27 (#12941), `TriggerCondition::TappedByAttackDeclaration`: the attack, never a cost.
 - **Looked for** on 2026-12-27 in `TriggerDefinition`, `TriggerMode`, `TriggerCondition`, `TriggerConstraint`, `AdditionalCostOrigin`, by
   `tap`, `teamwork`, `cause`, at v0.148.0 and at main of that day.
 
@@ -295,7 +279,8 @@ pub enum TapCause {
 
 - **Without it**: nothing changes, it is one more value.
 - **Today**: the words are dropped, and the target is any planeswalker. `QuantityRef::LoyaltyAbilitiesActivatedThisTurn` counts what a
-  player activated, never of which permanent.
+  player activated. Phase's main has a `source` on it since 2026-12-27 (#12948), the kind of permanent whose abilities are counted: a
+  number of the player's still, and no filter asks it of the very permanent it looks at.
 - **Looked for** on 2026-12-27 in `FilterProp`, `QuantityRef`, `ActivationRestriction`, by `activated`, `loyalty`, `this_turn`, at
   v0.148.0 and at main of that day.
 

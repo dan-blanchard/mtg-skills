@@ -175,11 +175,6 @@
     "reading": "33f51961e7b9f3b2112f60873051f18e058c1b65591185465aa41907b9d460fc"
   },
   {
-    "slot": "PlayerActionKind::GiveGift",
-    "card": "Jolly Gerbils",
-    "reading": "b029e75e75586932a5dbf8cd29e1be1c8ef9714593643805c0f66306264ca2ee"
-  },
-  {
     "slot": "FilterProp::AttackedThisTurn.attacked",
     "card": "War Historian",
     "reading": "f2a5dd3cfe8fdb9cb6a646d163002461aa8195950d45779eccdd8a28b58739fb"

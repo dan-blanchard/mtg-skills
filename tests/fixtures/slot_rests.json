@@ -989,29 +989,6 @@
       }
     },
     {
-      "card": "Jolly Gerbils",
-      "starts": "Whenever you give",
-      "exchanged": [
-        "give a gift",
-        "gain life"
-      ],
-      "reads": {
-        "does": {
-          "effect": {
-            "type": "Draw",
-            "count": {
-              "type": "Fixed",
-              "value": 1
-            },
-            "target": {
-              "type": "Controller"
-            }
-          }
-        },
-        "asks": null
-      }
-    },
-    {
       "card": "Cut Short",
       "starts": "Destroy target planeswalker",
       "exchanged": [

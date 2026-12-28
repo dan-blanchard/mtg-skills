@@ -124,27 +124,16 @@ _OBJECT: comb.Parser[Thing] = comb.alt(
 _WHO = comb.alt(lit("a player"), lit("an opponent"), lit("another player"))
 
 
-#: Phase's event for a deed of a player's, which it names beside.
-DOES = "PlayerPerformedAction"
-
-
 def _does(
-    verb: str,
-    what: comb.Parser,
-    *,
-    an_object: bool = False,
-    mode: str | None = None,
-    deed: str | None = None,
+    verb: str, what: comb.Parser, *, an_object: bool = False, mode: str | None = None
 ) -> comb.Parser[Said]:
     """``verb`` and ``what`` of a player: "you gain life", "a player gains life".
-    ``mode``: phase's event, where who does it is all it holds beside, and the
-    ``deed`` of an event that is of several."""
+    ``mode``: phase's event, where who does it is all it holds beside."""
     you = say("you", verb, what)
     they = say(_WHO, f"{verb}s", what)
     of_you: dict[str, object] | None = None
     if mode is not None:
-        which = {"player_actions": [deed]} if deed else {}
-        of_you = {"mode": mode, "valid_target": {"type": "Controller"}, **which}
+        of_you = {"mode": mode, "valid_target": {"type": "Controller"}}
     return comb.alt(
         comb.value(Said(of_an_object=an_object, fields=of_you), you),
         comb.value(Said(of_an_object=an_object, by_a_player=True), they),
@@ -203,7 +192,7 @@ _BY_A_PLAYER = comb.alt(
     _does("sacrifice", _OBJECT, an_object=True),
     comb.Parser(_casts_a_namesake),
     _does("cast", _A_SPELL, an_object=True),
-    _does("give", lit("a gift"), mode=DOES, deed="GiveGift"),
+    _does("give", lit("a gift"), mode="GiveGift"),
 )
 #: No other creature attacks beside it (CR 506.5).
 _ALONE = {"type": "Not", "condition": {"type": "MinCoAttackers", "minimum": 1}}

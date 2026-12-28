@@ -426,7 +426,6 @@ def test_our_nodes_are_the_shapes_and_the_slots():
         "Premature Burial",
         "Arboria",
         "Agent Maria Hill",
-        "Jolly Gerbils",
         "War Historian",
         "Cut Short",
         "Rampaging Geoderm",

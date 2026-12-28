@@ -193,7 +193,6 @@ SLOTS: tuple[Slot, ...] = (
         ),
     ),
     _deed("TurnFaceUp"),
-    _deed("GiveGift"),
     Slot(
         name="TurnWindow::SinceYourLastTurnEnded",
         looks=(Look(says="SinceYourLastTurnEnded"),),

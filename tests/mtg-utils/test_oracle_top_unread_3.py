@@ -380,11 +380,9 @@ def test_other_doors_are_left(now):
 def test_whenever_you_give_a_gift():
     before, after = _records("Jolly Gerbils")
     ((was,), (now,)) = before["triggers"], after["triggers"]
-    assert "Unknown" in was["mode"]
-    assert now["mode"] == "PlayerPerformedAction"
-    assert now["player_actions"] == ["GiveGift"]
-    assert now["valid_target"] == {"type": "Controller"}
-    assert now["execute"] == was["execute"]
+    assert "Unknown" in was["mode"], "RETIRE-READY: phase reads a gift given itself"
+    by_you = {"mode": "GiveGift", "valid_target": {"type": "Controller"}}
+    assert now == {**was, **by_you}
 
 
 @pytest.mark.parametrize(
