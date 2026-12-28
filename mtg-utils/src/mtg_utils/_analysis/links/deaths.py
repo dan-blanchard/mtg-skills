@@ -3590,7 +3590,7 @@ def _creatures_kept_in_all(root: object, node: TypedMirrorNode) -> int:
 
 def _goes_at(count: object) -> tuple[int, ...]:
     """:attr:`DeathLink.goes_at` of a sacrifice's ``count``; empty where the half is of
-    more than creatures (Pox Plague's permanents): its player gives up the rest first."""
+    more than creatures (Pox Plague's permanents): the rest is given up first."""
     inner = getattr(count, "inner", None)
     counted = tag_of(inner) == "Ref" and _a_part_of_all(count)
     each = getattr(count, "divisor", 0)
