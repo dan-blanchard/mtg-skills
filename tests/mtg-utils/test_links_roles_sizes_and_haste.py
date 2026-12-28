@@ -225,10 +225,12 @@ OWN_ATTACK = "theirs, its own haste's arrival attack"
 @pytest.mark.parametrize(
     ("name", "hand"),
     [
-        ("Rally at the Hornburg", 0.571),  # every Human: its two Soldiers
-        ("Midnight Mayhem", 0.808),  # three Gremlins; menace and lifelink unread
-        ("Artistic Process", 1.200),  # a 3/3 flier, one of three options
-        ("Song of Totentanz", 1.328),  # as many Rats as the X paid
+        # a spell's tokens, as often as counted (data/hasty_tokens.json): .72 casts on
+        # these turns x 3 Gremlins x .88 x .96 unblocked; two Soldiers at .55 x .9
+        ("Rally at the Hornburg", 0.733),
+        ("Midnight Mayhem", 1.812),
+        ("Artistic Process", 1.175),  # a 3/3 flier, one of three options
+        ("Song of Totentanz", 2.110),  # as many Rats as the X paid
         # half of the artifacts lost go on a turn of yours, three in four spells
         ("Krenko, Baron of Tin Street", 0.103),
         # (MOM casts .76 of the average deck's instants and sorceries)

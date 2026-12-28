@@ -217,6 +217,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_core_types,
     iter_typed_nodes,
 )
+from mtg_utils._card_ir.paid_costs import split_id
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -2570,6 +2571,25 @@ def _on_your_turn(link: BoostLink, board: Board) -> Callable[[int], float] | Non
     return share
 
 
+@functools.cache
+def _hasty_token_counts() -> Mapping[str, Any]:
+    """The pinned count of the tokens a spell makes and gives haste
+    (``data/hasty_tokens.json``)."""
+    path = files("mtg_utils").joinpath("data/hasty_tokens.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _as_hasty_tokens(card: dict, turn: int) -> tuple[float, float]:
+    """(how many of the tokens that ``card``, a spell, makes and gives haste attack on
+    own turn ``turn``, how many of those are blocked): its own count, else that of the
+    counted spells together."""
+    held = _hasty_token_counts()
+    oid = split_id(str(card.get("oracle_id") or ""))[0]
+    cell = held["cards"].get(oid, held["any"])
+    at = min(turn, len(cell["attack"])) - 1
+    return cell["attack"][at], cell["blocked"][at]
+
+
 def _first_attacks(
     card: dict,
     made: TokenBodyLink,
@@ -2584,7 +2604,8 @@ def _first_attacks(
     CR 508.1d, reads the same: the attacks its player would not choose are blocked.)
     ``gains``: what they deal to anybody, as lifelink counts it (CR 702.15b), so the
     blocked ones' too, each as often as a creature printing haste of its size attacks
-    on the turn it comes."""
+    on the turn it comes. The tokens a SPELL makes and gives haste attack, and are
+    blocked, as often as such tokens were counted to be (:func:`_as_hasty_tokens`)."""
     from mtg_utils._analysis.links import token_counts
 
     first = bp.haste_arrival_input()["first"]["by_kind"]
@@ -2594,6 +2615,9 @@ def _first_attacks(
         rate = first.get(kind)
         if kind is None or rate is None or bp.HASTE in body.keywords:
             return 0.0
+        if made.delivery == "spell":
+            comes, blocked = _as_hasty_tokens(card, turn)
+            return comes * (1 if gains else 1 - blocked) * (body.power or 0)
         if gains:
             return bp.arrival_cell(kind, turn)["read"]["attack"] * (body.power or 0)
         return rate["attack"] * (1 - rate["blocked"]) * (body.power or 0)
@@ -2675,8 +2699,8 @@ def drinks_at_once(link: BoostLink, card: dict, board: Board) -> bool:
 
 def made_lifelink(card: dict, board: Board) -> float:
     """The life that tokens a line made and gave haste AND lifelink gain you as they
-    attack at once: what they deal, blocked or not (CR 702.15b; :func:`_first_attacks`,
-    LOW: ``errs.HASTY_TOKENS``)."""
+    attack at once: what they deal, blocked or not (CR 702.15b; :func:`_first_attacks`;
+    LOW for those no spell makes: ``errs.HASTY_TOKENS``)."""
     from mtg_utils._analysis.links.token_bodies import card_token_body_links
 
     return sum(

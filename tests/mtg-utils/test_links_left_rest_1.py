@@ -13,6 +13,7 @@ from mtg_utils._analysis.links import prices
 from mtg_utils._analysis.links.impact import BOARDS
 
 LIMITED, BRAWL = BOARDS["limited"], BOARDS["brawl"]
+_HASTY = "f0d3219436a57428e031821c41b95b49364327a2e81cb5f10379d2148d77cdf7"
 _KICKED = "5f9c79cf1af65c17b10f7d72d41ce2d78b7b70cb83653ff965c0dfb265f7f49b"
 _LAND_LIFE = "d7ff41a90f31a85b31b64ef028e3e068e43f867eba9d1ddcdf4d1ea195f700b3"
 
@@ -98,3 +99,10 @@ def test_half_of_a_players_creatures_is_half_of_each_count():
     rounded up: one of one or two, two of three or four, 1.4 to 1.5 over the counts of
     limited, for each of its .73 casts."""
     assert 0.95 < _of("Rush of Dread", "removal", "theirs").value < 1.2
+
+
+def test_the_counted_hasty_tokens_are_the_scripts():
+    data = files("mtg_utils").joinpath("data/hasty_tokens.json").read_bytes()
+    assert hashlib.sha256(data).hexdigest() == _HASTY
+    held = json.loads(data)
+    assert held["any"]["casts"] == sum(one["casts"] for one in held["cards"].values())

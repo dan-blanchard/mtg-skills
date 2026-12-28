@@ -339,8 +339,8 @@ GROSS = Err(
 
 
 #: Tokens given haste and lifelink by the line that makes them, read as a creature that
-#: prints haste: of Midnight Mayhem's three Gremlins 2.8 attack at once before turn 7
-#: and 2.5 later (32,104 casts), where .56 and .47 of each are read.
+#: prints haste (.56, late .47), where .78 to .94 of those a spell makes attack at once
+#: (``data/hasty_tokens.json``: a spell's are read so, a trigger's nobody counted).
 HASTY_TOKENS = Err(
     "CR 702.15b",
     LOW,
@@ -413,7 +413,7 @@ def _of_what_it_does(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     from mtg_utils._analysis.links.boosts import BoostLink
 
     if isinstance(link, BoostLink) and drinks_at_once(link, card, board):
-        return (HASTY_TOKENS,)
+        return (HASTY_TOKENS,) if link.delivery != "spell" else ()
     body = getattr(link, "body", None)
     if body is not None and body.cant_block and _by_one_kind(body):
         return (BLOCKS_ONE_KIND,)

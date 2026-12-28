@@ -1,0 +1,167 @@
+{
+ "meta": {
+  "what": "Of the creature tokens a spell makes and gives haste (Midnight Mayhem), how many attack on the turn they are made, and how many of the attackers are blocked, by own turn.",
+  "population": "limited's logged games, both players: own turns on which one such spell was cast, once, with no token of its kind there before",
+  "boards": {
+   "limited": "measured",
+   "brawl": "carried",
+   "commander": "carried"
+  },
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/left-rest-1/hasty/write.py",
+  "sources": [
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/left-rest-1/hasty/counts.json",
+    "sha256": "606af53b9372d61b617f67826f27248f64b276841f75f553ff9c83333c555e1d"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/left-rest-1/hasty/count.py",
+    "sha256": "13445bace055961eed8533e01c90dd5317d4c91de83fdf855776deee4e292c55"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/left-rest-1/hasty/oracle_ids.json",
+    "sha256": "04369a28c31a3a3a57730134e5d3420b07f53bd432e3520608fb31732503ff03"
+   }
+  ]
+ },
+ "cards": {
+  "c442e8b0-a0a4-4839-8049-125b91b15c99": {
+   "name": "Heroic Reinforcements",
+   "casts": 30453,
+   "attack": [
+    0.8968,
+    0.8968,
+    0.8968,
+    0.8968,
+    0.8716,
+    0.8191,
+    0.7803,
+    0.7602,
+    0.7283,
+    0.6862
+   ],
+   "blocked": [
+    0.07,
+    0.07,
+    0.07,
+    0.07,
+    0.1063,
+    0.1226,
+    0.1271,
+    0.1419,
+    0.1556,
+    0.1733
+   ]
+  },
+  "5236a6b5-0a96-4470-ba03-37b6d7a889bb": {
+   "name": "Midnight Mayhem",
+   "casts": 60000,
+   "attack": [
+    0.9434,
+    0.9434,
+    0.9434,
+    0.9434,
+    0.9188,
+    0.8819,
+    0.8399,
+    0.8104,
+    0.8095,
+    0.7802
+   ],
+   "blocked": [
+    0.0176,
+    0.0176,
+    0.0176,
+    0.0176,
+    0.0323,
+    0.0424,
+    0.0556,
+    0.0668,
+    0.0755,
+    0.0903
+   ]
+  },
+  "7d3f542a-de64-4de8-9de0-0e25004467f1": {
+   "name": "Rally at the Hornburg",
+   "casts": 259812,
+   "attack": [
+    0.8718,
+    0.8718,
+    0.6946,
+    0.5691,
+    0.5088,
+    0.4632,
+    0.429,
+    0.4257,
+    0.4143,
+    0.4161
+   ],
+   "blocked": [
+    0.0425,
+    0.0425,
+    0.07,
+    0.1028,
+    0.1162,
+    0.1249,
+    0.1306,
+    0.1381,
+    0.1386,
+    0.1368
+   ]
+  },
+  "f6e72f4e-d6e0-4537-93c1-7045385c8401": {
+   "name": "Salt Road Skirmish",
+   "casts": 34496,
+   "attack": [
+    0.9457,
+    0.9457,
+    0.9457,
+    0.9457,
+    0.9146,
+    0.8778,
+    0.8307,
+    0.811,
+    0.7767,
+    0.7395
+   ],
+   "blocked": [
+    0.097,
+    0.097,
+    0.097,
+    0.097,
+    0.13,
+    0.1511,
+    0.1703,
+    0.1879,
+    0.2166,
+    0.2317
+   ]
+  }
+ },
+ "any": {
+  "casts": 384761,
+  "attack": [
+   0.8718,
+   0.8718,
+   0.6965,
+   0.7849,
+   0.72,
+   0.682,
+   0.6434,
+   0.6205,
+   0.6016,
+   0.5763
+  ],
+  "blocked": [
+   0.0425,
+   0.0425,
+   0.0694,
+   0.0559,
+   0.0823,
+   0.0956,
+   0.1075,
+   0.1218,
+   0.1335,
+   0.1489
+  ]
+ }
+}
