@@ -3851,7 +3851,7 @@ def per_use(
             return min(picks * hit(takes), there * takes)
 
         count = takes_for(picks, takes)
-        # (a power grown by its own counters stands in ``count_size``: Orca, Siege Demon)
+        # (a power its own counters have grown stands in ``count_size``)
         if link.divided and (dealt := int(link.count_size or link.amount or 0)):
             # damage divided among its targets (CR 601.2d): an even share to each of
             # as many of them as takes most; one that may have X targets (its link
@@ -7180,7 +7180,9 @@ def _with_its_count(card: dict, link: DeathLink, board: Board) -> DeathLink:
 
     if not board.own_counts or link.own_use is not None:
         return link
-    if own_casts.had_its_target(card, link, board):
+    if own_casts.had_its_target(card, link, board) or (
+        own_casts.payment_had_its_target(card, link, board)
+    ):
         return replace(link, cast_at=True)
     if prices.paid_at_its_kinds_rate(card, link, board):
         return link

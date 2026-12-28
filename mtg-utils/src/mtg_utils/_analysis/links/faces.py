@@ -38,10 +38,13 @@ shuffled into the library (CR 721.3d), so few copies give both, and the two shar
 so themselves.
 
 A PREPARATION CARD (CR 723) has no back: its inset "prepare spell" is a copy its
-controller may cast while the permanent is prepared (CR 723.3a, 723.3c). A card that
-only enters prepared is read whole, the spell cast with it. One that a LINE prepares is
-read as two faces: the permanent as it is, and the spell on the turns that line prepares
-it (:func:`_prepared`; QUICK PASS, the row :data:`PREPARED`).
+controller may cast while the permanent is prepared (CR 723.3a, 723.3c). Where the logs
+hold how often an average copy's spell was cast (``own_counts.Own.prepared``), the
+permanent and the spell are two faces and the spell stands on those casts, whatever
+prepared it. Else a card that only enters prepared is read whole, the spell cast with
+it, and one that a LINE prepares as two faces: the permanent as it is, and the spell on
+the turns that line prepares it (:func:`_prepared`; QUICK PASS, the row
+:data:`PREPARED`).
 
 ANY OTHER SPLIT CARD is cast as one of its halves, and only that half is looked at for
 what it costs (CR 709.3a, 709.3b): each is read as a card of its own cost
@@ -116,7 +119,7 @@ from mtg_utils._card_ir.trees import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Mapping, Sequence
 
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
@@ -417,9 +420,10 @@ def _as_often(
 
 
 def _prepared(card: dict, board: Board) -> tuple[FaceRead, ...]:
-    """A preparation card a line of its own prepares: the permanent, and its spell on
-    the turns the line prepares it, once your lands pay for both; empty for one that
-    only enters prepared. A line under a condition prepares it once at most, at the
+    """A preparation card: the permanent, and its spell on the casts the logs count of it
+    (``own_counts.Own.prepared``: they hold what prepared it, the mana and the wish).
+    Where nobody counted them, one a line of its own prepares, on the turns the line
+    does, once your lands pay for both; empty for one that only enters prepared. A line under a condition prepares it once at most, at the
     board's one condition value (one a file counts by turn, :func:`_counted_share`: as
     often as it holds), but the card not being prepared is no condition
     (``reads.says_not_prepared``); an event a file counts goes off at its counted
@@ -429,6 +433,11 @@ def _prepared(card: dict, board: Board) -> tuple[FaceRead, ...]:
     tree, spell = _front_tree(whole(card)), card["card_faces"][1]
     if tree is None or _back_tree(card) is None:
         return ()
+    front, back = _views(card)
+    counted = own_counts.of(card) if board.own_counts else None
+    if counted is not None and counted.prepared:
+        logged = {t: n for t, n in enumerate(counted.prepared, start=1) if n}
+        return _beside(front, back, board, logged)
     lines = [
         (i, node, unit.origin == "replacement")
         for i, unit in enumerate(tree.units)
@@ -442,7 +451,6 @@ def _prepared(card: dict, board: Board) -> tuple[FaceRead, ...]:
     # uses of a line are of every seen copy
     seen = sum(share * board.reaches[turn] for turn, share in arrives)
     both = board.arrival.first(value + _cost_value(str(spell.get("mana_cost") or "")))
-    front, back = _views(card)
     if rare_prepare(card):
         return (FaceRead(front, board, str(front["name"]), back=False),)
     casts: dict[int, float] = {}
@@ -487,19 +495,27 @@ def _prepared(card: dict, board: Board) -> tuple[FaceRead, ...]:
     if waiting:
         casts[both] = casts.get(both, 0) + min(waiting, seen) / board.reaches[both]
     held = qp.factor(qp.row(PREPARED))
-    told = tuple((t, n * held) for t, n in sorted(casts.items()) if n)
+    return _beside(
+        front, back, board, {t: n * held * board.reaches[t] for t, n in casts.items()}
+    )
+
+
+def _beside(
+    front: dict, back: dict, board: Board, casts: Mapping[int, float]
+) -> tuple[FaceRead, ...]:
+    """The permanent on ``board`` and its prepare spell on its own ``casts``, by own
+    turn, a seen copy."""
     arrival = Prepared(
         name=f"prepared: {board.arrival.name}",
         rows=board.arrival.rows,
         first_cast=board.arrival,
-        cost=value,
-        cast=told,
+        cost=printed_value(front),
+        cast=tuple((t, n / board.reaches[t]) for t, n in sorted(casts.items()) if n),
     )
-    back = {**back, "keywords": []}
     return (
         FaceRead(front, board, str(front["name"]), back=False),
         FaceRead(
-            back,
+            {**back, "keywords": []},
             replace(board, arrival=arrival),
             str(back["name"]),
             back=True,

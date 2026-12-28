@@ -646,9 +646,14 @@ def _amount(
     among your creatures or all creatures, each at that turn (measured by
     turn: Dan's decision, 2026-11-30); your devotion and the colours among
     your permanents by a stated proxy (``Board.devotion_per_land``; the
-    deck's colours, else the card's); any other count :data:`UNCOUNTED`."""
+    deck's colours, else the card's); the tokens the logs counted a use of the line to
+    make ("that many Treasures"); any other count :data:`UNCOUNTED`."""
     if link.amount is not None:
         return float(link.amount)
+    if link.kind == "token" and card is not None:
+        size = own_counts.size_of_a_use(card, link, board, own_counts.TOKENS)
+        if size is not None:
+            return size
     if link.own_counter and card and turn:
         return count_on(link.counts, board, turn) + _counters_before(
             link, card, board

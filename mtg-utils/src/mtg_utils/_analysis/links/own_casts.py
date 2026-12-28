@@ -62,7 +62,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_core_types,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING
-from mtg_utils._card_ir.paid_costs import MODES, picks_of, split_id
+from mtg_utils._card_ir.paid_costs import MODES, PAID, picks_of, split_id
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -355,6 +355,8 @@ class _Paid(NamedTuple):
     """The line a card's optional payment sets off, as ``own_counts.level`` asks it."""
 
     own_use: own_counts.Use
+    #: Its ability unit (``<face>|<index>``).
+    unit: str = ""
 
 
 def _paid_line(card: dict) -> _Paid | None:
@@ -366,8 +368,9 @@ def _paid_line(card: dict) -> _Paid | None:
             asked = gates.conditions_of_the_line(unit)
             if unit.origin != "trigger" or not asked or not all(map(_is_paid, asked)):
                 continue
-            if (use := own_counts.use(card, f"{tree.name}|{index}")) is not None:
-                return _Paid(use)
+            named = f"{tree.name}|{index}"
+            if (use := own_counts.use(card, named)) is not None:
+                return _Paid(use, named)
     return None
 
 
@@ -423,6 +426,23 @@ def paid(card: dict, board: Board, shares: tuple[float, ...]) -> tuple[float, ..
             for t, share in enumerate(shares[1:], start=1)
         ),
     )
+
+
+def payment_had_its_target(card: dict, link: DeathLink, board: Board) -> bool:
+    """Whether each cast of ``card`` that paid its optional cost had what ``link``, the
+    removal of the line that waits for it, is aimed at: how many casts paid is that
+    line's own count (:func:`paid`), and without a target it is never put on the stack
+    and logged (CR 603.3d: Scrapshooter's gift)."""
+    oid, way = split_id(str(card.get("oracle_id") or ""))
+    if not board.own_counts or way != PAID or own_counts.of(card) is None:
+        return False
+    # (the paid card's own record asks for no payment any more)
+    line, at = _paid_line({**card, "oracle_id": oid}), gates.unit_of(card, link)
+    if line is None or not line.own_use.holds or kicks_counted(card, board):
+        return False
+    its_own = at is not None and f"{at[0].name}|{at[1]}" == line.unit
+    counted = replace(link, own_use=line.own_use)
+    return its_own and own_counts.had_its_object(card, counted)
 
 
 def had_its_target(card: dict, link: DeathLink, board: Board) -> bool:

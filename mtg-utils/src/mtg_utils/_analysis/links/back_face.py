@@ -471,7 +471,9 @@ def times_paid(card: dict, tree: ConceptTree, units: Sequence[int]) -> own_count
     that reads those (``Board.own_counts``) may read: nothing where it has none, asks
     what else there is, or is not paid for. So is a trigger on its own attack that turns
     it over where its controller likes ("Whenever Vincent Valentine attacks, you may
-    transform it"): every use counted is a turning."""
+    transform it"): every use counted is a turning. Where the ability's own count only
+    bounds it, the back's trigger on that very turning says how often it was
+    (:func:`_turnings_seen`)."""
     if len(units) != 1:
         return ()
     unit = tree.units[units[0]]
@@ -481,8 +483,25 @@ def times_paid(card: dict, tree: ConceptTree, units: Sequence[int]) -> own_count
         return ()
     counted = own_counts.use(card, f"{tree.name}|{units[0]}")
     if counted is None or not counted.holds:
-        return ()
+        return _turnings_seen(card)
     return tuple(count * counted.taken for count in counted.uses)
+
+
+def _turnings_seen(card: dict) -> own_counts.Curve:
+    """By own turn from the first, how often an average copy of ``card`` was logged
+    turning over, by the trigger on its back that waits for just that ("When this
+    creature transforms into Demon-Possessed Witch"): the destroyed creature and the
+    turned body are one event at one count (G793). ``()`` where it has none that
+    holds."""
+    back = _back_tree(card)
+    for index, unit in enumerate(back.units if back is not None else ()):
+        itself = tag_of(getattr(unit.node, "valid_source", None)) == "SelfRef"
+        if unit.trigger_event != "transformed" or not itself:
+            continue
+        seen = own_counts.use(card, f"{back.name}|{index}")
+        if seen is not None and seen.holds:
+            return seen.uses
+    return ()
 
 
 def is_turned_at_its_count(card: dict, unit: str) -> bool:

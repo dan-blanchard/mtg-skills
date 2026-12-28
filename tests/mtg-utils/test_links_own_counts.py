@@ -114,7 +114,7 @@ def test_a_keywords_own_unit_has_no_count(counted):
 def test_a_cards_casts_and_stay_are_its_entrys(counted):
     counted("Gorehorn Raider")
     card = testkit.test_card("Gorehorn Raider")
-    assert oc.of(card) == (CASTS, 900, {"AAA": 900}, "the hand", (), (), ())
+    assert oc.of(card) == (CASTS, 900, {"AAA": 900}, "the hand", (), (), (), ())
     assert oc.stay(card) == ((), (1.0, 0.8, 0.5))
 
 
@@ -633,7 +633,7 @@ def test_every_familys_link_can_carry_its_count():
 #: ``impact/mend-next-86/write_met.py`` (three lines' ``met``), and
 #: ``impact/mend-unread-top-parser-2/write_ransom.py`` (Hold for Ransom's ``handed``),
 #: and ``impact/own-scale-1/write.py`` (whose a line of an event nobody read is)
-FILE_SHA256 = "92588a993cbd716034ccc2c46d49c5ec49b33b1f757fd3fbb7d04f66bc420c39"
+FILE_SHA256 = "4c32a3fa118d86cc6bb4346235e31cdcae8f53a4386a0dd21804608351257ef3"
 
 
 def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():

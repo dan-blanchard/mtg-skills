@@ -280,8 +280,13 @@ def x_on(card: dict, link: BodyLink, board: Board, turn: int) -> Spread:
 def levels(card: dict, link: BodyLink, board: Board, turn: int) -> Spread:
     """How many tokens a use on own turn ``turn`` makes, as (number, share); ``()``
     where nothing answers."""
+    from mtg_utils._analysis.links import own_counts
+    from mtg_utils._analysis.links.body_presence import split_levels
     from mtg_utils._analysis.links.boost_impact import stated_amount
 
+    size = own_counts.size_of_a_use(card, link, board, own_counts.TOKENS)
+    if size is not None:
+        return split_levels(size)
     key, out = link.counts, _there(card, link)
     if key == OWN_COPIES:
         from mtg_utils._analysis.links import quick_pass as qp  # it reads impact
@@ -804,7 +809,8 @@ def at_its_count(
     left = _left_by_its_count(card, link, board)
     before = tuple((turn, n / left(turn)) for turn, n in used if left(turn))
     level = own_counts.level(link, before)
-    grows = of_line(card, link.line) if link.count is None else None
+    sized = own_counts.is_sized(card, link, board)
+    grows = of_line(card, link.line) if link.count is None and not sized else None
     if link.own_use.holds and grows is not None:
         level = grown(level, grows, cast_for(card, link), board, stays_as(card))
     return tuple((turn, n * left(turn)) for turn, n in level)

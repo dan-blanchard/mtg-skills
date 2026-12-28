@@ -13,7 +13,7 @@ from mtg_utils.testkit import test_card
 
 BOOSTS, DRAWS, EVENTS, LIFE = "boosts", "card draw", "effect events", "life"
 BODIES, REMOVAL, TOKENS = "creature tokens' bodies", "removal", "tokens"
-PLACED = "counters placed"
+PLACED, BODY, MANA = "counters placed", "creature body", "mana"
 
 
 def _figure(name: str, family: str, part: str, board: str = "limited") -> float:
@@ -47,7 +47,7 @@ def _figure(name: str, family: str, part: str, board: str = "limited") -> float:
         ("Seasoned Consultant|0", oc.CEILING),
         ("The Chief Warg|0", oc.CEILING),
         ("Zoraline, Cosmos Caller|0", oc.CEILING),
-        ("Miriam, Herd Whisperer|1", oc.CEILING),
+        ("Miriam, Herd Whisperer|0", oc.CEILING),
         # any player's attack, an attack on you
         ("Aurelia, the Law Above|0", oc.PRINTED_ONLY),
         ("Sabotage Strategist|1", oc.PRINTED_ONLY),
@@ -68,6 +68,8 @@ def test_your_attack_is_not_what_other_cards_do(unit, mark):
         # 1.08 logged of any attack, a card each
         ("Bonny Pall, Clearcutter", DRAWS, "yours", 0.95, 1.15),
         ("Far Fortune, End Boss", LIFE, "theirs", 1.35, 1.65),
+        # an attack by creatures of power 1 or less, 1.21 logged, a card each
+        ("Rigo, Streetwise Mentor", DRAWS, "yours", 1.1, 1.3),
         # 1.73 logged Bats' attacks x .621 / 1.137, a life each; 2 life paid at .81 of
         # its .69 returns
         ("Zoraline, Cosmos Caller", LIFE, "yours", -0.3, 0.0),
@@ -96,3 +98,79 @@ def test_damage_of_a_grown_power_is_still_divided(board, low, high):
     """Orca, Siege Demon deals its power, five and a counter for each other creature
     that died, divided as you choose (CR 601.2d): two or three creatures, not one."""
     assert low <= _figure("Orca, Siege Demon", REMOVAL, "theirs", board) <= high
+
+
+@pytest.mark.parametrize(
+    ("name", "family", "part", "low", "high"),
+    [
+        # +1/+1 for a turn at its set's own spells: about one a copy, 1.6 logged
+        ("Deluge Virtuoso", BOOSTS, "yours", 0.33, 0.6),
+        # .218 logged arrivals with the gift, each with its target (CR 603.3d)
+        ("Scrapshooter", REMOVAL, "theirs: artifact", 0.095, 0.115),
+        ("Scrapshooter", REMOVAL, "theirs: enchantment", 0.08, 0.1),
+        # {2}{B} at .378 logged turnings, as often as the back destroys
+        (
+            "Kindly Stranger // Demon-Possessed Witch",
+            BODY,
+            "turning's mana",
+            -0.5,
+            -0.33,
+        ),
+    ],
+)
+def test_one_count_serves_all_of_a_line(name, family, part, low, high):
+    assert low <= _figure(name, family, part) <= high
+
+
+@pytest.mark.parametrize(
+    ("name", "family", "part", "low", "high"),
+    [
+        # .839 logged casts of Deep Sight, a card and a life each, where one landfall in
+        # two was read
+        ("Tam, Observant Sequencer // Deep Sight", DRAWS, "yours", 0.75, 0.88),
+        ("Tam, Observant Sequencer // Deep Sight", LIFE, "yours", 0.75, 0.88),
+        # .655 of a card that enters prepared, where every arrival cast it
+        ("Emeritus of Woe // Demonic Tutor", DRAWS, "yours", 0.58, 0.7),
+        # .885 casts, two life each
+        ("Leech Collector // Bloodletting", LIFE, "theirs", 1.55, 1.85),
+    ],
+)
+def test_a_prepare_spell_is_cast_as_often_as_logged(name, family, part, low, high):
+    assert low <= _figure(name, family, f"the prepared spell: {part}") <= high
+
+
+def test_a_prepare_spell_stands_on_its_lines_where_nobody_reads_counts():
+    read = _figure(
+        "Tam, Observant Sequencer // Deep Sight",
+        DRAWS,
+        "the prepared spell: yours",
+        "commander",
+    )
+    assert read > 0
+
+
+@pytest.mark.parametrize(
+    ("name", "family", "part", "low", "high"),
+    [
+        # "that many" Elves at .429 logged hits, 2.32 each (her power is 2)
+        ("Lathril, Blade of the Elves", TOKENS, "yours", 0.9, 1.1),
+        # any creature's hit: .502 x 4.2 Treasures
+        ("Old Gnawbone", MANA, "made", 1.9, 2.3),
+        # "equal to its power": .429 deaths x 4.46
+        ("Goldvein Hydra", MANA, "made", 1.7, 2.1),
+        # one for each card in the graveyard: .62 arrivals x 4.47
+        ("Aatchik, Emerald Radian", TOKENS, "yours", 2.5, 3.0),
+        # .29 activations x 17 Cats, a life total, on the few copies that get there
+        ("Ajani, Caller of the Pride", TOKENS, "yours", 0.36, 0.48),
+        # X can be none: .61 artifacts an opponent has, not one
+        ("Smaug, Wicked Worm", MANA, "made", 0.35, 0.6),
+    ],
+)
+def test_that_many_tokens_are_as_many_as_logged(name, family, part, low, high):
+    assert low <= _figure(name, family, part) <= high
+
+
+def test_a_counted_number_of_tokens_does_not_grow_again():
+    """A Soldier for each muster counter: 1.94 a use logged, over 2 uses a copy, not
+    that number on top of the growth."""
+    assert 3.4 <= _figure("Assemble the Legion", TOKENS, "yours") <= 4.3

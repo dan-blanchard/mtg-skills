@@ -19,8 +19,11 @@ The file, with one made-up card (own turn 1 first in every list)::
                                                 a card whose keyword gives one
         "casts_warped": [0, 0.1],               those of ``casts`` made for the warp
                                                 cost (the copy is gone as the turn ends)
+        "casts_prepared": [0, 0.2, 0.3],        the casts of the copy its prepare spell
+                                                is, by own turn, whatever prepared it
         "sizes": {"0|0123456789abcdef":         how large one use of a line is that
-            {"cards": 2.5, "theirs": 1.2}},     counts it (:func:`size_of_a_use`)
+            {"cards": 2.5, "theirs": 1.2}},     counts it (:func:`size_of_a_use`), or how
+                                                many ``tokens`` it made
         "casts_lost": 0.6,                      the logs lose the turn it is cast on (of
                                                 so many of its first sights): ``casts``
                                                 are not its casts and nothing reads them
@@ -207,6 +210,8 @@ class Own(NamedTuple):
     #: Those of :attr:`casts` made for the warp cost: the copy is exiled as that turn
     #: ends (CR 702.185a). Empty where the logs cannot tell them.
     warped: Curve = ()
+    #: The casts of the copy its prepare spell is (CR 723.3c), whatever prepared it.
+    prepared: Curve = ()
 
     @property
     def by_turn(self) -> bool:
@@ -390,10 +395,11 @@ def of(card: dict) -> Own | None:
     if entry is None or not _enough(entry) or not casts:
         return None
     zone = entry.get("cast_from", FROM_HAND)
-    down, again, warped = (
-        tuple(entry.get(f"casts_{which}", ())) for which in ("down", "again", "warped")
+    beside = (
+        tuple(entry.get(f"casts_{which}", ()))
+        for which in ("down", "again", "warped", "prepared")
     )
-    return Own(casts, entry["copies"], entry["sets"], zone, down, again, warped)
+    return Own(casts, entry["copies"], entry["sets"], zone, *beside)
 
 
 def stay(card: dict) -> tuple[Curve, ...] | None:
@@ -449,6 +455,8 @@ CARDS, YOUR_LIFE, THEIR_LIFE, DAMAGE = "cards", "yours", "theirs", "damage"
 #: Beside the sizes: the share of a line's uses on which its own condition held ("if the
 #: sacrificed permanent was a Vehicle"), of a draw so asked the cards a use drew.
 MET = "met"
+#: The tokens of its own kind one use of a line made.
+TOKENS = "tokens"
 
 
 def size_of_a_use(card: dict, link: object, board: Board, what: str) -> float | None:
@@ -495,10 +503,13 @@ def is_sized(card: dict, link: object, board: Board) -> bool:
     """Whether the amount ``link`` counts is read as the mean of its line's own uses
     (:func:`size_of_a_use`), those that brought nothing among them: neither a condition
     nor whether there was a card to take is asked of it again."""
-    if getattr(link, "amount_kind", "") != "counted":
+    family = type(link).__name__
+    if family.endswith("BodyLink") or getattr(link, "kind", "") == "token":
+        whats: tuple[str, ...] = (TOKENS,)
+    elif getattr(link, "amount_kind", "") != "counted":
         return False
-    drawn = type(link).__name__ == "DrawLink"
-    whats = (CARDS,) if drawn else (YOUR_LIFE, THEIR_LIFE)
+    else:
+        whats = (CARDS,) if family == "DrawLink" else (YOUR_LIFE, THEIR_LIFE)
     return any(size_of_a_use(card, link, board, what) is not None for what in whats)
 
 
@@ -511,6 +522,8 @@ def _held_by_its_size[L](card: dict, link: L, board: Board) -> L:
     if not getattr(link, "conditional", False) or not is_sized(card, link, board):
         return link
     held = cast("Any", link)
+    if not hasattr(held, "unpriced"):
+        return replace(held, conditional=False)
     left = tuple(one for one in held.unpriced if one != _A_CONDITION)
     return replace(held, conditional=False, unpriced=left)
 
