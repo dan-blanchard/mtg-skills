@@ -999,6 +999,37 @@ def _asks_of_the_attack(trigger: object, asked: tuple[object, ...]) -> bool:
     )
 
 
+#: How phase says a creature wears an Equipment or an Aura: the tag, what it wears.
+_WORN = {"EquippedBy": "Equipment", "EnchantedBy": "Aura"}
+
+
+def attacker_must_wear(tree: ConceptTree, unit: AbilityUnit) -> tuple[str, ...]:
+    """What an attacker the line names must wear ("target attacking equipped
+    creature"): ``Equipment``, ``Aura``, both or neither, less what another line of the
+    card makes (a token of that subtype, which its own text attaches)."""
+    worn: set[str] = set()
+    for part in iter_typed_nodes(unit.node):
+        if tag_of(part) != "Typed":
+            continue
+        held = list_field(part, "properties")
+        if "Attacking" not in map(tag_of, held):
+            continue
+        for one in held:
+            if tag_of(one) == "HasAttachment":
+                worn.add(str(getattr(one, "kind", "")))
+            elif tag_of(one) in _WORN:
+                worn.add(_WORN[tag_of(one)])
+    made = {
+        kind
+        for one in tree.units
+        if one is not unit
+        for effect in one.effects
+        if tag_of(effect.node) == "Token"
+        for kind in list_field(effect.node, "types")
+    }
+    return tuple(sorted(worn - made))
+
+
 def _watches_its_own(watched: object) -> bool:
     """The card itself, narrowed or not ("while saddled"), or the one it is on; "~ or
     another creature" is other cards' too."""
@@ -1030,6 +1061,8 @@ def _asks_what_else(
         # (its own attack asks for no kind: it is the card)
         itself = _watches_its_own(trigger_watched(unit.node))
         if not itself and _asks_of_the_attack(unit.node, asked):
+            return True
+        if attacker_must_wear(tree, unit):
             return True
     # (a kind asked for beside "if this creature is tapped" is asked as it resolves)
     of_others = any(tag_of(one) != "SourceIsTapped" for one in asked)

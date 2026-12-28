@@ -51,6 +51,10 @@ def _figure(name: str, family: str, part: str, board: str = "limited") -> float:
         # what each asks of the turn is what another line of its own does
         ("The Raven Man|1", oc.OWN),
         ("Fractal Tender|1", oc.OWN),
+        # the attacker its target must be wears an Equipment, which other cards are;
+        # one its own line makes and attaches is asked of nobody
+        ("Item Shopkeep|0", oc.CEILING),
+        ("Dáin Ironfoot|1", oc.OWN),
         # life paid is life lost (CR 119.4): the life gained is left to ask
         ("Lunar Convocation|2", oc.CEILING),
         # any player's attack, an attack on you
@@ -195,3 +199,9 @@ def test_a_prepared_spells_treasure_is_less_what_its_copy_is_cast_for():
     111.10a). Without the charge it reads .49."""
     name = "Goblin Glasswright // Craft with Pride"
     assert 0.12 < _figure(name, MANA, "the prepared spell: had a use") < 0.18
+
+
+def test_a_target_that_must_be_equipped_asks_for_the_equipment():
+    """1.17 logged uses at the .60 of attack turns with an Equipment the average deck
+    has of its holders' (.446 / .748): menace .11, where the whole count reads .18."""
+    assert 0.10 < _figure("Item Shopkeep", BOOSTS, "yours") < 0.12

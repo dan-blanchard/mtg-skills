@@ -632,8 +632,9 @@ def test_every_familys_link_can_carry_its_count():
 #: ``impact/ceilings/write_scale.py`` (``average``, the marks it leaves ``own``),
 #: ``impact/mend-next-86/write_met.py`` (three lines' ``met``), and
 #: ``impact/mend-unread-top-parser-2/write_ransom.py`` (Hold for Ransom's ``handed``),
-#: and ``impact/own-scale-1/write.py`` (whose a line of an event nobody read is)
-FILE_SHA256 = "dd38ddcc8167d72d50d2356c34b8aa18ab8e74a9cbc8f1d5f62225f9f146409e"
+#: and ``impact/own-scale-1/write.py`` (whose a line of an event nobody read is) and ``write_scale`` again (mend-own-scale-1:
+#: the attack lines whose target asks for something)
+FILE_SHA256 = "af886091a8998a5462948596a97f8f09dbae63a2fde3b28efaa7116a3654c74c"
 
 
 def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():
