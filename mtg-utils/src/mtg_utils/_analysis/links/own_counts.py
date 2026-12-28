@@ -1515,8 +1515,11 @@ def _another_objects(link: object) -> bool:
 def _given_to_itself(unit: AbilityUnit, link: object) -> bool:
     """Whether ``link`` reads the trigger on its own death that the line of ``unit``
     gives the card ("this creature gains 'when this creature leaves the battlefield,
-    ...'"): the count is of the giving, a spell cast; the card's death comes later."""
-    return getattr(link, "own_death", False) and any(
+    ...'"): the count is of the giving, a spell cast; the card's death comes later. Not
+    where the line is a death trigger itself (Reef Worm's, whose token has another)."""
+    if not getattr(link, "own_death", False) or unit.trigger_event in SELF_LEAVE_EVENTS:
+        return False
+    return any(
         trigger_def_event(body) in SELF_LEAVE_EVENTS
         for _kind, body in iter_nested_granted_bodies(unit.node)
     )
