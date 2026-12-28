@@ -638,6 +638,11 @@ class T_tag__Backup(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_tag__Exhaust(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Exhaust"
+
+
+@dataclass(frozen=True)
 class T_tag__Modular(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Modular"
 
@@ -752,7 +757,7 @@ type U_subject = (
 )
 type U_substitution = T_substitution__Chosen
 type U_subtype_filter = T_subtype_filter__Or | T_subtype_filter__Typed
-type U_tag = T_tag__Backup | T_tag__Modular
+type U_tag = T_tag__Backup | T_tag__Exhaust | T_tag__Modular
 type U_tally_mode = T_tally_mode__PerVote | T_tally_mode__TopVotes
 type U_tap_cause = T_tap_cause__CostPayment
 type U_tap_display = T_tap_display__ControlledSubtype | T_tap_display__Creature

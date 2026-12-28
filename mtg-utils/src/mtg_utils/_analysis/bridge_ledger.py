@@ -207,7 +207,7 @@ def _night_shift_match(tree: ConceptTree) -> bool:
 # trigger's own ``execute.effect`` is a bare ``GenericEffect`` placeholder
 # (no LoseLife, no PayLife — not even an Unimplemented residue) and NONE of
 # the 4 ``mode_abilities`` carry it either. ZERO trace, same absence-proof
-# gap shape as the Degavolver/Anavolver and Warp/Blitz/Morph bridges above.
+# gap shape as the Degavolver/Anavolver bridge above.
 _ZUKO_RX = re.compile(r"choose one[^.]*\band you lose \d+ life\b", re.IGNORECASE)
 
 
@@ -217,41 +217,6 @@ def _zuko_gap(tree: ConceptTree) -> bool:
 
 def _zuko_match(tree: ConceptTree) -> bool:
     return bool(_ZUKO_RX.search(tree.oracle))
-
-
-# ── Warp / Blitz / Morph life-cost cycle → lifeloss_makers ──────────────────
-# "Warp—{B}, Pay 2 life." (Timeline Culler), "Morph—Pay 5 life." (Zombie
-# Cutthroat); phase v0.104.0 parses Tenacious Underdog's "Blitz—{2}{B}{B}, Pay 2
-# life." as a ``Composite`` keyword cost, so blitz left this row. Unlike
-# Flashback (a full ``Composite``/``PayLife`` structure rides
-# ``root.keywords``, see :func:`_keyword_cost_concepts`), phase
-# v0.20.0 drops these three newer alternative-casting keywords WHOLESALE —
-# ``root.keywords`` doesn't even carry a bare variant entry for them, let
-# alone a cost payload (CR 702.1/601.2f: an alternative way to cast the
-# card, phase's keyword grammar frontier). ZERO trace anywhere in the tree.
-# The keyword itself is recovered where the tree is built
-# (``crosswalk.core._dropped_keyword_costs``, guarded by
-# ``test_dropped_keyword_costs_canary``); this row reads those recovered rows for
-# a life payment, keeping its prior keyword families (madness is not one).
-_KEYWORD_DROPPED_KINDS = frozenset(
-    {"warp", "blitz", "morph (face up)", "megamorph (face up)", "ninjutsu"}
-)
-_PAY_LIFE_RX = re.compile(r"\bpay \d+ life\b", re.IGNORECASE)
-
-
-def _keyword_dropped_gap(tree: ConceptTree) -> bool:
-    # No PayLife node anywhere, and phase parked the keyword line ("Warp—{B}, Pay 2
-    # life.") as a residue.
-    return all(
-        tag_of(n) not in ("PayLife", "GrantAbility") for n in tree.iter_typed()
-    ) and _says(_PAY_LIFE_RX, tree.residues())
-
-
-def _keyword_dropped_match(tree: ConceptTree) -> bool:
-    return any(
-        alt.kind in _KEYWORD_DROPPED_KINDS and _PAY_LIFE_RX.search(alt.cost)
-        for alt in tree.card_alt_costs
-    )
 
 
 # ── sacrifice_outlets: the label's two gaps (ADR-0070) ─────────────────────
@@ -2493,36 +2458,6 @@ BRIDGES: dict[str, Bridge] = {
             pins=("Zuko, Conflicted",),
             gap=_zuko_gap,
             match=_zuko_match,
-        ),
-        Bridge(
-            bridge_id="keyword_dropped_paylife",
-            key="lifeloss_makers",
-            # Filed dropped_clause at v0.20.0, when the keyword left no node at all;
-            # by v0.94.0 phase parks the whole keyword line ("Warp—{B}, Pay 2
-            # life.") as an Unimplemented(name='unknown') residue — phase tried and
-            # failed, so the kind follows the evidence (test_bridge_ledger's
-            # kind↔evidence check). The id keeps its history.
-            kind="upstream_parse_failure",
-            todo=(
-                "upstream phase-rs report candidate (Dan posts): the "
-                "Warp / Blitz / Morph keyword grammar fails a life-cost "
-                "variant (v0.20.0: no keyword entry at all; v0.94.0: the "
-                "line parked as an Unimplemented residue — unlike "
-                "Flashback's Composite/PayLife structure) — retires on a "
-                "phase bump that parses these keywords' own cost payload "
-                "(test_dropped_keyword_costs_canary fails RETIRE-READY then; "
-                "retire crosswalk.core._dropped_keyword_costs with this row)"
-            ),
-            census=(
-                "3 hits / 31,622 commander-legal (Timeline Culler [Warp], "
-                "Tenacious Underdog [Blitz], Zombie Cutthroat [Morph]), "
-                "phase v0.20.0, 2026-07-11; Tenacious Underdog's blitz parses "
-                "at v0.104.0 (2026-10-08), Zombie Cutthroat's morph (a typed "
-                "Morph PayLife cost) at v0.131.0"
-            ),
-            pins=("Timeline Culler",),
-            gap=_keyword_dropped_gap,
-            match=_keyword_dropped_match,
         ),
         Bridge(
             bridge_id="sacrifice_cost_aftermath_face_missing",

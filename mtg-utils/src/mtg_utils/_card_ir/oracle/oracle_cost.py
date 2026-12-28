@@ -8,18 +8,26 @@ was read, with nothing said against them."""
 from __future__ import annotations
 
 from collections.abc import Iterator
+from dataclasses import replace
 
 from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle.context import GRANTING, SELF, ParseContext
+from mtg_utils._card_ir.oracle.oracle_condition import Compare, condition, lower
 from mtg_utils._card_ir.oracle.oracle_effect.imperative import MANA_COST
 from mtg_utils._card_ir.oracle.oracle_nom import (
+    CARDS,
+    COUNT,
     GENERIC_MANA,
     GRANTER,
+    MANA_SIGNS,
     NUMBER,
     fixed,
+    lit,
+    map_opt,
     one_of,
     say,
     separated,
+    symbols,
 )
 from mtg_utils._card_ir.oracle.oracle_target import Filter, one_of_a_kind, so_many
 
@@ -133,6 +141,57 @@ def by_paying(s: str) -> tuple[dict, str] | None:
     return _paid("Composite", costs=[mana[0][0], beside[0]]), beside[1]
 
 
+# ── What a keyword costs, said in words ──────────────────────────────────────
+
+
+def _said(verb: str) -> comb.Parser:
+    return comb.alt(lit(verb.capitalize()), lit(verb))
+
+
+_ONE_COST = comb.alt(
+    MANA_COST,
+    say(_said("pay"), MANA_COST).map(lambda read: read[1]),
+    say(_said("pay"), NUMBER, "life").map(
+        lambda read: _paid("PayLife", amount=fixed(read[1]))
+    ),
+    say(_said("discard"), COUNT, CARDS).map(
+        lambda read: _paid(
+            "Discard", count=fixed(read[1]), filter=None, random=False, self_ref=False
+        )
+    ),
+    say(_said("collect"), "evidence", NUMBER).map(
+        lambda read: _paid("CollectEvidence", amount=read[1])
+    ),
+)
+#: "Discard a card or pay {2}": whoever pays chooses one, phase's ``OneOf``.
+_EITHER_COST = map_opt(
+    separated(_ONE_COST, " or "),
+    lambda read: _paid("OneOf", costs=read[0]) if read[1] else None,
+)
+_ALL_COSTS = separated(_ONE_COST, ", ").map(_all_of)
+#: What phase's own ``WardCost`` and ``ManaCost`` have a place for: one part alone.
+_PHASE_HAS = {"Ward": ("Mana", "PayLife", "Discard", "Composite"), "Warp": ("Mana",)}
+
+
+def keyword_line(_ctx: ParseContext) -> comb.Parser[tuple]:
+    """ "Ward—Discard a card or pay {2}.", "Warp—{B}, Pay 2 life.": a keyword whose
+    cost, behind a dash, is no mana alone (CR 702.21a, 702.185a)."""
+
+    def of(name: str) -> comb.Parser[tuple]:
+        def made(read: list) -> tuple | None:
+            cost = read[1]
+            if cost["type"] in _PHASE_HAS[name]:
+                return None
+            return (("keywords", {name: {"type": "NonMana", "data": cost}}),)
+
+        paid = comb.alt(_EITHER_COST, _ALL_COSTS)
+        return map_opt(
+            comb.seq(comb.tag(f"{name}—"), paid, comb.opt(comb.tag("."))), made
+        )
+
+    return comb.alt(*map(of, _PHASE_HAS))
+
+
 # ── An ability that costs less for some targets ──────────────────────────────
 
 #: The tag of an equip ability (CR 702.6a).
@@ -153,6 +212,40 @@ LESS_FOR_SOME = say(
     "if it targets",
     one_of_a_kind(ParseContext()),
 ).map(_less)
+
+
+_PIP = symbols({sign: color for color, sign in MANA_SIGNS.items()})
+#: "{4}{B}": how much generic mana, and mana of which colors.
+_LESS_MANA = map_opt(
+    comb.seq(comb.opt(GENERIC_MANA), comb.many(_PIP)),
+    lambda read: (read[0] or 0, read[1]) if read[1] else None,
+)
+
+
+#: What opens it: the rest is not looked at where this does not.
+ITS_OWN_COST = lit("This ability costs")
+
+
+def less_by_color(ctx: ParseContext) -> comb.Parser[dict]:
+    """ "This ability costs {4}{B} less to activate if <condition>." Phase holds the
+    generic part of it (``amount_per``); the colored one (CR 118.7c) is a slot of
+    ours."""
+
+    def reduction(read: list) -> dict | None:
+        (generic, shards), when = read[0], read[-1]
+        # phase asks a count here, "you control a <kind>" among them, and nothing else
+        # of what a static ability asks
+        when = replace(when, one=None) if isinstance(when, Compare) else None
+        asked = when and lower(when, "static", ctx)
+        if asked is None or asked["type"] != "QuantityComparison":
+            return None
+        of = {"amount_per": generic, "shards_per": shards, "count": fixed(1)}
+        return asked and {**of, "condition": asked}
+
+    said = say(
+        "This ability costs", _LESS_MANA, "less to activate", "if", condition(ctx)
+    )
+    return map_opt(said, reduction)
 
 
 # ── A cost phase left a part of as words ─────────────────────────────────────

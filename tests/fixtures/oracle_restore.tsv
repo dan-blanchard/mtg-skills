@@ -14,6 +14,7 @@ Aang, Swift Savior	sr
 Aang, at the Crossroads	ur
 Aang, the Last Airbender	rs
 Aarakocra Sneak	r
+Aatchik, Emerald Radian	sss
 Abandon Attachments	ss
 Abandon the Post	r
 Abandoned Campground	rr
@@ -79,6 +80,7 @@ Acidic Sliver	s
 Aclazotz, Deepest Betrayal	usr
 Acolyte Hybrid	sr
 Acolyte of Affliction	r
+Acorn Harvest	s
 Acquire	rr
 Acrobatic Cheerleader	s
 Act of Authority	ssr
@@ -209,6 +211,7 @@ Ajani's Influence	u
 Ajani's Presence	r
 Ajani's Pridemate	s
 Ajani, Adversary of Tyrants	ssrs
+Ajani, Caller of the Pride	ssr
 Ajani, Nacatl Avenger	ssrr
 Ajani, Nacatl Pariah	sr
 Ajani, Sleeper Agent	urrrr
@@ -486,6 +489,7 @@ Ardenvale Fealty	s
 Arena	rr
 Arena Rector	dr
 Ares, God of War	d
+Argent Dais	srsr
 Argivian Avenger	r
 Argivian Cavalier	sr
 Argivian Find	s
@@ -802,6 +806,7 @@ Basri's Solidarity	s
 Basri, Devoted Paladin	ssrs
 Basri, Tomorrow's Champion	sus
 Bastion of Remembrance	ss
+Bat Colony	rs
 Bat Whisperer	r
 Baton of Morale	r
 Batroc the Leaper	rr
@@ -2158,6 +2163,7 @@ Deem Inferior	r
 Deep Analysis	s
 Deep Forest Hermit	srrr
 Deep Gnome Terramancer	u
+Deep Sight	s
 Deep Space 9	srsr
 Deep Spawn	rsr
 Deep-Cavern Bat	rr
@@ -2194,6 +2200,7 @@ Delina, Wild Mage	r
 Delirium Skeins	s
 Deliver Unto Evil	s
 Deliver from Chaos	ss
+Deluge Virtuoso	ssr
 Deluge of Doom	r
 Deluge of the Dead	srs
 Delve too Deep	rd
@@ -2215,6 +2222,7 @@ Demonic Pact	sssr
 Demonic Stench	r
 Demonic Taskmaster	r
 Demonic Tutor	r
+Demonic Tutor#2	r
 Den Protector	su
 Den of the Bugbear	susr
 Denethor, Ruling Steward	ss
@@ -2730,6 +2738,7 @@ Emeria Angel	s
 Emeritus of Conflict	r
 Emeritus of Ideation	rrr
 Emeritus of Truce	rr
+Emeritus of Woe	rr
 Emiel the Blessed	srsr
 Emil, Vastlands Roamer	u
 Emissary of Grudges	r
@@ -3285,6 +3294,7 @@ Fountainport	ssss
 Fountainport Charmer	rr
 Fowl Strike	su
 Fractal Anomaly	r
+Fractal Tender	rr
 Fractalize	r
 Fractured Identity	sr
 Fractured Loyalty	r
@@ -3735,7 +3745,7 @@ Gravelighter	u
 Graven Abomination	r
 Graven Archfiend	r
 Gravepurge	rs
-Gravestorm	rr
+Gravestorm	dr
 Graveyard Shift	s
 Graviton, Fundamental Force	ss
 Gray Merchant of Asphodel	rr
@@ -3753,6 +3763,7 @@ Green Goblin, Revenant	sr
 Green Sun's Zenith	rr
 Greenbelt Radical	ss
 Greenbelt Rampager	rr
+Greenhouse	r
 Gremlin Tamer	ss
 Grenzo, Crooked Jailer	rr
 Grenzo, Havoc Raiser	rrr
@@ -4597,7 +4608,7 @@ Kari Zev, Skyship Raider	u
 Karlov Watchdog	s
 Karlov of the Ghost Council	ss
 Karmic Guide	sr
-Karn Liberated	rs
+Karn Liberated	ss
 Karn's Bastion	sr
 Karn's Sylex	rr
 Karn's Touch	r
@@ -4805,6 +4816,7 @@ Kurkesh, Onakke Ancient	rr
 Kuroki, Thief of Talents	rrr
 Kutzil's Flanker	rsr
 Kutzil, Malamet Exemplar	s
+Kyoki, Sanity's Eclipse	s
 Kyoshi Warrior Exemplars	r
 Kyren Flamewright	ss
 Kyren Toy	s
@@ -5565,7 +5577,7 @@ Murmuring Bosk	rsuu
 Murmuring Mystic	s
 Murmurs from Beyond	u
 Muse Seeker	sr
-Muse Vessel	rrr
+Muse Vessel	srr
 Museum Nightwatch	s
 Mutable Pupa	ur
 Mutagen Man, Living Ooze	r
@@ -5589,6 +5601,7 @@ Mysterio's Mirage	s
 Mysterious Limousine	sr
 Mystery Key	ss
 Mystic Barrier	rr
+Mystic Confluence	sss
 Mystic Forge	s
 Mystic Monastery	rr
 Mystic Remora	rr
@@ -5877,6 +5890,7 @@ Okoye, Dora Milaje Leader	s
 Olag, Ludevic's Hubris	rr
 Old Fat Spider Can't See Me	rssr
 Old Flitterfang	ss
+Old Gnawbone	r
 Old Hob, Alleycat Blues	ssrr
 Old Thrush	sr
 Old-Growth Troll	rrss
@@ -6178,6 +6192,7 @@ Pick Up the Pace	s
 Pick Your Poison	sss
 Pictures of Spider-Man	su
 Piety Charm	ss
+Pigment Wrangler	r
 Pillage the Bog	uu
 Pillar Launch	ss
 Pillar Tombs of Aku	rr
@@ -6222,6 +6237,7 @@ Plasma Bolt	u
 Plasma Caster	ur
 Plasma Jockey	r
 Plate Armor	u
+Play with Fire	ss
 Playful Shove	ss
 Plaza of Heroes	surs
 Plea for Power	u
@@ -6687,7 +6703,7 @@ Relic Crush	s
 Relic Golem	s
 Relic Retriever	s
 Relic Seeker	rr
-Relic of Progenitus	rrs
+Relic of Progenitus	srs
 Reliquary Tower	s
 Relive the Past	rr
 Relm's Sketching	r
@@ -6770,6 +6786,7 @@ Rhys, the Evermore	rr
 Rhystic Study	r
 Rhystic Tutor	r
 Rhythm of the Wild	rr
+Rickety Gazebo	d
 Rictus Robber	us
 Riddle Gate Gargoyle	rrs
 Riddle of Lightning	rrr
@@ -6788,6 +6805,7 @@ Righteous Authority	r
 Righteous Blow	s
 Righteous Fury	sr
 Righteous Valkyrie	r
+Rigo, Streetwise Mentor	sr
 Riku of Many Paths	srsss
 Rile	sss
 Rime Tender	r
@@ -6877,6 +6895,7 @@ Roon of the Hidden Realm	sru
 Roost Seek	r
 Root Maze	r
 Rootborn Defenses	rs
+Rootcast Apprenticeship	srrr
 Rootcoil Creeper	rur
 Rootha, Mastering the Moment	r
 Rooting Moloch	urr
@@ -6951,7 +6970,7 @@ Rust-Shield Rampager	r
 Rustler Rampage	rs
 Ruthless Disposal	r
 Ruthless Lawbringer	rs
-Ruthless Negotiation	rr
+Ruthless Negotiation	sr
 Ruthless Ripper	s
 Ruthless Technomancer	rrr
 Ruthless Winnower	r
@@ -7105,7 +7124,7 @@ Scourge of Kher Ridges	ss
 Scourge of Valkas	ss
 Scouring Swarm	u
 Scout for Survivors	rr
-Scrabbling Claws	rss
+Scrabbling Claws	sss
 Scrabbling Skullcrab	ss
 Scrambleverse	rrr
 Scrap Compactor	rs
@@ -7267,6 +7286,7 @@ Shantotto, Tactician Magician	rr
 Shape Stealer	r
 Shapers' Sanctuary	r
 Shapeshifter's Marrow	rr
+Sharae of Numbing Depths	ss
 Shard of the Nightbringer	rr
 Shard of the Void Dragon	sss
 Share the Spoils	rr
@@ -7375,6 +7395,7 @@ Silent-Chant Zubera	r
 Silkguard	sr
 Silumgar Butcher	s
 Silumgar Scavenger	sr
+Silvan Rally	d
 Silvan Reveler	srrr
 Silvanus's Invoker	srr
 Silver Scrutiny	rs
@@ -7442,7 +7463,7 @@ Skrelv's Hive	r
 Skulduggery	d
 Skull Prophet	rs
 Skull Rend	sr
-Skullcap Snail	r
+Skullcap Snail	s
 Skullclamp	s
 Skullcrack	rsr
 Skullknocker Ogre	rr
@@ -7501,6 +7522,7 @@ Smash	ss
 Smash to Smithereens	sr
 Smaug the Impenetrable	r
 Smaug the Magnificent	rs
+Smaug, Wicked Worm	sr
 Smelted Chargebug	rrs
 Smite	r
 Smite the Deathless	uu
@@ -7552,7 +7574,7 @@ Song of Stupefaction	s
 Song of Totentanz	ss
 Songbirds' Blessing	u
 Songcrafter Mage	u
-Sonic Shrieker	sr
+Sonic Shrieker	sd
 Soovril, Patient Antiquarian	dr
 Sophina, Spearsage Deserter	r
 Soporific Springs	s
@@ -7619,7 +7641,7 @@ Spawnbroker	r
 Spawning Bed	sus
 Spawning Kraken	s
 Spawning Pool	srrrr
-Speak Secrets	r
+Speak Secrets	s
 Speaker of the Heavens	s
 Species 8472	r
 Species Specialist	rr
@@ -7848,6 +7870,7 @@ Strength of the Coalition	sr
 Strict Proctor	r
 Strider, Ranger of the North	sr
 Strife Scholar	r
+Striking Palette	s
 Strionic Resonator	r
 Strip Mine	ss
 Stroke of Genius	s
@@ -8059,6 +8082,7 @@ Talon of Pain	rs
 Talrand, Sky Summoner	s
 Talus Paladin	r
 Tam, Mindful First-Year	r
+Tam, Observant Sequencer	r
 Tameshi, Reality Architect	rs
 Tamiyo Meets the Story Circle	rrrr
 Tamiyo's Journal	rr
@@ -8249,6 +8273,7 @@ The Celestus	rrusss
 The Chain Veil	rr
 The Charitable Kids	s
 The Chase Is On	sr
+The Chief Warg	s
 The Clone Saga	srrrr
 The Cloning of Shredder	srrrr
 The Council of Four	ss
@@ -8451,6 +8476,7 @@ Thrakkus the Butcher	r
 Thran Portal	rr
 Thran Spider	ur
 Thranduil's Company	sd
+Thranduil, Sindarin Liege	s
 Thranduil, the Elvenking	s
 Thrasher Brute	s
 Thrashing Frontliner	r
@@ -8645,6 +8671,7 @@ Transforming Flourish	srr
 Transgress the Mind	u
 Transit Mage	r
 Transmutation Font	rsssr
+Transwarp Hub	ru
 Trap Essence	ss
 Trapfinder's Trick	r
 Traumatic Critique	ss
@@ -8695,6 +8722,7 @@ Troop of Ponies	r
 Trophy Hunter	ss
 Trostani Discordant	sr
 Trostani, Selesnya's Voice	rs
+Trouble in Pairs	sss
 Trove of Temptation	s
 Troyan, Gutsy Explorer	us
 Truce	rr
@@ -8760,6 +8788,7 @@ Tyrant of Valakut	s
 Tyrant's Choice	u
 Tyrant's Familiar	r
 Tyvar Kell	ssssrss
+Tyvar, Jubilant Brawler	sr
 Tyvar, the Pummeler	srs
 U.S.Agent, John Walker	rr
 U.S.S. Farragut, Bold Explorer	u
@@ -8855,7 +8884,7 @@ Unnerving Assault	u
 Unnerving Grasp	sr
 Unravel the Aether	sr
 Unruly Krasis	r
-Unscrupulous Agent	r
+Unscrupulous Agent	s
 Unscrupulous Contractor	uss
 Unscythe, Killer of Kings	rs
 Unstable Amulet	srrs
@@ -9191,6 +9220,7 @@ Waste Management	rrr
 Waste Not	ssr
 Wasteland	ss
 Wastes	s
+Wastescape Battlemage	rr
 Watcher for Tomorrow	rrr
 Watcher of the Roost	s
 Watchful Blisterzoa	rr

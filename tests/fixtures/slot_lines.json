@@ -223,5 +223,40 @@
     "slot": "TriggerCondition::FirstTimeObjectCountersAddedThisTurn.counters",
     "card": "Botanical Brawler",
     "reading": "d3a845e2adc918c49d0d10c2755858a0b8b2064186cdfb025337b9ed1082a941"
+  },
+  {
+    "slot": "WardCost::NonMana",
+    "card": "Titania, Rugged Rumbler",
+    "reading": "f7cd0a7eec77a0c1830caba88a0e2e065642343286765763b10b6cf723a8f289"
+  },
+  {
+    "slot": "WardCost::NonMana",
+    "card": "Axebane Ferox",
+    "reading": "aec78fe2b9f09309e4de514b962451f81506902a41e540862d3414ed299df832"
+  },
+  {
+    "slot": "Keyword::Warp.NonMana",
+    "card": "Timeline Culler",
+    "reading": "b64e01f34ddd6162306dd76873e7c5dd8decf70d7ed10adbfa603f049ab83015"
+  },
+  {
+    "slot": "StaticMode::ActivateAsThoughUnactivated",
+    "card": "Elvish Refueler",
+    "reading": "6d0d685f94d280548b5790eee072b5bcd692cdb8024ae8962b5f851c6a81ad71"
+  },
+  {
+    "slot": "QuantityRef::AbilitiesActivatedThisTurn",
+    "card": "Elvish Refueler",
+    "reading": "6d0d685f94d280548b5790eee072b5bcd692cdb8024ae8962b5f851c6a81ad71"
+  },
+  {
+    "slot": "CostReduction.shards_per",
+    "card": "Kami of Jealous Thirst",
+    "reading": "b1ab51efe08e24aed66692d1f67d493b7c29a8ff6702f913647cd26af1946ca7"
+  },
+  {
+    "slot": "CostReduction.shards_per",
+    "card": "Flying Drone",
+    "reading": "5190eaf0e1e8b896ba444d97c7986adb6e8c91c4ded58594e16308c6a9d989a2"
   }
 ]

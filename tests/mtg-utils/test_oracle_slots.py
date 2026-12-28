@@ -436,6 +436,12 @@ def test_our_nodes_are_the_shapes_and_the_slots():
         "Case of the Shifting Visage",
         "Case of the Trampled Garden",
         "Botanical Brawler",
+        "Titania, Rugged Rumbler",
+        "Axebane Ferox",
+        "Timeline Culler",
+        "Elvish Refueler",
+        "Kami of Jealous Thirst",
+        "Flying Drone",
     ],
 )
 def test_phase_reads_the_line_as_before_canary(card):
@@ -680,11 +686,23 @@ def test_a_solved_case_asks_beside_phases_own_trigger(card):
     assert _is_whole(was)
 
 
+#: The rest of these lines is held to phase's own records in ``test_oracle_open_top.py``:
+#: a cost to the same words behind another keyword, a condition to one phase has.
+REST_ELSEWHERE = {
+    "Titania, Rugged Rumbler",
+    "Axebane Ferox",
+    "Timeline Culler",
+    "Elvish Refueler",
+    "Kami of Jealous Thirst",
+    "Flying Drone",
+}
+
+
 # invariant: it asks the two fixtures, not the code, whether each names the same cards
 def test_every_line_that_is_read_has_its_rest():
     read = {line["card"] for line in LINES if line["card"] not in STILL_OPEN}
     rests = {line["card"] for line in [*RESTS["lines"], *RESTS["statics"]]}
-    assert rests | {*SOLVED_CASES} == read
+    assert rests | {*SOLVED_CASES} | REST_ELSEWHERE == read
 
 
 @pytest.mark.parametrize(

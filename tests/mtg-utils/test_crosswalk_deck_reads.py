@@ -382,10 +382,11 @@ def test_recovered_warp_reaches_the_curve():
         ("Escape Velocity", "Escape"),
     ],
 )
+# invariant: phase's own records, of which only the words here changed
 def test_dropped_keyword_costs_canary(name, key):
-    """Retirement canary for ``crosswalk.core._dropped_keyword_costs`` and the
-    ``keyword_dropped_paylife`` ledger bridge that reads its rows: phase v0.94.0
-    leaves these keywords (costs with a non-mana part) off the card."""
+    """Retirement canary for ``crosswalk.core._dropped_keyword_costs``: phase v0.94.0
+    leaves these keywords (costs with a non-mana part) off the card. Our own parser
+    types the warp among them."""
     keys = {
         next(iter(kw)) if isinstance(kw, dict) else kw
         for rec in test_phase_records(name)
@@ -394,8 +395,7 @@ def test_dropped_keyword_costs_canary(name, key):
     assert key not in keys, (
         f"crosswalk.core._dropped_keyword_costs: RETIRE-READY — phase now carries "
         f"{name}'s {key}. Delete _dropped_keyword_costs, its call in "
-        "build_concept_tree, this canary — and re-check the "
-        "keyword_dropped_paylife ledger bridge, which reads the recovered rows."
+        "build_concept_tree and this canary."
     )
 
 

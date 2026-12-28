@@ -113,8 +113,10 @@ def test_a_condition_nobody_counts_adds_no_mode() -> None:
         # "choose three. You may choose the same mode more than once": three lands, 1.92
         # mana each over the game
         ("Cosmium Confluence", "mana", "made", 5.5, 6.0),
-        # a permanent card back .47, and the second one where a second card is there
-        ("Moment of Reckoning", "arrivals", "yours creature", 0.65, 0.93),
+        # "choose up to four": over the turns a seven-mana card is cast, by what a
+        # graveyard holds, a creature card back .37 to .51, a second .29 to .34, a
+        # third .19 to .20, a fourth .11 to .12
+        ("Moment of Reckoning", "arrivals", "yours creature", 0.96, 1.17),
     ],
 )
 def test_a_mode_is_bought_as_often_as_it_can_be(

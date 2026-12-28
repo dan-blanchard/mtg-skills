@@ -635,6 +635,12 @@ class T_data__Blight(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_data__CollectEvidence(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "CollectEvidence"
+    amount: int
+
+
+@dataclass(frozen=True)
 class T_data__Composite(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Composite"
     costs: list[U_costs]
@@ -969,6 +975,7 @@ type U_data = (
     T_data__Any
     | T_data__Behold
     | T_data__Blight
+    | T_data__CollectEvidence
     | T_data__Composite
     | T_data__Cost
     | T_data__Discard

@@ -10,8 +10,12 @@ from mtg_utils._card_ir.mirror.infer import infer_schema
 from mtg_utils._card_ir.mirror.loader import fits
 from mtg_utils._card_ir.mirror.schema import MirrorSchema
 from mtg_utils._card_ir.oracle.shapes import SHAPES
+from mtg_utils._card_ir.oracle.slots import SLOTS
 from mtg_utils._card_ir.trees import _committed_schema, drifted_faces
 from mtg_utils.testkit import test_phase_records
+
+#: What our slots are called, without the type they stand in.
+OUR_NAMES = {name for slot in SLOTS for name in slot.name.split("::")[1:]}
 
 
 def without(ours: list[tuple[str, dict]], schema: MirrorSchema) -> MirrorSchema:
@@ -29,11 +33,16 @@ def without(ours: list[tuple[str, dict]], schema: MirrorSchema) -> MirrorSchema:
                     del held[key].fields[name]
             if not held[key].count:
                 del held[key]
+    # one key in one key ("ActivateAsThoughUnactivated": {"tag": ...}): what stands under
+    # a name of ours is ours, though phase has a field "tag" elsewhere
+    named = {
+        n for key, names in taken.variants.items() for n in names if n in OUR_NAMES
+    }
     while gone := {
         (key, name)
         for key, names in taken.variants.items()
         for name in names & out.variants.get(key, set())
-        if name in _held_under(taken) - _held_under(out)
+        if name in _held_under(taken) - _held_under(out) or key in named
     }:
         for key, name in gone:
             out.variants[key].discard(name)
@@ -64,6 +73,8 @@ def test_what_is_ours_is_counted_out_whole():
             {"type": "HandSize", "player": {"type": "Controller"}, "made_up": kind},
         ),
         ("restrictions", {"MadeUpGate": {"made_up_filter": kind}}),
+        # one key in one key, the inner one a field phase has elsewhere
+        ("mode", {"ActivateAsThoughUnactivated": {"tag": {"type": "Exhaust"}}}),
         ("made_up_place", {"first": 1, "second": "x"}),
     ]
     records = snapshot_records()
@@ -88,6 +99,7 @@ def schema() -> MirrorSchema:
     return held
 
 
+# invariant: ``without`` changed for a slot; each older shape stays as it was
 @pytest.mark.parametrize("shape", SHAPES, ids=lambda s: s.card)
 def test_a_shape_loads_and_phase_alone_has_it_not(shape, schema):
     assert fits(shape.node, shape.at, schema)

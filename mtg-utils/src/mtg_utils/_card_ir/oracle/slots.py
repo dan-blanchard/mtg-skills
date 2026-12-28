@@ -279,6 +279,121 @@ SLOTS: tuple[Slot, ...] = (
     ),
     # its one card stays unread, nothing writes it yet
     Slot(name="TurnWindow::OwnLastTurn", looks=(Look(says="OwnLastTurn"),)),
+    Slot(
+        name="WardCost::NonMana",
+        looks=(Look(says="NonMana", at="Ward"),),
+        nodes=(
+            Node(
+                at="Ward",
+                node={
+                    "type": "NonMana",
+                    "data": {
+                        "type": "OneOf",
+                        "costs": [
+                            {
+                                "type": "Discard",
+                                "count": {"type": "Fixed", "value": 1},
+                                "filter": None,
+                                "random": False,
+                                "self_ref": False,
+                            },
+                            {
+                                "type": "Mana",
+                                "cost": {"type": "Cost", "shards": [], "generic": 2},
+                            },
+                        ],
+                    },
+                },
+            ),
+            Node(
+                at="Ward",
+                node={
+                    "type": "NonMana",
+                    "data": {"type": "CollectEvidence", "amount": 4},
+                },
+            ),
+        ),
+    ),
+    # phase has the pair of Mana and NonMana on ten keywords, and a bare mana cost here
+    Slot(
+        name="Keyword::Warp.NonMana",
+        looks=(Look(says="NonMana", at="Warp"),),
+        nodes=(
+            Node(
+                at="Warp",
+                node={
+                    "type": "NonMana",
+                    "data": {
+                        "type": "Composite",
+                        "costs": [
+                            {
+                                "type": "Mana",
+                                "cost": {
+                                    "type": "Cost",
+                                    "shards": ["Black"],
+                                    "generic": 0,
+                                },
+                            },
+                            {
+                                "type": "PayLife",
+                                "amount": {"type": "Fixed", "value": 2},
+                            },
+                        ],
+                    },
+                },
+            ),
+        ),
+    ),
+    Slot(
+        name="CostReduction.shards_per",
+        looks=(Look(at="shards_per"),),
+        nodes=(
+            Node(
+                at="cost_reduction",
+                node={
+                    "amount_per": 4,
+                    "shards_per": ["Black"],
+                    "count": {"type": "Fixed", "value": 1},
+                    "condition": {
+                        "type": "QuantityComparison",
+                        "lhs": {
+                            "type": "Ref",
+                            "qty": {
+                                "type": "CardsDrawnThisTurn",
+                                "player": {"type": "Controller"},
+                            },
+                        },
+                        "comparator": "GE",
+                        "rhs": {"type": "Fixed", "value": 3},
+                    },
+                },
+            ),
+        ),
+    ),
+    Slot(
+        name="StaticMode::ActivateAsThoughUnactivated",
+        looks=(Look(says="ActivateAsThoughUnactivated"),),
+        nodes=(
+            Node(
+                at="mode",
+                node={"ActivateAsThoughUnactivated": {"tag": {"type": "Exhaust"}}},
+            ),
+        ),
+    ),
+    Slot(
+        name="QuantityRef::AbilitiesActivatedThisTurn",
+        looks=(Look(says="AbilitiesActivatedThisTurn"),),
+        nodes=(
+            Node(
+                at="qty",
+                node={
+                    "type": "AbilitiesActivatedThisTurn",
+                    "player": {"type": "Controller"},
+                    "tag": {"type": "Exhaust"},
+                },
+            ),
+        ),
+    ),
 )
 
 #: The instructions among them. A table that classes every effect of phase's

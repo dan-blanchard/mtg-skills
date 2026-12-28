@@ -133,7 +133,6 @@ def test_a_near_sentence_is_refused(near, read):
         "Reckless Crew",  # "you may attach an Equipment you control to it"
         "Suspend Aggression",  # "its owner may play it until ..."
         "Kaboom!",  # three instructions for each target
-        "Hollow Marauder",  # "those opponents who didn't discard a card with ..."
     ],
 )
 def test_what_is_done_for_each_and_not_read_whole_is_left(name):

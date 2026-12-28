@@ -1901,6 +1901,19 @@
     },
     {
       "ckey": "Ward",
+      "tag": "NonMana",
+      "count": 2,
+      "fields": {
+        "data": {
+          "kinds": [
+            "tagged"
+          ],
+          "seen": 2
+        }
+      }
+    },
+    {
+      "ckey": "Ward",
       "tag": "PayLife",
       "count": 24,
       "fields": {
@@ -1960,6 +1973,19 @@
             "list"
           ],
           "seen": 39
+        }
+      }
+    },
+    {
+      "ckey": "Warp",
+      "tag": "NonMana",
+      "count": 1,
+      "fields": {
+        "data": {
+          "kinds": [
+            "tagged"
+          ],
+          "seen": 1
         }
       }
     },
@@ -3357,13 +3383,13 @@
     {
       "ckey": "amount",
       "tag": "Fixed",
-      "count": 5390,
+      "count": 5391,
       "fields": {
         "value": {
           "kinds": [
             "int"
           ],
-          "seen": 5390
+          "seen": 5391
         }
       }
     },
@@ -5889,25 +5915,25 @@
     {
       "ckey": "condition",
       "tag": "QuantityComparison",
-      "count": 1468,
+      "count": 1469,
       "fields": {
         "comparator": {
           "kinds": [
             "str"
           ],
-          "seen": 1468
+          "seen": 1469
         },
         "lhs": {
           "kinds": [
             "tagged"
           ],
-          "seen": 1468
+          "seen": 1469
         },
         "rhs": {
           "kinds": [
             "tagged"
           ],
-          "seen": 1468
+          "seen": 1469
         }
       }
     },
@@ -8086,19 +8112,19 @@
     {
       "ckey": "cost",
       "tag": "Cost",
-      "count": 9806,
+      "count": 9808,
       "fields": {
         "generic": {
           "kinds": [
             "int"
           ],
-          "seen": 9806
+          "seen": 9808
         },
         "shards": {
           "kinds": [
             "list"
           ],
-          "seen": 9806
+          "seen": 9808
         }
       }
     },
@@ -8661,32 +8687,32 @@
     {
       "ckey": "costs",
       "tag": "Discard",
-      "count": 822,
+      "count": 823,
       "fields": {
         "count": {
           "kinds": [
             "tagged"
           ],
-          "seen": 822
+          "seen": 823
         },
         "filter": {
           "kinds": [
             "null",
             "tagged"
           ],
-          "seen": 822
+          "seen": 823
         },
         "random": {
           "kinds": [
             "bool"
           ],
-          "seen": 822
+          "seen": 823
         },
         "self_ref": {
           "kinds": [
             "bool"
           ],
-          "seen": 822
+          "seen": 823
         }
       }
     },
@@ -8759,13 +8785,13 @@
     {
       "ckey": "costs",
       "tag": "Mana",
-      "count": 4651,
+      "count": 4653,
       "fields": {
         "cost": {
           "kinds": [
             "tagged"
           ],
-          "seen": 4651
+          "seen": 4653
         }
       }
     },
@@ -8830,13 +8856,13 @@
     {
       "ckey": "costs",
       "tag": "PayLife",
-      "count": 145,
+      "count": 146,
       "fields": {
         "amount": {
           "kinds": [
             "tagged"
           ],
-          "seen": 145
+          "seen": 146
         }
       }
     },
@@ -9166,13 +9192,13 @@
     {
       "ckey": "count",
       "tag": "Fixed",
-      "count": 22674,
+      "count": 22676,
       "fields": {
         "value": {
           "kinds": [
             "int"
           ],
-          "seen": 22674
+          "seen": 22676
         }
       }
     },
@@ -9620,14 +9646,27 @@
     },
     {
       "ckey": "data",
+      "tag": "CollectEvidence",
+      "count": 1,
+      "fields": {
+        "amount": {
+          "kinds": [
+            "int"
+          ],
+          "seen": 1
+        }
+      }
+    },
+    {
+      "ckey": "data",
       "tag": "Composite",
-      "count": 59,
+      "count": 60,
       "fields": {
         "costs": {
           "kinds": [
             "list"
           ],
-          "seen": 59
+          "seen": 60
         }
       }
     },
@@ -9745,13 +9784,13 @@
     {
       "ckey": "data",
       "tag": "OneOf",
-      "count": 1,
+      "count": 2,
       "fields": {
         "costs": {
           "kinds": [
             "list"
           ],
-          "seen": 1
+          "seen": 2
         }
       }
     },
@@ -17648,13 +17687,13 @@
     {
       "ckey": "lhs",
       "tag": "Ref",
-      "count": 2464,
+      "count": 2465,
       "fields": {
         "qty": {
           "kinds": [
             "tagged"
           ],
-          "seen": 2464
+          "seen": 2465
         }
       }
     },
@@ -19570,7 +19609,7 @@
     {
       "ckey": "player",
       "tag": "Controller",
-      "count": 2852,
+      "count": 2854,
       "fields": {}
     },
     {
@@ -22028,6 +22067,25 @@
     },
     {
       "ckey": "qty",
+      "tag": "AbilitiesActivatedThisTurn",
+      "count": 1,
+      "fields": {
+        "player": {
+          "kinds": [
+            "tagged"
+          ],
+          "seen": 1
+        },
+        "tag": {
+          "kinds": [
+            "tagged"
+          ],
+          "seen": 1
+        }
+      }
+    },
+    {
+      "ckey": "qty",
       "tag": "AdditionalCostPaymentCountFor",
       "count": 36,
       "fields": {
@@ -22181,13 +22239,13 @@
     {
       "ckey": "qty",
       "tag": "CardsDrawnThisTurn",
-      "count": 33,
+      "count": 34,
       "fields": {
         "player": {
           "kinds": [
             "tagged"
           ],
-          "seen": 33
+          "seen": 34
         }
       }
     },
@@ -24486,13 +24544,13 @@
     {
       "ckey": "rhs",
       "tag": "Fixed",
-      "count": 2353,
+      "count": 2354,
       "fields": {
         "value": {
           "kinds": [
             "int"
           ],
-          "seen": 2353
+          "seen": 2354
         }
       }
     },
@@ -25779,6 +25837,12 @@
     {
       "ckey": "tag",
       "tag": "Backup",
+      "count": 2,
+      "fields": {}
+    },
+    {
+      "ckey": "tag",
+      "tag": "Exhaust",
       "count": 2,
       "fields": {}
     },
@@ -30019,29 +30083,35 @@
     },
     {
       "ckey": "cost_reduction",
-      "count": 88,
+      "count": 89,
       "fields": {
         "amount_per": {
           "kinds": [
             "int"
           ],
-          "seen": 88
+          "seen": 89
         },
         "condition": {
           "kinds": [
             "tagged"
           ],
-          "seen": 47
+          "seen": 48
         },
         "count": {
           "kinds": [
             "tagged"
           ],
-          "seen": 88
+          "seen": 89
         },
         "mode": {
           "kinds": [
             "str"
+          ],
+          "seen": 1
+        },
+        "shards_per": {
+          "kinds": [
+            "list"
           ],
           "seen": 1
         }
@@ -34284,6 +34354,9 @@
     "ActivateAsInstant": [
       "cost_category"
     ],
+    "ActivateAsThoughUnactivated": [
+      "tag"
+    ],
     "AdditionalLandDrop": [
       "count"
     ],
@@ -34881,6 +34954,7 @@
     "mode": [
       "AbilityTriggered",
       "ActivateAsInstant",
+      "ActivateAsThoughUnactivated",
       "AdditionalLandDrop",
       "AlternativeKeywordCost",
       "AttachmentRestriction",

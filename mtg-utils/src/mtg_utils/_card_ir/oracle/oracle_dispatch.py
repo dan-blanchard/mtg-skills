@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from itertools import pairwise
 
 from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle import (
@@ -154,6 +155,7 @@ _LINE = comb.preceded(
                 _hands_out,  # in front: "can't attack or block" is a line of its own
                 *oracle_static.ARMS,
                 *oracle_replacement.ARMS,
+                oracle_cost.keyword_line,
                 _as_it_enters,
             )
         )
@@ -271,7 +273,10 @@ def _whole_and_unread(rec: dict, body: dict) -> Line | None:
 
 def _put_in(rec: dict, line: Line, name: str, node: dict) -> None:
     """``node`` in the list ``name`` of ``rec``, in front of the first node of a later
-    line: phase goes through the lines in their order."""
+    line: phase goes through the lines in their order. A keyword has no words there."""
+    if name == "keywords":
+        rec.setdefault(name, []).append(node)
+        return
     held = rec.setdefault(name, [])
     stands = [_of(rec, str(other.get("description") or "")) for other in held]
     later = (i for i, at in enumerate(stands) if at is not None and at > line.at)
@@ -372,6 +377,31 @@ def lower_the_equip_cost(rec: dict) -> bool:
     equips[0]["cost_reduction"] = less
     rec["abilities"] = [ability for ability in abilities if ability is not line]
     return True
+
+
+def lower_its_own_cost(rec: dict) -> bool:
+    """ "This ability costs {4}{B} less to activate if you've drawn three or more cards
+    this turn." behind an ability's instructions: phase types the generic kind and
+    parks one of a color as an instruction. It is the ability's ``cost_reduction``."""
+    done = False
+    for ability in rec.get("abilities") or ():
+        chain = [*links(ability)]
+        words = str(ability.get("description") or "")
+        for before, body in pairwise(chain):
+            told = parked(body)
+            if told is None or ability.get("cost_reduction"):
+                continue
+            if oracle_cost.ITS_OWN_COST.run(told) is None:
+                continue
+            at = doc.standing_at(told, words)
+            less = oracle_cost.less_by_color(ParseContext())
+            of = [s for s in doc.sentences(words) if at and s[0] <= at[0] < s[1]]
+            read = whole(less, words[slice(*of[0])]) if of else None
+            if read:
+                ability["cost_reduction"] = read
+                before["sub_ability"] = body.get("sub_ability")
+                done = True
+    return done
 
 
 def _asks_and_does_nothing(node: dict) -> bool:

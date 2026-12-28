@@ -1196,6 +1196,8 @@ WRITES_OVER: tuple[WriteOver, ...] = (
         (DROPPED,),
         (Field(TRIGGER, "unless_pay", TAKEN, ("cost",)),),
     ),
+    # 5 cards of the pool (2026-12-28)
+    WriteOver(("among",), BODY, "multi_target", ANYTHING, (DROPPED,)),
     # "equipped" and ``EquippedBy`` join it (Dáin Ironfoot, Item Shopkeep, Cloud,
     # Ex-SOLDIER) when the links' boosts have a number for a pick narrowed by
     # ``HasAttachment``: tried 2026-12-25, the first two lose theirs. "Equipped
@@ -1207,15 +1209,20 @@ WRITES_OVER: tuple[WriteOver, ...] = (
 @dataclass(frozen=True)
 class Difference:
     """A field in which phase's node ``held`` is not what the sentence says: what was
-    read (``said``) and what phase typed. ``names``: what a rule may call the node."""
+    read (``said``) and what phase typed. ``names``: what a rule may call the node.
+    ``picked``: when so many are picked that are no targets, told with how many."""
 
     held: dict = field(repr=False)
     names: tuple[str, ...]
     field: str
     said: object
     typed: object
+    picked: str | None = None
 
 
+#: When an instruction's object is chosen: a target as the spell is cast (CR 601.2c),
+#: what is no target as the instruction is followed (608.2d).
+_PICKED = "target_choice_timing"
 #: Lists that say several things of one object, in no order.
 _SETS = ("type_filters", "properties")
 #: Fields of a node that say nothing of what it does.
@@ -1299,7 +1306,8 @@ def differences(said: dict, typed: dict, at: str) -> list[Difference]:
         names = (kind, at) if isinstance(kind, str) else (at,)
         pairs = _pairs(ours, theirs, name)
         if pairs is None:
-            out.append(Difference(typed, names, name, ours, theirs))
+            when = said.get(_PICKED) if name == "multi_target" else None
+            out.append(Difference(typed, names, name, ours, theirs, when))
         for a, b in pairs or ():
             out.extend(differences(a, b, name))
     return out
@@ -1433,6 +1441,8 @@ def _put(diff: Difference) -> None:
         missing, wrong = _apart(value, diff.typed)
         value = [held for held in diff.typed if held not in wrong] + missing
     diff.held[diff.field] = value
+    if diff.picked is not None:
+        diff.held[_PICKED] = diff.picked
 
 
 @dataclass(frozen=True)
@@ -1500,6 +1510,8 @@ def _sentences(place: Place) -> list[tuple[doc.Span, int, list[dict]]]:
     """Each sentence of ``place``, how many bodies stand in front of it and the bodies
     phase has for it. Only the first one where phase opens more or fewer sentences than
     are printed: the head's is the first, and which later body is whose is not told.
+    Where phase holds all of them for one, they stand there as one as well, all the
+    words beside all the bodies.
     None where the words are not the place's own: they are another ability's, or stand
     behind an "Otherwise" or a delayed trigger's event."""
     if not place.own:
@@ -1514,10 +1526,13 @@ def _sentences(place: Place) -> list[tuple[doc.Span, int, list[dict]]]:
     while spans and _OF_THE_ABILITY.run(words[slice(*spans[-1])]) is not None:
         spans.pop()
     spans = _past_the_pick(place, links(place.head), spans)
+    whole = []
     if len(spans) != len(held):
+        if len(held) == 1 and spans:
+            whole = [((spans[0][0], spans[-1][1]), 0, held[0])]
         spans, held = spans[:1], held[:1]
     fronts = [sum(map(len, held[:n])) for n in range(len(held))]
-    return list(zip(spans, fronts, held, strict=False))
+    return whole + list(zip(spans, fronts, held, strict=False))
 
 
 def _chosen_here(bodies: list[dict]) -> int | None:

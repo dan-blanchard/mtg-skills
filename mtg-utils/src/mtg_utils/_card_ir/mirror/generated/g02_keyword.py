@@ -744,6 +744,12 @@ class T_Ward__Mana(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_Ward__NonMana(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "NonMana"
+    data: U_data
+
+
+@dataclass(frozen=True)
 class T_Ward__PayLife(TypedMirrorNode):
     _tag: ClassVar[str | None] = "PayLife"
     data: int
@@ -771,6 +777,12 @@ class T_Warp__Cost(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Cost"
     generic: int
     shards: list[object]
+
+
+@dataclass(frozen=True)
+class T_Warp__NonMana(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "NonMana"
+    data: U_data
 
 
 @dataclass(frozen=True)
@@ -901,12 +913,13 @@ type U_Ward = (
     | T_Ward__Discard
     | T_Ward__GetPlayerCounters
     | T_Ward__Mana
+    | T_Ward__NonMana
     | T_Ward__PayLife
     | T_Ward__PayLifeEqualToPower
     | T_Ward__Sacrifice
     | T_Ward__Waterbend
 )
-type U_Warp = T_Warp__Cost
+type U_Warp = T_Warp__Cost | T_Warp__NonMana
 type U_WebSlinging = T_WebSlinging__Cost
 type U_ability_tag = (
     T_ability_tag__Augment

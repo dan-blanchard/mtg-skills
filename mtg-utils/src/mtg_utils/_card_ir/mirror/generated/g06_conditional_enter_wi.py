@@ -91,6 +91,7 @@ class S_cost_reduction(TypedMirrorNode):
     count: U_count
     condition: U_condition = MISSING
     mode: str = MISSING
+    shards_per: list[object] = MISSING
 
 
 # --- tagged shapes (discriminated enum nodes) ---

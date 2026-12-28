@@ -16,6 +16,9 @@ from dataclasses import dataclass, replace
 from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle.context import SELF, ParseContext
 from mtg_utils._card_ir.oracle.oracle_condition import (
+    EXHAUST,
+    Joined,
+    YourTurn,
     condition,
     lower,
     spoken_of,
@@ -192,14 +195,18 @@ def _all_must_block(ctx: ParseContext) -> comb.Parser[Nodes]:
 
 
 def _as_long_as(ctx: ParseContext) -> comb.Parser[Nodes]:
-    """ "As long as <condition>, <the rest of the line>": the condition is of each of
-    its nodes, and what it speaks of is what "it" is behind it."""
+    """ "[During your turn, ]as long as <condition>, <the rest of the line>": the
+    condition is of each of its nodes, and what it speaks of is what "it" is behind
+    it."""
+    yours = comb.value(YourTurn(), comb.tag("During your turn, "))
+    opens = comb.seq(comb.opt(yours), comb.tag("as long as "), condition(ctx))
 
     def go(s: str) -> tuple[Nodes, str] | None:
-        asks = comb.seq(comb.tag("as long as "), condition(ctx), comb.tag(", ")).run(s)
+        asks = comb.seq(opens, comb.tag(", ")).run(s)
         if asks is None:
             return None
-        (_as, asked, _comma), rest = asks
+        ((turn, _as, asked), _comma), rest = asks
+        asked = Joined("And", (turn, asked)) if turn else asked
         node = lower(asked, "static", ctx)
         about = replace(ctx, event=spoken_of(asked) or ctx.event)
         read = comb.alt(*(arm(about) for arm in _BEHIND_A_CONDITION)).run(rest)
@@ -211,6 +218,46 @@ def _as_long_as(ctx: ParseContext) -> comb.Parser[Nodes]:
         return tuple((at, {**held, "condition": node}) for at, held in nodes), rest
 
     return comb.Parser(go)
+
+
+#: Abilities named by the keyword in front of them, by phase's ``AbilityTag``.
+_BY_KEYWORD = one_of(
+    {
+        "exhaust abilities": EXHAUST,
+        "boast abilities": {"type": "Boast"},
+        "power-up abilities": {"type": "PowerUp"},
+    }
+)
+_HASTE = "CanActivateAbilitiesAsThoughHaste"
+#: Of whom something is taken for so while they are activated, and what.
+_OF_WHOM = one_of({"they": True, "those creatures": False, "those permanents": False})
+_TAKEN_FOR = one_of(
+    {"haven't been activated": "ActivateAsThoughUnactivated", "had haste": _HASTE}
+)
+
+
+def _activates_as_though(ctx: ParseContext) -> comb.Parser[Nodes]:
+    """ "you may activate <which abilities> as though <what>": those of your creatures
+    as though they had haste (CR 702.10c), and those of a keyword that are activated
+    once, exhaust abilities (702.177a), as though they had not been."""
+
+    def nodes(read: list) -> Nodes | None:
+        _may, (whose, tag), themselves, what = read
+        # an ability was activated or not, and what has it has haste
+        if {tag is not None, themselves, what != _HASTE} not in ({True}, {False}):
+            return None
+        mode = what if tag is None else {what: {"tag": tag}}
+        return ((STATIC, static(mode, whose, [], None)),)
+
+    yours = Filter(("Permanent",), "You").node()
+    which = comb.alt(
+        _BY_KEYWORD.map(lambda tag: (yours, tag)),
+        say("abilities of", bare_group(ctx)).map(lambda read: (read[0].node, None)),
+    )
+    may = one_of({"You may": None, "you may": None})
+    return map_opt(
+        say(may, "activate", which, "as though", _OF_WHOM, _TAKEN_FOR), nodes
+    )
 
 
 # ── What a player can't do with an object ────────────────────────────────────
@@ -354,13 +401,14 @@ def _spells_that_target(ctx: ParseContext) -> comb.Parser[Nodes]:
     return only_behind(_SPELLS_THAT_TARGET, whom_and_how_much).map(nodes)
 
 
-_BEHIND_A_CONDITION = (_all_must_block, _of_an_object)
+_BEHIND_A_CONDITION = (_all_must_block, _of_an_object, _activates_as_though)
 #: An arm reads a whole line, but for its full stop.
 ARMS: tuple[Callable[[ParseContext], comb.Parser[Nodes]], ...] = (
     _opponents_cannot,
     _all_must_block,
     _of_an_object,
     _as_long_as,
+    _activates_as_though,
     _cast_for_another_cost,
     _cast_by_its_keyword,
     _spells_that_target,

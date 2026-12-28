@@ -29,6 +29,8 @@ condition alone.
 - AN ATTACK ON A BATTLE, the trigger's own event or a state asked of an attacker
   ("if it's attacking a battle"): the row's step.
 - THE THIRD TIME THIS TURN, and THREE COLOURS of mana spent on one use: the row's step.
+- A PLAYER HIT ("if a player is dealt damage this way", of damage with one target): the
+  gate reads it, by what the same line's removal leaves (``impact.left_for_a_player``).
 - AN OPPONENT'S OFFER NOT TAKEN UP (row R2B.G8.o4): what the offer leaves
   (:func:`left_by_them`).
 
@@ -69,6 +71,7 @@ DECLINED = "an offer of the same ability not taken up"
 A_BATTLE = "an attack on a battle"
 THIRD_TIME = "the third time or later this turn"
 THREE_COLOURS = "mana of three colours spent on one use"
+PLAYER_HIT = "a player dealt the line's own damage"
 #: The states of a creature that attacks one, or did this turn (slots of OUR OWN).
 _ON_A_BATTLE = frozenset({"AttackingBattle", "AttackedThisTurnBattle"})
 #: What the same line's instruction just before always brings about.
@@ -129,6 +132,26 @@ def _buried(cond: object) -> str:
     return str(types[0]) if asked else ""
 
 
+def _hits_a_player(both: Sequence[object]) -> bool:
+    """Whether a condition's parts ask that damage was dealt and that what it was dealt
+    to is no permanent of any kind ("if a player is dealt damage this way": Play with
+    Fire), whatever the order they stand in."""
+    dealt = [one for one in both if tag_of(one) == "PreviousEffectAmount"]
+    spared = [getattr(one, "condition", None) for one in both if tag_of(one) == "Not"]
+    if len(dealt) != 1 or len(spared) != 1 or len(both) != len(dealt) + len(spared):
+        return False
+    hit, filt = dealt[0], getattr(spared[0], "filter", None)
+    return (
+        getattr(hit, "comparator", "") == "GT"
+        and tag_of(getattr(hit, "rhs", None)) == "Fixed"
+        and not _number(hit)
+        and tag_of(spared[0]) == "TargetMatchesFilter"
+        and list_field(filt, "type_filters") == ["Permanent"]
+        and not filter_predicates(filt)
+        and not filter_controller(filt)
+    )
+
+
 def asks(cond: object) -> tuple[str, int, bool] | None:
     """The key and the number of a condition this module reads, ``None`` for any
     other."""
@@ -153,6 +176,8 @@ def asks(cond: object) -> tuple[str, int, bool] | None:
         both = list_field(cond, "conditions")
         if {_buried(one) for one in both} == _KINDS:
             return (BOTH_SPELLS, len(both), False)
+        if _hits_a_player(both):
+            return (PLAYER_HIT, 1, False)
         lives = {_life(one): _number(one) for one in both}
         if set(lives) == {("Controller", "GE"), ("Opponent", "LE")}:
             return (MUCH_LIFE, lives["Opponent", "LE"], False)

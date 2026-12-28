@@ -10,6 +10,7 @@ from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle import doc, oracle_replacement
 from mtg_utils._card_ir.oracle.context import (
     ANY_PLAYER,
+    DEEDS,
     EXILED,
     GRANTING,
     LAST_CREATED,
@@ -121,7 +122,8 @@ _EACH_WHO = say(
 
 
 AN_OPPONENT = Filter((), "Opponent", ()).node()
-_TARGET = {
+#: One player chosen (CR 115.1).
+A_TARGET = {
     "target player": Actor({"type": "Player"}),
     "target opponent": Actor(AN_OPPONENT),
 }
@@ -150,7 +152,7 @@ def _named_actor(ctx: ParseContext) -> comb.Parser[Actor]:
     """A third person the words name: "each opponent", "target player"."""
     each = comb.alt(_EACH_WHO, one_of(_EACH))
     if not ctx.chose:
-        chosen = one_of(_TARGET).map(lambda who: replace(who, chosen=ctx.group))
+        chosen = one_of(A_TARGET).map(lambda who: replace(who, chosen=ctx.group))
         each = comb.alt(chosen, each)
     if ctx.player is None:
         return each
@@ -626,10 +628,10 @@ _A_PLAYER = comb.alt(
                 "type": "Or",
                 "filters": [who.target, _OR_A_WALKER],
             }
-            for words, who in _TARGET.items()
+            for words, who in A_TARGET.items()
         }
     ),
-    one_of({words: who.target for words, who in _TARGET.items()}),
+    one_of({words: who.target for words, who in A_TARGET.items()}),
 ).map(lambda node: Thing(node, "player"))
 
 
@@ -860,6 +862,25 @@ def for_each(body: Body, players: str, least: int) -> Body | None:
     return replace(body, multi_target=many, acted_on=UNTOLD)
 
 
+def for_each_who_kept(body: Body, told: tuple[str, int], card: dict) -> Body | None:
+    """``body``, an instruction of yours, once for each of the players chosen before who
+    did not do as ``told`` with such a ``card``. They all do it at once, so that phase's
+    "this way" of an instruction would be any player's: each is asked for their own."""
+    if body.effect.get("target") != CONTROLLER or body.fields() or body.also:
+        return None  # a second "for each", or a choice of yours, beside it
+    (deed, group), axis = told, "Owner" if told[0] == "Discard" else "Controller"
+    whose = {"relation": {"type": "All"}, "possession": axis}
+    of = {"filter": card, "caused_by": DEEDS[deed]}
+    did = {"type": "TrackedSetPossessor", **whose, **of}
+    asked = {"type": "ScopedPlayerMatches", "filter": did}
+    return replace(
+        body,
+        effect={**body.effect, "target": {"type": "OriginalController"}},
+        player_scope={"type": "DeclaredPlayers", "group": group},
+        condition={"type": "Not", "condition": asked},
+    )
+
+
 # ── Unless a player does something else ──────────────────────────────────────
 
 
@@ -977,7 +998,10 @@ def _yours(body: Body) -> dict:
 
 
 def if_you_may(body: Body) -> Body:
-    """``body`` where "you may" stands in front of it (CR 608.2d)."""
+    """``body`` where "you may" stands in front of it (CR 608.2d). Cards taken from
+    among those just milled are "up to" so many at phase, which may be none."""
+    if body.effect.get("up_to") and body.effect["type"] == "ChangeZone":
+        return body
     return replace(body, effect=_yours(body), optional=True)
 
 

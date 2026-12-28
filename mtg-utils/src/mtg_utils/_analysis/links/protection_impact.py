@@ -198,6 +198,7 @@ CAST = "the Aura's cast turns (the board's arrival)"
 # ── the words: why a link reads 0 ───────────────────────────────────────────────
 WARD_TAX = "ward paid in life, cards or a sacrifice: no figure read"
 WARD_ABOVE = "ward above 3: no figure read"
+WARD_EITHER = "ward paid in one of two ways, as the player likes: no figure read"
 ON_TARGET = "a becomes-target counter that is not ward: no figure read"
 GRANTED_WARD = "a granted ward: its figure was read on printed ward alone (decision 13)"
 QUALITY = "protection or hexproof from a quality: the answers' qualities unread"
@@ -235,6 +236,7 @@ WORDS: tuple[str, ...] = (
     SHIELD,
     WARD_TAX,
     WARD_ABOVE,
+    WARD_EITHER,
     ON_TARGET,
     GRANTED_WARD,
     QUALITY,
@@ -349,6 +351,8 @@ SIZED: frozenset[str] = frozenset(
 )
 #: phase's cost tag of a ward paid in mana (``ProtectionLink.tax``)
 _MANA_TAX = "Mana"
+#: and of one paid in one of several ways: the cheapest of them is what it asks
+_EITHER_TAX = "OneOf"
 _PREVENT = "prevent_damage"
 _UMBRA = "umbra armor"
 _PRINTED_ON = "keyword"
@@ -392,6 +396,8 @@ def ward_word(link: ProtectionLink) -> str:
     the file holds)."""
     if link.verb != "ward":
         return ON_TARGET
+    if link.tax == _EITHER_TAX:
+        return WARD_EITHER
     if link.tax != _MANA_TAX:
         return WARD_TAX
     if str(link.tax_mana) not in ward_inputs()["ward"]:

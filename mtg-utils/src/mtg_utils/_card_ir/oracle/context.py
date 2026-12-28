@@ -90,6 +90,12 @@ class ParseContext:
     ``uncast``: the ability is a card's nobody has cast yet, so that any spell cast is
     "another".
     ``hit``: the one target the card itself dealt damage to in the instruction before.
+    ``dealt``: the same, where instructions that hit nothing and choose nothing stand
+    between, as an "if" behind asks of it ("is dealt damage this way").
+    ``milled``: the instruction before milled cards (CR 701.17a), of which some may be
+    taken "from among them".
+    ``told``: what the instruction before had each of the players it chose do, and
+    phase's number for them.
     ``they``: whose a permanent is that "they control", of each player who does it.
     ``destroyed``: an instruction before destroyed something, and none since moved a
     card, so that what went to a graveyard "this way" is what was destroyed.
@@ -127,6 +133,9 @@ class ParseContext:
     unplayed: dict | None = None
     destroyed: bool = False
     they: str | None = None
+    dealt: Named | None = None
+    milled: bool = False
+    told: tuple[str, int] | None = None
 
     def it(self) -> Named | None:
         """What "it" stands for: the object of the instruction before, else the event's;
@@ -208,17 +217,26 @@ class ParseContext:
         theirs = _whose_it_speaks_of(body) or self.theirs
         hit = self.hit if _hits_again(body) else _hit(body)
         done = replace(self, moved_as=went, several=_several_of(body), hit=hit)
+        # damage to several, or to one nobody can tell, is what "this way" says then; a
+        # target of another instruction is what phase's ``ParentTarget`` says from there
+        still = None if _deals(body) or _chooses(body) else self.dealt
+        done = replace(done, dealt=hit or still)
         done = replace(done, this_way=_this_way(body), removed=_removed(body))
         shown = _reveals(body) and body["effect"].get("count") == 1
         done = replace(done, destroyed=_destroyed(body, before=self.destroyed))
-        return replace(done, theirs=theirs, revealed=_reveals(body), shown=shown)
+        milled = (body.get("effect") or {}).get("type") == "Mill"
+        done = replace(done, theirs=theirs, milled=milled, told=_told_to(body))
+        return replace(done, revealed=_reveals(body), shown=shown)
 
     def of_each(self, kinds: frozenset[str]) -> ParseContext:
         """The context of what is done for each of several: "it" is the one of them."""
         return replace(self, last=Named(PARENT, kinds), several=None)
 
     def guarded(self, spoke_of: Named | None) -> ParseContext:
-        """The context behind a condition that spoke of an object."""
+        """The context behind a condition that spoke of an object, or of a player, who
+        is "they" and "that player" behind it."""
+        if spoke_of is not None and spoke_of.kinds == A_PLAYER:
+            return replace(self, player=spoke_of.node)
         return self if spoke_of is None else replace(self, guard=spoke_of)
 
 
@@ -388,6 +406,14 @@ def chosen_player(body: dict) -> dict | None:
     return {"type": "DeclaredPlayer", "group": group}
 
 
+def _told_to(body: dict) -> tuple[str, int] | None:
+    """The instruction ``body`` gives each of the players it chooses, and phase's number
+    for them."""
+    kind = (body.get("effect") or {}).get("type")
+    who = chosen_player(body) if kind in DEEDS and body.get("multi_target") else None
+    return None if who is None else (str(kind), who["group"])
+
+
 #: Phase's word for the one player an instruction targets, as whose a permanent is.
 _THE_TARGET = "TargetPlayer"
 
@@ -472,6 +498,12 @@ def acted_on(body: dict) -> Named | None:
 
 #: What "that permanent or player" calls, where any target was chosen.
 PERMANENT_OR_PLAYER = "permanent or player"
+#: What a condition says it is, that asked for a player.
+A_PLAYER = frozenset({"player"})
+
+
+#: What a target of an instruction's own is, by phase's type.
+_CHOSEN = ("Any", "Typed", "Or", "Player")
 
 
 def _hit(body: dict) -> Named | None:
@@ -480,7 +512,7 @@ def _hit(body: dict) -> Named | None:
     where another object deals it: two were named then."""
     effect = body.get("effect") or {}
     target = effect.get("target") or {}
-    chosen = target.get("type") in ("Any", "Typed", "Or", "Player")
+    chosen = target.get("type") in _CHOSEN
     alone = not any(map(body.get, (*_SEVERAL, "multi_target", "distribute")))
     if effect.get("type") != "DealDamage" or effect.get("damage_source"):
         return None
@@ -491,6 +523,18 @@ def _hit(body: dict) -> Named | None:
     return Named(PARENT, kinds_of(target))
 
 
+def _chooses(body: dict) -> bool:
+    """Whether the instruction has a target of its own, or a player it chooses."""
+    target = (body.get("effect") or {}).get("target") or {}
+    declared = body.get("declares_chosen_group") is not None
+    return declared or target.get("type") in _CHOSEN
+
+
+def _deals(body: dict) -> bool:
+    kind = (body.get("effect") or {}).get("type")
+    return kind == "DealDamage" or kind in DAMAGE_TO_MANY
+
+
 def _hits_again(body: dict) -> bool:
     """Whether the card deals damage to the one named before: "~ deals 5 damage to that
     permanent or player"."""
@@ -499,6 +543,8 @@ def _hits_again(body: dict) -> bool:
     return dealt and effect.get("target") == PARENT
 
 
+#: Damage to more than one target.
+DAMAGE_TO_MANY = ("DamageAll", "DamageEachPlayer")
 #: What an instruction did to the card it moved, by the zone it went to.
 _MOVED_AS = {"Hand": "returned", "Exile": "exiled"}
 _MOVES = frozenset({"ChangeZone", "ChangeZoneAll", "Bounce", "BounceAll"})
@@ -580,6 +626,11 @@ def _several_of(body: dict) -> Named | None:
 
 #: The cost's word for what it does to the one object it takes, by phase's type.
 _PAID_AS = {"Sacrifice": "sacrificed", "TapCreatures": "tapped", "Discard": "discarded"}
+#: What a player is told to do with an object of theirs, as a later sentence asks who
+#: did not: phase's instruction, and how it says the object went (``ThisWayCause``).
+DEEDS = {
+    kind: went.capitalize() for kind, went in _PAID_AS.items() if kind != "TapCreatures"
+}
 
 
 def paid_as(cost: object) -> str | None:

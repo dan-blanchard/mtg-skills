@@ -4061,11 +4061,12 @@ def test_lifeloss_makers_degavolver_kicked_grant(name):
         "Zombie Cutthroat",  # Morph—Pay 5 life.
     ],
 )
-def test_lifeloss_makers_keyword_dropped_bridge_membership(name):
-    """MEMBERSHIP pins: the keyword_dropped_paylife ledgered bridge — phase
-    drops the Warp/Blitz/Morph life-cost variant WHOLESALE (no keyword
-    entry at all, unlike Flashback's structured Composite/PayLife)."""
-    assert ("lifeloss_makers", "you", "") in _idents(name)
+# invariant: the retired bridge gave the three the same signal
+def test_lifeloss_makers_reads_life_in_a_keywords_cost(name):
+    """MEMBERSHIP pins: a keyword's own cost names the life, as a typed ``PayLife``:
+    phase's for blitz and morph, our own parser's for warp (no ledger row)."""
+    idents = _idents_as_typed(name, lambda _rec: None)
+    assert ("lifeloss_makers", "you", "") in idents
 
 
 def test_lifeloss_makers_night_shift_bridge_membership():

@@ -393,6 +393,20 @@ def test_a_quoted_full_stop_ends_no_sentence():
 
 
 CHANGED = (
+    "Flying Drone",
+    "Hollow Marauder",
+    "Kami of Jealous Thirst",
+    "Wumpus Aberration",
+    "Axebane Ferox",
+    "Elvish Refueler",
+    "Moment of Reckoning",
+    "Rickety Gazebo",
+    "Smuggler's Surprise",
+    "Sonic Shrieker",
+    "The Grand Evolution",
+    "Thranduil, Sindarin Liege",
+    "Titania, Rugged Rumbler",
+    "Transwarp Hub",
     "Abyssal Harvester",
     "Alex Wilder, Runaway",
     "All Hallow's Eve",

@@ -9,6 +9,7 @@ from itertools import combinations
 from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle.context import (
     EXILED,
+    PARENT,
     SELF,
     UNTOLD,
     Named,
@@ -16,12 +17,14 @@ from mtg_utils._card_ir.oracle.context import (
     kinds_of,
 )
 from mtg_utils._card_ir.oracle.oracle_effect.body import Arm, Body, on
+from mtg_utils._card_ir.oracle.oracle_effect.imperative import A_TARGET
 from mtg_utils._card_ir.oracle.oracle_nom import (
     AMOUNT,
     ARTICLE,
     COLORS,
     COUNT,
     COUNTER_NOUN,
+    NUMBER,
     fixed,
     lit,
     map_opt,
@@ -343,6 +346,50 @@ def put_the_card(ctx: ParseContext) -> comb.Parser[Body]:
     return map_opt(say("put", already_named(ctx), one_of(where)), body)
 
 
+#: How many of the cards just milled: phase lets you take fewer of them however the
+#: words are put, and says the most where it is not one.
+_SO_MANY_MILLED = comb.alt(
+    comb.value(None, ARTICLE),
+    say("up to", NUMBER).map(lambda read: {"min": 0, "max": fixed(read[0])}),
+    comb.value({"min": 0, "max": None}, lit("any number of")),
+)
+_THESE = ("them", "those cards", "the milled cards")
+_MILLED_THIS_WAY = say("the cards", "milled this way")
+_AMONG_THE_MILLED = say(
+    "from among",
+    comb.alt(
+        comb.value({"caused_by": "Milled"}, _MILLED_THIS_WAY),
+        one_of({words: {} for words in _THESE}),
+    ),
+)
+#: Where they go: the zone, and whether they are tapped there.
+_TAKEN_TO = comb.alt(
+    comb.value(("Hand", False), comb.alt(lit("into your hand"), lit("to your hand"))),
+    say("onto the battlefield", comb.opt(lit("tapped"))).map(
+        lambda read: ("Battlefield", read[0] is not None)
+    ),
+)
+
+
+def take_of_the_milled(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "put up to two land cards from among them into your hand": of the cards the
+    instruction before milled."""
+    if not ctx.milled:
+        return comb.alt()
+
+    def body(read: list) -> Body:
+        _verb, many, kinds, (them,), (to, tapped) = read
+        those = {"type": "TrackedSetFiltered", "id": 0, "filter": kinds, **them}
+        moved = _moved(Thing(those, "named"), to, ctx, enter_tapped=tapped, up_to=True)
+        several = many is not None
+        return Body(moved, multi_target=many, acted_on=UNTOLD, resolves=several)
+
+    verb = one_of({"put": None, "return": None})
+    return say(verb, _SO_MANY_MILLED, KINDS_OF_CARD, _AMONG_THE_MILLED, _TAKEN_TO).map(
+        body
+    )
+
+
 def bury_the_unplayed(ctx: ParseContext) -> comb.Parser[Body]:
     """ "put them into your graveyard", of the cards exiled to be played that still are
     in exile: a card goes to its owner's graveyard whoever puts it there (CR 400.3)."""
@@ -374,14 +421,69 @@ def each_returns_all(_ctx: ParseContext) -> comb.Parser[Body]:
     )
 
 
+#: What a player does with a card of theirs, from where, and where it goes.
+_WITH_THEIR_CARD = {
+    "exile": say(
+        CARD_OF, "from their", one_of({"hand": "Hand", "graveyard": "Graveyard"})
+    ).map(lambda read: (read[0], read[1], "Exile")),
+    "put": say(CARD_OF, "from their hand", "onto the battlefield").map(
+        lambda read: (read[0], "Hand", "Battlefield")
+    ),
+}
+
+
+_DONE_WITH_IT = say(
+    one_of(A_TARGET),
+    comb.alt(
+        *(
+            arm
+            for verb, card in _WITH_THEIR_CARD.items()
+            for arm in (
+                say(f"may {verb}", ARTICLE, card).map(lambda read: (True, read[-1])),
+                say(f"{verb}s", ARTICLE, card).map(lambda read: (False, read[-1])),
+            )
+        )
+    ),
+)
+
+
+def with_a_card_of_theirs(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "target opponent exiles a card from their hand", "target opponent may put a
+    creature card from their hand onto the battlefield": the player is chosen first, and
+    picks the card as it is done (CR 608.2d)."""
+    if ctx.chose:
+        return comb.alt()
+
+    def body(read: list) -> Body:
+        who, (may, (kinds, lies, to)) = read
+        theirs = {"type": "Owned", "controller": "ScopedPlayer"}
+        card = Filter(kinds, None, (theirs, {"type": "InZone", "zone": lies})).node()
+        effect = {
+            **_moved(Thing(card, "named"), to, ctx),
+            "actor": {"Player": {"player": PARENT}},
+            "origin": lies,
+        }
+        asked = {"type": "DeclaredPlayer", "group": 0} if may else None
+        moved = Body(
+            effect, acted_on=UNTOLD, optional=may, offered_to=asked, resolves=True
+        )
+        return Body(
+            {"type": "TargetOnly", "target": who.target}, declares=0, also=moved
+        )
+
+    return _DONE_WITH_IT.map(body)
+
+
 ARMS: tuple[Arm, ...] = (
     exile,
+    with_a_card_of_theirs,
     exile_the_top,
     for_each_category,
     return_to_hand,
     return_to_battlefield,
     return_the_destroyed,
     put_the_card,
+    take_of_the_milled,
     bury_the_unplayed,
     each_returns_all,
 )

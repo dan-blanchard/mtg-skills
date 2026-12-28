@@ -13,7 +13,13 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from mtg_utils._card_ir import _combinators as comb
-from mtg_utils._card_ir.oracle.context import PARENT, SELF, TRIGGERING, ParseContext
+from mtg_utils._card_ir.oracle.context import (
+    DAMAGE_TO_MANY,
+    PARENT,
+    SELF,
+    TRIGGERING,
+    ParseContext,
+)
 from mtg_utils._card_ir.oracle.oracle_nom import (
     ANY_OF,
     CARDS,
@@ -512,8 +518,7 @@ def times(factor: int, counted_: dict) -> dict:
 #: The fields of an effect that hold how much of it is done, which "for each" behind it
 #: multiplies.
 _HOW_MUCH = {
-    "DamageAll": ("amount",),
-    "DamageEachPlayer": ("amount",),
+    **dict.fromkeys(DAMAGE_TO_MANY, ("amount",)),
     "DealDamage": ("amount",),
     "Discard": ("count",),
     "Draw": ("count",),

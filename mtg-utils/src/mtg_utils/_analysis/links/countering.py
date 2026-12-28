@@ -1058,8 +1058,11 @@ OVERLOAD = "Overload"
 
 def ward_cost(cost: object) -> tuple[str, int | None]:
     """A ward cost's tag and the generic mana it asks: phase writes the
-    keyword's parameter ``{Mana: {data: <cost>}}`` (or ``PayLife`` …)."""
+    keyword's parameter ``{Mana: {data: <cost>}}`` (or ``PayLife`` …). A cost of
+    another kind stands behind ``NonMana`` (our slot), and its own tag is the answer."""
     tag = tag_of(cost) or ""
+    if tag == "NonMana":
+        tag = tag_of(getattr(cost, "data", None)) or tag
     if tag != "Mana":
         return tag, None
     mana = getattr(cost, "data", None)

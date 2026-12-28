@@ -17,6 +17,7 @@ from typing import Any, Literal
 from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle import doc
 from mtg_utils._card_ir.oracle.context import (
+    A_PLAYER,
     EXPLOITED,
     PARENT,
     SELF,
@@ -24,6 +25,7 @@ from mtg_utils._card_ir.oracle.context import (
     UNTOLD,
     Named,
     ParseContext,
+    kinds_of,
     whose,
 )
 from mtg_utils._card_ir.oracle.oracle_nom import (
@@ -173,6 +175,15 @@ class WentThisWay:
 
 
 @dataclass(frozen=True)
+class WasHit:
+    """``who``, the target the card dealt damage to, was dealt some, and is a player, or
+    an object of the kind ``filter`` says."""
+
+    who: Named
+    filter: dict | None
+
+
+@dataclass(frozen=True)
 class Shown:
     """The one card the instruction before revealed is of one of these types, or has the
     one ``property`` beside them."""
@@ -244,6 +255,7 @@ Condition = (
     | Is
     | Paid
     | WentThisWay
+    | WasHit
     | Shown
     | Spent
     | Stands
@@ -755,23 +767,33 @@ _OF_CARDS = say(_HOW_MANY, CARDS).map(lambda read: read[0])
 _OF_LANDS = say(_HOW_MANY, comb.alt(lit("lands"), lit("land"))).map(lambda r: r[0])
 
 
+#: The tag of an exhaust ability (CR 702.177a).
+EXHAUST = {"type": "Exhaust"}
+
+
+def _exhausts(player: dict) -> dict:
+    return {"type": "AbilitiesActivatedThisTurn", "player": player, "tag": EXHAUST}
+
+
 def did(who: str) -> comb.Parser[Compare]:
     """What a player did this turn, by phase's count of it: "attacked", "lost 3 or more
     life", "cast a noncreature spell". ``who`` is you (``Controller``) or, for "each
     player who ...", the one of them (``ScopedPlayer``); the words are the same. The
-    last two are slots of ours."""
+    last three are slots of ours."""
     player = {"type": who}
     counts = (
         ("attacked", _ONCE, {"type": "AttackedThisTurn", "scope": who}),
         ("lost", _OF_LIFE, {"type": "LifeLost", "player": player}),
         ("gained", _OF_LIFE, {"type": "LifeGained", "basis": player}),
         ("drew", _OF_CARDS, {"type": "CardsDrawnThisTurn", "player": player}),
+        ("drawn", _OF_CARDS, {"type": "CardsDrawnThisTurn", "player": player}),
         ("discarded", _OF_CARDS, {"type": "CardsDiscardedThisTurn", "player": player}),
         ("played", _OF_LANDS, {"type": "LandsPlayedThisTurn", "player": player}),
         ("scried", _ONCE, deeds("Scry", who)),
         ("surveilled", _ONCE, deeds("Surveil", who)),
         ("tapped", say(ARTICLE, "land for mana"), deeds("TapLandForMana", who)),
         ("turned", say(ARTICLE, "permanent face up"), deeds("TurnFaceUp", who)),
+        ("activated", say(ARTICLE, "exhaust ability"), _exhausts(player)),
     )
 
     def of(verb: str, many: comb.Parser, qty: dict) -> comb.Parser[Compare]:
@@ -789,9 +811,19 @@ def _so_often(qty: dict, many: tuple | list) -> Compare:
     return Compare(qty, *_compared(*(many if isinstance(many, tuple) else (1, None))))
 
 
-#: "You've surveilled this turn", "you attacked this turn".
-_YOU_DEED = say(one_of({"you've": None, "you": None}), did("Controller")).map(
-    lambda read: read[1]
+def _never(read: Compare) -> Compare | None:
+    """``read`` denied, where it asks for the deed done once at the least."""
+    once = (read.comparator, read.count) == ("GE", 1)
+    return replace(read, comparator="EQ", count=0) if once else None
+
+
+#: "You've surveilled this turn", "you attacked this turn", "you haven't activated an
+#: exhaust ability this turn".
+_YOU_DEED = comb.alt(
+    say(one_of({"you've": None, "you": None}), did("Controller")).map(
+        lambda read: read[1]
+    ),
+    map_opt(say("you haven't", did("Controller")), lambda read: _never(read[0])),
 )
 
 
@@ -1103,6 +1135,23 @@ def _went_this_way(ctx: ParseContext) -> comb.Parser[Condition]:
     return said.map(lambda read: read[0])
 
 
+def _was_hit(ctx: ParseContext) -> comb.Parser[Condition]:
+    """``a player is dealt damage this way``, ``a nonred permanent is ...``: said of the
+    one target the card dealt damage to."""
+    if ctx.dealt is None:
+        return comb.alt()
+    one = ctx.dealt.node
+
+    def of_a_kind(read: dict) -> Condition:
+        return WasHit(Named(one, kinds_of(read)), read)
+
+    whom = comb.alt(
+        comb.value(WasHit(Named(one, A_PLAYER), None), lit("a player")),
+        _of_a_kind(ctx).map(of_a_kind),
+    )
+    return say(whom, "is dealt damage", "this way").map(lambda read: read[0])
+
+
 _A_TYPE = one_of({kind.lower(): kind for kind in (*PERMANENT_TYPES, *SPELL_TYPES)})
 _FACES = comb.value({"type": "DoubleFaced"}, lit("double-faced"))
 
@@ -1260,6 +1309,7 @@ KINDS: tuple[Callable[[ParseContext], comb.Parser[Any]], ...] = (
     _spent,
     _protected,
     _went_this_way,
+    _was_hit,
     _shown,
     _is_and_has,
     _of_a_size,
@@ -1301,6 +1351,7 @@ def spoken_of(read: Condition) -> Named | None:
             | CastFrom()
             | CastFor()
             | FirstTime()
+            | WasHit()
         ):
             return read.who
         case Compare(qty={"type": "AttackedThisTurn"}) if (
@@ -1528,6 +1579,18 @@ def _was_cast(read: CastFrom) -> dict:
     }
 
 
+def _harmed(read: WasHit) -> dict:
+    """Phase asks that some damage was dealt, and then what the target is: an object
+    of the kind, or no permanent at all, which is a player."""
+    some = {"type": "PreviousEffectAmount", "comparator": "GT", "rhs": fixed(0)}
+    of = {"type": "TargetMatchesFilter", "use_lki": read.filter is None}
+    if read.filter is None:
+        of = _not({**of, "filter": _typed(("Permanent",))}, denied=True)
+        return {"type": "And", "conditions": [some, of]}
+    is_one = [{"type": "HasObjectTarget"}, {**of, "filter": read.filter}]
+    return {"type": "And", "conditions": [some, *is_one]}
+
+
 def _of_the_shown(read: Shown) -> dict:
     """Phase asks for any of several types at once, and for a property beside them: one
     or the other is two questions."""
@@ -1591,6 +1654,8 @@ def lower(read: Condition, layer: Layer, ctx: ParseContext) -> dict | None:
         case WentThisWay():
             went = {"type": "ZoneChangedThisWay", "filter": read.filter}
             return went if layer == "instruction" else None
+        case WasHit():
+            return _harmed(read) if layer == "instruction" else None
         case Shown():
             return _of_the_shown(read) if layer == "instruction" else None
         case Spent():

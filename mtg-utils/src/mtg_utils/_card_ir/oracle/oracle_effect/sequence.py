@@ -19,6 +19,7 @@ from dataclasses import dataclass, replace
 from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle import doc
 from mtg_utils._card_ir.oracle.context import (
+    DEEDS,
     ON_A_TARGET,
     PARENT,
     TRIGGERING,
@@ -45,6 +46,7 @@ from mtg_utils._card_ir.oracle.oracle_effect.imperative import (
     delayed,
     either_of,
     for_each,
+    for_each_who_kept,
     leaves_this_turn,
     unless_paid,
 )
@@ -69,6 +71,8 @@ from mtg_utils._card_ir.oracle.oracle_target import (
     KINDS_OF_CARD,
     a_second_target,
     already_named,
+    filters,
+    joined,
 )
 from mtg_utils._card_ir.oracle.oracle_trigger import WHEN_YOU_NEXT
 
@@ -352,6 +356,28 @@ def _instruction(ctx: ParseContext, words: str) -> tuple[Body, str] | None:
     return None if chosen is None or second is None else (chosen, second[1])
 
 
+#: The players an instruction chose, named again, and what some of them did not do.
+_THOSE = one_of({"those opponents": None, "those players": None})
+_NOT_DONE = one_of({deed.lower(): deed for deed in DEEDS})
+
+
+def _for_those_who_kept(ctx: ParseContext, words: str) -> tuple[Body, str] | None:
+    """ "for each of those opponents who didn't discard a card with mana value 4 or
+    greater, draw a card"."""
+    if ctx.told is None:
+        return None
+    kinds_of_it = filters(ctx, moved=ctx.told[0] == "Discard")
+    card = say(ARTICLE, kinds_of_it).map(lambda read: read[-1][0])
+    front = say("for each of", _THOSE, "who didn't", _NOT_DONE, card).run(words)
+    comma = front and comb.tag(", ").run(front[1])
+    read = comma and _instruction(ctx, comma[1])
+    if not front or not read or front[0][1] != ctx.told[0]:
+        return None
+    _those, _deed, kinds = front[0]
+    one = for_each_who_kept(read[0], ctx.told, joined(kinds))
+    return None if one is None else (one, read[1])
+
+
 def _for_each_color(ctx: ParseContext, words: str) -> tuple[Body, str] | None:
     """ "for each color, return up to one target card of that color ...": a target for
     each of the five colors (CR 105.1), one instruction each, as phase has a list of
@@ -428,7 +454,7 @@ def sentence(ctx: ParseContext, words: str, at: int = 0) -> Sentence | None:
     if members is not None:
         kinds = ctx.several.kinds if ctx.several else frozenset()
         ctx, rest = ctx.of_each(kinds), members[1]
-    colors = _for_each_color(ctx, rest)
+    colors = _for_each_color(ctx, rest) or _for_those_who_kept(ctx, rest)
     clauses: list[Clause] = []
     joined = None
     waits = None if each or members or guard else _delayed(ctx, rest)

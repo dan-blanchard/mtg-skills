@@ -39,6 +39,7 @@ from mtg_utils._card_ir.oracle import (
     oracle_condition,
     oracle_cost,
     oracle_dispatch,
+    oracle_modal,
     oracle_trigger,
 )
 from mtg_utils._card_ir.oracle.assembly import type_every_parked
@@ -143,6 +144,7 @@ RULES: tuple[Callable[[dict], bool], ...] = (
     type_parked_sentences,
     oracle_dispatch.type_parked_lines,
     oracle_dispatch.lower_the_equip_cost,
+    oracle_dispatch.lower_its_own_cost,
     oracle_dispatch.type_the_empty_statics,
     part_the_two,
     split_the_found,
@@ -153,6 +155,7 @@ RULES: tuple[Callable[[dict], bool], ...] = (
     oracle_cost.type_the_costs,
     *oracle_trigger.RULES,
     *oracle_condition.RULES,
+    *oracle_modal.RULES,
     oracle_dispatch.gate_the_solved,
 )
 
@@ -166,7 +169,7 @@ def _worth_reading(rec: dict) -> bool:
         return True
     if oracle_cost.leaves_a_cost(rec) or assembly.finds_two(rec):
         return True
-    if assembly.changes_two(_printed(rec)):
+    if oracle_modal.leaves_a_choice(rec) or assembly.changes_two(_printed(rec)):
         return True
     if oracle_dispatch.leaves_an_event(rec) or oracle_dispatch.leaves_a_static(rec):
         return True

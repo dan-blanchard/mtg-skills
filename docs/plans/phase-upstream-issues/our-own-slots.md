@@ -355,3 +355,88 @@ pub enum TapCause {
 - **Today**: `Unrecognized` on the static, and no rule of ours writes the value yet: the line asks it of the player who would be
   attacked. In a game of two "their last turn" is the turn just completed as you attack; with an extra turn, or with more players, not.
 - **Looked for** on 2026-12-25 in `TurnWindow`, `HistoryWindow`, `QuantityRef`, `ControlWindow`, by `last`, `since`, `window`.
+
+## WardCost::NonMana
+
+- **Says**: a ward cost that is a choice or a deed: "Ward—Discard a card or pay {2}" (Titania, Rugged Rumbler), "Ward—Collect
+  evidence 4" (Axebane Ferox).
+- **Declared** in `types/keywords.rs`, `WardCost`, behind `GetPlayerCounters`:
+
+```rust
+    /// CR 702.21a: any other cost, in the ability's own words for one ("discard a card or pay {2}", "collect evidence 4").
+    NonMana(AbilityCost),
+```
+
+- **Without it**: the nine values stay as they are.
+- **Today**: the line is parked whole. The nearest is `WardCost::Compound`, which is paid whole and knows no choice; `AbilityCost::OneOf`
+  and `AbilityCost::CollectEvidence` say both facts, and ten keywords have the pair `Mana` and `NonMana` over them (`Flashback`, `Echo`).
+- **Looked for** on 2026-12-28 in `WardCost`, `Keyword`, by `ward`, `nonmana`, `oneof`, `evidence`, at v0.148.0 and at main of 2026-12-25.
+
+## Keyword::Warp.NonMana
+
+- **Says**: a warp cost with a part that is no mana: "Warp—{B}, Pay 2 life" (Timeline Culler).
+- **Declared** in `types/keywords.rs`, `Keyword`; a type as `FlashbackCost` is, for the keywords that hold a bare `ManaCost`:
+
+```rust
+    /// CR 702.185a: the warp cost, in mana or in any other cost.
+    Warp(KeywordCost),
+
+#[serde(tag = "type", content = "data")]
+pub enum KeywordCost {
+    Mana(ManaCost),
+    NonMana(AbilityCost),
+}
+```
+
+- **Without it**: a bare mana cost still loads, as now.
+- **Today**: the line is parked whole. The nearest is `FlashbackCost::NonMana`, the same pair on another keyword.
+- **Looked for** on 2026-12-28 in `Keyword`, by `warp`, `nonmana`, `cost`, at v0.148.0 and at main of 2026-12-25: `Warp(ManaCost)` in both.
+
+## CostReduction.shards_per
+
+- **Says**: "This ability costs {4}{B} less to activate if ..." (Kami of Jealous Thirst; Flying Drone's {1}{U}): the generic part in
+  `amount_per`, as today, and the colored one beside it (CR 118.7c: what is over of a color comes off the generic part).
+- **Declared** in `types/ability.rs`, `CostReduction`, beside `amount_per`:
+
+```rust
+    /// CR 118.7c: mana of a color the cost is adjusted by per counted object, beside `amount_per`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shards_per: Vec<ManaCostShard>,
+```
+
+- **Without it**: empty, no older record changes.
+- **Today**: parked. `try_parse_cost_reduction` returns nothing for a colored amount and says why: "Only generic mana modification
+  supported". A spell's `ModifyCost.amount` is a whole `ManaCost`; an ability's own reduction is a number.
+- **Looked for** on 2026-12-28 in `CostReduction`, `StaticMode::ReduceAbilityCost`, by `amount_per`, `shards`, at v0.148.0 and at main of
+  2026-12-25.
+
+## StaticMode::ActivateAsThoughUnactivated
+
+- **Says**: "activate exhaust abilities as though they haven't been activated" (Elvish Refueler).
+- **Declared** in `types/statics.rs`, `StaticMode`, beside `ModifyActivationLimit`:
+
+```rust
+    /// CR 702.177a: abilities with this tag may be activated as though they had not been activated yet.
+    ActivateAsThoughUnactivated { tag: AbilityTag },
+```
+
+- **Without it**: a new value, no older record changes.
+- **Today**: the line is parked whole (`static_structure`). The nearest is `ModifyActivationLimit`, which sets a number a turn: an
+  exhaust ability has none a turn.
+- **Looked for** on 2026-12-28 in `StaticMode`, `ActivationRestriction`, by `unactivated`, `exhaust`, `activation`, at v0.148.0 and at main
+  of 2026-12-25.
+
+## QuantityRef::AbilitiesActivatedThisTurn
+
+- **Says**: "activated an exhaust ability this turn", asked or denied (Elvish Refueler).
+- **Declared** in `types/ability.rs`, `QuantityRef`, beside `LoyaltyAbilitiesActivatedThisTurn`:
+
+```rust
+    /// CR 602.2a + CR 702.177b: how many abilities with this tag the player began to activate this turn.
+    AbilitiesActivatedThisTurn { player: PlayerScope, tag: AbilityTag },
+```
+
+- **Without it**: a new value, no older record changes.
+- **Today**: parked with its line. The nearest is `LoyaltyAbilitiesActivatedThisTurn`, which counts loyalty abilities alone.
+- **Looked for** on 2026-12-28 in `QuantityRef`, `StaticCondition`, `PlayerActionKind`, by `activated`, `exhaust`, `this_turn`, at
+  v0.148.0 and at main of 2026-12-25.

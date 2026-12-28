@@ -108,6 +108,7 @@ from mtg_utils._card_ir.crosswalk import (
     watches_each_players_land_taps,
     zone_change_origins,
 )
+from mtg_utils._card_ir.crosswalk.reads import effect_doer, opponent_chose_before
 from mtg_utils._card_ir.mirror.runtime import (
     MirrorVariant,
     TypedMirrorNode,
@@ -2054,6 +2055,15 @@ def _kept_onto_battlefield(node: object) -> bool:
     )
 
 
+def _an_opponent_puts_it(unit: AbilityUnit, node: object) -> bool:
+    """Whether the player told to put it there is an opponent the ability chose
+    before ("target opponent may put a creature card from their hand onto the
+    battlefield" — Wumpus Aberration): it enters under that player's control
+    (CR 110.2a)."""
+    theirs = effect_doer(node) == "ParentTarget" and opponent_chose_before(unit, node)
+    return theirs and not enters_under_you(node)
+
+
 def _cheat_signals(
     subjects: Iterable[str], raw: str, name: str, scope: str = "you"
 ) -> list[Signal]:
@@ -2469,7 +2479,7 @@ def _cheat_into_play_signals(tree: ConceptTree) -> list[Signal]:
                 if not cores and _sibling_named_tutor_no_core(unit):
                     return _cheat_signals(("",), c.raw, tree.name)
                 continue
-            if _directed_search_sibling(unit):
+            if _directed_search_sibling(unit) or _an_opponent_puts_it(unit, c.node):
                 continue  # another player's compensation fetch, not yours
             return _cheat_signals(subjects, c.raw, tree.name)
         # Fix (b): the non-land Dig→Battlefield arm (mirrors _extra_land_drop's
@@ -3235,6 +3245,8 @@ def _puts_a_card_for_you(
     if not granted and tag_of(getattr(node, "target", None)) == "SelfRef":
         return False
     if filter_controller(effect_filter(node)) == "Opponent":
+        return False
+    if _an_opponent_puts_it(unit, node):
         return False
     return puts_under_your_control(
         node, actor=effect_owner_player_scope(unit.node, node)

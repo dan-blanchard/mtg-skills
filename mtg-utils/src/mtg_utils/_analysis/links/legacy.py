@@ -2128,7 +2128,7 @@ MANA: tuple[Departure, ...] = (
         ("conditional", "own_condition"),
         "a trigger's event written as a condition (EventTime: 'while you're"
         " the monarch') is an intervening 'if'",
-        1,
+        2,
         lambda d: d.root is not None and _event_condition(d) is not MISSING,
         reads=_event_as_intervening,
     ),
@@ -2718,7 +2718,8 @@ USES: tuple[Departure, ...] = (
         # is read by the grammar (supplies.unparsed_cost_read), the grandeur
         # cards' cut name is written whole (misparsed_shapes), and Soul
         # Diviner's list fragments are L60b's
-        7,
+        # Ham Sandwich came with the card data of 2026-12-28
+        8,
         lambda d: d.via == VIA_USE and bool(_unparsed_elsewhere(d)),
         words=_unparsed_elsewhere,
         blocked_by="the record holds no payment for these costs, each an act"

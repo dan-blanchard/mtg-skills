@@ -1807,9 +1807,9 @@ def _corrected_partner_kind(
 #: keyword). Each oracle "<Keyword>—" line whose cost phase parked as a residue is
 #: recovered, for ``card_alt_costs`` and (warp, blitz) ``card_curve_costs`` alike.
 #: Plot and retrace are left out (a card can mention plot without a plot cost;
-#: retrace prints none). The ``keyword_dropped_paylife`` ledger bridge reads the
-#: rows this recovers. Guarded by ``test_dropped_keyword_costs_canary``. (v0.104.0
-#: carries every blitz cost, Tenacious Underdog's ``Composite`` included.)
+#: retrace prints none). Guarded by ``test_dropped_keyword_costs_canary``. (v0.104.0
+#: carries every blitz cost, Tenacious Underdog's ``Composite`` included; warp and
+#: ward are typed by our own parser, ``oracle.oracle_cost``.)
 _RECOVERABLE_KEYWORDS: dict[str, str] = {
     kind: key
     for key, (kind, _) in ALT_COST_KEYWORDS.items()

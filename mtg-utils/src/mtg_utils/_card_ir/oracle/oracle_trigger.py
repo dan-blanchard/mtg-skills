@@ -181,6 +181,14 @@ def _casts_a_namesake(s: str) -> tuple[Said, str] | None:
     return said, there[1]
 
 
+#: "When you cast this spell": the card itself, which is on the stack then.
+_CASTS_THIS = comb.value(
+    Said(
+        of_an_object=True,
+        fields={"mode": "SpellCast", "valid_card": SELF, "trigger_zones": ["Stack"]},
+    ),
+    say("you cast", "this spell"),
+)
 _ENERGY = say(comb.alt(lit("one or more"), COUNT), "{E}")
 #: What a player does.
 _BY_A_PLAYER = comb.alt(
@@ -190,6 +198,7 @@ _BY_A_PLAYER = comb.alt(
     _does("expend", COUNT),
     _does("get", _ENERGY),
     _does("sacrifice", _OBJECT, an_object=True),
+    _CASTS_THIS,
     comb.Parser(_casts_a_namesake),
     _does("cast", _A_SPELL, an_object=True),
     _does("give", lit("a gift"), mode="GiveGift"),

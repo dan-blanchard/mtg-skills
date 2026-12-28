@@ -44,7 +44,8 @@ class Body:
     "untap target creature and target land"). ``unless_pay``: it is not done where a
     player does what is said behind its "unless" (CR 118.12a): who, and what.
     ``of_that_kind``: the counter it puts is of the kind its repeat is at, and not of
-    the one that stands in its effect."""
+    the one that stands in its effect. ``offered_to``: the player who may do it, where
+    that is not you ("target opponent may ...")."""
 
     effect: dict
     duration: str | None = None
@@ -62,12 +63,14 @@ class Body:
     listed: bool = False
     unless_pay: dict | None = None
     of_that_kind: bool = False
+    offered_to: dict | None = None
 
     def fields(self) -> dict:
         """The fields it writes on phase's body, those at rest left out."""
         said = {
             "duration": self.duration,
             "optional": self.optional or None,
+            "optional_player": self.offered_to,
             "multi_target": self.multi_target,
             "player_scope": self.player_scope,
             "condition": self.condition,

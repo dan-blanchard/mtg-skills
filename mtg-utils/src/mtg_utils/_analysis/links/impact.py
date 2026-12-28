@@ -4237,6 +4237,17 @@ def _waits_for_its_size(card: dict, link: DeathLink, board: Board) -> DeathLink:
     return replace(link, size_wait=wait)
 
 
+def left_for_a_player(
+    kill: DeathLink, board: Board, stays: Stays, turn: float, *, held: bool
+) -> float:
+    """The share of the uses of ``kill``, damage at ONE target, that kill no creature of
+    an opponent's on ``turn``: at most so many hit a player (CR 115.4). ``held``: its
+    player waits with it for a creature small enough (:func:`held_for_its_size`)."""
+    wait = size_wait_read(kill, board)[0] if held else 1
+    taken = per_use(replace(kill, size_wait=wait), board, "theirs", stays, turn)
+    return max(0.0, 1 - taken)
+
+
 #: Narrowings that name a creature by what it did in combat, whose kills the
 #: replay data files as combat kills (``end-turn-check.txt``): the creature
 #: blocking the card (phase's ``BlockingSource`` — Knight of Dusk) and one

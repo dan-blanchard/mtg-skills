@@ -40,4 +40,5 @@ nothing beside the free cast from it (Cosmic Cube 1.52). Another player's attack
 (Argent Dais, Trouble in Pairs).
 
 What is left stands in the backlog. The turned body of a card with its own counted share keeps that share, about .6 of what the logged
-turnings would give over sixty cards: two counts that disagree, and nobody has said which is right.
+turnings would give over sixty cards: both are right. The body reads the turns a card spends with its back up, the log lists the turnings, and
+turned copies die and are replaced between two counts; so the turning's price and its trigger stand on the turnings, the body on the share.

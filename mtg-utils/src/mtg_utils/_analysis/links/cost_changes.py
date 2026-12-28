@@ -141,6 +141,7 @@ NO_COST_STATIC_MODES: frozenset[str] = frozenset(
     {
         "AbilityTriggered",
         "ActivateAsInstant",
+        "ActivateAsThoughUnactivated",
         "AdditionalLandDrop",
         "AttachmentRestriction",
         "BlockRestriction",

@@ -352,9 +352,6 @@ _STRUCTURE_MATCHED_ROWS = {
     "kaya_emblem_cast_from_exile_drop": (
         "the emblem's CastFromZone lost its in-exile filter"
     ),
-    "keyword_dropped_paylife": (
-        "the match reads the keyword rows crosswalk.core recovers from the residue"
-    ),
 }
 
 

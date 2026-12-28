@@ -154,7 +154,8 @@ class Gate:
     a price beside the cast asks that the card's own cost does not; whether the card
     that asks is a creature of yours that is ``out``, and ``itself`` one of the kind (of
     a card NOT out, its other half: :func:`_its_other_half`, ``mana`` that half's own);
-    the ``first`` link of the line, whose offer a :data:`MISSED` one waits to miss; the
+    the ``first`` link of the line, whose offer a :data:`MISSED` one waits to miss (of
+    a player hit, the line's own removal and whether it is held for its size); the
     ``asker``, in whose sets' decks the card :data:`ON_TOP` is one of the kind;
     ``to_use``: without it the ability may not be used at all ("activate only if");
     ``own``: the share of its own turns the card's log shows it met on, for a board that
@@ -534,6 +535,11 @@ def when(gate: Gate, mana_value: float, board: Board, stays: Stays) -> When | No
         return Price(kind, gives=False).chance
     if kind == MISSED:
         return _left_over(gate.first, mana_value, board, stays)
+    if kind == rare_conditions.PLAYER_HIT:
+        from mtg_utils._analysis.links.impact import left_for_a_player
+
+        kill, held = cast("Any", gate.first)
+        return lambda turn: left_for_a_player(kill, board, stays, turn, held=held)
     if kind == BESIDE:
         return lambda turn: beside_share(gate, mana_value, board, turn)
     if kind.startswith(holds.NOT):
@@ -1264,6 +1270,30 @@ LEFT_YOUR_YARD = "left your graveyard this turn"
 _LEAVES_A_YARD = "leaves a graveyard"
 
 
+def _what_its_damage_leaves(card: dict, link: object) -> Gate | None:
+    """The gate of "if a player is dealt damage this way" where the damage of the same
+    line has ONE target (CR 115.4): the use that kills a creature hits no player, so the
+    condition holds on no more than what the line's own removal leaves
+    (``impact.left_for_a_player``). ``None``, so the one condition value, where the line
+    deals no such damage, more than one, or an amount its words do not number."""
+    from mtg_utils._analysis.links.deaths import card_death_links
+    from mtg_utils._analysis.links.impact import held_for_its_size, of_creatures
+
+    at = unit_of(card, link)
+    kills = [
+        of_creatures(one)
+        for one in card_death_links(card)
+        if one.route == "damage" and at is not None and unit_of(card, one) == at
+    ]
+    if len(kills) != 1 or kills[0].reach != "one" or kills[0].targets != 1:
+        return None
+    [kill] = kills
+    if kill.amount is None:
+        return None
+    held = held_for_its_size(card, kill)
+    return Gate(rare_conditions.PLAYER_HIT, first=(kill, held))
+
+
 def _left_as_it_came(cond: object, card: dict, link: object) -> Gate | None:
     """The gate of "if a card left your graveyard this turn" at a step of each own turn
     of a card that takes one out as it enters: on the turn it came as often as that
@@ -1359,6 +1389,8 @@ def _gate(cond: object, card: dict, link: object) -> Gate | None:
     if kind == rare_conditions.DECLINED:
         # whether an offer is taken up is the outcome record's: it weighs both arms
         return None
+    if kind == rare_conditions.PLAYER_HIT:
+        return _what_its_damage_leaves(card, link)
     if kind.startswith(having.TARGET):
         kind = _of_the_target(kind, card, link)
         if not kind:

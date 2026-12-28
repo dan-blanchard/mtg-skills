@@ -179,8 +179,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   commander as you cast this spell, you may choose both" has no counted chance (`gates` holds none for phase's `ControlsCommander`):
   the twenty Wills read one mode, LOW on Commander. (c) A number of modes that is itself counted ("choose up to X", "choose one for
   each ...": Bumi, King of Three Trials; Riku of Many Paths) reads one mode, LOW. (d) A mode bought several times whose amount is
-  counted, or that gives a keyword, reads once (Season of Loss's cards). (e) OUR PARSER: phase caps `modal.max_choices` at the number
-  of modes, so Moment of Reckoning's "choose up to four" of two modes reads two. (f) "Choose two" of four with a sweep reads as if
+  counted, or that gives a keyword, reads once (Season of Loss's cards). (e) "Choose two" of four with a sweep reads as if
   the sweep were always one of the two (Austere Command, Gix's Command, Incendiary Command, Ashling's Command): HIGH by up to a
   third; how often a cast takes the sweep nobody counted.
 - **What one ability does at once: what the slice left** (2026-12-24; ADR-0070's amendment "what one ability does at once is
@@ -328,13 +327,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Merriment (the newer phase's three `Token` modes); the LOW mark for the riders that only add; the rest of
   `plan-road-to-100.md` section 4. `lanes.mana_and_wipes._resource_token_matters`'s recovered-reading arm lost its only pinned
   card (Jetmir's Fixer): census it, then delete it.
-- **Parked shapes batches P and P3 did not reach** (2026-12-22): Wumpus Aberration (a creature the OPPONENT may put:
-  typed in Iwamori's form it gained `cheat_into_play` as yours and no arrivals figure; the lane and `enters` must read
-  `player_scope` first);
-  Hog-Monkey Rampage's "if it has power 4 or
-  greater"; the wards of Titania, Rugged Rumbler and Axebane Ferox (no typed cost in this pin); Sonic Shrieker's "if a
-  player is dealt damage this way" dropped from its discard (0.022%; phase's form is Play with Fire's
-  `PreviousEffectAmount` and `TargetMatchesFilter`); Outlaws' Merriment (the newer phase's three `Token` modes); the LOW
+- **Parked shapes batches P and P3 did not reach** (2026-12-22): Hog-Monkey Rampage's "if it has power 4 or
+  greater"; Outlaws' Merriment (the newer phase's three `Token` modes); the LOW
   mark for the riders that only add; the rest of `plan-road-to-100.md` section 4.
 - **"If {C} was spent" is read at the general condition share** (2026-12-22, batch P3): Drowner of Truth's guard holds as
   often as the deck makes {C}, Sandstalker Moloch's only against blue or black on their turn: both HIGH.
@@ -8569,8 +8563,8 @@ from Open)**
 ## From slice `parser-last`
 
 - 92 limited cards are still open with a parked clause, by the parser's word for the fault (count, heaviest card):
-  `unparsed_verb_arguments` 17 (Suppression Ray), `static_structure` 9 (Timeline Culler), `unparsed_condition` 5
-  (Wumpus Aberration), `unknown` 7 (Titania, Rugged Rumbler), `unrecognized_clause_head` 15 (Aegar, the Freezing
+  `unparsed_verb_arguments` 17 (Suppression Ray), `static_structure` 9, `unparsed_condition` 5
+  (Wumpus Aberration), `unknown` 7, `unrecognized_clause_head` 15 (Aegar, the Freezing
   Flame), `unparsed_replacement` 3 (Bewitching Leechcraft), `instead_condition` 2 (Rampaging Geoderm),
   `emblem_creation` 3 (Zariel, Archduke of Avernus), `look_at_top_says_more` 2 (Case of the Locked Hothouse),
   `unparsed_quantity` 2 (Kaya, Spirits' Justice), `unbound_subject` 3 (Invasion of Tarkir), `enters_with_clause` 2
@@ -8770,7 +8764,7 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
 - Minimus Containment's Enchant keyword (nonland permanent), Undercover Operative's shield counter, Diligent
   Zookeeper's count of creature types, Primal Prayers, Wild Shape and Bewitching Leechcraft: no row (the canary asks a
   changed ability; a lock a counter lifts is not said as a full one).
-- Parked still: Wumpus Aberration, Axebane Ferox's ward, Marchesa's condition, Weftwalking, Aether Revolt, piles, the
+- Parked still: Marchesa's condition, Weftwalking, Aether Revolt, piles, the
   emblem of Ajani Steadfast, Shadow of Mortality, Supper for Spiders, two crafts by material.
 - Parked or misread as before, no row (the old reading was the better one): Karn, Living Legacy's emblem, Combustion Man,
   Gimli's third time, Suppression Ray's {E}, Arrow Storm, Break Out, Turtles Forever, The Great Work, Timeline Culler.
@@ -9396,7 +9390,6 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   (.2 to .3): HIGH.
 - Beyond limited: Aerith, Last Ancient .16 -> .08 on Brawl, by hand about .67 (nobody counts the "instead" at seven life gained, and
   the first arm is left the rest): LOW. Fblthp, Impossibly Lost 1.66 takes his being sent away as certain, by hand .9 to 1.2: HIGH.
-- Kami of Jealous Thirst: "costs {4}{B} less if you've drawn three or more cards this turn" is asked by no family, LOW.
 - Smog Smasher (digital): "Sacrifice them" is taken for the card's own leaving, so its line goes off once. Read it with `them`.
 - Birthing Ritual gives up .63 creatures and puts .51 onto the battlefield for them: one use a game stands for how often its player
   does, which nothing counts, LOW.
@@ -9673,8 +9666,6 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   its own Demon or Devils where "you control a Demon" is asked (Unholy Annex, Ob Nixilis, the Adversary) feed no line yet: `fed` holds counters, draws, discards and
   sacrifices of its own.
 - **Two numbers of one trigger other cards set off**, each family at its own rate (Sharp-Eyed Rookie's counter 1.17, its Clue .61; Clement's return .86 beside 2.10 events).
-- **The turned body beside the turning's price.** The counted share of turned copies is about .6 of what the logged turnings would leave standing, over some sixty two-faced cards
-  (`own-scale-1/`, `both.py`): the price reads the turnings, the body the share. Which of the two is right is not known.
 - **The size of a hit, a loss or a graveyard for cards and life** ("you gain that much life", "exile up to that many cards": Bloodthirsty Conqueror, Froghemoth). Tokens have it now.
 - **A price paid as the line resolves** (evidence 4: Lamplight Phoenix), **a creature that goes with the boost** (Scrappy Bruiser, Attack-in-the-Box, Faunsbane Troll's Role), **a state from its own
   line** (Fleecemane Lion monstrous, the Case solved, Sephiroth's fourth resolution), **a legendary or a replaced token** (Zimone, Abyssal Harvester).
@@ -9684,3 +9675,22 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **How often Dyadrine's offer is taken** is not counted: its Robots read about .73 where about .42 is right.
 - **A Treasure for each of your permanents** (Avengers: Under Siege): the mana made is read at 2.3 a use, the mana that had a use at 1.0 to 1.2 of them.
 - **Other events than your attack at their holders' own count** (creatures entering, artifacts given up, a crime), scaled as the attacks are: ruling G807 speaks of attacks alone.
+
+## Left by `open-top-parser` (2026-12-28; a row a card in `~/mtg/tuner-work/cause-graph/impact/open-top-parser/left.tsv`)
+
+- **Three rules read right and not written** (Elvish Vatkeeper, Outpace Oblivion, Raffine's Guidance): each changes one card and writes over a form
+  phase typed, which the closed list of `test_oracle_write_over.py` does not allow. The code lies in `waits-for-the-law.diff` beside the rows.
+  Outpace Oblivion breaks a second law even with (`player_filter`, `All`) on that list: no two other cards that we read show its form there
+  (Wheel of Misfortune alone holds it); tried in `outpace-oblivion-waits.diff`.
+- **"A creature card and/or a land card from among them"** (In the Presence of Ages, Relentless Pursuit, Gift of the Gargantuan, Benefaction of
+  Rhonas, Kiora, Master of the Depths, Ojer Kaslem, Deepest Growth): phase keeps one card of a `Dig` where the words let you take one of each. Its form is
+  `ChooseFromZone` with `DistinctCardTypes`, a chain in the place of the one instruction: no door of ours replaces a whole instruction.
+- **A whole instruction phase dropped** ("and suspect it", Case of the Stashed Skeleton; Invasion of Regatha's 1 damage): no door adds one.
+- **How often damage to "any target" goes to a player** is measured nowhere: what hangs on "if a player is dealt damage this way" (Sonic
+  Shrieker's discard, Play with Fire's scry) is what the same damage's kills leave over (`impact.left_for_a_player`), an "at most": HIGH.
+- **What an ability costs less counts its generic part alone** (Kami of Jealous Thirst, Flying Drone: `CostReduction.shards_per`, LOW by one mana).
+- **A ward paid in one of two ways has no number** (Titania, Rugged Rumbler).
+- **`exhaust_matters` still reads Elvish Refueler's line by its words** (`_arm_exhaust_matters`): the line is typed since this slice
+  (`StaticMode::ActivateAsThoughUnactivated`), so the arm can ask the node.
+- **`cheat_into_play` reads a put another player makes as yours** where the player is not a chosen opponent: Divine Gambit ("That player may
+  put ..."), Hunted Wumpus ("each other player may ...").

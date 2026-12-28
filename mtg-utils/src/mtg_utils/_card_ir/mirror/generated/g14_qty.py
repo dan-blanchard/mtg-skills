@@ -53,6 +53,7 @@ if TYPE_CHECKING:
     from mtg_utils._card_ir.mirror.generated.g16_selection_constraint import (
         U_source,
         U_stickers,
+        U_tag,
     )
     from mtg_utils._card_ir.mirror.generated.g17_target import (
         U_target,
@@ -75,6 +76,13 @@ class S_reads_return_result(TypedMirrorNode):
 
 
 # --- tagged shapes (discriminated enum nodes) ---
+
+
+@dataclass(frozen=True)
+class T_qty__AbilitiesActivatedThisTurn(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "AbilitiesActivatedThisTurn"
+    player: U_player
+    tag: U_tag
 
 
 @dataclass(frozen=True)
@@ -777,7 +785,8 @@ class T_quantity_modification__Times(TypedMirrorNode):
 # --- discriminated-union aliases (one per tagged content_key) ---
 
 type U_qty = (
-    T_qty__AdditionalCostPaymentCountFor
+    T_qty__AbilitiesActivatedThisTurn
+    | T_qty__AdditionalCostPaymentCountFor
     | T_qty__AttackedThisTurn
     | T_qty__BasePower
     | T_qty__BasicLandTypeCount
