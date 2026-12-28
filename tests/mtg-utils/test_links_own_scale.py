@@ -186,3 +186,12 @@ def test_a_least_count_of_tokens_does_not_lower_a_number_that_is_read():
     """A Soldier for each muster counter: 2.43 a use by the ordinal of 4,322 logged ones.
     What came to the board, 1.94, leaves out the games' last turns, where most come."""
     assert 4.4 <= _figure("Assemble the Legion", TOKENS, "yours") <= 5.4
+
+
+# invariant: the base charged it (.158); the slice's first head lost the charge
+def test_a_prepared_spells_treasure_is_less_what_its_copy_is_cast_for():
+    """Craft with Pride ({R}), cast .695 times a copy seen: each Treasure is about .71
+    of a mana that has a use, less the {R} at about .52 by the turn: .13 (CR 723.3c,
+    111.10a). Without the charge it reads .49."""
+    name = "Goblin Glasswright // Craft with Pride"
+    assert 0.12 < _figure(name, MANA, "the prepared spell: had a use") < 0.18

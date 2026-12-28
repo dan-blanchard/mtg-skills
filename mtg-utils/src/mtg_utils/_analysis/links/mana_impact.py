@@ -1542,7 +1542,7 @@ def _held_by_cast(
         profile = tuple((turn, n * times) for turn, n in used_so if n)
         if profile:
             total += share * _held_tokens(
-                link, card, at, profile, held, deck, chance, gross=gross
+                link, card, at, profile, held, deck, chance, gross=gross, priced=board
             )
     return total
 
@@ -1557,6 +1557,7 @@ def _held_tokens(
     chance: float = 1.0,
     *,
     gross: bool = False,
+    priced: Board | None = None,
 ) -> float:
     """A token that spends itself in mana that had a use (the design's 2.4): the
     tokens each use makes (:func:`uses`' profile, the delivery machinery
@@ -1574,7 +1575,9 @@ def _held_tokens(
     :func:`_declined` reads a use in mana that had a use. ``gross``: nothing is taken
     off for what a use asks, and no stock is played out: each token made is mana as
     often as the card's Treasures were counted spent
-    (``mana_use.is_kept_for_later``: uses that were counted)."""
+    (``mana_use.is_kept_for_later``: uses that were counted). ``priced``: the board
+    what a use asks is read on, where ``board`` is one cast's (:func:`_cast_on`): a
+    prepared spell's copy is priced by the arrival it was read apart on."""
     if gross:
         # uses that were counted: of the tokens they make, the share counted spent
         spent, _own = own_counts.treasures_spent(card)
@@ -1583,7 +1586,8 @@ def _held_tokens(
             for turn, count in profile
         )
     own_in = _own_mana_in(link, card)
-    asked = _asked(link, card, board) + _land_drop(link, card)
+    priced = board if priced is None else priced
+    asked = _asked(link, card, priced) + _land_drop(link, card)
     later = _opponents_turns(link, board)
     made: list[tuple[int, float]] = []
     paid = 0.0
@@ -1599,7 +1603,7 @@ def _held_tokens(
             (turn + 1, chance * mana * later * (nxt / reach if reach > 0 else 0.0)),
         ]
         batch = [(at, got) for at, got in batch if got]
-        if _may_decline(link, card, board) and (
+        if _may_decline(link, card, priced) and (
             reach <= 0
             # the use's own tokens alone, in the games that reach its turn
             or held([(at, got * reach) for at, got in batch]) < cost * reach
