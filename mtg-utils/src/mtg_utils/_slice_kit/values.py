@@ -2,8 +2,9 @@
 
 One parquet row per figure (name, oracle_id, board, family, part, unit, side, value,
 status, words, play_weight); a family with no figure gets one row carrying its words.
-Cached by the tree hash of ``mtg-utils/src`` AND the kit's own probe under
-``<root>/values/`` (a kit whose probe writes other rows is another table); a worktree with
+Cached by the tree hash of ``mtg-utils/src``, the kit's own probe AND the card data under
+``<root>/values/`` (a kit whose probe writes other rows is another table, and so is one
+made before the card data was renewed); a worktree with
 uncommitted edits in ``mtg-utils/src`` is refused. The probe runs the TARGET tree's code
 in the kit's isolation (``isolation.run_probe``); packing to parquet is a DuckDB script.
 """
@@ -23,10 +24,11 @@ from mtg_utils._slice_kit.roots import KitError
 PROGRESS = re.compile(r"^  [0-9]*/")
 
 
-def cached_path(root: Path, tree_hash: str, kind: str, pools: str) -> Path:
-    """``pools`` is ``pool.digest``: another pool's weights are another table."""
+def cached_path(root: Path, tree_hash: str, kind: str, pools: str, data: str) -> Path:
+    """``pools`` is ``pool.digest``: another pool's weights are another table. ``data``
+    is ``isolation.card_data``, the card data the probe reads: renewed data too."""
     probe = hashlib.sha256((isolation.PROBES / "values_probe.py").read_bytes())
-    name = f"{tree_hash}-{probe.hexdigest()[:8]}-{pools}-{kind}.parquet"
+    name = f"{tree_hash}-{probe.hexdigest()[:8]}-{pools}-{data[:8]}-{kind}.parquet"
     return root / "values" / name
 
 
@@ -54,7 +56,8 @@ def build(
     d.mkdir(parents=True, exist_ok=True)
     played = pool.weights(pool_file)
     limited = None if limited_file is None else pool.limited_weights(limited_file)
-    default = cached_path(root, h, kind, pool.digest(played, limited))
+    data = isolation.card_data(root)
+    default = cached_path(root, h, kind, pool.digest(played, limited), data)
     if out is None:
         out = d / "limit.parquet" if limit else default
     out = out.resolve()

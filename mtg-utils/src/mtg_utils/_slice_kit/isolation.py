@@ -106,6 +106,17 @@ def share_indexes(cache: Path, shared: Path) -> None:
                         os.link(index, cache / folder / index.name)
 
 
+def card_data(root: Path) -> str:
+    """The stamp (``cache.data_stamp``) of the card data in the work root's private
+    cache, linked in first: what :func:`run_probe`'s code reads."""
+    cache = root / "cache"
+    try:
+        kit_cache.prepare(cache)
+    except kit_cache.CacheError as exc:
+        raise KitError(str(exc)) from exc
+    return kit_cache.data_stamp(cache)
+
+
 def private_cache(root: Path, source: Path) -> Path:
     """The work root's private card cache, made on first use, refused when unsafe, and
     checked to hold the phase data ``source`` needs (the kit downloads nothing)."""

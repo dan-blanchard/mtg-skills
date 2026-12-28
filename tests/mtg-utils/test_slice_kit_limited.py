@@ -36,8 +36,28 @@ def test_another_pool_is_another_table(tmp_path):
         pool.digest({"A": 0.5}, {"C": 1.0}),
     ]
     assert len({a, *others}) == 4
-    assert values.cached_path(tmp_path, "t", "played", a) != values.cached_path(
-        tmp_path, "t", "played", others[0]
+    assert values.cached_path(tmp_path, "t", "played", a, "d") != values.cached_path(
+        tmp_path, "t", "played", others[0], "d"
+    )
+
+
+def test_renewed_card_data_is_another_table(tmp_path, monkeypatch):
+    """A table made before the card data was renewed is not today's: its name holds the
+    stamp of the data in the work root's private cache, which the probe reads."""
+    home, root = tmp_path / "home", tmp_path / "root"
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("MTG_SKILLS_CACHE_DIR", raising=False)
+    file = home / ".cache" / "mtg-skills" / "mtgjson" / "AllPrintings.json"
+    file.parent.mkdir(parents=True)
+    file.write_text("{}")
+    first = isolation.card_data(root)
+    assert isolation.card_data(root) == first
+    (root / "cache" / "mtgjson" / "AllPrintings.json").unlink()
+    file.unlink()
+    file.write_text('{"data": 1}')
+    renewed = isolation.card_data(root)
+    assert values.cached_path(root, "t", "all", "p", first) != values.cached_path(
+        root, "t", "all", "p", renewed
     )
 
 
