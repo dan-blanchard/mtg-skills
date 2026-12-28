@@ -221,3 +221,44 @@ def test_a_token_for_each_mana_from_a_cave_is_as_many_as_the_average_decks_caves
     card = test_card("Bat Colony")
     assert card["name"] == "Bat Colony"
     assert 0.3 < _figure("Bat Colony", TOKENS, "yours") < 0.4
+
+
+def _figures(name: str, family: str, start: str) -> float:
+    """The figures of ``family`` whose part starts with ``start``, added."""
+    read = vr.card_readout(test_card(name), BOARDS["limited"])
+    return sum(
+        figure.value
+        for one in read.families
+        if one.family == family
+        for figure in one.figures
+        if figure.part.startswith(start)
+    )
+
+
+def test_an_exile_that_waits_for_one_of_two_kickers_had_its_target():
+    """Wastescape Battlemage's {G} exile was logged .384 times a copy, each with its
+    target (CR 603.3d): about .4 permanents, not .26 with the target asked again."""
+    name = "Wastescape Battlemage"
+    assert test_card("Wastescape Battlemage")["name"] == name
+    assert 0.35 < _figures(name, REMOVAL, "theirs: ") < 0.45
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # extort's gain 1.19 less 2 x 1.42 offers x .7 taken x .95: -.71
+        ("The Kingpin of Crime", -0.8, -0.6),
+        # .607 cards drawn at 2 life each
+        ("Call of the Ring", -1.3, -1.1),
+    ],
+)
+def test_life_offered_as_a_line_resolves_is_paid_as_often_as_taken(name, low, high):
+    assert test_card("The Kingpin of Crime") and test_card("Call of the Ring")
+    assert low < _figure(name, LIFE, "yours") < high
+
+
+def test_a_look_is_nothing_beside_the_free_cast_from_it():
+    """Cosmic Cube was used 2.13 times a copy and casts at most one card a use."""
+    card = test_card("Cosmic Cube")
+    assert card["name"] == "Cosmic Cube"
+    assert 1.3 < _figure("Cosmic Cube", DRAWS, "yours") < 2.13

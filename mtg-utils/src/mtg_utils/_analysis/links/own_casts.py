@@ -62,7 +62,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_core_types,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING
-from mtg_utils._card_ir.paid_costs import MODES, PAID, picks_of, split_id
+from mtg_utils._card_ir.paid_costs import KICKS, MODES, PAID, picks_of, split_id
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -428,16 +428,34 @@ def paid(card: dict, board: Board, shares: tuple[float, ...]) -> tuple[float, ..
     )
 
 
+def _kicker_line(card: dict, link: DeathLink) -> _Paid | None:
+    """The count of the line of ``link`` where it waits for one of ``card``'s two kickers
+    and for nothing else ("if it was kicked with its {G} kicker")."""
+    if (at := gates.unit_of(card, link)) is None:
+        return None
+    asked = gates.conditions_of_the_line(at[0].units[at[1]])
+    if not asked or any(tag_of(one) != "AdditionalCostPaid" for one in asked):
+        return None
+    named = f"{at[0].name}|{at[1]}"
+    use = own_counts.use(card, named)
+    return _Paid(use, named) if use is not None else None
+
+
 def payment_had_its_target(card: dict, link: DeathLink, board: Board) -> bool:
     """Whether each cast of ``card`` that paid its optional cost had what ``link``, the
     removal of the line that waits for it, is aimed at: how many casts paid is that
     line's own count (:func:`paid`), and without a target it is never put on the stack
-    and logged (CR 603.3d: Scrapshooter's gift)."""
+    and logged (CR 603.3d: Scrapshooter's gift). Of a card of two kickers (CR 702.33b),
+    the line that waits for the one this way pays (Wastescape Battlemage): each of its
+    logged uses had a target."""
     oid, way = split_id(str(card.get("oracle_id") or ""))
-    if not board.own_counts or way != PAID or own_counts.of(card) is None:
+    paid_by_one = way == PAID or (picks_of(way)[0] == KICKS and picks_of(way)[1])
+    if not board.own_counts or not paid_by_one or own_counts.of(card) is None:
         return False
     # (the paid card's own record asks for no payment any more)
-    line, at = _paid_line({**card, "oracle_id": oid}), gates.unit_of(card, link)
+    whole, at = {**card, "oracle_id": oid}, gates.unit_of(card, link)
+    # (and its line's condition is read off the whole card's tree)
+    line = _paid_line(whole) if way == PAID else _kicker_line(whole, link)
     if line is None or not line.own_use.holds or kicks_counted(card, board):
         return False
     its_own = at is not None and f"{at[0].name}|{at[1]}" == line.unit

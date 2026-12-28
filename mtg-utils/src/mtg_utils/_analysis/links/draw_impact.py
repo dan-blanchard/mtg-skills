@@ -534,12 +534,26 @@ def _payer_word(link: DrawLink, card: dict, board: Board) -> str:
     return THEY_PAY if counted is None else ""
 
 
+#: The word of a look whose line casts one of the cards seen for free: one unit, one
+#: thing gained, the cast (Cosmic Cube).
+LOOK_OF_A_CAST = "0: the look of its own free cast, counted with the cast"
+
+
+def _look_of_a_cast(link: DrawLink, card: dict) -> str:
+    cast_here = link.route == "select" and any(
+        one.route == "play" and one.free and one.looked and one.unit == link.unit
+        for one in card_draw_links(card)
+    )
+    return LOOK_OF_A_CAST if cast_here else ""
+
+
 def unread_word(link: DrawLink, card: dict, board: Board) -> str:
     """Why a gain has no number: who pays for it (:func:`_payer_word`), its take
     (:func:`milled_word`), the condition it waits for (``gates.since_word``) or its
     amount (:func:`amount_word`); ``""`` for one that has."""
     return (
-        _payer_word(link, card, board)
+        _look_of_a_cast(link, card)
+        or _payer_word(link, card, board)
         or milled_word(link)
         or gates.since_word(own_counts.where_read(card, link, board), card)
         or amount_word(link, card, board)
@@ -587,7 +601,9 @@ def link_cards(
     a wheel gives up, where a count of hands answers (:func:`_small_hand`)."""
     if link.repeats_event:
         link = _past_the_event(link)
-    filtered = float(link.filters or 0)
+    # the look of a free cast is counted with the card cast: 0 beside it
+    looked_free = link.route == "play" and link.free and link.looked
+    filtered = 0.0 if looked_free else float(link.filters or 0)
     taken = 0.0
     if link.discards:
         taken += float(link.discards)

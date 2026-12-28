@@ -731,9 +731,14 @@ def _any_of(uses: list[float], rate: float) -> float:
 
 def _on_resolution(link: Any) -> bool:  # noqa: ANN401
     """Whether a payment is an action an "if you do" waits on, its own reading none that
-    already says how often it is made."""
+    already says how often it is made. A life payment made as the ability resolves is
+    one (``LifeLink.surface``: "you may pay 2 life. If you do")."""
     may = getattr(link, "paid_on_resolution", False) or getattr(link, "optional", False)
-    return may and not link.conditional
+    on_resolution = (
+        getattr(link, "route", "") == "pay"
+        and getattr(link, "surface", "") == "resolution"
+    )
+    return (may or on_resolution) and not link.conditional
 
 
 def _only_its_rider(link: Any, got: Any) -> bool:  # noqa: ANN401
