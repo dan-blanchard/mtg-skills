@@ -9625,6 +9625,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   tokens the card's OTHER half made (At the Door's Dwarfs, Ritual Chamber's Demon); two effects of one trigger on two counts (Sharp-Eyed
   Rookie's counter and Clue: no shared gate for "bigger than this creature"); a number read as one ("that many": Madame Null; every land gives
   two: Resonating Lute; nest counters: Twitching Doll); creatures with no abilities in a graveyard (Rise from the Wreck); a land put tapped
-  with a stun counter (Magmatic Hellkite); only the turn's attackers among the tapped ones (Thousand Winds, Caetus).
+  with a stun counter (Magmatic Hellkite); only the turn's attackers among the tapped ones (Thousand Winds, Caetus);
+  a life paid for a card on a condition the card waits for and the life does not (Call of the Ring, by G48).
 - **Eight kicked spells** whose log cannot tell a kicked cast from a plain one keep the lands' and colours' reading (`data/kicked_spells.json`, `meta`).
 - **Gríma Wormtongue's share** (.29, by hand .273) was counted on a list that holds the turn player's casts on both turns.
