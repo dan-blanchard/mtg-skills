@@ -2019,8 +2019,8 @@ class Board:
     #: another card of the same name cannot be paid.
     singleton: bool = False
     #: Of one player's creatures, those the other instructions of the use take: what a
-    #: further target of it finds (:func:`taken_beside`), and the one an edict's own card
-    #: is on, which it spares (:func:`_edict_takes`). 0 but in those two reads.
+    #: further target of it finds (:func:`taken_beside`), and the one that an edict's
+    #: own card is on and it spares (:func:`_edict_takes`). 0 but in those two reads.
     taken: int = 0
     #: What a repeating source's size is read at where it is a count that can be none
     #: and that no file holds (:func:`size_unread`): nothing for a figure, which then
