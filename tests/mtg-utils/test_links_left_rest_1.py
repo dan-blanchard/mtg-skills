@@ -106,3 +106,11 @@ def test_the_counted_hasty_tokens_are_the_scripts():
     assert hashlib.sha256(data).hexdigest() == _HASTY
     held = json.loads(data)
     assert held["any"]["casts"] == sum(one["casts"] for one in held["cards"].values())
+
+
+def test_a_counter_on_the_next_creature_cast_waits_for_one():
+    """Summon: Fenrir's second chapter: .80 of the copies get to it, and a creature of
+    yours comes on .58 to .60 of such turns: .47 counters. The line's own log, 1.24 a
+    copy, holds the chapter and the trigger it sets up alike and is not read for it."""
+    placed = _of("Summon: Fenrir", "boosts", "counters placed")
+    assert 0.38 < placed.value < 0.56

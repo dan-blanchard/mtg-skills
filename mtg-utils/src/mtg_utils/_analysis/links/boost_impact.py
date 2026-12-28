@@ -3673,10 +3673,12 @@ _ON_YOUR_TURN = frozenset({bp.HASTE, "menace", "trample"})
 def _looked_at(link: BoostLink, kind: str) -> str:
     """When a boost asks its condition: what stands on both turns of a round (a static,
     a grant, what an ability gives until end of turn on either) on both, an attack and
-    what only an attack uses on your own turn alone; a death this turn as
-    ``gates.moment`` says for every family."""
+    what only an attack uses on your own turn alone, and so what a Saga's chapter asks
+    (CR 715.3c); a death this turn as ``gates.moment`` says for every family."""
     if kind in gates.DIED or link.delivery == "spell":
         return gates.moment(link)
+    if link.chapter:
+        return gates.OWN_TURN
     given = folded_keywords(link)
     if link.delivery == _ON_ATTACK or (
         given and given <= _ON_YOUR_TURN and not (link.power or link.toughness)

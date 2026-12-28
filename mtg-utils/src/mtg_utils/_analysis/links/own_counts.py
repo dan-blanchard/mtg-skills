@@ -673,6 +673,17 @@ def _by_the_casts(uses: Curve, casts: Curve) -> tuple[Curve, Curve]:
 _A_STEP = frozenset({"AtNextPhase", "AtNextPhaseForPlayer"})
 
 
+def _waited_for(unit: AbilityUnit, link: object) -> bool:
+    """Whether ``link`` does what the unit's delayed trigger does, and that one waits
+    for an event of its own ("when you next cast a creature spell this turn")."""
+    waits = delayed_trigger_conditions(unit.node)
+    return any(
+        tag_of(waits[id(one)]) not in _A_STEP and gates.does(link, one)
+        for one in iter_typed_nodes(unit.node)
+        if id(one) in waits
+    )
+
+
 def _of_its_event(
     counted: Use, card: dict, tree: ConceptTree, index: int, link: object
 ) -> Use:
@@ -1283,6 +1294,10 @@ def on[L](card: dict, link: L, board: Board) -> L:
         from mtg_utils._analysis.links.shares import beside_the_counted
 
         return beside_the_counted(card, link, tree, index, board)
+    if chapter_number(tree.units[index].node) and _waited_for(tree.units[index], link):
+        # the chapter and what it sets up stand under one line of the log, and nobody
+        # counted the copies that reach a later chapter: read by its kind
+        return link
     counted = _of_its_event(counted, card, tree, index, link)
     if counted.accepted is not None and _where_refused(link):
         counted = counted._replace(accepted=1 - counted.accepted)

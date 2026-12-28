@@ -1931,6 +1931,22 @@ def _entering_counters(node: object) -> TypedMirrorNode | None:
     return put if entering and tag_of(put) == "PutCounter" else None
 
 
+#: phase's word for a delayed trigger that goes off once ("when you next cast ...").
+_NEXT_EVENT = "WhenNextEvent"
+
+
+def _of_the_next_creature(unit: AbilityUnit, node: object) -> bool:
+    """Whether ``node`` waits for "when you next cast a creature spell this turn"
+    (CR 603.7a), set up before it."""
+    condition = delayed_trigger_conditions(unit.node).get(id(node))
+    watched = getattr(condition, "trigger", None)
+    return (
+        tag_of(condition) == _NEXT_EVENT
+        and str(getattr(watched, "mode", "")) == "SpellCast"
+        and filter_core_types(getattr(watched, "valid_card", None)) == ("Creature",)
+    )
+
+
 #: A counter that gives the creature an Equipment is attached to +1/+0 (CR 122.1j), and
 #: that Equipment as :mod:`having` names it.
 _HONE = "hone"
@@ -1954,6 +1970,9 @@ def _placement_link(
     node = c.node
     tag = tag_of(node) or ""
     entering = _entering_counters(node)
+    if _of_the_next_creature(unit, node):
+        # it waits for a creature spell of yours that very turn
+        base = replace(base, condition=_NEXT_EVENT)
     put = node if entering is None else entering
     kind = counter_kind(put)
 
@@ -2012,6 +2031,8 @@ def _placement_link(
         obj = getattr(unit.node, "valid_card", None)
     whom = _whom(tree, unit, node, obj, recipient, group=acts_on_a_group(node, unit))
     asks, conditional = _unit_asks(unit, node), _conditional(unit, node)
+    if base.condition == _NEXT_EVENT:
+        asks, conditional = (f"{having.ENTERS}NonToken", 1, False), True
     if hones and asks is None and not conditional:
         whom = {"who": "one", "side": "yours"}
         if tag == "PutCounterAll" and count == 1:
