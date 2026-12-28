@@ -211,6 +211,14 @@ def of_your_lands(kind: str, turn: int) -> float:
     return sum(held) / sum(n * share for n, share in lands_out(turn))
 
 
+def lands_of_a_kind(kind: str, turn: int, most: int) -> tuple[tuple[int, float], ...]:
+    """How many lands of the counted subtype ``kind`` you control on own turn ``turn``,
+    no more than ``most``, as (number, share): the decks of the sets that play it."""
+    held = cast("list[float]", _on(kinds_of_land()["lands"][f"{_SUBTYPE}{kind}"], turn))
+    at = [1.0, *held[:most], *[0.0] * (most - len(held)), 0.0]
+    return tuple((n, at[n] - at[n + 1]) for n in range(most + 1))
+
+
 def lands_counted(kind: str) -> bool:
     """Whether a file counts how many of your lands have the land type ``kind``: every
     basic one, and of the others (CR 205.3i) those some set's decks play."""

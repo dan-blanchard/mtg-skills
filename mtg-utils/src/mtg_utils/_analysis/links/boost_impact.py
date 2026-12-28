@@ -2183,7 +2183,8 @@ def _growth_rate(
     """How often a growth link's event happens on own turn ``turn`` of a copy that
     arrived on ``arrived`` with ``n`` uses on it (:func:`_happens`); where all a game's
     are above or below what the line's own count allows (``own_counts.level``), that
-    many, whatever the body has grown to."""
+    many, whatever the body has grown to. A line nobody counted places no fewer than
+    another counted line of the card waited for (``own_counts.least_it_places``)."""
     count = cast("int", link.count)
     d = ((link.power or 0) * count, (link.toughness or 0) * count)
     body = card_body(card)
@@ -2191,11 +2192,21 @@ def _growth_rate(
     def happens(arrived: int, turn: int, n: int) -> float:
         return _happens(link, board, grown_body(body, n, d), arrived, turn)
 
-    if link.own_use is None:
+    least = (
+        own_counts.least_it_places(card, link.unit)
+        if board.own_counts and link.own_use is None
+        else ()
+    )
+    if link.own_use is None and not least:
         return happens
     _worth, _placed, by_turn = _walk(card, board, d, happens)
     ours = tuple(sorted(by_turn.items()))
-    level = own_counts.level(link, ours, taken_after(link, card, board))
+    if least:
+        # (a counter the log holds landed: no share of undelivered uses comes off it)
+        share = chance(_as_life(replace(link, conditional=False)))
+        level = own_counts.no_fewer(ours, tuple((t, n / share) for t, n in least))
+    else:
+        level = own_counts.level(link, ours, taken_after(link, card, board))
     if level == ours:
         return happens
     each = _of_the_turns_out(level, card, board)

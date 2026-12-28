@@ -1121,6 +1121,39 @@ def _its_lines_bring(lines: list[AbilityUnit], condition: object) -> bool:
     )
 
 
+def least_it_places(card: dict, unit: str) -> Profile:
+    """By own turn, the least often the line of ``unit`` (``<face>|<index>``) puts its
+    counter on the card itself: the counted uses of another line of the card that a
+    turn with one sets off ("if you put a counter on this creature this turn" — Fractal
+    Tender's end steps are turns its increment had placed one); empty for none."""
+    face, _, index = unit.rpartition("|")
+    tree = next((t for t in _trees(card) if t.name == face), None)
+    if tree is None:
+        return ()
+    places = [tree.units[int(index)]]
+    least: Profile = ()
+    for at, one in enumerate(tree.units):
+        if at == int(index) or not any(
+            tag_of(getattr(getattr(part, "lhs", None), "qty", None))
+            == "CounterAddedThisTurn"
+            and _its_lines_bring(places, part)
+            for asked in gates.conditions_of_the_line(one)
+            for part in iter_typed_nodes(asked)
+        ):
+            continue
+        counted = use(card, f"{face}|{at}")
+        if counted is None or counted.mark == SILENT:
+            continue
+        rows = tuple(
+            (turn, n * counted.taken)
+            for turn, n in enumerate(counted.uses, start=1)
+            if n
+        )
+        if _used(rows, None) > _used(least, None):
+            least = rows
+    return least
+
+
 def _is_paid_with_others(price: object, energy: int) -> bool:
     """Whether a price asks for its player's other cards: one of a kind ("sacrifice a
     creature", "exile a creature card from your graveyard"), but for a land, which every
@@ -2003,6 +2036,15 @@ def level(
     if counted.bounds or not ours:  # the count itself, or nothing of ours to raise
         stands, ours = own, _used(own, met)
     return tuple((turn, n * held / ours) for turn, n in stands) if ours else profile
+
+
+def no_fewer(profile: Profile, least: Profile) -> Profile:
+    """``profile``, a line's uses by own turn, raised to ``least`` in all where it
+    holds fewer (its own shape kept; ``least`` itself where it holds none)."""
+    ours, held = _used(profile, None), _used(least, None)
+    if ours >= held:
+        return profile
+    return tuple((turn, n * held / ours) for turn, n in profile) if ours else least
 
 
 def at_most(link: object, profile: Profile) -> Profile:

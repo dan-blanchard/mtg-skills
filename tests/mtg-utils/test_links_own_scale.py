@@ -205,3 +205,19 @@ def test_a_target_that_must_be_equipped_asks_for_the_equipment():
     """1.17 logged uses at the .60 of attack turns with an Equipment the average deck
     has of its holders' (.446 / .748): menace .11, where the whole count reads .18."""
     assert 0.10 < _figure("Item Shopkeep", BOOSTS, "yours") < 0.12
+
+
+def test_an_increment_places_no_fewer_than_the_end_steps_that_saw_one():
+    """Fractal Tender's end steps make a Fractal .744 times a copy, each only after a
+    turn it got a counter (CR 603.4): increment placed at least .744, beside the three
+    on each Fractal (2.12): 2.86 in all, where the walk alone placed .30."""
+    assert 2.8 < _figure("Fractal Tender", BOOSTS, "counters placed") < 2.95
+
+
+def test_a_token_for_each_mana_from_a_cave_is_as_many_as_the_average_decks_caves():
+    """Bat Colony is cast .795 times a copy; the average deck of its set has .28 (turn 3)
+    to .53 (turn 8) of its three mana from Caves: .34 Bats, not the 2.07 a cast its own
+    holders, built round Caves, logged."""
+    card = test_card("Bat Colony")
+    assert card["name"] == "Bat Colony"
+    assert 0.3 < _figure("Bat Colony", TOKENS, "yours") < 0.4

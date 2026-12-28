@@ -34,6 +34,7 @@ from mtg_utils._analysis.links.holds import NOT, of_a_turn
 from mtg_utils._card_ir.crosswalk import tag_of
 from mtg_utils._card_ir.crosswalk.core import ConceptTree, _iter_typed_nodes
 from mtg_utils._card_ir.crosswalk.reads import (
+    filter_subtypes,
     fixed_count,
     list_field,
     normalised_keyword_name,
@@ -277,6 +278,22 @@ def x_on(card: dict, link: BodyLink, board: Board, turn: int) -> Spread:
     return how_many.x_paid(other, symbols, board, turn) if symbols else ()
 
 
+def _a_mana_from(card: dict, link: BodyLink) -> str:
+    """The counted land subtype whose mana, spent to cast the card, is counted for one
+    token each ("for each mana from a Cave spent to cast it" — Bat Colony; no more
+    than the card's cost), ``""`` for any other count."""
+    if (at := gates.unit_of(card, link)) is None:
+        return ""
+    for effect in at[0].units[at[1]].effects:
+        qty = getattr(getattr(effect.node, "count", None), "qty", None)
+        metric = getattr(qty, "metric", None)
+        if tag_of(qty) == "ManaSpentToCast" and tag_of(metric) == "FromSource":
+            kinds = filter_subtypes(getattr(metric, "source_filter", None))
+            if len(kinds) == 1 and having.lands_counted(kinds[0]):
+                return kinds[0]
+    return ""
+
+
 def levels(card: dict, link: BodyLink, board: Board, turn: int) -> Spread:
     """How many tokens a use on own turn ``turn`` makes, as (number, share); ``()``
     where nothing answers."""
@@ -284,6 +301,13 @@ def levels(card: dict, link: BodyLink, board: Board, turn: int) -> Spread:
     from mtg_utils._analysis.links.body_presence import split_levels
     from mtg_utils._analysis.links.boost_impact import stated_amount
 
+    kind = _a_mana_from(card, link)
+    if kind and having.counted_on(board):
+        # the average deck's lands of the kind, not those of the decks that hold the
+        # card, whose own logged size is left unread
+        from mtg_utils._analysis.links.impact import printed_value
+
+        return having.lands_of_a_kind(kind, turn, int(printed_value(card)))
     size = own_counts.size_of_a_use(card, link, board, own_counts.TOKENS)
     if size is not None:
         return split_levels(size)
