@@ -9680,5 +9680,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   line** (Fleecemane Lion monstrous, the Case solved, Sephiroth's fourth resolution), **a legendary or a replaced token** (Zimone, Abyssal Harvester).
 - **A spell cast from among the cards looked at is one card a use** (Cosmic Cube: 1.9 cards a use are read, the look and the cast both; with its attacks at their own count that is 4.0 cards a
   copy where 2.1 is the most there can be). The fault stood before this slice; its count makes it larger.
+- **"You may pay 2 life. If you do" at the line's own count is charged on every logged use** (The Kingpin of Crime: 2.70 life paid where 1.89 is right, the .7 of its attacks that take the
+  offer). `paid._logged` leaves out an offer whose taken share nobody counted, but `paid._on_resolution` does not know a life payment of `surface` "resolution" for one.
 - **A Treasure for each of your permanents** (Avengers: Under Siege): the mana made is read at 2.3 a use, the mana that had a use at 1.0 to 1.2 of them.
 - **Other events than your attack at their holders' own count** (creatures entering, artifacts given up, a crime), scaled as the attacks are: ruling G807 speaks of attacks alone.
