@@ -463,6 +463,7 @@ def test_a_rare_let_off_nobody_counts_keeps_its_discard() -> None:
         ("Great Arashin City", "no number gives a card in your graveyard a worth"),
     ],
 )
+# invariant: three prices this slice gives no figure (Group Project's has one now)
 def test_a_price_without_a_figure_is_said_with_its_reason(name: str, word: str) -> None:
     """A forage, cards exiled from your graveyard. (The creatures tapped for a sorcery's
     flashback have a figure since 2026-12-27.)"""

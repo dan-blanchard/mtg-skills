@@ -2019,7 +2019,8 @@ class Board:
     #: another card of the same name cannot be paid.
     singleton: bool = False
     #: Of one player's creatures, those the other instructions of the use take: what a
-    #: further target of it finds (:func:`taken_beside`). 0 but in that one read.
+    #: further target of it finds (:func:`taken_beside`), and the one an edict's own card
+    #: is on, which it spares (:func:`_edict_takes`). 0 but in those two reads.
     taken: int = 0
     #: What a repeating source's size is read at where it is a count that can be none
     #: and that no file holds (:func:`size_unread`): nothing for a figure, which then
@@ -3990,9 +3991,10 @@ def _edict_takes(
     number = (link.amount or 1) * link.mode_times
     if ALL_BUT_ITS_HOST in link.narrowed and side != "yours":
         # "sacrifices a creature other than enchanted creature": the card is on one of
-        # that player's creatures, so it takes a second one
-        two, one = (board.named_at_least(side, n, 1.0, turn) for n in (2, 1))
-        return two / one if one else 0.0
+        # that player's creatures, so it takes one of those past it
+        host = board.named_at_least(side, 1, turn=turn)
+        past = replace(board, taken=board.taken + 1).named_at_least(side, 1, turn=turn)
+        return past / host if host else 0.0
     if aimed and side != "yours":
         first = board.timed_takes(((side, 1),), named, number)
         if not link.each_player:

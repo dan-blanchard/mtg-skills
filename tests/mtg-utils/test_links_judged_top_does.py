@@ -388,7 +388,7 @@ def test_a_kicked_line_takes_as_many_as_there_are():
     they were counted): .40 plain ones make one Bird, .26 a Bird for each of the three
     creatures you have by turns 7 to 10."""
     birds = value("The Eagles Are Coming!", "tokens", "yours")
-    assert birds == pytest.approx(0.40 + 0.26 * 3, abs=0.12)
+    assert birds == pytest.approx(0.40 + 0.26 * 3, abs=0.08)
     assert value("The Eagles Are Coming!", "removal", "yours") > 0.42
 
 
