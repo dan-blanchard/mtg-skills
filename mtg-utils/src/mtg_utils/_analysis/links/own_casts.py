@@ -29,9 +29,12 @@ This module holds no number but 0 and 1."""
 
 from __future__ import annotations
 
+import functools
+import json
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from importlib.resources import files
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.links import cast_turn, gates, own_counts
@@ -376,12 +379,32 @@ def _is_paid(condition: object) -> bool:
     )
 
 
+@functools.cache
+def _kicked() -> Mapping[str, Any]:
+    """The instants and sorceries whose kicked casts were counted, by the mana spent on
+    their turn, and two programs agree (``data/kicked_spells.json``)."""
+    path = files("mtg_utils").joinpath("data/kicked_spells.json")
+    return json.loads(path.read_text(encoding="utf-8"))["cards"]
+
+
+def kicks_counted(card: dict, board: Board) -> tuple[float, ...]:
+    """By own turn from the first, the share of ``card``'s casts that were kicked;
+    nothing where nobody counted them (:func:`_kicked`)."""
+    oid = split_id(str(card.get("oracle_id") or ""))[0]
+    cell = _kicked().get(oid) if board.own_counts else None
+    return tuple(cell["by_turn"]) if cell is not None else ()
+
+
 def paid(card: dict, board: Board, shares: tuple[float, ...]) -> tuple[float, ...]:
     """``shares``, by own turn (index 0 unused) how many of ``card``'s casts pay its one
-    optional cost, as its own copies paid it (:func:`_paid_line`, by the arms of
-    ``own_counts.level``): in the place of ours where the cost asks nothing else of its
-    player, no more than counted where it does (a creature given up). ``shares`` where
-    no such line was counted, and on a board that reads no counts."""
+    optional cost, as its own copies paid it: a kicked spell's by the mana spent
+    (:func:`kicks_counted`), else by the line that waits for it (:func:`_paid_line`, by
+    the arms of ``own_counts.level``): in the place of ours where the cost asks nothing
+    else of its player, no more than counted where it does (a creature given up).
+    ``shares`` where neither was counted, and on a board that reads no counts."""
+    if shares and (kicked := kicks_counted(card, board)):
+        turns = range(1, len(shares))
+        return (0, *(kicked[min(turn, len(kicked)) - 1] for turn in turns))
     counted = own_counts.of(card) if board.own_counts and shares else None
     line = _paid_line(card) if counted is not None else None
     if counted is None or line is None:

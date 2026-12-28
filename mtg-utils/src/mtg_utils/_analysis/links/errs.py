@@ -32,6 +32,7 @@ from mtg_utils._analysis.links import (
     how_many,
     how_often,
     mana_use,
+    own_casts,
     own_counts,
     own_deck,
     token_counts,
@@ -363,12 +364,15 @@ _SPELLS = frozenset({"Instant", "Sorcery"})
 
 def _only_if_kicked(link: object, card: dict, board: Board) -> bool:
     """Whether ``link`` is what a spell does only where a kicker of another colour was
-    paid (:data:`SELDOM_KICKED`), and nothing it does unkicked."""
+    paid (:data:`SELDOM_KICKED`), and nothing it does unkicked; not where its kicked
+    casts are counted."""
     from mtg_utils._analysis.links import ways
 
     if getattr(link, "delivery", "") not in ("spell", "delayed"):
         return False
     extra = ways.extra_cost(card) if ways.measured(board) else None
+    if own_casts.kicks_counted(card, board):
+        return False
     at = gates.unit_of(card, link)
     if extra is None or not extra.colours or at is None:
         return False

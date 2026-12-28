@@ -71,6 +71,7 @@ import math
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
+from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import (
     energy,
     gates,
@@ -172,9 +173,11 @@ GRANTED = "unsized: a tap in an ability the card grants (its uses are not read)"
 # ── words: stated readings of a sized link ───────────────────────────────────────
 #: "Any number" read as one (a floor).
 AS_ONE = "stated: any number read as one (a floor)"
-#: "Tap X target creatures" read as one (a floor; the coordinator's G235 (3), as G227
-#: read Disorder in the Court).
-X_TARGETS = "stated: X targets read as one (a floor)"
+#: "Tap X target creatures" at the X the turn's lands leave (``how_many.x_of_the_cost``;
+#: an ability's own X at ``costs.X_COST_VALUE``), never more than there are; an X of
+#: loyalty as one.
+X_TARGETS = "stated: X targets, the mana its turn's lands leave, or fewer there"
+X_OF_LOYALTY = "stated: X targets read as one (a floor)"
 #: A mixed filter read on creatures alone (a floor).
 CREATURES_ALONE = "stated: read on creatures alone (a floor)"
 #: A target player's permanents read as an opponent's, one board (offer 1 (a)).
@@ -274,6 +277,8 @@ def _players(link: TapLink, board: Board) -> int:
 
 
 def _picks(link: TapLink) -> int:
+    if link.x_targets and link.delivery != "loyalty":
+        return int(X_COST_VALUE)
     return 1 if link.any_number else max(1, link.count)
 
 
@@ -399,7 +404,7 @@ def link_words(link: TapLink) -> frozenset[str]:
     if link.any_number:
         out.add(AS_ONE)
     if link.x_targets:
-        out.add(X_TARGETS)
+        out.add(X_OF_LOYALTY if link.delivery == "loyalty" else X_TARGETS)
     if any(t != "Creature" for t in link.types):
         out.add(CREATURES_ALONE)
     if link.side == "target_player":
@@ -479,7 +484,11 @@ def _tapped(
     players = _players(link, board)
     named = board.names(link.narrowed)
     picks = _picks(link)
-    held = board.timed_takes(((_THEIRS, players),), named, picks)
+
+    def taken(most: int) -> float:
+        return board.timed_takes(((_THEIRS, players),), named, most)
+
+    held = taken(picks)
     counted = link.own_use is not None and link.own_use.holds
     aimed = counted and own_counts.aimed(card, link)
     if aimed and picks == 1:
@@ -488,6 +497,12 @@ def _tapped(
 
         def per(turn: int) -> float:
             return players * board.mean_on(_THEIRS, turn) * named
+
+    elif link.x_targets and how_many.x_of_the_cost(card, board, 1, link.card):
+
+        def per(turn: int) -> float:
+            paid = how_many.x_of_the_cost(card, board, turn, link.card)
+            return sum(share * taken(int(x)) for x, share in paid if x)
 
     elif _timed(link, board):
 

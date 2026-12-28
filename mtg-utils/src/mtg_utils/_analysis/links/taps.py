@@ -277,8 +277,8 @@ class TapLink:
     #: :attr:`any_number`.
     count: int = 1
     any_number: bool = False
-    #: "tap X target creatures": X targets (``reads.effect_targets_x``), read as one
-    #: (:attr:`count` stays 1).
+    #: "tap X target creatures": X targets (``reads.effect_targets_x``); the number
+    #: reads the X that is paid (:attr:`count` stays 1).
     x_targets: bool = False
     #: Whether the object is a target (``reads.effect_targets_object``).
     targeted: bool = False

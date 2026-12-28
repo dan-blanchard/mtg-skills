@@ -1061,6 +1061,10 @@ class DeathLink:
     #: How many a sacrifice takes is a part of all there are: half of them, all but
     #: some, a pile (Pox Plague, Balancing Act); "any number" is its player's choice.
     of_all: bool = False
+    #: "Half the creatures they control, rounded up": the player has to have so many for
+    #: the first to go, and so many more for each further one, ``(1, 2)`` (``(2, 2)``
+    #: rounded down); empty for a sacrifice of a printed number.
+    goes_at: tuple[int, ...] = ()
     #: The oracle id of the card of a pick, where its own counts are read (``picks``).
     by_card: str = ""
     #: The whole offer a sacrifice is one way out of (``reads.given_as_offered``).
@@ -1618,6 +1622,7 @@ def _death_link(
     narrowed: tuple[str, ...] = (),
     spares: tuple[str, ...] = (),
     of_all: bool = False,
+    goes_at: tuple[int, ...] = (),
     keeps: int = 0,
     kept_in_all: bool = False,
     keeps_power: int | None = None,
@@ -1709,6 +1714,7 @@ def _death_link(
         narrowed=narrowed,
         spares=spares,
         of_all=of_all,
+        goes_at=goes_at,
         keeps=keeps,
         kept_in_all=kept_in_all,
         keeps_power=keeps_power,
@@ -3070,6 +3076,7 @@ def _link(
         one_combat=combat_with_one_object(event or target),
         spares=spares,
         of_all=bool(spares) and _a_part_of_all(getattr(node, "count", None)),
+        goes_at=_goes_at(getattr(node, "count", None)) if tag == "Sacrifice" else (),
         gives=(_cost_count(getattr(node, "count", None)) or 1)
         if route == "sacrifice" and role == "cost"
         else 1,
@@ -3562,6 +3569,15 @@ def _creatures_kept_in_all(root: object, node: TypedMirrorNode) -> int:
         return 0
     most = getattr(choice, "max", None)
     return most if isinstance(most, int) and not isinstance(most, bool) else 0
+
+
+def _goes_at(count: object) -> tuple[int, ...]:
+    """:attr:`DeathLink.goes_at` of a sacrifice's ``count``."""
+    counted = tag_of(getattr(count, "inner", None)) == "Ref" and _a_part_of_all(count)
+    each = getattr(count, "divisor", 0)
+    if tag_of(count) != "DivideRounded" or not counted:
+        return ()
+    return (1 if str(getattr(count, "rounding", "")) == "Up" else each, each)
 
 
 def _a_part_of_all(count: object) -> bool:

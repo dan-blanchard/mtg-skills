@@ -120,10 +120,10 @@ def test_the_forced_seam_is_unchanged():
 def test_a_shock_lands_turn_one_life_still_reads_use():
     """A shock land's life (``life_impact``: 2 life on each land-drop turn,
     weighted by the forced ``use(t)``) is unchanged: its turn 1 still reads
-    use(1): the shock land amendment's hand values, limited / Brawl / Commander
-    (``test_links_tapped_entry.py``)."""
+    use(1): the shock land amendment's hand values, Brawl / Commander; limited reads
+    the counted share of the plays (``test_links_tapped_entry.py``)."""
     for board, want in zip(
-        BOARDS, (-1.017229, -1.029152, -0.975198), strict=True
+        BOARDS, (-0.4294, -1.029152, -0.975198), strict=True
     ):  # repinned: Brawl length 8.225 (slice L)
         got = life_moved(test_card("Hallowed Fountain"), board)
         assert want - TOL < got.yours < want + TOL, (board.name, got)

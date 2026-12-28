@@ -479,14 +479,13 @@ def test_a_land_paid_for_as_it_enters_is_played_from_turn_two_on():
 
 
 def test_the_life_a_land_asks_is_paid_on_its_own_plays():
-    """Watery Grave: 2 life on each play whose mana had a use."""
+    """Watery Grave: 2 life on .215 of its .77 plays a seen copy, as lands that ask 2
+    were counted to be paid for (``data/land_life.json``): .33."""
     way, on = _read_on("Watery Grave", COUNTED)
     [link] = li.card_life_links(way)
-    by_hand = sum(
-        n * mi.tapped_price_on(t, "use") for t, n in _of_the_file(way).items()
-    )
-    assert li.link_moved(link, way, on).yours == pytest.approx(-2 * by_hand)
-    assert 0.6 <= 2 * by_hand <= 0.85
+    by_hand = 0.215 * sum(_of_the_file(way).values())
+    assert li.link_moved(link, way, on).yours == pytest.approx(-2 * by_hand, abs=0.01)
+    assert 0.28 <= 2 * by_hand <= 0.42
 
 
 def test_the_land_a_land_takes_goes_on_the_turn_it_is_played():

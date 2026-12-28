@@ -1,0 +1,596 @@
+{
+ "meta": {
+  "what": "Of the casts of an instant or sorcery with one kicker in mana, the share that were kicked, over all and by own turn 1 to 10 (later turns as 10).",
+  "population": "the user's listed casts in limited's logged games, the one kicker card of its turn, no ability of another card logged on it",
+  "boards": {
+   "limited": "measured"
+  },
+  "how": "the mana spent that turn less the printed mana value of every spell cast on it: 0 is not kicked, the kicker's mana is kicked, any other rest is not read (2 to 21% of a card's casts)",
+  "two_counts": "a card stands here where a second program, written apart, counts within a tenth of this; the others are left as they were read",
+  "left": {
+   "Aang's Journey": [
+    0.065,
+    0.184
+   ],
+   "Firebending Lesson": [
+    0.274,
+    0.341
+   ],
+   "Grow from the Ashes": [
+    0.443,
+    0.532
+   ],
+   "In Thrall to the Pit": [
+    0.538,
+    0.444
+   ],
+   "Timely Interference": [
+    0.167,
+    0.264
+   ],
+   "Tribute to Urborg": [
+    0.327,
+    0.389
+   ],
+   "Urborg Repossession": [
+    0.698,
+    0.609
+   ],
+   "Zuko's Conviction": [
+    0.319,
+    0.508
+   ]
+  },
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/left-rest-1/kicks/write.py",
+  "sources": [
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/left-rest-1/kicks/counts.json",
+    "sha256": "f9542f837e491ebc92782dcc6b7ff8aafcf087256e9d3b31f235a3b1ad33e76c"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/left-rest-1/kicks/count.py",
+    "sha256": "421a17a4c7d3a7bc9b3689de2d7ef76181b06a2b597825c7aae1a3567a9b31b3"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/left-rest-1/kicks/cards.json",
+    "sha256": "7ca406dd3a84cf31a34ac1cb24f2c96beded986e210cae0b71d687cdad22be2c"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/left-rest-1/kicks/oracle_ids.json",
+    "sha256": "1bdfd96835cfd1b80fa54bc7ac0b3cbd334b609f2cbde14b1e715512bfc751cc"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/mend-known-top/kicked_spells.json",
+    "sha256": "bbdc092006954984ae9609ea7a98d01e64116e0b034b8950677578dc4b3611ee"
+   }
+  ]
+ },
+ "cards": {
+  "a47ff11e-dbcf-45b1-a13d-fff677ea42c9": {
+   "name": "Aggressive Sabotage",
+   "kicked": 0.5511,
+   "other_count": 0.558,
+   "casts": 7719,
+   "sets": [
+    "DMU"
+   ],
+   "by_turn": [
+    0.0027,
+    0.0027,
+    0.0027,
+    0.5967,
+    0.5773,
+    0.6185,
+    0.6594,
+    0.677,
+    0.7318,
+    0.7804
+   ]
+  },
+  "ac2086fe-98ee-4280-9c7c-c5c2d6548a8b": {
+   "name": "Burst Lightning",
+   "kicked": 0.2663,
+   "other_count": 0.28,
+   "casts": 73809,
+   "sets": [
+    "FDN",
+    "SOS"
+   ],
+   "by_turn": [
+    0.0,
+    0.0,
+    0.0006,
+    0.0269,
+    0.3175,
+    0.4099,
+    0.475,
+    0.5319,
+    0.5996,
+    0.6751
+   ]
+  },
+  "158aaeab-1646-4160-9615-bc8747620a03": {
+   "name": "Choking Miasma",
+   "kicked": 0.5584,
+   "other_count": 0.585,
+   "casts": 8154,
+   "sets": [
+    "DMU"
+   ],
+   "by_turn": [
+    0.0108,
+    0.0108,
+    0.0108,
+    0.3973,
+    0.5243,
+    0.5786,
+    0.6108,
+    0.6463,
+    0.6307,
+    0.7083
+   ]
+  },
+  "0611beb7-a38d-4fbf-af9b-ee2a5b9a2896": {
+   "name": "Colossal Growth",
+   "kicked": 0.611,
+   "other_count": 0.652,
+   "casts": 16919,
+   "sets": [
+    "DMU"
+   ],
+   "by_turn": [
+    0.4483,
+    0.4483,
+    0.4483,
+    0.5282,
+    0.5542,
+    0.5907,
+    0.6207,
+    0.6361,
+    0.6531,
+    0.7442
+   ]
+  },
+  "e921839f-9d91-41a9-bc89-016af3c757aa": {
+   "name": "Consult the Star Charts",
+   "kicked": 0.6016,
+   "other_count": 0.583,
+   "casts": 5952,
+   "sets": [
+    "EOE"
+   ],
+   "by_turn": [
+    0.0,
+    0.0,
+    0.0356,
+    0.626,
+    0.733,
+    0.716,
+    0.7017,
+    0.7367,
+    0.7201,
+    0.7624
+   ]
+  },
+  "4f6e2e47-34df-4bf3-a546-e06b42840167": {
+   "name": "Divine Resilience",
+   "kicked": 0.2421,
+   "other_count": 0.248,
+   "casts": 3184,
+   "sets": [
+    "FDN"
+   ],
+   "by_turn": [
+    0.0382,
+    0.0382,
+    0.0382,
+    0.0382,
+    0.0886,
+    0.1282,
+    0.2533,
+    0.2732,
+    0.4021,
+    0.4932
+   ]
+  },
+  "4af2e62f-150e-4fd0-98b0-c6e72f5f9a51": {
+   "name": "Expel the Unworthy",
+   "kicked": 0.2039,
+   "other_count": 0.203,
+   "casts": 13827,
+   "sets": [
+    "MH3"
+   ],
+   "by_turn": [
+    0.0,
+    0.0,
+    0.0,
+    0.0091,
+    0.2776,
+    0.3873,
+    0.448,
+    0.4623,
+    0.4677,
+    0.486
+   ]
+  },
+  "202b275e-e0c4-482d-abe9-c5e6360208f3": {
+   "name": "Fight with Fire",
+   "kicked": 0.1775,
+   "other_count": 0.161,
+   "casts": 6922,
+   "sets": [
+    "PIO"
+   ],
+   "by_turn": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0027,
+    0.0873,
+    0.3905,
+    0.7155
+   ]
+  },
+  "d6afb1a9-c9ed-4a56-ba7d-700ab71f2e0d": {
+   "name": "Fires of Victory",
+   "kicked": 0.5195,
+   "other_count": 0.48,
+   "casts": 28705,
+   "sets": [
+    "DMU"
+   ],
+   "by_turn": [
+    0.0,
+    0.0,
+    0.0,
+    0.0563,
+    0.5412,
+    0.6808,
+    0.6985,
+    0.7459,
+    0.7777,
+    0.8241
+   ]
+  },
+  "862511a3-672f-44fe-8121-a9afe1d1404f": {
+   "name": "Heroic Charge",
+   "kicked": 0.3853,
+   "other_count": 0.392,
+   "casts": 22230,
+   "sets": [
+    "DMU"
+   ],
+   "by_turn": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0008,
+    0.2779,
+    0.3683,
+    0.4089,
+    0.4521,
+    0.4883
+   ]
+  },
+  "2f541bf9-1e5b-4d16-8558-a5cfce7e93ad": {
+   "name": "Hurloon Battle Hymn",
+   "kicked": 0.508,
+   "other_count": 0.503,
+   "casts": 25209,
+   "sets": [
+    "DMU"
+   ],
+   "by_turn": [
+    0.0039,
+    0.0039,
+    0.0039,
+    0.3922,
+    0.4909,
+    0.526,
+    0.5673,
+    0.5998,
+    0.6369,
+    0.6908
+   ]
+  },
+  "5cca85e0-43e8-4b97-a43b-1b8f23f541d1": {
+   "name": "Jet's Brainwashing",
+   "kicked": 0.7989,
+   "other_count": 0.852,
+   "casts": 348,
+   "sets": [
+    "TLA"
+   ],
+   "by_turn": [
+    0.7989,
+    0.7989,
+    0.7989,
+    0.7989,
+    0.7989,
+    0.7989,
+    0.7989,
+    0.7989,
+    0.7989,
+    0.7989
+   ]
+  },
+  "9eba1789-6e58-4d78-8a0d-b54a8be76ec5": {
+   "name": "Joint Exploration",
+   "kicked": 0.4095,
+   "other_count": 0.402,
+   "casts": 18829,
+   "sets": [
+    "DMU"
+   ],
+   "by_turn": [
+    0.0,
+    0.0,
+    0.4887,
+    0.6294,
+    0.4568,
+    0.3891,
+    0.321,
+    0.3112,
+    0.312,
+    0.3076
+   ]
+  },
+  "32dce35e-182d-41be-9fb2-b0738d0781b8": {
+   "name": "Phyrexian Espionage",
+   "kicked": 0.3717,
+   "other_count": 0.37,
+   "casts": 67706,
+   "sets": [
+    "DMU"
+   ],
+   "by_turn": [
+    0.0001,
+    0.0001,
+    0.0001,
+    0.0518,
+    0.4832,
+    0.5356,
+    0.5864,
+    0.6084,
+    0.6116,
+    0.6307
+   ]
+  },
+  "7ccd666a-0d56-4fe3-b16b-d035bf2ad420": {
+   "name": "Protect the Negotiators",
+   "kicked": 0.6407,
+   "other_count": 0.625,
+   "casts": 17705,
+   "sets": [
+    "DMU"
+   ],
+   "by_turn": [
+    0.6428,
+    0.6428,
+    0.6428,
+    0.7221,
+    0.6075,
+    0.5481,
+    0.5572,
+    0.6221,
+    0.6595,
+    0.772
+   ]
+  },
+  "21989fad-9672-46d4-b7d5-101906e7aed2": {
+   "name": "Rona's Vortex",
+   "kicked": 0.6135,
+   "other_count": 0.561,
+   "casts": 34320,
+   "sets": [
+    "DMU"
+   ],
+   "by_turn": [
+    0.0,
+    0.0,
+    0.0135,
+    0.5288,
+    0.6212,
+    0.6185,
+    0.6169,
+    0.6493,
+    0.6669,
+    0.737
+   ]
+  },
+  "aa597788-4149-48b8-9f43-8c0de063eb68": {
+   "name": "Runic Shot",
+   "kicked": 0.5982,
+   "other_count": 0.599,
+   "casts": 12231,
+   "sets": [
+    "DMU"
+   ],
+   "by_turn": [
+    0.5142,
+    0.5142,
+    0.5142,
+    0.544,
+    0.5127,
+    0.5839,
+    0.5985,
+    0.6155,
+    0.6868,
+    0.7333
+   ]
+  },
+  "422aca0b-8e8f-4774-9a20-6f7a1cae967e": {
+   "name": "Scout the Wilderness",
+   "kicked": 0.4951,
+   "other_count": 0.526,
+   "casts": 34959,
+   "sets": [
+    "DMU"
+   ],
+   "by_turn": [
+    0.0,
+    0.0,
+    0.0,
+    0.211,
+    0.7374,
+    0.7741,
+    0.8056,
+    0.8442,
+    0.8607,
+    0.9055
+   ]
+  },
+  "df587772-516f-4ae8-aefe-e6fc63f8b365": {
+   "name": "Sheoldred's Restoration",
+   "kicked": 0.6663,
+   "other_count": 0.606,
+   "casts": 1810,
+   "sets": [
+    "DMU"
+   ],
+   "by_turn": [
+    0.5873,
+    0.5873,
+    0.5873,
+    0.5873,
+    0.5873,
+    0.5873,
+    0.5873,
+    0.7032,
+    0.7333,
+    0.856
+   ]
+  },
+  "09a400bd-83f1-4fac-a218-64c9f041874f": {
+   "name": "Stall for Time",
+   "kicked": 0.5997,
+   "other_count": 0.59,
+   "casts": 30002,
+   "sets": [
+    "DMU"
+   ],
+   "by_turn": [
+    0.0,
+    0.0,
+    0.0,
+    0.0325,
+    0.4136,
+    0.6217,
+    0.6481,
+    0.6696,
+    0.6854,
+    0.7622
+   ]
+  },
+  "f0b24d59-b3f4-47e6-befd-40a25ad976e2": {
+   "name": "Strength of the Coalition",
+   "kicked": 0.6348,
+   "other_count": 0.62,
+   "casts": 12066,
+   "sets": [
+    "DMU"
+   ],
+   "by_turn": [
+    0.0,
+    0.0,
+    0.0,
+    0.3578,
+    0.5329,
+    0.614,
+    0.6369,
+    0.7075,
+    0.7186,
+    0.8186
+   ]
+  },
+  "610af0f7-b5e3-43fb-9d02-7c59bd99034c": {
+   "name": "Tear Asunder",
+   "kicked": 0.8491,
+   "other_count": 0.798,
+   "casts": 24290,
+   "sets": [
+    "DMU"
+   ],
+   "by_turn": [
+    0.0308,
+    0.0308,
+    0.0308,
+    0.8377,
+    0.8675,
+    0.8547,
+    0.8571,
+    0.8671,
+    0.8774,
+    0.8844
+   ]
+  },
+  "169a4a77-12ff-4997-9550-bdcd456aa2f7": {
+   "name": "The Eagles Are Coming!",
+   "kicked": 0.3931,
+   "other_count": 0.385,
+   "casts": 4839,
+   "sets": [
+    "HOB"
+   ],
+   "by_turn": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0318,
+    0.3283,
+    0.4809,
+    0.5076,
+    0.54,
+    0.6099
+   ]
+  },
+  "d2240ce8-0bd6-4c4f-a73e-fb0a2af5bfac": {
+   "name": "Tolarian Geyser",
+   "kicked": 0.4356,
+   "other_count": 0.46,
+   "casts": 97405,
+   "sets": [
+    "DMU"
+   ],
+   "by_turn": [
+    0.009,
+    0.009,
+    0.009,
+    0.3923,
+    0.4156,
+    0.4712,
+    0.5129,
+    0.5553,
+    0.59,
+    0.6672
+   ]
+  },
+  "a0218a14-8301-4484-aed5-90334349620e": {
+   "name": "Warhost's Frenzy",
+   "kicked": 0.5897,
+   "other_count": 0.586,
+   "casts": 3558,
+   "sets": [
+    "DMU"
+   ],
+   "by_turn": [
+    0.5921,
+    0.5921,
+    0.5921,
+    0.5921,
+    0.5921,
+    0.5541,
+    0.5449,
+    0.5533,
+    0.6211,
+    0.6813
+   ]
+  }
+ }
+}

@@ -67,7 +67,6 @@ def test_a_skipped_untap_step_keeps_down():
     [
         # tapped = kept (one stun counter): ``fix-round/hand_fix.py``
         ("Hapatra, the Desert Frost", (0.7953, 0.5785, 0.6269)),  # from the code
-        ("Lost in the Maze", (0.6699, 0.5121, 0.5927)),  # from the code
     ],
 )
 # invariant: the kinds' reading, which no card's own count moves
@@ -85,17 +84,17 @@ def test_a_stun_counter_on_each_of_the_tapped_set_keeps_it_down(name, hand):
 
 
 # invariant: the kinds' reading, which no card's own count moves
-def test_x_targets_read_as_one_with_their_word():
-    """Lost in the Maze taps X target creatures: one target (a floor), the word on
-    every board, the tapped part stated (``fix-round/hand_fix.py``: 0.6687 of one)."""
+def test_x_targets_are_the_x_that_is_paid_with_their_word():
+    """Lost in the Maze taps X target creatures, X the mana its turn's lands leave (3 or
+    4 on the turns it comes) and no more than are there: about two for each of its .67,
+    .51 and .59 casts, where one was read."""
     (link,) = [lk for lk in _links("Lost in the Maze") if lk.verb == tp.TAP]
     assert (link.x_targets, link.count, link.any_number) == (True, 1, False)
     assert not any(lk.x_targets for lk in _links("Hapatra, the Desert Frost"))
-    for board, want in zip(
-        BOARDS, (0.6699, 0.5121, 0.5927), strict=True
-    ):  # from the code
+    for board, casts in zip(BOARDS, (0.6699, 0.5121, 0.5927), strict=True):
         got = _parts("Lost in the Maze", board)
-        assert got.tapped == pytest.approx(want, abs=TOL)
+        assert 1.6 * casts < got.tapped < 4 * casts
+        assert got.kept == pytest.approx(got.tapped)  # each stunned once
         assert ta.X_TARGETS in got.words
         assert got.tapped_status == "stated"
 

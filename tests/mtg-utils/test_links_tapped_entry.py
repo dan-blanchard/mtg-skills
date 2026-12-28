@@ -391,13 +391,14 @@ def test_a_shock_land_whose_choice_comes_first_pays_its_life():
     (pay,) = [p for p in card_life_links(card) if p.surface == ENTRY_PAYMENT]
     assert pay.amount == 2
     got = life_moved(card, LIMITED).yours
-    assert -1.017229 - TOL < got < -1.017229 + TOL
+    assert -0.4294 - TOL < got < -0.4294 + TOL  # as often as counted: .215 x 2
 
 
 def test_a_shock_land_loses_no_mana_and_pays_its_life():
     """The owner's decision 2: the player pays 2 life when the mana has a use
     (CR 119.4), so no mana is lost (the mana link says the life is counted)
-    and the life number counts ``-2 x sum_t P(t) x use(t)`` on your side."""
+    and the life number counts ``-2 x sum_t P(t) x use(t)`` on your side; on limited,
+    where such lands were counted, 2 life on .215 of the plays."""
     card = test_card("Hallowed Fountain")
     (link,) = _tapped("Hallowed Fountain")
     assert link.unpriced == (SHOCK_WORD,)
@@ -411,7 +412,7 @@ def test_a_shock_land_loses_no_mana_and_pays_its_life():
     )
     for board, want in zip(
         (LIMITED, BRAWL, COMMANDER),
-        (-1.017229, -1.029152, -0.975198),
+        (-0.4294, -1.029152, -0.975198),
         strict=True,  # repinned: Brawl length 8.225 (slice L)
     ):
         got = life_moved(card, board)

@@ -209,7 +209,8 @@ def test_a_sorcerer_role_scries_as_its_creature_attacks():
     [
         # kicked on .55 of the casts that were alone in their turn, .16 read
         ("In Thrall to the Pit", "removal", "theirs", True),
-        ("Tolarian Geyser", "life", "yours", True),
+        # its kicked casts are counted (data/kicked_spells.json)
+        ("Tolarian Geyser", "life", "yours", False),
         ("Tolarian Geyser", "removal", "theirs", False),  # returned kicked or not
         ("Burst Lightning", "removal", "theirs", False),  # {4}, no other colour
         ("Yavimaya Iconoclast", "boosts", "yours", False),  # its own kicks are counted

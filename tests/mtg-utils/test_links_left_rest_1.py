@@ -13,6 +13,7 @@ from mtg_utils._analysis.links import prices
 from mtg_utils._analysis.links.impact import BOARDS
 
 LIMITED, BRAWL = BOARDS["limited"], BOARDS["brawl"]
+_KICKED = "5f9c79cf1af65c17b10f7d72d41ce2d78b7b70cb83653ff965c0dfb265f7f49b"
 _LAND_LIFE = "d7ff41a90f31a85b31b64ef028e3e068e43f867eba9d1ddcdf4d1ea195f700b3"
 
 
@@ -74,3 +75,26 @@ def test_a_second_cast_paid_by_taps_costs_their_block():
     paid = _of("Group Project", "prices", "yours: creatures tapped as a price")
     assert -2.1 < paid.value < -1.5
     assert paid.words == (prices.AFTER_COMBAT,)
+
+
+def test_the_counted_kicks_are_the_scripts():
+    data = files("mtg_utils").joinpath("data/kicked_spells.json").read_bytes()
+    assert hashlib.sha256(data).hexdigest() == _KICKED
+    assert len(json.loads(data)["cards"]) == 25
+
+
+def test_a_kicked_spell_is_kicked_as_often_as_counted():
+    """Fires of Victory draws a card if kicked: .52 of its .86 casts a copy, .45 cards,
+    where its lands and its blue pay for .19. Tolarian Geyser gains 3 life if kicked:
+    .44 of its .87 casts, 1.1 points."""
+    drawn, gained = _of("Fires of Victory", "card draw"), _of("Tolarian Geyser", "life")
+    assert 0.38 < drawn.value < 0.52
+    assert 0.95 < gained.value < 1.3
+    assert not any("702.33a" in word for one in (drawn, gained) for word in one.words)
+
+
+def test_half_of_a_players_creatures_is_half_of_each_count():
+    """Rush of Dread: an opponent with one creature or more sacrifices half of them,
+    rounded up: one of one or two, two of three or four, 1.4 to 1.5 over the counts of
+    limited, for each of its .73 casts."""
+    assert 0.95 < _of("Rush of Dread", "removal", "theirs").value < 1.2

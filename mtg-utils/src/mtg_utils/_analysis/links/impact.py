@@ -3924,6 +3924,28 @@ def _a_target_there(
     return per_use(bare, board, side, stays, turn) / level
 
 
+def _a_part_taken(
+    link: DeathLink,
+    board: Board,
+    side: str,
+    turn: int | None,
+    *,
+    out: bool,
+    aimed: bool,
+) -> float:
+    """:func:`_edict_takes` of "half the creatures they control" (``DeathLink.
+    goes_at``): the half of each count of the spread, of a player who has one where
+    the use is timed (``aimed``)."""
+    first, each = link.goes_at
+    spread = board.spread(side, turn, out=out)
+    taken = sum(share * len(range(first, n + 1, each)) for n, share in spread)
+    if aimed and side != "yours":
+        some = taken / sum(share for n, share in spread if n)
+        others = board.players(side) - 1 if link.each_player else 0
+        return some + others * taken
+    return taken * (board.players(side) if link.each_player else 1)
+
+
 def _edict_takes(
     link: DeathLink,
     board: Board,
@@ -3959,6 +3981,8 @@ def _edict_takes(
     up as many of the number as they hold. Where the card meets its filter, or
     the read can't tell (``None``), every creature out is one it can take."""
     players = board.players(side)
+    if link.goes_at and named == 1:
+        return _a_part_taken(link, board, side, turn, out=out, aimed=aimed)
     number = (link.amount or 1) * link.mode_times
     if aimed and side != "yours":
         first = board.timed_takes(((side, 1),), named, number)
