@@ -541,6 +541,9 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-27: [the most played cards still read wrong](0070/2026-12-27-the-most-played-cards-still-read-wrong.md)
 - 2026-12-27: [what a granted ability names, and ten more patterns phase cuts short](0070/2026-12-27-what-a-granted-ability-names-and-ten-more-patterns.md)
 - 2026-12-28: [when a Case is solved, and twelve more patterns phase cuts short](0070/2026-12-28-when-a-case-is-solved-and-twelve-more-patterns.md)
+- 2026-12-28: [what the second full reading found](0070/2026-12-28-what-the-second-full-reading-found.md)
+- 2026-12-28: [the numbers sixty cards were missing](0070/2026-12-28-the-numbers-sixty-cards-were-missing.md)
+- 2026-12-28: [what the review of the second full reading's mends asked](0070/2026-12-28-what-the-review-of-reading-b-asked.md)
 
 ## Consequences
 

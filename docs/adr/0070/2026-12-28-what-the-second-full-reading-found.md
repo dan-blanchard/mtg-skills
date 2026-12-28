@@ -71,3 +71,34 @@ The second reading of limited's cards named 92 lines read wrongly on the most pl
   so are Reaper's Talisman's attacks alone.
 - They were counted on limited's logs. On Brawl and Commander a power-up's cut keeps the lands' reading and such a land its old one.
 - No precon run was made: limited alone is worked out (decision 267).
+
+## Merged (2026-12-28)
+
+- The merge gate on `5dad08959ba88da9e2e801a3ffb0569c05a5fb9c` (on main `024aa4c40`) passed: VERDICT: TUNER-READ VALUES MOVED (scoring run needed): bodies on 2 cards; events on 7 cards; removal_row on 3 cards; theirs on 7 cards; yours on 12 cards; need pages (Commander board): 306 in order, 311 in values, 0 needs on one side only; need pages (Historic Brawl board): 182 in order, 185 in values, 0 needs on one side only.
+  - NUMBERS: 35447 cards, 850728 cells; cards moved per value: bodies 2, events 7, gained 10, mana 2, removal_row 3, theirs 7, yours 12
+  - CARD BASICS: type line, mana value and formats differ on 0 cards []
+  - LINK FACTS: cards differing 12553; body 6, boost 11, death 6258, draw 2, labels (link facts under a label only) 1258, leave 9843, mana 3470, protection 1; loose or errored: 0
+  - LINK VALUES: cards differing 24; body 1, draw 11, mana 2, removal 12; loose or errored: 0 (the pieces of the numbers above: printed, not counted again)
+  - FAMILY VALUES: cards differing 433; arrivals 1 cards, 1 cells (moved 1); bodies made (no token) 2 cards, 9 cells (gained a figure 2); boosts 34 cards, 89 cells (changed word 16, gained a figure 9, lost a figure 1, moved 20); card draw 13 cards, 23 cells (changed status 1, changed word 10, gained a figure 1, moved 12); cost changes 26 cards, 72 cells (changed word 5, moved 26); creature body 1 cards, 1 cells (moved 1); creature tokens' bodies 2 cards, 6 cells (changed word 2, moved 2); creatures taken 1 cards, 9 cells (gained a figure 1); effect events 76 cards, 228 cells (gained a figure 74, moved 2); graveyard 213 cards, 209 cells (changed word 26, moved 198); life 51 cards, 88 cells (changed status 27, changed word 13, gained a figure 5, moved 46); mana 8 cards, 18 cells (changed status 2, changed word 7, gained a figure 6, moved 2); mill 1 cards, 3 cells (changed word 1, gained a figure 1); prices 8 cards, 18 cells (gained a figure 3, moved 5); protection 2 cards, 13 cells (moved 2); removal 20 cards, 76 cells (changed word 14, gained a figure 4, moved 14); second cast 1 cards, 6 cells (changed word 1, gained a figure 1); taps 2 cards, 6 cells (changed word 2, lost a figure 2); tokens 2 cards, 6 cells (changed word 2, moved 2); cards whose readout raised: base 0, head 0 (every family's figures, the five families the lines above count among them: printed, not counted again; the tuner never reads the readout)
+  - LANES: 35447 cards; changed 0 []; cards with an ERR value in base 0, in head 0
+  - NEED PAGES (Commander board): 505 needs; needs on one side only 0; pages changed in order 306; per-card values changed 311; commanders' need lists differ False
+  - NEED PAGES (Historic Brawl board): 344 needs; needs on one side only 0; pages changed in order 182; per-card values changed 185; commanders' need lists differ False
+  - source stamp: equal (aa362e1b6271)
+- CI's checks (run the way CI sees the machine): 9 suites done, 34603 tests passed (31125, 10, 23, 6, 13, 210, 3023, 181, 12); none failed.
+- Coverage (`proof-kit coverage --summary --against` the baseline):
+  - READ (nonland): 78.7% of play (8,349 of 11,142 cards)
+  - PRICED (nonland): 61.3% of play (6,242 of 11,142 cards)
+  - OWED (nonland): 0.1% of play (38 of 11,142 cards)
+  - READ (lands): 91.4% of play (616 of 726 cards)
+  - PRICED (lands): 84.2% of play (543 of 726 cards)
+  - OWED (lands): 0.0% of play (0 of 726 cards)
+  - limited: READ (nonland): 97.7% of play (6,133 of 6,832 cards)
+  - limited: PRICED (nonland): 79.0% of play (4,626 of 6,832 cards)
+  - limited: OWED (nonland): 0.1% of play (6 of 6,832 cards)
+  - limited: READ (lands): 99.1% of play (368 of 394 cards)
+  - limited: PRICED (lands): 93.7% of play (328 of 394 cards)
+  - limited: OWED (lands): 0.0% of play (0 of 394 cards)
+  - nonland: 10 cards changed class (0.12% of play weight); covered +10 (0.12%), -0 (0.00%)
+  - lands: 0 cards changed class (0.00% of play weight); covered +0 (0.00%), -0 (0.00%)
+- WARNING: the slice is declared unscored but the gate says TUNER-READ VALUES MOVED.
+- Reviewed on this head (MERGE). Known and left for the next line: Orca, Siege Demon loses its removal row on Commander, wrongly (its divided damage is no longer divided); a return the player may decline is counted by its offers.
