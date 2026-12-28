@@ -531,7 +531,13 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-26: [the most-played lines no number answered](0070/2026-12-26-the-most-played-lines-no-number-answered.md)
 - 2026-12-26: [what a use costs you beside its mana](0070/2026-12-26-what-a-use-costs-you-beside-its-mana.md)
 - 2026-12-26: [whom a line takes, how many and how large](0070/2026-12-26-whom-a-line-takes-how-many-and-how-large.md)
+- 2026-12-26: [what a number leaves out](0070/2026-12-26-what-a-number-leaves-out.md)
+- 2026-12-26: [what a sheet never said, or said of one arm alone](0070/2026-12-26-what-a-sheet-never-said-or-said-of-one-arm.md)
 - 2026-12-27: [what popular cards' lines cost, how often they come and whom they take](0070/2026-12-27-what-popular-cards-cost-how-often-and-for-whom.md)
+- 2026-12-27: [what a line's count holds, how large one use is, and the average deck's share of what it asks for](0070/2026-12-27-a-line-that-asks-for-others-is-read-at-the-average-decks-share.md)
+- 2026-12-27: [how large one use of a line is](0070/2026-12-27-how-large-one-use-of-a-line-is.md)
+- 2026-12-27: [the sizes, after their review](0070/2026-12-27-the-review-of-the-sizes-mended.md)
+- 2026-12-27: [the silent halves of the most played lines](0070/2026-12-27-the-silent-halves-of-the-most-played-lines.md)
 
 ## Consequences
 
