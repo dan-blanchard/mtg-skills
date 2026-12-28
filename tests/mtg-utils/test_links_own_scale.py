@@ -144,6 +144,7 @@ def test_a_prepare_spell_is_cast_as_often_as_logged(name, family, part, low, hig
     assert low <= _figure(name, family, f"the prepared spell: {part}") <= high
 
 
+# invariant: a board without counts reads the prepared spell as before
 def test_a_prepare_spell_stands_on_its_lines_where_nobody_reads_counts():
     read = _figure(
         "Tam, Observant Sequencer // Deep Sight",
@@ -180,6 +181,7 @@ def test_that_many_tokens_are_as_many_as_logged(name, family, part, low, high):
     assert low <= _figure(name, family, part) <= high
 
 
+# invariant: the number was read before the sizes, and still is
 def test_a_least_count_of_tokens_does_not_lower_a_number_that_is_read():
     """A Soldier for each muster counter: 2.43 a use by the ordinal of 4,322 logged ones.
     What came to the board, 1.94, leaves out the games' last turns, where most come."""
