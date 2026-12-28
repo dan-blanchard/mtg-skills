@@ -48,6 +48,7 @@ from mtg_utils._card_ir.crosswalk.reads import effect_wrapper_field, iter_typed_
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
+    from mtg_utils._analysis.links.creature_body import CreatureBody
     from mtg_utils._analysis.links.gates import Gate
     from mtg_utils._analysis.links.impact import Board
 
@@ -389,8 +390,18 @@ def _only_if_kicked(link: object, card: dict, board: Board) -> bool:
     return done == {True}
 
 
+#: A made token that "can't block or be blocked by non-Spirit creatures" (CR 509.1b).
+BLOCKS_ONE_KIND = Err(
+    "R2T.S2.w3",
+    LOW,
+    "its token can block, and be blocked by, creatures of one kind alone: read as one "
+    "that few can block and that never blocks",
+)
+
+
 def _of_what_it_does(link: object, card: dict, board: Board) -> tuple[Err, ...]:
-    """The rows of what ``link`` does that its number reads flat: a text backup hands
+    """The rows of what ``link`` does that its number reads flat: a token held to one
+    kind of creature as it blocks and is blocked, a text backup hands
     on, a body sized by the card's own counters, a counter given to an opponent, a token
     another line may give up, or whose use asks as much mana as it gives, tokens that
     gain you life as they come."""
@@ -399,6 +410,9 @@ def _of_what_it_does(link: object, card: dict, board: Board) -> tuple[Err, ...]:
 
     if isinstance(link, BoostLink) and drinks_at_once(link, card, board):
         return (HASTY_TOKENS,)
+    body = getattr(link, "body", None)
+    if body is not None and body.cant_block and _by_one_kind(body):
+        return (BLOCKS_ONE_KIND,)
     verb = getattr(link, "verb", "")
     if verb in _USED_ALIKE and getattr(link, "whose", "") == "yours":
         mine = getattr(link, "ability", "")
@@ -414,6 +428,11 @@ def _of_what_it_does(link: object, card: dict, board: Board) -> tuple[Err, ...]:
         promised = map(tag_of, at[0].units[at[1]].iter_typed())
         return () if THEIR_GIFT in promised else (A_COUNTER_GIVEN,)
     return ()
+
+
+def _by_one_kind(body: CreatureBody) -> bool:
+    """Whether a body's own static lets creatures of one quality alone block it."""
+    return any(got.unit >= 0 and got.kind == "quality" for got in body.evasions)
 
 
 def _counted_by(link: object) -> how_often.Event | None:
@@ -543,6 +562,7 @@ __all__ = [
     "AN_EMPTY_HAND",
     "A_SECOND_LAND",
     "A_TAP_OF_ANOTHER",
+    "BLOCKS_ONE_KIND",
     "ERRS",
     "HALF_OF_A_TYPE",
     "TO_USE",

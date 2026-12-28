@@ -67,7 +67,8 @@ number"):
   once sized, feeds plan value only (lifegain payoffs: the owner's decision 3
   of 2026-12-15, "Yes: measured figure alone");
 * a land's payment to enter untapped (``life.ENTRY_PAYMENT``: a shock land's
-  "you may pay 2 life. If you don't, it enters tapped") is paid on the land
+  "you may pay 2 life. If you don't, it enters tapped") is paid as often as counted
+  on limited's lands of the kind, and elsewhere on the land
   drops whose mana had a use (the owner's decision 2 of 2026-12-16):
   ``-(life) x sum_t P(t) x use(t)`` (:func:`entry_payment`), yours;
 * doubling your own life total gains your life on that turn
@@ -80,8 +81,11 @@ Nothing reads this number yet: the tuner's swap loop is unchanged.
 
 from __future__ import annotations
 
+import functools
+import json
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
+from importlib.resources import files
 from typing import TYPE_CHECKING, Any, NamedTuple, Protocol
 
 from mtg_utils._analysis.card_reads import whole
@@ -183,6 +187,8 @@ YOUR_LOSS = "unsized: 'that much' life of yours, whose amount is not read"
 COUNTED_ROW = "LA.1"
 #: The counted share of Foods eaten, by its name in the general inputs.
 FOOD_EATEN = "food_eaten"
+#: How often a land's life is paid to have it untapped (``data/land_life.json``).
+LAND_LIFE_PAID = "land_life/paid"
 THAT_MUCH_ROW = "LA.2"
 ONE_ROW = "WW.9"
 #: Life an opponent gains by giving up the creature the card enchants: seldom.
@@ -289,6 +295,8 @@ _ELSEWHERE: dict[str, str] = {
     # the land-drop share by own turn (``mana_impact.land_plays``):
     # every land drop alike, stated
     "land drops by own turn": "stated",
+    # read on the board it was counted on alone (:func:`entry_payment`)
+    LAND_LIFE_PAID: "measured",
     COUNTED_ROW: quick_pass.QUICK,
     THAT_MUCH_ROW: quick_pass.QUICK,
     ONE_ROW: quick_pass.QUICK,
@@ -1204,10 +1212,20 @@ def _bearer_lives(link: LifeLink, card: dict, board: Board) -> float:
     return max(0.0, 1.0 - max(kills)) if kills else 1.0
 
 
+@functools.cache
+def _land_life() -> Mapping[str, Any]:
+    """How often such a land's life is paid (``data/land_life.json``)."""
+    path = files("mtg_utils").joinpath("data/land_life.json")
+    return json.loads(path.read_text(encoding="utf-8"))["paid"]
+
+
 def entry_payment(
     link: LifeLink, card: dict, board: Board, *, note: Note = None
 ) -> float:
-    """The life a land-drop face pays to enter untapped over a game (the
+    """The life a land-drop face pays to enter untapped over a game, negative, yours. On
+    the board such lands were counted on, the share of their plays that paid as much
+    life as this one asks (``data/land_life.json``: .33 for 3 life, .22 for 2). On any
+    other, or for an amount nobody counted, a stated rule (the
     owner's decision 2 of 2026-12-16: a shock land pays its life when the
     mana has a use and never loses mana), negative, yours:
     ``-(life paid) x sum_t P(t) x use(t)``. ``P(t)`` is the share of a game's
@@ -1221,6 +1239,11 @@ def entry_payment(
     can enter untapped, so it is never held for an idle turn and is played on
     any land drop (``P(t)``), and its player pays exactly on the drops whose
     mana had a use, the share ``use(t)`` measured on untapped drops."""
+    counted = _land_life().get(str(link.amount)) if having.counted_on(board) else None
+    if counted is not None:
+        _note(note, LAND_LIFE_PAID)
+        plays = sum(share for _turn, share in land_plays(card, board))
+        return -float(link.amount or 0) * counted["share"] * plays
     _note(note, "land drops by own turn")
     _note(note, "tapped_land_price/use")
     paid = float(link.amount or 0)

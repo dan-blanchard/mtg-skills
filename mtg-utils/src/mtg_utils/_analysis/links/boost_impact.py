@@ -3393,11 +3393,13 @@ def _own_tokens(
     another face prints, a token the card's own end makes, a copy of an unknown creature
     and an option of a choice are not read (low), nor the attack haste gives a token on
     the turn it comes."""
+    from mtg_utils._analysis.links import token_counts
     from mtg_utils._analysis.links.token_bodies import card_token_body_links
 
     if link.amount not in ("", "fixed") or link.back_face:
         return 0.0
-    wanted = {token.rpartition(":")[-1] for token in link.narrowed}
+    # (the type you choose is one of your own tokens')
+    wanted = [token for token in link.narrowed if token not in _CHOSEN]
     kept = replace(
         link,
         narrowed=(),
@@ -3406,9 +3408,9 @@ def _own_tokens(
     mana_value, stays = printed_value(card), stays_as(card)
     total = 0.0
     for made in card_token_body_links(card):
-        kinds = {*made.kinds, "Token", "NonLand", *([_ATTACKING] * made.one_turn)}
         if (
-            not wanted <= kinds
+            (_ATTACKING in wanted and not made.one_turn)
+            or not token_counts.is_named(card, made, wanted)
             or made.body.power is None
             or bp.unread(made.body)
             or made.cast_elsewhere

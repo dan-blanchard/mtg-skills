@@ -1,0 +1,66 @@
+{
+ "meta": {
+  "what": "How often a player pays the life as a land that 'you may pay N life. If you don't, it enters tapped' is played, by N.",
+  "unit": "share of the turns such a land was the one land played",
+  "population": "every own turn of limited's logged games (17Lands, strict alternation) with one land played",
+  "how": "the turns that lost exactly N life, less what the same own turn of any other land loses, over the room there is; 'mean': the same share by the mean life lost",
+  "boards": {
+   "limited": "measured"
+  },
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/left-rest-1/land-life/write.py",
+  "sources": [
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/left-rest-1/land-life/raw.json",
+    "sha256": "c616fc4c6a4bbc2d86722ad114d4219872d2cc76cad28551878cbadf74a505b6"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/left-rest-1/land-life/lands.json",
+    "sha256": "46ac76fa54375cbb9bac51a63f94409674b9d0325a3040995577d1bad8b12631"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/left-rest-1/land-life/count.py",
+    "sha256": "1319c318d3663a0974d7d06f4e654700e3710e18d7c3a69d2c65337086f02ff1"
+   }
+  ]
+ },
+ "paid": {
+  "2": {
+   "share": 0.2147,
+   "mean": 0.2158,
+   "plays": 32599,
+   "sets": [
+    "EOE"
+   ],
+   "by_turn": {
+    "1": 0.0569,
+    "2": 0.3022,
+    "3": 0.3215,
+    "4": 0.3962,
+    "5": 0.3693,
+    "6": 0.3109,
+    "7": 0.3177,
+    "8": 0.245,
+    "9": 0.1745
+   }
+  },
+  "3": {
+   "share": 0.325,
+   "mean": 0.3287,
+   "plays": 130913,
+   "sets": [
+    "MH3"
+   ],
+   "by_turn": {
+    "1": 0.0493,
+    "2": 0.3706,
+    "3": 0.4086,
+    "4": 0.4515,
+    "5": 0.4609,
+    "6": 0.4296,
+    "7": 0.4428,
+    "8": 0.4094,
+    "9": 0.3723
+   }
+  }
+ }
+}

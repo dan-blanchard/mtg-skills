@@ -23,7 +23,8 @@ all a line brings is points, the price is never more than they are, as a crewed
 Vehicle's body never reads below 0 (row B1.3). NO FIGURE, a word: a creature tapped at
 instant speed, for nothing that needs your own turn (it is tapped at the opponent's end
 of turn, :data:`AT_THEIR_END`), after combat, or for a spell's additional cost
-(:data:`FOR_A_CAST`), and where a land, an artifact or a permanent that lies idle pays
+(:data:`FOR_A_CAST`; a sorcery's second cast bought by taps has one, their block:
+:func:`_tapped_again`), and where a land, an artifact or a permanent that lies idle pays
 (:data:`IDLE_PAYS`). A creature's own {T} is no price here (the owner's decision of
 2026-12-15: a body is read gross); where it is spent at sorcery speed alone, so that it
 gives up an attack or a block (outlast, CR 702.107a), that is said
@@ -55,12 +56,15 @@ from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.back_face import is_turned_at_its_count
 from mtg_utils._analysis.links.back_face import turns_over as _turns_it_over
 from mtg_utils._analysis.links.boosts import card_boost_links
+from mtg_utils._analysis.links.cast_turn import second_cast
 from mtg_utils._analysis.links.cost_changes import card_cost_links
 from mtg_utils._analysis.links.cost_impact import link_parts
 from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.deaths import ability_key, ability_use_kind
 from mtg_utils._analysis.links.impact import (
+    arrival_class,
     arrival_profiles,
+    cast_again,
     printed_value,
     stays_as,
 )
@@ -702,9 +706,10 @@ def _foraged(tree: ConceptTree) -> list[Price]:
     ]
 
 
-def _second_cast_taps(card: dict) -> list[Price]:
+def _second_cast_taps(card: dict, board: Board) -> list[Price]:
     """The creatures a second cast taps in place of its mana ("Flashback—Tap three
-    untapped creatures you control")."""
+    untapped creatures you control"). A sorcery's are tapped after combat, as often as
+    the spell is cast again (``impact.cast_again``): their block alone (G789 (1))."""
     out: list[Price] = []
     for record in phase_records_for(str(card.get("oracle_id") or "")):
         for held in record.get("keywords") or ():
@@ -714,8 +719,32 @@ def _second_cast_taps(card: dict) -> list[Price]:
                     continue
                 many = (data.get("requirement") or {}).get("count")
                 unit = f"{record['name']}|{kind}"
-                out.append(Price(unit, TAPPED, _TAP_LEAF, many, word=FOR_A_CAST))
+                got = Price(unit, TAPPED, _TAP_LEAF, many, word=FOR_A_CAST)
+                out.append(_tapped_again(card, record["name"], got, board))
     return out
+
+
+def _tapped_again(card: dict, face: str, got: Price, board: Board) -> Price:
+    """``got``, the taps that buy a second cast of the sorcery ``face``, with its
+    figure; one of an instant, or of a cost nobody typed, keeps its word."""
+    again = second_cast(card, printed_value(card))
+    sorcery = any(t.name == face and "Sorcery" in t.card_types for t in trees_for(card))
+    if again is None or again.cost is None or not sorcery or not got.count:
+        return got
+    own = own_counts.of(card) if board.own_counts else None
+    on = own_counts.once(card, cast_again(board, again.cost, again.kind, own))
+    kind = arrival_class(stays_as(card))
+    turns = [
+        (turn, share * on.reaches[turn])
+        for turn, share in on.arrival.turns(again.cost, on.reaches, kind)
+    ]
+    paid = sum(n * got.count * bp.crew_rent("yours", 1, turn) for turn, n in turns)
+    return replace(
+        got,
+        uses=sum(n for _t, n in turns),
+        value=-_half() * paid,
+        word=AFTER_COMBAT,
+    )
 
 
 def _of_casts_allowed(tree: ConceptTree) -> list[Price]:
@@ -767,7 +796,7 @@ def prices(card: dict, board: Board) -> tuple[Price, ...]:
                 out.append(replace(got, option=option))
         out += [*_keyword_taps(full, tree, board), *_of_casts_allowed(tree)]
         out += _foraged(tree)
-    out += [*_second_cast_taps(full), *_life_for_a_cut(full, board)]
+    out += [*_second_cast_taps(full, board), *_life_for_a_cut(full, board)]
     return of_part(card, tuple(out))
 
 

@@ -392,6 +392,19 @@ def _laid(
     return "", 0, False
 
 
+def _kinds_of(node: TypedMirrorNode) -> tuple[str, ...]:
+    """The types and subtypes a made token is known to have: those printed on it, and of
+    a copy those its "except" gives it ("except it's a 5/5 black Demon", CR 707.9b)."""
+    return (
+        *map(str, list_field(node, "types")),
+        *(
+            str(getattr(mod, "subtype", ""))
+            for mod in list_field(node, "additional_modifications")
+            if tag_of(mod) == "AddSubtype"
+        ),
+    )
+
+
 def _names_its_kind(node: TypedMirrorNode, target: object) -> bool:
     """Whether a group is every creature of yours of a type the token ``node`` has, and
     nothing else ("create X 0/0 Fractal creature tokens, then put X +1/+1 counters on
@@ -570,7 +583,7 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
                 unit=unit,
                 source=source,
                 body=body,
-                kinds=tuple(str(name) for name in list_field(node, "types")),
+                kinds=_kinds_of(node),
                 colours=tuple(str(name) for name in list_field(node, "colors")),
                 one_of_a_name=str(getattr(node, "name", ""))
                 if "Legendary" in list_field(node, "supertypes")
