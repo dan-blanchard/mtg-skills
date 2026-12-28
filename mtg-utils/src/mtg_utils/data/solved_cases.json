@@ -1,0 +1,195 @@
+{
+ "meta": {
+  "what": "how often a Case is solved, by the attackers you make while it is out, counted from the 17Lands replay logs of limited games",
+  "unit": "`solved`: by what solves the Case (phase's name of what it counts, and how many) and the own turn it was cast on (2 to 8, 8 and later), for the first own turn after that one, the second, ... (the tenth and later in the last): of your attackers on that turn, the Case out, the share for which it was solved at an end step before (CR 720.3a). On the turn it is cast it never is",
+  "attackers": "the attackers of each cell",
+  "thin": "a cell of fewer than 200 attackers holds the share of the turn before it",
+  "population": "MKM, Premier Draft, strict games with one copy of the Case cast (39,810), the user's side: the decks that play the Case, cast when their players chose to",
+  "in all": 0.35,
+  "date": "2026-12-28",
+  "board": "limited",
+  "status": "measured",
+  "script": "impact/mend-unread-top-parser-3/case_solved.py, make_solved.py",
+  "source": "21fe86db1ed7cafff17d9bd8e237ec14c9708e1b914b6076cd5159059445d421"
+ },
+ "solved": {
+  "AttackedThisTurn": {
+   "3": {
+    "2": [
+     0.0,
+     0.0,
+     0.1294,
+     0.399,
+     0.4935,
+     0.5546,
+     0.5546,
+     0.5546,
+     0.5546,
+     0.5546
+    ],
+    "3": [
+     0.0365,
+     0.0895,
+     0.2886,
+     0.4317,
+     0.5222,
+     0.5989,
+     0.5907,
+     0.6436,
+     0.6436,
+     0.6436
+    ],
+    "4": [
+     0.3197,
+     0.4218,
+     0.5264,
+     0.5757,
+     0.6069,
+     0.6095,
+     0.6116,
+     0.6538,
+     0.6675,
+     0.6515
+    ],
+    "5": [
+     0.5277,
+     0.5493,
+     0.594,
+     0.6092,
+     0.6639,
+     0.6788,
+     0.723,
+     0.653,
+     0.6389,
+     0.6974
+    ],
+    "6": [
+     0.5174,
+     0.5317,
+     0.577,
+     0.5743,
+     0.6013,
+     0.6491,
+     0.7022,
+     0.6711,
+     0.6711,
+     0.6725
+    ],
+    "7": [
+     0.5006,
+     0.5214,
+     0.5276,
+     0.5711,
+     0.5412,
+     0.6484,
+     0.5708,
+     0.5708,
+     0.5708,
+     0.5708
+    ],
+    "8": [
+     0.4361,
+     0.4588,
+     0.504,
+     0.5402,
+     0.5495,
+     0.5567,
+     0.5482,
+     0.5482,
+     0.5482,
+     0.5482
+    ]
+   }
+  }
+ },
+ "attackers": {
+  "AttackedThisTurn": {
+   "3": {
+    "2": [
+     140,
+     262,
+     394,
+     416,
+     383,
+     238,
+     176,
+     107,
+     56,
+     51
+    ],
+    "3": [
+     1151,
+     1631,
+     1809,
+     1478,
+     1149,
+     703,
+     452,
+     275,
+     165,
+     184
+    ],
+    "4": [
+     9001,
+     8840,
+     6903,
+     4669,
+     3068,
+     1854,
+     1053,
+     699,
+     415,
+     548
+    ],
+    "5": [
+     13174,
+     9890,
+     6525,
+     3948,
+     2452,
+     1488,
+     823,
+     487,
+     288,
+     380
+    ],
+    "6": [
+     9484,
+     6350,
+     3870,
+     2457,
+     1490,
+     855,
+     534,
+     298,
+     142,
+     229
+    ],
+    "7": [
+     6454,
+     3851,
+     2369,
+     1476,
+     850,
+     455,
+     212,
+     169,
+     83,
+     125
+    ],
+    "8": [
+     9481,
+     5068,
+     2867,
+     1616,
+     999,
+     564,
+     363,
+     161,
+     93,
+     166
+    ]
+   }
+  }
+ }
+}

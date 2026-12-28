@@ -143,6 +143,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_predicates,
     filter_subtypes,
     find_owner_wrapper,
+    fixed_count,
     gating_wrappers,
     group_grant_statics,
     has_variable_target_count,
@@ -179,7 +180,7 @@ from mtg_utils._card_ir.dropped_conditions import dropped_of_the_spell
 from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.oracle.oracle_trigger import CHOSEN_COLOUR
 from mtg_utils._card_ir.paid_costs import ANY_NUMBER
-from mtg_utils._card_ir.trees import phase_records_for, trees_for
+from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
@@ -3842,26 +3843,21 @@ def _with_use_facts(
     return out
 
 
-def _solved_by(tree: ConceptTree, unit: AbilityUnit) -> tuple[str, int] | tuple[()]:
-    """:attr:`BoostLink.solved_by`: phase drops "Solved" from a Case's trigger, whose
-    face record holds what solves it. Its enters trigger is not a solved one."""
-    delivery = _unit_way(tree, unit).delivery
-    if unit.origin != "trigger" or delivery in UNSOLVED:
-        return ()
-    return solves(tree)
+def of_a_solved_case(unit: AbilityUnit) -> bool:
+    """Whether ``unit`` is what a Case has once it is solved, a static ability as a
+    trigger: its line asks that, alone or beside another thing (CR 702.169b,
+    702.169c)."""
+    asked = terms.condition_leaves(getattr(unit.node, "condition", None))
+    return any(tag_of(leaf) == holds.IS_SOLVED for leaf in asked)
 
 
 def solves(tree: ConceptTree) -> tuple[str, int] | tuple[()]:
-    """What solves a Case, by its face record: (what it counts, how many); ``()`` for a
-    card that has none."""
-    name = tree.name.strip().casefold()
-    for rec in phase_records_for(tree.oracle_id):
-        asked = (rec.get("solve_condition") or {}).get("condition") or {}
-        if str(rec.get("name") or "").strip().casefold() == name and asked:
-            what = ((asked.get("lhs") or {}).get("qty") or {}).get("type") or ""
-            least = (asked.get("rhs") or {}).get("value")
-            return (str(what), least if isinstance(least, int) else 0)
-    return ()
+    """What solves a Case (CR 720.3a): (what it counts, how many); ``()`` for a card
+    that has none, or whose words phase and our parser leave."""
+    asked = getattr(tree.solve_condition, "condition", None)
+    qty = getattr(getattr(asked, "lhs", None), "qty", None)
+    least = fixed_count(getattr(asked, "rhs", None))
+    return (str(tag_of(qty) or ""), least or 0) if asked else ()
 
 
 #: The placement a counter a card returns with is read as.
@@ -4112,7 +4108,7 @@ def _tree_read(tree: ConceptTree) -> tuple[tuple[BoostLink, ...], tuple[LeftOut,
             continue
         got, left = _unit_links(tree, index, unit)
         got = _with_use_facts(tree, unit, got)
-        if "Case" in tree.card_subtypes and (by := _solved_by(tree, unit)):
+        if of_a_solved_case(unit) and (by := solves(tree)):
             got = [replace(link, solved_by=by) for link in got]
         # the event's count is a boost link's alone: effect events, mill and taps
         # run their own link classes through the walk above

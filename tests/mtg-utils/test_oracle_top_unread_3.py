@@ -15,6 +15,7 @@ from mtg_utils._card_ir.oracle.context import SELF, TRIGGERING, Named, ParseCont
 from mtg_utils._card_ir.oracle.oracle_condition import condition, lower
 from mtg_utils._card_ir.oracle.oracle_dispatch import read_line
 from mtg_utils._card_ir.oracle.oracle_effect.sequence import sentence
+from mtg_utils._card_ir.oracle.oracle_nom import whole
 from mtg_utils._card_ir.oracle.oracle_target import most_among
 from mtg_utils._card_ir.oracle.walk import links
 from mtg_utils._card_ir.trees import build_trees
@@ -57,7 +58,8 @@ def test_a_static_of_a_case_waits_until_it_is_solved(name, field, at):
     asked = [node["condition"] for node in after[field]]
     assert asked[at] == SOLVED
     assert [n for n, one in enumerate(asked) if one] == [at]
-    assert _but(after, "condition") == _but(before, "condition")
+    rest = [_but(_but(rec, "condition"), "solve_condition") for rec in (before, after)]
+    assert rest[0] == rest[1]
 
 
 def test_a_replacement_of_a_case_waits_until_it_is_solved():
@@ -107,8 +109,93 @@ def test_an_activated_ability_of_a_case_is_phases_own(name):
 
 @pytest.mark.parametrize("now", ["", "Landfall — ", "Solved: "])
 def test_another_word_in_front_waits_for_nothing(now):
-    assert _changed("Case of the Gateway Express", "Solved — ", "Solved — ")
-    assert not _changed("Case of the Gateway Express", "Solved — ", now)
+    assert _changed("Case of the Lost Witness", "Solved — ", "Solved — ")
+    assert not _changed("Case of the Lost Witness", "Solved — ", now)
+
+
+# ── What solves a Case (CR 720.3a) ───────────────────────────────────────────
+
+GATEWAY = "Case of the Gateway Express"
+
+
+def _attacked(comparator: str, many: int, kind: object = "Creature") -> dict:
+    """Phase's node for "<so many> <kind> attacked this turn", whoever's they are."""
+    qty = {"type": "AttackedThisTurn", "scope": "All", "filter": _of([kind])}
+    asks = {"lhs": {"type": "Ref", "qty": qty}, "rhs": _one(many)}
+    return {"type": "QuantityComparison", "comparator": comparator, **asks}
+
+
+def test_what_solves_a_case_is_typed_as_phase_types_every_other():
+    before, after = _records(GATEWAY)
+    assert before["solve_condition"]["type"] == "Text"
+    held = {"type": "Condition", "condition": _attacked("GE", 3)}
+    assert after["solve_condition"] == held
+    typed = _records("Case of the Filched Falcon")[1]["solve_condition"]
+    assert (typed["type"], sorted(typed["condition"])) == (
+        "Condition",
+        sorted(held["condition"]),
+    )
+
+
+# invariant: phase's own node for "none", which our grammar writes the same
+def test_no_creatures_attacked_is_phases_own():
+    (trig,) = _records("Keldon Twilight")[1]["triggers"]
+    assert trig["condition"] == _attacked("EQ", 0)
+
+
+@pytest.mark.parametrize(
+    ("words", "node"),
+    [
+        ("no creatures attacked this turn", _attacked("EQ", 0)),
+        ("two or more creatures attacked this turn", _attacked("GE", 2)),
+        ("four or fewer creatures attacked this turn", _attacked("LE", 4)),
+        (
+            "three or more Goblins attacked this turn",
+            _attacked("GE", 3, {"Subtype": "Goblin"}),
+        ),
+    ],
+)
+def test_so_many_attacked_this_turn(words, node):
+    about = ParseContext()
+    assert lower(whole(condition(about), words), "trigger", about) == node
+
+
+@pytest.mark.parametrize(
+    "now",
+    [
+        "Three or more creatures attacked last turn",
+        "Three or more creatures attacked",
+        "Three or more creatures attacked you this turn",
+        "Three or more creatures blocked this turn",
+        "Three or more creatures attacked or blocked this turn",
+        "Three or more creatures you control attacked this turn",
+        "Three creatures attacked this turn",
+        "Three or more creatures attacked this turn unless you control a Goblin",
+    ],
+)
+def test_a_case_solved_otherwise_is_left(now):
+    was = "Three or more creatures attacked this turn"
+    rec = _records(GATEWAY)[0]
+    for words, kind in ((was, "Condition"), (now, "Text")):
+        read = read_own_words(_said(copy.deepcopy(rec), was, words))
+        assert read["solve_condition"]["type"] == kind
+
+
+# invariant: refused: what no arm of ours reads is left as phase has it
+@pytest.mark.parametrize(
+    "name", ["Case of the Burning Masks", "Case of the Market Melee"]
+)
+def test_a_case_that_asks_for_damage_is_left(name):
+    before, after = _records(name)
+    assert after["solve_condition"] == before["solve_condition"]
+    assert after["solve_condition"]["type"] == "Text"
+
+
+@pytest.mark.retirement_canary
+def test_phase_still_leaves_what_solves_the_case_as_text_canary():
+    """RETIRE-READY when it fails: phase reads "<so many> creatures attacked this turn"
+    itself, and the row `so-many-attacked-this-turn` is closed."""
+    assert _records(GATEWAY)[0]["solve_condition"]["type"] == "Text"
 
 
 # ── A battle that is, or was, attacked (CR 508.1b) ───────────────────────────

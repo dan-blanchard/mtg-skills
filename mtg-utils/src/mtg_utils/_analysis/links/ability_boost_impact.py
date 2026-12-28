@@ -1629,7 +1629,7 @@ def _unit_boost(
 ) -> bi.Part:
     """:func:`link_ability_boost` before a rider's own word is asked."""
     if (open_case := bi.solved(link)) is not None:
-        there = bi.both(when, bi.once_solved(card, board))
+        there = bi.both(when, bi.once_solved(card, board, link))
         free = lifted or link.conditional  # the line's own "Solved", which is answered
         got = _unit_boost(
             open_case, card, board, lifted=free, alone=alone, level=level, when=there

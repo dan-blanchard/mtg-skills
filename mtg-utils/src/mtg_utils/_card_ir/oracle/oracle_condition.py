@@ -510,7 +510,8 @@ def _lands_played(read: list) -> Compare | None:
 
 def _attacked(ctx: ParseContext) -> comb.Parser[Condition]:
     """``you attacked this turn``, ``you attacked with <how many> <kind> this turn``. Of
-    any creature phase names no kind."""
+    any creature phase names no kind. ``<how many> <kind> attacked this turn``: whoever
+    controls them, and there phase names it."""
 
     def so_many(read: list) -> Compare:
         _you, many, of, _turn = read
@@ -519,10 +520,18 @@ def _attacked(ctx: ParseContext) -> comb.Parser[Condition]:
             qty["filter"] = of.node()
         return Compare(qty, *_compared(*many))
 
+    def whoevers(read: list) -> Compare:
+        many, of, _attacked = read
+        qty = {"type": "AttackedThisTurn", "scope": "All", "filter": of.node()}
+        return Compare(qty, *_compared(*many))
+
     said = say(lit("you attacked with"), _HOW_MANY, one_kind(ctx), lit("this turn"))
+    theirs_too = say(_HOW_MANY, one_kind(ctx), lit("attacked this turn"))
     at_all = Compare({"type": "AttackedThisTurn", "scope": "Controller"}, "GE", 1)
     return comb.alt(
-        said.map(so_many), comb.value(at_all, lit("you attacked this turn"))
+        said.map(so_many),
+        theirs_too.map(whoevers),
+        comb.value(at_all, lit("you attacked this turn")),
     )
 
 
@@ -1778,9 +1787,41 @@ def type_unread_conditions(rec: dict) -> bool:
     return done
 
 
+# ── What solves a Case ───────────────────────────────────────────────────────
+
+#: In front of what a Case asks at your end step to be solved (CR 720.3a).
+_TO_SOLVE = comb.tag("To solve — ")
+
+
+def _unsolved(rec: dict) -> bool:
+    """Whether phase left what solves the Case ``rec`` as text."""
+    return (rec.get("solve_condition") or {}).get("type") == "Text"
+
+
+def type_what_solves_it(rec: dict) -> bool:
+    """ "To solve — <condition>." where phase left the condition as text and it is read
+    whole: in the form phase gives every other one, a static ability's condition."""
+    printed = str(rec.get("oracle_text") or "")
+    lines = [printed[slice(*span)] for span in doc.lines(printed)]
+    asked = [read[1] for line in lines if (read := _TO_SOLVE.run(line))]
+    if not _unsolved(rec) or len(asked) != 1:
+        return False
+    first, *behind = doc.sentences(asked[0])
+    if not all(doc.is_a_reminder(asked[0][slice(*span)]) for span in behind):
+        return False
+    about = ParseContext()
+    read = whole(condition(about), asked[0][slice(*first)].removesuffix("."))
+    node = lower(read, "static", about) if read else None
+    if node:
+        rec["solve_condition"] = {"type": "Condition", "condition": node}
+    return bool(node)
+
+
 def leaves_a_condition(rec: dict) -> bool:
-    """Whether phase left a static ability's condition of ``rec`` as text."""
-    return any(_unread([rec.get("static_abilities"), rec.get("abilities")]))
+    """Whether phase left as text a static ability's condition of ``rec``, or what
+    solves it."""
+    held = [rec.get("static_abilities"), rec.get("abilities")]
+    return _unsolved(rec) or any(_unread(held))
 
 
-RULES = (type_unread_conditions,)
+RULES = (type_unread_conditions, type_what_solves_it)

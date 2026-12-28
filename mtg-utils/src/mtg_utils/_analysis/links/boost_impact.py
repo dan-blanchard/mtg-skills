@@ -1424,9 +1424,9 @@ def uncounted_ask(link: BoostLink, card: dict) -> str:
 
 def solved(link: BoostLink) -> BoostLink | None:
     """The solved ability of a Case as if the Case were solved, ``None`` for any other
-    link and for a Case solved by what the row (:data:`FURTHER_ROW`) does not name. The
-    row answers the trigger's own "Solved" where the tree says it."""
-    if not link.solved_by or not _solving(link):
+    link and for a Case solved by what neither a count nor the row (:data:`FURTHER_ROW`)
+    names. They answer the line's own "Solved"."""
+    if not link.solved_by or not (_how_often_solved(link) or _solving(link)):
         return None
     if link.condition == holds.IS_SOLVED:
         others = tuple(gate for gate in link.gates if gate != "condition")
@@ -1434,9 +1434,36 @@ def solved(link: BoostLink) -> BoostLink | None:
     return replace(link, solved_by=None)
 
 
-def once_solved(card: dict, board: Board) -> When:
+@functools.cache
+def _solved_cases() -> Mapping[str, Any]:
+    """The pinned counts (``data/solved_cases.json``)."""
+    path = files("mtg_utils").joinpath("data/solved_cases.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _how_often_solved(link: BoostLink) -> Mapping[str, list[float]]:
+    """By the own turn the Case was cast on, the share of your attackers on each own
+    turn after it for which it was solved; empty where nobody counted what solves it."""
+    if not link.solved_by:
+        return {}
+    what, least = link.solved_by
+    return _solved_cases()["solved"].get(what, {}).get(str(least), {})
+
+
+def _solved_by_then(rows: Mapping[str, list[float]], came: int, turn: int) -> float:
+    """The share at own turn ``turn`` of a Case cast on ``came``; 1 with no count."""
+    if not rows:
+        return 1.0
+    counted = [int(turn) for turn in rows]
+    row = rows[str(min(max(came, min(counted)), max(counted)))]
+    return row[min(turn - came, len(row)) - 1]
+
+
+def once_solved(card: dict, board: Board, link: BoostLink) -> When:
     """The share of the turns a Case is out, by own turn, on which it came on an earlier
-    one: it is solved at an end step (CR 720.3a), so never on the turn it comes."""
+    one: it is solved at an end step (CR 720.3a), so never on the turn it comes. Where
+    what solves it is counted, times how often it was solved by then."""
+    rows = _how_often_solved(link)
     out: dict[int, float] = {}
     later: dict[int, float] = {}
     for arrived, weights in arrival_profiles(
@@ -1445,13 +1472,17 @@ def once_solved(card: dict, board: Board) -> When:
         for turn, weight in weights:
             out[turn] = out.get(turn, 0.0) + weight
             if turn > arrived:
-                later[turn] = later.get(turn, 0.0) + weight
+                share = _solved_by_then(rows, arrived, turn)
+                later[turn] = later.get(turn, 0.0) + weight * share
     return lambda turn: later.get(turn, 0.0) / out[turn] if out.get(turn) else 0.0
 
 
 def if_solved(read: Part, link: BoostLink) -> Part:
     """``read``, a solved ability's as if its Case were solved, times the one condition
-    value once for each thing that solves it (row :data:`FURTHER_ROW`)."""
+    value once for each thing that solves it (row :data:`FURTHER_ROW`); as it stands
+    where that was counted (:func:`once_solved`)."""
+    if _how_often_solved(link):
+        return read
     for _thing in range(_solving(link) or 1):
         read = qp.quick(read, qp.row(FURTHER_ROW))
     return read
@@ -6274,7 +6305,7 @@ def link_boosted(
     if link.token:
         return _token_part(link, card, board)
     if (open_case := solved(link)) is not None:
-        there = both(when, once_solved(card, board))
+        there = both(when, once_solved(card, board, link))
         read = link_boosted(open_case, card, board, there, many)
         return if_solved(read, link) if read.value else read
     if link.untaps_attacker and link.held == ATTACHED and link.verb == _STATIC_VERB:

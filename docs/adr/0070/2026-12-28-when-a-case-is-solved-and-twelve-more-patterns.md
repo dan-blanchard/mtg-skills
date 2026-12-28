@@ -7,8 +7,10 @@ nothing; six fields stand in slots of ours.
 **When a Case is solved.** "Solved" in front of a static ability, a replacement or a trigger means that the line works only while the Case
 is solved (CR 702.169b, 702.169c). At v0.148.0 phase says it of activated abilities alone, so that eleven Cases had the last of
 their lines from the turn they came. The static ones now say it as phase's newest version does. A trigger says it in a slot of ours: phase
-has no form for it, and somebody's open request (#12923) is about just that. What solves a Case already weighs its ability where a row of
-the quick pass names it: the word "Solved" is no second step on top. Case of the Gorgon's Kiss is a body from that turn on, as before.
+has no form for it, and somebody's open request (#12923) is about just that. What solves a Case weighs its line, a static one as a
+trigger (`boosts.of_a_solved_case`, `boosts.solves`), and the word "Solved" is no second step on top: by a row of the quick pass, or as often as
+counted (`data/solved_cases.json`), which so far is three or more creatures that attacked in one turn. Case of the Gateway Express gives its +1/+0 from
+the turn after, 2.00 to 1.14. Case of the Gorgon's Kiss is a body from that turn on, as before.
 
 **An attack on a battle** is not every attack: War Historian and Rampaging Geoderm ask for one, in two slots of ours. The numbers read both
 at the seldom step they had for a battle, and the counter Geoderm gives takes the place of its boost then, never both.

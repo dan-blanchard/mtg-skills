@@ -32,9 +32,8 @@ from typing import TYPE_CHECKING
 from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
-from mtg_utils._analysis.links import holds
 from mtg_utils._analysis.links import quick_pass as qp
-from mtg_utils._analysis.links.boosts import solves
+from mtg_utils._analysis.links.boosts import of_a_solved_case, solves
 from mtg_utils._analysis.links.cost_impact import casts_on
 from mtg_utils._analysis.links.creature_body import (
     CreatureBody,
@@ -210,12 +209,9 @@ def _host_died(unit: AbilityUnit) -> bool:
 
 def _solved(tree: ConceptTree, unit: AbilityUnit) -> bool:
     """A Case's solved ability that says what the Case is, solved by cards put into
-    graveyards in one turn (row R2B.G2.o3's seldom step): a static of the solved Case,
-    or phase's effect with no end."""
-    of_the_case = tag_of(getattr(unit.node, "condition", None)) == holds.IS_SOLVED
-    if getattr(unit.node, "entry_onset", None) is None and not of_the_case:
-        return False
-    return (solves(tree) or ("",))[0] in qp.row(ROWS[SOLVED])["things"]
+    graveyards in one turn (row R2B.G2.o3's seldom step)."""
+    things = qp.row(ROWS[SOLVED])["things"]
+    return of_a_solved_case(unit) and (solves(tree) or ("",))[0] in things
 
 
 def steps(tree: ConceptTree) -> tuple[Step, ...]:

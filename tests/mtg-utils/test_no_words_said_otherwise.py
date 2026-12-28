@@ -159,7 +159,8 @@ HOLDS: dict[str, str] = {
         life_at_most lock_auras loyalty_in_decks loyalty_uses mana_use_share max_speed
         narrowing_presence noncreature_supply own_cast_rates own_counts
         own_death_leaves own_deck own_fighter power_bound_keep protection_inputs
-        protection_saves returns returns_at_the_cast second_casts sneak_and_off_turn stay
+        protection_saves returns returns_at_the_cast second_casts sneak_and_off_turn
+        solved_cases stay
         tapped_land_price trick_inputs turn_counts turn_events
         two_way_hybrid ward_share ways_given ways_to_cast""",
     "closed lists of kinds, and the reading a kind of effect gets": """

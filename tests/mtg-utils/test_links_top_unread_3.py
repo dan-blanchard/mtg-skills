@@ -1,7 +1,9 @@
 """What the links and the card numbers make of lines our grammar reads
 (``test_oracle_top_unread_3``): each figure worked by hand, on real cards."""
 
+import hashlib
 from dataclasses import replace
+from importlib.resources import files
 
 import pytest
 
@@ -11,13 +13,19 @@ from mtg_utils._analysis.links import (
     holds,
     rare_conditions,
 )
-from mtg_utils._analysis.links.boosts import card_boost_links
+from mtg_utils._analysis.links.boosts import (
+    card_boost_links,
+    of_a_solved_case,
+    solves,
+)
+from mtg_utils._analysis.links.card_kinds import at_home
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.enters import card_enter_links
 from mtg_utils._analysis.links.impact import BOARDS, link_impact
 from mtg_utils._analysis.signals import extract_signals
 from mtg_utils._analysis.value_readout import card_readout
+from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card, test_card_ir
 
 LIMITED = BOARDS["limited"]
@@ -59,10 +67,72 @@ def test_the_trample_of_a_solved_case_is_no_smaller_for_the_word_solved():
     assert 0 < got == pytest.approx(read(bare, card, LIMITED, lifted=True).value)
 
 
-def test_a_case_solved_by_what_no_row_names_keeps_its_condition():
-    (link,) = card_boost_links(test_card("Case of the Gateway Express"))
-    assert (link.condition, link.conditional) == (holds.IS_SOLVED, True)
-    assert boost_impact.solved(link) is None
+#: sha256 of data/solved_cases.json, written by
+#: ``impact/mend-unread-top-parser-3/make_solved.py``
+SOLVED_CASES = "461e9a70578cf05c4634f4981c4ef8d0a3f1708f0e13d2704e9419e8f0d3b1e2"
+GATEWAY = "Case of the Gateway Express"
+
+
+def test_the_counts_of_solved_cases_are_the_ones_written():
+    raw = files("mtg_utils").joinpath("data/solved_cases.json").read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == SOLVED_CASES
+
+
+def test_a_case_solved_by_three_attackers_is_solved_as_often_as_counted():
+    """Solved for .350 of the attackers its players made while it was out (39,810 games
+    of MKM), and never on the turn it comes; the condition value would be .7."""
+    card = test_card(GATEWAY)
+    (link,) = card_boost_links(card)
+    assert (link.condition, link.solved_by) == (
+        holds.IS_SOLVED,
+        ("AttackedThisTurn", 3),
+    )
+    home = at_home(card, LIMITED)
+    now, always = (
+        boost_impact.link_boosted(one, card, home).value
+        for one in (link, boost_impact.solved(link))  # as if solved from the start
+    )
+    assert 0.28 * always < now < 0.42 * always
+    # by its own cast turns, most of them turns 4 to 6: 1.33 of 3.32 attackers a copy
+    assert 0.9 < _figure(GATEWAY, "boosts", "yours", "points of win chance") < 1.4
+
+
+def test_a_case_is_never_solved_on_the_turn_it_comes():
+    (link,) = card_boost_links(test_card(GATEWAY))
+    out = boost_impact.once_solved(test_card(GATEWAY), LIMITED, link)
+    # cast on turn 2 or 3: the share by turn 5 is .13 to .29, by turn 8 about .55 to .6
+    assert out(2) == 0
+    assert 0 < out(4) < out(5) < 0.2 < out(6) < out(8) < 0.6
+
+
+def test_a_case_nobody_counted_is_read_as_before():
+    """Solved by a total power of eight: the condition value once, by its row."""
+    (link,) = (
+        k
+        for k in card_boost_links(test_card("Case of the Trampled Garden"))
+        if k.held == "turn"
+    )
+    assert link.solved_by == ("PropertyAggregate", 8)
+    out = boost_impact.once_solved(
+        test_card("Case of the Trampled Garden"), LIMITED, link
+    )
+    assert out(3) < out(5) < 0.85 < out(12)  # on every turn but the one it comes
+
+
+@pytest.mark.parametrize(
+    ("name", "origin", "by"),
+    [
+        # a static, a trigger, and the body the Case itself is
+        (GATEWAY, "static", ("AttackedThisTurn", 3)),
+        ("Case of the Crimson Pulse", "trigger", ("HandSize", 0)),
+        ("Case of the Gorgon's Kiss", "static", ("ZoneChangeCountThisTurn", 3)),
+    ],
+)
+def test_one_answer_says_which_line_waits_for_the_case(name, origin, by):
+    (tree,) = trees_for(test_card(name))
+    # (its enters trigger, which works at once, is none of them)
+    assert [u.origin for u in tree.units if of_a_solved_case(u)] == [origin]
+    assert solves(tree) == by
 
 
 def test_what_koya_exiles_is_kept_by_a_price_asked_later():
