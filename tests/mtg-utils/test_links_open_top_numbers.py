@@ -62,14 +62,14 @@ def test_a_chapters_fight_and_a_walkers_cost_your_fighter(name, low, high):
     assert lost.status in ("stated", "quick pass")
 
 
-# invariant: an attack trigger's fight between any two creatures costs nobody named
+# invariant: nobody's loss was read on such a fight before either
 def test_a_fight_of_creatures_nobody_says_are_yours_names_no_loss():
-    card = testkit.test_card("The Super Hero Civil War")
+    """The Curse of Fenric's chapter III has "target Mutant" fight, whosever it is."""
+    card = testkit.test_card("The Curse of Fenric")
     (fight,) = (lk for lk in deaths.card_death_links(card) if lk.verb == "Fight")
     assert fight.chapter
-    if hasattr(fi, "_by_a_permanent"):
-        assert not fi._by_a_permanent(replace(fight, chapter=0))
-        assert not fi._by_a_permanent(replace(fight, route="damage"))
+    assert not fi.costs_its_fighter(card, fight)
+    assert families.YOUR_FIGHTER not in _figures("The Curse of Fenric", "removal")
 
 
 @pytest.mark.parametrize(
