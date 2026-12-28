@@ -262,3 +262,30 @@ def test_a_look_is_nothing_beside_the_free_cast_from_it():
     card = test_card("Cosmic Cube")
     assert card["name"] == "Cosmic Cube"
     assert 1.3 < _figure("Cosmic Cube", DRAWS, "yours") < 2.13
+
+
+# invariant: the slice's first head has it (a mutation of it survived its tests)
+def test_a_payment_of_life_leaves_the_life_gained_to_ask():
+    """Lunar Convocation's third line pays 2 life, so "if you gained and lost life this
+    turn" asks its deck for the gain alone (CR 119.4)."""
+    tree = next(iter(oc._trees(test_card("Lunar Convocation"))))
+    (left,) = oc.left_to_ask(tree, tree.units[2])
+    assert "LifeGained" in repr(left)
+    assert "LifeLost" not in repr(left)
+
+
+# invariant: the base held both as other cards' doing
+def test_another_players_attack_is_not_yours():
+    """Phase writes both as "you attack": Argent Dais takes any player's attack,
+    Trouble in Pairs an opponent's on you."""
+    dais, trouble = test_card("Argent Dais"), test_card("Trouble in Pairs")
+    assert oc.mark(dais, "Argent Dais|1") == oc.PRINTED_ONLY
+    assert oc.mark(trouble, "Trouble in Pairs|0") == oc.PRINTED_ONLY
+
+
+def test_a_prepared_copy_is_not_asked_for_the_spell_its_casts_hold():
+    """Striking Palette was cast .296 times a copy seen; nobody casts it with no spell
+    to copy, so about that many copies, not .58 of them."""
+    name = "Pigment Wrangler // Striking Palette"
+    assert test_card("Pigment Wrangler // Striking Palette")["name"] == name
+    assert 0.26 < _figures(name, EVENTS, "the prepared spell: CopySpell") < 0.31

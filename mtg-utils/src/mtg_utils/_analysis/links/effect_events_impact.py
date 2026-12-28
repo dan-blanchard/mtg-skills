@@ -490,6 +490,17 @@ def _always(_turn: int) -> float:
     return 1.0
 
 
+def _a_counted_copy(card: dict, link: EffectEventLink, board: Board) -> bool:
+    """Whether ``link`` is the spell a card prepares (CR 723.3c), read on the casts of
+    its copy that were counted."""
+    from mtg_utils._analysis.links import faces
+
+    counted = own_counts.of(card) if board.own_counts else None
+    if counted is None or not counted.prepared:
+        return False
+    return faces.copy_mana(card, link.card, board) > 0
+
+
 def _waits_for(
     link: EffectEventLink,
     card: dict,
@@ -561,9 +572,10 @@ def _waits_for(
     if followed is not None:
         # its own trigger has a number in the log: how many of the uses it followed
         out.append(_Share(followed, counted=False))
-    elif waits:
+    elif waits and not _a_counted_copy(card, link, board):
         # "when you next cast an instant or sorcery spell this turn", in the card's
-        # sets; a logged use of an ability was paid for with that spell in hand, or
+        # sets (nobody casts a prepared copy for nothing: its counted casts hold that
+        # spell); a logged use of an ability was paid for with that spell in hand, or
         # with the ability it waits for there to be used
         paid = counted is not None and counted.holds and link.delivery == "activated"
         comes = (

@@ -951,7 +951,7 @@ def is_your_attack(trigger: object) -> bool:
     but what the line asks beside it (:func:`_asks_of_the_attack`) is a deck's own
     (G807)."""
     if attack_trigger_side(trigger) == "you":
-        return True
+        return not _another_may_attack(trigger)
     if not isinstance(trigger, TypedMirrorNode):
         return False
     event, named = trigger_def_event(trigger), ("valid_card", "valid_source")
@@ -968,6 +968,16 @@ def is_your_attack(trigger: object) -> bool:
     )
 
 
+def _another_may_attack(trigger: object) -> bool:
+    """Whether a trigger phase writes as ``YouAttack`` waits for somebody else's attack
+    too: any player's ("whenever two or more creatures attack": it names a player as
+    attacked) or an opponent's ("whenever an opponent attacks you")."""
+    if getattr(trigger, "mode", None) != "YouAttack":
+        return False
+    named = getattr(trigger, "valid_target", None)
+    return tag_of(named) == "Player" or filter_controller_side(named) == "opponents"
+
+
 def _is_unread(trigger: object) -> bool:
     """Whether nobody has read yet what a trigger waits for (phase's ``Unknown`` mode
     keeps its words: Sharae of Numbing Depths, set off by her own tap; Rigo, Streetwise
@@ -979,8 +989,8 @@ def _is_unread(trigger: object) -> bool:
 
 def _asks_of_the_attack(trigger: object, asked: tuple[object, ...]) -> bool:
     """Whether a line your attack sets off asks more of it than that a creature attacks:
-    a kind of attacker ("one or more Elves", "a nontoken creature") or two of them and
-    more. That one attacks alone (CR 506.5) asks nothing of the deck."""
+    a kind of attacker ("one or more Elves", "a nontoken creature"). That one attacks
+    alone (CR 506.5) asks nothing of the deck."""
     watched = trigger_watched(trigger)
     if tag_of(watched) not in (None, "SelfRef") and (
         list_field(watched, "type_filters") != ["Creature"]
@@ -989,11 +999,8 @@ def _asks_of_the_attack(trigger: object, asked: tuple[object, ...]) -> bool:
         return True
     return any(
         tag_of(one) == "AttackersDeclaredCount"
-        and (
-            (getattr(one, "count", 1) or 1) > 1
-            or getattr(getattr(one, "subject", None), "filter", None)
-            not in (None, MISSING)
-        )
+        and getattr(getattr(one, "subject", None), "filter", None)
+        not in (None, MISSING)
         for condition in asked
         for one in iter_typed_nodes(condition)
     )
