@@ -9621,3 +9621,10 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **"If it's attacking a battle, ... instead"** (Rampaging Geoderm) is no node of phase's parse: the parser's.
 - **Life that changes as combat damage is dealt** is filed by the 17Lands logs as combat damage, so a size of life of such a trigger cannot be counted
   from them (Niv-Mizzet, Guildpact is read by the cards of the same X).
+- **The most played rows still read wrong** (left-rest-1; .39% of limited's play in 48 rows, each under .02%): a static or an "if you control" on
+  tokens the card's OTHER half made (At the Door's Dwarfs, Ritual Chamber's Demon); two effects of one trigger on two counts (Sharp-Eyed
+  Rookie's counter and Clue: no shared gate for "bigger than this creature"); a number read as one ("that many": Madame Null; every land gives
+  two: Resonating Lute; nest counters: Twitching Doll); creatures with no abilities in a graveyard (Rise from the Wreck); a land put tapped
+  with a stun counter (Magmatic Hellkite); only the turn's attackers among the tapped ones (Thousand Winds, Caetus).
+- **Eight kicked spells** whose log cannot tell a kicked cast from a plain one keep the lands' and colours' reading (`data/kicked_spells.json`, `meta`).
+- **Gríma Wormtongue's share** (.29, by hand .273) was counted on a list that holds the turn player's casts on both turns.

@@ -180,7 +180,11 @@ from mtg_utils._analysis.links.creature_body import (
     _front_tree,
     card_body,
 )
-from mtg_utils._analysis.links.deaths import card_leave_links, card_meets_narrowing
+from mtg_utils._analysis.links.deaths import (
+    ALL_BUT_ITS_HOST,
+    card_leave_links,
+    card_meets_narrowing,
+)
 from mtg_utils._analysis.links.enters import card_enter_links
 from mtg_utils._analysis.links.impact import (
     LIMITED,
@@ -325,7 +329,7 @@ WITH_COUNTER_ROW = "CN.3"
 #: decks play on a card that is one itself, a keyword counter from its first turn.
 ANOTHER_ROW, ONE_ARM_ROW, STATE_SHARE_ROW = "NB.1", "NB.2", "NB.3"
 CHOSEN_MODE_ROW, ITSELF_ALONE_ROW, FIRST_ROW = "NB.4", "NB.5", "NB.6"
-_NOT_THAT_ONE = frozenset({("Not",), ("DistinctFrom",)})
+_NOT_THAT_ONE = frozenset({("Not",), (ALL_BUT_ITS_HOST,), ("DistinctFrom",)})
 _NEW = ("EnteredThisTurn",)
 #: "tapped creatures you control": your attackers of the turn; "of the chosen color":
 #: one of the row's two colours of a deck (:data:`COLOUR_ROW`).
@@ -3391,6 +3395,18 @@ def _used_before(link: BoostLink, card: dict, board: Board) -> When:
     return lambda turn: min(1.0, sum(q for t, q in uses if t < turn) / came)
 
 
+def before_its_other_arm(unit: str, card: dict, board: Board) -> When | None:
+    """The share of the uses of the ability ``unit`` that are the first of its two arms,
+    where the second is a placement the first opens (:func:`_after_the_other_arm`): what
+    the uses before leave of each turn. ``None`` for any other ability."""
+    for link in card_boost_links(card):
+        if link.unit == unit and _after_the_other_arm(link):
+            free = own_counts.on(card, answered(link), board)
+            used = _used_before(free, card, board)
+            return lambda turn, used=used: 1 - used(turn)
+    return None
+
+
 def token_stay(
     turn: int, board: Board, *, one_turn: bool
 ) -> tuple[tuple[int, float], ...]:
@@ -3586,6 +3602,58 @@ def _entered_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part
     return qp.marked(part, qp.row(ENTERED_ROW))
 
 
+#: The word of a static read by :func:`grown_to_it`.
+GROWN_TO_IT = (
+    "as often as the card's own lines have put so many counters on it: LOW, other cards"
+    " put them there too"
+)
+
+
+def grown_to_it(link: BoostLink, card: dict, board: Board) -> When | None:
+    """The chance on each own turn that the +1/+1 counters the card's own lines put on
+    it are as many as its static asks ("As long as Vadmir has four or more +1/+1
+    counters on it"), which ``fed.tallied`` leaves to whatever else puts them: each line
+    at the counters this number reads of it, even over the copies out, each copy's own
+    from the turn after it came. ``None`` where no line of its own puts one there."""
+    from mtg_utils._analysis.links import nth_event
+
+    least = dict(link.condition_reads).get("threshold")
+    at = gates.unit_of(card, link)
+    if link.condition not in NOT_AS_IT_COMES or link.verb != _STATIC_VERB or not least:
+        return None
+    cond = None if at is None else getattr(at[0].units[at[1]].node, "condition", None)
+    named = getattr(getattr(cond, "counters", None), "data", None)
+    if isinstance(named, str) and named != "P1P1":
+        return None  # a shield counter, a Spacecraft's charge
+    placed: dict[int, float] = {}
+    for one in card_boost_links(card):
+        mine = one.who == "self" and one.held == COUNTER and one.counter == "P1P1"
+        if not mine or one.unit == link.unit or one.conditional:
+            continue
+        uses = _profile(own_counts.on(card, one, board), card, board, [])[0]
+        whole = math.fsum(q for _turn, q in uses)
+        events = link_boosted(one, card, board).events
+        for turn, q in uses:
+            placed[turn] = placed.get(turn, 0.0) + (q * events / whole if whole else 0)
+    if not any(placed.values()):
+        return None
+    copies = arrival_profiles(printed_value(card), board, stays_as(card))
+    out: dict[int, float] = {}
+    for _came, turns in copies:
+        for turn, weight in turns:
+            out[turn] = out.get(turn, 0.0) + weight
+
+    def rate(turn: int) -> float:
+        return placed.get(turn, 0.0) / out[turn] if out.get(turn) else 0.0
+
+    held: dict[int, float] = {}
+    for came, turns in copies:
+        for turn, weight in turns:
+            there = nth_event.reached(least, rate, came, turn)
+            held[turn] = held.get(turn, 0.0) + weight * there
+    return lambda turn: held[turn] / out[turn] if out.get(turn) else 0.0
+
+
 def holding(
     link: BoostLink, card: dict, board: Board, *, said: str = ""
 ) -> When | None:
@@ -3595,7 +3663,7 @@ def holding(
     own lines (``fed.tallied``). ``said``: the kind as the line says it, where the
     caller reads "it" as one you have (:func:`rider_holds`)."""
     if link.asks is None:
-        return fed.tallied(link, card, board)
+        return fed.tallied(link, card, board) or grown_to_it(link, card, board)
     if (left := gates.missed(link, card)) is not None:
         return gates.when(left, printed_value(card), board, stays_as(card))
     kind, least, others = link.asks
@@ -6433,7 +6501,9 @@ def link_boosted(
         said = link.asks[0] if link.asks else ""
         if word in _CONDITIONS and not said and fed.is_logged(link, card, board):
             link = own_counts.on(card, link, board)
-        if word in _CONDITIONS and (said or fed.tallied(link, card, board)):
+        if word in _CONDITIONS and (
+            said or fed.tallied(link, card, board) or grown_to_it(link, card, board)
+        ):
             # a haste is worth its arrival turn: the chance on that turn is counted
             read = link_boosted(answered(link), card, board, when)
             if read.word == NO_GAIN:
@@ -6456,7 +6526,7 @@ def link_boosted(
                     return replace(now, word=CONDITIONAL_HASTE)
                 part = on_its_turns(read, now)
                 if link.asks is None:
-                    told = fed.tally_word(link, card, board)
+                    told = fed.tally_word(link, card, board) or GROWN_TO_IT
                     part = replace(part, marks=(*part.marks, told))
                 return part
         if word in _CONDITIONS and (things := things_asked(link)):
@@ -6832,13 +6902,43 @@ def _all_on_one(links: Sequence[BoostLink]) -> BoostLink | None:
     return replace(first, keywords=keywords)
 
 
+#: The two arms of "put a counter on target creature. If it's a Human, put two on it
+#: instead" (``outcomes.Branch.kind``).
+_INSTEAD = "instead"
+
+
+def _arms_apart(
+    parts: tuple[Part, ...], links: tuple[BoostLink, ...]
+) -> tuple[Part, ...]:
+    """``parts`` with the counters of an "instead"'s first arm placed on the uses its
+    second leaves: on each use one of the two is done (CR 614.1a), and how often it is
+    the second is what that one's own part was read at, over the first's uses."""
+    out = list(parts)
+    for at, (part, link) in enumerate(zip(parts, links, strict=True)):
+        groups = {(b.kind, b.group) for b in link.branch if b.arm == "rest"}
+        taken = [
+            one.events / lk.count
+            for one, lk in zip(parts, links, strict=True)
+            if one.events and lk.count
+            for b in lk.branch
+            if b.arm == "taken" and b.kind == _INSTEAD and (b.kind, b.group) in groups
+        ]
+        if len(taken) != 1 or not part.events or not link.count:
+            continue
+        left = max(0.0, 1 - taken[0] * link.count / part.events)
+        out[at] = replace(part, value=part.value * left, events=part.events * left)
+    return tuple(out)
+
+
 def boosted(card: dict, board: Board) -> Boosted:
     """``card``'s boost number for +1/+1 counters on ``board``: every boost
     link's :class:`Part`, the sized ones' points added over separate abilities and over
     the instructions of one use (:func:`_marks_beside`), the counters placed beside
     (INFO)."""
     links = counter_links(card)
-    parts = tuple(link_boosted(link, card, board) for link in links)
+    read = tuple(link_boosted(link, card, board) for link in links)
+    parts = _arms_apart(read, links)
+    added = frozenset({_INSTEAD}) if parts != read else frozenset()
     # a growth read at its event's own rate waits on nothing the sum need cap it for
     links = tuple(_rated(lk) if _grows(lk, card, board) else lk for lk in links)
     sized: list[tuple[float, BoostLink]] = []
@@ -6886,7 +6986,7 @@ def boosted(card: dict, board: Board) -> Boosted:
     # one that shares its ability with another link (a group's, one static's two
     # arms) stays a best-of with it, never counted twice
     beside = _marks_beside(card, board)
-    sized = outcomes_weighed(sized, board, frozenset(), beside, card)
+    sized = outcomes_weighed(sized, board, added, beside, card)
     shared = {link.ability for _v, link in sized}
     sized += [pair for pair in own if pair[1].ability in shared]
     own = [pair for pair in own if pair[1].ability not in shared]

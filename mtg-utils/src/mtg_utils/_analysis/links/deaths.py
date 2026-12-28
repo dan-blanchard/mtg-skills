@@ -1877,6 +1877,12 @@ _NOT_NARROWING: frozenset[str] = frozenset(
 )
 
 
+#: "Target creature other than enchanted creature", as a narrowing token.
+ALL_BUT_ITS_HOST = "Not:host"
+#: What names the creature the card itself is on.
+_ON_ITS_HOST = frozenset({"EnchantedBy", "EquippedBy"})
+
+
 def _spares_commanders(prop: object) -> bool:
     """Whether a filter predicate leaves out only the commanders ("except for
     commanders", "noncommander creature"): no narrowing. A limited game has none (CR
@@ -1885,6 +1891,15 @@ def _spares_commanders(prop: object) -> bool:
     (HIGH by it, digest G743 (7))."""
     return tag_of(prop) == "Not" and (
         tag_of(getattr(prop, "prop", None)) == "IsCommander"
+    )
+
+
+def _all_but_its_host(prop: object) -> bool:
+    """Whether a filter predicate leaves out only the creature the card itself is on
+    ("target creature other than enchanted creature"): one permanent, as "another" does,
+    and no kind the rest must be."""
+    return tag_of(prop) == "Not" and (
+        tag_of(getattr(prop, "prop", None)) in _ON_ITS_HOST
     )
 
 
@@ -1933,6 +1948,8 @@ def _narrowing_token(prop: object) -> str:
         # "Choose up to one creature. Destroy the rest." (Duneblast): all but
         # the one its player chose (phase's ``Not{InTrackedSet}``)
         return "Not:chosen"
+    if _all_but_its_host(prop):
+        return ALL_BUT_ITS_HOST
     if (
         tag == "SharesQuality"
         and getattr(prop, "reference", None) is None

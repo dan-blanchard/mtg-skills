@@ -157,7 +157,7 @@ from mtg_utils._analysis.links.mana_impact import (
     tapped_price_on,
 )
 from mtg_utils._analysis.links.mana_impact import card_use_turns as mana_use_turns
-from mtg_utils._analysis.links.outcomes import add, combine, taken
+from mtg_utils._analysis.links.outcomes import add, combine, taken, turned_down
 from mtg_utils._card_ir.crosswalk import tag_of
 from mtg_utils._card_ir.trees import trees_for
 
@@ -645,7 +645,7 @@ def chance(link: LifeLink, *, note: Note = None) -> float:
     if not (route == "pay" and surface in _PAID_ON_USE):
         _note(note, "delivered_share")
         share = float(_figure("delivered_share", "value"))
-    arm = taken(link.branch) is not None
+    arm = taken(link.branch) is not None or turned_down(link)
     if arm or link.conditional:
         share *= _condition(note)
     kept = rare_conditions.their_answer(link, "life")

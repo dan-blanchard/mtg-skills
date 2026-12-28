@@ -520,9 +520,44 @@ def _lowers_another(one: BoostLink, link: BoostLink) -> bool:
     )
 
 
+def _rows(link: BoostLink) -> tuple[tuple[object, str], ...]:
+    """The rows of a die's results table ``link`` stands in, as (which roll, row)."""
+    return tuple((b.group, b.arm) for b in link.branch if b.kind == "die" and b.share)
+
+
+def _by_their_rows(
+    parts: tuple[bi.Part, ...], links: list[BoostLink]
+) -> tuple[bi.Part, ...]:
+    """``parts`` with the rows of one die's table as one use (CR 706.3a): each row's
+    worth, which each of its links read whole, at the share of the faces it covers, all
+    of them on the first link that has any."""
+    out = list(parts)
+    first: dict[object, int] = {}
+    seen: set[tuple[object, str]] = set()
+    for at, (part, link) in enumerate(zip(parts, links, strict=True)):
+        row = next(iter(_rows(link)), None)
+        if row is None or not (part.value or part.life):
+            continue
+        share = 0.0 if row in seen else link.branch[0].share or 0.0
+        seen.add(row)
+        head = first.setdefault(row[0], at)
+        held = replace(part, value=0.0, life=0.0) if head == at else out[head]
+        out[at] = replace(part, value=0.0, life=0.0)
+        out[head] = replace(
+            held,
+            value=held.value + part.value * share,
+            life=held.life + part.life * share,
+        )
+    return tuple(out)
+
+
 def _together(one: BoostLink, other: BoostLink) -> bool:
     """Whether one use of a modal ability does both (CR 700.2a): not two options of a
-    choice that takes one ("choose one": +2/+0, or menace and haste)."""
+    choice that takes one ("choose one": +2/+0, or menace and haste), nor two rows of
+    one die's table (CR 706.3a)."""
+    mine, theirs = dict(_rows(one)), dict(_rows(other))
+    if any(theirs.get(die, row) != row for die, row in mine.items()):
+        return False
     apart = one.option is not None and other.option is not None
     return not apart or one.option == other.option or one.option.chosen > 1
 
@@ -2380,7 +2415,8 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
     keyword for the turn (:func:`spell_keyword`), beside the counter the boost number
     reads, never the better of the two."""
     links = [lk for lk in card_boost_links(card) if ability_link(lk, card)]
-    parts = tuple(link_ability_boost(lk, card, board) for lk in links)
+    read = tuple(link_ability_boost(lk, card, board) for lk in links)
+    parts = _by_their_rows(read, links)
     once: dict[tuple[str, bool], tuple[bi.Part, BoostLink]] = {}
     for p, lk in zip(parts, links, strict=True):
         # haste is asked for on the turn the card comes, a choice's other keywords on

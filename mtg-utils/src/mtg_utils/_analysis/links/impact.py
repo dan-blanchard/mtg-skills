@@ -55,6 +55,7 @@ from mtg_utils._analysis.links.bodies import (
     card_body_links,
 )
 from mtg_utils._analysis.links.deaths import (
+    ALL_BUT_ITS_HOST,
     ARMS_READ_KINDS,
     BAR_NEXT_TURN,
     BAR_SOURCE,
@@ -2349,6 +2350,9 @@ class Board:
             # all but one creature its player chose: the one kept is theirs
             # (stated), so every opposing creature
             "Not:chosen": 1.0,
+            # all but the creature the card is on: one permanent, as "another" leaves
+            # out one, and no kind the rest must be
+            ALL_BUT_ITS_HOST: 1.0,
             "Historic": self.historic,
             "NotHistoric": 1 - self.historic,
             "EnteredThisTurn": self.entered_this_turn,

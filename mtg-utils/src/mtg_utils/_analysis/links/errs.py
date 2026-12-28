@@ -13,7 +13,9 @@ condition's negation (``not:``) the direction turns round; of "this or that" eac
 says its own.
 
 The other words come otherwise: :data:`OWN_COLOUR`, :data:`HALF_OF_A_TYPE`,
-:data:`A_SECOND_LAND`, :data:`AN_EMPTY_HAND`, :data:`A_TAP_OF_ANOTHER`, :data:`WORN`,
+:data:`A_SECOND_LAND`, :data:`AN_EMPTY_HAND`,
+:data:`A_LIFE_OF_ITS_OWN`, :data:`A_CARD_SET_ASIDE`,
+:data:`A_TAP_OF_ANOTHER`, :data:`WORN`,
 :data:`TO_USE`, :data:`SCRIED_FOR`, :data:`ONE_OF_THE_LEFT` and those of
 :func:`_of_what_it_does` are built here, and a draw of two to the X cards says both
 directions of its own row (``how_many.TWO_TO_X_ROW``, ``says``).
@@ -25,6 +27,7 @@ import functools
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.links import (
+    fed,
     gates,
     growing,
     having,
@@ -35,6 +38,7 @@ from mtg_utils._analysis.links import (
     own_casts,
     own_counts,
     own_deck,
+    rare_conditions,
     token_counts,
 )
 from mtg_utils._analysis.links import quick_pass as qp
@@ -184,6 +188,26 @@ AN_EMPTY_HAND = Err(
 )
 
 
+#: Your life above its start as often as the average deck's (``rare_conditions``),
+#: for a card that gains life itself: Elenda, Saint of Dusk has lifelink.
+A_LIFE_OF_ITS_OWN = Err(
+    "CR 702.15b",
+    LOW,
+    "your life above its start as often as the average deck's: the life the card gains"
+    " itself keeps it there longer",
+)
+
+
+#: A hideaway's card, played once its card's other line may (``gates.PLAYED_LATER``):
+#: Rabble Rousing's ten creatures, five of them its own tokens.
+A_CARD_SET_ASIDE = Err(
+    "CR 702.75a",
+    LOW,
+    "the card set aside is played as often as the average deck meets what that asks:"
+    " what the card's own lines bring to it is not counted",
+)
+
+
 #: Mana whose price is another permanent's tap (Gene Pollinator), no use of which the
 #: log lists.
 A_TAP_OF_ANOTHER = Err(
@@ -208,6 +232,12 @@ def _of_its_loss(err: Err) -> Err:
     """A row of what spares a card discarded ("discard a card unless you control another
     creature with power 2 or less"), said of the cards left: the other way."""
     return err._replace(way=_TURNED.get(err.way, err.way))
+
+
+def _gains_as_it_hits(link: object, card: dict) -> bool:
+    """Whether the card's own hits gain it life (CR 702.15b)."""
+    at = gates.unit_of(card, link)
+    return at is not None and fed.gains_as_it_hits(at[0])
 
 
 def _waits_for_an_empty_hand(gate: Gate, board: Board) -> bool:
@@ -514,8 +544,13 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     if getattr(link, "loss_if", False):
         of_held = [_of_its_loss(err) for err in of_held]
     found += of_held
+    waits = getattr(gates.on(link, card), "waits_for", None) or ()
+    set_aside = any(gate.kind == gates.PLAYED_LATER for gate in waits)
+    found += [A_CARD_SET_ASIDE] if set_aside else []
     small = any(_waits_for_an_empty_hand(gate, board) for gate in held)
     found += [AN_EMPTY_HAND] if small else []
+    above = any(gate.kind == rare_conditions.ABOVE_THE_START for gate in held)
+    found += [A_LIFE_OF_ITS_OWN] if above and _gains_as_it_hits(link, card) else []
     if isinstance(link, ManaLink) and COST_WORDS["TapCreatures"] in link.unpriced:
         found.append(A_TAP_OF_ANOTHER)
     found += [TO_USE] if not whole and gates.uncounted_to_use(link, card) else []
@@ -564,6 +599,8 @@ def said(errs: Iterable[Err]) -> tuple[str, ...]:
 
 __all__ = [
     "AN_EMPTY_HAND",
+    "A_CARD_SET_ASIDE",
+    "A_LIFE_OF_ITS_OWN",
     "A_SECOND_LAND",
     "A_TAP_OF_ANOTHER",
     "BLOCKS_ONE_KIND",

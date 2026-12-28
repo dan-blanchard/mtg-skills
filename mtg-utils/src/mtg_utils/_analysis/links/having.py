@@ -414,6 +414,14 @@ def life_at_most(most: int, board: Board, turn: int) -> float | None:
     return row[most - 1] if counted_on(board) and 0 < most <= len(row) else None
 
 
+def life_above_the_start(board: Board, turn: int) -> float | None:
+    """The counted chance that your life is above its starting total as your own turn
+    ``turn`` starts: the rest of :func:`life_at_most` at the table's last life, the one
+    limited starts with."""
+    held = life_at_most(len(_on(_lives()["at_most"], turn)), board, turn)
+    return None if held is None else 1 - held
+
+
 def enters(row: str) -> Mapping[str, Any] | None:
     """How often a round a creature of the kind an event row names enters under your
     control (:data:`ENTERS`); ``None`` for any other row or a kind not counted."""

@@ -60,6 +60,8 @@ ROW = "R2B.G3.o3"
 BOTH_SPELLS = "an instant and a sorcery in your graveyard"
 THEIR_LIFE = "an opponent's life at most"
 MUCH_LIFE = "your life high, an opponent's at most"
+#: ``having.life_above_the_start``.
+ABOVE_THE_START = "your life above its starting total"
 ADVENTURE = "a card with an Adventure in exile"
 DECLINED = "an offer of the same ability not taken up"
 A_BATTLE = "an attack on a battle"
@@ -70,7 +72,7 @@ DONE = "done by the line itself"
 COLOURED = "a card looked at with several coloured symbols in its cost"
 #: The things nobody counts at all: the ladder's step alone.
 _BY_STEP = frozenset({ADVENTURE, DECLINED, A_BATTLE, THIRD_TIME, THREE_COLOURS, DONE})
-KEYS = _BY_STEP | {BOTH_SPELLS, COLOURED, THEIR_LIFE, MUCH_LIFE}
+KEYS = _BY_STEP | {BOTH_SPELLS, COLOURED, THEIR_LIFE, MUCH_LIFE, ABOVE_THE_START}
 #: The row of a condition on what the same line has just done.
 OWN_LINE_ROW = "W5.own_line"
 #: The instructions that take a creature: yours, where you have one.
@@ -124,6 +126,9 @@ def asks(cond: object) -> tuple[str, int, bool] | None:
     other."""
     if _life(cond) == ("Opponent", "LE"):
         return (THEIR_LIFE, _number(cond), False)
+    than = getattr(getattr(cond, "rhs", None), "qty", None)
+    if _life(cond) == ("Controller", "GT") and tag_of(than) == "StartingLifeTotal":
+        return (ABOVE_THE_START, 1, False)
     asked = _qty(cond)
     if tag_of(asked) == "ManaSymbolsInManaCost" and _number(cond) > 1:
         many = getattr(cond, "comparator", "") == "GE"
@@ -325,6 +330,10 @@ def chance(key: str, number: int, board: Board) -> Callable[[int], float] | None
     if key == COLOURED:
         shown = float(coloured_symbols()["at_least"].get(str(number), 0))
         return lambda _turn: shown * (1 - board.hand_land_share)
+    if key == ABOVE_THE_START:
+        counted = having.life_above_the_start(board, 1) is not None
+        above = having.life_above_the_start
+        return (lambda turn: above(board, turn) or 0.0) if counted else None
     if having.life_at_most(number, board, 1) is None:
         return None
     return lambda turn: rest * (having.life_at_most(number, board, turn) or 0.0)

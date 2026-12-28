@@ -516,10 +516,11 @@ def test_a_feeding_line_with_a_condition_of_its_own_is_not_counted() -> None:
 @pytest.mark.parametrize(
     ("name", "want"),
     [
-        # "as long as this has three (four) or more +1/+1 counters on it": the number of
-        # a growing body reads that threshold itself, and the tally leaves it alone
-        ("Skyknight Squire", 3.225),
-        ("Vadmir, New Blood", 2.143),
+        # "as long as this has three (four) or more +1/+1 counters on it": other cards put
+        # such counters too, so the tally leaves it to the counters this number reads of
+        # the card's own lines (``boost_impact.grown_to_it``)
+        ("Skyknight Squire", 2.83),
+        ("Vadmir, New Blood", 0.937),
     ],
 )
 def test_a_threshold_of_its_own_plus_one_counters_is_no_tally(name, want):

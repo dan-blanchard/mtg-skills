@@ -2551,6 +2551,7 @@ def _generic_links(
                 condition=_condition(unit, node, st),
                 second_of=_second_of(unit, node),
                 instruction=terms.place_of(tree, node),
+                branch=_die_row(tree, node),
                 acts_on=terms.acts_on(tree, node, affected),
                 each_of=_each_of(unit, node),
                 price=price_of(unit, node),
@@ -4064,6 +4065,14 @@ def _key_facts(tree: ConceptTree, keys: list[str], key: str) -> dict[str, Any]:
             (n for u in held if (n := energy_others(tree, u)) is not None), None
         ),
     }
+
+
+def _die_row(tree: ConceptTree, node: object) -> tuple[Branch, ...]:
+    """The row of a die's results table the instruction ``node`` stands in (CR 706.3),
+    with the share of the faces it covers; none outside one."""
+    found = terms.site(tree, node)
+    rows = legacy.branches(found) if found is not None else ()
+    return tuple(one for one in rows if one.kind == "die")
 
 
 def _branch_of(unit: AbilityUnit, node: object) -> str:

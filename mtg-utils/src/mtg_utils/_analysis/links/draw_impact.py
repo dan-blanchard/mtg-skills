@@ -157,6 +157,7 @@ from mtg_utils._analysis.links.outcomes import (
     add,
     combine,
     taken,
+    turned_down,
     weighed,
 )
 from mtg_utils._card_ir.crosswalk.reads import WAITS_NTH, tag_of
@@ -1622,7 +1623,8 @@ def delivered_share(link: DrawLink, *, note: Note = None) -> float:
     if (given := rare_conditions.their_answer(link, "card")) is not None:
         _note(note, rare_conditions.THEIR_CHOICE)
         return share * given
-    if link.opponent_decides and not (gated and taken(link.branch) is not None):
+    arm = taken(link.branch) is not None or turned_down(link)
+    if link.opponent_decides and not (gated and arm):
         # their choice beside the line's own condition (the arm they pick is one)
         taken_up = _condition(note)
         share *= 1 - taken_up if link.in_place else taken_up

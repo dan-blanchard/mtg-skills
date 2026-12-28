@@ -10838,6 +10838,18 @@ def is_made_tokens_end(trigger: object, holder: object) -> bool:
     )
 
 
+def is_its_own_end(trigger: object, holder: object) -> bool:
+    """Whether TRIGGER, an ability the card gives ITSELF ("As long as you
+    control another Wizard, this creature has 'When this creature dies, draw a
+    card'"), goes off as the card leaves the battlefield: HOLDER is the card."""
+    return (
+        isinstance(trigger, TypedMirrorNode)
+        and tag_of(holder) == "SelfRef"
+        and trigger_def_event(trigger) in SELF_LEAVE_EVENTS
+        and tag_of(getattr(trigger, "valid_card", None)) == "SelfRef"
+    )
+
+
 def chapter_number(node: object) -> int:
     """The chapter a Saga's ability goes off at (CR 715.2b), 0 for any other
     ability. phase's MISSING mark is truthy: only an int is a chapter's number."""

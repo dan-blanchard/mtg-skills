@@ -121,6 +121,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     given_as_offered,
     given_instead,
     instruction_player,
+    is_its_own_end,
     is_made_tokens_end,
     is_self_cast_trigger,
     is_self_enters_trigger,
@@ -141,6 +142,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     static_mode_tag,
     tag_of,
     token_creator_side,
+    trigger_def_event,
     triggers_only_once,
     unit_repeats,
     waits_for_a_nth_counter,
@@ -5409,7 +5411,9 @@ def _granted_links(
                     if kind == "emblem"
                     else f"granted:{'token' if kind == 'token' else 'triggered'}"
                 )
-                body_way = _Way(delivery, repeatable=True)
+                if own_end := kind == "granted" and is_its_own_end(body, given_to):
+                    delivery = f"triggered:{trigger_def_event(body)}"
+                body_way = _Way(delivery, repeatable=not own_end)
             else:
                 root = body
                 activated = getattr(body, "kind", None) in (None, MISSING, "Activated")
@@ -5441,7 +5445,7 @@ def _granted_links(
                 else ()
             )
             costs, life, discards, random = _leaf_costs(leaves)
-            ends = is_made_tokens_end(body, given_to)
+            ends = is_made_tokens_end(body, given_to) or is_its_own_end(body, given_to)
             event = how_often.of_another(
                 tree,
                 given_to if kind == "token" else None,

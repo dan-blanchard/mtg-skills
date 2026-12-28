@@ -111,8 +111,9 @@ def _figure(name, family, part):
         # one copy's sacrifice gains the 4 life once: .81 casts of it at most, .95
         # delivered, .7 of them emptied of their counters: under 3.08
         ("Dawn of a New Age", "life", "yours", 2.154),
-        # one card exiled by hideaway, a copy that was cast .893
-        ("Clive's Hideaway", "draw", "yours", 0.89),
+        # one card exiled by hideaway, a copy that was cast .893, played once you control
+        # four legendary creatures: .01 of the average deck's (``gates.PLAYED_LATER``)
+        ("Clive's Hideaway", "draw", "yours", 0.00954),
         # its death takes 3, .445 a copy, .95 delivered: face up and turned up have the
         # line both, and one count
         ("Hunted Bonebrute", "life", "theirs", 1.269),

@@ -51,7 +51,7 @@ from mtg_utils._analysis.links import (
 )
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.answers import NO_CONDITION
-from mtg_utils._analysis.links.boost_impact import holding
+from mtg_utils._analysis.links.boost_impact import before_its_other_arm, holding
 from mtg_utils._analysis.links.boosts import PAID_THEN, BoostLink
 from mtg_utils._analysis.links.cost_impact import own_casts
 from mtg_utils._analysis.links.deaths import _narrowing
@@ -126,6 +126,8 @@ MOST_TARGETS = (
 PAID_EACH_TIME = (
     "stated: an optional payment read as paid at the condition value (HIGH)"
 )
+#: A win that waits for an opponent to lose, on a board of one opponent.
+WON_ALREADY = "a win as the one opponent loses: the game is won already (CR 104.2a)"
 NEXT_SPELL = (
     "stated: waits for your next instant or sorcery that turn, at your counted casts"
 )
@@ -144,6 +146,7 @@ MELD = "Meld"
 
 WORDS: tuple[str, ...] = (
     NEXT_SPELL,
+    WON_ALREADY,
     PICKY,
     UNREAD_SIDE,
     OPPONENT_DECIDES,
@@ -270,8 +273,14 @@ def _each(card: dict, link: EffectEventLink, board: Board, turn: int) -> float:
     return sum(n * share for n, share in how_many.x_paid(other, symbols, board, turn))
 
 
-def zero_word(card: dict, link: EffectEventLink, _board: Board) -> str:
+#: The win :data:`WON_ALREADY` is a zero of.
+_AS_ONE_LOSES = ("WinTheGame", "triggered:losesgame")
+
+
+def zero_word(card: dict, link: EffectEventLink, board: Board) -> str:
     """Why this number counts ``link`` 0 by its own facts, or ``""``."""
+    if (link.verb, link.delivery) == _AS_ONE_LOSES and board.opponents <= 1:
+        return WON_ALREADY
     if link.delivery == _STATIC:
         return GRANTED
     if link.alongside and link.dropped_condition:
@@ -509,6 +518,10 @@ def _waits_for(
     if not link.conditional and (arm := taken(link.branch)) is not None:
         # the arm an "instead" or an "if you don't" gives: the condition's value, once
         out.append(_Share(arm_value(arm, board.conditional), counted=False))
+    if any((arm.kind, arm.arm) == ("otherwise", "rest") for arm in link.branch) and (
+        first := before_its_other_arm(link.unit, card, board)
+    ):
+        out.append(_Share(first, counted=False))
     if link.takes:
         out.append(
             _Share(lambda t: in_your_hand(link.takes, t, link.delivery), offered)
@@ -838,6 +851,7 @@ __all__ = [
     "QUICK",
     "TARGET_PLAYER",
     "UNREAD_SIDE",
+    "WON_ALREADY",
     "WORDS",
     "X_COUNT",
     "Events",

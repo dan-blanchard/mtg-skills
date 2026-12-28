@@ -228,6 +228,16 @@ def free_decline(branch: Branch) -> bool:
     return branch.kind == "if_not" and branch.held is True
 
 
+def turned_down(link: object) -> bool:
+    """Whether ``link`` is what comes where ANOTHER player turns an offer down ("Target
+    opponent may sacrifice a permanent. If they don't, they lose 2 life and you draw a
+    card"): the condition it waits for is their choice itself, one question (CR 608.2d),
+    never the choice and then the condition."""
+    offers = getattr(link, "opponent_decides", False)
+    arms = getattr(link, "branch", ())
+    return offers and any((a.kind, a.arm) == ("if_not", "taken") for a in arms)
+
+
 def forced_arm(branch: Branch, opponents: int | None) -> str | None:
     """The outcome of a vote its controller forces on a board of one opponent
     (the owner's vote ruling, the seventh grilling: "on a two-player board it

@@ -44,6 +44,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     fixed_count,
     gating_wrappers,
     iter_typed_nodes,
+    linked_exile_uses,
     list_field,
     restricting_conditions,
     since_your_last_turn,
@@ -123,6 +124,9 @@ MISSED = "what the same line offered first did not come"
 _IF_MISSED = frozenset(
     {"Not(ZoneChangedThisWay)", "Not(EffectOutcome[OptionalEffectPerformed])"}
 )
+#: The kind of a gate on what the ability asks that plays the card a hideaway set aside
+#: (its verb): :func:`_played_later`.
+PLAYED_LATER, _SET_ASIDE = "what plays the card set aside asks", "HideawayConceal"
 #: The quick pass's row of such a price in a colour its card does not ask.
 OTHER_COLOUR_ROW = "R2K.G9.e7"
 
@@ -272,6 +276,26 @@ def _levelled(
             out[turn] = out.get(turn, 0.0) + weight * (now - before if once else now)
             before = now if once else 0.0
     return tuple(sorted(out.items()))
+
+
+def _ever_met(gate: Gate, mana_value: float, board: Board, stays: Stays) -> When | None:
+    """By the own turn a permanent came on, the chance that what :data:`PLAYED_LATER`
+    asks (``first``) is met on some turn it is out: what each turn adds to the chance,
+    at the share of the copies still there."""
+    from mtg_utils._analysis.links.impact import arrival_profiles
+
+    there = when(cast("Gate", gate.first), mana_value, board, stays)
+    if there is None:
+        return None
+    ever: dict[int, float] = {}
+    for came, turns in arrival_profiles(mana_value, board, stays):
+        met = most = 0.0
+        for turn, weight in turns:
+            met += weight * max(0.0, there(turn) - most)
+            most = max(most, there(turn))
+        out = dict(turns).get(came, 0.0)
+        ever[came] = met / out if out else 0.0
+    return lambda turn: ever.get(turn, 0.0)
 
 
 def gained(gate: Gate, mana_value: float, board: Board, stays: Stays) -> Profile:
@@ -472,6 +496,8 @@ def when(gate: Gate, mana_value: float, board: Board, stays: Stays) -> When | No
     kind, least = gate.kind, gate.least
     if gate.when == ITS_EVENT:
         return lambda _turn: 1.0
+    if kind == PLAYED_LATER:
+        return _ever_met(gate, mana_value, board, stays)
     if kind == PUMPED_DIES:
         return lambda _turn: pumped_share(gate)
     if kind == FORAGE:
@@ -2040,6 +2066,24 @@ def modes_open(link: object, card: dict, board: Board) -> When | None:
     return when(gate, printed_value(card), board, stays_as(card))
 
 
+def _played_later(
+    card: dict, tree: ConceptTree, index: int, link: object
+) -> Gate | None:
+    """What the card a hideaway set aside waits for (CR 702.75a): the condition of the
+    ability of the same card that plays it (CR 607.2a), met once while the permanent is
+    out. ``None`` where that one asks nothing else, or something nobody counts."""
+    from mtg_utils._analysis.links.deaths import unit_delivery
+
+    for unit, effect in linked_exile_uses(tree, tree.units[index]):
+        way = _way_to(tree, unit, effect, _of_the_clauses(unit.node))
+        asked = _parts(way[0]) if way and way[1] else []
+        its_own = replace(cast("Any", link), delivery=unit_delivery(unit, tree))
+        gate = _gate(asked[0], card, its_own) if len(asked) == 1 else None
+        if gate is not None:
+            return Gate(PLAYED_LATER, first=gate)
+    return None
+
+
 def on[L](link: L, card: dict) -> L:
     """``link`` read past the condition its gates (its family's ``waits_for`` field)
     answer, the gates on it: what else the line asks stays the link's condition. The arm
@@ -2058,6 +2102,9 @@ def on[L](link: L, card: dict) -> L:
     if at is None:
         return link
     tree, index = at
+    if getattr(one, "verb", "") == _SET_ASIDE and one.conditional:
+        later = _played_later(card, tree, index, one)
+        return _past(replace(one, waits_for=(later,))) if later else link
     if one.delivery == "triggered:classlevelgained":
         unit = tree.units[index]
         level = getattr(getattr(unit.node, "constraint", None), "level", None)

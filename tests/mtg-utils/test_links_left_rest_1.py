@@ -9,7 +9,9 @@ import pytest
 
 from mtg_utils import testkit
 from mtg_utils._analysis import value_readout as vr
-from mtg_utils._analysis.links import prices
+from mtg_utils._analysis.links import effect_events_impact as events_impact
+from mtg_utils._analysis.links import errs, prices
+from mtg_utils._analysis.links.effect_events import card_effect_event_links
 from mtg_utils._analysis.links.impact import BOARDS
 
 LIMITED, BRAWL = BOARDS["limited"], BOARDS["brawl"]
@@ -114,3 +116,96 @@ def test_a_counter_on_the_next_creature_cast_waits_for_one():
     copy, holds the chapter and the trigger it sets up alike and is not read for it."""
     placed = _of("Summon: Fenrir", "boosts", "counters placed")
     assert 0.38 < placed.value < 0.56
+
+
+def test_a_dies_rows_come_at_the_faces_they_cover():
+    """Lightfoot Rogue attacks and rolls: +0/+0 on nine faces of twenty, +1/+0 on ten,
+    +3/+0 and first strike on one, each with deathtouch. One of the three a roll: .32
+    points, .46 and .94 at .45, .5 and .05 of them: .42; the three joined read 1.04."""
+    assert 0.36 < _of("Lightfoot Rogue", "boosts").value < 0.49
+
+
+def test_the_first_arm_of_an_instead_keeps_the_uses_the_second_leaves():
+    """Elder Cathar's death gives a counter on .45 to .53 of the copies, two where it goes
+    on a Human, .37 of them: .62 to .73 counters. The points read the first arm alone,
+    .70: the two are .45 x .63 of one counter and .45 x .37 of two."""
+    placed = _of("Elder Cathar", "boosts", "counters placed").value
+    points = _of("Elder Cathar", "boosts").value
+    assert 0.55 < placed < 0.75
+    assert 0.85 < points < 1.1
+
+
+def test_a_life_above_its_start_is_counted():
+    """Elenda, Saint of Dusk: +1/+1 and menace on the .08 to .09 of the turns begun
+    above 20 life, no .7 of them."""
+    grown = _of("Elenda, Saint of Dusk", "boosts")
+    assert 0.1 < grown.value < 0.25
+    assert any(errs.A_LIFE_OF_ITS_OWN.row in word for word in grown.words)
+    assert _of("Elenda, Saint of Dusk", "boosts", board=BRAWL).value > 0.6
+
+
+def test_all_but_the_enchanted_creature_is_no_kind_of_theirs():
+    """Sporogenic Infection, .81 casts a copy: the enchanted creature dies on .7 of
+    them, and "a creature other than enchanted creature" is sacrificed where they have
+    another, .4 to .6: 1.0 to 1.2. Read as a kind of creature at the stated half: .95."""
+    assert 1.0 < _of("Sporogenic Infection", "removal", "theirs").value < 1.25
+
+
+def test_all_but_the_enchanted_creature_is_their_whole_side():
+    """Secret Invasion exiles "target creature other than enchanted creature": every
+    creature of theirs, .49 of a copy."""
+    assert 0.42 < _of("Secret Invasion", "removal", "theirs").value < 0.55
+
+
+def test_a_hidden_card_waits_for_what_plays_it():
+    """Rabble Rousing plays the card it set aside once you control ten creatures: the
+    average deck has so many on .00 to .03 of its turns, its own tokens uncounted."""
+    hidden = _of("Rabble Rousing", "card draw")
+    assert 0 < hidden.value < 0.05
+    assert any(errs.A_CARD_SET_ASIDE.row in word for word in hidden.words)
+
+
+def test_a_creature_is_suspected_by_the_uses_no_earlier_one_made():
+    """Repeat Offender: .59 uses a copy, .175 of them on a creature an earlier one has
+    suspected, which place the counter: .42 suspect it."""
+    uses = _of("Repeat Offender", "effect events", "Suspect: yours")
+    placed = _of("Repeat Offender", "boosts", "counters placed")
+    assert 0.36 < uses.value < 0.47
+    assert uses.value + placed.value == pytest.approx(0.59, abs=0.02)
+
+
+@pytest.mark.parametrize(
+    ("name", "least", "most"),
+    [
+        # .59 counters a copy: four on .00 to .05 of its turns, .03 of 1.95 points, and
+        # .96 for the counters themselves; at .7 of the turns it read 2.27
+        ("Vadmir, New Blood", 0.85, 1.15),
+        # 1.84 counters: three on .19 to .42 of turns 5 to 9, .7 of 2.05 points and 3.3
+        # for the counters; at .7 of the turns it read 5.0
+        ("Warden of the Inner Sky", 3.7, 4.4),
+    ],
+)
+def test_so_many_counters_of_its_own_are_counted(name, least, most):
+    assert least < _of(name, "boosts").value < most
+
+
+def test_a_death_trigger_the_card_gives_itself_waits_for_its_death():
+    """Oculus Whelp: "this creature has 'When this creature dies, draw a card'": it dies
+    on .56 of the .73 casts at the most, and its condition stands at the one value, .7:
+    .29 cards at the most; read as often as it was cast, .48."""
+    assert 0.2 < _of("Oculus Whelp", "card draw").value < 0.32
+
+
+def test_what_another_player_turns_down_is_asked_once():
+    """Braids's Frightful Return: its third chapter comes .64 times a copy, and .7 of
+    the opponents give up nothing: 2 life of each, .85; asked twice it was .59."""
+    assert 0.75 < _of("Braids's Frightful Return", "life", "theirs").value < 0.95
+
+
+def test_a_win_as_the_one_opponent_loses_is_no_win_more():
+    """Shinryu: "when the chosen player loses the game, you win the game": with two
+    players the game is won already (CR 104.2a)."""
+    card = testkit.test_card("Zenos yae Galvus // Shinryu, Transcendent Rival")
+    (won,) = card_effect_event_links(card)
+    assert events_impact.zero_word(card, won, LIMITED) == events_impact.WON_ALREADY
+    assert not events_impact.zero_word(card, won, BOARDS["commander"])

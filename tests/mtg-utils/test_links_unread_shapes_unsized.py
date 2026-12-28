@@ -90,6 +90,8 @@ def figure(name: str, family: str, part: str) -> float:
         # "If a creature you controlled was destroyed this way, put two counters": on
         # .168 of its arrivals
         ("Demonic Junker", "boosts", "yours", 0.15, 0.3),
+        # ... of its .65 to .7 arrivals, two counters each time
+        ("Demonic Junker", "boosts", "counters placed", 0.17, 0.27),
     ],
 )
 def test_an_unsized_line_has_its_size(
