@@ -435,7 +435,7 @@ def test_a_new_no_value_kind_is_in(name, key, where, card_class):
         ("Gatewatch Beacon", "Gatewatch Beacon", 2, cv.E),  # loyalty: CR 122.1e
         ("Shield Broker", "Shield Broker", None, cv.Z),  # a take, unsized
         ("Omo, Queen of Vesuva", "Omo, Queen of Vesuva", 0, cv.E),
-        ("Guidelight Matrix", "Guidelight Matrix", None, cv.E),  # saddles another
+        # (Guidelight Matrix, which saddles another, is an event since missing-numbers-1)
         ("Painter's Servant", "Painter's Servant", 0, cv.E),  # every card's colour
         # one more counter each time: learned, never on the old list
         ("Pir, Imaginative Rascal", "Pir, Imaginative Rascal", 1, cv.W),

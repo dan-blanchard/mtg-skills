@@ -342,10 +342,17 @@ def _one(keys: Iterable[str]) -> str:
 def _said(unit: AbilityUnit) -> str:
     """What phase says of ``unit``: its description, or its modes for a choice phase
     describes no other way."""
-    if said := phase_description(unit.node):
-        return said
-    modes = getattr(getattr(unit.node, "modal", None), "mode_descriptions", None)
-    return " ".join(map(str, modes)) if isinstance(modes, list) else ""
+    return phase_description(unit.node) or " ".join(_modes(unit))
+
+
+def _modes(unit: AbilityUnit) -> list[str]:
+    """What phase says of each option of the unit's choice (a trigger's is what it
+    does); none for any other."""
+    for node in (unit.node, getattr(unit.node, "execute", None)):
+        modes = getattr(getattr(node, "modal", None), "mode_descriptions", None)
+        if isinstance(modes, list):
+            return [str(mode) for mode in modes]
+    return []
 
 
 def _worded_key(unit: AbilityUnit, tree: ConceptTree) -> str:
@@ -366,6 +373,11 @@ def _worded_key(unit: AbilityUnit, tree: ConceptTree) -> str:
         p.key for p in printed if _holds(p.words, words) or _holds(p.bare, words)
     ):
         return held
+    # "When ~ enters or dies, choose one": phase words the second event without the
+    # choice, whose last option ends the paragraph
+    last = _pieces(modes[-1], tree.name) if (modes := _modes(unit)) else ()
+    if last and (chosen := _one(p.key for p in printed if _holds(p.words, last))):
+        return chosen
     keyword = _pieces(ruled.partition(_WORD_OF_ITS_OWN)[0], tree.name)
     return _one(p.key for p in printed if p.words[: len(keyword)] == keyword)
 

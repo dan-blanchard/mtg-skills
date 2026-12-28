@@ -26,6 +26,7 @@ from importlib import import_module
 from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.links.effect_events import (
+    CREWLESS,
     GENERIC,
     SPELL_RETURNED,
     THEIR_SEARCH,
@@ -39,6 +40,7 @@ from mtg_utils._analysis.links.effect_events import (
 from mtg_utils._card_ir.crosswalk.core import iter_nested_granted_effect_concepts
 from mtg_utils._card_ir.crosswalk.reads import (
     counter_keyword,
+    effect_wrapper_field,
     fixed_count,
     list_field,
     tag_of,
@@ -412,8 +414,13 @@ def _turns_over(unit: AbilityUnit, node: object) -> bool:
 
     spell = unit.origin == "ability" and unit.kind == "Spell"
     itself = tag_of(getattr(node, "target", None)) in (_SELF, "ParentTarget")
-    if spell or not itself or not comes_in_transformed(node):
+    if not itself or not comes_in_transformed(node):
         return False
+    if spell:
+        # "if this spell was cast from a graveyard, exile it, then put it onto the
+        # battlefield transformed": the card that was cast, by what the exile asks
+        asked = effect_wrapper_field(unit.node, node, "condition")
+        return tag_of(asked) == "WasCast"
     return any(
         tag_of(c.node) in _MOVES
         and str(getattr(c.node, "destination", None) or "") == "Exile"
@@ -452,7 +459,8 @@ def _change(unit: AbilityUnit, change: object) -> str:
     is the mana family's own kind, a creature made with no size a body's, and one that
     can't become suspected is kept what "no longer suspected" makes it."""
     if id(change) in _wakes(unit):
-        return WAKES
+        # a Vehicle of yours awake for the turn at its own size: the events family's
+        return name if (name := change_name(unit, change)) == CREWLESS else WAKES
     mode = getattr(change, "mode", None)
     if str(getattr(mode, "key", mode)) == "MayPlayAdditionalLand":
         return "AdditionalLandDrop"

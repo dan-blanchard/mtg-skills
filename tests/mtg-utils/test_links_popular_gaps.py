@@ -99,8 +99,8 @@ def test_a_card_for_each_gate_tapped_counts_the_gates():
     assert [lk.amount_at for lk in counted] == [("yours:Subtype:Gate", 1)]
     got = di.cards_gained(summit, LIMITED)
     assert 0.8 < got < 1.25
-    taps = _learned("Guild Summit")
-    assert 0.7 < taps["SetTapState/Tap"] < 0.85
+    # the Gates it taps are lands: no creature of yours is the price
+    assert "SetTapState/Tap" not in _learned("Guild Summit")
     assert not _silent("Guild Summit")
 
 

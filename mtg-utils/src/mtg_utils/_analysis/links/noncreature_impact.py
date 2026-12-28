@@ -594,6 +594,19 @@ def _narrowed(take: _Take, got: Admitted, link: DeathLink, board: Board) -> _Tak
     )
 
 
+def _of_the_other_arm(link: DeathLink) -> tuple[str, ...]:
+    """The narrowings of ``link`` as its noncreature arm has them: of "land creature or
+    nonbasic land" the creature arm's own (``DeathLink.creature_narrowed``) are taken
+    off the arms' ``Either``, and what one arm alone is left with is that arm's."""
+    out: list[str] = []
+    for token in link.narrowed:
+        kind, _, arms = token.partition(":")
+        left = [a for a in arms.split("|") if a not in link.creature_narrowed]
+        alone = kind == "Either" and link.creature_narrowed and len(left) == 1
+        out.append(left[0] if alone else token)
+    return tuple(out)
+
+
 def admitted(link: DeathLink) -> Admitted | str:
     """The kinds ``link`` admits and their supply columns, or the word why the
     supply cannot read it (:data:`NO_TYPE`, :data:`UNREAD`, :data:`RIDER`,
@@ -621,7 +634,10 @@ def admitted(link: DeathLink) -> Admitted | str:
     narrowed_to: str | None = None
     mana_value: list[tuple[str, int]] = []
     uncounted, one_value = 0, ""
-    for token in link.narrowed:
+    narrowed = _of_the_other_arm(link)
+    # an arm whose own narrowing stands in its place there is no dropped one
+    lost = link.arms_dropped if narrowed == link.narrowed else ()
+    for token in narrowed:
         if token in _NO_CHANGE:
             continue
         if token == "Non:Creature":
@@ -658,7 +674,7 @@ def admitted(link: DeathLink) -> Admitted | str:
         return NO_TYPE
     tokens = _CREATURE_TOKEN_COLUMN
     dropped: list[str] = []
-    for arm in link.arms_dropped:
+    for arm in lost:
         if arm == "Creature":
             # a creature arm's narrowing is the removal number's: no kind here
             continue

@@ -49,7 +49,9 @@ def _lines(name: str) -> list[tuple[str, str, str, float]]:
         (
             "Hama, the Bloodbender",
             [
-                ("graveyard theirs", "limits", "benefit", 0.70),  # from the code
+                # from the code; by hand .57 to .65: .743 arrivals, a noncreature,
+                # nonland card among the three milled and what lay there on .77 to .87
+                ("graveyard theirs", "limits", "benefit", 0.62),
                 ("mill theirs", "limits", "benefit", 2.23),  # from the code
                 # .74 arrivals x .75, the longer share of a card you may play later
                 ("CastFromZone", "extra", "benefit", 0.56),
@@ -284,7 +286,7 @@ def test_every_counted_event_kind_has_a_home():
 
 
 #: sha256 of data/learned_lines.json
-TABLE = "491f5f9b450aa83daf146b58eef2b5f261428aa67773390dc337ac5ce23c9900"
+TABLE = "bbd1b308f4f8d53a269ee57c59fff55d4cc7fa36243d80f2d035a0ad9f6b9216"
 
 
 def test_the_table_is_pinned():

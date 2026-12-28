@@ -469,8 +469,15 @@ def times_paid(card: dict, tree: ConceptTree, units: Sequence[int]) -> own_count
     """How often an average copy of ``card`` paid for the ability at ``units`` of
     ``tree``, by own turn from the first, by its line's own count, which only a board
     that reads those (``Board.own_counts``) may read: nothing where it has none, asks
-    what else there is, or is not paid for."""
-    if len(units) != 1 or tree.units[units[0]].kind != "Activated":
+    what else there is, or is not paid for. So is a trigger on its own attack that turns
+    it over where its controller likes ("Whenever Vincent Valentine attacks, you may
+    transform it"): every use counted is a turning."""
+    if len(units) != 1:
+        return ()
+    unit = tree.units[units[0]]
+    if unit.kind != "Activated" and not (
+        unit.trigger_event == "attacks" and _chosen(unit)
+    ):
         return ()
     counted = own_counts.use(card, f"{tree.name}|{units[0]}")
     if counted is None or not counted.holds:
@@ -965,11 +972,12 @@ def turned(
         return _at(cell["share"], turn - cast)
     if how.crafted:
         return _crafted_by(how, board, cast, turn)
-    if _CURVES.get(how.kind, how.kind) != PAID:
-        return _share(how, turn - cast)
-    if _is_counted(how, board) and not how.card:
+    paid = _CURVES.get(how.kind, how.kind) == PAID
+    if (paid or how.kind == OWN) and _is_counted(how, board) and not how.card:
         shares = _by_its_uses(how, board, mana_value).get(cast)
         return _at(shares, turn - cast) if shares else 0.0
+    if not paid:
+        return _share(how, turn - cast)
     return since_paid(
         how.mana,
         lambda turns: _share(how, turns),

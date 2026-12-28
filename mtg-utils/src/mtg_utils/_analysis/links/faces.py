@@ -60,7 +60,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from functools import cache
 from itertools import pairwise
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import back_face as bf
@@ -88,6 +88,7 @@ from mtg_utils._analysis.links.impact import (
     Stays,
     _is_omen,
     _own_stay,
+    _seen_casts,
     arrival_class,
     arrival_profiles,
     as_permanent,
@@ -846,6 +847,15 @@ def _door_board(
     return replace(board, arrival=arrival, face=stay)
 
 
+class OtherDoor(NamedTuple):
+    """The other door of a Room, by a door that stays open beside it (CR 709.5)."""
+
+    card: dict
+    board: Board
+    #: Of the times it opens, those that find the door that asks open already.
+    after: float
+
+
 def _doors(card: dict, board: Board) -> tuple[FaceRead, ...]:
     """A Room as two (CR 709.5; QUICK PASS, the row :data:`ROOM_ROW`): one half is cast
     and its door opens as the Room comes; the other half's cost, paid as a sorcery on a
@@ -854,20 +864,38 @@ def _doors(card: dict, board: Board) -> tuple[FaceRead, ...]:
     (:func:`_door_board`): as an enchantment of its own price on the casts it is the
     half of, and on the rest on the turns its price is paid, on the paid curve counted
     on cards that turn over for mana, carried."""
+
+    def casts_of(door: dict, on: Board) -> float:
+        kind = arrival_class(stays_as(door))
+        return _seen_casts(
+            on.arrival.turns(printed_value(door), on.reaches, kind), on.reaches
+        )
+
     pair = _door_views(card)
     shares = door_first(card, *pair)
-    first, second = _own_doors(card, board, pair, shares) or (board, board)
+    casts = _own_doors(card, board, pair, shares) or (board, board)
+    boards = [
+        _door_board(on, door["cmc"], stays_as(door), cast, (theirs, other["cmc"]))
+        for door, on, cast, theirs, other in zip(
+            pair, casts, shares, reversed(casts), reversed(pair), strict=True
+        )
+    ]
+    others = []
+    for door, on, cast, opens in zip(pair, casts, shares, boards, strict=True):
+        every = casts_of(door, opens)
+        as_cast = cast * casts_of(door, on)
+        after = max(0.0, 1 - as_cast / every) if every else 0.0
+        others.append(OtherDoor(door, opens, after))
     return tuple(
         FaceRead(
-            door,
-            _door_board(on, door["cmc"], stays_as(door), cast, (theirs, other["cmc"])),
+            {**door, gates.OTHER_DOOR: other},
+            on,
             str(door["name"]),
             back=back,
             part=DOOR_PART if back else TURNED_PART,
         )
-        for door, on, cast, theirs, other, back in (
-            (pair[0], first, shares[0], second, pair[1], False),
-            (pair[1], second, shares[1], first, pair[0], True),
+        for door, on, other, back in zip(
+            pair, boards, reversed(others), (False, True), strict=True
         )
     )
 

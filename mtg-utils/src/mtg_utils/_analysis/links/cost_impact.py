@@ -144,6 +144,8 @@ if TYPE_CHECKING:
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
 
+    type Profile = tuple[tuple[int, float], ...]
+
 
 @functools.cache
 def own_cast_rates_input() -> Mapping[str, Any]:
@@ -510,20 +512,37 @@ def _static_value(
     if not placed(link):
         return Part(status="unsized", why=(NO_GROUP,))
     event = casts_event(link)
+    words = _words(link, event, board)
+    share = 1.0
+    if event.colours and _is_of_the_cards_colour(card, link):
+        row = qp.row(COLOUR_ROW)
+        event, share = replace(event, colours=0), 1 / qp.factor(row)
+        words = (*words, row["id"])
     held, held_status, word = _condition(card, link, board)
     saved = 0.0
     for came, turns in arrival_profiles(printed_value(card), board, stays_as(card)):
         for turn, weight in turns:
             own, after = how_often.on_turn(event, board, turn)
-            each = after + (own if turn > came else 0.0)
+            each = share * (after + (own if turn > came else 0.0))
             each *= _each_cast(link, event, amount, turn)
             here = weight * held(turn)
             saved += here * (each if spent is None else spent(turn, each))
     return Part(
         value=saved,
         status=_weakest((held_status, "stated")),
-        why=(*_words(link, event, board), *((word,) if word == ASKED_COUNTED else ())),
+        why=(*words, *((word,) if word == ASKED_COUNTED else ())),
     )
+
+
+#: The row of "one of a deck's two colours" (``boost_impact.ONE_COLOUR``).
+COLOUR_ROW = "R7.2"
+
+
+def _is_of_the_cards_colour(card: dict, link: CostLink) -> bool:
+    """Whether the spells ``link`` changes are of a colour the card itself is: its deck
+    has that colour (CR 105.2), any deck's share of one colour is not its share."""
+    of = {token.removeprefix(_COLOUR_TOKEN) for token in link.narrowed}
+    return any(_COLOUR_LETTERS.get(one) in (card_colours(card) or ()) for one in of)
 
 
 def _saves_them_at_it(link: CostLink) -> bool:
@@ -1139,7 +1158,9 @@ def _ability_cut(
     price and are in the ability's own number), else at the uses its printed mana gives
     (low: the cheaper ability is used more). A cut by the card's own mana cost on the
     turn it entered: its cost, on the casts whose lands pay card and ability on that
-    turn, and on no more of them than the ability was used at all, that turn or later.
+    turn, at the counted share of the ability's uses that were made on it
+    (``own_counts.Use.as_it_came``), else on no more casts than the ability was used at
+    all, that turn or later (high).
     With ``spent``, that saving as mana that had a use."""
     word = _abilities_word(link)
     if word:
@@ -1156,7 +1177,7 @@ def _ability_cut(
             (turn, share * lands_at_least(asked, board, turn))
             for turn, share in cast_turns(printed_value(card), board, stays_as(card))
         )
-        profile = own_counts.at_most(unit, profile)
+        profile = _as_it_came(counted, profile) or own_counts.at_most(unit, profile)
         cut, status = (lambda _turn: printed_value(card)), "stated"
     else:
         profile = counted_uses(reading(unit, card, board), card, board)
@@ -1166,6 +1187,16 @@ def _ability_cut(
         for turn, count in profile
     )
     return Part(value=value, status=status)
+
+
+def _as_it_came(counted: own_counts.Use | None, profile: Profile) -> Profile:
+    """``profile``, the casts whose lands pay card and ability on one turn, at the
+    counted uses made on the turn the card came; empty where nobody counted them."""
+    paid = sum(count for _turn, count in profile)
+    if counted is None or counted.as_it_came is None or not paid:
+        return ()
+    scale = sum(counted.uses) * counted.as_it_came / paid
+    return tuple((turn, count * scale) for turn, count in profile)
 
 
 def _cut_a_use(

@@ -113,4 +113,17 @@ def grown(
     )
 
 
-__all__ = ["Growth", "grown", "of_line"]
+def put_before(
+    uses: Profile, mana_value: float, board: Board, stays: Stays
+) -> dict[int, float]:
+    """By own turn, how many counters the uses of the turns before it had put on the
+    copy that uses on it, one a use."""
+    used = dict(uses)
+    return {
+        turn: n / used[turn]
+        for turn, n in grown(uses, Growth(0, 1), mana_value, board, stays)
+        if used[turn]
+    }
+
+
+__all__ = ["Growth", "grown", "of_line", "put_before"]

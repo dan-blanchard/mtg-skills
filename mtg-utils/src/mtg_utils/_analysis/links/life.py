@@ -36,7 +36,7 @@ roster gate in ``test_links_life``); no row names a card.
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
@@ -1945,6 +1945,23 @@ def _granted_links(
             )
 
 
+def _drunk_outside_combat(
+    tree: ConceptTree, links: Sequence[LifeLink]
+) -> list[LifeLink]:
+    """The life a creature with a printed lifelink gains from the damage its own lines
+    deal each opponent (CR 702.15b: any damage by its source, not combat's alone)."""
+    if "Lifelink" not in tree.card_keywords:
+        return []
+    rule, route = KEYWORD_ROUTES["Lifelink"]
+    return [
+        replace(link, route=route, rule=rule, verb="GainLife", whose="yours")
+        for link in links
+        if link.verb == "DamageEachPlayer"
+        and link.whose == "theirs"
+        and not link.delivery.startswith("granted")
+    ]
+
+
 def _keyword_links(tree: ConceptTree) -> Iterator[LifeLink]:
     """The links a keyword's own rule makes (:data:`KEYWORD_ROUTES`): lifelink,
     a gain of the damage the card deals, whenever it deals it."""
@@ -2204,6 +2221,7 @@ def _tree_links(tree: ConceptTree) -> tuple[LifeLink, ...]:
                     ),
                 )
             )
+    out.extend(_drunk_outside_combat(tree, out))
     out.extend(_keyword_links(tree))
     return tuple(out)
 

@@ -91,7 +91,7 @@ def test_the_backs_that_do_not_move():
         ("Breya, Etherium Shaper", 0, ("*",)),
         # Wild Slash's row is closed: its ferocious line is typed (road-parser)
         # Crumb and Get It's row is closed: its pump has a figure (packet effects-2)
-        ("Epic Fight", 1, ("*",)),
+        # Epic Fight's row is closed: its fight is typed at theirs (missing-numbers-1)
         ("Cityscape Leveler", 0, ("*",)),
     ],
 )
@@ -102,25 +102,27 @@ def test_a_line_phase_prints_without_words_is_opened_by_its_place(name, place, s
     assert got == {(0, place): stands}
 
 
+# invariant: another card for the one whose row is closed (Epic Fight)
 def test_a_row_by_place_opens_no_other_line(monkeypatch):
     """The typed shape the row expects is not the line's: nothing is opened."""
     rows = {read: {**row, "holds": ["Draw"]} for read, row in open_rows().items()}
-    assert op.open_lines(test_card("Epic Fight"))
+    assert op.open_lines(test_card("Cityscape Leveler"))
     monkeypatch.setattr(op, "open_rows", lambda: rows)
-    assert not op.open_lines(test_card("Epic Fight"))
+    assert not op.open_lines(test_card("Cityscape Leveler"))
 
 
-# invariant: road-parser took a closed line's case out; the rest holds on the base
-@pytest.mark.parametrize(
-    ("name", "sister", "family"),
-    [
-        ("Coerced to Kill", "Control Magic", "taken"),
-        # Wild Slash's row is closed: its ferocious line is typed (road-parser)
-    ],
-)
-def test_a_row_for_one_card_leaves_its_sisters_figures(name, sister, family):
-    assert not _figures(name, family)
-    assert _figures(sister, family)
+# invariant: the rows this read (Wild Slash, Coerced to Kill) are closed, and one made
+# up for the test stands for them
+def test_a_row_for_one_card_leaves_its_sisters_figures(monkeypatch):
+    taker, sister = "Coerced to Kill", "Control Magic"
+    assert _figures(taker, "taken")
+    (record,) = phase_records_for(test_card(taker)["oracle_id"])
+    # Control Magic prints the same "You control enchanted creature"
+    row = {"word": "made up", "only": taker}
+    lines = record["static_abilities"]
+    monkeypatch.setattr(op, "open_rows", lambda: {reading(line): row for line in lines})
+    assert not _figures(taker, "taken")
+    assert _figures(sister, "taken")
     assert not op.open_lines(test_card(sister))
 
 

@@ -3,9 +3,9 @@ title: A card's own counts in limited: its casts, the uses of its abilities, its
 files:
   - mtg-utils/src/mtg_utils/data/own_counts.json
 kind: measured
-script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast), then add_still.py (impact/own-shares/: `still`), then write_hands.py and write_mantle.py (impact/mend-judged-top-price/: `drawn`, `hand_given`, Lunarch Mantle's `handed`), then counts.py and write_shares.py (impact/mend-judged-top-often/), then hands.py and write_hands.py (impact/known-top-a/: `hand_given`, `cards`, `exchanged`, Narset's `drawn`), then amounts.py and write_sizes.py (impact/unread-shapes-unsized/: `sizes`, `met`) with impact/mend-unread-shapes-unsized/met.py, then asks.py, count.py, scale.py and write_scale.py (impact/ceilings/: `average`), then count.py and write_met.py (impact/mend-next-86/: `met` of three lines), then ransom.py and write_ransom.py (impact/mend-unread-top-parser-2/: Hold for Ransom's `handed`)
+script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast), then add_still.py (impact/own-shares/: `still`), then write_hands.py and write_mantle.py (impact/mend-judged-top-price/: `drawn`, `hand_given`, Lunarch Mantle's `handed`), then counts.py and write_shares.py (impact/mend-judged-top-often/), then hands.py and write_hands.py (impact/known-top-a/: `hand_given`, `cards`, `exchanged`, Narset's `drawn`), then amounts.py and write_sizes.py (impact/unread-shapes-unsized/: `sizes`, `met`) with impact/mend-unread-shapes-unsized/met.py, then asks.py, count.py, scale.py and write_scale.py (impact/ceilings/: `average`), then count.py and write_met.py (impact/mend-next-86/: `met` of three lines), then ransom.py and write_ransom.py (impact/mend-unread-top-parser-2/: Hold for Ransom's `handed`), then p1_uses.py and write_p1.py (impact/mend-next-88/: the sacrifice lines of five creatures, under ids the map holds as unmatched or shared), then p2_treasures.py and write_p2.py (the same folder: `treasures_spent`), then p3_bomb2.py and write_p3.py (`kills`), then p4_breaker.py and write_p4.py (`no_creature`), then p6_powerups.py and write_p6.py (`as_it_came` of two), then p7_station.py and write_p7.py (`station_taps`)
 sha256:
-  - 63bd828a257f5758025a4b692d648cf325bd4f782f4a486590cf7ea241eb8902
+  - cfb62f2053e0921cedf8f835ca2df222d59f1478b6a9544b7b80a3b46629c242
 ---
 
 ## WHAT IT DOES
@@ -281,3 +281,17 @@ Begets Life is never seen lying there; it was cast on .07 of its copies, limited
 The same script over more sets replaces the file whole; it is never edited by hand. A move of the pin that cuts a card's
 paragraphs another way leaves entries no unit answers: `own_counts.orphans()` lists them, and their kind's reading serves until
 the file is written again. The few uses the log lists of a mana ability are left out: it uses no stack (CR 605.3b), so they are no count. If players' logs stop being published, the entries stand for the sets they name and no other.
+
+**A power-up made as its card came** (`impact/reading-b-1/power-ups/count.py`, `write.py`). Power-up costs less by its card's
+mana cost on the turn the card entered (CR 702.193a). `as_it_came` beside the line's uses is the share of them made on an own turn
+on which the card was cast, in the logs of MSH, the one set with the keyword: `min(uses, casts)` of the turn over all uses, those on
+the opponent's turns among them. 21 lines, .07 (Stature, Size Shifter) to .77 (Ninja of the Hand). Left without: a card with flash,
+whose casts on the opponent's turn the log does not list; one of under 500 uses; Kang the Conqueror, whose uses here are twice the file's.
+A creature that came another way than by a cast is not seen (low). The logs hold which of a set's abilities a use was by its number.
+
+**An attack alone the log lists for neither line** (`impact/reading-b-2/talisman/count.py` 874de9651cff1a15, `write.py` 648ff49be228f6c8). The logs of AFR leave
+out two triggers put on the stack together, so an attack alone with Reaper's Talisman, which sets both of its attack triggers off,
+stands on neither of its lines. It is seen by what it does: its player gains exactly 2 on an own turn with one attacker, less the
+share of such turns without the card (24,543 of 35,286 turns with one attacker; none of 30,157 turns with no attacker, none of the
+5,760 with two or more). The line "attacks alone" reads 1.655 a copy seen, "attacks" 1.89 (those and the .235 the log listed), both
+`own`. A turn that gained 2 and something else is not seen (LOW). One card, one set; it wants a second count, blind.

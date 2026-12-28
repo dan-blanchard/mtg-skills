@@ -43,7 +43,7 @@ from mtg_utils._analysis.links import (
 )
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.bodies import ENDURE
-from mtg_utils._analysis.links.effect_events import THEIR_GIFT
+from mtg_utils._analysis.links.effect_events import DEFENSE, THEIR_GIFT
 from mtg_utils._analysis.links.fed import PREDEFINED
 from mtg_utils._analysis.links.mana import ManaLink
 from mtg_utils._analysis.links.supplies import COST_WORDS
@@ -165,6 +165,45 @@ TO_USE = Err(
     HIGH,
     "an ability that may be activated only if something is so that no file counts, at"
     " the one condition value",
+)
+
+
+#: A Vehicle's line it may use only as a creature, at the counted share of its turns
+#: it is crewed (``data/vehicle_crew.json``).
+THE_CREW = Err(
+    "CR 702.122a",
+    HIGH,
+    "usable only while crewed, at the share of turns the logs show it crewed: the"
+    " creature tapped to crew it is not charged",
+)
+
+
+#: A mode that moves a battle's counters: its card's count is the whole choice's,
+#: so it is read on the turns a battle stands, at the ladder's step
+#: (``effect_events_impact``).
+A_BATTLE_TO_STAND = Err(
+    "CR 310.4",
+    EITHER,
+    "three counters on the turns a battle stands, the ladder's 'even': no file counts"
+    " which half of the choice is taken",
+)
+
+
+#: "The greatest power and/or toughness among others": the larger of two counts, read
+#: as the one a board carries (``boosts._count_key``).
+ONE_OF_TWO = Err(
+    "ADR-0070",
+    LOW,
+    "the larger of two counts read as the one a board carries: the other is at times"
+    " the larger",
+)
+
+
+#: A land made a body as large as your lands: it can die as a creature does (CR 704.5g).
+A_LAND_AT_RISK = Err(
+    "CR 704.5g",
+    HIGH,
+    "a land made a creature can die, and that land is lost with it: not charged",
 )
 
 
@@ -375,6 +414,13 @@ GROSS = Err(
 )
 
 
+#: A card whose own Treasures nobody counted (it makes X of them at once).
+POOLED_SPENT = Err(
+    "G805",
+    HIGH,
+    "its Treasures ever spent are read at the counted cards' pooled share, and it makes"
+    " several at once",
+)
 #: Tokens given haste and lifelink by the line that makes them, read as a creature that
 #: prints haste (.56, late .47), where .78 to .94 of those a spell makes attack at once
 #: (``data/hasty_tokens.json``: a spell's are read so, a trigger's nobody counted).
@@ -532,6 +578,9 @@ def _of_what_it_does(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     body = getattr(link, "body", None)
     if body is not None and body.cant_block and _by_one_kind(body):
         return (BLOCKS_ONE_KIND,)
+    if isinstance(link, ManaLink) and mana_use.is_kept_for_later(link, card, board):
+        own = own_counts.treasures_spent(card)[1]
+        return (GROSS,) if own else (GROSS, POOLED_SPENT)
     verb = getattr(link, "verb", "")
     if verb in _USED_ALIKE and getattr(link, "whose", "") == "yours":
         mine = getattr(link, "ability", "")
@@ -601,6 +650,18 @@ def _held_by_its_count(link: object, card: dict, board: Board) -> object | None:
     return read if counted is not None and counted.holds else None
 
 
+def _takes_one_of_two(link: object, card: dict) -> bool:
+    """Whether a boost's size is the larger of two counts (phase's ``Max``)."""
+    from mtg_utils._analysis.links import boost_impact as bi
+
+    if not isinstance(link, bi.BoostLink):
+        return False
+    at = gates.unit_of(card, link)
+    if at is None:
+        return False
+    return any(tag_of(node) == "Max" for node in at[0].units[at[1]].iter_typed())
+
+
 def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     """Every row a link of ``card`` meets on ``board``: its event's, and that of each
     part of its condition the reader answers, beside a part nobody counts too; of a line
@@ -610,6 +671,9 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     counted = _held_by_its_count(link, card, board)
     found = [] if counted is not None else _of_its_event(link, card, board)
     found += [A_SECOND_LAND] if _waits_for_a_second_land(link, card, board) else []
+    if getattr(link, "verb", "") == DEFENSE and getattr(link, "option", None):
+        found.append(A_BATTLE_TO_STAND)
+    found += [ONE_OF_TWO] if _takes_one_of_two(link, card) else []
     found += _of_its_line(link, card, board)
     asked = getattr(counted, "waits_for", ())
     if counted is not None and (asked or not getattr(counted, "conditional", False)):
@@ -638,7 +702,10 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     found += [A_LIFE_OF_ITS_OWN] if above and _gains_life_itself(link, card) else []
     if isinstance(link, ManaLink) and COST_WORDS["TapCreatures"] in link.unpriced:
         found.append(A_TAP_OF_ANOTHER)
-    found += [TO_USE] if not whole and gates.uncounted_to_use(link, card) else []
+    if isinstance(link, ManaLink) and link.crewed_by:
+        found.append(THE_CREW)
+    elif not whole and gates.uncounted_to_use(link, card):
+        found.append(TO_USE)
     found += _left_to_the_value(link, card) if not whole else []
     found += [SHARES_ITS_TYPE] if _shares_the_type_given_up(link) else []
     unread = getattr(link, "amount", None) is None and not getattr(link, "count", 0)
@@ -686,13 +753,17 @@ def said(errs: Iterable[Err]) -> tuple[str, ...]:
 
 __all__ = [
     "AN_EMPTY_HAND",
+    "A_BATTLE_TO_STAND",
     "A_CARD_SET_ASIDE",
+    "A_LAND_AT_RISK",
     "A_LIFE_OF_ITS_OWN",
     "A_SECOND_LAND",
     "A_TAP_OF_ANOTHER",
     "BLOCKS_ONE_KIND",
     "ERRS",
     "HALF_OF_A_TYPE",
+    "ONE_OF_TWO",
+    "THE_CREW",
     "TO_USE",
     "WAYS",
     "Err",

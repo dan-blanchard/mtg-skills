@@ -159,10 +159,12 @@ from mtg_utils._analysis.links.mana_impact import (
 from mtg_utils._analysis.links.mana_impact import card_use_turns as mana_use_turns
 from mtg_utils._analysis.links.outcomes import add, combine, taken, turned_down
 from mtg_utils._card_ir.crosswalk import tag_of
+from mtg_utils._card_ir.crosswalk.core import iter_cost_leaves
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.mana import ManaLink
+    from mtg_utils._card_ir.crosswalk.core import AbilityUnit
 
 #: Why a link counts 0 where the number does not size it.
 COMBAT = "combat: life that waits on combat damage (a later design)"
@@ -189,6 +191,8 @@ COUNTED_ROW = "LA.1"
 FOOD_EATEN = "food_eaten"
 #: How often a land's life is paid to have it untapped (``data/land_life.json``).
 LAND_LIFE_PAID = "land_life/paid"
+#: ... and what the taps of a land cost that has a painless one beside them.
+LAND_LIFE_TAPS = "land_life/taps"
 THAT_MUCH_ROW = "LA.2"
 ONE_ROW = "WW.9"
 #: Life an opponent gains by giving up the creature the card enchants: seldom.
@@ -297,6 +301,7 @@ _ELSEWHERE: dict[str, str] = {
     "land drops by own turn": "stated",
     # read on the board it was counted on alone (:func:`entry_payment`)
     LAND_LIFE_PAID: "measured",
+    LAND_LIFE_TAPS: "measured",
     COUNTED_ROW: quick_pass.QUICK,
     THAT_MUCH_ROW: quick_pass.QUICK,
     ONE_ROW: quick_pass.QUICK,
@@ -944,7 +949,7 @@ def left_word(link: LifeLink, card: dict, board: Board) -> str:
     return (
         link_status(link)
         or condition_word(link, card, board)
-        or gates.since_word(link, card)
+        or gates.since_word(own_counts.where_read(card, link, board), card)
         or gates.namesake_word(link, card, board)
         or amount_word(link, card, board)
         or (YOURS_TO_HOLD if _held_unread(link, card, board) else "")
@@ -1128,11 +1133,13 @@ def link_moved(
     enter untapped by :func:`entry_payment`."""
     if link.surface == ENTRY_PAYMENT:
         return Life(yours=entry_payment(link, card, board, note=note))
+    if (by_taps := _paid_by_taps(link, card, board, note)) is not None:
+        return Life(yours=by_taps)
     if _adds_to_your_gains(link):
         return _more_life(link, card, board, note)
     if (
         condition_word(link, card, board)
-        or gates.since_word(link, card)
+        or gates.since_word(own_counts.where_read(card, link, board), card)
         or gates.namesake_word(link, card, board)
     ):
         return Life()
@@ -1219,9 +1226,41 @@ def _bearer_lives(link: LifeLink, card: dict, board: Board) -> float:
 
 @functools.cache
 def _land_life() -> Mapping[str, Any]:
-    """How often such a land's life is paid (``data/land_life.json``)."""
+    """The life lands are paid with, counted (``data/land_life.json``)."""
     path = files("mtg_utils").joinpath("data/land_life.json")
-    return json.loads(path.read_text(encoding="utf-8"))["paid"]
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _is_a_dearer_tap(link: LifeLink, card: dict) -> bool:
+    """Whether ``link`` is the 1 life of a land's tap for mana that has another beside
+    it which asks nothing but the tap ("{T}: Add {C}."): the free one is taken wherever
+    the colour is not needed."""
+    if not (link.tap and link.amount == 1 and _side(link) == "yours"):
+        return False
+    at = gates.unit_of(card, link)
+    if at is None or "Land" not in at[0].card_types:
+        return False
+
+    def says(unit: AbilityUnit) -> list[str | None]:
+        return [tag_of(effect.node) for effect in unit.effects]
+
+    def is_free(unit: AbilityUnit) -> bool:
+        asks = [tag_of(leaf) for c in unit.costs for leaf in iter_cost_leaves(c.node)]
+        return says(unit) == ["Mana"] and asks == ["Tap"]
+
+    return "Mana" in says(at[0].units[at[1]]) and any(map(is_free, at[0].units))
+
+
+def _paid_by_taps(link: LifeLink, card: dict, board: Board, note: Note) -> float | None:
+    """The life the coloured taps of such a land cost over a game, negative, yours: what
+    one in play was counted to cost (its own count, else the six painlands' together),
+    at the land's plays; ``None`` for any other link, or on a board nobody counted."""
+    if not (having.counted_on(board) and _is_a_dearer_tap(link, card)):
+        return None
+    counted = _land_life()["taps"]
+    own = counted["lands"].get(card.get("oracle_id"), counted["any"])
+    _note(note, LAND_LIFE_TAPS)
+    return -own["life"] * sum(share for _turn, share in land_plays(card, board))
 
 
 def entry_payment(
@@ -1244,7 +1283,8 @@ def entry_payment(
     can enter untapped, so it is never held for an idle turn and is played on
     any land drop (``P(t)``), and its player pays exactly on the drops whose
     mana had a use, the share ``use(t)`` measured on untapped drops."""
-    counted = _land_life().get(str(link.amount)) if having.counted_on(board) else None
+    paid_on = _land_life()["paid"] if having.counted_on(board) else {}
+    counted = paid_on.get(str(link.amount))
     if counted is not None:
         _note(note, LAND_LIFE_PAID)
         plays = sum(share for _turn, share in land_plays(card, board))

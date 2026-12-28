@@ -1,0 +1,37 @@
+{
+ "meta": {
+  "what": "of the own turns after its arrival turn that a Vehicle with a line it may use only as a creature is out, the share on which it is crewed",
+  "unit": "copy-turns",
+  "population": "Flywheel Racer's stays on the recorded player's side in MOM's games: 41979 stays",
+  "boards": "limited's count; stated on the others",
+  "sets": [
+   "MOM"
+  ],
+  "cards": [
+   "Flywheel Racer"
+  ],
+  "second_count": "0.379 of the same 126,202 copy-turns (review of missing-numbers-1, 2026-12-28)",
+  "sources": [
+   {
+    "path": "/Users/danblanchard/mtg/tuner-work/cause-graph/17lands-facts/stints.MOM.parquet",
+    "sha256": "e4cfc189bd2c01a46cdc7e73f96ddf987f06f176e6788eaabf0ff3a8fe7f9a9d"
+   },
+   {
+    "path": "/Users/danblanchard/mtg/tuner-work/cause-graph/17lands-tidy/turns.MOM.parquet",
+    "sha256": "f93e57f882334d3ace94e383570a021bb9da14a6ae60fa0c384a663ce3579213"
+   },
+   {
+    "path": "/Users/danblanchard/mtg/tuner-work/cause-graph/17lands-tidy/cards.MOM.parquet",
+    "sha256": "6fe16ede42db25aff69b88883c71521af2a5c1a1c4b7010a124f9f61dda9863d"
+   },
+   {
+    "path": "/Users/danblanchard/mtg/tuner-work/cause-graph/17lands-tidy/abilities.MOM.parquet",
+    "sha256": "d7e5ea3e8c1a51f1befa4c3459f3a1aa6a329e2a354dddea93ad302446fb21c1"
+   }
+  ],
+  "written_by": "/Users/danblanchard/mtg/tuner-work/cause-graph/impact/mend-missing-numbers-1/crew_write.py"
+ },
+ "turns": 126202,
+ "crewed": 47615,
+ "share": 0.3773
+}

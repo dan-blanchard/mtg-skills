@@ -132,10 +132,10 @@ def test_tokens_under_a_threshold_nobody_counts_get_no_boost() -> None:
 
 
 def test_mana_for_a_dear_spell_is_counted_not_assumed() -> None:
-    # "five or more mana was spent": .1165 casts while it is out, three mana each (.45 of
-    # it used on turn 6), never the .7 (0.41): .12 by hand over every set, and SOS casts
-    # 1.7 times the instants and sorceries: .19
-    assert 0.17 <= figure("Molten-Core Maestro", "mana", "had a use") <= 0.21
+    # "five or more mana was spent": SOS casts 1.7 times the instants and sorceries of
+    # every set, .87 of them on turns 5 to 9 while it is out, .28 of these for five or
+    # more; its power is 3 after its own counter, .4 to .45 of the mana used: .29 to .33
+    assert 0.24 <= figure("Molten-Core Maestro", "mana", "had a use") <= 0.38
 
 
 def test_a_half_of_a_modal_card_is_no_mode_of_a_modal_spell() -> None:

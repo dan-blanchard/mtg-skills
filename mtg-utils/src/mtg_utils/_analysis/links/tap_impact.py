@@ -81,12 +81,11 @@ from mtg_utils._analysis.links import (
     own_counts,
 )
 from mtg_utils._analysis.links import quick_pass as qp
-from mtg_utils._analysis.links.arrivals_impact import arrival_rows
+from mtg_utils._analysis.links.arrivals_impact import arrival_rows, not_removed
 from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.impact import (
     LIMITED,
     from_turn,
-    impact,
     one_each,
     outcomes_weighed,
     printed_value,
@@ -131,6 +130,10 @@ NONCREATURE_TAP = "unsized: a noncreature permanent tapped (the board counts non
 #: An opponent's lands tapped in your own turn: they untap before that player's turn
 #: (CR 502.3). LOW by the instants they can't cast in the rest of yours.
 UNTAPS_FIRST = "0: lands tapped in your turn untap before their controller's own"
+#: Your own Gates or artifacts tapped for what follows ("tap any number of Gates
+#: you control. Draw a card for each"): none is a creature, whose tap is counted here.
+#: HIGH by the mana a land gives no more that turn.
+NO_CREATURE_PAID = "0: what the price taps is no creature of yours"
 #: An Aura's bearer the same card takes control of (a control change no number reads).
 STOLEN = "unsized: the creature tapped is taken by the same card"
 #: X stun counters, or a count of something.
@@ -198,6 +201,7 @@ ALREADY_REMOVED = "the same card's removal number removes the creature it locks"
 WORDS: tuple[str, ...] = (
     OWN_TAP,
     NONCREATURE_TAP,
+    NO_CREATURE_PAID,
     UNTAPS_FIRST,
     STOLEN,
     X_COUNT,
@@ -309,7 +313,9 @@ def zero_word(card: dict, link: TapLink, board: Board) -> str:
     if link.stolen:
         return STOLEN
     if link.side == "yours":
-        return "" if is_own_price(link) else OWN_TAP
+        if not is_own_price(link):
+            return OWN_TAP
+        return "" if link.creature or link.who == "self" else NO_CREATURE_PAID
     if link.side == "each" and link.verb == TAP:
         return SYMMETRIC
     if link.side not in (*_COUNTED_SIDES, "each"):
@@ -377,25 +383,6 @@ def bearer_tapped(card: dict, link: TapLink, board: Board) -> float:
     itself, players = _its_own_tap(card, board), _players(link, board)
     found = board.timed_takes(((_THEIRS, players),), board.names((TAPPED,)), 1)
     return held * (itself + (1 - itself) * found)
-
-
-def not_removed(card: dict, board: Board) -> float:
-    """The share of an Aura's casts whose creature the same card does not remove as well
-    ("Enchanted creature can't attack or block. {2}{W}: Exile enchanted creature."): one
-    creature a cast, so what is removed is the removal number's alone and what holds it
-    down counts on the other casts, never the two added. LOW: the turns it was held
-    before the removal was paid for are not counted."""
-    # what its own line puts into a library is no more held than what it kills
-    removed, _link = impact(
-        card, board, _THEIRS, accepts=lambda one: one.on_host, tucks_whole=True
-    )
-    if not removed:
-        return 1.0
-    held = board.timed_takes(((_THEIRS, board.opponents),), 1, 1) * board.kill_level
-    cast_on = held * sum(share for _turn, share in arrival_rows(card, board))
-    if not cast_on or math.isclose(removed, cast_on):
-        return 0.0
-    return max(0.0, 1 - removed / cast_on)
 
 
 def link_words(link: TapLink) -> frozenset[str]:
@@ -819,6 +806,7 @@ __all__ = [
     "NARROWING_UNREAD",
     "NONCREATURE_TAP",
     "NO_ARRIVAL_INPUT",
+    "NO_CREATURE_PAID",
     "ONE_STEP_FLOOR",
     "OPPONENT_DECIDES",
     "OWN_ENTRY_TAPPED",
@@ -842,7 +830,6 @@ __all__ = [
     "link_tapped",
     "link_value",
     "link_words",
-    "not_removed",
     "permanents_tapped",
     "zero_word",
 ]

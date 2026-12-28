@@ -71,11 +71,12 @@ def test_what_waits_each_turn_is_there_as_often_as_it_ever_was():
 
 def test_a_creature_that_just_came_has_not_attacked():
     """ "At the beginning of your second main phase, if this creature is tapped, draw a
-    card if you control a Glimmer": .52 copies are there a turn after they came (CR
-    302.6), .42 of them attacked then, .63 on that turn or a later one while they are
-    out, once, and the Glimmer nobody counts .7: .23 (.15 on the one turn alone)."""
+    card if you control a Glimmer": 2.12 own turns out, .68 of them the one it came on
+    (CR 302.6), leave 1.44, .42 of them with an attack. The Glimmer its own other arm
+    makes is counted on limited alone: .7 here, each time: .42 (.62 with the turn it
+    came)."""
     seeker = test_card("Glimmer Seeker")
-    assert 0.20 < _figure(seeker, "card draw", "yours") < 0.26
+    assert 0.36 < _figure(seeker, "card draw", "yours") < 0.48
 
 
 def test_a_line_that_sends_its_card_away_at_its_condition_does_it_once():
@@ -130,13 +131,13 @@ def test_a_target_that_is_there_and_what_it_must_be_are_one_question():
 
 def test_a_maker_held_to_one_use_keeps_its_counted_part():
     """ "At the beginning of your second main phase, if this creature is tapped, ... If you
-    don't control a Glimmer, create a 1/1 white Glimmer": .52 copies are there a turn
-    after they came, .66 of them attack on that turn or a later one, x .7 for the Glimmer:
-    .24 (.36 at the general value alone). "If a creature died this turn, you may pay {1}.
+    don't control a Glimmer, create a 1/1 white Glimmer": 1.44 own turns out after the one
+    it came on, .42 of them with an attack, x .7 for the Glimmer each time: .42.
+    "If a creature died this turn, you may pay {1}.
     If you do, create a 1/1 black Skeleton": 1.94 end steps x .28 = .54, x .7 for the
     mana: .38 (the logs' trigger: .69 at most)."""
     seeker, priest = test_card("Glimmer Seeker"), test_card("Death-Priest of Myrkul")
-    assert 0.20 < _figure(seeker, "tokens", "yours") < 0.28
+    assert 0.36 < _figure(seeker, "tokens", "yours") < 0.48
     assert 0.33 < _figure(priest, "tokens", "yours") < 0.43
 
 

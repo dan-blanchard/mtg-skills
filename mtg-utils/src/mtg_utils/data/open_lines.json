@@ -114,16 +114,6 @@
    "word": "a voluntary self-tuck counted as a loss"
   },
   {
-   "card": "Coerced to Kill",
-   "field": "static_abilities",
-   "said": "Enchanted creature has base power and toughness 1/1, has deathtouch, and is an Assassin in addition to its other types.",
-   "read": "7dff93082c496923c1875e4f043c8d6f59c8b996eaa37c0e426f56733841f767",
-   "word": "a base size set by an Aura is a flag nobody reads",
-   "stands": [
-    "*"
-   ]
-  },
-  {
    "card": "Diligent Zookeeper",
    "field": "static_abilities",
    "said": "Each non-Human creature you control gets +1/+1 for each of its creature types, to a maximum of 10.",
@@ -141,16 +131,6 @@
    "word": "counted life read as 1",
    "stands": [
     "life"
-   ]
-  },
-  {
-   "card": "Herd Heirloom",
-   "field": "abilities",
-   "said": "{T}: Until end of turn, target creature you control with power 4 or greater gains trample and \"Whenever ~ deals combat damage to a player, draw a card.\"",
-   "read": "63c2b24025ea35b3aa2283684b937e2976909bd73897e32965c47367b356bc34",
-   "word": "a granted draw is read as each player's",
-   "stands": [
-    "*"
    ]
   },
   {
@@ -196,16 +176,6 @@
    "said": "Pay 2 life: Copy target activated or triggered ability you control from an artifact source. You may choose new targets for the copy. Activate only during your turn and only once each turn.",
    "read": "595f9c973e6fe6fe61fd458fb30d86b2b7c4711132dbd6924f4d5fc0c1f692d0",
    "word": "a use that needs a narrowed target counted without it; a copy's need for something to copy is unread"
-  },
-  {
-   "card": "Spectral Shepherd",
-   "field": "abilities",
-   "said": "{1}{U}: Return target Spirit you control to its owner's hand.",
-   "read": "25b6d7f0f774462e99537b440e25c479afeb7efa2a618abd559dcf14bd4a19b4",
-   "word": "own return worth unread",
-   "stands": [
-    "*"
-   ]
   },
   {
    "card": "Split the Party",
@@ -270,20 +240,6 @@
    ]
   },
   {
-   "card": "Epic Fight",
-   "field": "abilities",
-   "said": "",
-   "read": "f438ee2aaa62d5e6667ac12671a4b79992febc0569ba15ca5e8f0eb60a5ecc03",
-   "word": "a fight with an opponent's creature read as aimed at your own too",
-   "holds": [
-    "Fight"
-   ],
-   "only": "Epic Fight",
-   "stands": [
-    "*"
-   ]
-  },
-  {
    "card": "Cityscape Leveler",
    "field": "abilities",
    "said": "",
@@ -299,14 +255,6 @@
    "stands": [
     "*"
    ]
-  },
-  {
-   "card": "Coerced to Kill",
-   "field": "static_abilities",
-   "said": "You control enchanted creature.",
-   "read": "c11f6932f72933e9091f3305d0095055c4d3aa6d5a85a45f2eb279e5d92a54a5",
-   "word": "the creature taken is made a 1/1: its body is read whole",
-   "only": "Coerced to Kill"
   },
   {
    "card": "Summoner's Sending",
@@ -439,35 +387,11 @@
    ]
   },
   {
-   "card": "War-Trained Slasher",
-   "field": "triggers",
-   "said": "Whenever ~ attacks a battle, double its power until end of turn.",
-   "read": "dd3f31fa1effaef574033a7d7359faba6eb28175117438fcc2233b54b4a46600",
-   "word": "its attack on a battle, not on a player, is not read"
-  },
-  {
    "card": "Thrakkus the Butcher",
    "field": "triggers",
    "said": "Whenever ~ attacks, double the power of each Dragon you control until end of turn.",
    "read": "0cb2d072aea9552c9e60d7ec5dac100f2878d25d14ada2dde467280519f0825e",
    "word": "the card itself, a Dragon, is left out of its own group of Dragons"
-  },
-  {
-   "card": "Mardu Charm",
-   "field": "abilities",
-   "said": "",
-   "read": "c38a21d477eb4342a5de1462dc14caaec554719618f4bad9624ab71d45e8d225",
-   "word": "first strike on the two Warriors just made: read on a chosen creature of yours",
-   "holds": [
-    "Token",
-    "GenericEffect"
-   ],
-   "stands": [
-    "leave",
-    "draw",
-    "body",
-    "token body"
-   ]
   },
   {
    "card": "Agrus Kos, Wojek Veteran",
@@ -997,14 +921,6 @@
    "said": "Tap up to two target creatures. Put a stun counter on either of them. Then put a stun counter on either of them.",
    "read": "38efa106381c388984c17c15e2b3bfb5f5f50dfa433734e5c6a26efb6d38f828",
    "word": "each counter goes on ONE of the two"
-  },
-  {
-   "card": "Flywheel Racer",
-   "field": "abilities",
-   "said": "{T}: Add one mana of any color. Activate only if ~ is a creature.",
-   "read": "059c3a5ce5f071acd317eae266e374cbd63a521a9f04ccd8035b0ec374006edf",
-   "word": "LOW: how often its mana is used in a turn cycle is not counted",
-   "mended": "the limit on the ability is its own"
   },
   {
    "card": "Transmutation Font",

@@ -82,6 +82,8 @@ COUNTERED = "yours:with a counter"
 LESSONS = f"{EVENT}buried_lesson"
 #: The card itself is tapped, asked on your own turn: it attacked.
 ITS_TAPPED = "its own: tapped"
+#: Whether the Mount that asks, which attacks, is saddled this turn (CR 702.171b).
+ITS_SADDLED = "its own: saddled"
 #: Your hand holds no more cards than a number (``board_counts.json``' ``hand``).
 HAND = "your hand: at most"
 #: The card you discarded is no land; the card you revealed off your library is one.
@@ -182,6 +184,12 @@ def asked(cond: object) -> tuple[str, int, bool] | None:
         if rare := rare_conditions.asks(leaf):
             return rare
         held = kind_held(filt, anyones=True)
+        if held and held[0] == _WEARS:
+            # "if that creature is equipped": which of the two it wears
+            from mtg_utils._analysis.links.boosts import _narrowed
+
+            worn = [t for t in _narrowed(filt) if t.startswith(f"{_WEARS}:")]
+            held = (worn[0], held[1]) if worn else None
         return (having.TARGET + held[0], least, held[1]) if held else None
     if tag_of(leaf) not in ("IsPresent", "ControlsType"):
         qty = getattr(getattr(leaf, "lhs", None), "qty", None)
@@ -213,6 +221,10 @@ def asked(cond: object) -> tuple[str, int, bool] | None:
 #: Predicates ``deaths._narrowing`` leaves out that a count or a condition asks of
 #: its kind ("equipped creatures you control": Jor Kadeen): no file counts them.
 _UNSAID = frozenset({"Owned", "EnchantedBy", "EquippedBy", "AttachedTo"})
+
+
+#: "Enchanted" and "equipped" as a target's one predicate.
+_WEARS = "HasAttachment"
 
 
 def _mixed_words(filt: object) -> bool:
@@ -394,6 +406,9 @@ def _of_the_turn(cond: object) -> tuple[str, int, bool] | None:
         return (f"{EVENT}attackers", 1, False)
     if tag == "SourceIsTapped":
         return (ITS_TAPPED, 1, False)
+    if tag == "SourceMatchesFilter" and not list_field(leaf.filter, "type_filters"):
+        asked = [tag_of(p) for p in list_field(leaf.filter, "properties")]
+        return (ITS_SADDLED, 1, False) if asked == ["IsSaddled"] else None
     if tag == "DiscardedCardMatchesFilter":
         words = list_field(getattr(leaf.filter, "filter", None), "type_filters")
         nonland = tag_of(leaf.filter) == "Not" and words == ["Land"]

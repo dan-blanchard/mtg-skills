@@ -632,7 +632,7 @@ def test_every_familys_link_can_carry_its_count():
 #: ``impact/ceilings/write_scale.py`` (``average``, the marks it leaves ``own``),
 #: ``impact/mend-next-86/write_met.py`` (three lines' ``met``), and
 #: ``impact/mend-unread-top-parser-2/write_ransom.py`` (Hold for Ransom's ``handed``)
-FILE_SHA256 = "63bd828a257f5758025a4b692d648cf325bd4f782f4a486590cf7ea241eb8902"
+FILE_SHA256 = "cfb62f2053e0921cedf8f835ca2df222d59f1478b6a9544b7b80a3b46629c242"
 
 
 def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():
@@ -649,7 +649,8 @@ def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():
     }
     assert beside == {(oc.OWN, oc.CEILING)}
     bounds = [n["set_off"] for n in itself if n["mark"] == oc.AT_LEAST]
-    assert (len(itself), len(bounds), bounds.count(oc.OWN)) == (259, 236, 26)
+    # (one fewer since Reaper's Talisman's attacks alone are counted by what they do)
+    assert (len(itself), len(bounds), bounds.count(oc.OWN)) == (258, 236, 26)
 
 
 def test_the_file_is_pinned():

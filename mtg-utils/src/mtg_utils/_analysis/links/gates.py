@@ -45,6 +45,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_subtypes,
     fixed_count,
     gating_wrappers,
+    is_self_enters_trigger,
     iter_typed_nodes,
     linked_exile_uses,
     list_field,
@@ -142,6 +143,8 @@ _FROM_THE_TOP = frozenset({"Dig", "ExileTop", "RevealTop"})
 _DECK_WORDS = {"Subtype": "kinds:", "Type": "types:"}
 #: The key a spell half's own card (``faces``) holds its permanent half under.
 OTHER_HALF = "other_half"
+#: The key a door of a Room holds the other one under (``faces.OtherDoor``).
+OTHER_DOOR = "other_door"
 
 
 @dataclass(frozen=True)
@@ -155,7 +158,7 @@ class Gate:
     ``asker``, in whose sets' decks the card :data:`ON_TOP` is one of the kind;
     ``to_use``: without it the ability may not be used at all ("activate only if");
     ``own``: the share of its own turns the card's log shows it met on, for a board that
-    reads own counts (:func:`_of_its_holders`)."""
+    reads own counts (:func:`_of_its_holders`, :func:`_of_its_other_arm`)."""
 
     kind: str
     least: int = 1
@@ -515,6 +518,10 @@ def when(gate: Gate, mana_value: float, board: Board, stays: Stays) -> When | No
     kind, least = gate.kind, gate.least
     if gate.when == ITS_EVENT:
         return lambda _turn: 1.0
+    if gate.own is not None and kind != holds.HAND:
+        # (no other board has a count of it: the one condition value on each turn)
+        met = gate.own if board.own_counts else board.conditional
+        return lambda _turn: met
     if kind == PLAYED_LATER:
         return _ever_met(gate, mana_value, board, stays)
     if kind == PUMPED_DIES:
@@ -612,6 +619,8 @@ def when(gate: Gate, mana_value: float, board: Board, stays: Stays) -> When | No
             return None  # the card's own player picked the type for it
         share = board.names(tokens) if tokens and board.reads(tokens) else None
         return None if share is None else lambda _turn: share
+    if kind == holds.ITS_SADDLED:
+        return lambda _turn: float(having.turn_counts()["saddled"])
     if kind == holds.ITS_TAPPED:
         return lambda _turn: board.attack_rate
     if kind in (holds.NONLAND_DISCARDED, holds.LAND_REVEALED):
@@ -1032,9 +1041,18 @@ def _your_pick(target: object, card: dict, link: object) -> bool:
     if sides == {"You"}:
         return True
     return sides == {None} and any(
-        one.unit == line_of(link) and lands_on_yours(one)
+        one.unit == line_of(link) and (lands_on_yours(one) or _helped(one))
         for one in card_boost_links(card)
     )
+
+
+def _helped(link: object) -> bool:
+    """Whether what a line hands the one creature it names is combat keywords the body
+    figures price, and nothing that shrinks it (Éowyn, Lady of Rohan)."""
+    from mtg_utils._analysis.links.body_presence import KEYWORD_COLUMNS
+
+    good, one = set(KEYWORD_COLUMNS) - {"defender"}, cast("Any", link)
+    return one.who == "one" and bool(one.keywords) and good >= set(one.keywords)
 
 
 def _shows_the_top(card: dict, link: object) -> bool:
@@ -1077,6 +1095,23 @@ def on_top(kind: str, asker: str) -> float | None:
     return _arm_share(tuple(words), asker)
 
 
+#: What a creature of yours wears that a line of its own asks for: you pick one that
+#: does, on the turns you have such a permanent (HIGH: it may be on another).
+_WORN = {
+    "HasAttachment:Aura": "Subtype:Aura",
+    "HasAttachment:Equipment": "Subtype:Equipment",
+}
+
+
+def worn(kind: str, card: dict, link: object) -> str:
+    """``kind``, "that creature is equipped" of a creature you pick, as the permanent it
+    wears (:data:`_WORN`); any other as it is."""
+    held = _WORN.get(kind.removeprefix(having.TARGET), "")
+    aimed = held and kind.startswith(having.TARGET)
+    pick = aimed and _your_pick(_target_asked(kind, card, link), card, link)
+    return held if pick else kind
+
+
 def _of_the_target(kind: str, card: dict, link: object) -> str:
     """What a condition on a link's TARGET asks: where that target
     (:func:`_target_asked`) is a creature of yours, that you have one of the kind (you
@@ -1090,6 +1125,8 @@ def _of_the_target(kind: str, card: dict, link: object) -> str:
         return top
     if not _your_pick(_target_asked(kind, card, link), card, link):
         return kind
+    if (one := worn(kind, card, link)) != kind:
+        return one
     creature = having.CREATURE in named.split(having.AND)
     return named if creature else f"{having.CREATURE}{having.AND}{named}"
 
@@ -1163,6 +1200,116 @@ def _its_other_half(tokens: tuple[str, ...], card: dict, link: object) -> int | 
     return round(printed_value(creature)) if is_one else None
 
 
+def _of_its_other_arm(kind: str, least: int, card: dict, link: object) -> Gate | None:
+    """The gate of "if you control a Glimmer creature" where the ability's other arm
+    makes one ("If you don't control a Glimmer creature, create a 1/1 white Glimmer"):
+    of its logged uses (:attr:`Gate.own`), those that find one there, made by an earlier
+    use of the copy and still out (``boost_impact.token_stay``), or another card's by
+    the average deck's count. A second copy's is not in it (LOW). ``None`` for a kind
+    any other line brings."""
+    from mtg_utils._analysis.links import own_counts
+    from mtg_utils._analysis.links.boost_impact import token_stay
+    from mtg_utils._analysis.links.impact import (
+        LIMITED,
+        arrival_profiles,
+        printed_value,
+        stays_as,
+    )
+
+    at, named = unit_of(card, link), kind.removeprefix(holds.NOT)
+    if at is None or least != 1:
+        return None
+    tree, unit = at[0], at[0].units[at[1]]
+    none_there = [
+        one
+        for one in unit.effects
+        if tag_of(one.node) == "Token"
+        and (
+            holds.turn_asks(effect_wrapper_field(unit.node, one.node, "condition"))
+            or ()
+        )[:2]
+        == (holds.NOT + named, least)
+    ]
+    counted = own_counts.use(card, f"{tree.name}|{at[1]}")
+    gate = Gate(kind, least)
+    beside = when(replace(gate, kind=named), printed_value(card), LIMITED, "creature")
+    if not none_there or counted is None or not counted.holds or beside is None:
+        return None
+    copies = arrival_profiles(printed_value(card), LIMITED, stays_as(card))
+    out: dict[int, float] = {}
+    for _came, turns in copies:
+        for turn, weight in turns:
+            out[turn] = out.get(turn, 0.0) + weight
+    uses = dict(enumerate(counted.uses, start=1))
+    used = found = 0.0
+    for _came, turns in copies:
+        made: dict[int, float] = {}
+        for turn, weight in turns:
+            its_own = sum(
+                many * dict(token_stay(then, LIMITED, one_turn=False)).get(turn, 0.0)
+                for then, many in made.items()
+            )
+            there = 1 - (1 - its_own) * (1 - beside(turn))
+            each = min(1.0, uses.get(turn, 0.0) / out[turn]) if out[turn] else 0.0
+            made[turn] = each * (1 - there)
+            used, found = used + weight * each, found + weight * each * there
+    share = found / used if used else 0.0
+    return replace(gate, own=1 - share if kind != named else share)
+
+
+#: The zone a card leaves, as phase names it.
+_YARD = "Graveyard"
+#: A card of yours left your graveyard this turn, and the event others' cards bring.
+LEFT_YOUR_YARD = "left your graveyard this turn"
+_LEAVES_A_YARD = "leaves a graveyard"
+
+
+def _left_as_it_came(cond: object, card: dict, link: object) -> Gate | None:
+    """The gate of "if a card left your graveyard this turn" at a step of each own turn
+    of a card that takes one out as it enters: on the turn it came as often as that
+    line's logged uses had one to take (:attr:`Gate.own`), on each later one at the
+    event's counted step. ``None`` for a condition that asks more, and for a card none
+    of whose own lines brings it."""
+    from mtg_utils._analysis.links import how_often, own_counts
+    from mtg_utils._analysis.links.impact import (
+        LIMITED,
+        arrival_profiles,
+        printed_value,
+        stays_as,
+    )
+
+    asked = cast("Any", holds.unwrapped(cond))
+    moved = getattr(getattr(asked, "lhs", None), "qty", None)
+    if (
+        tag_of(moved) != "ZoneChangeCountThisTurn"
+        or getattr(moved, "from_", None) != _YARD
+        or getattr(asked, "comparator", "") != "GE"
+        or fixed_count(getattr(asked, "rhs", None)) != 1
+        or getattr(link, "delivery", "") != "triggered:phase"
+        or (at := unit_of(card, link)) is None
+    ):
+        return None
+    tree, logged = at[0], own_counts.of(card)
+    takes = [
+        own_counts.use(card, f"{tree.name}|{index}")
+        for index, unit in enumerate(tree.units)
+        if is_self_enters_trigger(unit)
+        and any(getattr(one.node, "origin", None) == _YARD for one in unit.effects)
+    ]
+    counted = [one for one in takes if one is not None and one.holds]
+    if logged is None or not counted:
+        return None
+    taken = min(1.0, sum(sum(one.uses) for one in counted) / sum(logged.casts))
+    others = how_often.Event(row=_LEAVES_A_YARD, once=True)
+    out = left = 0.0
+    for came, turns in arrival_profiles(printed_value(card), LIMITED, stays_as(card)):
+        for turn, weight in turns:
+            seldom = how_often.on_turn(others, LIMITED, turn)[0]
+            there = 1 - (1 - seldom) * (1 - (taken if turn == came else 0.0))
+            out, left = out + weight, left + weight * there
+    return Gate(LEFT_YOUR_YARD, own=left / out if out else 0.0)
+
+
 def _of_its_holders(kind: str, least: int, looked: str, card: dict) -> float | None:
     """How often the decks that hold ``card`` meet a condition no line of its log shows,
     where that is counted (:attr:`Gate.own`): a hand of ``least`` cards or fewer as a
@@ -1196,7 +1343,9 @@ def _gate(cond: object, card: dict, link: object) -> Gate | None:
     from mtg_utils._analysis.links.impact import LIMITED, printed_value, stays_as
 
     asks = holds.turn_asks(cond)
-    if asks is None or _of_the_price_alone(cond, card, link):
+    if asks is None:
+        return _left_as_it_came(cond, card, link)
+    if _of_the_price_alone(cond, card, link):
         return None
     kind, least, others = asks
     if kind == LEVEL:
@@ -1220,7 +1369,7 @@ def _gate(cond: object, card: dict, link: object) -> Gate | None:
     afar = getattr(link, "graveyard", False) or getattr(link, "from_hand", False)
     out = stays == "creature" and getattr(link, "delivery", "") != "spell" and not afar
     if brings_its_own(kind, card, link):
-        return None
+        return _of_its_other_arm(kind, least, card, link)
     static = getattr(link, "delivery", "") == "static"
     if kind.endswith(holds.ITS_TAPPED) and (static or not out):
         return None  # an attack taps a creature on its own turn: nothing else is read
@@ -2177,7 +2326,11 @@ def on[L](link: L, card: dict) -> L:
     if getattr(one, "top_is", ()) or getattr(one, "if_it_is_one", False):
         # what the card on top is, the family's own number reads (``DrawLink.top_is``,
         # ``ManaLink.if_it_is_one``)
-        found = tuple(gate for gate in found if gate.kind != holds.LAND_REVEALED)
+        found = tuple(
+            gate
+            for gate in found
+            if gate.kind != holds.LAND_REVEALED and not gate.kind.startswith(ON_TOP)
+        )
     several = getattr(one, "threshold", None)
     if several and not whole:
         return link  # the draw number's own count of it (``draw_impact._met``)
@@ -2306,6 +2459,7 @@ _ANEW = frozenset(
     {
         *DIED,
         having.GAINED,
+        holds.ITS_SADDLED,
         holds.ITS_TAPPED,
         holds.CAST_THIS_TURN,
         holds.NONLAND_DISCARDED,
@@ -2437,6 +2591,21 @@ def _ever(asked: Asked, link: object, card: dict, board: Board) -> When:
 
     copy = printed_value(card), board, stays_as(card)
     return lambda came: sum(met for _, met in met_first(asked, came, link, *copy))
+
+
+def once_there(link: object, card: dict, board: Board) -> When | None:
+    """The chance that an ability used once a game is ever used, by the own turn its
+    card came, where all it asks first ("Activate only if there are seven or more cards
+    in your graveyard and only once") is counted (:func:`_ever`); ``None`` for any other
+    line."""
+    if not getattr(link, "delivery", "").startswith("activated"):
+        return None
+    told = _whens(link, card, board)
+    if told is None or not told[1] or not _used_once(link, whole=True):
+        return None
+    if not any(gate.to_use for gate, _there in told[0]):
+        return None
+    return _ever(told[0], link, card, board)
 
 
 def _over_its_turns(

@@ -1879,6 +1879,18 @@ def _charging(
         yield (profile, ready, rows) if kept else (profile, set(), [])
 
 
+def creatures_to_charge(needed: int, board: Board, turn: int) -> tuple[int, float]:
+    """How many times a permanent with station taps the creature of your greatest power,
+    from own turn ``turn`` on, until ``needed`` charge counters are there (CR
+    702.184a), and that creature's rents on the first of those turns."""
+    charges, taps = 0.0, 0
+    power = math.floor(board.on_turn(board.your_greatest_power, turn))
+    while charges < needed:
+        charges += max(1.0, count_on(_GREATEST_POWER, board, turn + taps))
+        taps += 1
+    return taps, _plain_rent("yours", max(1, power), turn)
+
+
 def _charged(
     side: str, card: dict, body: CreatureBody, needed: int, board: Board
 ) -> list[tuple[str, str, float]]:

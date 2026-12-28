@@ -361,13 +361,14 @@ def test_a_graveyard_loses_a_card_as_often_as_it_was_logged(name, side, uses):
 def test_a_ceilings_condition_is_taken_off_once():
     """Roving Actuator, "Void — When this creature enters, if a nonland permanent left
     the battlefield this turn or a spell was warped this turn, exile up to one target
-    instant or sorcery card": .411 a copy, the condition in it, .95 of them delivered
-    (a hair less: on the first turns the graveyard may hold no card)."""
+    instant or sorcery card with mana value 2 or less": .411 a copy, the condition in it,
+    .95 of them delivered, and such a card there on .37 of turns 6: .15 to .23 (.09 with
+    the condition taken off twice)."""
     card = testkit.test_card("Roving Actuator")
     assert oc.use(card, "Roving Actuator|0").mark == oc.CEILING
     got = graveyard_cards_moved(card, COUNTED).yours
     assert got < graveyard_cards_moved(card, LIMITED).yours
-    assert got == pytest.approx(0.411 * 0.95, abs=0.003)
+    assert 0.13 < got < 0.24
 
 
 # ── one copy, one count ──────────────────────────────────────────────────────

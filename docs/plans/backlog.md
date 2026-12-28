@@ -6,6 +6,17 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **The numbers sixty cards were missing: what the slice `missing-numbers-1` left** (2026-12-28; ADR-0070's amendment "the numbers
+  sixty cards were missing"; a reason for each row in `impact/missing-numbers-1/faults.tsv`). Thirty-six lines, .30% of limited's play:
+  - Shapes more than one card has: a keyword counter on a creature a spell returns (Call a Surprise Witness; 4 cards), a card searched
+    for and cast from exile (Hoarding Broodlord; 4), "silent: mana made" beside another effect (Mana Sculpt; 6), a back whose exile may
+    be cast (Rona; 6), a lock of a group of theirs (Storm, Windrider; 3), a hexproof counter (Leatherhead; 2), a pump of a kind by a
+    spell (Vampiric Fury; 2).
+  - Counts nobody has: the share of Lessons among the spells cast, the permanents sacrificed in a turn, the life gained in a turn by its
+    size (Gumdrop Poisoner reads far too high without its open row), the permanents that share a type (Fatal Grudge's edict .12, about
+    .35 by hand), your lands that are creatures.
+  - Prairie Dog's turn is an event, no points: no family doubles another line's counters.
+  - Ral and the Implicit Maze's token has its trigger in the reminder words alone: the parser's.
 - **A card's own counts: what the slice `own-key` left** (2026-12-24; ADR-0070's amendment "a card's own counts"; tables in
   `~/mtg/tuner-work/cause-graph/impact/own-key/`). (a) The key finds no unit for lines phase builds without words: ward, crew, saddle, station, prowess, a
   keyword in a printed list, "to solve"; and none for the text of a "when you do", which the log keeps as a line of its own.
@@ -6941,8 +6952,21 @@ the 52 lines are in `~/mtg/tuner-work/cause-graph/impact/unread-top-numbers/`.
 - Grinning Totem goes into the preset `self-mill`, wrong: the card it takes is the opponent's and goes to its owner's graveyard
   (CR 400.3). `_analysis/lanes/graveyard_lifeloss.py`, `self_mill_fill`, takes every move of a tracked set to a graveyard for the
   rest of what you revealed; the parser's rule for it writes the first that is not.
-- Flywheel Racer's mana is left out, its line open: the number counts an "activate only if" ability once, not once in each turn
-  cycle its Vehicle is crewed (`body_presence.crewable` is not read there).
+
+## Left by the second full reading (2026-12-28)
+
+Its rows (ADR-0070, "what the second full reading found"). The first part mended 29 of 92, the second 13 more; five were no misreading.
+
+- **Rows not reached**, heaviest first: Honorbound Page (a sorcery's lone evasion: no count of an attacker made unblocked), Oltec
+  Archaeologists (an artifact taken out of the graveyard as if one always lay there), Sizzling Soloist and Astrologian's Planisphere
+  (two events, the best of the two taken), The Super Hero Civil War (up to two targets read as one; its own fighter's loss), Nyx Weaver
+  (its own exile as a price), Fractal Tender (a counter rarer than what it sets off), Turncoat Kunoichi (a sneak dearer than the card),
+  Aang, Swift Savior, Warden of the Grove, Zimone, All-Questioning (a legendary token made again), Abyssal Harvester, Ghostly Dancers,
+  Dauntless Dismantler, Unlicensed Hearse, Synthesizer Labship, Great Divide Guide, Lamplight Phoenix, Outcaster Trailblazer.
+- **A count worth making**: how often a prepared card's spell is cast, for every such card at once (Infirmary Healer .38 a copy where we
+  read .87; Tam, Observant Sequencer the other way): the logs list those casts.
+- **For the parser**: Fortune, Loyal Steed ("it" in its own blink is phase's `ParentTarget`); Tamiyo Meets the Story Circle ("twice for
+  each card discarded": phase's `Investigate` holds no count).
 
 ## Settled: don't re-suggest
 
@@ -9595,7 +9619,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 
 - **A Vehicle or Mount of yours crewed or saddled by an ability** has no learned kind (Guidelight Matrix, Kolodin, Triumph Caster, Alacrian Armory,
   Tangle Tumbler, Chandra, Spark Hunter): about .04 of limited's play.
-- **Counters of a kind of their own on another card** (a battle's defense: Etched Host Doombringer; a Spacecraft's charge: Systems Override; the
+- **Counters of a kind of their own on another card** (a Spacecraft's charge: Systems Override; the
   collection counters Evelyn, the Covetous plays by) are followed by no reader, and a counter that runs down to a change (Thing in the Ice) by none.
 - **Mana of a later turn, or added once by a permanent** (Mana Sculpt, Mana Drain, Lotus Ring) has no table row.
 - **Phase leaves a count out of the tree** (Starving Revenant, Heirloom Epic, Kaya, Spirits' Justice, Unleash the Inferno, Soul Separator, Structural
@@ -9639,7 +9663,6 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   known by turn, and `gates.beside_share` could answer it.
 - **An edict for a permanent that shares a type with what was given up** (Fatal Grudge) takes the least of any permanent, .12 creatures; by hand
   about .35: `deaths` holds `SharesQuality` and no number asks it.
-- **Unlocked doors asked of your Rooms** (Rampaging Soulrager) have no share, and **the greater of two aggregates** (Freelance Muscle) no count.
 - **A land put onto the battlefield from a reveal** (Nadu, Winged Wisdom) and **every card destroyed this way** (Sorin, Lord of Innistrad) are arrivals
   without a figure; a card chosen from what the same line destroyed is looked for in the graveyards as they lay before it (Necromantic Selection: LOW).
 - **What a token is afterwards** ("It's a black Zombie in addition ...", Necromantic Selection): phase gives the words to the card itself.

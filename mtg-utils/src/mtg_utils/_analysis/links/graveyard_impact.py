@@ -46,11 +46,13 @@ Nothing reads this number yet.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, NamedTuple, cast
 
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import own_counts, taken_together
+from mtg_utils._analysis.links.creature_body import GRAVE
 from mtg_utils._analysis.links.graveyard_moves import (
     GraveyardLink,
     card_graveyard_links,
@@ -127,6 +129,19 @@ THEIR_COST = "no number: another player's own price (their_own_cost)"
 _OF_A_CARD: frozenset[str] = frozenset({"RepresentedByCard"})
 
 
+#: The cards of a graveyard by kind: the key its mean is counted by, the keys inside
+#: that one which are apart, and the core types its cards have.
+_LYING: tuple[tuple[str, tuple[str, ...], frozenset[str]], ...] = (
+    ("creature", (), frozenset({"Creature"})),
+    ("land", (), frozenset({"Land"})),
+    (
+        "permanent",
+        ("creature", "land"),
+        frozenset({"Artifact", "Enchantment", "Planeswalker", "Battle"}),
+    ),
+    ("spells", (), frozenset({"Instant", "Sorcery"})),
+)
+
 #: What a price buys that turns its card over (``GraveyardLink.then``).
 _TURNS = "Transform"
 
@@ -191,13 +206,118 @@ def input_status(link: GraveyardLink) -> str:
     return "measured" if _side(link) == "yours" else "carried"
 
 
-def _per_use(link: GraveyardLink, held: float) -> float:
+def _values_asked(link: GraveyardLink) -> tuple[int, float]:
+    """The least and the most mana value ``link`` takes a card of."""
+    least, most = 0, math.inf
+    for token in link.narrowed:
+        kind, _, rest = token.partition(":")
+        how, _, value = rest.partition(":")
+        if kind == "Cmc" and value.isdigit():
+            least = max(least, int(value)) if how in ("GE", "EQ") else least
+            most = min(most, int(value)) if how in ("LE", "EQ") else most
+    return least, most
+
+
+def _creatures_up_to(most: float, turn: int) -> float | None:
+    """Of the creature cards in a graveyard as own turn ``turn`` starts, the share of
+    mana value ``most`` or less: those that lie there, where small ones come first
+    (``graveyard_supply.json``: the chance that one of them is there beside the chance
+    that any is, each read as Poisson's); ``None`` where the file has no cell."""
+    from mtg_utils._analysis.links.arrivals_impact import supply_cell
+
+    if most == math.inf:
+        return 1.0
+    cell = supply_cell("yours", turn)
+    small = cell["share_le"].get(str(int(most)))
+    if small is None or not 0 < cell["share"] < 1:
+        return None
+    return min(1.0, math.log(1 - small) / math.log(1 - cell["share"]))
+
+
+def _milled_there(link: GraveyardLink, card: dict) -> int:
+    """The cards the card's own lines have milled into that graveyard by the time
+    ``link`` takes one: by the same line, or as it came."""
+    from mtg_utils._analysis.links import mill_impact
+    from mtg_utils._analysis.links.mill import card_mill_links
+
+    mine = _side(link) == "yours"
+    sides = mill_impact.YOURS if mine else mill_impact.THEIRS
+    return sum(
+        one.count or 0
+        for one in card_mill_links(card)
+        if one.unit == link.unit or one.delivery in ("spell", "triggered:enters")
+        if one.side in sides
+    )
+
+
+def _of_its_kind(
+    link: GraveyardLink, card: dict, board: Board, turn: int, held: float
+) -> float | None:
+    """Of the ``held`` cards in a graveyard on own turn ``turn``, how many are of the
+    kind ``link`` takes: each kind of card by how many of it lie there
+    (``body_presence.buried``), its other core types by what a deck plays, its mana
+    value by the creature cards that lie there, else by what a deck plays; and of the
+    cards the card itself has milled there (:func:`_milled_there`), as a deck holds
+    them. ``None`` for a link that takes any card, on a board nobody counted
+    (``card_kinds.stands``), and for a counted use that had to have its card to be used
+    at all. A word no file answers (a colour, "that was put there this turn") takes
+    nothing off."""
+    from mtg_utils._analysis.links import card_kinds
+    from mtg_utils._analysis.links.body_presence import buried
+
+    asked = frozenset(link.narrowed) - _OF_A_CARD
+    counted = link.own_use is not None and link.targeted and link.reach == "one"
+    if counted or not (link.what or asked) or not card_kinds.stands(board):
+        return None
+    least, most = _values_asked(link)
+
+    def in_a_deck(types: frozenset[str]) -> float:
+        return card_kinds.played(
+            lambda kinds, mv: bool(kinds & types) and least <= mv <= most
+        )
+
+    def of_a_deck(group: frozenset[str], types: frozenset[str]) -> float:
+        whole = card_kinds.played(lambda kinds, _mv: bool(kinds & group))
+        return in_a_deck(types) / whole if whole else 0.0
+
+    def lying(kind: str) -> float:
+        return buried(f"{GRAVE}yours:{kind}", board, max(1, turn - 1))
+
+    there = fits = milled = 0.0
+    land = card_kinds.off_the_top((card_kinds.LAND,))
+    for kind, inside, group in _LYING:
+        many = lying(kind) - sum(map(lying, inside))
+        there += many
+        every = not link.what or ("Permanent" in link.what and kind != "spells")
+        types = group if every else group & frozenset(link.what)
+        if not types or any(f"Non:{one}" in asked for one in group):
+            continue
+        milled += (
+            land * (least == 0) if kind == "land" else (1 - land) * in_a_deck(types)
+        )
+        if kind == "land":
+            share = float(least == 0)
+        elif kind == "creature" and (up_to := _creatures_up_to(most, turn)) is not None:
+            under = _creatures_up_to(least - 1, turn) if least else 0.0
+            share = of_a_deck(group, types) if under is None else up_to - under
+        else:
+            share = of_a_deck(group, types)
+        fits += many * max(0.0, share)
+    return (held * fits / there if there else 0) + milled * _milled_there(link, card)
+
+
+def _per_use(link: GraveyardLink, held: float, asked: float | None = None) -> float:
     """The cards one use moves from one graveyard holding ``held``: a whole
     graveyard all of it, else its number (the most, for "up to N"), never more
-    than the graveyard holds."""
+    than the graveyard holds. ``asked``: how many there are of the kind it takes
+    (:func:`_of_its_kind`), none of them perhaps (Poisson's)."""
+    from mtg_utils._analysis.links.body_presence import mean_share
+
+    there = held if asked is None else asked
+    most = link.amount or 1
     if link.reach == "all":
-        return held
-    return min(float(link.amount or 1), held)
+        return there
+    return min(float(most), held) if asked is None else most * mean_share(there, most)
 
 
 def _on_sides(link: GraveyardLink, got: float, board: Board) -> Cards:
@@ -213,11 +333,15 @@ def _on_sides(link: GraveyardLink, got: float, board: Board) -> Cards:
     return Cards()
 
 
-def link_cards(link: GraveyardLink, turn: int, board: Board, since: int = 0) -> Cards:
+def link_cards(
+    link: GraveyardLink, card: dict, turn: int, board: Board, since: int = 0
+) -> Cards:
     """The cards one use of ``link`` on your turn ``turn`` moves, by side, before
     the chance it happens (the graveyard emptied ``since`` rounds before, where
     given: :func:`graveyard_size`)."""
-    return _on_sides(link, _per_use(link, graveyard_size(board, turn, since)), board)
+    held = graveyard_size(board, turn, since)
+    asked = _of_its_kind(link, card, board, turn, held)
+    return _on_sides(link, _per_use(link, held, asked), board)
 
 
 def _replacement(link: GraveyardLink, card: dict, board: Board) -> Cards:
@@ -309,7 +433,7 @@ def link_moved(link: GraveyardLink, card: dict, board: Board, since: int = 0) ->
         # uses come in no game the card is out (Emrakul, the Aeons Torn)
         for turn, count in profile:
             here = count if link.conditional else count * holds_on(turn)
-            total += link_cards(read, turn, board, since).times(here)
+            total += link_cards(read, card, turn, board, since).times(here)
         return total.times(chance(_as_life(read)))
     held = _held(card, board)
     taken = 0.0
@@ -320,7 +444,11 @@ def link_moved(link: GraveyardLink, card: dict, board: Board, since: int = 0) ->
         # what one of the games the card is out holds, a use taking its whole
         # graveyard or its number of that, and the uses together no more
         # than those games hold
-        got = min(_per_use(read, left / out) * count, left) if out > 0 else 0.0
+        got = 0.0
+        if out > 0:
+            asked = _of_its_kind(read, card, board, turn, left / out)
+            most = left if asked is None else min(left, asked * out)
+            got = min(_per_use(read, left / out, asked) * count, most)
         taken += got
         total += _on_sides(read, got, board)
     return total.times(chance(_as_life(read)))

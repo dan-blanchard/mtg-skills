@@ -228,12 +228,13 @@ def test_other_words_of_a_look_are_not_read(words, read):
 
 @pytest.mark.parametrize("card", ["Smoke Teller", "Aven Soulgazer"])
 def test_a_look_is_information_alone(card):
-    """A stated zero: the unit is filed, and nothing of the card stays parked."""
+    """No value of its own: the unit is filed by phase's name for the look, and nothing
+    of the card stays parked."""
     assert "Unimplemented" not in {
         n.get("type") for n in _nodes(corrected_record(_record(card)))
     }
     got = ac.classify(card_row(test_card(card), LIMITED))
-    assert [a.sub for a in got if a.sub.startswith("N18")] == ["N18 information alone"]
+    assert any(a.sub.startswith("static:MayLookAtFaceDown") for a in got)
     assert _silent(test_card(card)) == set()
     # and it is still a card that asks for face-down creatures
     assert "facedown_matters" in {s.key for s in test_signals(card)}

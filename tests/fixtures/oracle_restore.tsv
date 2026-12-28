@@ -1157,6 +1157,7 @@ Brass Knuckles	r
 Brass Squire	r
 Brass's Bounty	r
 Brass's Tunnel-Grinder	rrr
+Brave Brawler	r
 Brave Meadowguard	rr
 Brave the Elements	rr
 Brawl	rs
@@ -1243,6 +1244,7 @@ Brute Force	s
 Brute Strength	s
 Bubble Smuggler	r
 Bubble Up	r
+Bucolic Ranch	surrr
 Builder's Talent	rrrr
 Built to Smash	ss
 Bulette	s
@@ -1324,6 +1326,7 @@ Calix, Destiny's Hand	urr
 Calix, Guided by Fate	su
 Call Damage Control	rrrr
 Call In a Professional	u
+Call a Surprise Witness	rsr
 Call for Aid	rrrrr
 Call for Unity	s
 Call of the Full Moon	r
@@ -1341,6 +1344,7 @@ Callous Oppressor	r
 Callous Sell-Sword	r
 Calming Licid	u
 Camaraderie	ss
+Camellia, the Seedmiser	ss
 Campfire	srr
 Campsite Cuisine	srr
 Campus Renovation	ssr
@@ -1942,6 +1946,7 @@ Cryptic Trilobite	usr
 Cryptid Inspector	ss
 Cryptolith Fragment	rsrr
 Cryptolith Rite	r
+Crystal Fragments	r
 Crystal Shard	s
 Crystal Vein	ss
 Crystalline Crawler	rsr
@@ -3116,6 +3121,7 @@ Final Vengeance	s
 Finale of Devastation	rrr
 Finale of Glory	sr
 Finale of Promise	u
+Finale of Revelation	trs
 Finality	rr
 Finch Formation	sr
 Find	s
@@ -3358,6 +3364,7 @@ Galadriel of Lothlórien	rrr
 Galadriel, Elven-Queen	u
 Galazeth Prismari	su
 Gale, Conduit of the Arcane	ur
+Galian Beast	r
 Galion, Elvenking's Butler	sr
 Gallant Strike	su
 Galloping Lizrog	rr
@@ -3480,6 +3487,7 @@ Ghostfire Slice	s
 Ghostly Dancers	rrrss
 Ghostly Flicker	r
 Ghostly Keybearer	r
+Ghostly Pilferer	rrss
 Ghostway	sr
 Ghoulish Impetus	r
 Ghouls' Night Out	rrr
@@ -3516,6 +3524,7 @@ Gilgamesh, Master-at-Arms	u
 Gimbal, Gremlin Prodigy	u
 Gimli's Fury	sr
 Ginger, Queen of Sweets	srr
+Gingerbrute	rs
 Girder Goons	s
 Gisa's Favorite Shovel	rr
 Gisa, Glorious Resurrector	rrr
@@ -3957,6 +3966,7 @@ Heart-Piercer Manticore	urr
 Heart-Shaped Herb	sr
 Heartbeat of Spring	r
 Heartfire Hero	rs
+Heartflame Slash	s
 Hearthhull, the Worldseed	srs
 Heartlash Cinder	r
 Heartless Act	rr
@@ -4024,6 +4034,7 @@ Hero in Training	ss
 Hero of Bladehold	sr
 Hero of Bretagard	r
 Hero of Iroas	s
+Hero of Leina Tower	rr
 Hero of Precinct One	s
 Hero's Demise	s
 Hero's Downfall	s
@@ -4597,6 +4608,7 @@ Karn, Silver Golem	rr
 Karn, the Great Creator	ru
 Karolina Dean, Runaway	u
 Karoo	srr
+Karplusan Forest	srs
 Karplusan Minotaur	sr
 Karrthus, Tyrant of Jund	r
 Kasla, the Broken Halo	s
@@ -4613,6 +4625,7 @@ Katilda, Dawnhart Prime	s
 Kaust, Eyes of the Glade	rs
 Kav Landseeker	rr
 Kavaron Harrier	u
+Kavaron, Memorial World	ssr
 Kavu Predator	r
 Kaya the Inexorable	srdrsrr
 Kaya's Ghostform	sr
@@ -4857,6 +4870,7 @@ Leafkin Avenger	rs
 Leap of Faith	sr
 Leaping Lizard	s
 Leashling	s
+Leatherhead, Swamp Stalker	rsr
 Leave	r
 Ledger Shredder	r
 Leech Collector	r
@@ -5143,6 +5157,7 @@ Mana Drain	sr
 Mana Flare	r
 Mana Geyser	r
 Mana Leak	s
+Mana Sculpt	sr
 Mana Vapors	r
 Mana Vault	srss
 Mana Vortex	rrs
@@ -5827,6 +5842,7 @@ Oboro, Palace in the Clouds	ss
 Obscura Ascendancy	r
 Obscura Charm	srr
 Obscura Storefront	sr
+Obsessive Pursuit	ssrr
 Obsidian Obelisk	sur
 Obstinate Baloth	sr
 Obstinate Gargoyle	r
@@ -5912,6 +5928,7 @@ Opt	ss
 Optimistic Scavenger	ss
 Optimus Prime, Autobot Leader	rrr
 Optimus Prime, Hero	rr
+Oracle of Tragedy	srsr
 Oracle's Gift	s
 Orazca Puzzle-Door	u
 Orb of Dreams	r
@@ -5925,6 +5942,7 @@ Orcish Medicine	rrrr
 Orcish Spy	r
 Orcish Squatters	rr
 Orcrist, Goblin-cleaver	rr
+Orcus, Prince of Undeath	rrrr
 Ordeal of Nylea	srr
 Ordeal of Purphoros	srd
 Order of Sacred Dusk	r
@@ -6027,6 +6045,7 @@ Paradox Surveyor	u
 Paragon of Modernity	sr
 Parallax Wave	srrr
 Parallel Evolution	r
+Paramecia Coloniex	sdr
 Paranormal Analyst	r
 Pardic Arsonist	s
 Park Bleater	rr
@@ -6170,6 +6189,7 @@ Pippin's Bravery	u
 Pippin, Warden of Isengard	ssr
 Pir's Whim	u
 Pir, Imaginative Rascal	r
+Pirate Hat	s
 Pirated Copy	rs
 Pit Automaton	u
 Pit Scorpion	r
@@ -6254,6 +6274,7 @@ Poultice Sliver	r
 Power Conduit	uss
 Power Depot	surrr
 Power of Persuasion	r
+Powerful Broker	r
 Powerstone Engineer	s
 Pox	u
 Pox Plague	u
@@ -6295,6 +6316,7 @@ Primal Command	srrr
 Primal Forcemage	s
 Primal Growth	u
 Primal Surge	u
+Primary Research	ss
 Primeval Herald	r
 Primo, the Unbounded	ur
 Primordial Mist	rr
@@ -6623,10 +6645,12 @@ Reconstruct History	rs
 Recross the Paths	u
 Recruiter of the Guard	r
 Recursive Recruitment	rr
+Red Herring	s
 Red Hulk	rr
 Red Mage's Rapier	rs
 Redcap Gutter-Dweller	srsr
 Redirect	r
+Rediscover the Way	uur
 Redoubled Stormsinger	rr
 Redrock Sentinel	s
 Redshift, Rocketeer Chief	ur
@@ -6739,6 +6763,7 @@ Rex, Cyber-Hound	srr
 Reyav, Master Smith	r
 Reyhan, Last of the Abzan	rrr
 Rhoda, Geist Avenger	r
+Rhonas's Monument	s
 Rhovanion Rampager	rrr
 Rhys the Redeemed	sr
 Rhys, the Evermore	rr
@@ -7189,6 +7214,7 @@ Sepulchral Primordial	r
 Serah Farron	r
 Sergeant John Benton	r
 Serpent Generator	srr
+Serpent Specialist	r
 Serpentine Basilisk	r
 Serpentine Curve	u
 Serra Avatar	r
@@ -7351,6 +7377,7 @@ Silumgar Butcher	s
 Silumgar Scavenger	sr
 Silvan Reveler	srrr
 Silvanus's Invoker	srr
+Silver Scrutiny	rs
 Silver-Fur Master	u
 Silverblade Paladin	rr
 Silverquill Pledgemage	rrr
@@ -7669,6 +7696,7 @@ Spitemare	r
 Spitfire Bastion	ss
 Spitting Slug	u
 Spitting Spider	s
+Splash Lasher	sr
 Splendid Reclamation	r
 Splicer's Skill	s
 Splinter Twin	rru
@@ -7797,6 +7825,7 @@ Storm of Souls	rrs
 Storm the Seedcore	rs
 Storm, Force of Nature	r
 Storm, Queen of Wakanda	sr
+Storm, Windrider	r
 Storm-Charged Slasher	s
 Storm-Kiln Artist	s
 Stormblood Berserker	r
@@ -7852,6 +7881,7 @@ Sulfurous Springs	srs
 Sultai Flayer	s
 Sumala Sentry	r
 Summer Bloom	r
+Summon: Alexander	rrsr
 Summon: Anima	rrrrr
 Summon: Bahamut	sssrr
 Summon: Brynhildr	rrrrr
@@ -8129,6 +8159,7 @@ Tempt with Vengeance	trr
 Tempting Contract	rr
 Temur Battle Rage	sr
 Temur Charm	srsr
+Temur Sabertooth	rs
 Temur Tawnyback	s
 Tenacious Dead	rs
 Tenacious Pup	srrr
@@ -8216,6 +8247,7 @@ The Capitoline Triad	r
 The Celestial Toymaker	rrrr
 The Celestus	rrusss
 The Chain Veil	rr
+The Charitable Kids	s
 The Chase Is On	sr
 The Clone Saga	srrrr
 The Cloning of Shredder	srrrr
@@ -9007,6 +9039,7 @@ Vilis, Broker of Blood	sr
 Village Rites	s
 Villainous Ogre	r
 Villainous Wealth	rr
+Vincent Valentine	rd
 Vincent's Limit Break	rsrsrs
 Vindicate	s
 Vindictive Lich	rss
@@ -9312,6 +9345,7 @@ Winter, Tormented Loner	ss
 Wirefly Hive	uuu
 Wiretapping	srr
 Wirewood Hivemaster	s
+Wisdom of Ages	rrs
 Wisecrack	rr
 Wish	r
 Wishclaw Talisman	rrr

@@ -141,6 +141,7 @@ from mtg_utils._analysis.links.impact import (
     body_presence_input,
     card_link_impact,
     graveyard_supply_input,
+    impact,
     printed_value,
     side_share,
     stays_as,
@@ -682,6 +683,25 @@ def arrival_rows(card: dict, board: Board) -> tuple[tuple[int, float], ...]:
             printed_value(card), board.reaches, arrival_class(stays_as(card))
         )
     )
+
+
+def not_removed(card: dict, board: Board) -> float:
+    """The share of an Aura's casts whose creature the same card does not remove as well
+    ("Enchanted creature can't attack or block. {2}{W}: Exile enchanted creature."): one
+    creature a cast, so what is removed is the removal number's alone and what holds it
+    down counts on the other casts, never the two added. LOW: the turns it was held
+    before the removal was paid for are not counted."""
+    # what its own line puts into a library is no more held than what it kills
+    removed, _link = impact(
+        card, board, "theirs", accepts=lambda one: one.on_host, tucks_whole=True
+    )
+    if not removed:
+        return 1.0
+    held = board.timed_takes((("theirs", board.opponents),), 1, 1) * board.kill_level
+    cast_on = held * sum(share for _turn, share in arrival_rows(card, board))
+    if not cast_on or math.isclose(removed, cast_on):
+        return 0.0
+    return max(0.0, 1 - removed / cast_on)
 
 
 def _over_a_game(

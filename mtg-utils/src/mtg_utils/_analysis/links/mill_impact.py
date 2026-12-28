@@ -145,8 +145,8 @@ MEASURED = "measured"
 STATED = "stated"
 
 #: The sides whose mill reaches your library, and an opponent's.
-_YOURS: frozenset[str] = frozenset({"yours", "each"})
-_THEIRS: frozenset[str] = frozenset({"theirs", "each", "target_player"})
+YOURS: frozenset[str] = frozenset({"yours", "each"})
+THEIRS: frozenset[str] = frozenset({"theirs", "each", "target_player"})
 #: The delivery of a static's unit (a granted ability's mill).
 _STATIC = "static"
 
@@ -339,7 +339,7 @@ def over_a_game(
         * _the_rest(link, card, board, turn)
         for turn, count in _profile(link, card, board, holds_on)
     )
-    if link.verb == DREAD and link.side in _THEIRS:
+    if link.verb == DREAD and link.side in THEIRS:
         # the countered spell's controller's: only where one is countered
         each *= share_that_counters(card, link.unit, board)
     return each
@@ -349,8 +349,8 @@ def libraries(link: MillLink, board: Board, whose: str = "") -> int:
     """How many libraries one use of ``link`` mills: yours and each opponent's it
     reaches, or those of ``whose`` side alone (``yours``, ``theirs``)."""
     players = 1 if link.one_player else board.opponents
-    mine = link.side in _YOURS and whose != "theirs"
-    return mine + (players if link.side in _THEIRS and whose != "yours" else 0)
+    mine = link.side in YOURS and whose != "theirs"
+    return mine + (players if link.side in THEIRS and whose != "yours" else 0)
 
 
 def link_milled(card: dict, link: MillLink, board: Board) -> LinkMilled:
@@ -362,7 +362,7 @@ def link_milled(card: dict, link: MillLink, board: Board) -> LinkMilled:
         return LinkMilled(word=word)
     each = over_a_game(card, link, board, lambda cards: cards)
     return LinkMilled(
-        yours=each if link.side in _YOURS else 0.0,
+        yours=each if link.side in YOURS else 0.0,
         theirs=each * libraries(link, board, "theirs"),
         aimed=each if link.side == "target_player" else 0.0,
         words=link_words(link),

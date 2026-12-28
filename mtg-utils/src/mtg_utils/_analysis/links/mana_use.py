@@ -1136,6 +1136,21 @@ def counted_gross(link: ManaLink) -> bool:
     return link.delivery == "activated" and link.beside_answer and _beside_another(link)
 
 
+def is_kept_for_later(link: ManaLink, card: dict, board: Board) -> bool:
+    """Whether a mana token that is no creature is bought with as much mana as it
+    gives, or more, by an ability the card's own copies were counted using: their
+    players turned mana with no use that turn into mana of a later one, which is no
+    filter. Nothing is taken off for the mana asked (HIGH where it had a use)."""
+    return (
+        link.kind == "token"
+        and link.delivery == "activated"
+        and link.spends_itself
+        and not link.creature
+        and no_net(link)
+        and own_counts.on(card, link, board).own_use is not None
+    )
+
+
 def _land_cost_word(link: ManaLink, card: dict) -> str:
     """The word of a link of a card whose own text takes lands of yours
     (``mana.card_land_costs``), which no number counts; ``""`` on every other card."""
@@ -1206,7 +1221,8 @@ def link_used(
         (link,) = _plain_in_full([link], left)
     shares = _share_of(link, board)
     held = shares.held if isinstance(shares, _Shares) else None
-    got = mi.link_mana(link, card, board, share=shares, held=held)
+    kept = is_kept_for_later(link, card, board)
+    got = mi.link_mana(link, card, board, share=shares, held=held, gross=kept)
     if note is not None and got:
         for status in (
             shares.statuses
@@ -1360,7 +1376,13 @@ def mana_with_a_use(
         _scored, total = mi.links_combined(
             read,
             lambda link: mi.link_mana(
-                link, card, board, deck=deck, share=share(link), held=held(link)
+                link,
+                card,
+                board,
+                deck=deck,
+                share=share(link),
+                held=held(link),
+                gross=is_kept_for_later(link, card, board),
             ),
             lambda link: mi.link_once_and_again(
                 link, card, board, deck=deck, share=share(link), held=held(link)

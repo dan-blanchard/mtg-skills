@@ -1733,7 +1733,8 @@ def _animated_bodies(
         mods = list_field(static, "modifications")
         size = _set_size(mods)
         by_x = size is None and bool(itself) and _sized_by_x(mods)
-        if size is None and not by_x:
+        by_count = "" if size is not None or by_x else _sized_by_a_count(mods)
+        if size is None and not (by_x or by_count):
             continue
         event = event_facts(tree, unit)
         facts = _record_facts(tree, unit, node)
@@ -1763,7 +1764,7 @@ def _animated_bodies(
                 count=1,
                 counters=_put_on(unit, node),
                 base=(size or 0) + (either[2] if either is not None else 0),
-                counts=how_many.PAID_X if by_x else "",
+                counts=how_many.PAID_X if by_x else by_count,
                 delivery="spell" if attached else unit_delivery(unit, tree),
                 own_moment=bool(event.get("own_moment", False)),
                 graveyard=bool(event.get("graveyard", False)),
@@ -1894,6 +1895,27 @@ def _class_level(unit: AbilityUnit) -> int:
     if tag_of(held) != "ClassLevelGE":
         return 0
     return int(getattr(held, "level", None) or 0)
+
+
+def _sized_by_a_count(mods: Sequence[object]) -> str:
+    """What the power and the toughness of a creature made for good each count, as one
+    of its own abilities says it ("becomes a creature with 'This creature's power and
+    toughness are each equal to the number of lands you control'": Druid Class), as the
+    turn it is made has them (LOW: they grow); ``""`` for any other."""
+    if not any(getattr(mod, "core_type", None) == "Creature" for mod in mods):
+        return ""
+    keys = {
+        tag_of(set_): _counted_by(set_, "value")
+        for mod in mods
+        if tag_of(mod) == "GrantStaticAbility"
+        for set_ in list_field(getattr(mod, "definition", None), "modifications")
+    }
+    power, toughness = (keys.get(f"SetDynamic{s}", ("", 0)) for s in _SIDES)
+    return power[0] if power == toughness and power[1] == 1 else ""
+
+
+#: The two numbers of a size, as phase's changes name them.
+_SIDES = ("Power", "Toughness")
 
 
 def _sized_by_x(mods: Sequence[object]) -> bool:

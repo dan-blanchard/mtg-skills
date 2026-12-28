@@ -17,7 +17,7 @@ from mtg_utils._analysis.links.impact import BOARDS
 LIMITED, BRAWL = BOARDS["limited"], BOARDS["brawl"]
 _HASTY = "f0d3219436a57428e031821c41b95b49364327a2e81cb5f10379d2148d77cdf7"
 _KICKED = "5f9c79cf1af65c17b10f7d72d41ce2d78b7b70cb83653ff965c0dfb265f7f49b"
-_LAND_LIFE = "d7ff41a90f31a85b31b64ef028e3e068e43f867eba9d1ddcdf4d1ea195f700b3"
+_LAND_LIFE = "055896ca401c7e1bffd24137fe7f0749c1cad9e013186cf7ad0ea18778e929d3"
 
 
 def _figures(name: str, board=LIMITED) -> dict:

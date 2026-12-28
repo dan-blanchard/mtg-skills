@@ -388,12 +388,15 @@ def test_a_counter_cost_handed_out_is_read_without_a_price(board):
 @pytest.mark.parametrize(
     ("name", "low", "high"),
     [
-        # Caves of Koilos' 2.7 times the share of casts that are instants or sorceries
-        ("Great Hall of the Biblioplex", -0.95, -0.5),
+        # its log (SOS, 15,427 games with one out): .265 more own turns that lose 1 life
+        # than without it, in 4.6 own turns out (a painland .59 in 6.2: its colour pays
+        # for more than instants and sorceries)
+        ("Great Hall of the Biblioplex", -0.3, -0.2),
         # {W} or {B} is free: half of .97 (the ladder's even step)
         ("Haunted Screen", -0.6, -0.38),
-        # {C} is free: every coloured tap still pays
-        ("Starting Town", -3.1, -2.5),
+        # {C} is free and a deck's other lands make the colour: its log (FIN, 12,704
+        # games with one out) has .506 more own turns that lose 1 life than without it
+        ("Starting Town", -0.56, -0.45),
     ],
 )
 def test_life_for_mana_is_paid_only_where_that_mana_is_spent(name, low, high):

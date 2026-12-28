@@ -39,6 +39,7 @@ EXAMPLES = {
     "R2E.large_creature.j2": testkit.test_card("Baxter Building"),
     "R2E.small_creature.j2": testkit.test_card("Splitskin Doll"),
     "R2E.colorless_creature.j2": testkit.test_card("Ghostfire Blade"),
+    "R2E.doors.j2": testkit.test_card("Rampaging Soulrager"),
 }
 
 

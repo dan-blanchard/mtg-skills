@@ -428,7 +428,7 @@ def _logged(
     if read:
         stands = held.holds and prices.bought_by_its_count(card, unit, board)
     else:
-        short = held.mark in (own_counts.AT_LEAST, own_counts.REST)
+        short = held.mark in (own_counts.AT_LEAST, own_counts.REST, own_counts.KIND)
         stands = not short and not _uncounted(card, link, board)
     return sum(held.uses) * held.taken * held.ceiling_times if stands else None
 

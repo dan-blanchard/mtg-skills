@@ -449,6 +449,19 @@ def returns_input() -> Mapping[str, Any]:
 
 
 @functools.cache
+def vehicle_crew_input() -> Mapping[str, Any]:
+    """How often a Vehicle with a line it may use only as a creature IS crewed
+    (``data/vehicle_crew.json``, written by
+    ``~/mtg/tuner-work/cause-graph/impact/mend-missing-numbers-1/crew_write.py`` from
+    counts, no result read): the share of its own turns after the one it arrived."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/vehicle_crew.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@functools.cache
 def exile_until_input() -> Mapping[str, Any]:
     """How long an exile "until this leaves the battlefield" lasts
     (``data/exile_until.json``, written by
@@ -3329,6 +3342,12 @@ def with_count(
     (:func:`sized_by_its_count`) takes on ``side`` yours."""
     if link.counts == "x-targets":
         return link
+    if link.by_own_power:
+        from mtg_utils._analysis.links.boost_impact import grown_at_its_end
+
+        more = grown_at_its_end(link, card, board)
+        size = (link.amount or 0) + more
+        return replace(link, amount=None, count_size=size) if more else link
     if not link.counts:
         if not (link.counted_amount or link.any_size):
             return link
@@ -6598,6 +6617,11 @@ def link_impact(
         count *= board.second_copy()
     if count <= 0:
         return 0.0
+    own = link.own_use
+    taking = link.role == "effect" and link.whose != "self"
+    if taking and side == "theirs" and own is not None and own.kills is not None:
+        # what died at each logged use was counted, whatever size it needed
+        return count * own.kills
     if link.whose == "self":
         # the card itself leaves once (unless it comes back: ``leaves_once``)
         itself_out = per_use(link, board, side, yours_to_pick=yours_to_pick) * count
@@ -7423,8 +7447,9 @@ def _away_until_it_leaves(card: dict, board: Board) -> Sequence[float] | None:
     if away is None:
         return None
     if isinstance(board.face, OneTurn):
-        # it leaves before the opponent's next turn, and the creature is back
-        return [0.0 for _round in away]
+        # back before the opponent's next turn, but for a token, which never returns
+        never = exile_until_input()["meta"]["tokens"][kind]
+        return [never for _round in away]
 
     def stay(on: Board) -> tuple[float, ...]:
         return on.survives_creature if dies_as_one else on.survives_other
@@ -7546,6 +7571,9 @@ def kept_away(
         return 1.0
     lasts = link.back == "until_leaves" or link.bar == BAR_SOURCE
     until = _away_until_it_leaves(card, board) if lasts else None
+    if until and isinstance(board.face, OneTurn):
+        # gone for the part of its first round the card is there: the block it misses
+        until = [1 - (1 - until[0]) * (1 - board.face.turn), *until[1:]]
     tucked = link.to == "library"
     stay = board.survives_creature if creature else board.survives_other
     kept = cast = 0.0

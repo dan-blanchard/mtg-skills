@@ -874,6 +874,10 @@ class ManaLink:
     #: Whether what it puts onto the battlefield enters tapped: the land, or
     #: the token made (a tapped Powerstone).
     tapped: bool = False
+    #: Whether the amount is the card's own power and the same ability puts a counter on
+    #: the card first: what its earlier uses put there is on it too
+    #: (``mana_impact._amount``).
+    own_counter: bool = False
     #: For a ``land``: whether it is put only if the card just looked at off a library
     #: is one ("reveal the top card of your library. If it's a land card, put it onto
     #: the battlefield": Coiling Oracle): the number reads a deck's share of lands in
@@ -1130,6 +1134,9 @@ class ManaLink:
     #: The permanent tapped is a land the card's own line made a creature (earthbend):
     #: it taps only while that creature stands (``mana_impact.standing_land``).
     taps_made_land: bool = False
+    #: "Activate only if this permanent is a creature", on a Vehicle: its crew number
+    #: (CR 702.122a), as it is one on the turns it is crewed; 0 for any other.
+    crewed_by: int = 0
     #: What its restricted mana may be spent on (``reads.mana_spend_alternatives``,
     #: CR 106.6), one entry an alternative: ``"spell:<type>"`` a spell type,
     #: ``"spell:"`` any spell, ``"ability"`` activating an ability, any other
@@ -1323,6 +1330,7 @@ def _mana_link(
         if parked
         else _produced_counts(getattr(node, "produced", None))
         or _own_power(tree, node),
+        own_counter=not parked and _puts_first(tree, node),
     )
 
 
@@ -1330,18 +1338,36 @@ def _mana_link(
 COLOURS_OUT = "colours:out"
 
 
+def _puts_first(tree: ConceptTree, node: object) -> bool:
+    """Whether the mana of ``node`` is the card's own power and its ability puts a
+    +1/+1 counter on the card before it."""
+    from mtg_utils._analysis.links import having, how_many
+    from mtg_utils._analysis.links.nth_event import puts_its_own
+
+    said = getattr(getattr(node, "produced", None), "count", None)
+    if how_many.amount_key(said, (), "activated") != (having.OWN_POWER, 1):
+        return False
+    unit = next(
+        (u for u in tree.units if any(one.node is node for one in u.effects)), None
+    )
+    first = unit is not None and unit.effects[0].node is not node
+    return unit is not None and first and puts_its_own(unit, "P1P1")
+
+
 def _own_power(tree: ConceptTree, node: object) -> str:
     """The floor a mana ability's amount has where it is the card's own power ("Add X
     mana of any one color, where X is Mona Lisa's power"): the printed one, on every use
-    (what it gains later is unread: low); ``""`` for any other amount, a power printed
-    0 or with a star."""
+    (what it gains later is unread: low), and the +1/+1 counter the same ability puts on
+    it before (Molten-Core Maestro); ``""`` for any other amount, a power printed 0 or
+    with a star."""
     from mtg_utils._analysis.links import having, how_many
 
     said = getattr(getattr(node, "produced", None), "count", None)
     if not isinstance(tree.power, int) or tree.power < 1:
         return ""
-    own = how_many.amount_key(said, (), "activated") == (having.OWN_POWER, 1)
-    return f"floor:{tree.power}" if own else ""
+    if how_many.amount_key(said, (), "activated") != (having.OWN_POWER, 1):
+        return ""
+    return f"floor:{tree.power + _puts_first(tree, node)}"
 
 
 def _produced_counts(produced: object) -> str:
@@ -1391,7 +1417,7 @@ def _counts(count: object, *, bare: bool = False, others: bool = False) -> str:
         qty: object = count
     else:
         qty = getattr(count, "qty", None) if tag_of(count) == "Ref" else None
-    other = _board_count(qty)
+    other = _board_count(qty, others=others)
     if other:
         return other
     if tag_of(qty) != "ObjectCount":
@@ -1434,7 +1460,7 @@ def _counts(count: object, *, bare: bool = False, others: bool = False) -> str:
     return ""
 
 
-def _board_count(qty: object) -> str:
+def _board_count(qty: object, *, others: bool = False) -> str:
     """A count the board carries by turn other than an object count (Dan's
     decision, 2026-11-30: "counts the board did not carry"): the cards in an
     opponent's hand (``their_hand``: "Add {R} for each card in target
@@ -1468,10 +1494,14 @@ def _board_count(qty: object) -> str:
         and getattr(qty, "property", None) == "Power"
     ):
         filt = getattr(getattr(qty, "source", None), "filter", None)
-        if tag_of(filt) == "Typed" and not list_field(filt, "properties"):
+        told = [tag_of(one) for one in list_field(filt, "properties")]
+        beside = others and told == ["Another"]
+        if tag_of(filt) == "Typed" and (beside or not told):
             words = list_field(filt, "type_filters")
             if all(w == "Creature" for w in words):
                 whose = filter_controller(filt)
+                if beside:
+                    return "power:others" if whose == "You" else ""
                 return {"You": "power:yours", None: "power:all"}.get(whose, "")
     return ""
 
@@ -3910,6 +3940,8 @@ def _record_facts(
             condition_reads=(),
             asks=None,
         )
+    if facts["conditional"] and _only_as_a_creature(unit):
+        facts["crewed_by"] = int(dict(tree.card_keyword_amounts).get("Crew") or 0)
     if terms.paid_to_escape(found):
         # one choice of theirs: what it leaves (:attr:`ManaLink.in_place`)
         facts.update(conditional=False, condition="", condition_reads=(), in_place=True)
@@ -3925,6 +3957,20 @@ def _record_facts(
         share=share,
     )
     return {**facts, **_decided_facts(tree, built.decided_by, at_put)}
+
+
+def _only_as_a_creature(unit: AbilityUnit) -> bool:
+    """Whether a line's one activation condition is that its own permanent is a creature
+    (Flywheel Racer)."""
+    asked = [
+        getattr(getattr(one, "data", None), "inner", None)
+        for one in list_field(unit.node, "activation_restrictions")
+    ]
+    if len(asked) != 1 or tag_of(asked[0]) != "SourceMatchesFilter":
+        return False
+    of_it = getattr(asked[0], "filter", None)
+    plain = not list_field(of_it, "properties") and filter_controller(of_it) is None
+    return plain and list(list_field(of_it, "type_filters")) == ["Creature"]
 
 
 def _repeats_once(unit: AbilityUnit) -> bool:

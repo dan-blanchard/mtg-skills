@@ -782,7 +782,12 @@ def amount_on(
         return paid
     held = held_levels(key, link, card, board, turn)
     if held:
-        return sum(n * share for n, share in held)
+        mean = sum(n * share for n, share in held)
+        if key != having.OWN_POWER:
+            return mean
+        from mtg_utils._analysis.links.boost_impact import grown_at_its_end
+
+        return mean + grown_at_its_end(link, card, board)
     return 1.0 if _is_counted(key, link, card) else None
 
 

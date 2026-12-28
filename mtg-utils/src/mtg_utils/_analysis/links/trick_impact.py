@@ -183,6 +183,7 @@ CASTS = (
 )
 
 # ── the words: why a one-turn link reads 0 ───────────────────────────────────────
+ON_THE_MADE = "a keyword on the tokens the same spell just made"
 NOT_A_SPELL = (
     "a one-turn boost an ability delivers (activated, triggered or granted):"
     " not measured (decision 31)"
@@ -348,7 +349,7 @@ FREED_ROW = "W1.freed"
 #: A power lowered for the turn beside a card drawn (:func:`_lowered`), and phase's word
 #: for a second effect that takes the first one's place ("-4/-0 instead if ...").
 LOWERED_ROW = "W3.lowered"
-_INSTEAD = "Instead("
+INSTEAD = "Instead("
 _DRAW_ROUTE = "draw"
 #: What a removal takes, and whom such a trample names: phase's own words.
 _BLOCKER = "Blocking"
@@ -744,7 +745,7 @@ def _takes_its_place(link: BoostLink) -> bool:
     """Whether a second effect is given instead of the first, in each of phase's forms
     (``reads.INSTEAD_CONDITIONS``: an "instead" on a cost paid has its own)."""
     asked = link.condition
-    return asked.startswith(_INSTEAD) or asked in INSTEAD_CONDITIONS
+    return asked.startswith(INSTEAD) or asked in INSTEAD_CONDITIONS
 
 
 def trick_row(
@@ -762,6 +763,9 @@ def trick_row(
     kind = link_word(link)
     if kind != ONE_TURN_WORD:
         return "", kind
+    if link.to_made and link.delivery == _SPELL and not (link.power or link.toughness):
+        # no trick on a creature already there: the keyword of the tokens it just made
+        return "", ON_THE_MADE
     faces = _faces(card, link)
     every = _in_reach(link, card, alone=alone)
     held = [lk for lk in every if one_turn(lk)]
@@ -1026,7 +1030,7 @@ def lowers_beside_a_draw(link: BoostLink, card: dict) -> bool:
         and link.amount == _FIXED
         and (link.power or 0) < 0
         and link.toughness == 0
-        and (not link.conditional or link.condition.startswith(_INSTEAD))
+        and (not link.conditional or link.condition.startswith(INSTEAD))
         and trick_inputs()["population"]["cantrip"] in link.unit_effects
         and not any(
             drawn.conditional
@@ -1043,7 +1047,7 @@ def _lowered(link: BoostLink, card: dict, board: Board) -> Trick:
     sizes, the second in the first one's place under a condition, each its share of the
     casts by turn."""
     others = [lk for lk in card_boost_links(card) if lk.unit == link.unit]
-    second = next((lk for lk in others if lk.condition.startswith(_INSTEAD)), None)
+    second = next((lk for lk in others if lk.condition.startswith(INSTEAD)), None)
     holds = bi.rider_holds(second, card, board) if second is not None else None
     unread = qp.factor(qp.row(RIDER_ID)) if second is not None else 0.0
 
@@ -2225,6 +2229,7 @@ ALL_WORDS: tuple[str, ...] = (
     SHRINK_WORD,
     PROTECTION_WORD,
     HASTE_WORD,
+    ON_THE_MADE,
     bi.NARROWED_PICK,
     RIDER_POOLED,
     RIDER_HASTE,

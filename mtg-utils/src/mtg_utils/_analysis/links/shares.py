@@ -263,21 +263,27 @@ def beside_the_counted[L](
     card: dict, link: L, tree: ConceptTree, index: int, board: Board
 ) -> L:
     """``link``, of a line without a count, with the rest the card's counts leave it on
-    it (``own_use``, marked ``own_counts.REST``); ``link`` itself where they say nothing
-    of it: a mana ability is read by turn in ``mana_impact``, and a line that has a
-    count is no rest, whatever link of it does not read the count (what it hands to a
-    token)."""
+    it (``own_use``, marked ``own_counts.REST``; ``own_counts.KIND``, at no use, for a
+    creature given up whose uses the log gives no id); ``link`` itself where they say
+    nothing of it: a mana ability is read by turn in ``mana_impact``, and a line that
+    has a count is no rest, whatever link of it does not read the count (what it hands
+    to a token)."""
     if not takes(tree, index) or not own_counts.is_logged(tree.units[index]):
         return link
     counted = [(one.tree.name, one.index) for one in lines_of(card) if one.counted]
     if (tree.name, index) in counted:
         return link
-    left = rest(card, board, tree, index)
+    left, mark = rest(card, board, tree, index), own_counts.REST
     own = own_counts.of(card)
-    if left is None or own is None:
+    if own is None:
         return link
+    if left is None:
+        if takes(tree, index) != END or not tree.is_type("Creature"):
+            return link
+        # given up, at no rate anybody counted: nothing, and unsized with its word
+        left, mark = (), own_counts.KIND
     unit = f"{tree.name}|{index}"
-    use = own_counts.Use(left, own.copies, own_counts.REST, unit=unit)
+    use = own_counts.Use(left, own.copies, mark, unit=unit)
     return replace(cast("Any", link), own_use=use)
 
 

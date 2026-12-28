@@ -51,10 +51,12 @@ def test_a_trigger_that_names_its_creature_kills_each_time():
 
 def test_damage_keeps_the_share_of_creatures_it_kills():
     """Blazing Bomb's own size as damage, .329 a copy: the creature given up each time,
-    the target killed less often than that."""
+    the target killed less often than that. Its power is 1 and the counters it got, .4 to
+    .5 a stay: damage of 1 kills .27 of creatures, of 2 .54, so 1.4 to 1.5 times the .14
+    of a power read as 1."""
     parts = _parts("Blazing Bomb")
     assert parts["yours: paid"] == pytest.approx(0.329, abs=0.002)
-    assert 0.12 < parts["theirs"] < 0.16
+    assert 0.29 < parts["theirs"] < 0.33  # .329 uses, .94 creatures killed at each
 
 
 def test_the_kinds_of_one_use_add_to_one_permanent():

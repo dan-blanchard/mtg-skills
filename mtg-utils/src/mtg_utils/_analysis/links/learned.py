@@ -9,16 +9,18 @@ events.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import (
+    copy_again,
     deaths,
     energy,
     face_down,
     gates,
+    having,
     own_counts,
     token_learned,
 )
@@ -32,15 +34,23 @@ from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.boosts import WORN, _unit_asks
 from mtg_utils._analysis.links.choices import option_of
 from mtg_utils._analysis.links.creature_body import body_of
+from mtg_utils._analysis.links.deaths import _narrowing
 from mtg_utils._analysis.links.impact import (
     Board,
     printed_value,
     stays_as,
 )
 from mtg_utils._analysis.links.life_impact import reading, uses
+from mtg_utils._analysis.links.own_casts import are_read
+from mtg_utils._analysis.links.token_counts import gives_kind
 from mtg_utils._analysis.links.ways import as_cast, at_its_casts, counted_ask
 from mtg_utils._card_ir.crosswalk.core import tag_of
-from mtg_utils._card_ir.crosswalk.reads import iter_cost_leaves, static_mode_tag
+from mtg_utils._card_ir.crosswalk.reads import (
+    filter_predicates,
+    iter_cost_leaves,
+    static_affected,
+    static_mode_tag,
+)
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -55,6 +65,10 @@ if TYPE_CHECKING:
 
 #: phase's property of the creature an Aura enchants.
 _HOST = "EnchantedBy"
+#: The statics that say something of creatures already out, and a creature type's
+#: prefix in a narrowing (:func:`_one_of_its_kind`).
+_SAID_OF_CREATURES = frozenset({"CantBeBlockedByMoreThan", "DoubleTriggers"})
+_KIND = "Subtype:"
 BACK_NO_CREATURE = "back-no-creature"
 #: The kind of a restriction on the card itself.
 _OWN_BAR = "N1"
@@ -210,6 +224,10 @@ def _spent(card: dict, board: Board, tree: ConceptTree, unit: AbilityUnit) -> fl
     if curve:
         turns = im.energy_turns(curve, mana_value, board, stays)
         return asked * sum(n for _turn, n in turns)
+    its_own = own_counts.use(card, f"{tree.name}|{tree.units.index(unit)}")
+    if its_own is not None and its_own.accepted is not None and are_read(board):
+        # "you may pay {E}{E}{E}", as often as its card's own log saw it paid
+        return asked * sum(its_own.uses) * its_own.accepted
     leaves = [leaf for cost in unit.costs for leaf in iter_cost_leaves(cost.node)]
     refills = [deaths.own_refill(tree, leaf) for leaf in leaves]
     if unit.origin == "trigger" or any(r is not None and r.never for r in refills):
@@ -270,6 +288,39 @@ def _condition_met(card: dict, board: Board, row: dict, a: ac.Ability) -> float:
     return sum(weight * there(turn) for turn, weight in turns) / out
 
 
+def _one_of_its_kind(card: dict, board: Board, a: ac.Ability) -> float:
+    """The share of the card's turns with a creature there that a static of
+    :data:`_SAID_OF_CREATURES` speaks of, where it speaks of one creature type of yours
+    ("Boars you control can't be blocked by ..."): 1 where the card is of that type and
+    speaks of itself too, or makes them, and for any other line."""
+    tree = next((t for t in trees_for(card) if t.name == a.face), None)
+    if tree is None or not 0 <= a.unit < len(tree.units):
+        return 1.0
+    unit = tree.units[a.unit]
+    if unit.origin != "static" or static_mode_tag(unit.node) not in _SAID_OF_CREATURES:
+        return 1.0
+    asked = static_affected(unit.node, unit)
+    if tag_of(asked) != "Typed" or getattr(asked, "controller", None) != "You":
+        return 1.0
+    kinds = _narrowing(asked)
+    if len(kinds) != 1 or not having.is_creature_type(kinds[0]):
+        return 1.0
+    kind = kinds[0].removeprefix(_KIND)
+    itself = "Another" not in filter_predicates(asked) and kind in tree.card_subtypes
+    if itself or gives_kind(card, kind):
+        return 1.0
+    total = there = 0.0
+    for turn, weight in bp.weights(card, board):
+        known = having.chance(
+            kinds[0], 1, board, turn, out=tree.is_type("Creature"), itself=False
+        )
+        if known is None:
+            return 1.0
+        total += weight
+        there += weight * known
+    return there / total if total else 1.0
+
+
 def _on_its_host(row: dict, a: ac.Ability) -> bool:
     """Whether the line speaks of the one creature the card is laid on."""
     return any(
@@ -315,9 +366,24 @@ _PERMISSION = "static:GraveyardCastPermission"
 
 
 def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
-    """One line per (ability, kind), and one per unit of measure within it."""
-    board = as_cast(card, board)
+    """One line per (ability, kind), and one per unit of measure within it; then the
+    lines a token copy of the card has again (``copy_again.lines``), each at the share
+    of the card's casts that make one."""
+    out = list(_lines_of(card, board))
+    for alone, way, share in copy_again.lines(card, board):
+        on = own_counts.once(card, way)
+        out += [
+            replace(line, amount=line.amount * share) for line in _lines_of(alone, on)
+        ]
+    return tuple(out)
+
+
+def _lines_of(card: dict, board: Board) -> tuple[LearnedLine, ...]:
+    """:func:`learned_lines` of the card's own lines."""
+    # the row is asked on the plain board: it shares the cast out among the card's ways
+    # (a kicker paid on some casts), which a board already read as cast cannot
     row = fm.card_row(card, board)
+    board = as_cast(card, board)
     # a card that turns over: each line on its own face's turns (``faces.reads``)
     faces: dict[tuple[str, object], tuple[dict, Board]] = {
         (face.name, face.line): (face.card, face.board)
@@ -343,7 +409,9 @@ def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
             elif key in token_learned.kinds_at(its_card, a.unit):
                 amounts = (token_learned.amount(its_card, its_board, a.unit, key),)
             elif kind.measure == "turns":
-                amounts = (in_force * _condition_met(its_card, its_board, row, a),)
+                stood = _condition_met(its_card, its_board, row, a)
+                stood *= _one_of_its_kind(its_card, its_board, a)
+                amounts = (in_force * stood,)
                 if kind.on_its_host != 1 and _on_its_host(row, a):
                     amounts = tuple(n * kind.on_its_host for n in amounts)
             elif key == BACK_NO_CREATURE:

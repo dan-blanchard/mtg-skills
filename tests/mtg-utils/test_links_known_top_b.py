@@ -46,10 +46,12 @@ def test_a_turning_paid_for_as_it_resolves_costs_its_mana_and_its_cards():
 
 @pytest.mark.parametrize("name", ["Defiler of Vigor", "Defiler of Dreams"])
 def test_life_paid_for_a_cheaper_spell_is_a_price(name):
-    """The life is paid where the coloured mana it saves had a use, about .05 times a
-    copy, and is two each time."""
+    """The life is paid where the coloured mana it saves had a use, and is two each time.
+    About 1.4 permanent spells follow a five-drop, half of them of the one of the deck's
+    two colours that is its own; a quarter of such turns have a use for one more mana: .1
+    to .17 a copy."""
     lost = figure(name, fm.PRICES, fm.LIFE_FOR_A_CUT)
-    assert -0.15 < lost < -0.07
+    assert -0.35 < lost < -0.17
 
 
 def test_a_creature_that_taps_itself_says_so():

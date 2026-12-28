@@ -139,7 +139,11 @@ from mtg_utils._analysis.links import (
 )
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.answers import THEIR_CHOICE
-from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stays_a_turn
+from mtg_utils._analysis.links.arrivals_impact import (
+    arrival_rows,
+    not_removed,
+    stays_a_turn,
+)
 from mtg_utils._analysis.links.boosts import (
     ATTACHED,
     ATTACKED_YOU,
@@ -309,7 +313,15 @@ COUNT_ROW = "Q6.1"
 #: colours among your permanents, the greatest power among your creatures; a
 #: basic land type by its prefix.
 _READ_COUNTS = frozenset(
-    {"creatures", "creatures:others", "lands", "devotion", "colours", "power:yours"}
+    {
+        "creatures",
+        "creatures:others",
+        "lands",
+        "devotion",
+        "colours",
+        "power:yours",
+        "power:others",
+    }
 )
 _BASIC = "basic:"
 _COLOURS = "colours"
@@ -1406,11 +1418,13 @@ def read_by_its_body(link: BoostLink, card: dict) -> bool:
 
 def uncounted_ask(link: BoostLink, card: dict) -> str:
     """What a link asks that no file counts, ``""`` where nothing: energy for each
-    use of a triggered ability; a suspected creature; on a Case, a triggered
+    use of a triggered ability (but where its card's own log says how often it was
+    paid: ``own_counts.Use.accepted``); a suspected creature; on a Case, a triggered
     ability other than its enters or turned-face-up one with no condition in the
     tree (phase drops "Solved" from the trigger)."""
     triggered = link.delivery.startswith(_TRIGGERED)
-    if link.pays_energy and triggered and not link.energy:
+    paid = link.own_use is not None and link.own_use.accepted is not None
+    if link.pays_energy and triggered and not link.energy and not paid:
         return ENERGY_ASKED
     if (refill := refill_of(link)) is not None and refill.never:
         return energy.NOT_GIVEN
@@ -3699,6 +3713,8 @@ def holding(
     caller reads "it" as one you have (:func:`rider_holds`)."""
     if link.asks is None:
         return fed.tallied(link, card, board) or grown_to_it(link, card, board)
+    if (ever := gates.once_there(link, card, board)) is not None:
+        return ever
     if (left := gates.missed(link, card)) is not None:
         return gates.when(left, printed_value(card), board, stays_as(card))
     kind, least, others = link.asks
@@ -3707,7 +3723,7 @@ def holding(
         share = gates.on_top(top, str(card.get("name") or ""))
         return None if share is None else lambda _turn: share
     may_be_it = gates.out_and_named(said or kind, card, link, others=others)
-    if not (kind := gates.asked_by(kind, card)):
+    if not (kind := gates.worn(gates.asked_by(kind, card), card, link)):
         return None
     if kind == holds.NOT + holds.YOUR_TURN and folded_keywords(link) == {_REACH}:
         # reach works on the opponents' turns alone (CR 702.17b) and its reading is
@@ -3803,7 +3819,8 @@ def rider_holds(link: BoostLink, card: dict, board: Board) -> When | None:
         # you pick one of your creatures that has a counter, where there is one
         return lambda turn: 1 - board.none_named("yours", board.with_counter, turn=turn)
     said = link.asks[0] if link.asks else ""
-    if link.asks and gates.of_the_top(said, card, link).startswith(having.TARGET):
+    aimed = link.asks and gates.worn(said, card, link) == said
+    if aimed and gates.of_the_top(said, card, link).startswith(having.TARGET):
         kind = said.removeprefix(having.TARGET)
         if having.CREATURE not in kind.split(_AND):
             kind = f"{having.CREATURE}{_AND}{kind}"
@@ -4904,7 +4921,12 @@ def _token_part(link: BoostLink, card: dict, board: Board) -> Part:
         alive = {t: b for t, _w, b in stays} if itself else {}
         value = _with_first(link, board, out, alive, body)
         first = 0 if link.token_attached else 1
-        asked = _equips(link.token_equip, first, dict(profile), out, board)
+        kept = tuple(
+            (turn, weight * (1 - _moved_for_nothing(card, board, turn)))
+            for turn, weight in out
+        )
+        came = {t: q * (1 - _moved_for_nothing(card, board, t)) for t, q in profile}
+        asked = _equips(link.token_equip, first, came, kept, board)
         inputs += [(FIRST_BEARER, STATED)] if itself else []
         inputs += [(EQUIPS, STATED), (EQUIP_PRICE, STATED)] if asked else []
         marks += [EQUIP_ASKED] if asked else []
@@ -5027,6 +5049,23 @@ def _equips(
         equips * tapped_price_on(turn, "use")
         for turn, equips in _equips_by_turn(first, arrived, out, board)
     )
+
+
+def _moved_for_nothing(card: dict, board: Board, turn: int) -> float:
+    """The chance that a line of the card puts an Equipment of yours on a creature for
+    nothing at each combat of yours ("At the beginning of combat on your turn, attach
+    target Equipment you control to up to one target creature you control"): no equip of
+    the Equipment it makes is paid for on own turn ``turn`` then. By what the line waits
+    for (a Class's level)."""
+    free = (
+        gates.by_turn(link, card, board)[1](turn)
+        for link in card_boost_links(card)
+        if link.verb == "Attach"
+        and link.moves == "another"
+        and link.side == "yours"
+        and link.step == "BeginCombat"
+    )
+    return max(free, default=0.0)
 
 
 def _equips_by_turn(
@@ -5160,9 +5199,47 @@ def equip_mana(card: dict, board: Board) -> float:
     or an ability of the Equipment: it must be on a creature for that as for a static's
     (CR 301.5c, 702.6a)."""
     out = turn_weights(printed_value(card), board, stays_as(card))
-    moves = (lk for lk in card_boost_links(card) if _moves_on(lk))
-    each = (_asked(lk, card, board, out) for lk in moves)
-    return min(filter(None, each), default=0.0)
+    moves = [lk for lk in card_boost_links(card) if _moves_on(lk)]
+    return _of_its_equips(
+        [(lk, _asked(lk, card, board, out)) for lk in moves], card, board
+    )
+
+
+def _of_its_equips(
+    each: Sequence[tuple[BoostLink, float]], card: dict, board: Board
+) -> float:
+    """What an Equipment's equips ask together, ``each`` with what it asks by itself. Of
+    two ("Equip Pirate {1}", "Equip {2}") the log counts, both were paid: they add, and
+    one it does not list is paid for what the counted ones leave of the number's own
+    equips. With none counted the cheapest is every equip."""
+    asked: dict[str, float] = {}  # one line's links (+1/+1, a keyword) are one equip
+    for lk, mana in each:
+        if mana:
+            asked[lk.unit] = min(mana, asked.get(lk.unit, mana))
+    paid = {
+        lk.unit: lk
+        for lk, _mana in each
+        if _moves_on(lk) and lk.delivery.startswith("activated")
+    }
+    counted = {
+        unit
+        for unit, lk in paid.items()
+        if own_counts.on(card, lk, board).own_use is not None
+    }
+    if len(paid) == 1 or not counted:
+        return min(asked.values(), default=0.0)
+    out = turn_weights(printed_value(card), board, stays_as(card))
+    ours = sum(n for _turn, n in _equips_of_its_bearer(card, board, out))
+    made = sum(
+        n
+        for unit in counted
+        for _turn, n in _equips_at_count(paid[unit], card, board, out)
+    )
+    left = max(0.0, 1 - made / ours) if ours else 0.0
+    rest = [mana for unit, mana in asked.items() if unit not in counted]
+    return sum(mana for unit, mana in asked.items() if unit in counted) + (
+        left * min(rest, default=0.0)
+    )
 
 
 def _turned_over(link: BoostLink, card: dict) -> bool:
@@ -5472,7 +5549,27 @@ def held_levels(
     held = how_many.levels_of(
         key, card, board, turn, out=out, itself=itself, asker=link if there else None
     )
+    if _asks_for_some(key, link, card):
+        some = math.fsum(share for n, share in held if n)
+        held = tuple((n, share / some) for n, share in held if n) if some else held
     return how_many.at_least_one(held, key, card)
+
+
+def _asks_for_some(key: str, link: BoostLink | LifeLink, card: dict) -> bool:
+    """Whether the uses of ``link`` are its line's own count of the turns that met its
+    condition, and that condition asks for some of what ``key`` counts ("if you've drawn
+    more than one card this turn, put X +1/+1 counters ... where X is the number of
+    cards you've drawn this turn minus one", CR 603.4): none is no amount of such a
+    use."""
+    counted = getattr(link, "own_use", None)
+    at = gates.unit_of(card, link) if counted is not None and counted.holds else None
+    if at is None:
+        return False
+    asked = gates.conditions_of_the_line(at[0].units[at[1]])
+    sides = (getattr(getattr(one, "lhs", None), "qty", None) for one in asked)
+    # (the last part of a key is what it counts: "one less than the cards drawn")
+    named = {how_many.key_of(qty) for qty in sides if qty is not None} - {""}
+    return any(key == one or key.endswith(f":{one}") for one in named)
 
 
 def its_own_statics(
@@ -5515,6 +5612,15 @@ def _grown_by(card: dict, board: Board) -> tuple[tuple[int, float], ...]:
     came = sum(share for _turn, share in arrival_rows(card, board))
     each = placed / came if came else 0.0
     return ((int(each), 1 - each % 1), (int(each) + 1, each % 1))
+
+
+def grown_at_its_end(link: object, card: dict, board: Board) -> float:
+    """The +1/+1 counters its own lines put on a creature by the time a line of its own
+    end counts its power (:func:`_grown_by`): "when this creature dies", or an ability
+    that gives it up. 0 for a line used while it stays, whose power is read as printed
+    (LOW)."""
+    ends = getattr(link, "own_death", False) or getattr(link, "gives_up", False)
+    return sum(n * share for n, share in _grown_by(card, board)) if ends else 0.0
 
 
 def stated_amount(key: str, card: dict) -> int:
@@ -6072,6 +6178,21 @@ def _shrunk(link: BoostLink, card: dict, board: Board, on: When | None = None) -
     return qp.quick(part, row)
 
 
+def _shrunk_till_it_leaves(
+    link: BoostLink, card: dict, board: Board, on: When | None
+) -> Part:
+    """An Aura's loss of power on a creature its own later line makes leave: the shrink
+    of the casts whose creature that line did not reach (:func:`not_removed`: one
+    creature a cast), the others the removal number's alone. LOW: the turns before it
+    left are not counted."""
+    left = not_removed(card, board)
+    part = _shrunk(link, card, board, on)
+    if not (left and part.value):
+        kind = _kind_of_link(link, card)
+        return Part(kind, link.unit, link.ability, word=HOST_REMOVED)
+    return replace(part, value=part.value * left)
+
+
 def _their_small(link: BoostLink, card: dict, board: Board) -> Part:
     """An Aura's "otherwise, it has base power and toughness N/N", on a creature of
     theirs: what a round of it is worth less at that size (never more), for as long as
@@ -6417,7 +6538,7 @@ def link_boosted(
         if crewed is not None:
             return crewed
     if word == SHRINK_WORD and not link.toughness and _host_leaves(link, card):
-        return Part(kind, link.unit, link.ability, word=HOST_REMOVED)
+        return _shrunk_till_it_leaves(link, card, board, when)
     if word == CREATURE_OR_ATTACHED and link.verb == _STATIC_VERB:
         bestowed = _bestowed(link, card, board)
         if bestowed is not None:
@@ -7038,7 +7159,9 @@ def boosted(card: dict, board: Board) -> Boosted:
             if sized or own or lost or any(p.life for p in parts)
             else ""
         ),
-        asked=min((p.asked for p in parts if p.asked), default=0.0),
+        asked=_of_its_equips(
+            [(lk, p.asked) for p, lk in zip(parts, links, strict=True)], card, board
+        ),
         # an attach of the card itself mirrors its statics' haste too
         life=sum(p.life for p in parts if EQUIP_MIRROR not in p.marks),
     )

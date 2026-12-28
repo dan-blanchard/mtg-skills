@@ -72,10 +72,14 @@ THREE_COLOURS = "mana of three colours spent on one use"
 #: The states of a creature that attacks one, or did this turn (slots of OUR OWN).
 _ON_A_BATTLE = frozenset({"AttackingBattle", "AttackedThisTurnBattle"})
 #: What the same line's instruction just before always brings about.
+DOORS = "two or more unlocked doors of your Rooms"
+
 DONE = "done by the line itself"
 COLOURED = "a card looked at with several coloured symbols in its cost"
 #: The things nobody counts at all: the ladder's step alone.
-_BY_STEP = frozenset({ADVENTURE, DECLINED, A_BATTLE, THIRD_TIME, THREE_COLOURS, DONE})
+_BY_STEP = frozenset(
+    {ADVENTURE, DECLINED, A_BATTLE, THIRD_TIME, THREE_COLOURS, DOORS, DONE}
+)
 KEYS = _BY_STEP | {BOTH_SPELLS, COLOURED, THEIR_LIFE, MUCH_LIFE, ABOVE_THE_START}
 #: The row of a condition on what the same line has just done.
 OWN_LINE_ROW = "W5.own_line"
@@ -138,6 +142,9 @@ def asks(cond: object) -> tuple[str, int, bool] | None:
         many = getattr(cond, "comparator", "") == "GE"
         any_colour = getattr(asked, "color", None) is None
         return (COLOURED, _number(cond), False) if many and any_colour else None
+    if tag_of(asked) == "UnlockedDoorCount" and _number(cond) > 1:
+        many = getattr(cond, "comparator", "") == "GE"
+        return (DOORS, 1, False) if many else None
     if tag_of(cond) == "Not":
         done = getattr(cond, "condition", None)
         taken = getattr(done, "signal", None) == "OptionalEffectPerformed"

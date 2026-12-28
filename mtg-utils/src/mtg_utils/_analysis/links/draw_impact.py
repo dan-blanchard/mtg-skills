@@ -541,7 +541,7 @@ def unread_word(link: DrawLink, card: dict, board: Board) -> str:
     return (
         _payer_word(link, card, board)
         or milled_word(link)
-        or gates.since_word(link, card)
+        or gates.since_word(own_counts.where_read(card, link, board), card)
         or amount_word(link, card, board)
     )
 
@@ -3154,9 +3154,15 @@ def link_lost(
     theirs, yours = _players(link, board)
     profile = _given_profile(link, card, board)
     if link.their_board_empty:
+        empty = own_counts.cast_on_no_creature(card) if board.own_counts else None
         f = qp.factor(qp.row(NO_CREATURE_ROW))
         profile = tuple(
-            (turn, count * f * (1 - board.at_least("theirs", 1, turn)))
+            (
+                turn,
+                count * f * (1 - board.at_least("theirs", 1, turn))
+                if empty is None
+                else count * empty,
+            )
             for turn, count in profile
         )
     share = delivered_share(

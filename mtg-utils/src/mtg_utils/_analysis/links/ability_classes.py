@@ -670,6 +670,7 @@ ZERO_ANSWERS = frozenset(
         bi.BESTOWED_NO_MORE,
         bi.HOST_REMOVED,
         tap_impact.ALREADY_REMOVED,
+        tap_impact.NO_CREATURE_PAID,
         tap_impact.UNTAPS_FIRST,
         bi.ON_ITS_RETURN,
         tr.FIGHTS,
@@ -839,7 +840,8 @@ PAY_ENERGY = "PayEnergy"
 #: casting that card is its own unit; a static whose sentence goes on past the look
 #: carries a parked clause (``unit_text.parked_clauses``) and is never read here.
 LOOK_AT_TOP = "MayLookAtTopOfLibrary"
-#: The instruction that shows you once what a face-down creature is: the same.
+#: The instruction that shows you once what a face-down creature is, learned as the
+#: static that lets you look at them is.
 LOOK_AT_FACE_DOWN = "LookAtFaceDown"
 #: CR 402.2's maximum hand size, removed for a player by a static (its mode).
 NO_MAXIMUM_HAND_SIZE = "NoMaximumHandSize"
@@ -902,13 +904,14 @@ DAY_NIGHT_KEYWORDS = frozenset(norm(k) for k in ("Daybound", "Nightbound"))
 #: collect evidence (CR 701.59a), N20; and that wait's modes.
 PLAYER_ACTIONS = frozenset({"Forage", "CollectEvidence"})
 ACTIONS_DONE = frozenset({"PlayerPerformedAction", "CollectEvidence"})
+PREPARES = "BecomePrepared"
 ONE_INSTRUCTION_NO_VALUE = {
     SET_DAY_NIGHT: "N7",
     "SetClassLevel": "N11",
     "SolveCase": "N11",
-    "BecomePrepared": "N14",
+    PREPARES: "N14",
     CHOOSE: "N16",
-    LOOK_AT_FACE_DOWN: "N18",
+    LOOK_AT_FACE_DOWN: "static:MayLookAtFaceDown",
 }
 # (U4, "can't be countered", is the protection family's link since slice P0: a link
 # no number counts, with its word)
@@ -1929,7 +1932,7 @@ def _no_value_kind(
     one instruction (:data:`ONE_INSTRUCTION_NO_VALUE`), fuel for its own ability
     (:func:`_fuel`, N10), its own subtype or colour (:data:`OWN_KIND_STATICS`, N12),
     no maximum hand size (CR 402.2, N15), a look at your library's top card
-    (:data:`LOOK_AT_TOP`, N18; at a face-down creature by its one instruction)."""
+    (:data:`LOOK_AT_TOP`, N18)."""
     if _turns_over(u):
         return "N7"
     if _ends_its_exile(u, eff, face_units):
@@ -1948,6 +1951,8 @@ def _no_value_kind(
         and eff[0] in ONE_INSTRUCTION_NO_VALUE
         and not (eff[0] == CHOOSE and u["origin"] == "replacement")
         and (day_night or eff[0] != SET_DAY_NIGHT)
+        # (another creature prepared: that card's spell, which no face here counts)
+        and (eff[0] != PREPARES or "SelfRef" in u["deep"])
     ):
         # (a choice as it enters is N6's, bare or not: never N16)
         return ONE_INSTRUCTION_NO_VALUE[eff[0]]

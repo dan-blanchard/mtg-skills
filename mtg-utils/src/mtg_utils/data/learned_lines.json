@@ -1125,6 +1125,36 @@
    "side": "benefit",
    "measure": "events"
   },
+  "own-return": {
+   "name": "a permanent of yours taken back to your hand",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "crewless": {
+   "name": "a Mount or a Vehicle of yours used with no crew",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "battle-defense": {
+   "name": "a battle's defense moved a counter your way",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "static:Continuous/AddSubtype": {
+   "name": "lands or creatures have another type too",
+   "group": "rules",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "counters-more": {
+   "name": "a turn in which each batch of your +1/+1 counters is one more",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
   "saga-chapter": {
    "name": "a chapter of a Saga of yours comes at once, or once more",
    "group": "extra",
@@ -1219,6 +1249,7 @@
   "static:Continuous/AddKeyword/vehicles": "static:Continuous/AddKeyword/vehicles",
   "static:Continuous/AddKeyword/hand": "static:Continuous/AddKeyword/hand",
   "static:Continuous/AddType/land": "static:Continuous/AddType/land",
+  "static:Continuous/AddSubtype": "static:Continuous/AddSubtype",
   "static:BlockRestriction/host": "static:BlockRestriction/host",
   "static:PerTurnCastLimit/yours": "static:PerTurnCastLimit/yours",
   "static:CantBeActivated/yours": "static:CantBeActivated/yours"
@@ -1336,6 +1367,11 @@
   "GenericEffect/GrantTrigger/loses": "GenericEffect/GrantTrigger/loses",
   "GenericEffect/AddStaticMode/life": "GenericEffect/AddStaticMode/life",
   "PutCounter/lore": "saga-chapter",
+  "RemoveCounter/defense": "battle-defense",
+  "ProliferateTarget": "Proliferate",
+  "Bounce/yours": "own-return",
+  "BecomeSaddled/another": "crewless",
+  "AddTargetReplacement/AddCounter": "counters-more",
   "RemoveCounter/lore": "saga-chapter",
   "PutCounter/charge": "charges-another",
   "CopyTokenOf/self": "copies-noncreature",

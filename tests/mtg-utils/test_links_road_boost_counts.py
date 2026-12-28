@@ -159,14 +159,10 @@ def test_the_two_events_of_an_eerie_line_add() -> None:
         assert got == pytest.approx(want, abs=0.005)
 
 
+# invariant: the other card this read (War-Trained Slasher) has a figure now
 def test_a_line_the_condition_reader_cannot_answer_is_opened() -> None:
-    # an attack on a BATTLE
-    for card in (
-        test_card("War-Trained Slasher"),
-        # a doubling of every Dragon, himself one of them: read without him
-        test_card("Thrakkus the Butcher"),
-    ):
-        assert opened.open_lines(card)
+    # a doubling of every Dragon, himself one of them: read without him
+    assert opened.open_lines(test_card("Thrakkus the Butcher"))
 
 
 def test_a_back_face_read_by_its_turning_is_not_opened() -> None:

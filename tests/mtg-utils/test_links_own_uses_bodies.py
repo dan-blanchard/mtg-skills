@@ -682,12 +682,12 @@ def test_an_ability_is_cheaper_as_often_as_it_was_used(name, low, high):
     assert low < _saved(name, "abilities") < high
 
 
-def test_a_power_up_is_cheaper_on_no_more_casts_than_it_was_used():
-    """Its mana cost less if it entered this turn (CR 702.193a): Stature's lands pay
-    for both on .53 casts, and .38 copies used it at all; Nick Fury .34 and .18."""
+def test_a_power_up_is_cheaper_on_the_turn_its_creature_came_alone():
+    """Its mana cost less if it entered this turn (CR 702.193a): .38 copies used
+    Stature's, .084 of them on a turn it arrived; Nick Fury's .182, .401 of them."""
     for name, value, uses in (
-        ("Stature, Size Shifter", 1, 0.38),
-        ("Nick Fury, Agent of S.H.I.E.L.D.", 1, 0.182),
+        ("Stature, Size Shifter", 1, 0.38 * 0.084),
+        ("Nick Fury, Agent of S.H.I.E.L.D.", 1, 0.182 * 0.401),
     ):
         assert _saved(name, "abilities") == pytest.approx(value * uses, abs=0.002)
         assert _saved(name, "abilities", counted=False) > value * uses

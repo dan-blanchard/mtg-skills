@@ -48,8 +48,9 @@ def figure(name: str, family: str, part: str) -> float:
         ),
         # "leaves the battlefield": its exile, once a cast again (.25), a card of .95
         ("Anticausal Vestige", "second cast", WARP + "card draw: yours", 0.22, 0.25),
-        # what it exiles until it leaves is back before the opponent's turn
-        ("All-Fates Stalker", "second cast", WARP + "removal: theirs", 0.0, 0.0),
+        # what it exiles until it leaves is back at that end step, one block missed, and
+        # a token never: .376 warped casts x .235 of a creature = .09
+        ("All-Fates Stalker", "second cast", WARP + "removal: theirs", 0.07, 0.11),
         # AN AURA put back from the graveyard is no Equipment: its cast's stock (that of
         # an Embrace without vigilance), .18 returns more, .7 for "power 1 or less"
         (

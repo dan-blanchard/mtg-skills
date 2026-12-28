@@ -573,6 +573,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/families.py",
         # its own return, as an event a trigger of the card's waits for
         "_analysis/links/fed.py",
+        # how many of the cards in a graveyard are small enough: its supply alone
+        "_analysis/links/graveyard_impact.py",
         # the creature cards in your graveyard, a boost's count (batch B8c)
         "_analysis/links/having.py",
         # the amount a life link counts: its levels, the graveyard's mean card

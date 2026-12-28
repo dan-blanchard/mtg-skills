@@ -1010,6 +1010,13 @@ def _count_key(q: object) -> tuple[str, int]:
         times, q = getattr(q, "factor", 0), getattr(q, "inner", None)
         if times < 1:
             return "", 0
+    larger = getattr(q, "inner", None) if tag_of(q) == "ClampMin" else q
+    if tag_of(larger) == "Max":
+        # "the greatest power and/or toughness among other creatures you control": the
+        # larger of two counts is at least the one a board carries (LOW)
+        read = [_count_key(one) for one in list_field(larger, "exprs")]
+        key, each = next((one for one in read if one[0]), ("", 0))
+        return key, times * each
     if beside := how_many.past_the_first(q):
         return beside, times
     more = getattr(q, "offset", 0) if tag_of(q) == "Offset" else 0

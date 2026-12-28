@@ -43,14 +43,15 @@ def test_a_repeating_count_is_read_at_its_own_rate():
 
 
 def test_a_printed_power_is_the_cards_own():
-    # another creature's reads the board's mean; its own body says 1 here
+    # another creature's reads the board's mean; its own body says 1 here, and the +1/+1
+    # counters valiant gave it by then are in its last known power (CR 608.2h): .16 a
+    # copy on the average deck (its log: .54 in the decks that hold it)
     link = next(
         x for x in card_life_links(test_card("Heartfire Hero")) if x.route == "damage"
     )
     assert link.amount_key == "own:power"
-    assert (
-        how_many.amount_on(link.amount_key, link, test_card(link.card), LIMITED, 4) == 1
-    )
+    got = how_many.amount_on(link.amount_key, link, test_card(link.card), LIMITED, 4)
+    assert 1.1 < got < 1.6
 
 
 def test_that_much_of_a_cards_own_damage_is_its_power():
@@ -92,8 +93,8 @@ def test_an_amount_no_file_holds_reads_nothing_and_says_so():
         ("Haunt the Network", "yours", 0.641 * 2.99),
         # its own toughness, 3, the least the greatest can be
         ("Glint Weaver", "yours", 0.584 * 3),
-        # a revealed card, 1.73, each attack; saddled or not by the condition
-        ("Caustic Bronco", "yours", -0.394 * 1.73),
+        # a revealed card, 1.73, each of .788 attacks; .608 of a Mount's are saddled
+        ("Caustic Bronco", "yours", -0.788 * (1 - 0.608) * 1.73),
         # "that much" of the damage it was dealt: a creature's power, 2.22; dealt it in
         # its fights, .205 a round over 1.87 rounds out x .95 (LOW: a spell's damage)
         ("Boros Reckoner", "aimed", 0.205 * 1.87 * 0.95 * 2.22),
@@ -147,8 +148,10 @@ def test_a_fixed_loss_stands():
         # your lands at the least, all colourless
         ("Breaker of Creation", "yours", LIMITED, 3.75),
         ("Breaker of Creation", "yours", BRAWL, 2.37),
-        # its own printed power, 1, as it dies: .482 of one-drops x 1.145 x .95
-        ("Willow Geist", "yours", LIMITED, 0.524),
+        # as it dies: .482 of one-drops x 1.145 x .95, x its last known power (CR
+        # 608.2h), the printed 1 and a counter for a card that left your graveyard: .38
+        # a game for a permanent that stays (Dredger's Insight), .7 of it by its death
+        ("Willow Geist", "yours", LIMITED, 0.66),
     ],
 )
 def test_the_amounts_of_the_fix_round_by_hand(name, part, board, by_hand):

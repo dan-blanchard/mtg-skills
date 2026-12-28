@@ -333,12 +333,11 @@ def test_a_boost_that_asks_for_a_kicked_spell_is_no_boost_for_every_cast() -> No
     assert bi.boosted(goblin, LIMITED).yours == 0
 
 
-def test_a_card_that_gives_the_cast_keeps_its_figure() -> None:
-    # invariant: Rocco exiles the cards it lets you cast
-    assert bi.boosted(CARDS["Rocco, Street Chef"], LIMITED).yours == pytest.approx(
-        0.2173,  # the step on the same creature, 2026-12-25
-        rel=0.01,  # own set's artifacts (worked: Ingenious Smith, Simulacrum)
-    )
+def test_a_card_that_gives_the_cast_feeds_its_own_trigger() -> None:
+    """Rocco exiles a card for each player at each of your end steps, to be played: 2.3
+    end steps x 2 cards x .75 played x .75 with Rocco still out = 2.6 counters, about 4.4
+    points. LOW: only the spells of your own card are read, not lands and not theirs."""
+    assert 1.2 < bi.boosted(CARDS["Rocco, Street Chef"], LIMITED).yours < 4.6
 
 
 @pytest.mark.parametrize(

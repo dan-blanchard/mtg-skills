@@ -205,12 +205,14 @@ def test_a_figure_and_a_zero_answer_answer():
     assert got == ("LoseLife",)
 
 
-# invariant: another card for the one whose Role has a figure now
+# invariant: other cards for the two that have a figure now (a Role; an own return)
 def test_the_meter_names_what_is_silent_by_its_word():
-    cards = [test_card("Essence Reliquary"), test_card("Rise of the Deathbringer")]
+    cards = [test_card("Nahiri, the Harbinger"), test_card("Rise of the Deathbringer")]
     rows = {c["name"]: card_row(c, BOARDS["limited"]) for c in cards}
     pool = {name: coverage.PoolCard(weight=1.0, land=False) for name in rows}
     lines = coverage.headline(coverage.Census.of(rows, pool))
     at = next(i for i, ln in enumerate(lines) if ln.startswith("SILENT, left out"))
-    assert f"| {ac.YOURS_GIVEN_UP}" in "".join(lines[at + 1 : at + 3])
+    said = "".join(lines[at + 1 : at + 3])
+    assert "a permanent returned to a hand | no word" in said
+    assert "life lost | unsized: 'that much' life of yours" in said
     assert all(ln.startswith("    ") for ln in lines[at + 1 : at + 3])

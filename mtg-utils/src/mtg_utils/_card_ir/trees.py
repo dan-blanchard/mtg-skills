@@ -1013,6 +1013,7 @@ def build_trees(
     schema = _committed_schema()
     if schema is None:
         return ()
+    recs = _each_face_once(tuple(recs))
     trees: list[ConceptTree] = []
     for rec in recs:
         tree = face_tree(rec, schema, oracle_id=oid)
@@ -1060,6 +1061,23 @@ def seed_records(oid: str, recs: Sequence[dict]) -> None:
     _BULK_TREES_MEMO.pop(oid, None)
 
 
+def _each_face_once(recs: tuple[dict, ...]) -> tuple[dict, ...]:
+    """``recs`` with no face twice: phase's card data lists the front of three omen
+    cards (Scavenger Regent, Marang River Regent, Bloomvine Regent) a second time, the
+    same record but for its ``layout``, and all that face does was read twice. The one
+    that says its layout is kept."""
+    if len({rec.get("name") for rec in recs}) == len(recs):
+        return recs
+    said = [rec for rec in recs if "layout" in rec]
+    bare = [
+        rec
+        for rec in recs
+        if "layout" not in rec
+        and not any({**rec, "layout": one["layout"]} == one for one in said)
+    ]
+    return tuple(rec for rec in recs if any(rec is one for one in (*said, *bare)))
+
+
 def phase_records_for(oid: str) -> tuple[dict, ...]:
     """The phase face records for ``oid`` — the testkit's seeded ones
     (:func:`seed_records`), else production's ``_phase_record_index`` — or ``()``;
@@ -1072,7 +1090,7 @@ def phase_records_for(oid: str) -> tuple[dict, ...]:
     if recs is None:
         index = _phase_record_index()
         recs = index.get(oid) if index is not None else None
-    return tuple(recs or ())
+    return _each_face_once(tuple(recs or ()))
 
 
 def memoized_trees(oid: str) -> tuple[ConceptTree, ...] | None:

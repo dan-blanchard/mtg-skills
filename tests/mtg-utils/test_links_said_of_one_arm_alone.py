@@ -27,6 +27,7 @@ from mtg_utils._analysis.value_readout import card_readout, option_readouts
 from mtg_utils.testkit import test_card
 
 LIMITED = BOARDS["limited"]
+BRAWL = BOARDS["brawl"]
 
 
 def _figure(card: dict, family: str, part: str, board=LIMITED) -> float:
@@ -445,16 +446,23 @@ def test_what_is_done_unkicked_too_is_not_seldom_kicked(name):
     )
 
 
-# invariant: it breaks where every paid Treasure is called gross
-def test_a_treasure_the_use_is_paid_for_is_not_gross():
-    """Halo Scarab's mana buys the Treasure alone, so nothing beside it goes uncharged;
-    Collector's Vault's comes with a card."""
+def test_a_treasure_is_gross_where_its_mana_is_read_and_the_uses_is_not():
+    """Halo Scarab's {2} buys the Treasure alone. At its counted uses the Treasure's mana
+    is read as kept for later and nothing is taken off for the {2}: gross. Where nobody
+    counted it (Brawl) it is a filter that brings nothing, and nothing goes uncharged.
+    Collector's Vault's comes with a card on every board."""
     said = {
-        name: any(
-            errs.GROSS in errs.of_link(link, card, LIMITED)
+        (name, board.name): any(
+            errs.GROSS in errs.of_link(link, card, board)
             for card in [test_card(name)]
             for link in card_mana_links(card)
         )
         for name in ("Halo Scarab", "Collector's Vault")
+        for board in (LIMITED, BRAWL)
     }
-    assert said == {"Halo Scarab": False, "Collector's Vault": True}
+    assert said == {
+        ("Halo Scarab", "limited"): True,
+        ("Halo Scarab", "brawl"): False,
+        ("Collector's Vault", "limited"): True,
+        ("Collector's Vault", "brawl"): True,
+    }

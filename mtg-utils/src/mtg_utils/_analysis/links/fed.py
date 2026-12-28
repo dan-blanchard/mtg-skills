@@ -48,12 +48,14 @@ from mtg_utils._card_ir.crosswalk.core import iter_cost_leaves, tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
     OPPONENT_WRAPPER_ACTORS,
     activated_ability_units,
+    effect_owner_optional,
     effect_owner_player_scope,
     filter_controller,
     filter_core_types,
     filter_predicates,
     filter_subtypes,
     fixed_count,
+    iter_typed_nodes,
     list_field,
     normalised_keyword_name,
     trigger_constraint_n,
@@ -450,6 +452,11 @@ def makes_its_kind(tree: ConceptTree, kinds: Iterable[str]) -> bool:
     return any(_is_of(one, kinds) for one in tokens) or turns_into(tree, tuple(kinds))
 
 
+def _doors_of(tree: ConceptTree) -> tuple[ConceptTree, ...]:
+    """The two doors of a Room (CR 709.5), none of any other card."""
+    return _halves(tree) if "Room" in tree.card_subtypes else ()
+
+
 def _halves(tree: ConceptTree) -> tuple[ConceptTree, ...]:
     """The faces of ``tree``'s card."""
     from mtg_utils._card_ir.trees import trees_for
@@ -823,7 +830,40 @@ def _awaits_anothers_card(unit: AbilityUnit) -> bool:
 def _cast_from_theirs(
     card: dict, _unit: AbilityUnit, board: Board, lines: frozenset[str]
 ) -> float:
-    """The cards of an opponent's the card's own lines let you play, as the card-draw
+    """The cards of an opponent's the card's own lines let you cast."""
+    return _casts(card, board, lambda one: one.unit in lines and _is_theirs(one))
+
+
+def _is_theirs(link: Any) -> bool:  # noqa: ANN401 - a card-draw link
+    """Whether a card a line lets you play is another player's."""
+    return link.source not in ("", "yours")
+
+
+def _awaits_a_cast_from_elsewhere(unit: AbilityUnit) -> bool:
+    """Whether a trigger waits for you, or any player, to cast a spell from anywhere but
+    a hand, or from exile (CR 601.2a)."""
+    from mtg_utils._analysis.links.how_often import whose_event
+
+    trig = cast("Any", unit.node)
+    zone = getattr(trig, "spell_cast_origin", None)
+    named = getattr(zone, "data", None)
+    elsewhere = (tag_of(zone), named) in (("NotEquals", "Hand"), ("Equals", _EXILE))
+    return (
+        elsewhere and _awaited(unit) == "cast_spell" and whose_event(trig) != "theirs"
+    )
+
+
+def _cast_from_elsewhere(
+    card: dict, _unit: AbilityUnit, board: Board, lines: frozenset[str]
+) -> float:
+    """The spells the card's own lines let you cast from another zone than a hand."""
+    return _casts(
+        card, board, lambda one: one.unit in lines and one.from_zone != "Hand"
+    )
+
+
+def _casts(card: dict, board: Board, admits: Callable[[Any], bool]) -> float:
+    """The cards the card's own lines let you play that are cast, as the card-draw
     number counts them: a land among them is played, never cast (CR 305.1)."""
     from mtg_utils._analysis.links.card_kinds import LAND, off_the_top
     from mtg_utils._analysis.links.draw_impact import draw_impact
@@ -833,10 +873,7 @@ def _cast_from_theirs(
             card,
             board,
             accepts=lambda link: (
-                link.unit in lines
-                and link.route == "play"
-                and link.play_mode == mode
-                and link.source not in ("", "yours")
+                link.route == "play" and link.play_mode == mode and admits(link)
             ),
         )[0]
 
@@ -844,25 +881,50 @@ def _cast_from_theirs(
 
 
 def _awaits_a_leaving(unit: AbilityUnit) -> bool:
-    """Whether a trigger waits for any card to leave your graveyard, wherever it
-    goes."""
+    """Whether a trigger waits for a card of yours, any or of some types, to leave your
+    graveyard, wherever it goes."""
     trig = cast("Any", unit.node)
     watched = getattr(trig, "valid_card", None)
     return (
         trigger_def_event(trig) == _MOVED
         and getattr(trig, "origin", None) == _GRAVEYARD
         and getattr(trig, "destination", None) in (None, MISSING)
-        and _card_kinds(watched) == {"Owned"}
+        and "Owned" in (kinds := _card_kinds(watched))
+        and kinds - {"Owned"} <= _PERMANENTS
     )
 
 
-def _played_from_yours(
-    card: dict, _unit: AbilityUnit, board: Board, lines: frozenset[str]
+def _of_those_asked(link: object, unit: AbilityUnit) -> float:
+    """How often a card the draw ``link`` takes out of your graveyard is one the trigger
+    ``unit`` waits for: always where it waits for any; one picked from among cards
+    milled just before, as often as one of those is there, for a player who can take a
+    card that sets the line off does; else the asked types' share of what may be
+    taken."""
+    from mtg_utils._analysis.links.card_kinds import off_the_top
+
+    one = cast("Any", link)
+    asked = _card_kinds(getattr(unit.node, "valid_card", None)) - {"Owned"}
+    if not asked:
+        return 1.0
+    named = {
+        kind.capitalize()
+        for ask in (one.takes[0] if one.takes else ())
+        for kind in ask.removeprefix("types:").split("|")
+    } & _PERMANENTS
+    fits = off_the_top(tuple(sorted(asked & named if named else asked)))
+    of = off_the_top(tuple(sorted(named))) if named else 1.0
+    looked = one.milled or 1
+    return (1 - (1 - fits) ** looked) / (1 - (1 - of) ** looked) if of else 0.0
+
+
+def _taken_from_yours(
+    card: dict, unit: AbilityUnit, board: Board, lines: frozenset[str]
 ) -> float:
     """The cards of your graveyard the card's own lines let you play, one milled just
-    before among them ("Mill a card. You may play that card this turn"), as the
-    card-draw number counts them."""
+    before among them ("Mill a card. You may play that card this turn"), and those they
+    put into your hand, as the card-draw number counts them."""
     from mtg_utils._analysis.links.draw_impact import draw_impact
+    from mtg_utils._analysis.links.draws import card_draw_links
 
     mills = frozenset(
         f"{tree.name}|{index}"
@@ -870,16 +932,23 @@ def _played_from_yours(
         for index, one in enumerate(tree.units)
         if _says(one, frozenset({"Mill"}))
     )
-    return draw_impact(
-        card,
-        board,
-        accepts=lambda link: (
-            link.unit in lines
-            and link.route == "play"
-            and link.source in ("", "yours")
-            and (link.from_zone == _GRAVEYARD or link.unit in mills)
-        ),
-    )[0]
+    leaves = {
+        link: _of_those_asked(link, unit)
+        for link in card_draw_links(card)
+        if link.unit in lines
+        and link.source in ("", "yours")
+        and (
+            (link.route == "play" and link.unit in mills)
+            or (link.route in ("play", "to_hand") and link.from_zone == _GRAVEYARD)
+        )
+    }
+    return sum(
+        share
+        * draw_impact(
+            card, board, accepts=lambda link, of=share: leaves.get(link) == of
+        )[0]
+        for share in set(leaves.values())
+    )
 
 
 def _awaits_a_rising(unit: AbilityUnit) -> bool:
@@ -915,11 +984,16 @@ _KINDS = (
         frozenset({"CastFromZone", "GrantCastingPermission"}),
         _cast_from_theirs,
     ),
+    _Kind(
+        _awaits_a_cast_from_elsewhere,
+        frozenset({"CastFromZone", "GrantCastingPermission"}),
+        _cast_from_elsewhere,
+    ),
     _Kind(_awaits_a_rising, frozenset({"ChangeZone"}), _risen),
     _Kind(
         _awaits_a_leaving,
-        frozenset({"CastFromZone", "GrantCastingPermission"}),
-        _played_from_yours,
+        frozenset({"CastFromZone", "ChangeZone", "GrantCastingPermission"}),
+        _taken_from_yours,
     ),
 )
 
@@ -1019,6 +1093,23 @@ def _card_kinds(watched: object) -> set[str]:
     return {*types, *subtypes, *(a for a in asked if a != _ANOTHER)}
 
 
+def _by_its_other_door(card: dict, unit: AbilityUnit) -> float:
+    """How often over a game the lines of the Room's other door (``faces.OtherDoor``)
+    bring what the trigger ``unit`` of an open one waits for: Cadaver Lab takes a card
+    out of the graveyard as it opens, and Defiled Crypt sees it leave."""
+    from mtg_utils._analysis.links import gates
+
+    other = card.get(gates.OTHER_DOOR)
+    if other is None:
+        return 0.0
+    tree = trees_for(other.card)[0]
+    if (family := _by_a_family(tree, unit)) is None:
+        return 0.0
+    kind, lines = family
+    named = frozenset(f"{tree.name}|{index}" for index in lines)
+    return other.after * kind.counts(other.card, unit, other.board, named)
+
+
 def may_be(tree: ConceptTree, unit: AbilityUnit) -> bool:
     """Whether a line of ``tree`` may bring what the trigger ``unit`` waits for
     (:func:`beside` reads how often)."""
@@ -1034,6 +1125,7 @@ def may_be(tree: ConceptTree, unit: AbilityUnit) -> bool:
         or _asks_its_own_kind(tree, unit)
         or drinks(tree, unit)
         or _by_a_family(tree, unit)
+        or any(_by_a_family(door, unit) for door in _doors_of(tree))
     )
 
 
@@ -1179,6 +1271,65 @@ def feeds_a_line(card: dict, unit: str) -> bool:
         for line in tree.units
         if (arms := waits(line))
     )
+
+
+def _paid_otherwise(tree: ConceptTree, line: str) -> bool:
+    """Whether the cost of the line ``line`` names offers another way to pay it (forage:
+    three cards out of the graveyard, or a Food), so a use may give up nothing."""
+    index = line.rpartition("|")[2]
+    if not index.isdigit():  # several abilities' key (a tap): no one cost to ask
+        return False
+    cost = getattr(tree.units[int(index)].node, "cost", None)
+    return any(tag_of(node) == "OneOf" for node in iter_typed_nodes(cost))
+
+
+def logged_feeds(card: dict, tree: ConceptTree, unit: AbilityUnit) -> float:
+    """How often a game the LOG counts the card's other lines at bringing the event the
+    trigger ``unit`` waits for, among the copies its own count stands on: each payment
+    that gives up what it names, each use of a line that does it. Nothing is added by a
+    line that may be paid otherwise, to a trigger with a condition of its own, by a
+    line nobody counted, by an offer whose takes nobody counted, or by a card of a kind
+    its line does not name; a trigger that goes off once a turn is asked nothing."""
+    from mtg_utils._analysis.links import families, own_counts, paid
+    from mtg_utils._analysis.links.deaths import card_leave_links
+
+    if trigger_constraint_tag(cast("Any", unit.node)) is not None:
+        return 0.0
+    # a condition of its own: not every one of them sets it off
+    if getattr(unit.node, "condition", None) is not None:
+        return 0.0
+
+    def logged(line: str, *, offered: bool = False) -> float:
+        counted = own_counts.use(card, line)
+        if counted is None or counted.mark == own_counts.SILENT:
+            return 0.0
+        if offered and counted.accepted is None:
+            return 0.0
+        return sum(counted.uses) * counted.taken
+
+    asked = _card_kinds(getattr(unit.node, "valid_card", None))
+    gave = sum(
+        logged(
+            f"{tree.name}|{index}",
+            offered=effect_owner_optional(tree.units[index].node, said),
+        )
+        for index, said in does_it(tree, unit)
+        if not asked or asked == _card_kinds(getattr(said, "filter", None))
+    )
+    if not (arms := waits(unit)):
+        return gave
+    of = families.by_name("leave").unit
+    given = {
+        of(link): _named_share(link, card, arms)
+        for link in card_leave_links(card)
+        if paid.is_payment(link)
+        and link.verb == "Sacrifice"
+        and link.whose == "yours"
+        and link.delivery != "spell"
+        and not _waits_too(link.delivery)
+        and not _paid_otherwise(tree, link.ability)
+    }
+    return gave + sum(share * logged(line) for line, share in given.items() if share)
 
 
 def _own_payments(card: dict, arms: tuple[object, ...], board: Board) -> float:
@@ -1579,6 +1730,7 @@ def beside(card: dict, tree: ConceptTree, unit: AbilityUnit, board: Board) -> fl
     if its_bearer_dies(tree, unit):
         here += _own_death(_bearer_dying(card, board), card, tree, unit, board)
     here += _its_own_kind(card, tree, unit, board)
+    here += _by_its_other_door(card, unit)
     if not arms and not puts and not own and not here and family is None:
         return 0.0
     gave = here + sum(

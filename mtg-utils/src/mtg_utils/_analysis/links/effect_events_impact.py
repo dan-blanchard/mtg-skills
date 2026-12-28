@@ -65,6 +65,7 @@ from mtg_utils._analysis.links.draw_impact import (
 )
 from mtg_utils._analysis.links.effect_events import (
     ANY_OF,
+    DEFENSE,
     EACH_PAYMENT,
     GROUP,
     LOSES,
@@ -258,6 +259,11 @@ def _untapped(link: EffectEventLink, board: Board, turn: int) -> float | None:
     return there
 
 
+#: The ladder's step of the turns on which a battle stands: .38 to .49 of the turns
+#: Etched Host Doombringer was cast in MOM's logs.
+BATTLE_STANDS = "even"
+
+
 def _each(card: dict, link: EffectEventLink, board: Board, turn: int) -> float:
     """The events of one use on own turn ``turn``: its printed number, the creatures an
     untap of all of them finds tapped (:func:`_untapped`), the X that turn's lands
@@ -268,6 +274,9 @@ def _each(card: dict, link: EffectEventLink, board: Board, turn: int) -> float:
     if link.verb == STORM:
         cast = how_many.levels(how_many.BESIDE_IT, board, turn, out=False, itself=False)
         return sum(n * share for n, share in cast)
+    if link.count is not None and link.verb == DEFENSE and link.option is not None:
+        # a mode: its card's count is the whole choice's, and a battle must stand
+        return link.count * qp.step(BATTLE_STANDS)
     if link.count is not None:
         tapped = _untapped(link, board, turn)
         if tapped is not None:

@@ -48,7 +48,7 @@ its creature from untapping has the link :data:`~mtg_utils._analysis.links.locks
 for its points, with no event here. A creature
 the same card's removal number already removes is that number's (one body, one family):
 points, events and turns alike keep the share of the casts it does not
-(``tap_impact.not_removed``). A killed creature stays gone, a
+(``arrivals_impact.not_removed``). A killed creature stays gone, a
 lock ends when its Aura does: the points are that times ``s``, the share of the turns
 from its cast to the game's end that a lock Aura is still out (:func:`lock_inputs`,
 ``data/lock_auras.json``: measured over the casts that LANDED, the level per cast
@@ -73,6 +73,7 @@ from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import how_many
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import tap_impact as ta
+from mtg_utils._analysis.links.arrivals_impact import not_removed
 from mtg_utils._analysis.links.boost_impact import (
     BESTOWED_NO_MORE,
     _castings,
@@ -234,7 +235,7 @@ def zero_word(card: dict, link: LockLink, board: Board) -> str:
         return BESTOW if better else BESTOWED_NO_MORE
     if not board.reads(link.narrowed):
         return NARROWING_UNREAD
-    if link.held == ATTACHED and not ta.not_removed(card, board):
+    if link.held == ATTACHED and not not_removed(card, board):
         return ta.ALREADY_REMOVED
     if link.what == KEPT:
         return body_locked(card, board).word
@@ -363,7 +364,7 @@ def body_locked(card: dict, board: Board) -> BodyLocked:
         }
         mix = boost_inputs()["mix"]["board"][_turn_key(turn)]
         points += share * held * _on_cell(mix, taken)
-    share = ta.not_removed(card, board) * (1 - _freed(card, board))
+    share = not_removed(card, board) * (1 - _freed(card, board))
     return BodyLocked(points * share * lock_inputs()["held_share"]["value"], qp.QUICK)
 
 
@@ -444,7 +445,7 @@ def link_locked(card: dict, link: LockLink, board: Board) -> LinkLocked:
     mana_value, stays = printed_value(card), stays_as(card)
     players = 1 if link.one_player else board.opponents
     held = board.timed_takes(((_THEIRS, players),), board.names(link.narrowed), 1)
-    alone = ta.not_removed(card, board) if link.held == ATTACHED else 1.0
+    alone = not_removed(card, board) if link.held == ATTACHED else 1.0
     return LinkLocked(
         events=cast_by(mana_value, board, stays) * held * alone,
         turns=turns_out(mana_value, board, stays, 1) * alone,

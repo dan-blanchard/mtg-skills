@@ -96,6 +96,7 @@ from mtg_utils._analysis.links import (
     copy_again,
     deaths,
     energy,
+    errs,
     fed,
     five_colours,
     gates,
@@ -688,7 +689,7 @@ def _mana_why(link: ManaLink, board: Board, card: dict) -> str:
         return mu.board_word(word, link, card, board)
     if _land_drop(link):
         return LAND_DROP
-    if mu.no_net(link):
+    if mu.no_net(link) and not mu.is_kept_for_later(link, card, board):
         return mu.net_word(link)
     if (
         link.kind == "token"
@@ -2474,9 +2475,14 @@ def _made_body_read(
     """The bodies made that are no token, in points of win chance (quick pass)."""
     got = mb.made_bodies(card, board)
     animates = bool({mb.ROWS[bl.ANIMATED], mb.TURN_ROW, mb.ITSELF_ROW} & set(got.rows))
+    risk = errs.said((errs.A_LAND_AT_RISK,)) if mb.risks_a_land(card) else ()
     return (
         Figure(
-            "yours", got.value, WIN_POINTS, got.status or None, (*got.rows, *got.left)
+            "yours",
+            got.value,
+            WIN_POINTS,
+            got.status or None,
+            (*got.rows, *got.left, *(risk if got.value else ())),
         ),
         Figure(
             "the bodies' mana" if animates else "incubators' mana",

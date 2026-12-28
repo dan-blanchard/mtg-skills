@@ -65,6 +65,7 @@ from mtg_utils._analysis.links.impact import (
     arrival_class,
     arrival_profiles,
     cast_again,
+    cast_turns,
     printed_value,
     stays_as,
 )
@@ -81,6 +82,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     cost_mana_value,
     filter_predicates,
     iter_cost_leaves,
+    list_field,
     or_arms,
     tag_of,
 )
@@ -130,6 +132,14 @@ UPKEEP = "INFO: the mana that keeps it, on the turns it is kept, never added"
 LAND_GONE = "the land itself, exiled for its own ability: a land a use"
 AFTER_COMBAT = "tapped after combat for what needs no attack: their block alone"
 UNTAPPED_AGAIN = "untapped again by what it buys: their attack alone, half a round"
+CHARGED = (
+    "creatures that stay home tapped to charge it (station), their block alone: the"
+    " copies charged are no more than its uses (high)"
+)
+CHARGED_COUNTED = (
+    "creatures that stay home tapped to charge it (station), their block alone,"
+    " as often as the log counted the taps, charged or not"
+)
 GIVEN_UP = "the creature tapped is the one given up: charged once, as a permanent"
 CAPPED = "paid only where it pays: no more than the points it brings"
 NOTHING_BOUGHT = pa.NOTHING_BOUGHT
@@ -153,6 +163,8 @@ ITS_OWN_TAP = (
 FOR_A_CUT = "life paid for a cheaper spell, where the mana it cuts had a use (low)"
 A_CAST_ALLOWED = "open: asked of each cast it allows, and nobody counts those here"
 
+#: Station (CR 702.184a) and the counter it puts.
+_STATION, _CHARGE, _THRESHOLD = "Station", "charge", "CounterThreshold"
 _SADDLE, _SADDLED, _ENLISTED = "Saddle", "IsSaddled", "Enlisted"
 _BECOMES_SADDLED, _SADDLER = "BecomesSaddled", "SaddledSource"
 _UPKEEP_LEAF, _TAP_LEAF, _COUNTER_LEAF = "PerCounter", "TapCreatures", "RemoveCounter"
@@ -540,6 +552,62 @@ def _keyword_taps(card: dict, tree: ConceptTree, board: Board) -> list[Price]:
     return [max(out, key=lambda p: -p.value)] if out else []
 
 
+def _charges_asked(unit: AbilityUnit) -> int:
+    """The charge counters an ability asks of its own permanent ("12+ | ..."), 0 where
+    it asks none."""
+    for bar in list_field(unit.node, "activation_restrictions"):
+        asked = getattr(bar, "data", None)
+        if tag_of(bar) == _THRESHOLD and (
+            getattr(getattr(asked, "counters", None), "data", None) == _CHARGE
+        ):
+            least = getattr(asked, "minimum", None)
+            return least if isinstance(least, int) else 0
+    return 0
+
+
+def _station_taps(card: dict, tree: ConceptTree, board: Board) -> list[Price]:
+    """What it takes to charge a permanent with station that is no creature then (a
+    Planet; a Spacecraft's body pays for its own: ``body_presence``), on the line its
+    charge counters unlock: creatures of yours tapped before that line's uses, by no
+    more copies than used it."""
+    if _STATION not in tree.card_keywords or card_body(card).station is not None:
+        return []
+    out: list[Price] = []
+    of = stays_as(card)
+    for index, unit in enumerate(tree.units):
+        needed = _charges_asked(unit)
+        if not needed:
+            continue
+        name = f"{tree.name}|{index}"
+        if not own_counts.is_counted(card, name, board):
+            # how often such a line is reached nobody knows: neither is its price
+            out.append(Price(name, TAPPED, _STATION, needed, word=OPEN))
+            continue
+        used = _line_turns(card, tree.name, index, board)
+        asked = pa.Asked(name, ability_key(tree, index, unit), "activated")
+        _turns, points = _bought(card, asked, board)
+        plays = sum(n for _turn, n in cast_turns(printed_value(card), board, of))
+        many = sum(n for _turn, n in used)
+        held = min(1.0, plays / many) if many else 0.0
+        paid = 0.0
+        word = CHARGED
+        if counted := own_counts.station_taps(card) if board.own_counts else ():
+            # the taps the log counted, in place of the uses of the line they unlock
+            word = CHARGED_COUNTED
+            for turn, taps in enumerate(counted, start=1):
+                if taps:
+                    paid += (
+                        _half() * taps * bp.creatures_to_charge(needed, board, turn)[1]
+                    )
+        else:
+            for turn, count in used:
+                taps, rent = bp.creatures_to_charge(needed, board, round(turn))
+                paid += _half() * taps * rent * count * held
+        got = Price(name, TAPPED, _STATION, needed, word=word)
+        out.append(_charged(got, card, used, paid, board, points=points))
+    return [max(out, key=lambda p: -p.value)] if out else []
+
+
 def _printed(card: dict) -> int:
     """The power and toughness printed on the front face, together."""
     front = next(iter(card.get("card_faces") or [card]))
@@ -795,6 +863,7 @@ def prices(card: dict, board: Board) -> tuple[Price, ...]:
                 option = _option(full, f"{tree.name}|{at}", key)
                 out.append(replace(got, option=option))
         out += [*_keyword_taps(full, tree, board), *_of_casts_allowed(tree)]
+        out += _station_taps(full, tree, board)
         out += _foraged(tree)
     out += [*_second_cast_taps(full, board), *_life_for_a_cut(full, board)]
     return of_part(card, tuple(out))

@@ -1442,6 +1442,9 @@ class DeathLink:
     #: That count's value where the number has read it for the card's cast
     #: turn (``impact.with_count``); 0 until then.
     count_size: float = 0.0
+    #: Damage of the card's own power, printed in ``amount``: the counters its own lines
+    #: gave it are added as it ends (``impact.with_count``).
+    by_own_power: bool = False
     #: How much oftener than the board gives it a creature small enough stands there on
     #: the cast, for a spell held until one does: set by the number's reading
     #: (``impact._waits_for_its_size``); 1 for every other link.
@@ -1643,6 +1646,7 @@ def _death_link(
     counted_amount: bool = False,
     counts: str = "",
     any_size: bool = False,
+    by_own_power: bool = False,
     amount_at: tuple[str, int] | None = None,
     amount_least: int = 0,
     creature_narrowed: tuple[str, ...] = (),
@@ -1735,6 +1739,7 @@ def _death_link(
         counted_amount=counted_amount,
         counts=counts,
         any_size=any_size,
+        by_own_power=by_own_power,
         amount_at=amount_at,
         amount_least=amount_least,
         creature_narrowed=creature_narrowed,
@@ -3161,6 +3166,7 @@ def _link(
         counted_amount=counted == "" and not floor,
         counts=counted or (f"floor:{floor}" if floor else ""),
         any_size=any_size,
+        by_own_power=amount is not None and granted is None and _its_own_power(node),
         amount_at=amount_at,
         amount_least=_size_least(size_at, tree, unit, node, delivery),
         # a target's alone: what a player picks to give up is read by its own arms
@@ -8551,7 +8557,8 @@ def summoning_sick(tree: ConceptTree, unit: AbilityUnit) -> bool:
     own attack (:func:`needs_its_attack`), unless the card has haste (CR
     702.10b, 702.10c). Vigilance lifts no wait: it only keeps attacking from
     tapping the creature (CR 702.20b). A noncreature permanent's {T} ability
-    does not wait, nor does an Aura's or Equipment's trigger on the attack of
+    does not wait, unless it may be used only while the permanent is a creature;
+    nor does an Aura's or Equipment's trigger on the attack of
     the creature it is attached to (that creature need not have arrived with
     the card). The one read all three numbers and ``bodies`` take
     (``impact.sick_wait``), on the unit a link is read from; a keyword's own
@@ -8564,8 +8571,12 @@ def summoning_sick(tree: ConceptTree, unit: AbilityUnit) -> bool:
         # so a use that needs its own attack waits too
         return True
     if not creature:
-        # a Vehicle's {T} abilities are read as a noncreature's
-        return False
+        # a Vehicle's {T} abilities are read as a noncreature's, but for one it may
+        # use only as a creature (Flywheel Racer)
+        from mtg_utils._analysis.links.mana import _only_as_a_creature
+
+        if not _only_as_a_creature(unit):
+            return False
     activated = unit.origin == "ability" and unit.kind == "Activated"
     return (activated and (_taps_itself(unit) or _untaps_itself(unit))) or (
         _grants_itself_a_tap(tree, unit)

@@ -81,6 +81,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     opponents_carry_out,
     recipient_tag,
     ref_qty_tag,
+    replacement_event_tag,
     tag_of,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING
@@ -409,6 +410,23 @@ def _manifests(tree: ConceptTree, unit: AbilityUnit, node: object) -> dict[str, 
     }
 
 
+def _as_it_enters(unit: AbilityUnit, link: MillLink) -> MillLink:
+    """ "As this creature enters, if it was kicked, mill four cards": a replacement of
+    the card's OWN entering (CR 614.1c) comes once a cast, as its arrival trigger would;
+    any other replacement as it is."""
+    root = unit.node
+    entering = link.replacement and replacement_event_tag(root) == "Moved"
+    if not entering or tag_of(getattr(root, "valid_card", None)) != "SelfRef":
+        return link
+    return replace(
+        link,
+        replacement=False,
+        repeatable=False,
+        delivery="triggered:enters",
+        own_moment=True,
+    )
+
+
 def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[MillLink]:
     """The unit's mills into a graveyard: none paid as a cost (a cost's ``Mill``
     leaf), none into another zone."""
@@ -499,7 +517,7 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[MillLi
             )
         )
     out += _piles(tree, unit, base, nodes)
-    return out
+    return [_as_it_enters(unit, link) for link in out]
 
 
 def _piles(

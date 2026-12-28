@@ -267,6 +267,8 @@ def test_nothing_reads_the_number():
     # how_many reads the mill links as facts: does a card fill the graveyard it counts
     assert readers("mill") == [
         "_analysis/links/families.py",
+        # the cards a card has milled there itself before it takes one of a kind
+        "_analysis/links/graveyard_impact.py",
         "_analysis/links/how_many.py",
         # the lands among the cards a card mills, put onto the battlefield later
         "_analysis/links/mana_impact.py",

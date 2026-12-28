@@ -562,6 +562,13 @@ def _together(one: BoostLink, other: BoostLink) -> bool:
     return not apart or one.option == other.option or one.option.chosen > 1
 
 
+def _in_its_place(link: BoostLink) -> bool:
+    """Whether a link is given instead of the choice among keywords before it ("if that
+    creature is equipped, it gains first strike and vigilance instead": Éowyn, Lady of
+    Rohan), so that all it names is given."""
+    return link.condition.startswith(tr.INSTEAD)
+
+
 def _lift(link: BoostLink) -> BoostLink:
     """``link`` with its condition lifted for the quick pass (``quick_pass.lifted``)
     and its trigger's condition gates dropped (:data:`_CONDITION_GATES`)."""
@@ -1077,7 +1084,8 @@ def _quick_word(link: BoostLink, unit: BoostLink, rule: str) -> str:
     where they read it."""
     if link.back_face:
         return BACK_FACE
-    if _CHOICE in link.unit_effects and len(unit.keywords) > 1:
+    choice = _CHOICE in link.unit_effects and not _in_its_place(link)
+    if choice and len(unit.keywords) > 1:
         return KEYWORD_CHOICE
     if rule == EVENT_RULE:
         if link.event_row in bi.UNCOUNTED_ROWS:
@@ -1297,10 +1305,12 @@ def _its_counter(link: BoostLink, card: dict) -> BoostLink | None:
 
 
 def spell_keyword(link: BoostLink, card: dict, board: Board) -> bi.Part | None:
-    """A sorcery's keyword for one turn beside its counter on the same creature
+    """A sorcery's keyword for one turn beside its counter on the same creature, or a
+    spell's on the tokens it just made (but haste, their attack's: ``made_haste``)
     (row :data:`SPELL_KEYWORD_ROW`): on each turn it is cast one use of the keyword's
     own measured rent on the average creature of yours, half a round.
-    ``None`` for an instant, a raise, a keyword with no column, a condition."""
+    ``None`` for an instant with its counter, a raise, a keyword with no column, a
+    condition."""
     kws = folded_keywords(link)
     if (
         link.delivery != "spell"
@@ -1310,18 +1320,23 @@ def spell_keyword(link: BoostLink, card: dict, board: Board) -> bi.Part | None:
         or _pt(link)
         or not kws
         or len(bp.columns_of(kws)) != len(kws)
-        or "Instant" in tr.face_types(card, link.card)
-        or (counter := _its_counter(link, card)) is None
         or tr.link_trick(link, card, board).row  # read there already: once is enough
     ):
         return None
-    unit = replace(
-        link,
-        who=counter.who,
-        narrowed=counter.narrowed,
-        chosen_by_one=counter.chosen_by_one,
-        cast=True,
-    )
+    if link.to_made and bp.HASTE not in kws:
+        unit = replace(link, who=_ONE, cast=True)
+    elif "Instant" in tr.face_types(card, link.card) or not (
+        counter := _its_counter(link, card)
+    ):
+        return None
+    else:
+        unit = replace(
+            link,
+            who=counter.who,
+            narrowed=counter.narrowed,
+            chosen_by_one=counter.chosen_by_one,
+            cast=True,
+        )
     turns, _once = _profile(link, card, board, [])
     value = sum(
         w * _on_arrival(unit, card, board, t, _ONCE, sick=False) for t, w in turns
@@ -1571,7 +1586,10 @@ def _rider_part(
     one condition value (``data/quick_pass.json``, R2B.second); ``None`` where either
     has no figure."""
     there = bi.rider_holds(link, card, board)
-    first = next(lk for lk in _held(card, link) if not (lk.conditional or lk.parked))
+    # an arm in a choice's place is read alone (:func:`_together`), and the choice first
+    beside = (lk for lk in card_boost_links(card) if lk.unit == link.unit)
+    of_it = (*_held(card, link), *beside)
+    first = next(lk for lk in of_it if not (lk.conditional or lk.parked))
     held = _unit_boost(link, card, board, lifted=True, alone=alone, when=there)
     plain = _unit_boost(first, card, board, alone=alone, when=there)
     value, life = held.value - plain.value, held.life - plain.life

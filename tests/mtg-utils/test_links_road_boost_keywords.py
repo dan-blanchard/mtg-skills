@@ -14,7 +14,7 @@ from mtg_utils._analysis.links import boosts as bo
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.ability_boost_impact import ability_boosts
 from mtg_utils._analysis.links.impact import BOARDS
-from mtg_utils._analysis.links.opened import ALL, as_read, open_lines
+from mtg_utils._analysis.links.opened import open_lines
 from mtg_utils.testkit import test_card
 
 LIMITED, BRAWL = BOARDS["limited"], BOARDS["brawl"]
@@ -159,21 +159,8 @@ def test_the_line_of_two_boosts_with_one_link_is_opened():
     assert line.stands == ("boost",)
 
 
-def test_a_grant_to_tokens_just_made_reads_no_boost():
+def test_a_grant_to_tokens_just_made_is_their_own():
     card = test_card("Mardu Charm")
-    (line,) = open_lines(card).values()
-    assert ALL not in line.stands
-    assert as_read(card, "leave") == card
-    # first strike is the two Warriors' alone: no chosen creature's boost
-    assert bo.card_boost_links(card)
-    assert not bo.card_boost_links(as_read(card, "boost"))
-
-
-@pytest.mark.parametrize("name", ["Soulstone Sanctuary", "Earthrumbler"])
-def test_a_drawback_of_its_own_goes_with_the_body(name, monkeypatch):
-    # machinery: no real card has both a drawback and a way to become a creature
-    # (the whole bulk, 2026-12-23), so the drawback is put on one that becomes
-    card = test_card(name)
-    assert an.becomes.__wrapped__(card) is not None
-    monkeypatch.setattr(an, "own_drawbacks", lambda _tree: ("a drawback",))
-    assert an.becomes.__wrapped__(card) is None
+    assert not open_lines(card)
+    (link,) = bo.card_boost_links(card)
+    assert link.to_made

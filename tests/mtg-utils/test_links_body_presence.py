@@ -425,6 +425,10 @@ def test_nothing_reads_the_number():
         "_analysis/links/faces.py",
         "_analysis/links/families.py",
         "_analysis/links/fed.py",
+        # which keywords have rents, for a creature a condition lets you pick
+        "_analysis/links/gates.py",
+        # the cards of a kind that lie in a graveyard, never the number
+        "_analysis/links/graveyard_impact.py",
         "_analysis/links/how_many.py",
         "_analysis/links/impact.py",
         # the locked body, on their kinds' stocks (batch B3)

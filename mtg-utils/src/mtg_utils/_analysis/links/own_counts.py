@@ -40,6 +40,8 @@ The file, with one made-up card (own turn 1 first in every list)::
                                                 (:data:`SHARE_FROM`)
             "done": [0, 0.1, 0.1],              ... or how often it was, by own turn,
                                                 where the log shows what it does
+            "as_it_came": 0.55,                 of a power-up, the share of its uses on
+                                                the turn its card was cast
             "average": 0.8,                         of a line that asks what else its
                                                 player has: what the average deck has
                                                 of it over what its holders' decks have
@@ -158,6 +160,10 @@ AT_LEAST = "at least"
 #: The mark of a line nobody counted, whose uses are at most what the counted lines of
 #: its card leave of the one copy (``shares.rest``). The file holds none.
 REST = "the rest"
+#: A line by which a creature gives itself up whose uses the log gives under no id of
+#: its own: read at no use, unsized (:data:`UNFOUND`).
+KIND = "its kind"
+UNFOUND = "UNSIZED: a creature given up for its own ability, its uses under no id found"
 #: The marks a program sets, the strictest last: a paragraph of two units has one.
 MARKS = (OWN, CEILING, PRINTED_ONLY)
 
@@ -244,6 +250,9 @@ class Use(NamedTuple):
     #: them. An offer's :attr:`accepted` is then by the cards DRAWN (the file's
     #: ``drawn``): the discard of its own ``accepted`` misses the empty hands, and is
     #: the least it can be.
+    #: Of a use that kills, the creatures of theirs counted to die at each one (its
+    #: player waits until it does); ``None`` where nobody counted them.
+    kills: float | None = None
     hand_given: float | None = None
     #: Of an offer whose number of cards counts something ("draw cards equal to the
     #: number of spells you've cast this turn"), the cards drawn at each one taken.
@@ -270,6 +279,9 @@ class Use(NamedTuple):
     #: they are the holders' own (:attr:`bounds`). ``None`` where the count is read as
     #: it stands.
     average: float | None = None
+    #: Of an ability that costs less on the turn its card entered (power-up, CR
+    #: 702.193a), the share of its uses on that turn; ``None`` where nobody counted it.
+    as_it_came: float | None = None
     #: The share of its uses on which what is read of the line comes (:func:`met`):
     #: :attr:`uses` hold it, and a number's own uses are brought down by it too.
     met: float = 1
@@ -334,6 +346,31 @@ def _casts(entry: Mapping[str, Any] | None) -> Curve:
     if entry is None or "casts_lost" in entry:
         return ()
     return tuple(entry.get("casts", ()))
+
+
+def treasures_spent(card: dict) -> tuple[float, bool]:
+    """The share of the Treasures the card's own ability makes that was ever spent in
+    the logged games, and whether it is the card's own count; else the counted cards'
+    pooled share."""
+    entry = _entry(card)
+    if entry is not None and "treasures_spent" in entry:
+        return entry["treasures_spent"], True
+    return table()["meta"].get("treasures_spent_pooled", 1.0), False
+
+
+def cast_on_no_creature(card: dict) -> float | None:
+    """The share of the card's logged casts at which the opponent had no creature, where
+    it was counted."""
+    entry = _entry(card)
+    return None if entry is None else entry.get("no_creature")
+
+
+def station_taps(card: dict) -> Curve:
+    """By own turn, the creatures a copy of the card's player tapped to charge it
+    (station), whether or not the charges reached what a line asks; empty where nobody
+    counted them."""
+    entry = _entry(card)
+    return () if entry is None else tuple(entry.get("station_taps", ()))
 
 
 def of(card: dict) -> Own | None:
@@ -480,6 +517,12 @@ def use(card: dict, unit: str) -> Use | None:
     return _use_at(card, tree, int(index))
 
 
+def is_counted(card: dict, unit: str, board: Board) -> bool:
+    """Whether ``board`` reads the logs' own count of how often ``unit`` was used."""
+    counted = use(card, unit) if board.own_counts else None
+    return counted is not None and counted.mark != SILENT
+
+
 def _use_at(card: dict, tree: ConceptTree, index: int) -> Use | None:
     """:func:`use` of a unit by its place; where the log shows what a taken offer does
     (``done``: a creature exiled as it is blocked and cast again that turn), the uses
@@ -504,6 +547,7 @@ def _use_at(card: dict, tree: ConceptTree, index: int) -> Use | None:
         line.get("listed", 1),
         line.get("set_off", line["mark"]),
         average=line.get("average"),
+        kills=line.get("kills"),
         unit=f"{tree.name}|{index}",
         accepted_from=line.get("accepted_from", "") if drawn is None else "",
         hand_given=line.get("hand_given"),
@@ -512,6 +556,7 @@ def _use_at(card: dict, tree: ConceptTree, index: int) -> Use | None:
         second=line.get("second"),
         followed=line.get("followed"),
         size=line.get("size"),
+        as_it_came=line.get("as_it_came"),
     )
 
 
@@ -1162,6 +1207,8 @@ def said(card: dict, link: object, board: Board) -> str:
         return ""
     if counted.mark == REST:
         return f"at most {math.fsum(counted.uses):.2f} a copy: what its counts leave"
+    if counted.mark == KIND:
+        return UNFOUND
     times = math.fsum(counted.uses)
     taken = "" if counted.accepted is None else f", {counted.accepted:.2f} of it taken"
     if counted.average is not None:
@@ -1201,6 +1248,9 @@ def unread(card: dict, link: object, board: Board) -> str:
     it was read from is one's (``terms.place_of``)."""
     if not board.own_counts or type(link).__name__ not in READ_BY:
         return ""
+    held = getattr(where_read(card, link, board), "own_use", None)
+    if held is not None and held.mark == KIND:
+        return UNFOUND
     place = str(getattr(link, "instruction", "")).split("|")
     if len(place) < 3 or gates.unit_of(card, link) is not None:
         return ""
@@ -1284,7 +1334,9 @@ def on[L](card: dict, link: L, board: Board) -> L:
     link = _held_by_its_size(card, link, board)
     tree, index = at
     line = _named(card, tree, index)
-    if _another_objects(link) or _given_to_itself(tree.units[index], link):
+    if (
+        _another_objects(link) and not _comes_with_the_token(tree.units[index], link)
+    ) or _given_to_itself(tree.units[index], link):
         counted, line = _handed_use(card, link), _handed(line)
         if counted is None and (own := _its_own_line_handed(card, tree, index)):
             return replace(cast("Any", link), own_use=own)
@@ -1301,6 +1353,12 @@ def on[L](card: dict, link: L, board: Board) -> L:
         # counted the copies that reach a later chapter: read by its kind
         return link
     counted = _of_its_event(counted, card, tree, index, link)
+    if counted.mark == PRINTED_ONLY and _is_below_its_feeders(
+        counted, card, tree, index
+    ):
+        counted = counted._replace(mark=AT_LEAST)
+    if counted.mark == OWN and _is_below_its_own_end(counted, card, tree, index):
+        counted = counted._replace(mark=AT_LEAST)
     if counted.accepted is not None and _where_refused(link):
         counted = counted._replace(accepted=1 - counted.accepted)
     if (
@@ -1327,6 +1385,42 @@ def on[L](card: dict, link: L, board: Board) -> L:
     if board.read_before and line in board.read_before:
         held = replace(held, own_use=counted._replace(uses=()))
     return gates.held_by_its_count(held, card)
+
+
+def _is_below_its_feeders(
+    counted: Use, card: dict, tree: ConceptTree, index: int
+) -> bool:
+    """Whether a line that others set off was logged less often than the log's own
+    count of what the card's OTHER lines bring of its event ("Whenever you sacrifice
+    another creature" beside an ability that asks for one): the log lists it short, and
+    its count is no cap (:data:`AT_LEAST`)."""
+    from mtg_utils._analysis.links import fed
+
+    brought = fed.logged_feeds(card, tree, tree.units[index])
+    return brought > math.fsum(counted.uses) * counted.taken
+
+
+def _is_below_its_own_end(
+    counted: Use, card: dict, tree: ConceptTree, index: int
+) -> bool:
+    """Whether the trigger on its own leaving of a card that gives itself up as a price
+    of its own was logged less often than the log's own count of its stay shows it gone
+    ("{X}, {T}, Sacrifice this artifact: ..." beside "When this artifact is put into a
+    graveyard from the battlefield, draw a card"): the log lists it short."""
+    entry, still = _entry(card), still_out(card)
+    if (
+        tree.units[index].trigger_event not in SELF_LEAVE_EVENTS
+        or entry is None
+        or still is None
+        or not any(_gives_itself_up(unit) for unit in tree.units)
+    ):
+        return False
+    return math.fsum(counted.uses) < math.fsum(_casts(entry)) * (1 - still)
+
+
+def _gives_itself_up(unit: AbilityUnit) -> bool:
+    """Whether the activation cost of ``unit`` sacrifices the card itself."""
+    return ability_cost(getattr(unit.node, "cost", None)).spends_itself
 
 
 #: The count-once word of a line that waits for something (``legacy.A_CONDITION``).
@@ -1512,6 +1606,22 @@ def _another_objects(link: object) -> bool:
     )
 
 
+def _comes_with_the_token(unit: AbilityUnit, link: object) -> bool:
+    """Whether ``link`` reads the trigger on its own arrival that the one token the line
+    of ``unit`` makes has ("When this token enters, it deals 3 damage to any target"):
+    it goes off as often as the line makes one (CR 603.6a)."""
+    bodies = [body for _kind, body in iter_nested_granted_bodies(unit.node)]
+    return (
+        _is_of_its_bearer(link)
+        or str(getattr(link, "delivery", "")).startswith("granted:token")
+    ) and (
+        len(bodies) == 1
+        and any(tag_of(c.node) == "Token" for c in unit.effects)
+        and trigger_def_event(bodies[0]) == "enters"
+        and tag_of(getattr(bodies[0], "valid_card", None)) == "SelfRef"
+    )
+
+
 def _given_to_itself(unit: AbilityUnit, link: object) -> bool:
     """Whether ``link`` reads the trigger on its own death that the line of ``unit``
     gives the card ("this creature gains 'when this creature leaves the battlefield,
@@ -1578,7 +1688,7 @@ def aimed(card: dict, link: object, zone: str = "") -> bool:
     you do, ... target creature"), so it was there only where the offers taken are
     counted. ``zone``: the target asked for is in that zone."""
     counted: Use | None = getattr(link, "own_use", None)
-    if counted is None or counted.mark == REST:
+    if counted is None or counted.mark in (REST, KIND):
         return False
     at = gates.unit_of(card, link)
     if at is None:

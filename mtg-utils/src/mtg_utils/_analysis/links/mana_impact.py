@@ -101,6 +101,7 @@ from mtg_utils._analysis.links.impact import (
     turn_weights,
     upgrade_worths,
     use_turns,
+    vehicle_crew_input,
     wait_routes,
 )
 from mtg_utils._analysis.links.impact import WEIGHED as REMOVAL_WEIGHED
@@ -648,6 +649,10 @@ def _amount(
     deck's colours, else the card's); any other count :data:`UNCOUNTED`."""
     if link.amount is not None:
         return float(link.amount)
+    if link.own_counter and card and turn:
+        return count_on(link.counts, board, turn) + _counters_before(
+            link, card, board
+        ).get(turn, 0.0)
     if link.counts.startswith(_HANDED):
         return sum(n * p for n, p in _handed_to(link, card or {}, board, turn))
     if link.counts == YOUR_BURIED_LANDS:
@@ -657,6 +662,19 @@ def _amount(
         if counted is not None:
             return counted
     return count_on(link.counts, board, turn, card, deck)
+
+
+def _counters_before(link: ManaLink, card: dict, board: Board) -> dict[int, float]:
+    """What the logged uses of a line that counts its own power put on the card before
+    each turn's (:func:`growing.put_before`); nothing where nobody counted the line."""
+    from mtg_utils._analysis.links import growing
+    from mtg_utils._analysis.links.impact import printed_value, stays_as
+
+    counted = own_counts.where_read(card, link, board).own_use
+    if counted is None:
+        return {}
+    uses = tuple((turn, n) for turn, n in enumerate(counted.uses, start=1) if n)
+    return growing.put_before(uses, printed_value(card), board, stays_as(card))
 
 
 def _buried_lands(link: ManaLink, card: dict, board: Board, turn: int) -> float:
@@ -706,6 +724,10 @@ def _tapped_by_its_own(link: ManaLink, card: dict) -> ManaLink:
 
     if taps_a_made_land(link, card):
         return replace(link, unpriced=(), delivery="activated", taps_made_land=True)
+    if link.crewed_by:
+        # the condition is the crew's: the counted share (:func:`link_mana`)
+        left = tuple(one for one in link.unpriced if one != "a condition")
+        return replace(link, conditional=False, unpriced=left)
     if _taps_any_land(link, card):
         lands = replace(link, amount=None, counts="lands")
         return replace(lands, unpriced=(), rated_by="enchanted")
@@ -893,14 +915,16 @@ def count_on(
     by_turn = {"their_hand": board.their_hand, "lands": board.your_lands}.get(counts)
     if by_turn is not None:
         return board.on_turn(by_turn, turn)
-    if counts in ("power:yours", "power:all"):
+    if counts in ("power:yours", "power:all", "power:others"):
         # the greatest power on the turns there is a creature; with the card
         # itself a creature that is out there always is (Selvala, Heart of
         # the Wilds), else the turns with none count none
-        mine = counts == "power:yours"
+        mine = counts != "power:all"
         table = board.your_greatest_power if mine else board.all_greatest_power
         power = board.on_turn(table, turn)
-        if "Creature" in str((card or {}).get("type_line") or "").partition("//")[0]:
+        itself = counts != "power:others"  # "among OTHER creatures you control"
+        front = str((card or {}).get("type_line") or "").partition("//")[0]
+        if itself and "Creature" in front:
             return power
         none = 1.0 - board.at_least("yours", 1, turn)
         if not mine:
@@ -1456,6 +1480,8 @@ def _held_by_cast(
     held: HeldShare,
     deck: ManaDeck | None = None,
     chance: float = 1.0,
+    *,
+    gross: bool = False,
 ) -> float:
     """A token that spends itself read PER CAST (the coordinator's G199 of
     2026-12-16): under the stated hazard the expectation is the mean of the
@@ -1472,7 +1498,7 @@ def _held_by_cast(
     if handed and own_counts.where_read(card, link, board).own_use is not None:
         whole = uses(link, when, as_it_ends(card, link, board), stays)
         made = tuple((turn, count) for turn, count in whole if count)
-        return _held_tokens(link, card, board, made, held, deck, chance)
+        return _held_tokens(link, card, board, made, held, deck, chance, gross=gross)
     plain = sum(n for _t, n in uses(link, when, as_it_ends(card, link, board), stays))
     counted = used(link, card, board, when, stays)
     by_cast = link.repeatable or link.counted  # an amount counted by the cast's turn
@@ -1482,7 +1508,14 @@ def _held_by_cast(
             count
             / board.reaches[turn]
             * _held_tokens(
-                link, card, board, ((turn, board.reaches[turn]),), held, deck, chance
+                link,
+                card,
+                board,
+                ((turn, board.reaches[turn]),),
+                held,
+                deck,
+                chance,
+                gross=gross,
             )
             for turn, count in counted
             if count and board.reaches[turn] > 0
@@ -1503,7 +1536,9 @@ def _held_by_cast(
     for share, at, used_so in casts:
         profile = tuple((turn, n * times) for turn, n in used_so if n)
         if profile:
-            total += share * _held_tokens(link, card, at, profile, held, deck, chance)
+            total += share * _held_tokens(
+                link, card, at, profile, held, deck, chance, gross=gross
+            )
     return total
 
 
@@ -1515,6 +1550,8 @@ def _held_tokens(
     held: HeldShare,
     deck: ManaDeck | None = None,
     chance: float = 1.0,
+    *,
+    gross: bool = False,
 ) -> float:
     """A token that spends itself in mana that had a use (the design's 2.4): the
     tokens each use makes (:func:`uses`' profile, the delivery machinery
@@ -1529,7 +1566,17 @@ def _held_tokens(
     (G199: Smothering Tithe's "unless they pay"); what it asks is scaled the
     same, as before. A use its controller chooses (:func:`chooses`) whose own
     tokens are worth less than what it asks is declined: nothing, as
-    :func:`_declined` reads a use in mana that had a use."""
+    :func:`_declined` reads a use in mana that had a use. ``gross``: nothing is taken
+    off for what a use asks, and no stock is played out: each token made is mana as
+    often as the card's Treasures were counted spent
+    (``mana_use.is_kept_for_later``: uses that were counted)."""
+    if gross:
+        # uses that were counted: of the tokens they make, the share counted spent
+        spent, _own = own_counts.treasures_spent(card)
+        return spent * sum(
+            chance * _amount(link, board, turn, card, deck) * count
+            for turn, count in profile
+        )
     own_in = _own_mana_in(link, card)
     asked = _asked(link, card, board) + _land_drop(link, card)
     later = _opponents_turns(link, board)
@@ -1857,12 +1904,16 @@ def _route_reads(
             # a token that spends itself: every use of a cast held as one stock
             # (the design's 2.4), each use's chance on the tokens put in (G199)
             return copy * _held_by_cast(
-                read, card, board, when, stays, held, deck, chance
+                read, card, board, when, stays, held, deck, chance, gross=gross
             )
         profile = used(read, card, board, when, stays)
         if read.taps_made_land:
             there = standing_land(board, when, stays)
             profile = tuple((turn, count * there(turn)) for turn, count in profile)
+        if read.crewed_by:
+            # how often it IS crewed, counted, not how often the board could crew it
+            crewed = float(vehicle_crew_input()["share"])
+            profile = tuple((turn, count * crewed) for turn, count in profile)
         if share is not None:
             # in mana that had a use, a turn of no use reads nothing (and notes
             # no input of the share's)

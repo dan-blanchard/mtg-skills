@@ -376,6 +376,68 @@ LOYALTY = "PutCounter/loyalty"
 _WALKER = "Type:Planeswalker"
 #: "Remove a lore counter from target Saga you control": its last chapter comes again.
 SAGA_BACK = "RemoveCounter/lore"
+#: "If an opponent protects it, remove a defense counter from it. Otherwise, put a
+#: defense counter on it": one use is one counter on a battle, which way its protector
+#: says (CR 310.4; at 0 a Siege is defeated, CR 310.7).
+DEFENSE = "RemoveCounter/defense"
+#: "Return target Spirit you control to its owner's hand": a permanent only you can
+#: have, taken back to be saved or cast again (the Auras on it with it).
+TAKEN_BACK = "Bounce/yours"
+#: "Target Mount you control becomes saddled", "target Vehicle you control becomes an
+#: artifact creature until end of turn": one turn's use of it that taps no crew (CR
+#: 702.171b, 702.122a).
+CREWLESS = "BecomeSaddled/another"
+#: "Until end of turn, if you would put +1/+1 counters on a creature you control, put
+#: that many plus one": one counter more, in a turn that puts any.
+MORE_COUNTERS = "AddTargetReplacement/AddCounter"
+#: The names a unit's instructions share for ONE event: the first says it.
+_ONE_EVENT = frozenset({DEFENSE, TAKEN_BACK})
+
+
+def _takes_back(unit: AbilityUnit, node: object) -> bool:
+    """Whether a spell or an ability you activate returns to hand what only you can
+    have, or the Auras on the one just taken, or a trigger does so as a gift: "you may",
+    or "up to one". What a trigger makes you return ("return a land you control") is
+    that line's price, and so is what a later line waits on ("you may return another
+    creature you control. If you do, this creature gains indestructible")."""
+    target = getattr(node, "target", None)
+    if tag_of(target) != "Typed":
+        return False
+    then = getattr(effect_wrapper_field(unit.node, node, "sub_ability"), "condition", 0)
+    if tag_of(then) in ("EffectOutcome", "WhenYouDo"):
+        return False
+    if unit.origin != "ability" and not (
+        unit.origin == "trigger"
+        and tag_of(then) != "ZoneChangedThisWay"
+        and _may_return_none(unit, node)
+    ):
+        return False
+    on_it = any(tag_of(one) == "AttachedTo" for one in iter_typed_nodes(target))
+    alone = tag_of(node) == "Bounce" and not on_it
+    return getattr(target, "controller", None) == "You" and (alone or on_it)
+
+
+def _may_return_none(unit: AbilityUnit, node: object) -> bool:
+    """Whether the player may have ``node`` return nothing: an offer ("you may") or no
+    target asked ("up to one")."""
+    several = effect_wrapper_field(unit.node, node, "multi_target")
+    return bool(effect_wrapper_field(unit.node, node, "optional")) or (
+        getattr(several, "min", None) == 0
+    )
+
+
+def _wakes_a_vehicle(unit: AbilityUnit, change: object) -> bool:
+    """Whether ``change`` is of an effect that makes a Vehicle of yours a creature for
+    the turn, at its own size, and does no more."""
+    for effect in unit.effects:
+        did = tuple(_changes(effect.node))
+        if any(change is inner for inner in did):
+            wakes = {getattr(one, "core_type", None) for one in did}
+            aimed = filter_subtypes(getattr(effect.node, "target", None))
+            return aimed == ("Vehicle",) and wakes == {"Artifact", "Creature"}
+    return False
+
+
 #: The counters that are an event each: a player's (the tenth poison counter loses the
 #: game, CR 122.1f), a stun counter's untap that does not come (CR 122.1d). A number
 #: counted off the board reads as one (LOW).
@@ -403,6 +465,8 @@ def _counter_name(tag: str, node: object, *, alone: bool) -> str:
     names the table takes in, else the bare tag (its ``out`` row)."""
     target = getattr(node, "target", None)
     itself = tag_of(target) == _SELF
+    if not itself and getattr(node, "counter_type", None) == "defense":
+        return DEFENSE
     if tag == "RemoveCounter":
         if alone and not itself and getattr(node, "counter_type", None) == "lore":
             return SAGA_BACK
@@ -493,6 +557,10 @@ def event_name(unit: AbilityUnit, node: object) -> str:
         # beside another effect ("remove a lore counter from each of any number of
         # Sagas. Put a +1/+1 counter on it for each") the counters are that one's fuel
         return _counter_name(tag, node, alone=len(unit.effects) == 1)
+    if tag in ("Bounce", "BounceAll") and _takes_back(unit, node):
+        return TAKEN_BACK
+    if tag == "BecomeSaddled" and tag_of(getattr(node, "target", None)) == "Typed":
+        return CREWLESS
     if tag == "SetTapState":
         state = settap_state(cast("Any", node))
         if tag_of(getattr(node, "target", None)) == _SELF:
@@ -502,6 +570,8 @@ def event_name(unit: AbilityUnit, node: object) -> str:
         return UNTAP if state == UNTAP else tag
     if tag == TARGET_REPLACEMENT and _damage_changed(node):
         return DAMAGE_CHANGED
+    if tag == TARGET_REPLACEMENT and _adds_to_your_counters(node):
+        return MORE_COUNTERS
     if _their_cards_named(node):
         return NAMED_SEARCH
     if _their_land(node):
@@ -522,6 +592,10 @@ def event_name(unit: AbilityUnit, node: object) -> str:
         return ABILITY_COPIED
     if tag == "CastFromZone" and _as_though_flash(unit, node):
         return AT_INSTANT_SPEED
+    if tag == "BecomePrepared" and tag_of(getattr(node, "target", None)) != "SelfRef":
+        # another creature prepared again: its player may cast a copy of its spell (CR
+        # 723.3a, 723.3c), whichever that is
+        return "CopySpell"
     if plotted_from_hand(unit, node) is not None or _cast_again(unit, node):
         return "CastFromZone"
     return tag
@@ -543,6 +617,14 @@ def _cast_again(unit: AbilityUnit, node: object) -> bool:
         and tag_of(getattr(c.node, "target", None)) in _OF_THE_TRIGGER
         for c in unit.effects
     )
+
+
+def _adds_to_your_counters(node: object) -> bool:
+    """Whether a turn's replacement adds to the counters put on creatures of yours
+    (Prairie Dog)."""
+    of_it = getattr(node, "replacement", None)
+    changed = getattr(of_it, "quantity_modification", None)
+    return getattr(of_it, "event", None) == "AddCounter" and tag_of(changed) == "Plus"
 
 
 def _damage_changed(node: object) -> bool:
@@ -654,6 +736,8 @@ def change_name(unit: AbilityUnit, change: object) -> str:
     """One change of a static a one-shot of ``unit`` hands out, by its name in the
     table: a keyword given to a card in a graveyard is :data:`GRAVEYARD_CAST`."""
     name = f"{GENERIC}/{boosts.change_name(change)}"
+    if _wakes_a_vehicle(unit, change):
+        return CREWLESS
     if name == _KEYWORD_ADDED and any(
         tag_of(c.node) == GENERIC
         and any(change is inner for inner in _changes(c.node))
@@ -1231,6 +1315,9 @@ def _count_of(unit: AbilityUnit, node: object) -> tuple[int | None, str]:
     tag = tag_of(node)
     if event_name(unit, node) in EACH_COUNTER:
         return fixed_count(getattr(node, "count", None)) or 1, FIXED
+    if event_name(unit, node) == DEFENSE:
+        # "remove three defense counters": a use moves each one (CR 310.4)
+        return fixed_count(getattr(node, "count", None)) or 1, FIXED
     if tag in table()["resolution"] or tag in COUNTER_TAGS:
         # its ``count`` is counters, not a number of events: one a resolution
         return 1, FIXED
@@ -1495,6 +1582,10 @@ def _unit_links(
         for name in ((event_name(unit, node),) if whole else effect_names(unit, node))
         if name in took and id(node) not in unread
     ]
+    # a defense counter off or on, by who protects the battle; a permanent taken back
+    # and the Auras on it: one event
+    both = [node for node, name in named if name in _ONE_EVENT][1:]
+    named = [(node, name) for node, name in named if node not in both]
     repeated = _flip_repeated(unit, nodes)
     base = _base(tree, index, unit)
     out: list[EffectEventLink] = []
@@ -1561,6 +1652,15 @@ def _unit_links(
                 },
             )
         )
+        if name == DEFENSE and both:
+            out[-1] = replace(
+                out[-1],
+                conditional=False,
+                condition="",
+                condition_reads=(),
+                asks=None,
+                branch=(),
+            )
     return out
 
 

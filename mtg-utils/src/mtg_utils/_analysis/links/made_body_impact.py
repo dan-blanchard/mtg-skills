@@ -839,6 +839,15 @@ def _best_options(scored: Sequence[tuple[MadeBodyLink, float]]) -> float:
     return total + sum(best.values())
 
 
+def risks_a_land(card: dict) -> bool:
+    """Whether a body the card makes is a land of yours as large as your lands are
+    many."""
+    return any(
+        link.kind == ANIMATED and link.counts == "lands"
+        for link in card_made_body_links(card)
+    )
+
+
 def made_bodies(card: dict, board: Board) -> Made:
     """The card's made bodies over a game, per seen copy (points of win chance): each
     link's points, added (each is a body of its own; one Army grows, :func:`_army`),

@@ -20,6 +20,18 @@
    {
     "path": "~/mtg/tuner-work/cause-graph/impact/left-rest-1/land-life/count.py",
     "sha256": "1319c318d3663a0974d7d06f4e654700e3710e18d7c3a69d2c65337086f02ff1"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/reading-b-1/pain-lands/raw.json",
+    "sha256": "fd94fa014dc1c3e5f3c58a8a1f85bd5ce73c615d5a8426dec3894758792e4961"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/reading-b-1/pain-lands/count.py",
+    "sha256": "29458e274cde9177d8971d32497ae16b268f9ce98215896acf64a35166273184"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/reading-b-1/pain-lands/write.py",
+    "sha256": "7b62a748c3480a691269c82b344d65c750aa7e836fc40110531db5ad6ae62b49"
    }
   ]
  },
@@ -60,6 +72,68 @@
     "7": 0.4428,
     "8": 0.4094,
     "9": 0.3723
+   }
+  }
+ },
+ "taps": {
+  "what": "The life a land with a tap for {C} and another for a colour at 1 life costs its player over a game in which one stands.",
+  "unit": "life a land in play",
+  "how": "own turns that lost exactly 1 life with one such land out, less the same own turns with none, over the games it stood in",
+  "any": {
+   "life": 0.5871,
+   "games": 45123,
+   "sets": [
+    "DMU"
+   ]
+  },
+  "lands": {
+   "0fe16212-66c3-4e45-a641-7391e9b2e304": {
+    "name": "Shivan Reef",
+    "life": 0.5615,
+    "games": 8266,
+    "set": "DMU"
+   },
+   "d5ad26cc-2bdb-46b7-b8bf-dd099d5fa09b": {
+    "name": "Adarkar Wastes",
+    "life": 0.5007,
+    "games": 8351,
+    "set": "DMU"
+   },
+   "33de01e9-ce5a-42d4-afcb-343cd54a6d80": {
+    "name": "Caves of Koilos",
+    "life": 0.5782,
+    "games": 7804,
+    "set": "DMU"
+   },
+   "40b36bc6-c185-4bda-99e7-0118953c2c97": {
+    "name": "Yavimaya Coast",
+    "life": 0.6063,
+    "games": 7834,
+    "set": "DMU"
+   },
+   "f5c38c01-4a40-469f-91a0-7479daf4e8e7": {
+    "name": "Sulfurous Springs",
+    "life": 0.6564,
+    "games": 6602,
+    "set": "DMU"
+   },
+   "bd912666-f37f-4767-af6f-9e6d0fcccacf": {
+    "name": "Karplusan Forest",
+    "life": 0.6503,
+    "games": 6266,
+    "set": "DMU"
+   },
+   "a8c70dab-1e27-4a9c-bd2d-910d5720d02d": {
+    "name": "Great Hall of the Biblioplex",
+    "life": 0.2646,
+    "games": 15427,
+    "set": "SOS"
+   },
+   "d04e0975-f401-41b8-a9db-9bcf9cbbce66": {
+    "name": "Starting Town",
+    "life": 0.5059,
+    "games": 12704,
+    "set": "FIN"
    }
   }
  }

@@ -59,10 +59,15 @@ def test_spells_since_your_last_turn_can_be_none(board):
 @pytest.mark.parametrize("board", list(BOARDS.values()), ids=list(BOARDS))
 def test_a_condition_over_more_turns_than_one_has_no_share(board):
     """Marchesa, Resolute Monarch: "if you haven't been dealt combat damage since your
-    last turn, you draw a card and you lose 1 life"."""
+    last turn, you draw a card and you lose 1 life". Where her own log is read it
+    counts the trigger, which goes off only where that is so (CR 603.4): .175 a copy."""
     for family in ("draw", "life"):
         (got,) = _links("Marchesa, Resolute Monarch", family, board)
-        assert got[2:] == (0, gates.SINCE_YOUR_LAST)
+        if board.own_counts:
+            assert 0.15 <= abs(got[2]) <= 0.19
+            assert got[3] == ""
+        else:
+            assert got[2:] == (0, gates.SINCE_YOUR_LAST)
 
 
 @pytest.mark.parametrize(

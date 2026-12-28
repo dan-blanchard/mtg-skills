@@ -136,8 +136,8 @@ def test_an_options_figures_are_no_other_options() -> None:
     charm = _options("Mardu Charm", im.LIMITED)
     assert charm[None] == {}
     families = [{k.partition("/")[0] for k in charm["modes", i]} for i in range(3)]
-    # its first strike is the two Warriors' alone, so the boost line is opened
-    tokens = {"tokens", "creature tokens' bodies"}
+    # its first strike is the two Warriors' alone: a boost of the tokens' mode
+    tokens = {"tokens", "creature tokens' bodies", "boosts"}
     assert families == [{"removal"}, tokens, {"card draw"}]
     ghast = _options("Shambling Ghast", im.LIMITED)
     assert set(ghast[None]) == {"creature body/yours"}
