@@ -53,6 +53,11 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
+class T_properties__ActivatedThisTurn(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "ActivatedThisTurn"
+
+
+@dataclass(frozen=True)
 class T_properties__Another(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Another"
 
@@ -77,12 +82,14 @@ class T_properties__AttackedOrBlockedThisTurn(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_properties__AttackedThisTurn(TypedMirrorNode):
     _tag: ClassVar[str | None] = "AttackedThisTurn"
+    attacked: str = MISSING
     defender: str = MISSING
 
 
 @dataclass(frozen=True)
 class T_properties__Attacking(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Attacking"
+    attacked: str = MISSING
     defender: str | MirrorVariant = MISSING
     scope: str = MISSING
 
@@ -683,7 +690,8 @@ class T_protected_scope__ParentTargetedPlayer(TypedMirrorNode):
 # --- discriminated-union aliases (one per tagged content_key) ---
 
 type U_properties = (
-    T_properties__Another
+    T_properties__ActivatedThisTurn
+    | T_properties__Another
     | T_properties__AnyOf
     | T_properties__AttachedTo
     | T_properties__AttackedOrBlockedThisTurn

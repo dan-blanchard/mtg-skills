@@ -10,10 +10,11 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from mtg_utils._card_ir import _combinators as comb
-from mtg_utils._card_ir.oracle.context import SELF, ParseContext
+from mtg_utils._card_ir.oracle.context import GRANTING, SELF, ParseContext
 from mtg_utils._card_ir.oracle.oracle_effect.imperative import MANA_COST
 from mtg_utils._card_ir.oracle.oracle_nom import (
     GENERIC_MANA,
+    GRANTER,
     NUMBER,
     fixed,
     one_of,
@@ -80,6 +81,32 @@ _CARDS = separated(
 ).map(lambda read: read[0])
 _COST = comb.seq(say("Exile", _CARDS, "from your graveyard"), comb.tag(": ")).map(
     lambda read: read[0][0]
+)
+
+
+# ── The whole cost of an ability handed out ──────────────────────────────────
+
+#: What it takes of the object that has the ability, or of what handed it out.
+_WHOSE = one_of({"~": SELF, GRANTER: GRANTING})
+_PART = comb.alt(
+    MANA_COST,
+    comb.value(_paid("Tap"), comb.tag("{T}")),
+    say("sacrifice", _WHOSE).map(lambda r: _paid("Sacrifice", target=r[0], count=1)),
+    # the object that has it is what the Equipment is on: phase's "unattach from"
+    say("unattach", GRANTER).map(
+        lambda _read: _paid("UnattachFrom", filter=GRANTING, count=1)
+    ),
+)
+
+
+def _all_of(read: tuple[list[dict], list[str]]) -> dict:
+    parts, _commas = read
+    return parts[0] if len(parts) == 1 else _paid("Composite", costs=parts)
+
+
+#: "{1}, {T}, Unattach <what handed it out>: ".
+IN_FRONT = comb.seq(separated(_PART, ", ").map(_all_of), comb.tag(": ")).map(
+    lambda read: read[0]
 )
 
 

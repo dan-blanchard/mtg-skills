@@ -31,7 +31,7 @@ _CARD_IR = Path(mtg_utils.__file__).parent / "_card_ir"
 
 #: The lines read wrongly that no rule reads yet. A rule that reads one takes it out:
 #: the list may only shrink.
-OPEN_LINES = 118
+OPEN_LINES = 105
 
 
 #: What a count that does not match is told.
@@ -207,7 +207,7 @@ def test_every_other_file_is_of_a_known_kind():
 #: Where a printed clause may stand beside other words, and how often. Each says WHICH
 #: line is meant and none what it does; the numbers may only shrink.
 RECOGNISED = {
-    "data/open_lines.json": 105,  # the line, and why its reading is wrong
+    "data/open_lines.json": 93,  # the line, and why its reading is wrong
     "data/effect_events.json": 1,  # an example beside its kind
 }
 
@@ -412,7 +412,7 @@ IN_PYTHON: dict[str, dict[str, int]] = {
         "_card_ir/oracle/shapes.py": 2,  # where phase's source has the shape
     },
     NAME: {
-        "_card_ir/oracle/shapes.py": 3,  # the card each shape of ours was seen on
+        "_card_ir/oracle/shapes.py": 4,  # the card each shape of ours was seen on
         "_card_ir/parked_sentences.py": 1,  # a token's own name
     },
     PAIR: {
@@ -1295,7 +1295,7 @@ def test_a_rule_reads_words_by_the_grammar_alone(path):
 #: The regular expressions that still read a parked clause outside the grammar
 #: (``clause_grammar``, from "Sentences phase parks whole"). They move into productions
 #: with the parser's slices; the number may only shrink.
-PARKED_EXPRESSIONS = 10
+PARKED_EXPRESSIONS = 9
 
 
 def test_the_parked_expressions_only_shrink():
@@ -1311,7 +1311,7 @@ def test_the_parked_expressions_only_shrink():
 #: none, and each number may only shrink: words are read by the grammar.
 EXPRESSIONS = {
     "_combinators.py": 4,
-    "clause_grammar.py": 91,
+    "clause_grammar.py": 90,
     "crosswalk/boosts.py": 1,
     "crosswalk/core.py": 1,
     "crosswalk/cost_text.py": 3,

@@ -4,14 +4,16 @@ name): one test a shape, on the public figures of real cards."""
 
 import pytest
 
+from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links import own_counts as oc
+from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.families import (
     CARD_FAMILIES,
     FAMILIES,
     figures_of,
     times_used,
 )
-from mtg_utils._analysis.links.impact import BOARDS, COMMANDER, LIMITED
+from mtg_utils._analysis.links.impact import BOARDS, BRAWL, COMMANDER, LIMITED
 from mtg_utils._analysis.links.life import card_life_links
 from mtg_utils.testkit import test_card
 
@@ -176,6 +178,43 @@ def test_what_other_cards_set_off_is_not_raised_to_its_holders():
 def test_a_paragraph_that_hands_out_two_triggers_has_no_count():
     """One count of the paragraph cannot tell which of its triggers went off."""
     assert oc.handed_lines(test_card("Astrologian's Planisphere")) == ()
+
+
+def test_a_price_the_other_player_pays_is_no_use_of_yours():
+    """ "{7}: Hold for Ransom's controller sacrifices it and draws a card": the
+    creature's controller alone may activate it (CR 602.2; its ruling of 2022-04-29) and
+    pays (CR 602.1a), so the card comes as often as they were seen to: 21,698 times in
+    102,627 copies held, .21, and .95 of it is had in time. A use of your own at seven
+    mana gave .53, more than there are Auras that left: .51 of the .80 that came."""
+    card = test_card("Hold for Ransom")
+    (link,) = card_draw_links(card)
+    assert (link.whose, link.to_granter, link.repeatable) == ("yours", True, False)
+    assert (link.mana_in, link.costs, link.conditional) == (0, (), False)
+    counted = oc.where_read(card, link, COUNTED).own_use
+    assert 0.20 < sum(counted.uses) < 0.22
+    assert 0.17 < _figure("Hold for Ransom", "card draw", "yours", COUNTED) < 0.22
+    assert _figure("Hold for Ransom", "card draw", "theirs", COUNTED) == 0
+
+
+@pytest.mark.parametrize("board", [KINDS, BRAWL, COMMANDER])
+def test_what_another_player_pays_for_has_no_rate(board):
+    """Where nobody counted it there is no figure, and its word says why: never the rate
+    of an ability of yours."""
+    card = test_card("Hold for Ransom")
+    (link,) = card_draw_links(card)
+    assert _figure("Hold for Ransom", "card draw", "yours", board) == 0
+    assert di.unread_word(link, card, board) == di.THEY_PAY
+
+
+# invariant: "you" in an ability handed out is who has it, on the base too
+def test_an_ability_its_own_holder_gains_by_is_priced_as_before():
+    """ "Equipped creature has '{4}: Draw a card.'" (Diviner's Wand): who draws is who
+    has the creature and pays, not who controls the Equipment."""
+    wand = test_card("Diviner's Wand")
+    (link,) = (one for one in card_draw_links(wand) if one.route == "draw")
+    assert (link.mana_in, link.repeatable) == (4, True)
+    assert di.unread_word(link, wand, COMMANDER) == ""
+    assert _figure("Diviner's Wand", "card draw", "yours", COMMANDER) > 0
 
 
 def test_the_count_is_read_on_limited_alone():

@@ -57,9 +57,9 @@ from mtg_utils._card_ir.crosswalk import (
 )
 from mtg_utils._card_ir.crosswalk.describe import unit_text
 from mtg_utils._card_ir.crosswalk.reads import (
-    ACTIVATION_TRIGGER_EVENTS,
     ObjectFacts,
     activated_ability_units,
+    activation_keyword,
     bypasses_legend_rule,
     double_triggers_cause,
     end_step_sacrifices,
@@ -76,6 +76,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     trigger_subject,
     trigger_zone_changes,
     unit_copied_ability_kind,
+    watched_activation,
     yours_cast_keywords,
 )
 from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
@@ -199,6 +200,12 @@ class Commander:
             ability_texts(self.trees, include_mana=False)
         )
         self.activated = bool(self.activated_texts)
+        #: The keywords those abilities have ("Exhaust"), for a copier of these alone.
+        self.activated_keywords = {
+            tag_of(getattr(unit.node, "ability_tag", None))
+            for tree in self.trees
+            for unit in activated_ability_units(tree, include_mana=False)
+        }
         #: Whether it has a triggered ability a copier can copy: its own, or a
         #: triggered keyword it gives your spells (:data:`_SPELL_TRIGGER_KEYWORDS`
         #: — Zhulodok, Void Gorger's cascade).
@@ -395,12 +402,16 @@ def _copy_reason(
     if tag != "CopySpell":
         return None
     kind = unit_copied_ability_kind(unit, node)
-    if unit.trigger_event in ACTIVATION_TRIGGER_EVENTS:
+    activation = watched_activation(unit)
+    if kind == "Activated" and activation is not None:
         # Rings of Brighthearth / Illusionist's Bracers copy an activated ability as
         # it's activated — an ability of whatever the trigger watches; Rowan's
-        # Talent a loyalty ability of the planeswalker it enchants (CR 606.1).
-        watched = getattr(unit.node, "valid_card", None)
-        if cmd.activated and (watched is None or _can_be(watched, unit, tree, cmd)):
+        # Talent a loyalty ability of the planeswalker it enchants (CR 606.1); Sala,
+        # Deck Boss an exhaust ability alone (CR 702.177a).
+        watched = getattr(activation, "valid_card", None)
+        keyword = activation_keyword(activation)
+        copied = cmd.activated and keyword in (None, *cmd.activated_keywords)
+        if copied and (watched is None or _can_be(watched, unit, tree, cmd)):
             return "copy_activated_ability", f"copies {cmd.name}'s activated abilities"
         return None
     if kind is None:  # a spell copy: Double Major, Echoes of Eternity's cast copy

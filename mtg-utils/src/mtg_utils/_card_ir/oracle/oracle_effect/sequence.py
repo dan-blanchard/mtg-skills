@@ -21,7 +21,9 @@ from mtg_utils._card_ir.oracle import doc
 from mtg_utils._card_ir.oracle.context import (
     ON_A_TARGET,
     PARENT,
+    TRIGGERING,
     UNTOLD,
+    Named,
     ParseContext,
     chosen_player,
 )
@@ -43,6 +45,7 @@ from mtg_utils._card_ir.oracle.oracle_effect.imperative import (
     delayed,
     either_of,
     for_each,
+    leaves_this_turn,
     unless_paid,
 )
 from mtg_utils._card_ir.oracle.oracle_nom import (
@@ -67,6 +70,7 @@ from mtg_utils._card_ir.oracle.oracle_target import (
     a_second_target,
     already_named,
 )
+from mtg_utils._card_ir.oracle.oracle_trigger import WHEN_YOU_NEXT
 
 
 @dataclass(frozen=True)
@@ -105,14 +109,38 @@ _LEAVES = one_of(
 )
 
 
+def _when_it_leaves(ctx: ParseContext) -> comb.Parser[tuple[dict, ParseContext]]:
+    """ "When that creature dies this turn,": phase's condition, and what the event
+    names."""
+
+    def waits(read: list) -> tuple[dict, ParseContext]:
+        thing, how = read
+        return leaves_this_turn(thing, how), replace(
+            ctx, last=thing.named(), guard=None
+        )
+
+    return say("when", already_named(ctx), _LEAVES, "this turn,").map(waits)
+
+
+def _when_you_next(ctx: ParseContext) -> comb.Parser[tuple[dict, ParseContext]]:
+    """ "When you next activate an exhaust ability this turn,": the same."""
+
+    def waits(read: tuple[dict, str]) -> tuple[dict, ParseContext]:
+        when, kind = read
+        named = Named(TRIGGERING, frozenset({kind}))
+        return when, ParseContext(event=named, group=ctx.group)
+
+    return WHEN_YOU_NEXT.map(waits)
+
+
 def _delayed(ctx: ParseContext, words: str) -> tuple[Body, str] | None:
-    """ "When that creature dies this turn, <instruction>": one instruction."""
-    event = say("when", already_named(ctx), _LEAVES, "this turn,").run(words)
+    """What is done when an event of this turn comes: one instruction."""
+    event = comb.alt(_when_it_leaves(ctx), _when_you_next(ctx)).run(words)
     if event is None or event[1][:1] != " ":
         return None
-    (thing, waits), rest = event
-    then = instruction(replace(ctx, last=thing.named(), guard=None)).run(rest[1:])
-    made = None if then is None else delayed(thing, waits, then[0])
+    (waits, about), rest = event
+    then = instruction(about).run(rest[1:])
+    made = None if then is None else delayed(waits, then[0])
     return None if then is None or made is None else (made, then[1])
 
 
@@ -256,27 +284,60 @@ def _unless(ctx: ParseContext, rest: str) -> tuple[dict, str] | None:
 LOOKED_AT = say("look at", "the top", NUMBER, "cards", "of your library").map(
     lambda read: read[0]
 )
+#: Phase's number for as many as there are.
+_ANY_NUMBER = 2**32 - 1
 _HOW_MANY = comb.alt(
     comb.value((1, ("it", "that card")), ARTICLE),
     say("up to", NUMBER).map(lambda read: (read[0], ("them",))),
+    comb.value((_ANY_NUMBER, ("them", "the revealed cards")), lit("any number of")),
 )
+#: On a card whose name opens with "You" phase takes the word for the card's own name.
+_YOU_MAY = comb.alt(lit("you may"), lit("~ may"))
 
 
 def _taken(s: str) -> tuple[dict, str] | None:
     """ "You may reveal a creature card from among them and put it into your hand"."""
-    read = say("you may reveal", _HOW_MANY, KINDS_OF_CARD, "from among them").run(s)
+    reveals = say(_YOU_MAY, "reveal", _HOW_MANY, KINDS_OF_CARD, "from among them")
+    read = reveals.run(s)
     if read is None or read[1][:1] != " ":
         return None
-    ((many, called), kinds), rest = read
+    (_you_may, (many, called), kinds), rest = read
     put = say("and put", comb.alt(*map(lit, called)), "into your hand").run(rest[1:])
     kept = {"destination": "Hand", "keep_count": many, "up_to": True}
     return put and ({**kept, "filter": kinds, "reveal": True}, put[1])
 
 
 TAKEN_FROM_THEM: comb.Parser[dict] = comb.Parser(_taken)
+
+
+_INTO = one_of({"into your hand": "Hand", "into your graveyard": "Graveyard"})
+
+
+def _kept(read: list) -> tuple[dict, bool]:
+    many, _of_them, to, other, rest = read
+    kept = {"destination": to, "keep_count": many, "rest_destination": rest}
+    return kept, other
+
+
+#: "Put one [of them] into your hand and the other into your graveyard": what the one
+#: ``Dig`` holds of it, and whether "the other" says that a single one is left.
+KEPT_AND_BURIED = say(
+    "put",
+    NUMBER,
+    comb.opt(comb.alt(lit("of them"), lit("of those cards"))),
+    _INTO,
+    "and the",
+    one_of({"other": True, "rest": False}),
+    _INTO,
+).map(_kept)
 _ORDER = say("in", one_of({"a random": "random", "any": "player_choice"}), "order")
 THE_REST = say("put the rest", "on the bottom", "of your library", _ORDER).map(
     lambda read: {"rest_destination": "Library", "rest_order": read[0][0]}
+)
+
+#: The same as the last part of one sentence: "..., and put the rest ...".
+AND_THE_REST = say(comb.alt(lit("and"), lit("then")), THE_REST).map(
+    lambda read: read[1]
 )
 
 

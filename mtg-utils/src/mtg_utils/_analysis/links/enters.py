@@ -111,6 +111,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     memo_on,
     moved_a_land,
     namesakes_given,
+    of_the_destroyed,
     once_with_its_removal,
     or_arms,
     puts_under_your_control,
@@ -830,6 +831,10 @@ def _found(read: _Read, steps: list[_Step], at: int, node: TypedMirrorNode) -> _
     ):
         return _Found("linked", ("Exile",), filt)
     origins = zone_change_origins(node, read.root)
+    if (dead := of_the_destroyed(filt)) is not None:
+        # "return a creature card put into a graveyard this way" (Necromantic
+        # Selection): chosen as it resolves, no instruction before it found it
+        return _Found("all" if tag == "ChangeZoneAll" else "chosen", origins, dead)
     if ftag not in _BACK_REFS and ftag not in ("TriggeringSource", "EventTarget"):
         targeted = effect_targets(read.root, node, read.unit)
         if tag == "ChangeZoneAll":
@@ -1414,7 +1419,8 @@ def _is_creature(read: _Read, node: TypedMirrorNode, found: _Found) -> bool:
         return read.tree.is_type("Creature")
     if found.named_by == "holder":
         return filter_can_name_creature(found.filt, self_is_creature=False) is True
-    made = _made_by(read.tree, node, unit=read.unit)
+    dead = of_the_destroyed(getattr(node, "target", None))
+    made = _made_by(read.tree, node, unit=read.unit) if dead is None else None
     if made is not None and not made.tokens:
         return made.creature
     return filter_can_name_creature(found.filt, self_is_creature=False) is not False

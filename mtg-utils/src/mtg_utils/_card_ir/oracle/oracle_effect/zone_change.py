@@ -285,6 +285,50 @@ def return_to_battlefield(ctx: ParseContext) -> comb.Parser[Body]:
     return map_opt(said, body)
 
 
+#: "a creature card put into a graveyard this way", "each card ...": whether it is all
+#: of them, and of which kind.
+_BURIED_THIS_WAY = say(
+    one_of({"each": True, "a": False, "an": False}),
+    KINDS_OF_CARD,
+    "put into a graveyard",
+    "this way",
+)
+
+
+def return_the_destroyed(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "return a creature card put into a graveyard this way to the battlefield under
+    your control", "return each card ...": of the cards an instruction before
+    destroyed, and picked as this one is followed (CR 608.2d)."""
+    if not ctx.destroyed:
+        return comb.alt()
+
+    def body(read: list) -> Body | None:
+        (each, kinds), tapped, under = read
+        lies = {"type": "InZone", "zone": "Graveyard"}
+        if kinds["type"] != "Typed" or kinds["properties"] or kinds["controller"]:
+            return None
+        there = {**kinds, "properties": [lies]}
+        of = {"type": "TrackedSetFiltered", "id": 0, "filter": there}
+        target = {**of, "caused_by": "Destroyed"}
+        said: dict = {"origin": "Graveyard", "destination": "Battlefield"}
+        said |= {"enters_under": under} if under else {}
+        if each:
+            tap = {"enter_tapped": True} if tapped else {}
+            return Body({"type": "ChangeZoneAll", "target": target, **said, **tap})
+        one = _moved(Thing(target, "named", frozenset({"card"})), "Battlefield", ctx)
+        moved = {**one, **said, "enter_tapped": tapped is not None}
+        return Body(moved, acted_on=UNTOLD, resolves=True)
+
+    said = say(
+        "return",
+        _BURIED_THIS_WAY,
+        "to the battlefield",
+        comb.opt(lit("tapped")),
+        comb.opt(_UNDER),
+    )
+    return map_opt(said, body)
+
+
 def put_the_card(ctx: ParseContext) -> comb.Parser[Body]:
     """ "put it onto the battlefield", "into your graveyard": the card itself, in the
     zone an "if" said it is in."""
@@ -336,6 +380,7 @@ ARMS: tuple[Arm, ...] = (
     for_each_category,
     return_to_hand,
     return_to_battlefield,
+    return_the_destroyed,
     put_the_card,
     bury_the_unplayed,
     each_returns_all,

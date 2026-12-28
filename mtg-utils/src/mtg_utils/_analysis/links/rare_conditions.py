@@ -26,6 +26,8 @@ condition alone.
 - WHAT THE LINE ITSELF HAS JUST DONE (:func:`of_its_own_line`, row W5.own_line: a
   placement "if you do", "when you discard a card this way"): the chance that you have
   what it takes, or every use.
+- AN ATTACK ON A BATTLE, the trigger's own event or a state asked of an attacker
+  ("if it's attacking a battle"): the row's step.
 - THE THIRD TIME THIS TURN, and THREE COLOURS of mana spent on one use: the row's step.
 - AN OPPONENT'S OFFER NOT TAKEN UP (row R2B.G8.o4): what the offer leaves
   (:func:`left_by_them`).
@@ -67,6 +69,8 @@ DECLINED = "an offer of the same ability not taken up"
 A_BATTLE = "an attack on a battle"
 THIRD_TIME = "the third time or later this turn"
 THREE_COLOURS = "mana of three colours spent on one use"
+#: The states of a creature that attacks one, or did this turn (slots of OUR OWN).
+_ON_A_BATTLE = frozenset({"AttackingBattle", "AttackedThisTurnBattle"})
 #: What the same line's instruction just before always brings about.
 DONE = "done by the line itself"
 COLOURED = "a card looked at with several coloured symbols in its cost"
@@ -146,6 +150,8 @@ def asks(cond: object) -> tuple[str, int, bool] | None:
         if set(lives) == {("Controller", "GE"), ("Opponent", "LE")}:
             return (MUCH_LIFE, lives["Opponent", "LE"], False)
     filt = getattr(cond, "filter", None)
+    if _ON_A_BATTLE & set(filter_predicates(filt)):
+        return (A_BATTLE, 1, False)
     if (
         tag_of(cond) == "IsPresent"
         and "HasAdventure" in filter_predicates(filt)

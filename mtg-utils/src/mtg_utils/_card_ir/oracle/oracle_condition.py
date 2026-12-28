@@ -41,6 +41,7 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     lit,
     map_opt,
     one_of,
+    only_behind,
     say,
     separated,
     symbols,
@@ -54,13 +55,16 @@ from mtg_utils._card_ir.oracle.oracle_quantity import (
     deeds,
     player,
     spells_cast,
+    unlocked_doors,
 )
 from mtg_utils._card_ir.oracle.oracle_target import (
     CARD_OF,
     COLOR_COUNT,
     FACE_DOWN,
     HAS_WITH,
+    NAMES_ONE,
     ON_THEM,
+    SIZE_IS,
     STATES_OF_ONE,
     Filter,
     already_named,
@@ -196,6 +200,16 @@ class Spent:
 
 
 @dataclass(frozen=True)
+class FirstTime:
+    """The event is the first of the turn that did ``deed`` with ``who``, its object:
+    phase's own condition, one a deed."""
+
+    who: Named
+    deed: str
+    of: dict | None = None
+
+
+@dataclass(frozen=True)
 class YourTurn:
     yours: bool = True
 
@@ -237,6 +251,7 @@ Condition = (
     | CastFor
     | PaidMore
     | Most
+    | FirstTime
     | YourTurn
     | YouDid
     | Joined
@@ -441,9 +456,12 @@ def _spells_cast(ctx: ParseContext) -> comb.Parser[Condition]:
     who = _WHO_CAST
     if ctx.player == {"type": "ScopedPlayer"}:
         who = comb.alt(who, one_of(_THEY_CAST))
+    many = _HOW_MANY
+    if ctx.uncast:
+        many = comb.alt(many, comb.value((1, None), lit("another")))
     hand = comb.opt(lit("from your hand"))
     kind = comb.opt(SPELL_KIND)
-    return map_opt(say(who, _HOW_MANY, kind, SPELLS, hand, "this turn"), _cast)
+    return map_opt(say(who, many, kind, SPELLS, hand, "this turn"), _cast)
 
 
 #: Whom damage was dealt to, and whether the sentence denies it.
@@ -506,6 +524,76 @@ def _attacked(ctx: ParseContext) -> comb.Parser[Condition]:
     return comb.alt(
         said.map(so_many), comb.value(at_all, lit("you attacked this turn"))
     )
+
+
+def _done_to_it(ctx: ParseContext) -> comb.Parser[FirstTime]:
+    """What was done to an object, a deed an arm: ``+1/+1 counters have been put on that
+    permanent``, ``that creature has become tapped``."""
+
+    def counters(read: list) -> FirstTime:
+        kind, who = read
+        of = {"counters": _held(kind)} if kind else {}  # of one kind: a slot of ours
+        named = Named(who.node, who.kinds)
+        return FirstTime(named, "FirstTimeObjectCountersAddedThisTurn", of)
+
+    def tapped(read: list) -> FirstTime:
+        return FirstTime(
+            Named(read[0].node, read[0].kinds), "FirstTimeObjectTappedThisTurn"
+        )
+
+    one = already_named(ctx)
+    return comb.alt(
+        say(ANY_COUNTER_NOUN, "have been put on", one).map(counters),
+        say(one, "has become tapped").map(tapped),
+    )
+
+
+_FIRST_TIME = lit("it's the first time")
+
+
+def _first_time(ctx: ParseContext) -> comb.Parser[Condition]:
+    """``it's the first time <deed> this turn``, asked of the event's own object."""
+
+    def there() -> comb.Parser[list]:
+        return say(_done_to_it(ctx), "this turn")
+
+    def of_the_event(read: tuple[str, list]) -> FirstTime | None:
+        (first,) = read[1]
+        return first if first.who == ctx.event else None
+
+    return map_opt(only_behind(_FIRST_TIME, there), of_the_event)
+
+
+#: What was attacked, where it is no player (CR 508.1b).
+_A_BATTLE = {"attacked": "Battle"}
+
+
+def _went_to_attack(ctx: ParseContext) -> comb.Parser[Condition]:
+    """``<object> attacked this turn``, ``<object> attacked a battle this turn``."""
+
+    def attacked(read: list) -> Is:
+        one, a_battle, _turn = read
+        deed = {"type": "AttackedThisTurn", **(_A_BATTLE if a_battle else {})}
+        return Is(Named(one.node, one.kinds), _typed((), deed))
+
+    def go(s: str) -> tuple[Is, str] | None:
+        if NAMES_ONE.run(s) is None:
+            return None
+        who = comb.alt(map_opt(lit("it"), lambda _said: ctx.it()), already_named(ctx))
+        one = say(who, "attacked").map(lambda read: read[0])
+        there = say(one, comb.opt(lit("a battle")), lit("this turn"))
+        return there.map(attacked).run(s)
+
+    return comb.Parser(go)
+
+
+_THERE_ARE = say("there are", _HOW_MANY)
+
+
+def _there_are(ctx: ParseContext) -> comb.Parser[Condition]:
+    """``there are <how many> unlocked doors among Rooms you control``."""
+    counted = only_behind(_THERE_ARE, lambda: unlocked_doors(ctx))
+    return counted.map(lambda read: Compare(read[1]["qty"], *_compared(*read[0][0])))
 
 
 #: ``you played <how many> lands this turn``.
@@ -838,7 +926,13 @@ def _of_yours(kind: str) -> dict:
     return {"type": kind, "player": {"type": "Controller"}}
 
 
-_STATE = one_of({**STATES_OF_ONE, "face down": FACE_DOWN})
+_STATE = one_of(
+    {
+        **STATES_OF_ONE,
+        "face down": FACE_DOWN,
+        "attacking a battle": {**STATES_OF_ONE["attacking"], **_A_BATTLE},
+    }
+)
 #: Whether the sentence denies it: with the object in front, and with "it" in the verb.
 _BE = one_of({"is": False, "isn't": True, "are": False, "aren't": True})
 _IT_IS = one_of({"it's": False, "it isn't": True, "it's not": True})
@@ -906,6 +1000,29 @@ def _is(ctx: ParseContext) -> comb.Parser[Condition]:
     return comb.alt(
         it_is.map(made), say(already_named(ctx), _BE, _being(ctx)).map(made), has
     )
+
+
+#: What a condition calls "that <kind>".
+_SPOKEN_OF = ("card", "creature", "permanent", "spell")
+_ITS_OR_THAT_ONES = one_of(
+    {
+        "its": "its",
+        **{f"{word} {kind}'s": kind for kind in _SPOKEN_OF for word in ("that", "the")},
+    }
+)
+
+
+def _of_a_size(ctx: ParseContext) -> comb.Parser[Condition]:
+    """``its power is 4 or greater``, ``that card's mana value is 1 or less``: of what
+    was named before. Of the card itself phase compares a number (Deathknell
+    Berserker), which is left to it."""
+
+    def named(whose: str) -> Named | None:
+        one = ctx.it() if whose == "its" else ctx.that(whose)
+        return None if one is None or one.node == SELF else one
+
+    whose = map_opt(_ITS_OR_THAT_ONES, named)
+    return say(whose, SIZE_IS).map(lambda read: Is(read[0], _typed((), read[1])))
 
 
 def _is_and_has(ctx: ParseContext) -> comb.Parser[Condition]:
@@ -1100,7 +1217,9 @@ def _spent(ctx: ParseContext) -> comb.Parser[Condition]:
 _TURN = one_of(
     {"it's your turn": YourTurn(), "it's not your turn": YourTurn(yours=False)}
 )
-_DID = comb.value(YouDid(), lit("you do"))
+_DID = comb.alt(
+    comb.value(YouDid(), lit("you do")), comb.value(Denied(YouDid()), lit("you don't"))
+)
 
 #: One condition: a new one is an arm here.
 KINDS: tuple[Callable[[ParseContext], comb.Parser[Any]], ...] = (
@@ -1112,6 +1231,9 @@ KINDS: tuple[Callable[[ParseContext], comb.Parser[Any]], ...] = (
     _spells_cast,
     lambda _ctx: _LANDS_PLAYED,
     _attacked,
+    _went_to_attack,
+    _first_time,
+    _there_are,
     _happened,
     lambda _ctx: _YOU_DEED,
     lambda _ctx: _DAMAGE_DEALT,
@@ -1131,6 +1253,7 @@ KINDS: tuple[Callable[[ParseContext], comb.Parser[Any]], ...] = (
     _went_this_way,
     _shown,
     _is_and_has,
+    _of_a_size,
     _is,
     _namesake,
     _exploited,
@@ -1161,7 +1284,15 @@ def spoken_of(read: Condition) -> Named | None:
             named = [n for c in of if (n := spoken_of(c)) is not None]
             alike = all(n == named[0] for n in named)
             return (named[0] if alike else UNTOLD) if named else None
-        case CountersOn() | Is() | Spent() | Stands() | CastFrom() | CastFor():
+        case (
+            CountersOn()
+            | Is()
+            | Spent()
+            | Stands()
+            | CastFrom()
+            | CastFor()
+            | FirstTime()
+        ):
             return read.who
         case Compare(qty={"type": "AttackedThisTurn"}) if (
             read.qty.get("filter") is None
@@ -1217,6 +1348,11 @@ def denied(read: Condition) -> Condition:
     if isinstance(read, Compare):
         return replace(read, comparator=_ELSE[read.comparator], one=None)
     return Denied(read)
+
+
+def of_class_level(level: int) -> dict:
+    """ "As long as this Class is level N or greater" (CR 717.2a)."""
+    return {"type": "ClassLevelGE", "level": level}
 
 
 def both(front: dict | None, behind: dict | None) -> dict | None:
@@ -1342,7 +1478,9 @@ def _state(read: Is, layer: Layer, ctx: ParseContext) -> dict | None:
     if state.get("type") in ("Tapped", "Untapped"):
         untapped = state["type"] == "Untapped"
         return _not({"type": "SourceIsTapped"}, denied=read.denied != untapped)
-    if state.get("type") == "Attacking" and layer != "trigger":
+    if state.get("type") == "AttackedThisTurn" and layer != "static":
+        return None  # phase asks it of the card itself in a form of its own
+    if state == STATES_OF_ONE["attacking"] and layer != "trigger":
         return _not({"type": "SourceIsAttacking"}, denied=read.denied)
     if state.get("type") == "HasAttachment" and layer == "static":
         return _not({"type": _HELD_BY[state["kind"]]}, denied=read.denied)
@@ -1462,6 +1600,8 @@ def lower(read: Condition, layer: Layer, ctx: ParseContext) -> dict | None:
             return paid if layer == "instruction" else None
         case Most():
             return _the_most(read, layer)
+        case FirstTime(deed=deed, of=of):
+            return {"type": deed, **(of or {})} if layer == "trigger" else None
         case CountersOn(left=True) if layer == "trigger":
             return _had(read, ctx)
         case CountersOn() if layer == "instruction":
@@ -1576,6 +1716,13 @@ def _one_for_an_activation(asked: dict) -> dict | None:
 
 # ── A static ability's condition that phase left as text ─────────────────────
 
+#: A Case's lines behind "Solved" (CR 702.169b, 702.169c): phase's static condition, and
+#: a slot of ours on a trigger.
+IS_SOLVED = {"type": "SourceIsSolved"}
+#: The same on a replacement.
+ONLY_IF_SOLVED = {"type": "OnlyIfStatic", "condition": IS_SOLVED}
+ITSELF = Named(SELF)
+
 #: The words in front of a static ability's condition, and whether phase denies what
 #: stands behind them.
 _WHILE = {"as long as ": False, "if ": False, "unless ": True}
@@ -1617,8 +1764,10 @@ def type_unread_conditions(rec: dict) -> bool:
     for static, holds in _unread([rec.get("static_abilities"), rec.get("abilities")]):
         text = str(holds["condition"].get("text") or "")
         words = str(static.get("description") or "")
-        read = whole(condition(ParseContext()), text)
-        node = lower(read, "static", ParseContext()) if read else None
+        # "~ has reach as long as it ...": the one object its line is about
+        about = ParseContext(event=ITSELF if static.get("affected") == SELF else None)
+        read = whole(condition(about), text)
+        node = lower(read, "static", about) if read else None
         denied = holds is not static
         if node and _stands_alone(text, words, denied=denied):
             if denied and node["type"] == "Not":  # denied twice is not denied

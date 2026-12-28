@@ -36,8 +36,10 @@ from mtg_utils._analysis.links.choices import counters_or_body
 from mtg_utils._card_ir.crosswalk import tag_of
 from mtg_utils._card_ir.crosswalk.boosts import named_object
 from mtg_utils._card_ir.crosswalk.reads import (
+    asks_a_decline,
     cost_mana_asked,
     cost_mana_value,
+    effect_wrapper_field,
     filter_controller,
     filter_predicates,
     filter_subtypes,
@@ -99,6 +101,7 @@ _SEARCHED = "SearchLibrary"
 SINCE_YOUR_LAST = (
     "unsized: a condition on what came since your last turn, which no file holds"
 )
+A_NAMESAKE = "unsized: waits for a card with the name of another, which nobody counted"
 _EXPLOIT = ":exploited"
 
 
@@ -308,7 +311,7 @@ def paid_beside(unit: AbilityUnit, before: object = None) -> Gate | None:
     least), of the payments made before the instruction ``before`` where one is given;
     ``None`` for no such trigger, and for a price payable another way ("discard a card
     or pay {2}")."""
-    from mtg_utils._analysis.links.deaths import ability_mana, instructions
+    from mtg_utils._analysis.links.deaths import instructions
 
     if unit.trigger_event != "enters" or (
         tag_of(getattr(unit.node, "valid_card", None)) != "SelfRef"
@@ -325,6 +328,22 @@ def paid_beside(unit: AbilityUnit, before: object = None) -> Gate | None:
             paid = cast("Any", other).cost
             if before is None:
                 break
+    return _beside(paid)
+
+
+def paid_to_keep(unit: AbilityUnit, returned: object) -> Gate | None:
+    """The mana that keeps what a trigger on its card's own entering took: its
+    instruction ``returned`` gives it back if you don't pay (Koya, Death from Above);
+    ``None`` for a return that waits for no such offer."""
+    if not asks_a_decline(effect_wrapper_field(unit.node, returned, "condition")):
+        return None
+    return paid_beside(unit, returned)
+
+
+def _beside(paid: object) -> Gate | None:
+    """The mana of the price ``paid``, asked in the turn its card is cast."""
+    from mtg_utils._analysis.links.deaths import ability_mana
+
     if tag_of(paid) != "Mana":
         return None
     shards = [
@@ -2038,6 +2057,26 @@ def since_word(link: object, card: dict) -> str:
     asked = getattr(tree.units[index].node, "condition", None)
     since = any(since_your_last_turn(n) for n in iter_typed_nodes(cast("Any", asked)))
     return SINCE_YOUR_LAST if since else ""
+
+
+def namesake_word(link: object, card: dict, board: Board) -> str:
+    """:data:`A_NAMESAKE` for a link whose trigger waits for a card with the name of
+    another one ("with the same name as a card in their graveyard": Dragonlord Kolaghan)
+    and whose line has no count of its own on ``board``, else ``""``. Of a deck with one
+    copy of each card there is hardly ever one."""
+    from mtg_utils._analysis.links import own_counts
+
+    if (at := unit_of(card, link)) is None:
+        return ""
+    tree, index = at
+    watched = getattr(tree.units[index].node, "valid_card", None)
+    named = any(
+        tag_of(n) == "SharesQuality" and getattr(n, "quality", None) == "Name"
+        for n in iter_typed_nodes(cast("Any", watched))
+    )
+    read = own_counts.where_read(card, link, board)
+    counted = getattr(read, "own_use", None) is not None
+    return A_NAMESAKE if named and not counted else ""
 
 
 def of_its_modes(link: object, card: dict) -> Gate | None:

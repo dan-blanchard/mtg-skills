@@ -25,10 +25,6 @@ the canary that fails once phase types the sentence itself.
   Faith's differ by what it is, which phase writes as a condition (Gift of Fangs):
   ``RecipientMatchesFilter`` on the kept arm, its ``Not`` on the locks.
   ``test_two_armed_aura_static_canary``.
-* **A lock beside a granted ability that names its granter.** "Enchanted creature
-  can't attack or block and has "{7}: ~'s controller sacrifices it ..."" (Hold for
-  Ransom) is one parked line. The lock is written as Pacifism's, the grant stays
-  parked under its own words. ``test_lock_beside_a_parked_grant_canary``.
 * **"When it connives this way, ..."** (Psychic Pickpocket, Obscura Interceptor) is a
   reflexive triggered ability (CR 603.12), which phase types as a ``WhenYouDo``
   sentence (Dream Eater). ``test_parked_reflexive_return_canary``.
@@ -66,7 +62,6 @@ from collections.abc import Iterator
 from mtg_utils._card_ir.clause_grammar import (
     counters_on_the_chosen,
     guarded_instruction,
-    lock_beside_a_grant,
     mill_then,
     parked_pair,
     printed_boost,
@@ -202,22 +197,6 @@ def _type_two_armed_static(rec: dict) -> bool:
         ]
         return True
     return False
-
-
-def _type_lock_beside_a_grant(rec: dict) -> bool:
-    done = False
-    for body in rec.get("abilities") or ():
-        words = _parked(body, {"granter_reference_unreached"})
-        grant = lock_beside_a_grant(words) if words else None
-        if grant is None:
-            continue
-        body["effect"]["description"] = grant
-        rec["static_abilities"] = [
-            *(rec.get("static_abilities") or ()),
-            *_locks(_STATIC, _typed(["Creature"], [_ENCHANTED])),
-        ]
-        done = True
-    return done
 
 
 def _type_parked_size(rec: dict) -> bool:
@@ -478,7 +457,6 @@ def correct_parked_sentences(rec: dict) -> dict:
     out = copy.deepcopy(rec)
     done = [
         _type_two_armed_static(out),
-        _type_lock_beside_a_grant(out),
         _type_parked_size(out),
         _type_chosen_pair(out),
     ]

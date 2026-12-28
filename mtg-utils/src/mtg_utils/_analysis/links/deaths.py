@@ -1847,11 +1847,11 @@ def _record_facts(
         raise LookupError(msg)
     facts = legacy.death_facts(legacy.DeathRead(site=found, **read), share=share)
     unit, node = read.get("unit"), read.get("node")
-    known = facts["conditional"] and unit is not None and node is not None
+    known = unit is not None and node is not None
     return {
         "conditional": facts["conditional"],
         "own_condition": facts["own_condition"],
-        **(_beside_the_cast(unit, node) if known else {}),
+        **(_beside_the_cast(unit, node, waits=facts["conditional"]) if known else {}),
         "avoidable": _avoidable(found, read, share),
         "paid_on_resolution": terms.paid_on_resolution(found, share=share),
         "follows_option": terms.follows_an_option(found, share=share),
@@ -1939,6 +1939,8 @@ def _narrowing_token(prop: object) -> str:
     the counter's kind ("each nonland permanent without a fate counter on it"
     — Oblivion Stone: ``Counters:EQ:0:fate``)."""
     tag = tag_of(prop) or ""
+    if isinstance(what := getattr(prop, "attacked", None), str):
+        return f"{tag}{what}"  # a battle, and no other attacker (OUR slot)
     kind = partner_kind(prop)
     if kind is not None:
         # "that blocked or was blocked by a legendary creature this turn" (You Cannot
@@ -2271,10 +2273,14 @@ def _static_amount(sdef: object) -> int | None:
     return abs(sum(fixed)) if values and len(fixed) == len(values) else None
 
 
-def _beside_the_cast(unit: AbilityUnit, node: object) -> dict[str, Any]:
+def _beside_the_cast(unit: AbilityUnit, node: object, *, waits: bool) -> dict[str, Any]:
     """:attr:`DeathLink.pays_beside` and :attr:`DeathLink.other_colours`, of the price
-    paid before the instruction ``node`` (``gates.paid_beside``)."""
-    paid = gates.paid_beside(unit, node)
+    paid before the instruction ``node`` that ``waits`` for it (``gates.paid_beside``),
+    or of the one that keeps what it exiles (``gates.paid_to_keep``)."""
+    returned = blink_return(unit.effects, tag_of(getattr(node, "target", None)))
+    paid = gates.paid_to_keep(unit, returned) if returned is not None else None
+    if paid is None and waits:
+        paid = gates.paid_beside(unit, node)
     return (
         {}
         if paid is None
@@ -6457,12 +6463,13 @@ def _comes_back(
     if returned is not None and under != UNDER_OPPONENT:
         whole = unit.node if unit is not None else root
         asked = target_check(effect_wrapper_field(whole, returned, "condition"))
+        kept = gates.paid_to_keep(unit, returned) if unit is not None else None
         return _Return(
             "blink",
             return_timing(whole, node, returned),
             under,
             getattr(returned, "enter_transformed", None) is True,
-            back_if_yours=filter_controller_side(asked) == "you",
+            back_if_yours=filter_controller_side(asked) == "you" or kept is not None,
         )
     if unit is not None and exiles_until_host_leaves(tree, unit, node):
         linked = linked_return(tree, unit)

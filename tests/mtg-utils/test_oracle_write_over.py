@@ -34,7 +34,7 @@ from mtg_utils._card_ir.oracle.context import (
     Named,
     ParseContext,
 )
-from mtg_utils._card_ir.oracle.walk import FIELDS, links, next_group, places
+from mtg_utils._card_ir.oracle.walk import FIELDS, Place, links, next_group, places
 from mtg_utils.testkit import snapshot_records, test_phase_records
 
 #: The trees built under a test's own rules are forgotten behind it, and those the
@@ -222,6 +222,7 @@ def _artifact(kind: str = "Artifact", controller: str = "You") -> dict:
     return {**held, "type_filters": [kind]}
 
 
+# invariant: a line writes no form whose other fields differ
 @pytest.mark.parametrize(
     ("typed", "more"),
     [
@@ -716,6 +717,7 @@ def test_a_wrong_question_with_a_wrong_filter_too_is_left():
         assert _listed(spoiled, *assembly.WRITES_OVER) == [told]
 
 
+# invariant: a line asks nothing of a cost
 def test_nothing_is_asked_of_a_cost_that_sacrificed_nothing():
     said = "If a Saproling was sacrificed this way"
     tapped = _sacrificing(said, cost="Tap")
@@ -918,11 +920,18 @@ def _typed(name: str, rec: dict) -> Iterator[Typed]:
             read = {b.words: b.differ for b in assembly.beside(place, any_line)}
         for span, _front, bodies in assembly._sentences(place):
             words = place.words[slice(*span)]
-            yield Typed(name, words, bodies, read.get(words))
+            yield Typed(name, words, _with_its_trigger(place, bodies), read.get(words))
     for line in oracle_dispatch.lines(rec):
         whole = oracle_dispatch.read_line(line.words)
         differ = None if whole is None else oracle_dispatch.compared(line, whole)
         yield Typed(name, line.words, _listed_nodes(line), differ)
+
+
+def _with_its_trigger(place: Place, bodies: list[dict]) -> list[dict]:
+    """``bodies``, the first by the trigger that does it where one does: a field of the
+    trigger's own is a part of what the sentence says too ("unless", "if")."""
+    trig = place.trig
+    return [trig if trig and body is place.head else body for body in bodies]
 
 
 def _listed_nodes(line: oracle_dispatch.Line) -> list[dict]:
@@ -964,6 +973,7 @@ def _is_of_few(line: WriteOver, typed: list[Typed]) -> bool:
     return few or bool(line.beside)
 
 
+# invariant: every line of the table keeps the laws
 @pytest.mark.parametrize(
     ("line", "comment"), _table(), ids=lambda held: str(getattr(held, "words", "")[:1])
 )
@@ -1077,8 +1087,9 @@ def test_a_line_no_card_needs_is_told(line, typed):
 DEFAULTS = {"You", "TriggeringSource", "Fixed"}
 #: And what a part that has MOVED was: an amount.
 HAS_MOVED = {"Ref"}
-#: And what a part was TAKEN for: "this turn" for how long.
-HAS_TAKEN = {"UntilEndOfTurn"}
+#: And what a part was TAKEN for: "this turn" for how long, and by its first field
+#: what is paid, of an "unless" that stands in quotes.
+HAS_TAKEN = {"UntilEndOfTurn", "cost"}
 #: The witnesses a form needs beside the cards that are changed.
 WITNESSES = 2
 
@@ -1111,13 +1122,28 @@ def _nodes(node: object, at: str) -> Iterator[tuple[tuple[str, ...], dict]]:
             yield from _nodes(held, name)
 
 
+def _own_nodes(body: dict) -> Iterator[tuple[tuple[str, ...], dict]]:
+    """The nodes of a body, or of a trigger its own fields and those of what it does: its
+    event is said by other words."""
+    if "execute" not in body:
+        yield from _nodes(body, BODY)
+        return
+    yield (TRIGGER,), body
+    yield from _nodes(body["execute"], BODY)
+
+
 def _in_field(part: Field, body: dict) -> list[object]:
     """What ``body`` holds in the field of ``part``."""
-    held = [n.get(part.field) for names, n in _nodes(body, BODY) if part.node in names]
+    held = [n.get(part.field) for names, n in _own_nodes(body) if part.node in names]
     each = [
         v for value in held for v in (value if isinstance(value, list) else [value])
     ]
     return [value for value in each if not assembly._at_rest(value)]
+
+
+def _is_there(part: Field, body: dict) -> bool:
+    """Whether ``body`` has a node the field of ``part`` could stand on."""
+    return any(part.node in names for names, _node in _own_nodes(body))
 
 
 def _holds_wrong(part: Field, body: dict) -> bool:
@@ -1125,8 +1151,9 @@ def _holds_wrong(part: Field, body: dict) -> bool:
     DROPPED is one of several that a list says of one object, and is not in it."""
     held = _in_field(part, body)
     if DROPPED in part.over:
-        there = any(part.node in names for names, _node in _nodes(body, BODY))
-        return there and not any(assembly._is(v, part.writes) for v in held)
+        return _is_there(part, body) and not any(
+            assembly._is(v, part.writes) for v in held
+        )
     return any(assembly._is(v, form) for v in held for form in part.over)
 
 
@@ -1149,7 +1176,7 @@ def _is_right(line: WriteOver, body: dict) -> bool:
     """Whether ``body`` holds every form ``line`` writes, and nothing where it says the
     part has moved."""
     return all(
-        not _in_field(part, body)
+        _is_there(part, body) and not _in_field(part, body)
         if part.writes in (MOVED, TAKEN)
         else any(assembly._is(v, part.writes) for v in _in_field(part, body))
         for part in line.parts
@@ -1202,7 +1229,7 @@ def _spoiled(
             if not _is_right(line, body):
                 continue
             for part, name, value in wrong:
-                for names, node in list(_nodes(body, BODY)):
+                for names, node in list(_own_nodes(body)):
                     if part.node not in names:
                         continue
                     if DROPPED in part.over and name in assembly._SETS:
@@ -1210,8 +1237,10 @@ def _spoiled(
                         node[name] = [
                             v for v in held if not assembly._is(v, part.writes)
                         ]
-                    elif part.writes in (MOVED, TAKEN) or assembly._is(
-                        node.get(name), part.writes
+                    elif part.writes in (MOVED, TAKEN) or any(
+                        assembly._is(v, part.writes)
+                        for held in [node.get(name)]
+                        for v in (held if isinstance(held, list) else [held])
                     ):
                         node[name] = copy.deepcopy(value)
         if out != rec:
@@ -1231,7 +1260,7 @@ def _bodies_of(words: str, rec: dict) -> list[dict]:
         for place in places(rec)
         for span, _front, bodies in assembly._sentences(place)
         if place.words[slice(*span)] == words
-        for body in bodies
+        for body in _with_its_trigger(place, bodies)
     ]
 
 
@@ -1284,6 +1313,9 @@ def _breaks(line: WriteOver, typed: list[Typed], cards: OfFew) -> list[str]:
 
 #: THE LINES UNDER THREE CARDS, by their first word.
 OF_FEW: dict[object, OfFew] = {
+    # ``test_oracle_top_unread_2.py``: the Wizard's own "Counter target noncreature
+    # spell unless its controller pays {1}"
+    ("with", assembly.ANYTHING): OfFew(changed=frozenset({"Mage's Attendant"})),
     "opponent": OfFew(
         changed=frozenset({"Disorienting Choice", "Mega Flare", "Shellshock"}),
         # "tap up to one untapped creature you control", once for each opponent
@@ -1380,6 +1412,7 @@ NAMED = "each card with the wrong forms it leaves is named"
 TRIP = "a witness spoiled comes back"
 
 
+# invariant: a line that writes over a right form is told
 @pytest.mark.parametrize(
     ("name", "line", "broken"),
     [
@@ -1448,6 +1481,7 @@ def test_the_witnesses_of_a_bundle_print_nothing_alike(name):
     assert test_phase_records(name)
 
 
+# invariant: a slip of our grammar shows in the census
 @pytest.mark.parametrize(
     ("name", "line"),
     [
@@ -1486,6 +1520,7 @@ def test_a_slip_of_our_own_grammar_turns_the_census_red(name, line, typed, monke
     assert {NAMED, "each card it changes is named"} & {*broken}
 
 
+# invariant: what a line under three cards may write over
 @pytest.mark.parametrize(
     ("line", "holds"),
     [
@@ -1616,6 +1651,7 @@ def test_the_card_endures_and_not_the_creature_that_died():
     assert before == after
 
 
+# invariant: who endures is read as phase has it
 @pytest.mark.parametrize(
     "name",
     [

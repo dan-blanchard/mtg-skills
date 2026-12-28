@@ -83,4 +83,30 @@ SHAPES: tuple[Shape, ...] = (
         "crates/phase-ast/src/types/ability.rs",
         card="Invasion of Pyrulea",
     ),
+    Shape(
+        at="sub_ability",
+        # phase's records have it on the branches of a choice (Bribe Taker)
+        node={
+            "kind": "Spell",
+            "effect": {
+                "type": "PutCounter",
+                "counter_type": "P1P1",
+                "count": {"type": "Fixed", "value": 1},
+                "target": {"type": "ParentTarget"},
+            },
+            "cost": None,
+            "sub_ability": None,
+            "duration": None,
+            "description": None,
+            "target_prompt": None,
+            "condition": None,
+            "optional_targeting": False,
+            "optional": False,
+            "forward_result": False,
+            "iteration_kind_binding": {"type": "RebindToIteratedKind"},
+        },
+        phase="AbilityDefinition::iteration_kind_binding, "
+        "crates/phase-ast/src/types/ability.rs",
+        card="Exotic Pets",
+    ),
 )

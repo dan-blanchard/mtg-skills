@@ -557,6 +557,7 @@ CONDITION_GROUPS: Mapping[str, str] = {
             "SourceIsHarnessed",
             "SourceIsMonstrous",
             "SourceIsPaired",
+            "SourceIsSolved",
             "SourceAttachedTo",
             "SourceAttachedToCreature",
             "SourceUntappedAttachedTo",
@@ -1354,6 +1355,7 @@ TRIGGER_FIELDS: Mapping[str, str] = {
             "scry_bottom_count",
             "secondary",
             "spell_cast_origin",
+            "tap_cause",  # OUR slot: what a tap pays for
             "taps_for_mana_produced",
             "trigger_zones",
             "valid_card",

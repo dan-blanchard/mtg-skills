@@ -11,11 +11,15 @@ import pytest
 from mtg_utils import testkit
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import opened
-from mtg_utils._analysis.links.impact import LIMITED
+from mtg_utils._analysis.links.gates import A_NAMESAKE
+from mtg_utils._analysis.links.impact import BOARDS, BRAWL, COMMANDER, LIMITED
 from mtg_utils._analysis.links.learned import learned_lines
 from mtg_utils._analysis.value_readout import card_readout
 from mtg_utils._card_ir.open_lines import OPEN_SHA256, open_rows
 from mtg_utils.testkit import test_card, test_card_ir
+
+#: Limited with the cards' own counts on; ``LIMITED`` reads the kinds' rates alone.
+COUNTED = BOARDS["limited"]
 
 
 def _figure(name: str, family: str, part: str) -> float:
@@ -85,9 +89,7 @@ def test_a_strike_at_a_creature_aims_no_damage_at_a_player():
 
 
 # invariant: a line opened with its word gives no number on any tree that has the row
-@pytest.mark.parametrize(
-    "name", ["Agent Maria Hill", "Dragonhawk, Fate's Tempest", "Grand Abolisher"]
-)
+@pytest.mark.parametrize("name", ["Dragonhawk, Fate's Tempest", "Grand Abolisher"])
 def test_what_is_left_wrong_is_open(name):
     assert test_card(name)["name"] in {row["card"] for row in open_rows().values()}
 
@@ -107,11 +109,76 @@ def test_a_said_again_permission_is_a_learned_line():
     assert 1.0 <= kinds["static:GraveyardCastPermission"].amount <= 3.0
 
 
+def _family(name: str, family: str, board):
+    test_card_ir(name)
+    fams = card_readout(test_card(name), board).families
+    (one,) = [fam for fam in fams if fam.family == family]
+    return one
+
+
+def test_the_next_exhaust_ability_is_an_ability_copied():
+    """Pit Automaton's second ability, by hand: the logs of its set count .3155 uses a
+    copy, and each copies one ability at most, so no more than those; it is no spell."""
+    (copied,) = _family("Pit Automaton", "effect events", COUNTED).figures
+    assert copied.part.startswith("CopySpell/ability")
+    assert 0.28 <= copied.value <= 0.32
+
+
+@pytest.mark.parametrize("board", [BRAWL, COMMANDER])
+def test_an_ability_you_must_activate_that_turn_is_waited_for(board):
+    """Off limited the uses are its kind's, and one in some turns finds an ability: no
+    more than the kind's own copies of an ability on the stack."""
+    (copied,) = _family("Pit Automaton", "effect events", board).figures
+    assert 0.0 < copied.value < 0.1
+    assert "waits for you to activate" in str(copied)
+
+
+@pytest.mark.parametrize(
+    ("name", "family", "low", "high"),
+    [
+        # by hand: the logs' .32 teamwork payments a copy, a card and a counter each
+        ("Agent Maria Hill", "card draw", 0.26, 0.34),
+        # by hand: 10 life at a spell of a buried name, in one copy of thirty or forty
+        ("Dragonlord Kolaghan", "life", 0.2, 0.36),
+        # a noncreature spell countered unless {1} is paid, by a token that is given up
+        ("Mage's Attendant", "counterspells", 0.03, 0.15),
+    ],
+)
+def test_the_figures_of_lines_no_longer_open(name, family, low, high):
+    first, *_rest = _family(name, family, COUNTED).figures
+    assert low <= first.value <= high
+
+
+@pytest.mark.parametrize("board", [BRAWL, COMMANDER])
+def test_a_tap_that_pays_a_cost_is_no_attack(board):
+    """Agent Maria Hill where nobody counted her: "to pay a teamwork cost" comes as often
+    as an event nobody counted, a sixth to a fifth of a card a copy; any tap of hers,
+    her attacks among them, had given .7 to .9."""
+    (drawn,) = _family("Agent Maria Hill", "card draw", board).figures
+    assert 0.1 <= drawn.value <= 0.3
+
+
+@pytest.mark.parametrize("board", [BRAWL, COMMANDER])
+def test_a_namesake_in_a_graveyard_has_no_rate_off_limited(board):
+    """A deck of one of each has no spell of a buried name of its own, and how often an
+    opponent's comes nobody counted: no figure, and the word."""
+    life = _family("Dragonlord Kolaghan", "life", board)
+    assert life.figures == ()
+    assert A_NAMESAKE in str(life)
+
+
+def test_a_line_that_lets_the_card_be_cast_again_is_its_second_cast():
+    """Timeline Culler: "from your graveyard using its warp ability" and "Warp" are one
+    way to have it again, counted once at the second cast."""
+    test_card_ir("Timeline Culler")
+    assert not learned_lines(test_card("Timeline Culler"), LIMITED)
+
+
 def test_the_open_lines_are_the_ones_pinned():
     """The table's digest here as in its own module: whoever changes a row changes both
     (``tools/box/merge_open_lines.py`` writes the module's alone)."""
     raw = files("mtg_utils").joinpath("data/open_lines.json").read_bytes()
-    pinned = "e2d511578b63856f2216f8ed9affda7348d95ff3a6cbcc8cce6b849ce9c9bbfe"
+    pinned = "552690bb92e6cbe11f40ccb6ce1cec689ac1b876e66e663c51ec99c9f1f4ab9c"
     assert hashlib.sha256(raw).hexdigest() == pinned == OPEN_SHA256
 
 

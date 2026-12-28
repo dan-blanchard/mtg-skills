@@ -177,7 +177,8 @@ def test_a_chosen_player_gets_the_cards_next_number():
     assert again == {"type": "DeclaredPlayer", "group": 2**31 + 1}
 
 
-# invariant: a refusal; "unless its controller pays {2}" left it, for it is read now
+# invariant: a refusal; "unless its controller pays {2}" and "If you don't" left it, for
+# they are read now
 @pytest.mark.parametrize(
     "words",
     [
@@ -186,7 +187,6 @@ def test_a_chosen_player_gets_the_cards_next_number():
         "Target creature gets +2/+2 until end of turn and can't be blocked this turn.",
         "Destroy target artifact or creature with flying.",
         "Destroy target creature unless its controller discards a card.",
-        "You may draw a card. If you don't, discard a card.",
         "Exile target creature. Its controller gains 4 life.",
         "~ gets +1/+1.",
         "Create a Treasure token for each opponent.",
@@ -532,6 +532,30 @@ CHANGED = (
     "Windwright Mage",
     "Withercrown",
     "Zenith Flare",
+    # a second set of them (``test_oracle_top_unread_2.py``)
+    "Agent Maria Hill",
+    "Ballroom Brawlers",
+    "Brokkos, Apex of Forever",
+    "Codecracker Hound",
+    "Conduit of Emrakul",
+    "Conduit of Storms",
+    "Deadly Dancer",
+    "Dragonlord Kolaghan",
+    "Exotic Pets",
+    "Faerie Snoop",
+    "Fated Clash",
+    "Heartseeker",
+    "Hold for Ransom",
+    "Leonin Bola",
+    "Mage's Attendant",
+    "Monk Class",
+    "Ninja Teen",
+    "Pit Automaton",
+    "Razorgrass Invoker",
+    "Soul Search",
+    "Surestrike Trident",
+    "Timeline Culler",
+    "You Meet in a Tavern",
     # sentences of much played limited cards (``test_oracle_top_unread.py``)
     "Aerith Rescue Mission",
     "Armor Wars",
@@ -575,6 +599,32 @@ CHANGED = (
     "Wild Slash",
     "Winnow",
     "Zealous Persecution",
+    "Botanical Brawler",
+    "Case of the Crimson Pulse",
+    "Case of the Gateway Express",
+    "Case of the Gorgon's Kiss",
+    "Case of the Locked Hothouse",
+    "Case of the Lost Witness",
+    "Case of the Market Melee",
+    "Case of the Pilfered Proof",
+    "Case of the Ransacked Lab",
+    "Case of the Shattered Pact",
+    "Case of the Shifting Visage",
+    "Case of the Trampled Garden",
+    "Cut Short",
+    "Fatal Grudge",
+    "Freelance Muscle",
+    "Hide in Plain Sight",
+    "Infectious Curse",
+    "Jolly Gerbils",
+    "Koya, Death from Above",
+    "Nadu, Winged Wisdom",
+    "Necromantic Selection",
+    "Rampaging Geoderm",
+    "Rampaging Soulrager",
+    "Sorin, Lord of Innistrad",
+    "War Historian",
+    "Zero Point Ballad",
     # the "if" behind an event, and what you attacked with
 )
 

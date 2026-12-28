@@ -39,9 +39,14 @@ from mtg_utils._card_ir.mirror.infer import infer_schema
 from mtg_utils._card_ir.mirror.loader import MirrorDriftError, fits, strict_load_card
 from mtg_utils._card_ir.mirror.schema import MirrorSchema
 from mtg_utils._card_ir.open_lines import reading
-from mtg_utils._card_ir.oracle import assembly
+from mtg_utils._card_ir.oracle import assembly, read_own_words
 from mtg_utils._card_ir.oracle.context import SELF, TRIGGERING, Named, ParseContext
-from mtg_utils._card_ir.oracle.oracle_condition import CastFor, condition, lower
+from mtg_utils._card_ir.oracle.oracle_condition import (
+    CastFor,
+    condition,
+    lower,
+    type_unread_conditions,
+)
 from mtg_utils._card_ir.oracle.slots import SLOTS, Look, Node, Slot
 from mtg_utils._card_ir.oracle.walk import Place, links, places
 from mtg_utils._card_ir.trees import _committed_schema, corrected_record, drifted_faces
@@ -53,8 +58,8 @@ PARTS = ["Says", "Declared", "Without it", "Today", "Looked for"]
 #: ``{"slot", "card", "reading"}``: the sum of phase's own node for the card's line.
 LINES = json.loads((REPO / "tests/fixtures/slot_lines.json").read_text())
 #: What phase's own program writes for the rest of those lines (``program`` names it):
-#: ``lines`` with a phrase it knows in the slot's stead, ``rules`` for its own way of
-#: saying what a rule of ours reads.
+#: ``lines`` with a phrase it knows in the slot's stead, ``statics`` the same of a static
+#: ability's condition, ``rules`` for its own way of saying what a rule of ours reads.
 RESTS = json.loads((REPO / "tests/fixtures/slot_rests.json").read_text())
 
 #: Cards of a slot whose line no rule reads yet, each with the piece that is missing.
@@ -69,7 +74,6 @@ STILL_OPEN: dict[str, str] = {
     "Nick Fury, Agent of S.H.I.E.L.D.": "phase drops the condition on the card put",
     "Tetzin, Gnome Champion": "a trigger's event, whose adjective is a subtype",
     "The Golden-Gear Colossus": "phase drops what the target is, and whose",
-    "Rampaging Soulrager": "a static with a condition, 'two or more' of them",
     "Soul Swindler": "a static with a condition",
     "Promising Stairs": "phase drops the condition on the win",
     "Premature Burial": "'entered since', a property that has no window",
@@ -421,6 +425,18 @@ def test_our_nodes_are_the_shapes_and_the_slots():
         "Concert Kaboomist",
         "Premature Burial",
         "Arboria",
+        "Agent Maria Hill",
+        "Jolly Gerbils",
+        "War Historian",
+        "Cut Short",
+        "Rampaging Geoderm",
+        "Case of the Crimson Pulse",
+        "Case of the Market Melee",
+        "Case of the Ransacked Lab",
+        "Case of the Shattered Pact",
+        "Case of the Shifting Visage",
+        "Case of the Trampled Garden",
+        "Botanical Brawler",
     ],
 )
 def test_phase_reads_the_line_as_before_canary(card):
@@ -592,7 +608,7 @@ def _is_whole(said: dict) -> bool:
 @pytest.mark.parametrize("line", RESTS["lines"], ids=_said_by)
 def test_phases_own_parser_reads_the_rest_of_a_line(line):
     """With a phrase it knows in the slot's stead, PHASE ITSELF reads the whole line: the
-    answer is its own program's, recorded beside the tests. Two lines pass with a second
+    answer is its own program's, recorded beside the tests. Three lines pass with a second
     phrase exchanged, which a rule of ours reads: the rule is named with the line and has
     its own row in the list for phase."""
     place, said = _place(line["card"], line["starts"]), line["reads"]
@@ -616,6 +632,7 @@ def test_phases_own_parser_reads_the_rest_of_a_line(line):
 RULED = {
     "Oblivious Bookworm": "entered-face-down",
     "Marchesa, Resolute Monarch": "who-was-dealt-damage",
+    "Cut Short": "two-phrases-joined-by-or",
 }
 
 
@@ -627,10 +644,48 @@ def _row_of(rule: str) -> dict:
     return row
 
 
+@pytest.mark.parametrize("line", RESTS["statics"], ids=_said_by)
+def test_phases_own_parser_reads_the_rest_of_a_static(line):
+    """The same of a static ability, whose condition phase left as text: with words it
+    knows in their stead ours is what phase's own program writes."""
+    was, now = line["exchanged"]
+    rec = _record(line["card"])
+    [static] = [
+        n
+        for n in rec["static_abilities"]
+        if n["description"].startswith(line["starts"])
+    ]
+    assert static["condition"] == {"type": "Unrecognized", "text": was}
+    static["condition"]["text"] = now
+    static["description"] = static["description"].replace(was, now)
+    assert type_unread_conditions(rec)
+    assert _is_whole(line["reads"])
+    assert _said(static["condition"]) == line["reads"]
+
+
+#: The slot that stands beside a whole trigger of phase's: nothing of the line is ours but
+#: the condition, so its rest is phase's own record of the very card.
+BESIDE = "TriggerCondition::SourceIsSolved"
+SOLVED_CASES = [line["card"] for line in LINES if line["slot"] == BESIDE]
+
+
+@pytest.mark.parametrize("card", SOLVED_CASES)
+def test_a_solved_case_asks_beside_phases_own_trigger(card):
+    rec = _record(card)
+    ours = read_own_words(rec)["triggers"]
+    changed = [
+        (was, now) for was, now in zip(rec["triggers"], ours, strict=True) if was != now
+    ]
+    [(was, now)] = changed
+    assert now == {**was, "condition": {"type": "SourceIsSolved"}}
+    assert _is_whole(was)
+
+
 # invariant: it asks the two fixtures, not the code, whether each names the same cards
 def test_every_line_that_is_read_has_its_rest():
     read = {line["card"] for line in LINES if line["card"] not in STILL_OPEN}
-    assert {line["card"] for line in RESTS["lines"]} == read
+    rests = {line["card"] for line in [*RESTS["lines"], *RESTS["statics"]]}
+    assert rests | {*SOLVED_CASES} == read
 
 
 @pytest.mark.parametrize(

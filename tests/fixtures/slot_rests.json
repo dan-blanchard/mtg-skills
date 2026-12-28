@@ -951,6 +951,255 @@
         },
         "asks": null
       }
+    },
+    {
+      "card": "Agent Maria Hill",
+      "starts": "Whenever ~ becomes tapped",
+      "exchanged": [
+        " to pay a teamwork cost",
+        ""
+      ],
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "PutCounter",
+            "counter_type": "P1P1",
+            "count": {
+              "type": "Fixed",
+              "value": 1
+            },
+            "target": {
+              "type": "SelfRef"
+            }
+          },
+          "sub_ability": {
+            "effect": {
+              "type": "Draw",
+              "count": {
+                "type": "Fixed",
+                "value": 1
+              },
+              "target": {
+                "type": "Controller"
+              }
+            }
+          }
+        },
+        "asks": null
+      }
+    },
+    {
+      "card": "Jolly Gerbils",
+      "starts": "Whenever you give",
+      "exchanged": [
+        "give a gift",
+        "gain life"
+      ],
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "Draw",
+            "count": {
+              "type": "Fixed",
+              "value": 1
+            },
+            "target": {
+              "type": "Controller"
+            }
+          }
+        },
+        "asks": null
+      }
+    },
+    {
+      "card": "Cut Short",
+      "starts": "Destroy target planeswalker",
+      "exchanged": [
+        "that was activated this turn",
+        "with a +1/+1 counter on it"
+      ],
+      "and_by_a_rule": {
+        "rule": "two-phrases-joined-by-or",
+        "exchanged": [
+          " or tapped creature",
+          ""
+        ]
+      },
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "Destroy",
+            "target": {
+              "type": "Typed",
+              "type_filters": [
+                "Planeswalker"
+              ],
+              "properties": [
+                {
+                  "type": "Counters",
+                  "counters": {
+                    "type": "OfType",
+                    "data": "P1P1"
+                  },
+                  "comparator": "GE",
+                  "count": {
+                    "type": "Fixed",
+                    "value": 1
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "asks": null
+      }
+    },
+    {
+      "card": "Rampaging Geoderm",
+      "starts": "Whenever you attack",
+      "exchanged": [
+        "attacking a battle",
+        "tapped"
+      ],
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "Pump",
+            "power": {
+              "type": "Fixed",
+              "value": 1
+            },
+            "toughness": {
+              "type": "Fixed",
+              "value": 1
+            },
+            "target": {
+              "type": "Typed",
+              "type_filters": [
+                "Creature"
+              ],
+              "properties": [
+                {
+                  "type": "Attacking"
+                }
+              ]
+            }
+          },
+          "sub_ability": {
+            "effect": {
+              "type": "PutCounter",
+              "counter_type": "P1P1",
+              "count": {
+                "type": "Fixed",
+                "value": 1
+              },
+              "target": {
+                "type": "ParentTarget"
+              }
+            },
+            "condition": {
+              "type": "ConditionInstead",
+              "inner": {
+                "type": "TargetMatchesFilter",
+                "filter": {
+                  "type": "Typed",
+                  "properties": [
+                    {
+                      "type": "Tapped"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "duration": "UntilEndOfTurn"
+        },
+        "asks": null
+      }
+    },
+    {
+      "card": "Botanical Brawler",
+      "starts": "Whenever one or more",
+      "exchanged": [
+        "the first time +1/+1 counters have",
+        "the first time counters have"
+      ],
+      "reads": {
+        "does": {
+          "effect": {
+            "type": "PutCounter",
+            "counter_type": "P1P1",
+            "count": {
+              "type": "Fixed",
+              "value": 1
+            },
+            "target": {
+              "type": "SelfRef"
+            }
+          }
+        },
+        "asks": {
+          "type": "FirstTimeObjectCountersAddedThisTurn"
+        }
+      }
+    }
+  ],
+  "statics": [
+    {
+      "card": "War Historian",
+      "starts": "~ has indestructible",
+      "exchanged": [
+        "it attacked a battle this turn",
+        "it attacked this turn"
+      ],
+      "reads": {
+        "type": "SourceMatchesFilter",
+        "filter": {
+          "type": "Typed",
+          "properties": [
+            {
+              "type": "AttackedThisTurn"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "card": "Rampaging Soulrager",
+      "starts": "~ gets +3/+0",
+      "exchanged": [
+        "there are two or more unlocked doors among Rooms you control",
+        "you control two or more Rooms"
+      ],
+      "reads": {
+        "type": "QuantityComparison",
+        "lhs": {
+          "type": "Ref",
+          "qty": {
+            "type": "ObjectCount",
+            "filter": {
+              "type": "Typed",
+              "type_filters": [
+                {
+                  "Subtype": "Room"
+                }
+              ],
+              "controller": "You",
+              "properties": [
+                {
+                  "type": "InZone",
+                  "zone": "Battlefield"
+                }
+              ]
+            }
+          }
+        },
+        "comparator": "GE",
+        "rhs": {
+          "type": "Fixed",
+          "value": 2
+        }
+      }
     }
   ],
   "rules": [

@@ -150,15 +150,10 @@ def test_two_armed_aura_static_canary(name, controller):
         ] * 2
 
 
-@pytest.mark.retirement_canary
-def test_lock_beside_a_parked_grant_canary():
-    """Hold for Ransom locks as Pacifism does; its granted ability, which its
-    controller answers for, stays parked and is no sacrifice of yours."""
-    labels = _parked(test_phase_records("Hold for Ransom")[0])
-    assert labels == ["granter_reference_unreached"], _retire("Hold for Ransom", "lock")
-    _rec, after = _both("Hold for Ransom", "granter_reference_unreached")
-    modes = [s["mode"] for s in after["static_abilities"]]
-    assert modes == ["CantAttack", "CantBlock"]
+# invariant: its lock is Pacifism's, whoever types the line
+def test_hold_for_ransom_locks_as_pacifism_does():
+    """Its granted ability, which its controller answers for, is no sacrifice of
+    yours; our own parser reads the line (``oracle_dispatch``)."""
     assert _keys("Hold for Ransom") >= {"pacify_makers"}
     assert "sacrifice_outlets" not in _keys("Hold for Ransom")
     ransom, pacifism = (

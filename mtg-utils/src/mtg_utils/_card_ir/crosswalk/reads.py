@@ -1383,25 +1383,54 @@ def copied_ability_kind(node: object) -> str | None:
     return kind if isinstance(kind, str) else "Any"
 
 
-#: The trigger events of an ability being activated (CR 602.2): a copy of
-#: "that ability" in such a trigger copies the activated ability (Rings of
-#: Brighthearth, Illusionist's Bracers; Rowan's Talent's loyalty ability).
-ACTIVATION_TRIGGER_EVENTS = frozenset({"abilityactivated", "loyaltyabilityactivated"})
+#: What a copy names where it copies the object its trigger is about: "copy it",
+#: "copy that ability" (Rings of Brighthearth, Sala, Deck Boss).
+_WHAT_TRIGGERED_IT = frozenset({"TriggeringSource", "ParentTarget"})
+#: Phase's trigger modes for an ability being activated: any one, one with a keyword
+#: ("an exhaust ability", ``KeywordAbilityActivated``), a loyalty ability.
+_ACTIVATION_MODES = frozenset(
+    {"AbilityActivated", "KeywordAbilityActivated", "LoyaltyAbilityActivated"}
+)
+
+
+def watched_activation(unit: AbilityUnit) -> TypedMirrorNode | None:
+    """The trigger definition by which ``unit`` waits for an ability to be activated:
+    its own (Sala, Deck Boss), one it hands out (Rowan Kenrith's emblem), or a delayed
+    trigger's (Pit Automaton: "When you next activate an exhaust ability ... this
+    turn"). An event that is a spell too (Magus Lucea Kane) is not one."""
+    delayed = iter_delayed_trigger_condition_defs(unit.node, next_event=True)
+    for trig in (*iter_unit_trigger_defs(unit), *delayed):
+        mode = getattr(trig, "mode", None)
+        if isinstance(mode, MirrorVariant):
+            mode = mode.key
+        if mode in _ACTIVATION_MODES:
+            return trig
+    return None
+
+
+def activation_keyword(trig: object) -> str | None:
+    """The keyword a watched activation asks for (``"Exhaust"``), or ``None`` where any
+    ability will do."""
+    mode = getattr(trig, "mode", None)
+    if isinstance(mode, MirrorVariant) and mode.key == "KeywordAbilityActivated":
+        return tag_of(mode.inner)
+    return None
 
 
 def unit_copied_ability_kind(unit: AbilityUnit, node: object) -> str | None:
     """:func:`copied_ability_kind`, and ``"Activated"`` for a ``CopySpell`` in a
-    trigger on an ability being activated (:data:`ACTIVATION_TRIGGER_EVENTS`),
-    whose "copy that ability" names the ability that triggered it — Rings of
-    Brighthearth's "Whenever you activate an ability, if it isn't a mana
-    ability, … copy that ability" (CR 707.10: a copy of an ability is an
-    ability, never a spell). ``None`` for a spell copy (Twincast)."""
+    trigger on an ability being activated (:func:`watched_activation`), whose "copy
+    that ability" names the ability that triggered it — Rings of Brighthearth's
+    "Whenever you activate an ability, if it isn't a mana ability, … copy that
+    ability" (CR 707.10: a copy of an ability is an ability, never a spell).
+    ``None`` for a spell copy (Twincast)."""
     kind = copied_ability_kind(node)
     if kind is not None:
         return kind
-    if tag_of(node) == "CopySpell" and unit.trigger_event in ACTIVATION_TRIGGER_EVENTS:
-        return "Activated"
-    return None
+    if tag_of(node) != "CopySpell":
+        return None
+    named = tag_of(getattr(node, "target", None)) in _WHAT_TRIGGERED_IT
+    return "Activated" if named and watched_activation(unit) is not None else None
 
 
 def double_triggers_cause(node: object) -> tuple[str, tuple[str, ...]] | None:
@@ -2218,6 +2247,11 @@ def filter_predicates(filt: object) -> tuple[str, ...]:
                 # "Destroy all other creatures" after the ability's own tokens
                 # (Martial Coup): every other one, ``Another`` before v0.148.0.
                 pt = "Another"
+            elif pt in ("Attacking", "AttackedThisTurn"):
+                # "attacking a battle" (Rampaging Geoderm; OUR slot) is no word for
+                # every attacker: ``AttackingBattle``.
+                what = getattr(prop, "attacked", None)
+                pt += what if isinstance(what, str) else ""
             if pt is not None:
                 out.append(pt)
     elif t in ("Or", "And"):
@@ -3366,6 +3400,15 @@ class RecursionHit(NamedTuple):
     under_you: bool = True
 
 
+def of_the_destroyed(filt: object) -> object | None:
+    """The kind of card a return takes from what the same line destroyed ("a creature
+    card put into a graveyard this way", Necromantic Selection); ``None`` for a set made
+    otherwise: a card milled and taken at once was in no graveyard before."""
+    destroyed = getattr(filt, "caused_by", None) == "Destroyed"
+    named = tag_of(filt) == "TrackedSetFiltered" and destroyed
+    return getattr(filt, "filter", None) if named else None
+
+
 def graveyard_recursion(node: object, *, whoever: bool = False) -> RecursionHit | None:
     """The :class:`RecursionHit` of an effect that returns a card from a
     graveyard, or ``None``. The shared walk the recursion lanes type-gate
@@ -3395,6 +3438,7 @@ def graveyard_recursion(node: object, *, whoever: bool = False) -> RecursionHit 
     if not isinstance(node, TypedMirrorNode):
         return None
     sub = effect_filter(node)
+    sub = of_the_destroyed(sub) or sub
     theirs = filter_controller(sub) == "Opponent"
     if theirs and not whoever:
         return None
@@ -8425,9 +8469,23 @@ def _delayed_creator(index: _OwnerIndex, body: object) -> TypedMirrorNode | None
 def scope_condition(wrapper: object) -> object | None:
     """A wrapper's ``player_scope`` that is a condition on each player's share
     ("Each player who controls a multicolored creature draws a card" —
-    Depopulate: ``ControlsCount``), else ``None``."""
+    Depopulate: ``ControlsCount``), else ``None``. Who controls the card that hands the
+    ability out (:func:`_is_who_controls_the_granter`) asks nothing: there is one."""
     scope = getattr(wrapper, "player_scope", MISSING)
-    return scope if tag_of(scope) == "ControlsCount" else None
+    asks = tag_of(scope) == "ControlsCount" and not _is_who_controls_the_granter(scope)
+    return scope if asks else None
+
+
+#: Phase's word for the card that hands an ability out, in that ability (CR 201.5a).
+GRANTER = "GrantingObject"
+
+
+def _is_who_controls_the_granter(scope: object) -> bool:
+    """Whether a wrapper's ``player_scope`` is the one player who controls the card that
+    hands its ability out ("Hold for Ransom's controller sacrifices it")."""
+    return tag_of(scope) == "ControlsCount" and (
+        tag_of(getattr(scope, "filter", None)) == GRANTER
+    )
 
 
 #: The old name, kept (:func:`scope_condition`).
@@ -14507,6 +14565,32 @@ class InstructionPlayer(NamedTuple):
     #: Whether one opponent acts beside you ("You and target opponent each draw
     #: a card" — Loran of the Third Path).
     with_opponent: bool = False
+    #: Whether "you" is who controls the card that hands the ability out, and not
+    #: who has the ability (:func:`names_its_granter`).
+    of_granter: bool = False
+
+
+def names_its_granter(root: object, node: object, slot: object) -> bool:
+    """Whether the player ``slot`` of an instruction of a granted ability names is who
+    controls the card that hands the ability out ("Hold for Ransom's controller
+    sacrifices it and draws a card"), whoever has it: the wrapper asks who controls
+    that card, or the instruction before it acted on that card and this one names its
+    controller. An instruction between them that names the same player is passed."""
+    if _is_who_controls_the_granter(effect_wrapper_field(root, node, "player_scope")):
+        return True
+    while tag_of(slot) in OBJECT_CONTROLLER_TAGS:
+        node = earlier_clause(root, node)
+        slot = getattr(node, "target", None)
+    return tag_of(slot) == GRANTER
+
+
+def gives_up_its_granter(ability: object) -> bool:
+    """Whether an ability gives up the card that hands it out, as its price or as what
+    it does: that card can bring it about once (CR 701.21a)."""
+    return any(
+        tag_of(one) == "Sacrifice" and tag_of(getattr(one, "target", None)) == GRANTER
+        for one in _iter_typed_nodes(ability)
+    )
 
 
 #: Player-slot tags naming you.
@@ -14923,11 +15007,11 @@ def _punisher_decline(unit: AbilityUnit, node: TypedMirrorNode) -> object | None
         if getattr(wrapper, "optional", False) is not True:
             return None
         nxt = getattr(wrapper, "sub_ability", None)
-        return nxt if _asks_a_decline(getattr(nxt, "condition", None)) else None
+        return nxt if asks_a_decline(getattr(nxt, "condition", None)) else None
     return None
 
 
-def _asks_a_decline(cond: object) -> bool:
+def asks_a_decline(cond: object) -> bool:
     """Whether a step's condition is that the option before it was not taken (``Not``
     an ``EffectOutcome`` ``OptionalEffectPerformed``)."""
     option = getattr(cond, "condition", None)
@@ -14961,7 +15045,7 @@ def moves_it_either_way(root: object, node: object) -> bool:
             cond, other = getattr(after, "condition", None), after.effect
             asks = list_field(cond, "conditions") if tag_of(cond) == "Or" else [cond]
             if (
-                any(_asks_a_decline(ask) for ask in asks)
+                any(asks_a_decline(ask) for ask in asks)
                 and tag_of(other) in _PUTS_IT_AWAY
                 and getattr(other, "destination", None) != "Battlefield"
                 and tag_of(getattr(other, "target", None)) in _ONE_OF_THE_TARGETS
@@ -15806,6 +15890,8 @@ def instruction_player(
         return InstructionPlayer("opponents")
     if actor == CHOSEN_PLAYER_SCOPE:
         return InstructionPlayer("chosen")
+    if names_its_granter(root, node, slot):
+        return InstructionPlayer("you", of_granter=True)
     if tag in _YOU_SLOT_TAGS and tag != "OriginalController":
         # a wrapper naming the trigger's player or the defending player, the
         # instruction Controller-relative under it, as under every other

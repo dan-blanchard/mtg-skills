@@ -14,22 +14,29 @@ differs."""
 from __future__ import annotations
 
 import copy
+import itertools
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field, replace
 
 from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle import doc, oracle_replacement
 from mtg_utils._card_ir.oracle.context import (
+    EXILED,
     FIRST_GROUP,
+    PARENT,
+    SELF,
     UNTOLD,
     ParseContext,
     acted_on,
     chosen_player,
     paid_as,
+    picks_a_card,
 )
 from mtg_utils._card_ir.oracle.oracle_condition import (
     INSTEAD,
     Condition,
+    Denied,
+    YouDid,
     both,
     condition,
     for_an_activation,
@@ -39,8 +46,16 @@ from mtg_utils._card_ir.oracle.oracle_condition import (
     zone_asked,
 )
 from mtg_utils._card_ir.oracle.oracle_effect.body import AT_REST
-from mtg_utils._card_ir.oracle.oracle_effect.imperative import later, who_acts
+from mtg_utils._card_ir.oracle.oracle_effect.imperative import (
+    CLOAKED_OF_THEM,
+    MANA_COST,
+    cloaked,
+    later,
+    who_acts,
+)
 from mtg_utils._card_ir.oracle.oracle_effect.sequence import (
+    AND_THE_REST,
+    KEPT_AND_BURIED,
     LOOKED_AT,
     TAKEN_FROM_THEM,
     THE_REST,
@@ -65,9 +80,12 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     say,
     whole,
 )
+from mtg_utils._card_ir.oracle.oracle_static import asked_of_its_cast
 from mtg_utils._card_ir.oracle.oracle_trigger import (
     AT_THE_NEXT,
     EVENT_WORD,
+    TIMES_A_TURN,
+    WHEN_YOU_NEXT,
     event_end,
     named_by,
 )
@@ -170,6 +188,9 @@ def _start(place: Place, span: doc.Span) -> int | None:
     word = _start_word(place).run(place.words[slice(*span)])
     if word is not None:
         span = (span[1] - len(word[1]), span[1])
+    waits = WHEN_YOU_NEXT.run(place.words[slice(*span)]) is not None
+    if waits and place.trig is None and place.head.get("cost") is None:
+        return span[0]  # a trigger the instruction makes, and not one it is under
     if EVENT_WORD.run(place.words[slice(*span)]) is not None:
         held = place.trig is not None or place.behind
         return event_end(place.words, span) if held else None
@@ -333,7 +354,20 @@ def _not_so_long(place: Place, read: _Read) -> None:
         head["duration"] = None
 
 
-def _write(place: Place, body: dict, inside: list[_Read]) -> None:
+def _cut_off(place: Place, chain: list[dict], i: int, read: _Read) -> int:
+    """How many bodies right behind the parked ``chain[i]`` hold the rest of the one
+    instruction ``read``, parked too: phase cut it in two at a full stop."""
+    n = 0
+    for body in chain[i + 1 :]:
+        stands = doc.standing_at(parked(body) or "", place.words)
+        if stands is None or not _bare(body) or stands[1] > read.clause.end:
+            break
+        n += 1
+    return n
+
+
+def _write(place: Place, body: dict, inside: list[_Read], follows: dict | None) -> None:
+    """``inside`` in the place of the parked ``body``, in front of ``follows``."""
     first, *more = inside
     if first.clause.told_at is not None and place.head.get("duration"):
         _not_so_long(place, first)
@@ -356,7 +390,7 @@ def _write(place: Place, body: dict, inside: list[_Read]) -> None:
     body.update(_fields(first))
     if first.instead:
         body.pop("sub_link", None)  # phase hangs it on the instruction it is for
-    body["sub_ability"] = chained(more, body.get("sub_ability"))
+    body["sub_ability"] = chained(more, follows)
     if trig is not None and _pays_on_the_trigger(body):
         trig["unless_pay"] = body.pop("unless_pay")
 
@@ -423,8 +457,9 @@ def type_parked(place: Place, chain: list[dict], i: int) -> bool:
         told = _when_you_do(reads)
         inside = [r for r in told if r.clause.end > at[0] and r.clause.start < at[1]]
         after = reads[len(front) + len(inside) :]
-        behind = chain[i + 1 : i + 1 + len(after)]
-        follows = chain[i + 1 + len(after) : i + 2 + len(after)]
+        last = i + (_cut_off(place, chain, i, inside[-1]) if inside else 0)
+        behind = chain[last + 1 : last + 1 + len(after)]
+        follows = chain[last + 1 + len(after) : last + 2 + len(after)]
         own = place.trig is None or first == 0 or not reads[0].of_the_trigger
         return (
             bool(inside)
@@ -443,7 +478,7 @@ def type_parked(place: Place, chain: list[dict], i: int) -> bool:
                 _guard_stands(place, chain[first + n], read, at)
                 for n, read in enumerate(reads[: len(front) + 1])
             )
-            and _done(place, chain[i], inside)
+            and _done(place, chain[i], inside, chain[last].get("sub_ability"))
         )
     return False
 
@@ -455,8 +490,15 @@ def _begins(place: Place, read: _Read, at: int, ctx: ParseContext) -> bool:
     if at in (read.guard_at, read.clause.start, read.clause.told_at):
         return True
     front = place.words[read.clause.start : at].removesuffix(" ")
+    if _puts_of_that_kind(read) and front[-1:] == ",":
+        return True  # "for each kind of counter ...," is phase's ``repeat_for``
     said = comb.alt(who_acts(ctx), comb.seq(DURATION, lit(",")))
     return whole(said, front) is not None
+
+
+def _puts_of_that_kind(read: _Read) -> bool:
+    body = read.clause.body
+    return body.of_that_kind or bool(body.also and body.also.of_that_kind)
 
 
 def _opens(body: dict) -> bool:
@@ -494,13 +536,21 @@ def _hangs(place: Place, chain: list[dict], at: doc.Span, first: int) -> bool:
         return not in_front or place.behind
     opened = [b for b in chain[1:first] if _opens(b)]
     hangs = _opens(chain[first])
-    if any(b["effect"]["type"] == "RevealHand" for b in chain[:first]):
-        # phase has "You choose a nonland card from it." in the revealing itself
-        in_front = [s for s in in_front if not _PICKS.run(place.words[slice(*s)])]
+    in_front = _past_the_pick(place, chain[:first], in_front)
     return hangs and (place.behind or len(in_front) == len(opened) + 1)
 
 
 _PICKS = say("You choose", ARTICLE)
+
+
+def _past_the_pick(
+    place: Place, bodies: Iterable[dict], spans: list[doc.Span]
+) -> list[doc.Span]:
+    """``spans`` without "You choose a nonland card from it.", which phase has in the
+    revealing of the hand itself."""
+    if not any(map(picks_a_card, bodies)):
+        return spans
+    return [s for s in spans if not _PICKS.run(place.words[slice(*s)])]
 
 
 #: Phase's references to a card an instruction before moved.
@@ -536,10 +586,10 @@ def _goes_on_to_the_returned(body: dict | None) -> bool:
     return False
 
 
-def _done(place: Place, body: dict, inside: list[_Read]) -> bool:
-    if _goes_on_to_the_returned(chained(inside, body.get("sub_ability"))):
+def _done(place: Place, body: dict, inside: list[_Read], follows: dict | None) -> bool:
+    if _goes_on_to_the_returned(chained(inside, follows)):
         return False
-    _write(place, body, inside)
+    _write(place, body, inside, follows)
     return True
 
 
@@ -620,12 +670,155 @@ def take_of_a_look(place: Place, chain: list[dict], i: int) -> bool:
     return True
 
 
+def leaves_the_kept_out(body: dict) -> bool:
+    """Whether phase typed a look and where the rest goes, and nothing of what is kept:
+    it writes how many are, one of them too."""
+    effect = body["effect"]
+    held = effect["type"] == "Dig" and bool(effect.get("rest_destination"))
+    return held and effect.get("keep_count") is None and not effect.get("destination")
+
+
+def _in_three(place: Place, span: doc.Span) -> list[doc.Span] | None:
+    """The parts of ``<look>, <take>, and <what becomes of the rest>``: three
+    instructions in one sentence, as a hideaway and many a look print them."""
+    start = _start(place, span)
+    if start is None:
+        return None
+    match doc.commas(place.words, (start, span[1])):
+        case [take, rest]:
+            return [(start, take - 2), (take, rest - 2), (rest, span[1])]
+    return None
+
+
+def cloak_of_a_look(place: Place) -> bool:
+    """ "Look at the top five cards of your library, cloak two of them, and put the rest
+    on the bottom of your library in a random order." Phase has the look and the rest;
+    the ones cloaked stay on the library, and are cloaked from there."""
+    body = place.head
+    if not leaves_the_kept_out(body) or body.get("sub_ability"):
+        return False
+    match doc.sentences(place.words):
+        case [span] if parts := _in_three(place, span):
+            look_, take_, rest_ = parts
+        case _:
+            return False
+    many = _said_of(place, LOOKED_AT, look_)
+    kept = _said_of(place, CLOAKED_OF_THEM, take_)
+    rest = _said_of(place, AND_THE_REST, rest_)
+    if many is None or kept is None or rest is None:
+        return False
+    look = body["effect"]
+    said = {**look, "count": fixed(many), **rest}
+    whose = [look.get(name, {}).get("type") for name in ("player", "filter")]
+    if said != look or whose != ["Controller", "Any"] or kept >= many:
+        return False
+    look.update(destination="Library", keep_count=kept)
+    body["sub_ability"] = {**AT_REST, "effect": cloaked(kept), "sub_ability": None}
+    return True
+
+
+_COMMA = comb.tag(", ")
+_YOU_MAY_PAY = say("you may pay", MANA_COST).map(lambda read: read[0])
+#: "At the beginning of the next end step, you may pay {3}{B}": when, and what.
+_MAY_PAY_LATER = comb.seq(AT_THE_NEXT, _COMMA, _YOU_MAY_PAY).map(lambda read: read[::2])
+
+
+def _is_asked_too_soon(delay: dict, then: dict) -> dict | None:
+    """The payment ``delay`` leaves to you for later, where ``then`` asks at once
+    whether you paid."""
+    waits, asked = delay["effect"], then.get("condition")
+    later_ = waits.get("effect") if waits["type"] == "CreateDelayedTrigger" else None
+    if not later_ or later_["effect"]["type"] != "PayCost" or not later_["optional"]:
+        return None
+    asks = (YouDid(), Denied(YouDid()))
+    nodes = [lower(paid, "instruction", ParseContext()) for paid in asks]
+    alone = not later_.get("sub_ability") and not then.get("sub_ability")
+    return later_ if alone and asked in nodes else None
+
+
+def asks_too_soon(place: Place) -> bool:
+    """Whether phase asks in ``place`` for a payment that is made later."""
+    pairs = itertools.pairwise(links(place.head))
+    return any(_is_asked_too_soon(*two) is not None for two in pairs)
+
+
+def ask_in_the_delay(place: Place) -> bool:
+    """ "At the beginning of the next end step, you may pay {3}{B}. If you don't, return
+    that card to the battlefield under its owner's control.": the second is done where
+    the payment is asked, later. Phase has it stand beside the delayed trigger, where
+    nothing was asked yet."""
+    chain = [*links(place.head)]
+    pays = _is_asked_too_soon(*chain[-2:]) if len(chain) > 1 else None
+    if pays is None:
+        return False
+    *before, delay, then = chain
+    if any(body.get("optional") for body in before):
+        return False
+    match doc.sentences(place.words):
+        case [*_, asks, behind]:
+            waits = _said_of(place, _MAY_PAY_LATER, asks)
+            reads = _reads(place, _context(place, chain, len(before)), behind)
+        case _:
+            return False
+    if waits is None or reads is None or len(reads) != 1:
+        return False
+    when, cost = waits
+    said = (delay["effect"]["condition"], pays["effect"]["cost"])
+    if said != (when, cost) or not _is_that_one(then, reads[0]):
+        return False
+    delay["sub_ability"], pays["sub_ability"] = None, then
+    return True
+
+
+def _is_that_one(body: dict, read: _Read) -> bool:
+    """Whether phase's ``body`` is ``read``, word for word."""
+    held = {**body["effect"], **read.clause.body.effect}
+    return held == body["effect"] and body.get("condition") == read.condition
+
+
+def _comes_back_at_once(look: dict, then: dict) -> bool:
+    """Whether phase buried all the cards looked at and has the one kept come back."""
+    effect = then.get("effect") or {}
+    where = (effect.get("type"), effect.get("origin"), effect.get("destination"))
+    back = where == ("ChangeZone", "Graveyard", "Hand") and _bare(then)
+    return back and _took_nothing(look["effect"]) and effect.get("target") == PARENT
+
+
+def buries_a_look(place: Place) -> int | None:
+    """The number of the look in ``place`` that phase cut from what is kept of it."""
+    chain = [*links(place.head)]
+    pairs = enumerate(itertools.pairwise(chain))
+    return next((i for i, two in pairs if _comes_back_at_once(*two)), None)
+
+
+def keep_of_a_look(place: Place) -> bool:
+    """ "Look at the top two cards of your library. Put one into your hand and the other
+    into your graveyard.": phase has the three as one ``Dig`` behind "one of them", and
+    without "of them" a look that takes nothing and a card back from the graveyard."""
+    at, spans = buries_a_look(place), doc.sentences(place.words)
+    if at is None or not place.own:
+        return False
+    chain = [*links(place.head)]
+    for n, (first, second) in enumerate(itertools.pairwise(spans)):
+        start = _start(place, first) if n == 0 else first[0]
+        many = start is not None and _said_of(place, LOOKED_AT, (start, first[1]))
+        kept = _said_of(place, KEPT_AND_BURIED, second)
+        if not many or kept is None or chain[at]["effect"]["count"] != fixed(many):
+            continue
+        said, one_is_left = kept
+        if one_is_left and many != said["keep_count"] + 1:
+            return False
+        chain[at]["effect"].update(said)
+        chain[at]["sub_ability"] = chain[at + 1].get("sub_ability")
+        return True
+    return False
+
+
 #: That what was not played is still there.
 _IF_UNPLAYED = comb.alt(
     say("if any of", "those cards", "remain exiled"),
     say("if you haven't", "played it"),
 )
-_COMMA = comb.tag(", ")
 _THOSE_TOKENS = lit("Those tokens have")
 
 
@@ -993,6 +1186,16 @@ WRITES_OVER: tuple[WriteOver, ...] = (
     # prevented this turn": an "if" of which phase kept nothing, so that it is always
     # done: 9 cards of the pool (2026-12-26)
     WriteOver(("if",), BODY, "condition", ANYTHING, (DROPPED,)),
+    # The ability a token has in quotes, and its "unless", which phase has of the event:
+    # 1 card of the pool (2026-12-27)
+    WriteOver(
+        ("with",),
+        "Token",
+        "static_abilities",
+        ANYTHING,
+        (DROPPED,),
+        (Field(TRIGGER, "unless_pay", TAKEN, ("cost",)),),
+    ),
     # "equipped" and ``EquippedBy`` join it (Dáin Ironfoot, Item Shopkeep, Cloud,
     # Ex-SOLDIER) when the links' boosts have a number for a pick narrowed by
     # ``HasAttachment``: tried 2026-12-25, the first two lose theirs. "Equipped
@@ -1310,6 +1513,7 @@ def _sentences(place: Place) -> list[tuple[doc.Span, int, list[dict]]]:
     spans = doc.sentences(words)
     while spans and _OF_THE_ABILITY.run(words[slice(*spans[-1])]) is not None:
         spans.pop()
+    spans = _past_the_pick(place, links(place.head), spans)
     if len(spans) != len(held):
         spans, held = spans[:1], held[:1]
     fronts = [sum(map(len, held[:n])) for n in range(len(held))]
@@ -1344,24 +1548,63 @@ def beside(place: Place, rules: tuple[WriteOver, ...]) -> Iterator[Beside]:
 
 _CHANGED = ("gets", "get", "gains", "gain")
 _OF_THEM = comb.phrase(("of",), ("them",))
+_GETS_OR_GAINS = comb.keyword(_CHANGED)
+
+
+def _change_alike(words: str) -> bool:
+    """Whether ``words`` say "both gain" or "each get" of two objects."""
+    each = comb.find_word(("both", "each"))
+    here = each.run(words)
+    while here is not None and _GETS_OR_GAINS.run(here[1].lstrip()) is None:
+        here = each.run(here[1])
+    return here is not None
+
+
+_GIVES_UP = comb.phrase(("sacrifices",), ("it",))
+
+
+def _gives_it_up(behind: str) -> bool:
+    """Whether what stands ``behind`` "chooses" says "and sacrifices it"."""
+    verb = comb.find_word(("and",))
+    here = verb.run(behind)
+    while here is not None and _GIVES_UP.run(here[1]) is None:
+        here = verb.run(here[1])
+    return here is not None
+
+
+def _of_two(read: tuple[str, str]) -> bool:
+    """Whether "one" is "one of them", or "chooses" has what is chosen sacrificed."""
+    word, behind = read
+    if word == "one":
+        return _OF_THEM.run(behind) is not None
+    return _gives_it_up(behind)
 
 
 def changes_two(words: str) -> bool:
-    """Whether ``words`` say twice that something gets or gains, or do something to
-    "one of them"."""
-    verb, one = comb.find_word(_CHANGED), comb.find_word(("one",))
-    first, here = verb.run(words), one.run(words)
-    while here is not None and _OF_THEM.run(here[1]) is None:
-        here = one.run(here[1])
+    """Whether ``words`` say twice that something gets or gains, or that two objects do,
+    or do something to "one of them", or that what is chosen is sacrificed."""
+    if _change_alike(words):
+        return True
+    either = comb.find_word(("one", "chooses"))
+    here = either.run(words)
+    while here is not None and not _of_two(here):
+        here = either.run(here[1])
+    verb = comb.find_word(_CHANGED)
+    first = verb.run(words) if here is None else None
     return here is not None or bool(first and verb.run(first[1]))
+
+
+_ANYTHING = {"type": "Any"}
 
 
 def _of_the_first(body: dict, one: dict, other: dict) -> bool:
     """Whether phase's one ``body`` is the first of the two effects, or gives the first
-    subject what the second gets."""
+    subject what the second gets, or gives what both get to any target."""
     typed = body["effect"]
     if _same(one, typed):
         return True
+    if _same({**one, "target": _ANYTHING}, typed):
+        return _same({**other, "target": _ANYTHING}, typed)
     whom = [static["affected"] for static in typed.get("static_abilities") or ()]
     gets, second = changes_of(one), changes_of(other)
     held = bool(gets and second) and changes_of(typed) == [*gets, *second]
@@ -1403,6 +1646,45 @@ def part_the_two(place: Place) -> bool:
 
 
 # ── Two cards a search found, one here and the other there ───────────────────────
+
+
+_STAYS_EXILED = say("it", "remains exiled")
+
+
+def told_of_the_exiled(place: Place) -> list[dict]:
+    """The static abilities that phase gives this card and the words the one card just
+    exiled."""
+    out = []
+    for one, then in itertools.pairwise(links(place.head)):
+        lasts = then.get("duration")
+        asks = lasts.get("ForAsLongAs") if isinstance(lasts, dict) else None
+        said = str((asks or {}).get("condition", {}).get("text") or "")
+        exiled = one["effect"]["type"] == "ExileTop"
+        one_card = exiled and one["effect"]["count"] == fixed(1)
+        if one_card and whole(_STAYS_EXILED, said) is not None:
+            gives = then["effect"].get("static_abilities") or ()
+            out += [held for held in gives if held["affected"] == SELF]
+    return out
+
+
+def give_to_the_exiled(place: Place) -> bool:
+    """ "Exile the top card of your library. For as long as it remains exiled, it
+    has "You may cast this card from exile as long as ... another spell this turn."":
+    phase gives the ability to the card that says so, and counts the exiled card as the
+    first of the spells cast."""
+    told = told_of_the_exiled(place)
+    for held in told:
+        held["affected"] = EXILED
+        _ask_of_its_cast(held["modifications"])
+    return bool(told)
+
+
+def _ask_of_its_cast(changes: list[dict]) -> None:
+    for change in changes:
+        gives = change.get("definition") or {}
+        asked = whole(comb.Parser(asked_of_its_cast), gives.get("description") or "")
+        if asked is not None:
+            gives["condition"] = asked
 
 
 def _finds_two(body: dict) -> bool:
@@ -1456,6 +1738,39 @@ def limit_the_activation(place: Place) -> bool:
     held = place.head.get("activation_restrictions") or []
     place.head["activation_restrictions"] = [*held, asked]
     front[-1]["sub_ability"] = None
+    return True
+
+
+def _says_the_limit(body: dict, words: str) -> bool:
+    """Whether ``body`` is parked with the whole sentence ``words``."""
+    said = parked(body)
+    return said is not None and doc.standing_at(said, words) == (0, len(words))
+
+
+def _without_the_limit(head: dict | None, limit: str) -> int:
+    """How many bodies parked with the sentence ``limit`` alone were taken from behind
+    ``head``, and behind each "Otherwise" of it."""
+    taken = 0
+    for body in links(head):
+        then = body.get("sub_ability")
+        if then is not None and _says_the_limit(then, limit):
+            body["sub_ability"] = then.get("sub_ability")
+            taken += 1
+        taken += _without_the_limit(body.get("else_ability"), limit)
+    return taken
+
+
+def limit_the_trigger(place: Place) -> bool:
+    """ "This ability triggers only twice each turn.": a limit on the trigger,
+    which phase parked as the last instruction of each branch."""
+    trig = place.trig
+    if trig is None or not place.own or place.behind or trig.get("constraint"):
+        return False
+    last = place.words[slice(*doc.sentences(place.words)[-1])]
+    limit = whole(TIMES_A_TURN, last.removesuffix("."))
+    if limit is None or not _without_the_limit(place.head, last.removesuffix(".")):
+        return False
+    trig["constraint"] = limit
     return True
 
 

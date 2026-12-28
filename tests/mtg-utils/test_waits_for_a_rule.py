@@ -18,14 +18,12 @@ from mtg_utils._card_ir.open_lines import open_rows
 HERE = Path(__file__).parent
 
 #: take a row out and lower this; never raise it
-MOST = 40
+MOST = 35
 
 #: phase drops these cards' words with no mark: the line waits while the record's
 #: field still does not say the word
 DROPPED = {
     "Security Rhox": ("casting_options", "Treasure"),
-    # the Wizard token's own "{1}, Sacrifice this token: Counter ..." is not typed
-    "Mage's Attendant": ("triggers", '"type": "Counter"'),
 }
 
 

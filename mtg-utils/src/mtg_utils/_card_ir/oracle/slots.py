@@ -193,6 +193,7 @@ SLOTS: tuple[Slot, ...] = (
         ),
     ),
     _deed("TurnFaceUp"),
+    _deed("GiveGift"),
     Slot(
         name="TurnWindow::SinceYourLastTurnEnded",
         looks=(Look(says="SinceYourLastTurnEnded"),),
@@ -200,6 +201,82 @@ SLOTS: tuple[Slot, ...] = (
     Slot(
         name="TurnWindow::SinceYourLastTurnBegan",
         looks=(Look(says="SinceYourLastTurnBegan"),),
+    ),
+    Slot(
+        name="TriggerDefinition.tap_cause",
+        looks=(Look(at="tap_cause", holds_node=True),),
+        nodes=(
+            Node(
+                at="triggers",
+                node={
+                    "mode": "Taps",
+                    "execute": None,
+                    "valid_card": {"type": "SelfRef"},
+                    "origin": None,
+                    "destination": None,
+                    "trigger_zones": ["Battlefield"],
+                    "phase": None,
+                    "optional": False,
+                    "damage_kind": "Any",
+                    "secondary": False,
+                    "valid_target": None,
+                    "valid_source": None,
+                    "description": None,
+                    "constraint": None,
+                    "condition": None,
+                    "batched": False,
+                    "tap_cause": {
+                        "type": "CostPayment",
+                        "kind": {"type": "TapCreatures", "origin": "Teamwork"},
+                    },
+                },
+            ),
+        ),
+    ),
+    Slot(
+        name="FilterProp::AttackedThisTurn.attacked",
+        looks=(Look(at="attacked", of="AttackedThisTurn"),),
+        nodes=(
+            Node(
+                at="properties",
+                node={"type": "AttackedThisTurn", "attacked": "Battle"},
+            ),
+        ),
+    ),
+    Slot(
+        name="FilterProp::ActivatedThisTurn",
+        looks=(Look(says="ActivatedThisTurn"),),
+        nodes=(Node(at="properties", node={"type": "ActivatedThisTurn"}),),
+    ),
+    Slot(
+        name="FilterProp::Attacking.attacked",
+        looks=(Look(at="attacked", of="Attacking"),),
+        nodes=(
+            Node(at="properties", node={"type": "Attacking", "attacked": "Battle"}),
+        ),
+    ),
+    Slot(
+        name="TriggerCondition::SourceIsSolved",
+        looks=(
+            Look(says="SourceIsSolved", at="condition", of="triggers"),
+            Look(says="SourceIsSolved", at="condition", of="trigger"),
+        ),
+        # the same node is phase's own on a static ability since its main of 2026-12-26
+        # (#12853); v0.148.0 has it nowhere, and the mirror learns both from this one
+        nodes=(Node(at="condition", node={"type": "SourceIsSolved"}),),
+    ),
+    Slot(
+        name="TriggerCondition::FirstTimeObjectCountersAddedThisTurn.counters",
+        looks=(Look(at="counters", of="FirstTimeObjectCountersAddedThisTurn"),),
+        nodes=(
+            Node(
+                at="condition",
+                node={
+                    "type": "FirstTimeObjectCountersAddedThisTurn",
+                    "counters": {"type": "OfType", "data": "P1P1"},
+                },
+            ),
+        ),
     ),
     # its one card stays unread, nothing writes it yet
     Slot(name="TurnWindow::OwnLastTurn", looks=(Look(says="OwnLastTurn"),)),

@@ -15,7 +15,7 @@ from mtg_utils._card_ir.crosswalk.reads import filter_admits, filter_subtypes
 from mtg_utils._card_ir.trees import object_facts, trees_for
 from mtg_utils.card_classify import is_creature
 from mtg_utils.deck import accumulate_deck_metrics
-from mtg_utils.testkit import test_card
+from mtg_utils.testkit import test_card, test_signals
 
 OMNATH = test_card("Omnath, Locus of the Void")  # a landfall trigger only
 KRENKO = test_card("Krenko, Mob Boss")  # a non-mana activated ability only
@@ -346,6 +346,19 @@ def test_an_activation_copier_multiplies_an_activated_commander():
     bracers = test_card("Illusionist's Bracers")
     reasons = multiplier_reasons(bracers, Commander(test_card("Dina, Essence Brewer")))
     assert [r.kind for r in reasons] == ["copy_activated_ability"]
+
+
+def test_a_copier_of_exhaust_abilities_copies_no_other():
+    """Sala, Deck Boss and Pit Automaton copy "an exhaust ability that isn't a mana
+    ability": Redshift, Rocketeer Chief has one, and Krenko's ability is none. A copy of
+    an ability is an ability (CR 707.10), so neither copies a commander's spell."""
+    copiers = [test_card("Sala, Deck Boss"), test_card("Pit Automaton")]
+    redshift = Commander(test_card("Redshift, Rocketeer Chief"))
+    for copier in copiers:
+        reasons = multiplier_reasons(copier, redshift)
+        assert [r.kind for r in reasons] == ["copy_activated_ability"]
+        assert multiplier_reasons(copier, Commander(KRENKO)) == []
+        assert not {s.key for s in test_signals(copier["name"])} & {"spell_copy_makers"}
 
 
 def test_a_repeatable_end_of_the_turn_keeps_a_commanders_end_step_sacrifices():

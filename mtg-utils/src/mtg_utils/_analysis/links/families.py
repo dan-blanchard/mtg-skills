@@ -4328,6 +4328,11 @@ def _static_variant(node: object, origin: str) -> str:
     inner = getattr(getattr(mode, "inner", None), "inner", None)
     if key == "CantBeCast":
         return "yours" if str(inner) == "Controller" else ""
+    if key == "GraveyardCastPermission":
+        # "using its warp ability": the keyword the card is cast by, and by no other
+        permits = getattr(mode, "inner", None)
+        keyword = getattr(permits, "required_cast_keyword", MISSING)
+        return "" if keyword in (None, MISSING) else str(keyword)
     if key == "PerTurnCastLimit":
         who = str(getattr(getattr(mode, "inner", None), "who", ""))
         return "yours" if who == "Controller" else ""

@@ -134,17 +134,6 @@
    ]
   },
   {
-   "card": "Fatal Grudge",
-   "field": "abilities",
-   "said": "Each opponent chooses a permanent they control that shares a card type with the sacrificed permanent and sacrifices it.\nDraw a card.",
-   "read": "e110ac0468650efbda37a5637d183f34236cf5ed570dece481f9765b3d7d9b0e",
-   "word": "an edict that shares a card type with the cost has no link",
-   "stands": [
-    "*"
-   ],
-   "mended": "when the choice is made is written"
-  },
-  {
    "card": "Food Fight",
    "field": "static_abilities",
    "said": "Artifacts you control have \"{2}, Sacrifice ~: It deals damage to any target equal to 1 plus the number of permanents named Food Fight you control.\"",
@@ -502,27 +491,6 @@
    ]
   },
   {
-   "card": "Agent Maria Hill",
-   "field": "triggers",
-   "said": "Whenever ~ becomes tapped to pay a teamwork cost, put a +1/+1 counter on her and draw a card.",
-   "read": "33f51961e7b9f3b2112f60873051f18e058c1b65591185465aa41907b9d460fc",
-   "word": "tapped to pay a teamwork cost: the tap's reason is dropped by the parser"
-  },
-  {
-   "card": "Jolly Gerbils",
-   "field": "triggers",
-   "said": "Whenever you give a gift, draw a card.",
-   "read": "b029e75e75586932a5dbf8cd29e1be1c8ef9714593643805c0f66306264ca2ee",
-   "word": "giving a gift: no count of gifts given"
-  },
-  {
-   "card": "Dragonlord Kolaghan",
-   "field": "triggers",
-   "said": "Whenever an opponent casts a creature or planeswalker spell with the same name as a card in their graveyard, that player loses 10 life.",
-   "read": "72f223b5f76f8672b2212872eb454ad8cf3e3e128db64e71de61e7ca22f695e1",
-   "word": "the same name as a card in the graveyard: dropped by the parser"
-  },
-  {
    "card": "Grand Abolisher",
    "field": "static_abilities",
    "said": "During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments.",
@@ -630,34 +598,6 @@
     "countering",
     "effect_events",
     "enters",
-    "graveyard",
-    "leave",
-    "life",
-    "locks",
-    "made body",
-    "mana",
-    "mill",
-    "protection",
-    "second cast",
-    "taken",
-    "taps",
-    "token body"
-   ]
-  },
-  {
-   "card": "Zero Point Ballad",
-   "field": "abilities",
-   "said": "Destroy all creatures with toughness X or less. You lose X life. If X is 6 or more, return a creature card put into a graveyard this way to the battlefield under your control.",
-   "read": "dcf24919de29bbfdff60cd8ea03d28fa4aa7b80d3d8a41b7e25cd0ac737c737d",
-   "word": "an X of 6 or more, and one of the creatures it destroyed: read at the one condition value",
-   "stands": [
-    "ambush",
-    "body",
-    "boost",
-    "cost",
-    "countering",
-    "draw",
-    "effect_events",
     "graveyard",
     "leave",
     "life",
@@ -830,13 +770,6 @@
    "word": "the ability it gains until end of turn is parked: read as its own at every such cast"
   },
   {
-   "card": "Nadu, Winged Wisdom",
-   "field": "static_abilities",
-   "said": "Creatures you control have \"Whenever ~ becomes the target of a spell or ability, reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, put it into your hand. This ability triggers only twice each turn.\"",
-   "read": "5c1a067747214afd6a7e8f850d24ca50c0f43f5dca10b84ca75a904f6d2484a3",
-   "word": "the twice a turn is parked, the trigger is read unlimited"
-  },
-  {
    "card": "Narset Transcendent",
    "field": "abilities",
    "said": "[+1]: Look at the top card of your library. If it's a noncreature, nonland card, you may reveal it and put it into your hand.",
@@ -936,34 +869,12 @@
    "mended": "the death it waits for is written as its own target's (the parse holds the 6 damage and the watch)"
   },
   {
-   "card": "Case of the Crimson Pulse",
-   "field": "triggers",
-   "said": "At the beginning of your upkeep, discard your hand, then draw two cards.",
-   "read": "971089c12953e29d2fd8482ee262fd70d2599a6e42fcd1f2d4d70da8c3db334b",
-   "word": "only while the Case is solved"
-  },
-  {
-   "card": "Case of the Gateway Express",
-   "field": "static_abilities",
-   "said": "Solved — Creatures you control get +1/+0.",
-   "read": "f5840f5705eaf55087dac96d963bb8b3ee348706f1cc33058a2f47caa4856f45",
-   "word": "only while the Case is solved"
-  },
-  {
    "card": "Case of the Locked Hothouse",
    "field": "static_abilities",
    "said": "You may look at the top card of your library any time, and you may play lands and cast creature and enchantment spells from the top of your library.",
    "read": "db64353d356bbd2ca5f3f9d2d3e3d4f9e969a28b313d0d60309e42022a043cf0",
-   "word": "only while the Case is solved",
+   "word": "playing lands and casting spells from the top of the library is dropped",
    "mended": "the look at the top card is added beside the line"
-  },
-  {
-   "card": "Case of the Ransacked Lab",
-   "field": "triggers",
-   "said": "Whenever you cast an instant or sorcery spell, draw a card.",
-   "read": "08721f0016c749a685e916bdf90fac5c90208dd5bf5fc1887942c32d9b8e4abd",
-   "word": "only while the Case is solved",
-   "only": "Case of the Ransacked Lab"
   },
   {
    "card": "Crashing Wave",
@@ -971,13 +882,6 @@
    "said": "Tap up to X target creatures, then distribute three stun counters among any number of tapped creatures your opponents control.",
    "read": "5c2a818f978a8b0942a99e54d888918ed230ad78352ed37a071d455178e633d7",
    "word": "the three stun counters, distributed, are dropped"
-  },
-  {
-   "card": "Cut Short",
-   "field": "abilities",
-   "said": "Destroy target planeswalker that was activated this turn or tapped creature.",
-   "read": "15e5d89c8cc027a6b8c760f869356bea33be53a833923c6d2400349e1ce1f037",
-   "word": "the tapped creature is dropped, and \"activated this turn\""
   },
   {
    "card": "Dark Salvation",
@@ -995,13 +899,6 @@
    "word": "attacking with total power 12 or greater, the first time each turn, is parked: the event is unread"
   },
   {
-   "card": "Hide in Plain Sight",
-   "field": "abilities",
-   "said": "Look at the top five cards of your library, cloak two of them, and put the rest on the bottom of your library in a random order.",
-   "read": "e00c3a5f3e2835a5bcf7ed807ad57efcc452709662f5c3a9a76e8872eb39f6dc",
-   "word": "two of the five are cloaked; the cloak is dropped"
-  },
-  {
    "card": "Invasion of Regatha",
    "field": "triggers",
    "said": "When this Siege enters, it deals 4 damage to another target battle or opponent and 1 damage to up to one target creature.",
@@ -1014,13 +911,6 @@
    "said": "{2}: If ~ isn't a creature, it becomes a 0/0 Construct Hero artifact creature with flying and \"~ gets +1/+1 for each artifact you control\" until end of turn.",
    "read": "bf0589bcde75c8160f6282f8f61c171cdb8dcaffb0141be50de508ff6d34f196",
    "word": "flying is dropped, and its size is counted by your artifacts"
-  },
-  {
-   "card": "Koya, Death from Above",
-   "field": "triggers",
-   "said": "When ~ enters, exile up to one other target creature. At the beginning of the next end step, you may pay {3}{B}. If you don't, return that card to the battlefield under its owner's control.",
-   "read": "69c5946619af3e6e802ea3c89428ae58e653a23c6c5d00b73a4326528a1a43cd",
-   "word": "the return \"if you don't\" stands beside the end-step trigger, not in it: at once"
   },
   {
    "card": "Meathook Massacre II",
@@ -1170,18 +1060,6 @@
     "AlternativeCost"
    ],
    "only": "Security Rhox"
-  },
-  {
-   "card": "Mage's Attendant",
-   "field": "triggers",
-   "said": "When ~ enters, create a 1/1 blue Wizard creature token with \"{1}, Sacrifice ~: Counter target noncreature spell unless its controller pays {1}.\"",
-   "read": "cbfa4f03bbc52f7972e06fdd997da9710bb2295aca7f1271f251ae39d51dd665",
-   "word": "the token's ability in quotes (a counter unless they pay) is in no tree",
-   "mended": "the 'unless' phase puts on the trigger is taken off it",
-   "stands": [
-    "body",
-    "token body"
-   ]
   },
   {
    "card": "Toph, Hardheaded Teacher",

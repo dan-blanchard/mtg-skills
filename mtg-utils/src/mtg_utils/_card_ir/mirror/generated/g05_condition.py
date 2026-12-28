@@ -461,6 +461,7 @@ class T_condition__FirstEndStepOfTurn(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_condition__FirstTimeObjectCountersAddedThisTurn(TypedMirrorNode):
     _tag: ClassVar[str | None] = "FirstTimeObjectCountersAddedThisTurn"
+    counters: U_counters = MISSING
 
 
 @dataclass(frozen=True)
@@ -853,6 +854,11 @@ class T_condition__SourceIsMonstrous(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_condition__SourceIsPaired(TypedMirrorNode):
     _tag: ClassVar[str | None] = "SourceIsPaired"
+
+
+@dataclass(frozen=True)
+class T_condition__SourceIsSolved(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "SourceIsSolved"
 
 
 @dataclass(frozen=True)
@@ -1275,6 +1281,7 @@ type U_condition = (
     | T_condition__SourceIsHarnessed
     | T_condition__SourceIsMonstrous
     | T_condition__SourceIsPaired
+    | T_condition__SourceIsSolved
     | T_condition__SourceIsTapped
     | T_condition__SourceLacksKeyword
     | T_condition__SourceMatchesFilter

@@ -523,12 +523,24 @@ def amount_word(link: DrawLink, card: dict, board: Board) -> str:
     return "" if _counted(link, card, board, 1) is not None else MAY_BE_NONE
 
 
+def _payer_word(link: DrawLink, card: dict, board: Board) -> str:
+    """Why an ability whose gain is yours and whose price is another player's
+    (:attr:`DrawLink.to_granter`) has no number: how often they pay is told by its own
+    count alone (``own_counts``), never by a rate of what you use; ``""`` for any other
+    link and for one that is counted."""
+    if not link.to_granter:
+        return ""
+    counted = own_counts.where_read(card, link, board).own_use
+    return THEY_PAY if counted is None else ""
+
+
 def unread_word(link: DrawLink, card: dict, board: Board) -> str:
-    """Why a gain has no number: its take (:func:`milled_word`), the condition it waits
-    for (``gates.since_word``) or its amount (:func:`amount_word`); ``""`` for one that
-    has."""
+    """Why a gain has no number: who pays for it (:func:`_payer_word`), its take
+    (:func:`milled_word`), the condition it waits for (``gates.since_word``) or its
+    amount (:func:`amount_word`); ``""`` for one that has."""
     return (
-        milled_word(link)
+        _payer_word(link, card, board)
+        or milled_word(link)
         or gates.since_word(link, card)
         or amount_word(link, card, board)
     )
@@ -2784,6 +2796,7 @@ def unturned(link: DrawLink, card: dict) -> bool:
     )
 
 
+THEY_PAY = "unsized: another player pays for it, and nobody counted how often"
 MAY_BE_NONE = "unsized: a number of cards that can be none, which no file holds"
 GIVES_UP_SOME = "unsized: it then discards a counted number of cards that can be none"
 

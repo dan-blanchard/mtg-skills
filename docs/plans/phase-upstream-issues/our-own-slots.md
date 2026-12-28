@@ -185,6 +185,23 @@ the fact; **Looked for**, the types read and the words they were searched by.
   second has none: `TriggerMode::TurnFaceUp` is the event, and a permanent that is face up does not say that it was turned.
 - **Looked for** on 2026-12-25 in `PlayerActionKind`, `QuantityRef`, `AbilityCondition`, `FilterProp`, by `face`, `turned`, `morph`.
 
+## PlayerActionKind::GiveGift
+
+- **Says**: "Whenever you give a gift" (Jolly Gerbils: "Whenever you give a gift, draw a card.").
+- **Declared** in `types/event_kinds.rs`, `PlayerActionKind`, last:
+
+```rust
+    /// CR 702.174c: the player gave a gift: an instant or sorcery spell of theirs whose gift was promised resolved, or the gift
+    /// trigger of a permanent of theirs did.
+    GiveGift,
+```
+
+- **Without it**: nothing changes, it is one more value.
+- **Today**: `TriggerMode::Unknown` with the words. `TriggerMode::PlayerPerformedAction` is the event of a deed, and its values name
+  no gift; `Effect::GiftDelivery` is what the giving does, and `AdditionalCostOrigin::Gift` what was promised as the spell was cast.
+- **Looked for** on 2026-12-27 in `PlayerActionKind`, `TriggerMode`, `QuantityRef`, `TriggerCondition`, by `gift`, `give`, `gave`, at
+  v0.148.0 and at main of that day.
+
 ## TurnWindow::SinceYourLastTurnEnded
 
 - **Says**: "since your last turn" (Marchesa, Resolute Monarch: "if you haven't been dealt combat damage since your last turn").
@@ -217,6 +234,126 @@ the fact; **Looked for**, the types read and the words they were searched by.
 - **Today**: phase drops the damage and parks "where X is ...". The spells of your own last turn count, and those of every turn after
   it, this one with them: neither `ThisTurn` nor `LastTurn` nor the two together.
 - **Looked for** on 2026-12-25 in `TurnWindow`, `HistoryWindow`, `QuantityRef`, `ControlWindow`, by `last`, `since`, `window`.
+
+## TriggerDefinition.tap_cause
+
+- **Says**: "becomes tapped to pay a teamwork cost" (Agent Maria Hill: "Whenever Agent Maria Hill becomes tapped to pay a teamwork
+  cost, put a +1/+1 counter on her and draw a card.").
+- **Declared** in `types/ability.rs`, `TriggerDefinition`, behind `batched`; its enums in `types/events.rs`. The field, its place and
+  its values are those of phase's open request #8821, of which we write the one value a card prints. One thing is otherwise: the
+  request keeps the cost under `data`, where phase's own `AbilityCost::TapCreatures` stands with other fields; ours is `kind`:
+
+```rust
+    /// CR 603.2e + CR 702.194a: why the permanent became tapped, where the event says it ("to pay a teamwork cost").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tap_cause: Option<TapCause>,
+
+/// CR 701.26 + CR 603.2e: what tapped it.
+#[serde(tag = "type")]
+pub enum TapCause {
+    AttackDeclaration,
+    CostPayment { kind: TapCostKind },
+    Effect { source: ObjectId },
+}
+```
+
+- **Without it**: the trigger is of any tap, as now.
+- **Today**: `TriggerMode::Taps` with its `valid_card`, the words "to pay a teamwork cost" gone: the card draws for every attack.
+  `AdditionalCostOrigin::Teamwork` (ability.rs:23241) is asked of a spell ("if it was cast using teamwork"), never of a tap.
+- **Looked for** on 2026-12-27 in `TriggerDefinition`, `TriggerMode`, `TriggerCondition`, `TriggerConstraint`, `AdditionalCostOrigin`, by
+  `tap`, `teamwork`, `cause`, at v0.148.0 and at main of that day.
+
+## FilterProp::AttackedThisTurn.attacked
+
+- **Says**: "attacked a battle this turn" of an object (War Historian: "This creature has indestructible as long as it attacked a
+  battle this turn.").
+- **Declared** in `types/ability.rs`, `FilterProp::AttackedThisTurn`, behind `defender`; the type is that of a trigger's own
+  `attack_target_filter` (`types/triggers.rs`):
+
+```rust
+        /// CR 508.1b: what it attacked, where the words name no player ("attacked a battle this turn").
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        attacked: Option<AttackTargetFilter>,
+```
+
+- **Without it**: any attack counts, as now.
+- **Today**: the condition of the static ability is `Unrecognized`. `defender` says which player was attacked, and
+  `StaticCondition::SourceAttackedThisTurn` that it attacked at all; "attacks a battle" has a place as a trigger's event alone.
+- **Looked for** on 2026-12-27 in `FilterProp`, `StaticCondition`, `AttackDefenderMatch`, `QuantityRef`, by `attacked`, `battle`,
+  `defender`, at v0.148.0 and at main of that day.
+
+## FilterProp::ActivatedThisTurn
+
+- **Says**: "that was activated this turn" of a permanent (Cut Short: "Destroy target planeswalker that was activated this turn or
+  tapped creature.").
+- **Declared** in `types/ability.rs`, `FilterProp`, beside `CastThisTurn`:
+
+```rust
+    /// CR 602.2a + CR 606.1: an ability of this permanent was activated this turn ("that was activated this turn").
+    ActivatedThisTurn,
+```
+
+- **Without it**: nothing changes, it is one more value.
+- **Today**: the words are dropped, and the target is any planeswalker. `QuantityRef::LoyaltyAbilitiesActivatedThisTurn` counts what a
+  player activated, never of which permanent.
+- **Looked for** on 2026-12-27 in `FilterProp`, `QuantityRef`, `ActivationRestriction`, by `activated`, `loyalty`, `this_turn`, at
+  v0.148.0 and at main of that day.
+
+## FilterProp::Attacking.attacked
+
+- **Says**: "attacking a battle" of a creature (Rampaging Geoderm: "If it's attacking a battle, put a +1/+1 counter on it instead.").
+- **Declared** in `types/ability.rs`, `FilterProp::Attacking`, behind `scope`; the type is that of `AttackedThisTurn.attacked`:
+
+```rust
+        /// CR 508.1b: what it is attacking, where the words name no player ("attacking a battle").
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        attacked: Option<AttackTargetFilter>,
+```
+
+- **Without it**: any attacking creature, as now.
+- **Today**: the sentence is parked behind the boost it takes the place of. `AttackDefenderMatch` tells the player from the player's
+  planeswalkers and battles together, `DirectPlayer` and `DefendingSide`, and never a battle alone.
+- **Looked for** on 2026-12-27 in `FilterProp`, `AttackDefenderMatch`, `AbilityCondition`, by `attacking`, `battle`, `defender`, at
+  v0.148.0 and at main of that day.
+
+## TriggerCondition::SourceIsSolved
+
+- **Says**: "Solved" in front of a triggered ability (Case of the Crimson Pulse: "Solved — At the beginning of your upkeep, discard
+  your hand, then draw two cards.").
+- **Declared** in `types/ability.rs`, `TriggerCondition`, beside `SourceIsHarnessed`:
+
+```rust
+    /// CR 702.169c: this Case is solved, so that the ability behind "Solved" triggers.
+    SourceIsSolved,
+```
+
+- **Without it**: nothing changes, it is one more value.
+- **Today**: the trigger stands without the word, and works from the moment the Case enters. Of an activated ability phase has it,
+  `ActivationRestriction::IsSolved`; of a static ability and of a replacement its main has `StaticCondition::SourceIsSolved` since
+  2026-12-26 (#12853), which v0.148.0 has not: our parser writes that form for them, and a trigger of phase's main is as before.
+- **Looked for** on 2026-12-27 in `TriggerCondition`, `TriggerConstraint`, `StaticCondition`, `ActivationRestriction`, by `solved`,
+  `case`, at v0.148.0 and at main of that day.
+
+## TriggerCondition::FirstTimeObjectCountersAddedThisTurn.counters
+
+- **Says**: "the first time +1/+1 counters have been put on that permanent this turn" (Botanical Brawler).
+- **Declared** in `types/ability.rs`, `TriggerCondition`; the unit variant gets a field, named as that of
+  `FilterProp::CountersPutOnThisTurn`:
+
+```rust
+    /// CR 603.4 + CR 122.6: the event's object got counters for the first time this turn; `counters`: of which kind, any where nothing
+    /// is said.
+    FirstTimeObjectCountersAddedThisTurn {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        counters: Option<CounterMatch>,
+    },
+```
+
+- **Without it**: counters of any kind, as now (Stalwart Successor: "the first time counters have been put on that creature").
+- **Today**: the trigger's one instruction is parked as `unparsed_condition`: the pattern for "counters" with a kind in front is
+  missing, and so is a place for the kind. The trigger's `counter_filter` says what the event put, not what was put before it.
+- **Looked for** on 2026-12-27 in `TriggerCondition`, `TriggerConstraint`, `FilterProp`, by `first_time`, `counter`, at v0.148.0 and at
+  main of that day.
 
 ## TurnWindow::OwnLastTurn
 

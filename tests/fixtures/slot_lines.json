@@ -168,5 +168,65 @@
     "slot": "TurnWindow::OwnLastTurn",
     "card": "Arboria",
     "reading": "36d9da177cb2e35f2a9e6323e472f8600afa0c26728766002e4cd29068700809"
+  },
+  {
+    "slot": "TriggerDefinition.tap_cause",
+    "card": "Agent Maria Hill",
+    "reading": "33f51961e7b9f3b2112f60873051f18e058c1b65591185465aa41907b9d460fc"
+  },
+  {
+    "slot": "PlayerActionKind::GiveGift",
+    "card": "Jolly Gerbils",
+    "reading": "b029e75e75586932a5dbf8cd29e1be1c8ef9714593643805c0f66306264ca2ee"
+  },
+  {
+    "slot": "FilterProp::AttackedThisTurn.attacked",
+    "card": "War Historian",
+    "reading": "f2a5dd3cfe8fdb9cb6a646d163002461aa8195950d45779eccdd8a28b58739fb"
+  },
+  {
+    "slot": "FilterProp::ActivatedThisTurn",
+    "card": "Cut Short",
+    "reading": "15e5d89c8cc027a6b8c760f869356bea33be53a833923c6d2400349e1ce1f037"
+  },
+  {
+    "slot": "FilterProp::Attacking.attacked",
+    "card": "Rampaging Geoderm",
+    "reading": "3ad1eb4bd884f5397c7e55d2b5ff74a8a25b4c7a65e65397ff1445c88054d703"
+  },
+  {
+    "slot": "TriggerCondition::SourceIsSolved",
+    "card": "Case of the Crimson Pulse",
+    "reading": "971089c12953e29d2fd8482ee262fd70d2599a6e42fcd1f2d4d70da8c3db334b"
+  },
+  {
+    "slot": "TriggerCondition::SourceIsSolved",
+    "card": "Case of the Market Melee",
+    "reading": "4538c8a54202103b44d12d214b61fbe621f648fd3b8193d0a4dcf176b137f215"
+  },
+  {
+    "slot": "TriggerCondition::SourceIsSolved",
+    "card": "Case of the Ransacked Lab",
+    "reading": "08721f0016c749a685e916bdf90fac5c90208dd5bf5fc1887942c32d9b8e4abd"
+  },
+  {
+    "slot": "TriggerCondition::SourceIsSolved",
+    "card": "Case of the Shattered Pact",
+    "reading": "080274d1b46dbb926b2e8a5c9b75018a001f5a11e9e3f850b0053fd43dec1354"
+  },
+  {
+    "slot": "TriggerCondition::SourceIsSolved",
+    "card": "Case of the Shifting Visage",
+    "reading": "141ac1c0df33c065a4758ea75a7360c2f4ec2f3d4c425a063d32b5ef4a3cd25b"
+  },
+  {
+    "slot": "TriggerCondition::SourceIsSolved",
+    "card": "Case of the Trampled Garden",
+    "reading": "2c9b865bdded65b6379eead078f9347c35c13eeb12a8b34ee8815ae0c0a98e9c"
+  },
+  {
+    "slot": "TriggerCondition::FirstTimeObjectCountersAddedThisTurn.counters",
+    "card": "Botanical Brawler",
+    "reading": "d3a845e2adc918c49d0d10c2755858a0b8b2064186cdfb025337b9ed1082a941"
   }
 ]

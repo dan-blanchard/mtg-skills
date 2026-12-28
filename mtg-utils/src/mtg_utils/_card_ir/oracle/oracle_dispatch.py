@@ -41,8 +41,16 @@ from mtg_utils._card_ir.oracle.assembly import (
     of_words,
 )
 from mtg_utils._card_ir.oracle.context import PARENT, SELF, TRIGGERING, ParseContext
+from mtg_utils._card_ir.oracle.oracle_condition import (
+    IS_SOLVED,
+    ONLY_IF_SOLVED,
+    both,
+    of_class_level,
+)
 from mtg_utils._card_ir.oracle.oracle_nom import (
     ABILITY_WORD,
+    GRANTER,
+    one_of,
     say,
     whole,
 )
@@ -85,13 +93,69 @@ def _as_it_enters(_ctx: ParseContext) -> comb.Parser[Nodes]:
     return comb.Parser(go)
 
 
+#: How often and when an ability may be activated, behind its instructions.
+_ACTIVATE = say(
+    "activate only",
+    one_of(
+        {
+            "as a sorcery": {"type": "AsSorcery"},
+            "once each turn": {"type": "OnlyOnceEachTurn"},
+        }
+    ),
+).map(lambda read: read[0])
+
+
+def of_an_ability(words: str) -> dict | None:
+    """The activated ability ``words`` are, from its cost to its last limit, as phase
+    has one that an object hands out."""
+    read = oracle_cost.IN_FRONT.run(words)
+    if read is None:
+        return None
+    cost, limits, spans = read[0], [], doc.sentences(words)
+    while spans and (only := whole(_ACTIVATE, words[slice(*spans[-1])])) is not None:
+        limits.insert(0, only)
+        spans.pop()
+    if not spans:
+        return None
+    said = words[: spans[-1][1]]
+    does = instructions_of(Place({"cost": cost}, said, cost=cost, own=True))
+    if does is None:
+        return None
+    ability = {**does, "kind": "Activated", "cost": cost, "description": words}
+    if does["effect"]["type"] == "Mana":
+        ability["is_mana_ability"] = True  # it has no target (CR 605.1a)
+    return {**ability, **({"activation_restrictions": limits} if limits else {})}
+
+
+def _hands_out(ctx: ParseContext) -> comb.Parser[Nodes]:
+    """ "Equipped creature gets +2/+1 and has "<cost>: <instructions>"": its last quote
+    ends the line."""
+
+    def go(s: str) -> tuple[Nodes, str] | None:
+        read = comb.seq(oracle_static.with_an_ability(ctx), comb.tag(' "')).run(s)
+        if read is None or read[1][-1:] != '"':
+            return None
+        (nodes, _opens), quoted = read
+        ability = of_an_ability(quoted[:-1])
+        if ability is None:
+            return None
+        return nodes(ability), ""
+
+    return comb.Parser(go)
+
+
 #: A line behind its ability word, which has no rules meaning (CR 207.2c).
 _LINE = comb.preceded(
     comb.opt(ABILITY_WORD),
     comb.alt(
         *(
             arm(ParseContext())
-            for arm in (*oracle_static.ARMS, *oracle_replacement.ARMS, _as_it_enters)
+            for arm in (
+                _hands_out,  # in front: "can't attack or block" is a line of its own
+                *oracle_static.ARMS,
+                *oracle_replacement.ARMS,
+                _as_it_enters,
+            )
         )
     ),
 )
@@ -112,8 +176,14 @@ def read_line(words: str) -> Nodes | None:
     return whole(_LINE, words)
 
 
+#: In front of what a Case has or does once it is solved: a keyword ability, no ability
+#: word (CR 702.169a).
+_SOLVED = comb.tag("Solved — ")
+_IN_FRONT = comb.alt(ABILITY_WORD, _SOLVED)
+
+
 def _past_its_word(line: str) -> str:
-    word = ABILITY_WORD.run(line)
+    word = _IN_FRONT.run(line)
     return line if word is None else word[1]
 
 
@@ -208,6 +278,58 @@ def _put_in(rec: dict, line: Line, name: str, node: dict) -> None:
     held.insert(next(later, len(held)), {**node, "description": line.words})
 
 
+def _called(node: object, name: str) -> object:
+    """``node`` with the ``name`` of what hands an ability out in the words it holds."""
+    if isinstance(node, dict):
+        return {field: _called(held, name) for field, held in node.items()}
+    if isinstance(node, list):
+        return [_called(held, name) for held in node]
+    if not isinstance(node, str):
+        return node
+    return "".join(name if char == GRANTER else char for char in node)
+
+
+def _class_level(rec: dict, line: Line) -> int | None:
+    """The level of the class level bar in front of ``line``: "{B}: Level 3"."""
+    bars = [
+        (at, body["effect"].get("level"))
+        for body in rec.get("abilities") or ()
+        if (body.get("effect") or {}).get("type") == "SetClassLevel"
+        and (at := _of(rec, str(body.get("description") or ""))) is not None
+        and at < line.at
+    ]
+    return max(bars)[1] if bars else None
+
+
+def _from_that_level(read: Nodes, level: int) -> Nodes | None:
+    """``read`` from ``level`` of the Class on, asked in front of what the line asks
+    itself, as phase has it."""
+    if any(name != oracle_static.STATIC for name, _node in read):
+        return None
+    from_it = of_class_level(level)
+    return tuple(
+        (name, {**node, "condition": both(from_it, node["condition"])})
+        for name, node in read
+    )
+
+
+def _read_as_printed(rec: dict, line: Line) -> Nodes | None:
+    """The nodes of ``line``, in whose quotes the card is told apart from the object
+    that has the ability there; of a Class, from the level the line stands under."""
+    printed = str(rec.get("oracle_text") or "")
+    span = doc.lines(printed)[line.at]
+    words, name = doc.with_its_granter(line.words, printed[slice(*span)])
+    read, level = read_line(words), _class_level(rec, line)
+    if read is not None and level is not None:
+        read = _from_that_level(read, level)
+    if read is None or not name:
+        return read
+    return tuple(
+        (where, {field: _called(held, name) for field, held in node.items()})
+        for where, node in read
+    )
+
+
 def type_parked_lines(rec: dict) -> bool:
     """Every line phase parked whole that is read whole, as the static ability or the
     replacement it is: each of its nodes in the list phase would have put it in, and the
@@ -215,7 +337,7 @@ def type_parked_lines(rec: dict) -> bool:
     done = False
     for body in list(rec.get("abilities") or ()):
         line = _whole_and_unread(rec, body)
-        read = read_line(line.words) if line else None
+        read = _read_as_printed(rec, line) if line else None
         if line is None or read is None:
             continue
         for name, node in read:
@@ -357,4 +479,74 @@ def type_the_events(rec: dict) -> bool:
             continue
         trig.update(said)
         done = True
+    return done
+
+
+# ── What a Case has once it is solved ────────────────────────────────────────
+
+
+def _once_solved(name: str, node: dict) -> dict | None:
+    """The condition of ``node``, in the list ``name``, once the Case has to be solved
+    for it (CR 702.169b, 702.169c); ``None`` where phase has no place for the two."""
+    asked = node.get("condition")
+    if name != oracle_replacement.REPLACEMENT:
+        return both(IS_SOLVED, asked)
+    return ONLY_IF_SOLVED if asked is None else None
+
+
+def _solved_lines(rec: dict) -> dict[int, str]:
+    """The printed lines behind "Solved — ", by their number."""
+    printed = str(rec.get("oracle_text") or "")
+    said = ((n, printed[slice(*span)]) for n, span in enumerate(doc.lines(printed)))
+    return {n: line for n, line in said if _SOLVED.run(line) is not None}
+
+
+def leaves_a_case(rec: dict) -> bool:
+    return bool(_solved_lines(rec))
+
+
+def _is_a_static(body: dict) -> bool:
+    """Whether the ability ``body`` is a static one phase read as an instruction and
+    gave no words: it costs nothing, waits for nothing and goes on to nothing."""
+    effect = body["effect"]
+    alone = ("cost", "sub_ability", "condition", "description")
+    if effect["type"] != "GenericEffect" or any(map(body.get, alone)):
+        return False
+    of_itself = [node.get("affected") == SELF for node in effect["static_abilities"]]
+    return bool(of_itself) and all(of_itself) and effect.get("duration") == "Permanent"
+
+
+def _give_the_statics_back(rec: dict, solved: dict[int, str]) -> bool:
+    """ "Solved — ~ is a 4/4 Gorgon creature with ...": what the Case is from then on
+    (CR 702.169b). Phase has the line's own nodes, inside an instruction."""
+    held = [node for name in (*LISTS, "triggers") for node in rec.get(name) or ()]
+    told = {
+        _of(rec, str(n.get("description") or "")) for n in (*held, *rec["abilities"])
+    }
+    without = [body for body in rec["abilities"] if _is_a_static(body)]
+    left = [n for n in solved if n not in told]
+    if len(left) != 1 or len(without) != 1:
+        return False
+    line = Line(left[0], solved[left[0]], [])
+    for node in without[0]["effect"]["static_abilities"]:
+        _put_in(rec, line, oracle_static.STATIC, node)
+    rec["abilities"] = [body for body in rec["abilities"] if body is not without[0]]
+    return True
+
+
+def gate_the_solved(rec: dict) -> bool:
+    """ "Solved — <a static or a triggered ability>": each node of that line is there,
+    or triggers, only while the Case is solved. Phase gates an activated one itself (CR
+    702.169d) and lets go of the word in front of the others."""
+    solved = _solved_lines(rec)
+    done = bool(solved) and _give_the_statics_back(rec, solved)
+    for name in (*LISTS, "triggers") if solved else ():
+        for node in rec.get(name) or ():
+            words = str(node.get("description") or "")
+            if not words or _of(rec, words) not in solved:
+                continue
+            asked = _once_solved(name, node)
+            if asked is not None:
+                node["condition"] = asked
+                done = True
     return done

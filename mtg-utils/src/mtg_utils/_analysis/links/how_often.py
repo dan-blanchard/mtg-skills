@@ -816,6 +816,9 @@ def widened(tree: ConceptTree, unit: AbilityUnit, others: object) -> str:
     if event == "manaexpend":
         return f"{EXPENDED}:{trig.expend_threshold}"
     if event == "taps" and itself:
+        if getattr(trig, "tap_cause", None) not in (None, MISSING):
+            # "to pay a teamwork cost": no attack brings it, and no file counts it
+            return placed_row(event)
         return TAPPED if "Creature" in tree.card_types else TAPPED_FOR_MANA
     if combat := _combat_event(tree, unit):
         return f"{COMBAT}:{combat}"
@@ -1163,6 +1166,11 @@ def _ladder(event: str) -> str:
     return event if event in _steps() else ""
 
 
+def placed_row(event: str) -> str:
+    """The ladder's row of an event nobody counted: its own, or that of any other."""
+    return _ladder(event) or "other"
+
+
 def parts(row: str) -> list[str]:
     """The rows a joined ``row`` adds."""
     return row.split(_JOINED)
@@ -1190,12 +1198,16 @@ def is_placed_on(row: str, board: Board) -> bool:
     return having.of_a_land_type(named, colours, 1, board) is None
 
 
-def _stated(row: str) -> float | None:
-    """The ladder's step for ``row`` a turn, ``None`` for a counted one."""
+def placed_share(row: str) -> float:
+    """How often an event of the ladder's ``row`` comes a turn."""
     from mtg_utils._analysis.links import quick_pass
 
-    step = _steps().get(row)
-    return None if step is None else quick_pass.step(step)
+    return quick_pass.step(_steps()[row])
+
+
+def _stated(row: str) -> float | None:
+    """The ladder's step for ``row`` a turn, ``None`` for a counted one."""
+    return placed_share(row) if is_placed(row) else None
 
 
 def _of_a_file(row: str, turn: int, board: Board, *, once: bool) -> Sides | None:

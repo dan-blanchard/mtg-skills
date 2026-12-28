@@ -4,8 +4,6 @@ hand from limited's pinned figures, a tenth or so either way."""
 
 from __future__ import annotations
 
-from dataclasses import replace
-
 import pytest
 
 from mtg_utils import testkit
@@ -200,11 +198,15 @@ def test_an_arm_of_an_instead_is_not_the_arm_of_an_otherwise():
     assert 0.1 * always < read < 0.13 * always
 
 
+# invariant: the figure stands though the line says "Solved" now (weighed twice, it falls)
 def test_the_case_reads_what_solves_it():
     card = testkit.test_card("Case of the Shattered Pact")
     (link,) = card_boost_links(card)
     assert link.solved_by == ("DistinctColorsAmong", 5)
-    free = ab.link_ability_boost(replace(link, solved_by=None), card, LIMITED).value
+    always = bi.solved(link)
+    assert always is not None
+    free = ab.link_ability_boost(always, card, LIMITED, lifted=True).value
+    assert free == pytest.approx(3.65, abs=0.05)
     asked = ab.link_ability_boost(link, card, LIMITED).value
     # once a colour, and never on the turn it comes (it is solved at an end step)
     assert 0.7 * free < asked / qp.factor(qp.row(bi.FURTHER_ROW)) ** 5 < 0.95 * free

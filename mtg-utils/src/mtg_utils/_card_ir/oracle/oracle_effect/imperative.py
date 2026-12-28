@@ -7,13 +7,17 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from mtg_utils._card_ir import _combinators as comb
-from mtg_utils._card_ir.oracle import oracle_replacement
+from mtg_utils._card_ir.oracle import doc, oracle_replacement
 from mtg_utils._card_ir.oracle.context import (
     ANY_PLAYER,
+    EXILED,
+    GRANTING,
+    LAST_CREATED,
     OF_A_GROUP,
     PARENT,
     PERMANENT_OR_PLAYER,
     SELF,
+    TRIGGERING,
     UNTOLD,
     Named,
     ParseContext,
@@ -30,11 +34,13 @@ from mtg_utils._card_ir.oracle.oracle_effect.body import (
 from mtg_utils._card_ir.oracle.oracle_effect.subject import static
 from mtg_utils._card_ir.oracle.oracle_nom import (
     AMOUNT,
+    ARTICLE,
     CARDS,
     COUNT,
     COUNTER_NOUN,
     DURATION,
     GENERIC_MANA,
+    GRANTER,
     HAS,
     MANA_SIGNS,
     NUMBER,
@@ -43,6 +49,7 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     lit,
     map_opt,
     one_of,
+    only_behind,
     say,
     symbols,
 )
@@ -55,6 +62,8 @@ from mtg_utils._card_ir.oracle.oracle_target import (
     Thing,
     already_named,
     any_number_apart,
+    bare_group,
+    filters,
     group,
     of_the_most,
     one_kind,
@@ -117,6 +126,24 @@ _TARGET = {
     "target opponent": Actor(AN_OPPONENT),
 }
 _YOU = Actor(CONTROLLER, third=False)
+#: Who controls, or last controlled, what the instruction before acted on.
+_ITS_CONTROLLER = {"type": "ParentTargetController"}
+
+
+#: "@'s controller": the one player who controls what handed the ability out.
+_THE_GRANTERS = comb.value(
+    Actor(
+        CONTROLLER,
+        {
+            "type": "ControlsCount",
+            "relation": {"type": "All"},
+            "filter": GRANTING,
+            "comparator": "GE",
+            "count": fixed(1),
+        },
+    ),
+    comb.tag(f"{GRANTER}'s controller"),
+)
 
 
 def _named_actor(ctx: ParseContext) -> comb.Parser[Actor]:
@@ -297,6 +324,50 @@ def put_counters_on_one(ctx: ParseContext) -> comb.Parser[Body]:
     return say("put", COUNT, COUNTER_NOUN, "on", "one of them").map(two)
 
 
+#: "Either of those tokens": one of the two just made, chosen as it is done. What an
+#: instruction made is phase's tracked set ("for each of those tokens": Liberated
+#: Livestock).
+_ONE_JUST_MADE = {**_ONE_OF_THEM, "candidate_source": "Tracked"}
+
+
+def _put_that_kind(on_what: dict) -> Body:
+    held = {"counter_type": "P1P1", "count": fixed(1), "target": on_what}
+    return Body({"type": "PutCounter", **held}, of_that_kind=True)
+
+
+def _on_which(ctx: ParseContext) -> comb.Parser[Thing | None]:
+    """What a counter is put on: an object named before, or one of two tokens."""
+    whom: list[comb.Parser[Thing | None]] = [comb.alt(already_named(ctx))]
+    if ctx.several is not None and ctx.several.node == LAST_CREATED:
+        whom.append(comb.value(None, say("either of", "those tokens")))
+    return comb.alt(*whom)
+
+
+def for_each_kind(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "for each kind of counter among <objects>, put a counter of that kind on <one
+    object>": phase repeats the instruction once a kind, and has the counter be of the
+    kind it is at."""
+    among, them = one_of({"among": 1, "on": 1}), comb.alt(group(ctx), bare_group(ctx))
+    kinds = say("for each", "kind of counter", among, them, ",")
+    puts = say("put a counter", "of that kind", "on", _on_which(ctx))
+
+    def go(s: str) -> tuple[Body, str] | None:
+        counted = kinds.run(s)
+        put = counted and puts.run(counted[1].removeprefix(" "))
+        if not counted or not put:
+            return None
+        ((_among, those), _), ((thing,), rest) = counted, put
+        qty = {"type": "DistinctCounterKindsAmong", "filter": those.node}
+        each = {"type": "Ref", "qty": qty}
+        if thing is not None:
+            on_it = _put_that_kind(thing.node)
+            return replace(on_it, repeat_for=each, acted_on=thing.named()), rest
+        chosen = Body({**_ONE_JUST_MADE}, repeat_for=each, acted_on=UNTOLD)
+        return replace(chosen, also=_put_that_kind(PARENT)), rest
+
+    return comb.Parser(go)
+
+
 def remove_counters(ctx: ParseContext) -> comb.Parser[Body]:
     """ "remove an egg counter from it", "from target creature", "from each creature you
     control"."""
@@ -331,6 +402,29 @@ def add_mana(_ctx: ParseContext) -> comb.Parser[Body]:
         return Body({"type": "Mana", "produced": made})
 
     return map_opt(say("add", PIPS), body)
+
+
+#: The next main phase behind an attack: every one of a turn but its first is a
+#: postcombat main phase (CR 505.1a).
+_BEHIND_COMBAT = {
+    "type": "AtNextPhaseForPlayer",
+    "phase": "PostCombatMain",
+    "player": 0,
+}
+
+
+def add_mana_later(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "add {R} at the beginning of your next main phase this turn", of an attack."""
+    if not ctx.attacks:
+        return comb.alt()
+
+    def body(read: list) -> Body:
+        mana, *_when = read
+        does = {**AT_REST, "effect": mana.effect, "sub_ability": None}
+        return Body(later(_BEHIND_COMBAT, does), acted_on=UNTOLD)
+
+    when = "at", "the beginning of", "your next", "main phase", "this turn"
+    return say(add_mana(ctx), *when).map(body)
 
 
 #: "{C}" is colorless (CR 107.4c).
@@ -455,10 +549,20 @@ def sacrifice(ctx: ParseContext) -> comb.Parser[Body]:
         effect = _sacrificed(thing.node, count)
         return _done_by(who, effect)
 
+    def by_its_controller(read: list) -> Body | None:
+        """ "@'s controller sacrifices it [and draws a card]": "it" is the one object
+        named so far. Nobody controls it once it is given up, so what that player does
+        next is done by who controlled what the instruction before took (CR 608.2h)."""
+        if ctx.last or ctx.event or ctx.guard:
+            return None
+        gives = _done_by(read[0], _sacrificed(GRANTING, 1))
+        return replace(gives, actor=Actor(_ITS_CONTROLLER))
+
     either = one_or_another(ctx).map(lambda thing: (1, thing))
     many = say(comb.alt(either, so_many(ctx)), comb.opt(lit("of their choice")))
     return comb.alt(
         say("sacrifice", already_named(ctx)).map(its_own),
+        map_opt(say(_THE_GRANTERS, "sacrifices it"), by_its_controller),
         _said_of(ctx, "sacrifice", many, of_a_kind),
     )
 
@@ -484,6 +588,31 @@ def endure(ctx: ParseContext) -> comb.Parser[Body]:
         return on(thing, effect)
 
     return say(already_named(ctx), "endures", comb.alt(NUMBER, _X)).map(body)
+
+
+_EACH_CHOOSES = say(one_of(_EACH), "chooses", ARTICLE)
+
+
+def choose_and_sacrifice(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "each opponent chooses a permanent they control that shares a card type with the
+    sacrificed permanent and sacrifices it": two instructions of one verb's player."""
+
+    def body(read: tuple[list, list]) -> Body | None:
+        (who, _a), (kind,) = read
+        if kind.controller is None:
+            return None
+        effect = {"type": "TargetOnly", "target": kind.node()}
+        gives = Body(_sacrificed(PARENT, 1), player_scope=who.scope, acted_on=UNTOLD)
+        return Body(
+            effect, player_scope=who.scope, declares=ctx.at, also=gives, resolves=True
+        )
+
+    def of_theirs() -> comb.Parser[list]:
+        theirs = replace(ctx, they="ScopedPlayer")
+        one = map_opt(filters(theirs), lambda read: None if read[1] else read[0][0])
+        return say(one, "and sacrifices it")
+
+    return map_opt(only_behind(_EACH_CHOOSES, of_theirs), body)
 
 
 # ── Damage ───────────────────────────────────────────────────────────────────
@@ -632,6 +761,24 @@ def _dealt(source: Thing, body: Body) -> Body | None:
     return replace(body, effect=told, acted_on=UNTOLD)
 
 
+# ── Cards of a look, turned face down ───────────────────────────────────────────
+
+#: How many of the cards looked at are cloaked (CR 701.58a).
+CLOAKED_OF_THEM = say("cloak", NUMBER, "of them").map(lambda read: read[0])
+
+
+def cloaked(many: int) -> dict:
+    """The ``many`` cards a look kept, cloaked: phase's set of them is the one that
+    holds what is exiled too."""
+    return {
+        "type": "Cloak",
+        "target": {"type": "Controller"},
+        "count": fixed(many),
+        "object_source": EXILED,
+        "enters_under": "You",
+    }
+
+
 # ── When it leaves, one instruction ──────────────────────────────────────────
 
 
@@ -642,14 +789,48 @@ def later(when: dict, does: dict, *, of_a_set: bool = False) -> dict:
     return {**waits, "uses_tracked_set": of_a_set}
 
 
-def delayed(thing: Thing, waits: str, then: Body) -> Body | None:
-    """``then`` done when ``thing`` dies or leaves this turn (CR 603.7a), phase's
-    condition ``waits``."""
+def leaves_this_turn(thing: Thing, how: str) -> dict:
+    """ "When that creature dies this turn": phase's condition ``how`` for ``thing``."""
+    return {"type": how, "filter": thing.node, "lifetime": "ThisTurn"}
+
+
+def delayed(waits: dict, then: Body) -> Body | None:
+    """``then`` done when what phase's condition ``waits`` for happens this turn (CR
+    603.7a)."""
     if then.also is not None:
         return None
     body = {**AT_REST, "effect": then.effect, "sub_ability": None, **then.fields()}
-    condition = {"type": waits, "filter": thing.node, "lifetime": "ThisTurn"}
-    return Body(later(condition, body), acted_on=UNTOLD)
+    return Body(later(waits, body), acted_on=UNTOLD)
+
+
+# ── A copy of a spell or an ability ──────────────────────────────────────────
+
+_THAT_CAST = say("that", one_of({"spell": "spell", "ability": "ability"}))
+_NEW_TARGETS = comb.seq(comb.tag(". "), doc.OF_THE_COPY)
+#: Phase's word on a copy that enters with the loyalty of what was given up for it.
+_OF_CASUALTY = "starting_loyalty_from_casualty_sacrifice"
+
+
+def copy_it(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "Copy it.", "copy that spell. You may choose new targets for the copy.": of the
+    spell cast or the ability activated in the event (CR 707.10), whose targets the copy
+    has unless new ones are chosen (CR 707.10c)."""
+
+    def of(named: Named | None) -> dict | None:
+        cast = named is not None and named.node == TRIGGERING
+        return named.node if cast and named.kinds & {"spell", "ability"} else None
+
+    it = map_opt(lit("it"), lambda _w: of(ctx.it()))
+    that = map_opt(_THAT_CAST, lambda read: of(ctx.that(read[0])))
+
+    def body(read: list) -> Body:
+        (_copy, target), chosen = read
+        new = "MayChooseNewTargets" if chosen else "KeepOriginalTargets"
+        effect = {"type": "CopySpell", "target": target, "retarget": {"type": new}}
+        return Body({**effect, _OF_CASUALTY: False}, acted_on=UNTOLD)
+
+    copies = comb.seq(comb.tag("copy "), comb.alt(it, that))
+    return comb.seq(copies, comb.opt(_NEW_TARGETS)).map(body)
 
 
 # ── For each opponent, one instruction ───────────────────────────────────────
@@ -706,9 +887,6 @@ def _who_pays(ctx: ParseContext) -> comb.Parser[tuple[dict, bool]]:
     theirs = [f"{whose} controller" for whose, one in chosen.items() if _is_target(one)]
     arms += [comb.value((_ITS_CONTROLLER, True), lit(words)) for words in theirs]
     return comb.alt(*arms)
-
-
-_ITS_CONTROLLER = {"type": "ParentTargetController"}
 
 
 def _is_target(named: Named | None) -> bool:
@@ -880,14 +1058,18 @@ ARMS: tuple[Arm, ...] = (
     by_a_player,
     put_counters,
     put_counters_on_one,
+    for_each_kind,
     remove_counters,
+    add_mana_later,
     add_mana,
     counter,
     given_control,
     tap_or_untap,
     destroy,
     choose,
+    choose_and_sacrifice,
     look_at,
+    copy_it,
     sacrifice,
     transform,
     endure,

@@ -85,7 +85,7 @@ def test_the_tokens_own_unless_is_no_decider_of_its_making():
     # "When this creature enters, create a 1/1 blue Wizard creature token with
     # "{1}, Sacrifice this token: Counter target noncreature spell unless its
     # controller pays {1}."": the token is made every time; the "unless" is
-    # the token's own ability's (a misparsed_shapes row moves it off the
+    # the token's own ability's (our own parser reads it so, off the
     # trigger)
     (record,) = _token_records("Mage's Attendant")
     assert record.decides == ()

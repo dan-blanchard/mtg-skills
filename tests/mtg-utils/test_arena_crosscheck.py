@@ -4172,10 +4172,10 @@ def test_what_makes_a_one_shot_discount():
     assert "typed" in found
     bolt = abilities_of(trees_for(_card_of("Lightning Bolt")))
     assert {next_spell_discount(a.unit.node) for a in bolt if a.unit} == {None}
-    # a clause phase parked may be one (Exotic Pets' parked counters
-    # stand in for the shape: what it parks, the read can't see)
-    pets = abilities_of(trees_for(_card_of("Exotic Pets")))
-    assert "parked" in {next_spell_discount(a.unit.node) for a in pets if a.unit}
+    # a clause phase parked may be one (Planar Genesis' parked choice
+    # stands in for the shape: what it parks, the read can't see)
+    genesis = abilities_of(trees_for(_card_of("Planar Genesis")))
+    assert "parked" in {next_spell_discount(a.unit.node) for a in genesis if a.unit}
 
 
 def test_an_alternative_whose_cost_is_not_compared(card_db, tmp_path):

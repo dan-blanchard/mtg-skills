@@ -13,6 +13,8 @@ from mtg_utils._card_ir.oracle.context import Named, ParseContext
 from mtg_utils._card_ir.oracle.oracle_target import Thing
 
 CONTROLLER = {"type": "Controller"}
+#: Phase's word for a counter "of that kind", behind "for each kind of counter".
+_THAT_KIND = {"type": "RebindToIteratedKind"}
 #: A body with every field at rest, as phase writes one.
 AT_REST = {
     "kind": "Spell",
@@ -40,7 +42,9 @@ class Body:
     the moment the object is. ``listed``: it is one more of the targets a sentence
     lists, with one verb or for each color, which are all chosen together (CR 601.2c:
     "untap target creature and target land"). ``unless_pay``: it is not done where a
-    player does what is said behind its "unless" (CR 118.12a): who, and what."""
+    player does what is said behind its "unless" (CR 118.12a): who, and what.
+    ``of_that_kind``: the counter it puts is of the kind its repeat is at, and not of
+    the one that stands in its effect."""
 
     effect: dict
     duration: str | None = None
@@ -57,6 +61,7 @@ class Body:
     resolves: bool = False
     listed: bool = False
     unless_pay: dict | None = None
+    of_that_kind: bool = False
 
     def fields(self) -> dict:
         """The fields it writes on phase's body, those at rest left out."""
@@ -73,6 +78,7 @@ class Body:
             "target_choice_timing": "Resolution" if self.resolves else None,
             "instruction_join": "ListSlot" if self.listed else None,
             "unless_pay": self.unless_pay,
+            "iteration_kind_binding": _THAT_KIND if self.of_that_kind else None,
         }
         return {name: value for name, value in said.items() if value is not None}
 

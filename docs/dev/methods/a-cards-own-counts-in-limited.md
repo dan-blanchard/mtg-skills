@@ -3,9 +3,9 @@ title: A card's own counts in limited: its casts, the uses of its abilities, its
 files:
   - mtg-utils/src/mtg_utils/data/own_counts.json
 kind: measured
-script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast), then add_still.py (impact/own-shares/: `still`), then write_hands.py and write_mantle.py (impact/mend-judged-top-price/: `drawn`, `hand_given`, Lunarch Mantle's `handed`), then counts.py and write_shares.py (impact/mend-judged-top-often/), then hands.py and write_hands.py (impact/known-top-a/: `hand_given`, `cards`, `exchanged`, Narset's `drawn`), then amounts.py and write_sizes.py (impact/unread-shapes-unsized/: `sizes`, `met`) with impact/mend-unread-shapes-unsized/met.py, then asks.py, count.py, scale.py and write_scale.py (impact/ceilings/: `average`), then count.py and write_met.py (impact/mend-next-86/: `met` of three lines)
+script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast), then add_still.py (impact/own-shares/: `still`), then write_hands.py and write_mantle.py (impact/mend-judged-top-price/: `drawn`, `hand_given`, Lunarch Mantle's `handed`), then counts.py and write_shares.py (impact/mend-judged-top-often/), then hands.py and write_hands.py (impact/known-top-a/: `hand_given`, `cards`, `exchanged`, Narset's `drawn`), then amounts.py and write_sizes.py (impact/unread-shapes-unsized/: `sizes`, `met`) with impact/mend-unread-shapes-unsized/met.py, then asks.py, count.py, scale.py and write_scale.py (impact/ceilings/: `average`), then count.py and write_met.py (impact/mend-next-86/: `met` of three lines), then ransom.py and write_ransom.py (impact/mend-unread-top-parser-2/: Hold for Ransom's `handed`)
 sha256:
-  - 1d6b0bfdb96945df2db27a03ea2375c43597ca95a153efa97a94b0d7f8760e78
+  - 63bd828a257f5758025a4b692d648cf325bd4f782f4a486590cf7ea241eb8902
 ---
 
 ## WHAT IT DOES
@@ -85,9 +85,15 @@ count of the same number, every one is that count to the last use. Two triggers 
 (Combat Research). The opponent's list is read for a creature of theirs (Morgul-Knife Wound). Someone else counted
 17 of the 22 blind (impact/recount-granted-lines/): as listed each is the same within .1%, and the offers above are its find. The five
 left (Sage's Nouliths, Trickster's Talisman, Dire Blunderbuss, Summoner's Grimoire, Cement Shoes) no number reads. An ability to activate that a
-card hands on is counted the same way for Lunarch Mantle alone ("{1}, Sacrifice a permanent: This creature gains flying until end of turn", number
+card hands on is counted the same way for two cards. Of Lunarch Mantle ("{1}, Sacrifice a permanent: This creature gains flying until end of turn", number
 64520): 6,194 uses over 14,269 copies, raised by nothing, since the log lists what is activated; the reviewer's count of all games is 6,236
 (`impact/mend-judged-top-price/mantle.py`, `write_mantle.py`). Its price is held to it.
+Of Hold for Ransom the one who pays is the other player: the enchanted creature's controller alone may activate "{7}: Hold for Ransom's
+controller sacrifices it and draws a card" (CR 602.2, its ruling), number 149362, so the uses are read in the OPPONENT's list, in the games whose
+player's own deck holds the card: 21,698 over 102,627 copies, .211 (.206 at the reach of all cards), no turn of theirs raised. On 21,596 of the
+21,680 turns with a use a copy of the player's leaves the battlefield that very turn, and on 20 of the 5,434 turns the player's own list has one
+(there it is the opponent's Aura, which goes on 5,332 of them) (`impact/mend-unread-top-parser-2/ransom.py`, `ransom_check.py`, `write_ransom.py`).
+Nobody else has counted it yet.
 
 **The casts** are a copy's first cast from the hand, but for the cards with `cast_from`: a plotted or suspended card, or one
 its own ability exiles to be cast later, counts that cast from exile too (CR 702.170d, 702.62a); a Siege, whose cast the log

@@ -159,6 +159,10 @@ def _this_turn(qty: object, least: int | None) -> tuple[str, int, bool] | None:
     return (having.ENTERS + held[0], 1, held[1]) if held else None
 
 
+#: The condition of a Case's solved ability (CR 702.169a).
+IS_SOLVED = "SourceIsSolved"
+
+
 def asked(cond: object) -> tuple[str, int, bool] | None:
     """What a condition asks you to have on the battlefield (:attr:`BoostLink.asks`):
     a presence, or a count of yours at least a printed number; that a kind entered
@@ -175,6 +179,8 @@ def asked(cond: object) -> tuple[str, int, bool] | None:
     leaf, least = cast("Any", leaves[0]), 1
     filt = getattr(leaf, "filter", None)
     if tag_of(leaf) in ("TargetMatchesFilter", "SpellTargetsFilter"):
+        if rare := rare_conditions.asks(leaf):
+            return rare
         held = kind_held(filt, anyones=True)
         return (having.TARGET + held[0], least, held[1]) if held else None
     if tag_of(leaf) not in ("IsPresent", "ControlsType"):

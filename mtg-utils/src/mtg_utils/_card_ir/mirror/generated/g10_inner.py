@@ -457,6 +457,12 @@ class T_kind__Food(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_kind__TapCreatures(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "TapCreatures"
+    origin: str
+
+
+@dataclass(frozen=True)
 class T_kind__TappedFish(TypedMirrorNode):
     _tag: ClassVar[str | None] = "TappedFish"
 
@@ -794,6 +800,7 @@ type U_kind = (
     T_kind__Card
     | T_kind__ExtraTurn
     | T_kind__Food
+    | T_kind__TapCreatures
     | T_kind__TappedFish
     | T_kind__Treasure
 )

@@ -21,9 +21,25 @@ from mtg_utils._card_ir.oracle.oracle_condition import (
     spoken_of,
 )
 from mtg_utils._card_ir.oracle.oracle_cost import by_paying
-from mtg_utils._card_ir.oracle.oracle_effect.subject import static
-from mtg_utils._card_ir.oracle.oracle_nom import lit, map_opt, one_of, say
+from mtg_utils._card_ir.oracle.oracle_effect.subject import (
+    GETS,
+    SIZE_CHANGE,
+    changed,
+    static,
+)
+from mtg_utils._card_ir.oracle.oracle_nom import (
+    ARTICLE,
+    GENERIC_MANA,
+    HAS,
+    KEYWORDS,
+    lit,
+    map_opt,
+    one_of,
+    only_behind,
+    say,
+)
 from mtg_utils._card_ir.oracle.oracle_target import (
+    KINDS_OF_SPELLS,
     Filter,
     Thing,
     already_named,
@@ -96,6 +112,8 @@ _NOT_TURNED_UP = comb.value(
     (_Verb("CantBeTurnedFaceUp"),), say("can't", "be turned face up")
 )
 
+#: What a line changes of its object itself.
+_CHANGED = (_Verb("Continuous"),)
 #: What stands behind the object of a line.
 _DOES = comb.alt(_NOR_ITS_ABILITIES, _NOT_TURNED_UP, _CANNOT)
 
@@ -132,6 +150,37 @@ def _of_an_object(ctx: ParseContext) -> comb.Parser[Nodes]:
         return None if asked is None else (_made(thing, verbs, asked[0]), asked[1])
 
     return comb.Parser(go)
+
+
+_SIZED = say(GETS, SIZE_CHANGE).map(lambda read: (_CHANGED, changed(read[1], [])))
+_BESIDE_AN_ABILITY = comb.alt(_SIZED, _CANNOT.map(lambda verbs: (verbs, [])))
+
+
+def with_an_ability(ctx: ParseContext) -> comb.Parser[Callable[[dict], Nodes]]:
+    """ "<object> [gets +N/+N and] has [<keywords> and]", "<object> can't attack or
+    block and has", in front of an ability in quotes: the nodes of the line, once it is
+    told what that ability is."""
+
+    def of(read: list) -> Callable[[dict], Nodes]:
+        thing, beside, keywords = read
+        verbs, sized = beside or (_CHANGED, [])
+        held = changed(None, keywords or [])
+
+        def nodes(ability: dict) -> Nodes:
+            gives = {"type": "GrantAbility", "definition": ability}
+            both = _Verb("Continuous", (*sized, *held, gives))
+            others = () if verbs is _CHANGED else _made(thing, verbs, None)
+            return (*others, *_made(thing, (both,), None))
+
+        return nodes
+
+    front = say(
+        _of_whom(ctx),
+        comb.opt(say(_BESIDE_AN_ABILITY, "and").map(lambda read: read[0])),
+        comb.value(None, HAS),
+        comb.opt(say(KEYWORDS, "and").map(lambda read: read[0])),
+    )
+    return front.map(lambda read: of([read[0], read[1], read[3]]))
 
 
 def _all_must_block(ctx: ParseContext) -> comb.Parser[Nodes]:
@@ -183,16 +232,68 @@ def _opponents_cannot(ctx: ParseContext) -> comb.Parser[Nodes]:
     return said.map(lambda read: _made(read[1], read[0], None))
 
 
-# ── The card itself, cast from the graveyard ─────────────────────────────────
+# ── A card cast from the graveyard ───────────────────────────────────────────
 
+#: The keywords an effect lets a card be cast by, for that cost and no other (CR
+#: 118.9b), by phase's ``KeywordKind``.
+_CAST_BY = one_of(
+    {
+        "bestow": "Bestow",
+        "blitz": "Blitz",
+        "mutate": "Mutate",
+        "sneak": "Sneak",
+        "warp": "Warp",
+    }
+)
+_THIS_CARD = one_of({"this card": SELF, "~": SELF})
+#: Whose keyword it is, the one card's or each one's, and the noun that goes with it.
+_ITS = one_of({"its": True, "their": False})
+_ABILITY = one_of({"ability": True, "abilities": False})
+
+
+def _cast_by_its_keyword(_ctx: ParseContext) -> comb.Parser[Nodes]:
+    """ "You may cast this card from your graveyard using its warp ability.", "You may
+    cast creature spells from your graveyard using their sneak abilities.": of the card
+    itself, while it lies there; of others, while the card is on the battlefield."""
+
+    def nodes(read: list) -> Nodes | None:
+        (whom, one), its, keyword, ability = read
+        if not one == its == ability:
+            return None
+        by = {"required_cast_keyword": keyword}
+        may = {"frequency": "Unlimited", "play_mode": "Cast", **by}
+        made = static({"GraveyardCastPermission": may}, whom, [], None)
+        return ((STATIC, {**made, "active_zones": [_YARD] if one else []}),)
+
+    itself = _THIS_CARD.map(lambda card: (card, True))
+    spells = say(KINDS_OF_SPELLS, "spells").map(lambda read: (read[0], False))
+    whom = comb.alt(itself, spells)
+    by = ("using", _ITS, _CAST_BY, _ABILITY)
+    return map_opt(say("you may cast", whom, "from your graveyard", *by), nodes)
+
+
+_YARD = "Graveyard"
 _FROM_THE_YARD = say(
     "you may cast",
-    one_of({"this card": SELF, "~": SELF}),
+    _THIS_CARD,
     "from your graveyard",
     comb.Parser(by_paying),
     "rather than paying",
     "its mana cost",
 )
+
+
+def asked_of_its_cast(s: str) -> tuple[dict, str] | None:
+    """ "You may cast this card from exile as long as <condition>", an ability of the
+    exiled card itself: its condition."""
+    ctx = ParseContext(uncast=True)
+    may = say("you may cast", "this card").run(s)
+    while_so = comb.preceded(
+        comb.tag(" "), say("from exile", "as long as", condition(ctx))
+    )
+    read = may and while_so.run(may[1])
+    asked = read and lower(read[0][0], "static", ctx)
+    return (asked, read[1]) if read and asked else None
 
 
 def _cast_for_another_cost(_ctx: ParseContext) -> comb.Parser[Nodes]:
@@ -203,9 +304,54 @@ def _cast_for_another_cost(_ctx: ParseContext) -> comb.Parser[Nodes]:
         cost = {"cost": read[1], "mode": "Alternative"}
         may = {"frequency": "Unlimited", "play_mode": "Cast", "extra_cost": cost}
         made = static({"GraveyardCastPermission": may}, SELF, [], None)
-        return ((STATIC, {**made, "active_zones": ["Graveyard"]}),)
+        return ((STATIC, {**made, "active_zones": [_YARD]}),)
 
     return _FROM_THE_YARD.map(node)
+
+
+# ── What a player casts for less, or for more ────────────────────────────────
+
+#: Who casts the spells a line is about.
+_WHO_CASTS = one_of({"you cast": "You", "your opponents cast": "Opponent"})
+#: The player an Aura is attached to, by phase's word for whatever that is.
+_ENCHANTED_PLAYER = comb.value({"type": "AttachedTo"}, lit("enchanted player"))
+_FOR_HOW_MUCH = say(
+    "cost", GENERIC_MANA, one_of({"less": "Reduce", "more": "Raise"}), "to cast"
+)
+
+
+_SPELLS_THAT_TARGET = say("spells", _WHO_CASTS, "that target")
+
+
+def _one_of_them(read: list) -> dict | None:
+    """What "a creature or planeswalker" is; nothing for kinds behind "and", where one
+    thing is not said to be both or either."""
+    _article, (kinds, joints) = read
+    return None if " and " in joints else joined(kinds)
+
+
+def _spells_that_target(ctx: ParseContext) -> comb.Parser[Nodes]:
+    """ "Spells you cast that target enchanted player cost {1} less to cast.", "Spells
+    your opponents cast that target ~ cost {2} more to cast."."""
+
+    def whom_and_how_much() -> comb.Parser[list]:
+        itself = already_named(ctx).map(lambda thing: thing.node)
+        one = map_opt(
+            say(ARTICLE, filters(ctx)),
+            _one_of_them,
+        )
+        return say(comb.alt(_ENCHANTED_PLAYER, itself, one), _FOR_HOW_MUCH)
+
+    def nodes(read: tuple[list, list]) -> Nodes:
+        (who,), (target, (generic, way)) = read
+        amount = {"type": "Cost", "shards": [], "generic": generic}
+        aims = {"type": "Targets", "filter": target}
+        which = Filter(("Card",), None, (aims,)).node()
+        cost = {"mode": way, "amount": amount, "spell_filter": which}
+        whose = Filter(("Card",), who).node()
+        return ((STATIC, static({"ModifyCost": cost}, whose, [], None)),)
+
+    return only_behind(_SPELLS_THAT_TARGET, whom_and_how_much).map(nodes)
 
 
 _BEHIND_A_CONDITION = (_all_must_block, _of_an_object)
@@ -216,4 +362,6 @@ ARMS: tuple[Callable[[ParseContext], comb.Parser[Nodes]], ...] = (
     _of_an_object,
     _as_long_as,
     _cast_for_another_cost,
+    _cast_by_its_keyword,
+    _spells_that_target,
 )

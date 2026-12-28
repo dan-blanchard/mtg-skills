@@ -45,6 +45,7 @@ from mtg_utils._analysis.links import (
     gates,
     having,
     how_many,
+    how_often,
     own_counts,
     token_counts,
     turn_events,
@@ -130,6 +131,9 @@ PAID_EACH_TIME = (
 WON_ALREADY = "a win as the one opponent loses: the game is won already (CR 104.2a)"
 NEXT_SPELL = (
     "stated: waits for your next instant or sorcery that turn, at your counted casts"
+)
+NEXT_ABILITY = (
+    "stated: waits for you to activate such an ability that turn, by its step a turn"
 )
 PICKY = "stated: a target the board does not always hold, at the condition value"
 OWN_X = "stated: X as the lands leave mana for that turn (HIGH: nothing else is cast)"
@@ -313,6 +317,8 @@ def link_words(link: EffectEventLink, board: Board) -> frozenset[str]:
         out.add(PAID_EACH_TIME)
     if link.waits:
         out.add(NEXT_SPELL)
+    if link.awaits:
+        out.add(NEXT_ABILITY)
     if link.takes:
         out.add(IN_YOUR_HAND)
     if link.picked_from:
@@ -541,15 +547,22 @@ def _waits_for(
     if link.variant == LOSES:
         # the turn it is given is one attack: "when it deals combat damage to a player"
         out.append(_Share(board.combat_rate("damage_player"), counted=False))
-    followed = own_counts.followed_up(card, link, board) if link.waits else None
+    waits = link.waits or bool(link.awaits)
+    followed = own_counts.followed_up(card, link, board) if waits else None
     if followed is not None:
         # its own trigger has a number in the log: how many of the uses it followed
         out.append(_Share(followed, counted=False))
-    elif link.waits:
+    elif waits:
         # "when you next cast an instant or sorcery spell this turn", in the card's
-        # sets; a logged use of an ability was paid for with that spell in hand
+        # sets; a logged use of an ability was paid for with that spell in hand, or
+        # with the ability it waits for there to be used
         paid = counted is not None and counted.holds and link.delivery == "activated"
-        out.append(_Share(lambda t: own_casts("instant_sorcery", t, board), paid))
+        comes = (
+            (lambda _t: how_often.placed_share(link.awaits))
+            if link.awaits
+            else (lambda t: own_casts("instant_sorcery", t, board))
+        )
+        out.append(_Share(comes, paid))
     return out
 
 

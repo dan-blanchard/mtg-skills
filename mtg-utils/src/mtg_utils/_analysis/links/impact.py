@@ -6641,7 +6641,8 @@ def link_impact(
         elif link.bought_with and link.conditional:
             # its one condition is that the token was there: the counted share, not .7
             total *= _token_of_yours(link, board, by_turn) / board.conditional
-        total *= _paid_beside(link, mana_value, board, by_turn)
+        if link.back != "blink" or sides != ("yours",):  # yours is back unpaid
+            total *= _paid_beside(link, mana_value, board, by_turn)
     return min(total, ever)
 
 
@@ -6659,8 +6660,11 @@ def _paid_beside(
     """What the mana a card's arrival asks beside its cast
     (:attr:`DeathLink.pays_beside`) leaves of the effect: in place of the one
     condition value, the share of its arrivals that have the mana of both
-    (``gates.beside_share``, the one reading every family asks)."""
-    if not link.pays_beside or (is_counted(link) and not link.conditional):
+    (``gates.beside_share``, the one reading every family asks). A price that keeps
+    what was exiled (``gates.paid_to_keep``) is no condition of the exile, and no count
+    of its uses holds it."""
+    keeps = link.back == "blink"
+    if not link.pays_beside or not (keeps or link.conditional or not is_counted(link)):
         return 1.0
     from mtg_utils._analysis.links import gates
 
@@ -6670,7 +6674,7 @@ def _paid_beside(
         share * gates.beside_share(gate, mana_value, board, round(turn))
         for turn, share in by_turn
     )
-    return both / uses / board.conditional if uses else 1.0
+    return both / uses / (1.0 if keeps else board.conditional) if uses else 1.0
 
 
 def _token_of_yours(

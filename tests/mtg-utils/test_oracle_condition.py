@@ -685,6 +685,7 @@ def test_a_spell_or_a_land_that_was_not_played():
     assert asked["filter"] == _of("Creature")
 
 
+# invariant: the sentences beside the one that is read now
 @pytest.mark.parametrize(
     ("words", "read"),
     [
@@ -720,7 +721,6 @@ def test_a_spell_or_a_land_that_was_not_played():
         ("that player cast a spell this turn", None),
         ("you didn't play a card this turn", None),
         ("you didn't play two or more lands this turn", None),
-        ("it's the first time counters have been put on it this turn", None),
     ],
 )
 def test_what_happened_this_turn(words, read):

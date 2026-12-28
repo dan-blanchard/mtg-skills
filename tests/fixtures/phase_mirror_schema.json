@@ -5364,8 +5364,15 @@
     {
       "ckey": "condition",
       "tag": "FirstTimeObjectCountersAddedThisTurn",
-      "count": 1,
-      "fields": {}
+      "count": 2,
+      "fields": {
+        "counters": {
+          "kinds": [
+            "tagged"
+          ],
+          "seen": 1
+        }
+      }
     },
     {
       "ckey": "condition",
@@ -6146,6 +6153,12 @@
       "ckey": "condition",
       "tag": "SourceIsPaired",
       "count": 25,
+      "fields": {}
+    },
+    {
+      "ckey": "condition",
+      "tag": "SourceIsSolved",
+      "count": 1,
       "fields": {}
     },
     {
@@ -9153,13 +9166,13 @@
     {
       "ckey": "count",
       "tag": "Fixed",
-      "count": 22673,
+      "count": 22674,
       "fields": {
         "value": {
           "kinds": [
             "int"
           ],
-          "seen": 22673
+          "seen": 22674
         }
       }
     },
@@ -9357,13 +9370,13 @@
     {
       "ckey": "counters",
       "tag": "OfType",
-      "count": 714,
+      "count": 715,
       "fields": {
         "data": {
           "kinds": [
             "str"
           ],
-          "seen": 714
+          "seen": 715
         }
       }
     },
@@ -14301,25 +14314,25 @@
     {
       "ckey": "effect",
       "tag": "PutCounter",
-      "count": 4557,
+      "count": 4558,
       "fields": {
         "count": {
           "kinds": [
             "tagged"
           ],
-          "seen": 4557
+          "seen": 4558
         },
         "counter_type": {
           "kinds": [
             "str"
           ],
-          "seen": 4557
+          "seen": 4558
         },
         "target": {
           "kinds": [
             "tagged"
           ],
-          "seen": 4557
+          "seen": 4558
         }
       }
     },
@@ -17409,7 +17422,7 @@
     {
       "ckey": "iteration_kind_binding",
       "tag": "RebindToIteratedKind",
-      "count": 5,
+      "count": 6,
       "fields": {}
     },
     {
@@ -17505,6 +17518,19 @@
       "tag": "Food",
       "count": 3,
       "fields": {}
+    },
+    {
+      "ckey": "kind",
+      "tag": "TapCreatures",
+      "count": 1,
+      "fields": {
+        "origin": {
+          "kinds": [
+            "str"
+          ],
+          "seen": 1
+        }
+      }
     },
     {
       "ckey": "kind",
@@ -20799,6 +20825,12 @@
     },
     {
       "ckey": "properties",
+      "tag": "ActivatedThisTurn",
+      "count": 1,
+      "fields": {}
+    },
+    {
+      "ckey": "properties",
       "tag": "Another",
       "count": 3330,
       "fields": {}
@@ -20838,8 +20870,14 @@
     {
       "ckey": "properties",
       "tag": "AttackedThisTurn",
-      "count": 31,
+      "count": 32,
       "fields": {
+        "attacked": {
+          "kinds": [
+            "str"
+          ],
+          "seen": 1
+        },
         "defender": {
           "kinds": [
             "str"
@@ -20851,8 +20889,14 @@
     {
       "ckey": "properties",
       "tag": "Attacking",
-      "count": 699,
+      "count": 700,
       "fields": {
+        "attacked": {
+          "kinds": [
+            "str"
+          ],
+          "seen": 1
+        },
         "defender": {
           "kinds": [
             "str",
@@ -25764,6 +25808,19 @@
       }
     },
     {
+      "ckey": "tap_cause",
+      "tag": "CostPayment",
+      "count": 1,
+      "fields": {
+        "kind": {
+          "kinds": [
+            "tagged"
+          ],
+          "seen": 1
+        }
+      }
+    },
+    {
       "ckey": "tap_display",
       "tag": "ControlledSubtype",
       "count": 46,
@@ -25991,7 +26048,7 @@
     {
       "ckey": "target",
       "tag": "ParentTarget",
-      "count": 3445,
+      "count": 3446,
       "fields": {}
     },
     {
@@ -26846,7 +26903,7 @@
     {
       "ckey": "valid_card",
       "tag": "SelfRef",
-      "count": 13325,
+      "count": 13326,
       "fields": {}
     },
     {
@@ -33121,7 +33178,7 @@
     },
     {
       "ckey": "sub_ability",
-      "count": 19432,
+      "count": 19433,
       "fields": {
         "announced_x": {
           "kinds": [
@@ -33134,13 +33191,13 @@
             "null",
             "tagged"
           ],
-          "seen": 19432
+          "seen": 19433
         },
         "cost": {
           "kinds": [
             "null"
           ],
-          "seen": 19432
+          "seen": 19433
         },
         "declares_chosen_group": {
           "kinds": [
@@ -33160,7 +33217,7 @@
             "null",
             "str"
           ],
-          "seen": 19432
+          "seen": 19433
         },
         "distribute": {
           "kinds": [
@@ -33174,13 +33231,13 @@
             "str",
             "variant1"
           ],
-          "seen": 19432
+          "seen": 19433
         },
         "effect": {
           "kinds": [
             "tagged"
           ],
-          "seen": 19432
+          "seen": 19433
         },
         "else_ability": {
           "kinds": [
@@ -33204,7 +33261,7 @@
           "kinds": [
             "bool"
           ],
-          "seen": 19432
+          "seen": 19433
         },
         "instruction_join": {
           "kinds": [
@@ -33218,11 +33275,17 @@
           ],
           "seen": 82
         },
+        "iteration_kind_binding": {
+          "kinds": [
+            "tagged"
+          ],
+          "seen": 1
+        },
         "kind": {
           "kinds": [
             "str"
           ],
-          "seen": 19432
+          "seen": 19433
         },
         "modal": {
           "kinds": [
@@ -33246,7 +33309,7 @@
           "kinds": [
             "bool"
           ],
-          "seen": 19432
+          "seen": 19433
         },
         "optional_for": {
           "kinds": [
@@ -33264,7 +33327,7 @@
           "kinds": [
             "bool"
           ],
-          "seen": 19432
+          "seen": 19433
         },
         "player_scope": {
           "kinds": [
@@ -33325,7 +33388,7 @@
             "null",
             "struct"
           ],
-          "seen": 19432
+          "seen": 19433
         },
         "sub_link": {
           "kinds": [
@@ -33355,7 +33418,7 @@
           "kinds": [
             "null"
           ],
-          "seen": 19432
+          "seen": 19433
         },
         "target_reads": {
           "kinds": [
@@ -33595,7 +33658,7 @@
     },
     {
       "ckey": "triggers",
-      "count": 19960,
+      "count": 19961,
       "fields": {
         "attack_cost_condition": {
           "kinds": [
@@ -33620,7 +33683,7 @@
           "kinds": [
             "bool"
           ],
-          "seen": 19960
+          "seen": 19961
         },
         "blocker_count": {
           "kinds": [
@@ -33646,14 +33709,14 @@
             "null",
             "tagged"
           ],
-          "seen": 19960
+          "seen": 19961
         },
         "constraint": {
           "kinds": [
             "null",
             "tagged"
           ],
-          "seen": 19960
+          "seen": 19961
         },
         "counter_filter": {
           "kinds": [
@@ -33673,7 +33736,7 @@
           "kinds": [
             "str"
           ],
-          "seen": 19960
+          "seen": 19961
         },
         "damage_received_grouping": {
           "kinds": [
@@ -33686,14 +33749,14 @@
             "null",
             "str"
           ],
-          "seen": 19960
+          "seen": 19961
         },
         "destination": {
           "kinds": [
             "null",
             "str"
           ],
-          "seen": 19960
+          "seen": 19961
         },
         "destination_constraint": {
           "kinds": [
@@ -33712,7 +33775,7 @@
             "null",
             "struct"
           ],
-          "seen": 19960
+          "seen": 19961
         },
         "expend_threshold": {
           "kinds": [
@@ -33749,20 +33812,20 @@
             "str",
             "variant1"
           ],
-          "seen": 19960
+          "seen": 19961
         },
         "optional": {
           "kinds": [
             "bool"
           ],
-          "seen": 19960
+          "seen": 19961
         },
         "origin": {
           "kinds": [
             "null",
             "str"
           ],
-          "seen": 19960
+          "seen": 19961
         },
         "origin_zones": {
           "kinds": [
@@ -33775,7 +33838,7 @@
             "null",
             "str"
           ],
-          "seen": 19960
+          "seen": 19961
         },
         "play_origin_qualifier": {
           "kinds": [
@@ -33805,13 +33868,19 @@
           "kinds": [
             "bool"
           ],
-          "seen": 19960
+          "seen": 19961
         },
         "spell_cast_origin": {
           "kinds": [
             "tagged"
           ],
           "seen": 66
+        },
+        "tap_cause": {
+          "kinds": [
+            "tagged"
+          ],
+          "seen": 1
         },
         "taps_for_mana_produced": {
           "kinds": [
@@ -33823,7 +33892,7 @@
           "kinds": [
             "list"
           ],
-          "seen": 19960
+          "seen": 19961
         },
         "unless_pay": {
           "kinds": [
@@ -33836,14 +33905,14 @@
             "null",
             "tagged"
           ],
-          "seen": 19960
+          "seen": 19961
         },
         "valid_source": {
           "kinds": [
             "null",
             "tagged"
           ],
-          "seen": 19960
+          "seen": 19961
         },
         "valid_subject_player": {
           "kinds": [
@@ -33856,7 +33925,7 @@
             "null",
             "tagged"
           ],
-          "seen": 19960
+          "seen": 19961
         },
         "zone_change_clauses": {
           "kinds": [

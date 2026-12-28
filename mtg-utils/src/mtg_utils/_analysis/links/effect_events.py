@@ -71,7 +71,7 @@ from mtg_utils._analysis.links.draws import (
     take_arms,
 )
 from mtg_utils._analysis.links.holds import CARD_WORDS
-from mtg_utils._analysis.links.how_often import Event
+from mtg_utils._analysis.links.how_often import Event, placed_row
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import Uses
@@ -108,8 +108,11 @@ from mtg_utils._card_ir.crosswalk.reads import (
     stack_object_kinds,
     static_mode_tag,
     tag_of,
+    trigger_def_event,
     triggering_player_side,
+    unit_copied_ability_kind,
     unpreventable,
+    watched_activation,
 )
 from mtg_utils._card_ir.dropped_conditions import dropped_condition_units
 from mtg_utils._card_ir.mirror.runtime import MISSING
@@ -231,6 +234,8 @@ class EffectEventLink:
     #: It waits for your next instant or sorcery that turn (a delayed trigger's copy,
     #: CR 603.7a), or for a target the board does not always hold (:func:`_picky`).
     waits: bool = False
+    #: ... or for an ability you activate that turn: the ladder's row of it.
+    awaits: str = ""
     picky: bool = False
     #: The key (``having.chance``) of the creature of yours such a target must be, where
     #: that is all it asks (Escape Tunnel's "power 2 or less"): a counted chance.
@@ -453,10 +458,17 @@ def _blanks_while_it_stays(unit: AbilityUnit, node: object) -> bool:
 
 
 # ── one effect ────────────────────────────────────────────────────────────────────
-#: "Copy target activated or triggered ability" (Echo, Perceptive Prodigy): phase's
-#: ``CopySpell`` of an ability on the stack, no spell.
+#: "Copy target activated or triggered ability" (Echo, Perceptive Prodigy), "whenever
+#: you activate an ability ..., copy it": phase's ``CopySpell`` of an ability, no spell.
 ABILITY_COPIED = "CopySpell/ability"
-_AN_ABILITY = "StackAbility"
+
+
+def _awaited(unit: AbilityUnit, node: object) -> str:
+    """The ladder's row (``how_often.LADDER_ROW``) of the activation the delayed trigger
+    around ``node`` waits for ("when you next activate an exhaust ability this turn"),
+    or ""."""
+    watched = watched_activation(unit) if in_delayed_trigger(unit, node) else None
+    return "" if watched is None else placed_row(trigger_def_event(watched))
 
 
 def event_name(unit: AbilityUnit, node: object) -> str:
@@ -506,7 +518,7 @@ def event_name(unit: AbilityUnit, node: object) -> str:
         return SPELL_RETURNED
     if tag == "ExileTop" and _their_cards_gone(unit, node):
         return THEIR_TOP
-    if tag == "CopySpell" and tag_of(getattr(node, "target", None)) == _AN_ABILITY:
+    if tag == "CopySpell" and unit_copied_ability_kind(unit, node) is not None:
         return ABILITY_COPIED
     if tag == "CastFromZone" and _as_though_flash(unit, node):
         return AT_INSTANT_SPEED
@@ -1519,6 +1531,7 @@ def _unit_links(
                 and effect_may_take_fewer(unit.node, node),
                 how_many=how_many,
                 waits=name == "CopySpell" and in_delayed_trigger(unit, node),
+                awaits=_awaited(unit, node) if name == ABILITY_COPIED else "",
                 picked_from=_picked_from(node) if name == GRAVEYARD_CAST else "",
                 picky=(
                     picky := _picky(unit, node, name)

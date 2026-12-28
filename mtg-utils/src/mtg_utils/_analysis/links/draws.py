@@ -120,6 +120,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     fixed_count,
     given_as_offered,
     given_instead,
+    gives_up_its_granter,
     instruction_player,
     is_its_own_end,
     is_made_tokens_end,
@@ -993,6 +994,10 @@ class DrawLink:
     #: What a trigger its line hands to another permanent waits for
     #: (``life.LifeLink.given_event``).
     given_event: Event | None = None
+    #: What an ability handed out gives goes to who controls the card that hands it out,
+    #: whoever has it ("Hold for Ransom's controller ... draws a card"). Who has it uses
+    #: it and pays for it (CR 602.1a, 602.2), so none of its price stands on the link.
+    to_granter: bool = False
     #: The kind of permanent of yours (a row of ``having.turn_counts``) whose second
     #: entering in a turn it waits for: "Whenever ... another Ally you control enters,
     #: ... If this is the second time this ability has resolved this turn, draw a card."
@@ -3132,6 +3137,7 @@ def _step_links(
         facts.update(_gain_facts(read, at, whose, hands))
         yield DrawLink(
             whose=whose,
+            to_granter=who.of_granter,
             amount=amount,
             amount_kind=kind,
             counts=counts,
@@ -4404,10 +4410,15 @@ def _dig_link(read: _Read, at: int, hands: _Hands, used: set[int]) -> DrawLink |
             return None
         used.update(id(s.node) for s in later)
     facts = _base(read, step, "select", "Dig", "CR 701.20e + 401.4", whose)
-    if looked and dest is None and isinstance(keep, int) and 0 < keep < looked:
+    taken_next = any(
+        tag_of(getattr(s.node, "object_source", None)) == "TrackedSet"
+        for s in read.steps[at + 1 : at + 2]
+    )
+    left = dest is None or taken_next
+    if looked and left and isinstance(keep, int) and 0 < keep < looked:
         # the cards it keeps are the next instructions' ("You may reveal up to two
-        # creature and/or land cards from among them": Zimone's Experiment): those LEFT,
-        # of the kinds it may take, are what it looks past
+        # creature and/or land cards from among them": Zimone's Experiment; "cloak two
+        # of them"): those LEFT, of the kinds it may take, are what it looks past
         return DrawLink(
             whose=whose,
             amount=keep,
@@ -5328,8 +5339,9 @@ def _gainer(whose: str, holder: str) -> str:
 
 
 def _as_holder(link: DrawLink, holder: str) -> DrawLink:
-    """A link of a granted ability, its "you" the holder's controller."""
-    whose = _gainer(link.whose, holder)
+    """A link of a granted ability, its "you" the holder's controller, but where who
+    gains is who controls the card that hands it out."""
+    whose = link.whose if link.to_granter else _gainer(link.whose, holder)
     return link if whose == link.whose else replace(link, whose=whose)
 
 
@@ -5420,7 +5432,9 @@ def _granted_links(
                 own = "activated" if activated else "other"
                 delivery = f"granted:{'token' if kind == 'token' else own}"
                 body_way = _Way(
-                    delivery, repeatable=True, ability=body if activated else None
+                    delivery,
+                    repeatable=not gives_up_its_granter(body),
+                    ability=body if activated else None,
                 )
             if not isinstance(root, TypedMirrorNode):
                 continue
@@ -5457,6 +5471,9 @@ def _granted_links(
                 theirs=holder == "theirs",
             )
             for _at, link in _body_links(read):
+                if link.to_granter:
+                    yield replace(link, own_death=ends, given_event=event)
+                    continue
                 link = replace(  # noqa: PLW2901
                     link,
                     mana_in=paid.mana if paid is not None else 0,

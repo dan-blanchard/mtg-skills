@@ -1424,9 +1424,13 @@ def uncounted_ask(link: BoostLink, card: dict) -> str:
 
 def solved(link: BoostLink) -> BoostLink | None:
     """The solved ability of a Case as if the Case were solved, ``None`` for any other
-    link and for a Case solved by what the row (:data:`FURTHER_ROW`) does not name."""
+    link and for a Case solved by what the row (:data:`FURTHER_ROW`) does not name. The
+    row answers the trigger's own "Solved" where the tree says it."""
     if not link.solved_by or not _solving(link):
         return None
+    if link.condition == holds.IS_SOLVED:
+        others = tuple(gate for gate in link.gates if gate != "condition")
+        link = replace(answered(link), gates=others)
     return replace(link, solved_by=None)
 
 

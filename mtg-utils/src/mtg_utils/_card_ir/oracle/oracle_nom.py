@@ -79,6 +79,20 @@ def say(*parts: str | comb.Parser) -> comb.Parser[list]:
     return comb.Parser(go)
 
 
+def only_behind[T, U](
+    opens: comb.Parser[T], then: Callable[[], comb.Parser[U]]
+) -> comb.Parser[tuple[T, U]]:
+    """What ``opens`` reads and, a space on, what the parser that ``then`` builds does:
+    built where ``opens`` has read, for one that is made anew in each context."""
+
+    def go(s: str) -> tuple[tuple[T, U], str] | None:
+        read = opens.run(s)
+        after = read and read[1][:1] == " " and then().run(read[1][1:])
+        return ((read[0], after[0]), after[1]) if read and after else None
+
+    return comb.Parser(go)
+
+
 def words_of(listing: str) -> list[str]:
     """The words of one of the closed lists below."""
     read = comb.many(comb.word()).run(listing)
@@ -156,6 +170,10 @@ def symbols[T](table: dict[str, T]) -> comb.Parser[T]:
 
 #: "{2}": generic mana (CR 107.4b).
 GENERIC_MANA = symbols(_DIGITS)
+#: What handed an ability out, where that ability calls it by its name: phase masks the
+#: name so, too (``GRANTING_SELF_PLACEHOLDER``).
+GRANTER = "@"
+
 #: "It has base power 0", "you may have ~ deal ...", "that player has ~ deal ...".
 HAS = comb.alt(lit("has"), lit("have"))
 ARTICLE = comb.value(1, comb.alt(lit("an"), lit("a")))

@@ -1127,31 +1127,6 @@ def test_second_verb_pump_canary():
     }
 
 
-@pytest.mark.retirement_canary
-def test_static_pump_line_canary():
-    """ "Equipped creature gets +2/+1 and has \"{T}, Unattach ~: Destroy target
-    creature.\"" (Heartseeker), parked whole: the pump is phase's static over the
-    equipped creature (Bonesplitter's), the residue stays for the granted
-    ability."""
-    (rec,) = test_phase_records("Heartseeker")
-    parked = rec["abilities"][1]["effect"]
-    assert parked.get("type") == "Unimplemented", (
-        "misparsed_shapes static pump line: RETIRE-READY — phase types "
-        "Heartseeker's static. Delete the static-line arm and this canary."
-    )
-    after = correct_misparsed_shapes(rec)
-    assert after["abilities"][1]["effect"] == parked
-    (static,) = after["static_abilities"]
-    assert static["affected"]["properties"] == [{"type": "EquippedBy"}]
-    assert static["modifications"] == [
-        {"type": "AddPower", "value": 2},
-        {"type": "AddToughness", "value": 1},
-    ]
-    assert ("voltron_makers", "you", "pump") in {
-        (s.key, s.scope, s.subject) for s in test_signals("Heartseeker")
-    }
-
-
 def _team(subtype: str | None = None, properties: list | None = None) -> dict:
     types: list = ["Creature"]
     if subtype:
@@ -2265,29 +2240,6 @@ def test_double_team_canary():
     assert effect["destination"] == "Hand"
     printed = test_phase_records("Giant Space Amoeba")[0]
     assert correct_misparsed_shapes(printed) is printed
-
-
-@pytest.mark.retirement_canary
-def test_token_trigger_unless_canary():
-    """Mage's Attendant's "When this creature enters, create a 1/1 blue Wizard
-    creature token with "{1}, Sacrifice this token: Counter target noncreature
-    spell unless its controller pays {1}."": phase drops the token's ability
-    and writes its "unless" on the enters trigger, paid by the triggering
-    spell's controller. The stage removes the trigger's ``unless_pay``; a
-    trigger that counters the spell it watches (Frost Titan's "counter that
-    spell or ability unless its controller pays {2}") is left alone."""
-    (rec,) = test_phase_records("Mage's Attendant")
-    (trig,) = rec["triggers"]
-    assert trig.get("unless_pay") is not None, (
-        "misparsed_shapes token trigger unless: RETIRE-READY — phase no longer "
-        "writes Mage's Attendant's token's own unless on its trigger. Delete the "
-        "row and this canary."
-    )
-    (fixed,) = correct_misparsed_shapes(rec)["triggers"]
-    assert "unless_pay" not in fixed
-    assert fixed["execute"]["effect"]["type"] == "Token"
-    titan = test_phase_records("Frost Titan")[0]
-    assert correct_misparsed_shapes(titan) is titan
 
 
 @pytest.mark.retirement_canary

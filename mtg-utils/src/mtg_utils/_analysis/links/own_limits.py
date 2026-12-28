@@ -190,7 +190,7 @@ def seldom(condition: object) -> str:
     theirs are the same decks)."""
     for node in iter_typed_nodes(condition):
         tag = tag_of(node)
-        fought = getattr(node, "defender", None)
+        fought = getattr(node, "attacked", None)  # OUR slot: what was attacked
         battle = tag == "AttackedThisTurn" and fought == "Battle"
         lore = getattr(node, "counter_type", None) == "lore"
         if battle or (tag == "CountersOnObjects" and lore):

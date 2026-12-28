@@ -945,6 +945,7 @@ def left_word(link: LifeLink, card: dict, board: Board) -> str:
         link_status(link)
         or condition_word(link, card, board)
         or gates.since_word(link, card)
+        or gates.namesake_word(link, card, board)
         or amount_word(link, card, board)
         or (YOURS_TO_HOLD if _held_unread(link, card, board) else "")
         or (OTHER_CAST if _of_its_other_cast(link, card, board) else "")
@@ -1129,7 +1130,11 @@ def link_moved(
         return Life(yours=entry_payment(link, card, board, note=note))
     if _adds_to_your_gains(link):
         return _more_life(link, card, board, note)
-    if condition_word(link, card, board) or gates.since_word(link, card):
+    if (
+        condition_word(link, card, board)
+        or gates.since_word(link, card)
+        or gates.namesake_word(link, card, board)
+    ):
         return Life()
     moved = Life()
     routes = _routes(link, card, board)

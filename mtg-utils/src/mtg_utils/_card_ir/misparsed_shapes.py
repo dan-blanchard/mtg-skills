@@ -248,13 +248,6 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   chose (``ParentTarget``); the residue stays for the draw and the grant.
   ``test_second_verb_pump_canary`` fails once phase types it.
 
-* **A static pump line parked beside a grant.** "Equipped creature gets +2/+1
-  and has \"{T}, Unattach ~: Destroy target creature.\"" (Heartseeker) is a
-  ``granter_reference_unreached`` ability. The pump is added as the
-  ``Continuous`` static phase types for "Equipped creature gets +2/+0"
-  (Bonesplitter); the residue stays for the granted ability.
-  ``test_static_pump_line_canary`` fails once phase types it.
-
 * **A keyword's pump with no duration.** Exalted, battle cry and bushido are
   triggered abilities whose pump lasts until end of turn (CR 702.83a: "that
   creature gets +1/+1 until end of turn"; 702.91a: "each other attacking
@@ -504,29 +497,6 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   Oriss, Samite Guardian; Page, Loose Leaf; Skoa, Embermage), every
   ``Unimplemented`` leaf after a ``Discard`` naming a card.
   ``test_name_split_discard_canary`` fails once phase keeps the name whole.
-
-* **A made token's own "unless" written on the trigger that makes it.** "When
-  this creature enters, create a 1/1 blue Wizard creature token with "{1},
-  Sacrifice this token: Counter target noncreature spell unless its
-  controller pays {1}."" (Mage's Attendant) is parsed as a ``Token`` with no
-  ability of its own on a trigger whose ``unless_pay`` is "{1}" paid by the
-  triggering spell's controller (``TriggeringSpellController``): the token's
-  activated ability is dropped and its "unless" is put on the trigger, so
-  every read takes the token as made only where another player declines to
-  pay. The trigger is an enters trigger: no spell triggers it, and the
-  "unless" belongs to the ability the token has (CR 118.12a: "[Do something]
-  unless [a player does something else]" binds it to its own "[do
-  something]"). The trigger's ``unless_pay`` is removed; the token's ability
-  is not restored (no read counts it). Gate: an ``unless_pay`` whose payer is
-  ``TriggeringSpellController`` on a trigger whose ``execute`` chain counters
-  nothing (no ``Counter``). Census at v0.133.0 (every trigger of the bulk with
-  an ``unless_pay``, ``impact/body-rows/probe/census-unless.txt``): nine
-  triggers name that payer; eight counter the spell or ability they watch,
-  the "unless" their own (Frost Titan, Strict Proctor, Complicate, Silumgar
-  Spell-Eater, Amulet of Safekeeping, Diffusion Sliver, Unsettled Mariner,
-  Valkmira, Protector's Shield), and are left alone; the ninth is Mage's
-  Attendant. ``test_token_trigger_unless_canary`` fails once phase writes
-  the "unless" on the token's own ability.
 
 * **A self-exile returned under an opponent's control, with the controller
   dropped.** "• Exile Sol'Kanar, then return it to the battlefield under an
@@ -1485,9 +1455,6 @@ def _parked_pump(
 #: The residue a pump is parked in as a clause's second instruction ("draw X
 #: cards and the chosen creatures get +X/+X …" — Spry and Mighty).
 _SECOND_VERB_RESIDUE = "unparsed_verb_arguments"
-#: The residue a static pump line is parked as beside the ability it grants
-#: ("Equipped creature gets +2/+1 and has \"…\"" — Heartseeker).
-_STATIC_LINE_RESIDUE = "granter_reference_unreached"
 
 
 def _typed_zones(filt: object) -> tuple[bool, list[str]]:
@@ -1932,46 +1899,6 @@ def _group_uncounterable_lines(rec: dict) -> list[tuple[dict, dict]]:
             )
         )
     return out
-
-
-def _static_pump_line(body: dict) -> dict | None:
-    """The ``Continuous`` static phase types for "Equipped creature gets +2/+1"
-    (Bonesplitter's), for an ability phase parked whole as a static line that
-    also grants a quoted ability ("Equipped creature gets +2/+1 and has
-    \"{T}, Unattach ~: Destroy target creature.\"" — Heartseeker). The residue
-    stays for the quote; ``None`` for any other line."""
-    effect = body.get("effect") or {}
-    if effect.get("type") != "Unimplemented" or effect.get("name") != (
-        _STATIC_LINE_RESIDUE
-    ):
-        return None
-    line = str(effect.get("description") or "")
-    pump = split_pump(line)
-    if (
-        pump is None
-        or pump.perpetual
-        or pump.lead
-        or pump.until_end_of_turn
-        or body.get("duration")
-        or len(pump.subjects) != 1
-        or pump.subjects[0] is None
-        or pump.subjects[0].recipient != "attached"
-    ):
-        return None
-    power, toughness = _fixed(pump.power), _fixed(pump.toughness)
-    if power is None or toughness is None:
-        return None
-    affected = {
-        "type": "Typed",
-        "type_filters": ["Creature"],
-        "controller": None,
-        "properties": [{"type": pump.subjects[0].attachment}],
-    }
-    mods = [
-        {"type": "AddPower", "value": power["value"]},
-        {"type": "AddToughness", "value": toughness["value"]},
-    ]
-    return static_def(affected, mods, line)
 
 
 #: The pump keywords phase expands into a trigger, in its spelling, with the
@@ -3044,27 +2971,6 @@ _PLAIN_BODY = {
 }
 
 
-def _token_trigger_unlesses(rec: dict) -> list[dict]:
-    """Each trigger whose ``unless_pay`` is paid by the triggering spell's
-    controller (``TriggeringSpellController``) and whose ``execute`` chain
-    counters nothing (no ``Counter`` instruction): a made token's own
-    "unless" phase writes on the trigger (Mage's Attendant), 1 trigger at
-    v0.133.0."""
-    out: list[dict] = []
-    for trig in rec.get("triggers") or ():
-        if not isinstance(trig, dict):
-            continue
-        tax = trig.get("unless_pay")
-        if not isinstance(tax, dict):
-            continue
-        if (tax.get("payer") or {}).get("type") != "TriggeringSpellController":
-            continue
-        if any(_effect_type(body) == "Counter" for body in _chain(trig.get("execute"))):
-            continue
-        out.append(trig)
-    return out
-
-
 def _described_modes(rec: dict) -> Iterator[tuple[dict, str]]:
     """``(mode, its text)`` for each mode of a modal body whose modes phase
     describes one for one (``modal.mode_descriptions`` beside
@@ -3695,11 +3601,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         )
         is not None
     ]
-    static_lines = [
-        (body, static)
-        for body in rec.get("abilities") or ()
-        if isinstance(body, dict) and (static := _static_pump_line(body))
-    ]
     keyword_pumps = _keyword_pump_bodies(rec)
     paid_its = _paid_then_it_bodies(rec)
     heroic_its = _heroic_it_effects(rec)
@@ -3727,7 +3628,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     flip_targets = _flip_target_pairs(rec)
     keyword_ifs = _keyword_ifs(rec)
     escapes = _parked_escape_triggers(rec)
-    token_unlesses = _token_trigger_unlesses(rec)
     to_an_opponent = _self_exiles_returned_to_an_opponent(rec)
     self_transforms = _swallowed_self_transforms(rec)
     parked_copies = _parked_copies_exiled(rec)
@@ -3765,7 +3665,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         parked_copies,
         self_transforms,
         to_an_opponent,
-        token_unlesses,
         escapes,
         keyword_ifs,
         flip_targets,
@@ -3782,7 +3681,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         countered_exiles,
         pumps,
         splits,
-        static_lines,
         keyword_pumps,
         paid_its,
         heroic_its,
@@ -3867,10 +3765,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(effect)]
         assert isinstance(target, dict)
         target["target"] = {"type": "ParentTargetController"}
-    for trig in token_unlesses:
-        target = memo[id(trig)]
-        assert isinstance(target, dict)
-        del target["unless_pay"]
     for back in to_an_opponent:
         target = memo[id(back)]
         assert isinstance(target, dict)
@@ -4098,11 +3992,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         assert isinstance(before, dict)
         assert isinstance(reissue, dict)
         _as_instead(head, before, reissue)
-    if static_lines:
-        out["static_abilities"] = [
-            *(out.get("static_abilities") or ()),
-            *(static for _body, static in static_lines),
-        ]
     if escapes:
         parked = {id(memo[id(body)]) for body, _read in escapes}
         out["abilities"] = [

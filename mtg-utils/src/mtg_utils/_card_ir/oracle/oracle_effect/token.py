@@ -8,6 +8,7 @@ from dataclasses import replace
 
 from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle.context import (
+    LAST_CREATED,
     PARENT,
     SELF,
     UNTOLD,
@@ -56,16 +57,12 @@ def _several(s: str) -> tuple[list[str], str] | None:
     return ([name for name in read[0] if name], read[1]) if read else None
 
 
-#: The tokens the instruction before made.
-_JUST_MADE = {"type": "LastCreated"}
-
-
 def of_those_tokens(body: dict) -> dict:
     """ "Those tokens have ...", whose tokens phase parked: it took the set handed on
     before them for "those"."""
     effect = body["effect"]
-    held = [{**one, "affected": _JUST_MADE} for one in effect["static_abilities"]]
-    said = {"static_abilities": held, "duration": "Permanent", "target": _JUST_MADE}
+    held = [{**one, "affected": LAST_CREATED} for one in effect["static_abilities"]]
+    said = {"static_abilities": held, "duration": "Permanent", "target": LAST_CREATED}
     return {**body, "effect": {**effect, **said}}
 
 
@@ -78,7 +75,7 @@ def _token(owner: dict, count: int | dict, *, tapped: bool, **said: object) -> B
         "enters_attacking": False,
         **said,
     }
-    one = Named(_JUST_MADE, frozenset({"token"}))
+    one = Named(LAST_CREATED, frozenset({"token"}))
     if isinstance(count, dict):  # "where X is its power": of what was named before
         return Body(effect)
     return Body(effect, acted_on=one if count == 1 else UNTOLD)
@@ -124,12 +121,28 @@ def _role(read: list) -> Body | None:
     return replace(made, multi_target=on.multi)
 
 
-#: The one ability a token quotes that is read: any other leaves the sentence unread.
-_QUOTED = comb.seq(
-    comb.tag('"'),
-    lit("~ can't block"),
-    comb.alt(comb.tag('."'), comb.tag(',"')),
-).map(lambda read: static("CantBlock", SELF, [], f"{read[1]}."))
+def _its_ability(s: str) -> tuple[dict, str] | None:
+    """The activated ability a token has in quotes, which end the sentence."""
+    # an ability holds instructions, and this file is one of theirs
+    from mtg_utils._card_ir.oracle.oracle_dispatch import of_an_ability
+
+    opens = comb.tag('"').run(s)
+    ability = of_an_ability(opens[1][:-1]) if opens and s[-1:] == '"' else None
+    if ability is None:
+        return None
+    gives = {"type": "GrantAbility", "definition": ability}
+    return static("Continuous", SELF, [gives], None), ""
+
+
+#: The abilities a token quotes that are read: any other leaves the sentence unread.
+_QUOTED = comb.alt(
+    comb.seq(
+        comb.tag('"'),
+        lit("~ can't block"),
+        comb.alt(comb.tag('."'), comb.tag(',"')),
+    ).map(lambda read: static("CantBlock", SELF, [], f"{read[1]}.")),
+    comb.Parser(_its_ability),
+)
 
 
 #: How it enters: "tokens that are tapped and attacking".

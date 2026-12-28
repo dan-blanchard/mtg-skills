@@ -630,8 +630,9 @@ def test_every_familys_link_can_carry_its_count():
 #: ``impact/mend-judged-top-often/write_shares.py`` (``second``,
 #: ``followed``, ``size``, ``hand`` and two offers' ``accepted``), last
 #: ``impact/ceilings/write_scale.py`` (``average``, the marks it leaves ``own``),
-#: ``impact/mend-next-86/write_met.py`` (three lines' ``met``)
-FILE_SHA256 = "1d6b0bfdb96945df2db27a03ea2375c43597ca95a153efa97a94b0d7f8760e78"
+#: ``impact/mend-next-86/write_met.py`` (three lines' ``met``), and
+#: ``impact/mend-unread-top-parser-2/write_ransom.py`` (Hold for Ransom's ``handed``)
+FILE_SHA256 = "63bd828a257f5758025a4b692d648cf325bd4f782f4a486590cf7ea241eb8902"
 
 
 def test_a_mark_of_the_count_itself_keeps_who_sets_the_line_off():

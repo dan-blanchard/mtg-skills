@@ -78,6 +78,7 @@ if TYPE_CHECKING:
         S_sub_ability,
         U_spell_cast_origin,
         U_tag,
+        U_tap_cause,
     )
 
 
@@ -164,6 +165,7 @@ class S_triggers(TypedMirrorNode):
     saga_chapter: int = MISSING
     scry_bottom_count: list[object] = MISSING
     spell_cast_origin: U_spell_cast_origin = MISSING
+    tap_cause: U_tap_cause = MISSING
     taps_for_mana_produced: list[object] = MISSING
     unless_pay: S_unless_pay = MISSING
     valid_subject_player: U_valid_subject_player = MISSING

@@ -10,7 +10,15 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from mtg_utils._card_ir import _combinators as comb
-from mtg_utils._card_ir.oracle.oracle_nom import JOINED, lit, one_of, separated
+from mtg_utils._card_ir.oracle.oracle_nom import (
+    GRANTER,
+    JOINED,
+    lit,
+    one_of,
+    say,
+    separated,
+    whole,
+)
 
 Span = tuple[int, int]
 
@@ -41,9 +49,22 @@ def is_a_reminder(words: str) -> bool:
     return shut and 0 not in _depths(held)[:-1]
 
 
+#: What is said of a copy behind the instruction that makes it, and is part of that.
+OF_THE_COPY = say("You may choose", "new targets", "for the copy")
+
+
 def sentences(words: str) -> list[Span]:
     """The span of each sentence of ``words``, its full stop in it. A full stop inside
-    quotes ends the quoted sentence, and the one around it where the quote ends."""
+    quotes ends the quoted sentence, and the one around it where the quote ends. What is
+    said of the copy just made stands with the sentence in front."""
+    out: list[Span] = []
+    for span in _full_stops(words):
+        of_it = out and whole(OF_THE_COPY, words[slice(*span)]) is not None
+        out.append((out.pop()[0], span[1]) if of_it else span)
+    return out
+
+
+def _full_stops(words: str) -> list[Span]:
     out, depths, start = [], _depths(words), 0
     for i, char in enumerate(words):
         ends = char == "\n" or (
@@ -142,6 +163,7 @@ _CALLS_ITSELF = tuple(
         "source",
     )
 )
+_CALLED = comb.alt(*map(comb.tag, _CALLS_ITSELF))
 
 
 def lines(words: str) -> list[Span]:
@@ -192,6 +214,39 @@ def _signed(line: str) -> str:
     return out
 
 
+def _told_apart(words: str, line: str, *, quoted: bool) -> tuple[str, str] | None:
+    """``words`` with the ``GRANTER`` where the printed ``line`` has, inside its quotes,
+    the card's name for phase's "~", and that name; ``None`` where they say two
+    things."""
+    out, name = "", ""
+    for i, char in enumerate(words):
+        if char == "~":
+            for end in _itself(line[i:]):
+                behind = _told_apart(words[i + 1 :], line[i + end :], quoted=quoted)
+                if behind is None:
+                    continue
+                said = line[i : i + end]
+                granter = quoted and whole(_CALLED, said) is None
+                again, called = behind
+                mark, called = (GRANTER, said) if granter else ("~", called)
+                return f"{out}{mark}{again}", called
+            return None
+        if line[i : i + 1] != char:
+            return None
+        out, quoted = out + char, quoted != (char == '"')
+    return (out, name) if len(words) == len(line) else None
+
+
+def with_its_granter(words: str, line: str) -> tuple[str, str]:
+    """Phase's ``words`` of a printed ``line`` that hands out an ability in quotes, with
+    what hands it out told apart from the object that has it: inside the quotes the
+    card's name is the first and "this creature" the other (CR 201.5a), and phase has
+    "~" for both. Beside them the name it is called by, "" where it is not."""
+    said = words.strip().removesuffix(".")
+    read = _told_apart(said, _without_reminders(line).removesuffix("."), quoted=False)
+    return read or (words, "")
+
+
 def _without_reminders(line: str) -> str:
     """``line`` with the text in brackets gone, as phase takes it off (CR 207.2a)."""
     out: list[str] = []
@@ -232,11 +287,27 @@ _IN_SMALL = comb.keyword((*_INSIDE_A_NAME, *JOINED))
 _OPENS_A_NAME = frozenset("\"'_")
 
 
+def _in_a_name(s: str) -> tuple[str, str] | None:
+    read = comb.word().run(s)
+    opens = read is not None and not s[:1].isspace() and s[:1].isupper()
+    return read if opens or _IN_SMALL.run(s) is not None else None
+
+
+#: "Form a Party — ": the name a mode has, with no rules meaning (CR 207.2d).
+_MODES_NAME = comb.seq(separated(comb.Parser(_in_a_name), " "), comb.tag(" — "))
+
+
+def past_its_name(mode: str) -> str:
+    """The words of a mode behind the name it is printed with."""
+    named = _MODES_NAME.run(mode)
+    return mode if named is None else named[1]
+
+
 def _itself(line: str) -> Iterator[int]:
     """Where what a card calls itself may end at the head of ``line``: behind "this
     creature", or behind each word a name may end with. Phase told which it is where it
     wrote its "~"."""
-    calls = comb.alt(*map(comb.tag, _CALLS_ITSELF)).run(line)
+    calls = _CALLED.run(line)
     if calls is not None:
         yield len(line) - len(calls[1])
     rest = line

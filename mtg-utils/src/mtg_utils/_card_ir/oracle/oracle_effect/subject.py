@@ -6,16 +6,24 @@ from dataclasses import replace
 
 from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle.context import PARENT, UNTOLD, ParseContext
-from mtg_utils._card_ir.oracle.oracle_effect.body import Arm, Body, on
+from mtg_utils._card_ir.oracle.oracle_effect.body import (
+    AT_REST,
+    CONTROLLER,
+    Arm,
+    Body,
+    on,
+)
 from mtg_utils._card_ir.oracle.oracle_nom import (
     DURATION,
     HAS,
+    KEYWORD,
     KEYWORDS,
     X,
     fixed,
     lit,
     map_opt,
     say,
+    separated,
 )
 from mtg_utils._card_ir.oracle.oracle_target import (
     Thing,
@@ -41,7 +49,7 @@ _SIDE = comb.alt(
 #: "+2/+1", "-1/-1": a change of size (phase ``parse_pt_modifier``).
 SIZE_CHANGE = comb.seq(_SIDE, comb.tag("/"), _SIDE).map(lambda r: (r[0], r[2]))
 
-_GETS = comb.alt(lit("gets"), lit("get"))
+GETS = comb.alt(lit("gets"), lit("get"))
 _GAINS = comb.alt(lit("gains"), lit("gain"))
 
 
@@ -60,7 +68,7 @@ def _counted(amount: dict) -> dict:
     return {"type": "ClampMin", "inner": amount, "minimum": 0}
 
 
-def _changed(size: tuple | None, keywords: list[str]) -> list[dict]:
+def changed(size: tuple | None, keywords: list[str]) -> list[dict]:
     power, toughness = size or (0, 0)
     sized = [*_by("Power", power), *_by("Toughness", toughness)]
     if isinstance(power, dict) or isinstance(toughness, dict):
@@ -74,7 +82,7 @@ def changes_of(effect: dict) -> list[dict]:
     nothing where it has another number of them, or its size is counted."""
     if effect["type"] in ("Pump", "PumpAll"):
         size = tuple(effect[side].get("value") for side in ("power", "toughness"))
-        return _changed(size, []) if all(isinstance(n, int) for n in size) else []
+        return changed(size, []) if all(isinstance(n, int) for n in size) else []
     statics = effect.get("static_abilities") or ()
     return statics[0]["modifications"] if len(statics) == 1 else []
 
@@ -118,7 +126,7 @@ def _lasting(thing: Thing, changes: list[dict], duration: str) -> Body:
 
 def _boost(thing: Thing, size: tuple | None, keywords: list, lasts: str) -> Body:
     if keywords or size is None:
-        return _lasting(thing, _changed(size, keywords), lasts)
+        return _lasting(thing, changed(size, keywords), lasts)
     kind = "Pump" if thing.said != "group" and not thing.bearer else "PumpAll"
     power, toughness = (_side(n) for n in size)
     held = {"power": power, "toughness": toughness, "target": thing.node}
@@ -138,11 +146,11 @@ def _for_a_while(who: comb.Parser[Thing], what: comb.Parser) -> comb.Parser[Body
     return comb.alt(behind, front)
 
 
-_SIZE = say(_GETS, SIZE_CHANGE).map(lambda r: (r[1], []))
+_SIZE = say(GETS, SIZE_CHANGE).map(lambda r: (r[1], []))
 _KEYWORDS = say(_GAINS, KEYWORDS).map(lambda r: (None, r[1]))
 _CHANGE = comb.alt(
-    say(_GETS, SIZE_CHANGE, "and", _GAINS, KEYWORDS).map(lambda r: (r[1], r[3])),
-    say(_GAINS, KEYWORDS, "and", _GETS, SIZE_CHANGE).map(lambda r: (r[3], r[1])),
+    say(GETS, SIZE_CHANGE, "and", _GAINS, KEYWORDS).map(lambda r: (r[1], r[3])),
+    say(_GAINS, KEYWORDS, "and", GETS, SIZE_CHANGE).map(lambda r: (r[3], r[1])),
     _SIZE,
     _KEYWORDS,
 )
@@ -179,6 +187,77 @@ def two_for_a_while(ctx: ParseContext) -> comb.Parser[Body]:
     return comb.alt(behind, front)
 
 
+# ── Two objects that get the same ────────────────────────────────────────────
+
+_BOTH = comb.alt(lit("both"), lit("each"))
+#: "gain your choice of first strike or lifelink": the keywords to choose from.
+_CHOICE = say(_GAINS, "your choice of", separated(KEYWORD, ", or ", ", ", " or ")).map(
+    lambda read: read[1][0]
+)
+
+
+def _may_hold(thing: Thing, *, another: bool = False) -> bool:
+    """Whether ``thing`` is a group that may hold the object named beside it; with
+    ``another``, one that says "other" does not."""
+    others = (prop["type"] == "Another" for prop in thing.node.get("properties") or ())
+    return thing.said == "group" and not (another and any(others))
+
+
+def _both(ctx: ParseContext) -> comb.Parser[tuple[Thing, Thing]]:
+    """ "~ and up to one other target creature you control". Of "~ and creatures you
+    control" the card would be told twice, and each gets it once: not read."""
+
+    def pair(s: str) -> tuple[tuple[Thing, Thing], str] | None:
+        first = say(_whom(ctx), "and").run(s)
+        if first is None or _may_hold(first[0][0]):
+            return None
+        ((one,), rest) = first
+        second = _whom(ctx.after(one.named())).run(rest[1:])
+        if second is None or _may_hold(second[0], another=True):
+            return None
+        return (one, second[0]), second[1]
+
+    return comb.Parser(pair)
+
+
+def _chosen(ctx: ParseContext, things: tuple, keywords: list, lasts: str) -> Body:
+    """One choice for all of ``things`` (CR 608.2d), the target among them picked in
+    front of it: a branch a keyword, and in it an instruction a thing."""
+    aimed = [thing for thing in things if thing.said == "target"]
+    branches = []
+    for keyword in keywords:
+        branch: dict | None = None
+        for thing in reversed(things):
+            gains = _lasting(thing, changed(None, [keyword]), lasts)
+            effect = {**gains.effect, "target": None}
+            held = {"effect": effect, "sub_ability": branch, "duration": lasts}
+            branch = {**AT_REST, **held}
+        branches.append(branch)
+    effect = {"type": "ChooseOneOf", "chooser": CONTROLLER, "branches": branches}
+    choice = Body(effect, acted_on=UNTOLD)
+    if not aimed:
+        return replace(choice, duration=lasts)
+    picked = on(aimed[0], {"type": "TargetOnly", "target": aimed[0].node})
+    return replace(picked, duration=lasts, declares=ctx.at, also=choice)
+
+
+def both_for_a_while(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "~ and another target creature each get +1/+0 until end of turn", "~ and up to
+    one other target creature you control both gain your choice of first strike or
+    lifelink until end of turn"."""
+
+    def alike(read: list) -> Body | None:
+        (one, other), _each, change, lasts = read
+        if isinstance(change, tuple):
+            first, second = (_boost(thing, *change, lasts) for thing in (one, other))
+            return replace(first, also=second, acted_on=UNTOLD)
+        two_targets = one.said == other.said == "target"
+        return None if two_targets else _chosen(ctx, (one, other), change, lasts)
+
+    what = comb.alt(_CHANGE, _CHOICE)
+    return map_opt(say(_both(ctx), _BOTH, what, DURATION), alike)
+
+
 # ── A base size ──────────────────────────────────────────────────────────────
 
 _BASE = comb.alt(
@@ -212,4 +291,9 @@ def has_base_size(ctx: ParseContext) -> comb.Parser[Body]:
 
 
 #: The two before the one, which would leave the second without its "until end of turn".
-ARMS: tuple[Arm, ...] = (two_for_a_while, gets_or_gains, has_base_size)
+ARMS: tuple[Arm, ...] = (
+    two_for_a_while,
+    both_for_a_while,
+    gets_or_gains,
+    has_base_size,
+)

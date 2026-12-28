@@ -32,6 +32,7 @@ from typing import TYPE_CHECKING
 from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import holds
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.boosts import solves
 from mtg_utils._analysis.links.cost_impact import casts_on
@@ -209,8 +210,10 @@ def _host_died(unit: AbilityUnit) -> bool:
 
 def _solved(tree: ConceptTree, unit: AbilityUnit) -> bool:
     """A Case's solved ability that says what the Case is, solved by cards put into
-    graveyards in one turn (row R2B.G2.o3's seldom step)."""
-    if getattr(unit.node, "entry_onset", None) is None:
+    graveyards in one turn (row R2B.G2.o3's seldom step): a static of the solved Case,
+    or phase's effect with no end."""
+    of_the_case = tag_of(getattr(unit.node, "condition", None)) == holds.IS_SOLVED
+    if getattr(unit.node, "entry_onset", None) is None and not of_the_case:
         return False
     return (solves(tree) or ("",))[0] in qp.row(ROWS[SOLVED])["things"]
 
@@ -225,8 +228,9 @@ def steps(tree: ConceptTree) -> tuple[Step, ...]:
             kind = (
                 NO_SPELL if _no_spell(unit) else HOST_DEAD if _host_died(unit) else ""
             )
-        elif unit.origin == "ability" and tree.card_subtypes:
-            mods, kind = _lasting(unit), SOLVED if _solved(tree, unit) else ""
+        elif unit.origin in ("ability", "static") and tree.card_subtypes:
+            mods = _lasting(unit) or _mods(unit.node)
+            kind = SOLVED if _solved(tree, unit) else ""
         else:
             continue
         if kind and _shapes(mods):

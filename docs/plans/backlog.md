@@ -305,8 +305,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Vizier of Naktamun: its near forms ask the card itself or the event's object, for a rule of their own); "its mana value" is of the object
   the instruction is done to (Obscura Ascendancy: the event's, on a trigger); of three conditions in a list one is typed (Happily Ever
   After); two are phase's misreads, on cards legal nowhere.
-- **What a typed clause shows the families** (2026-12-22): a restriction of three kinds reads less mana with a use than two of them (Volshe Tideturner 0.10, Vodalian Arcanist 0.19, LOW);
-  mana added at the next main phase is "not in the table" (Conduit of Storms).
+- **What a typed clause shows the families** (2026-12-22): a restriction of three kinds reads less mana with a use than two of them (Volshe Tideturner 0.10, Vodalian Arcanist 0.19, LOW).
 - **Glimpse the Impossible reads one Spawn a cast** (2026-12-22, LOW): the count of cards put into the graveyard is unread (0.76; about 1.14 by hand).
 - **Lord Skitter's Blessing reads one use** (2026-12-22, LOW): the draw family's rule for a conditional trigger (0.41; about 1.5 by hand).
 - **The second sweep's review: lines filed or sized wrongly** (2026-12-22; ADR-0070's amendment "the long tail, second sweep"; slice `learned-amounts`, before the refit, takes the amounts). (a) Azlask: "you get an experience counter" is counted elsewhere by the ability that spends it, whose +X/+X has no number (only its indestructible reads): filed as covered, the carrier does not count it. (b) The Ozolith's first line puts counters on itself: the first step of its second line, not "its counters move to another creature" (one good read twice). (c) Bilbo's Ring: "during your turn" on a line about your own attack holds always (2.45, read 1.72). (d) Kolvori // The Ringhart Crest: the back's 2-mana artifact is read at the 4-mana front's turns. (e) Huatli: "for each creature you control" is read as one, not the counted number. (f) Red, Blue and Null Elemental Blast read as a plain counterspell: their colour is lost. (g) A back face's learned lines are read as if the front were always cast and turned (`back_face.py`'s counted share and turn should read them).
@@ -321,7 +320,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 - **Parked shapes batches P and P3 did not reach** (2026-12-22): Wumpus Aberration (a creature the OPPONENT may put:
   typed in Iwamori's form it gained `cheat_into_play` as yours and no arrivals figure; the lane and `enters` must read
   `player_scope` first);
-  Hold for Ransom's {7} (the opponent's exit, a drawback of the lock); Hog-Monkey Rampage's "if it has power 4 or
+  Hog-Monkey Rampage's "if it has power 4 or
   greater"; the wards of Titania, Rugged Rumbler and Axebane Ferox (no typed cost in this pin); Sonic Shrieker's "if a
   player is dealt damage this way" dropped from its discard (0.022%; phase's form is Play with Fire's
   `PreviousEffectAmount` and `TargetMatchesFilter`); Outlaws' Merriment (the newer phase's three `Token` modes); the LOW
@@ -1223,7 +1222,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Stellar Pup 0.23, Multiple Choice 0.75, The Fall of Kroog 0.38, Vraska, Betrayal's Sting 0.55 (the
   Treasure she makes), The Eagles Are Coming! 0.78. (a) and (b): 0.011% of nonland play on limited,
   0.183% on Commander and Brawl. (c) Already dead: mended by `misreads-4`
-  (0.016% / 0.008%). (d) is closed (Hold for Ransom, `_card_ir/parked_sentences.py`). (e) Clive, Dion, Jill, Joshua and Terra's Sagas exile themselves
+  (0.016% / 0.008%). (d) is closed (Hold for Ransom). (e) Clive, Dion, Jill, Joshua and Terra's Sagas exile themselves
   on the last chapter and return, so the sacrifice of CR 715.4 never comes (0.028% / 0.029%).
 
 - **The optional costs of casting read HIGH** (the coordinator's ruling G442): bargain,
@@ -3034,9 +3033,7 @@ labels: the link gaps the census found", 2026-12-13; census
   plan's measure), so it is reviewed card by card and scored. Found on the way, none changed by the slice: (a) CLOSED by the blocked rows' slice (L1t, L1u deleted): BODY L1t and L1u were
   blocked by an "unless" the text does not put on the token instruction: the record carries a
   spell's first-clause "unless" to every instruction after it (Abstruse Interference, Flip the
-  Switch: "Counter target spell unless its controller pays …", then "create"), and phase writes
-  Mage's Attendant's made token's own "unless its controller pays {1}" on the trigger that
-  makes it; (b) the Tempt with Bunnies / Reflections / Vengeance body link for "Each opponent
+  Switch: "Counter target spell unless its controller pays …", then "create"); (b) the Tempt with Bunnies / Reflections / Vengeance body link for "Each opponent
   may create" is counted as the controller's tokens (`deaths.makes_creature_tokens`), and on
   Tempt with Bunnies the link for "For each opponent who does, create" holds no condition or
   decider in the record (MANA L7b's gap for Tempting Contract; record fixes, part four gave
@@ -8921,7 +8918,7 @@ Opening a line needs a `data/open_lines.json` row with the `read` hash from `_ca
   the move; the readings of the links stand ready, with the figures their tests held): Axebane Ferox, Bewitching
   Leechcraft, Case of the Locked Hothouse (the play beside the look), Danitha, Benalia's Hope (two zones, attached),
   Disa the Restless, Freelance Muscle, Invasive Surgery, Karn's Sylex, Kaya, Spirits'
-  Justice, Keen-Eared Sentry, Mage's Attendant (the token's own ability), Mordenkainen, Pick the Brain, See the
+  Justice, Keen-Eared Sentry, Mordenkainen, Pick the Brain, See the
   Unwritten, Squee, Dubious Monarch (its second cast), The Balrog, Durin's Bane, Timeline Culler, Titania, Rugged
   Rumbler (its ward), Ugin's Labyrinth (which card is taken back), Weftwalking, Wild Shape, Zariel, Archduke of
   Avernus.
@@ -9061,8 +9058,12 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   a mode), Alaundo ("you may cast it"), Peer Pressure ("all creatures of that type").
 - Fixes that stay because one card alone prints the sentence, so that no pattern can stand for it: Gimli's "resolves for the third time", Jin
   Sakai's "no other creatures are attacking that player", Might Makes Right's "each creature with the greatest power". Each is a question to phase.
-- "If a player is dealt damage this way" (Sonic Shrieker) and "if the card's mana value is N or less" (Soul Search): phase drops both conditions,
-  so that the discard and the Spirit are counted as if they always came.
+- "If a player is dealt damage this way" (Sonic Shrieker): phase drops the condition, so that the discard is counted as if it always came.
+- Numbers of lines our parser reads since 2026-12-27, for the links: a counter of each kind (Exotic Pets) has none. Off limited, where nobody counted
+  them, Agent Maria Hill's tap "to pay a teamwork cost" (our slot `tap_cause`) takes the step of an event nobody counted (Brawl 0.21, Commander 0.18
+  cards), Pit Automaton's "when you next activate an exhaust ability" its kind's copies times that step (0.05, 0.04), and Dragonlord Kolaghan's spell
+  "with the same name as a card in their graveyard" no figure and a word. The lane `ability_copy` finds "copy that ability" by its words and not "copy
+  it" of an activated ability (Sala, Deck Boss, Pit Automaton, Locus of Enlightenment), which the shared read tells now.
 - Damage "to that player" at the beginning of EACH player's upkeep or end step hits you too: a line phase parks reads `lifeloss_makers` for `each`
   (Antagonism), one that is typed for `opponents` alone (Copper Tablet, Razor Pendulum, and Impatience since our parser reads it): the lane's
   `damage_drains_opponent` does not ask whose step it is.
@@ -9629,3 +9630,16 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   a life paid for a card on a condition the card waits for and the life does not (Call of the Ring, by G48).
 - **Eight kicked spells** whose log cannot tell a kicked cast from a plain one keep the lands' and colours' reading (`data/kicked_spells.json`, `meta`).
 - **Gríma Wormtongue's share** (.29, by hand .273) was counted on a list that holds the turn player's casts on both turns.
+
+## Left by `unread-top-parser-3` (2026-12-28; a row a card in `~/mtg/tuner-work/cause-graph/impact/unread-top-parser-3/left.tsv`)
+
+- **Half of Case of the Locked Hothouse's solved line stays unread**: "play lands and cast creature and enchantment spells from the top
+  of your library" is one permission for two deeds, which phase drops whole.
+- **An X that must reach a number** ("if X is 6 or more": Zero Point Ballad; the Finales) is read at the one condition value: HIGH. The mana of X is
+  known by turn, and `gates.beside_share` could answer it.
+- **An edict for a permanent that shares a type with what was given up** (Fatal Grudge) takes the least of any permanent, .12 creatures; by hand
+  about .35: `deaths` holds `SharesQuality` and no number asks it.
+- **Unlocked doors asked of your Rooms** (Rampaging Soulrager) have no share, and **the greater of two aggregates** (Freelance Muscle) no count.
+- **A land put onto the battlefield from a reveal** (Nadu, Winged Wisdom) and **every card destroyed this way** (Sorin, Lord of Innistrad) are arrivals
+  without a figure; a card chosen from what the same line destroyed is looked for in the graveyards as they lay before it (Necromantic Selection: LOW).
+- **What a token is afterwards** ("It's a black Zombie in addition ...", Necromantic Selection): phase gives the words to the card itself.

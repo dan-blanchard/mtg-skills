@@ -5,7 +5,7 @@ Codegen'd from ``tests/fixtures/phase_mirror_schema.json`` by
 
 Part of the generated typed-mirror package (see this directory's
 ``__init__.py``). This module holds content keys ``selection_constraint`` ..
-``tap_display`` (28 keys).
+``tap_display`` (29 keys).
 
 Class naming: ``S_<ckey>`` for a struct shape, ``T_<ckey>__<tag>`` for a tagged
 shape, ``U_<ckey>`` for the union of all tagged shapes at one content_key.
@@ -45,7 +45,9 @@ if TYPE_CHECKING:
     from mtg_utils._card_ir.mirror.generated.g10_inner import (
         S_modal,
         S_mode_abilities,
+        U_iteration_kind_binding,
         U_journal,
+        U_kind,
         U_lhs,
     )
     from mtg_utils._card_ir.mirror.generated.g11_modifications import (
@@ -155,6 +157,7 @@ class S_sub_ability(TypedMirrorNode):
     face_down_in_exile: bool = MISSING
     instruction_join: str = MISSING
     is_mana_ability: bool = MISSING
+    iteration_kind_binding: U_iteration_kind_binding = MISSING
     modal: S_modal = MISSING
     mode_abilities: list[S_mode_abilities] = MISSING
     multi_target: S_multi_target = MISSING
@@ -651,6 +654,12 @@ class T_tally_mode__TopVotes(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_tap_cause__CostPayment(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "CostPayment"
+    kind: U_kind
+
+
+@dataclass(frozen=True)
 class T_tap_display__ControlledSubtype(TypedMirrorNode):
     _tag: ClassVar[str | None] = "ControlledSubtype"
     subtype: str
@@ -745,4 +754,5 @@ type U_substitution = T_substitution__Chosen
 type U_subtype_filter = T_subtype_filter__Or | T_subtype_filter__Typed
 type U_tag = T_tag__Backup | T_tag__Modular
 type U_tally_mode = T_tally_mode__PerVote | T_tally_mode__TopVotes
+type U_tap_cause = T_tap_cause__CostPayment
 type U_tap_display = T_tap_display__ControlledSubtype | T_tap_display__Creature

@@ -4056,18 +4056,6 @@ def two_armed_static(description: str) -> TwoArmedStatic | None:
     return TwoArmedStatic(found[1])
 
 
-_LOCK_AND_GRANT_RX = re.compile(
-    r"Enchanted creature can't attack or block and has (\".+\")"
-)
-
-
-def lock_beside_a_grant(clause: str) -> str | None:
-    """The quoted ability of "Enchanted creature can't attack or block and has
-    "..."" (Hold for Ransom), else ``None``."""
-    found = _LOCK_AND_GRANT_RX.fullmatch(clause.strip())
-    return found[1] if found else None
-
-
 _CONNIVE_RETURN_RX = re.compile(
     r"When it connives this way, return up to one target (nonland permanent|spell)"
     r" to its owner's hand"

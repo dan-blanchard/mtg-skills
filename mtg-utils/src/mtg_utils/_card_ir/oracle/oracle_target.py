@@ -14,6 +14,7 @@ from dataclasses import dataclass, replace
 from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.oracle.context import (
+    GRANTING,
     PARENT,
     SELF,
     TRIGGERING,
@@ -32,6 +33,7 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     COLOR,
     COLORS,
     COUNT,
+    GRANTER,
     KEYWORD,
     NUMBER,
     PERMANENT_TYPES,
@@ -43,6 +45,7 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     lit,
     map_opt,
     one_of,
+    only_behind,
     say,
     separated,
 )
@@ -251,6 +254,8 @@ _WHOSE: comb.Parser[str | dict] = one_of(
 
 def _controller(ctx: ParseContext) -> comb.Parser[str | dict]:
     """Whose, "that player controls" among them where one player was named before."""
+    if ctx.they is not None:
+        return comb.value(ctx.they, lit("they control"))
     owner = ctx.that_players()
     if owner is None:
         return _WHOSE
@@ -268,6 +273,8 @@ def _sized(read: list) -> dict:
 #: "with power 4 or greater", "with flying", "with a +1/+1 counter on it".
 _SIZES = {"power": "Power", "toughness": "Toughness", "mana value": "Cmc"}
 _SIZE = say(one_of(_SIZES), BOUND).map(_sized)
+#: "power is 4 or greater".
+SIZE_IS = say(one_of(_SIZES), "is", BOUND).map(_sized)
 ON_THEM = comb.alt(*(say("on", w) for w in ("it", "them", "him", "her")))
 
 
@@ -392,14 +399,24 @@ _QUALITY = one_of(
 )
 
 
+_THAT_SHARES = say("that shares", _QUALITY, "with")
+
+
 def _sharing(ctx: ParseContext) -> comb.Parser[dict]:
     """ "that shares a color with it": with the target chosen just before, or with the
-    object of the trigger's event."""
-    named = ctx.it()
-    if named is None or named.node not in (PARENT, TRIGGERING):
-        return comb.alt()
-    return say("that shares", _QUALITY, "with it").map(
-        lambda read: _prop("SharesQuality", quality=read[0], reference=named.node)
+    object of the trigger's event; "with the sacrificed creature": of the cost."""
+
+    def whom() -> comb.Parser[object]:
+        named, arms = ctx.it(), []
+        if named is not None and named.node in (PARENT, TRIGGERING):
+            arms.append(comb.value(named.node, lit("it")))
+        if ctx.sacrificed:
+            given_up = say("the sacrificed", comb.alt(*map(lit, CALLED)))
+            arms.append(comb.value({"type": "CostPaidObject"}, given_up))
+        return comb.alt(*arms)
+
+    return only_behind(_THAT_SHARES, whom).map(
+        lambda read: _prop("SharesQuality", quality=read[0][0], reference=read[1])
     )
 
 
@@ -460,25 +477,51 @@ _MOST = say(
     "the",
     one_of({"greatest": "Max", "least": "Min"}),
     one_of(_SIZES),
+    comb.opt(say("and/or", one_of(_SIZES))),
     "among",
 )
 
 
-def most_among(ctx: ParseContext) -> comb.Parser[tuple[str, dict]]:
+def most_among(ctx: ParseContext) -> comb.Parser[tuple[str | None, dict]]:
     """ "the greatest power among creatures you control": which size, and as much of it
-    as the one of the group that has the most, or the least."""
+    as the one of the group that has the most, or the least. "The greatest power and/or
+    toughness" is of no one size: it is the greater of the two."""
 
-    def go(s: str) -> tuple[tuple[str, dict], str] | None:
+    def go(s: str) -> tuple[tuple[str | None, dict], str] | None:
         read = _MOST.run(s)
-        found = read and read[1][:1] == " " and filters(ctx).run(read[1][1:])
+        found = read and read[1][:1] == " " and counted_kinds(ctx).run(read[1][1:])
         if not read or not found:
             return None
-        (function, measure), ((kinds, _joints), rest) = read[0], found
+        (function, measure, beside), ((kinds, _joints), rest) = read[0], found
         source = {"type": "Objects", "filter": joined(kinds)}
-        counted = "ManaValue" if measure == "Cmc" else measure
-        aggregate = {"function": function, "property": counted, "source": source}
-        qty = {"type": "PropertyAggregate", **aggregate}
-        return (measure, {"type": "Ref", "qty": qty}), rest
+
+        def of(size: str) -> dict:
+            counted = "ManaValue" if size == "Cmc" else size
+            aggregate = {"function": function, "property": counted, "source": source}
+            return {"type": "Ref", "qty": {"type": "PropertyAggregate", **aggregate}}
+
+        if beside is None:
+            return (measure, of(measure)), rest
+        if function != "Max" or beside == [measure]:
+            return None
+        return (None, {"type": "Max", "exprs": [of(measure), of(*beside)]}), rest
+
+    return comb.Parser(go)
+
+
+def counted_kinds(
+    ctx: ParseContext,
+) -> comb.Parser[tuple[list[Filter], list[str]]]:
+    """ "creatures you control", "other creatures you control": what is counted, or the
+    group whose most is asked. "Other" is than the card itself, or it is not read."""
+
+    def go(s: str) -> tuple[tuple[list[Filter], list[str]], str] | None:
+        said = lit("other").run(s)
+        if said is None:
+            return filters(ctx).run(s)
+        if ctx.other_than() != SELF:
+            return None
+        return filters(ctx, other=(_prop("Another"),)).run(said[1][1:])
 
     return comb.Parser(go)
 
@@ -489,6 +532,8 @@ def _of_the_group(ctx: ParseContext, s: str) -> tuple[dict, str] | None:
     if read is None:
         return None
     (_with, (measure, value)), rest = read
+    if measure is None:
+        return None
     if measure == "Cmc":
         return _prop("Cmc", comparator="EQ", value=value), rest
     held = {"stat": measure, "scope": "Current", "comparator": "EQ"}
@@ -528,6 +573,13 @@ _OF_SO_MANY_COLORS = say(
 ).map(lambda read: _prop("ColorCount", comparator="EQ", count=read[1]))
 
 
+#: "Target planeswalker that was activated this turn": an ability of that object was, of
+#: whatever kind (CR 602.2a), a slot of ours.
+_ACTIVATED = comb.value(
+    _prop("ActivatedThisTurn"), say("that", _WAS, "activated", "this turn")
+)
+
+
 def _beside_the_noun(ctx: ParseContext) -> comb.Parser[dict]:
     """What a kind of object is said to have, or to be to another object."""
     among = comb.Parser(lambda s: _of_the_group(ctx, s))
@@ -535,7 +587,13 @@ def _beside_the_noun(ctx: ParseContext) -> comb.Parser[dict]:
     told = lit("of that color").map(lambda _: _prop("HasColor", color=ctx.color))
     in_turn = told if ctx.color else comb.alt()
     return comb.alt(
-        WITH, itself, _sharing(ctx), _attached(ctx), _in_a_block(ctx), in_turn
+        WITH,
+        itself,
+        _sharing(ctx),
+        _attached(ctx),
+        _in_a_block(ctx),
+        _ACTIVATED,
+        in_turn,
     )
 
 
@@ -688,9 +746,30 @@ def filters(
         if beside is not None:
             (both, joint), rest = beside
             return (both, [*joints, *joint]), rest
+        apart = None if other or zoned else _or_another_phrase(ctx, out, rest)
+        if apart is not None:
+            more, rest = apart
+            return ([*out, *more], [*joints, " or "]), rest
         return (out, joints), rest
 
     return comb.Parser(go)
+
+
+def _or_another_phrase(
+    ctx: ParseContext, first: list[Filter], s: str
+) -> tuple[list[Filter], str] | None:
+    """ "planeswalker that was activated this turn or tapped creature": two phrases, of
+    which each says what is in front of its own noun, and the first what is behind it.
+    What stands behind the second might be said of both, and is not read."""
+    begun = comb.tag(" or ").run(s)
+    read = begun and filters(ctx).run(begun[1])
+    if read is None or any(one.controller or not one.properties for one in first):
+        return None
+    (kinds, joints), rest = read
+    told_in_front = all(one.properties and one.controller is None for one in kinds)
+    states = [*STATES_OF_ONE.values()]
+    bare = all(prop in states for one in kinds for prop in one.properties)
+    return (kinds, rest) if told_in_front and bare and not joints else None
 
 
 def joined(found: list[Filter]) -> dict:
@@ -822,8 +901,15 @@ def of_the_most(kind: dict) -> dict:
     return {**counted, "comparator": "GE", "count": most_of(kind)}
 
 
-_ITSELF = comb.value(Thing(SELF, "named"), comb.alt(lit("~"), lit("this card")))
+_ITSELF = comb.alt(
+    comb.value(Thing(SELF, "named"), comb.alt(lit("~"), lit("this card"))),
+    comb.value(Thing(GRANTING, "named"), lit(GRANTER)),
+)
 _PRONOUN = comb.alt(*(lit(word) for word in ("it", "him", "her")))
+
+
+#: How :func:`already_named` can begin, for a rule that builds it only then.
+NAMES_ONE = comb.alt(_ITSELF, _PRONOUN, lit("that"), _BEARER)
 
 
 def already_named(ctx: ParseContext) -> comb.Parser[Thing]:
@@ -852,12 +938,23 @@ def one_thing(ctx: ParseContext) -> comb.Parser[Thing]:
 
 
 def target_spells(s: str) -> tuple[Thing, str] | None:
-    """ "target spell", "up to one target spell": of no kind the words name."""
-    read = say(_TARGETS, comb.alt(lit("spell"), lit("spells"))).run(s)
+    """ "target spell", "up to one target spell", "target noncreature spell": of no
+    kind, or of one."""
+    read = say(_TARGETS, _SPELL_OF_A_KIND).run(s)
     if read is None or read[0][0][1]:
         return None
-    multi, _other = read[0][0]
-    return Thing({"type": "StackSpell"}, "target", frozenset({"spell"}), multi), read[1]
+    (multi, _other), kind = read[0]
+    node: dict = {"type": "StackSpell"}
+    if kind is not None:
+        node = {"type": "And", "filters": [node, Filter((kind,)).node()]}
+    return Thing(node, "target", frozenset({"spell"}), multi), read[1]
+
+
+_KIND_OF_SPELL = one_of(
+    {**{t.lower(): t for t in (*PERMANENT_TYPES, *SPELL_TYPES)}, **_NON_TYPES}
+)
+SPELLS = comb.alt(lit("spells"), lit("spell"))
+_SPELL_OF_A_KIND = say(comb.opt(_KIND_OF_SPELL), SPELLS).map(lambda read: read[0])
 
 
 def a_second_target(ctx: ParseContext) -> comb.Parser[Thing]:

@@ -68,9 +68,30 @@ def split_the_found(rec: dict) -> bool:
     return any(done)
 
 
-def limit_the_activations(rec: dict) -> bool:
-    """Every "Activate only if ..." phase parked as an instruction."""
-    done = [assembly.limit_the_activation(place) for place in list(places(rec))]
+def keep_of_the_looks(rec: dict) -> bool:
+    """What is kept of the cards looked at, where phase took it back from the
+    graveyard."""
+    done = [assembly.keep_of_a_look(place) for place in list(places(rec))]
+    return any(done)
+
+
+def give_to_the_exiled(rec: dict) -> bool:
+    """What an exiled card has "for as long as it remains exiled"."""
+    done = [assembly.give_to_the_exiled(place) for place in list(places(rec))]
+    return any(done)
+
+
+def mend_the_chains(rec: dict) -> bool:
+    """What phase let go of between the instructions of one ability: the cards looked at
+    that are cloaked, what waits for a payment asked later, and every "Activate only
+    if ..." and "This ability triggers only ..." it parked as an instruction."""
+    mends = (
+        assembly.cloak_of_a_look,
+        assembly.ask_in_the_delay,
+        assembly.limit_the_activation,
+        assembly.limit_the_trigger,
+    )
+    done = [mend(place) for place in list(places(rec)) for mend in mends]
     return any(done)
 
 
@@ -125,11 +146,14 @@ RULES: tuple[Callable[[dict], bool], ...] = (
     oracle_dispatch.type_the_empty_statics,
     part_the_two,
     split_the_found,
-    limit_the_activations,
+    keep_of_the_looks,
+    give_to_the_exiled,
+    mend_the_chains,
     write_over_phase,
     oracle_cost.type_the_costs,
     *oracle_trigger.RULES,
     *oracle_condition.RULES,
+    oracle_dispatch.gate_the_solved,
 )
 
 
@@ -146,10 +170,25 @@ def _worth_reading(rec: dict) -> bool:
         return True
     if oracle_dispatch.leaves_an_event(rec) or oracle_dispatch.leaves_a_static(rec):
         return True
-    said = (oracle_trigger.says_a_turn, oracle_trigger.asks_first)
+    if oracle_dispatch.leaves_a_case(rec):
+        return True
+    said = (
+        oracle_trigger.says_a_turn,
+        oracle_trigger.asks_first,
+        oracle_trigger.leaves_a_part,
+    )
     if any(says(trig) for trig in rec.get("triggers") or () for says in said):
         return True
-    held = (body for place in places(rec) for body in links(place.head))
+    stand = [*places(rec)]
+    if any(assembly.buries_a_look(place) is not None for place in stand):
+        return True
+    if any(map(assembly.told_of_the_exiled, stand)):
+        return True
+    if any(assembly.asks_too_soon(place) for place in stand):
+        return True
+    held = [body for place in stand for body in links(place.head)]
+    if any(map(assembly.leaves_the_kept_out, held)):
+        return True
     return any(parked(body) is not None for body in held)
 
 

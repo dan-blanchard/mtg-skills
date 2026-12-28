@@ -319,6 +319,7 @@ def test_a_parked_line_becomes_phases_own_node(name, words):
     assert [rec] == test_phase_records(name)
 
 
+# invariant: a line with a word nobody reads stays parked
 @pytest.mark.parametrize(
     "name",
     [
@@ -331,8 +332,7 @@ def test_a_parked_line_becomes_phases_own_node(name, words):
         "Grifter's Blade",  # "it could be attached to"
         "Sower of Discord",  # two players
         "Callous Oppressor",  # an opponent chooses
-        "Heartseeker",  # a quoted ability that names what grants it
-        "Hold for Ransom",  # an ability given beside "can't attack or block"
+        "Razor Boomerang",  # damage dealt by what grants the quoted ability
         "Tomik, Distinguished Advokist",  # what they can't is to play a card
         "Hyperion, Supreme Hero",  # damage prevented, but for so much
     ],

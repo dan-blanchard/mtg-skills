@@ -19,6 +19,7 @@ from dataclasses import dataclass, replace
 from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle import doc
 from mtg_utils._card_ir.oracle.context import (
+    ABOUT,
     ANY_PLAYER,
     SELF,
     UNTOLD,
@@ -33,16 +34,22 @@ from mtg_utils._card_ir.oracle.oracle_condition import (
     lower,
 )
 from mtg_utils._card_ir.oracle.oracle_nom import (
+    ANY_COUNTER_NOUN,
+    ARTICLE,
     COLOR,
     COUNT,
     JOINED,
+    PERMANENT_TYPES,
+    SPELL_TYPES,
     bag,
     lit,
     map_opt,
     one_of,
     say,
+    separated,
     whole,
 )
+from mtg_utils._card_ir.oracle.oracle_quantity import TIMES
 from mtg_utils._card_ir.oracle.oracle_target import (
     CALLED,
     NOUN,
@@ -117,14 +124,27 @@ _OBJECT: comb.Parser[Thing] = comb.alt(
 _WHO = comb.alt(lit("a player"), lit("an opponent"), lit("another player"))
 
 
+#: Phase's event for a deed of a player's, which it names beside.
+DOES = "PlayerPerformedAction"
+
+
 def _does(
-    verb: str, what: comb.Parser, *, an_object: bool = False, mode: str | None = None
+    verb: str,
+    what: comb.Parser,
+    *,
+    an_object: bool = False,
+    mode: str | None = None,
+    deed: str | None = None,
 ) -> comb.Parser[Said]:
     """``verb`` and ``what`` of a player: "you gain life", "a player gains life".
-    ``mode``: phase's event, where who does it is all it holds beside."""
+    ``mode``: phase's event, where who does it is all it holds beside, and the
+    ``deed`` of an event that is of several."""
     you = say("you", verb, what)
     they = say(_WHO, f"{verb}s", what)
-    of_you = {"mode": mode, "valid_target": {"type": "Controller"}} if mode else None
+    of_you: dict[str, object] | None = None
+    if mode is not None:
+        which = {"player_actions": [deed]} if deed else {}
+        of_you = {"mode": mode, "valid_target": {"type": "Controller"}, **which}
     return comb.alt(
         comb.value(Said(of_an_object=an_object, fields=of_you), you),
         comb.value(Said(of_an_object=an_object, by_a_player=True), they),
@@ -132,6 +152,46 @@ def _does(
 
 
 _A_SPELL = say(comb.alt(lit("another"), lit("an"), lit("a")), SPELL)
+#: Who casts it.
+_CASTS = comb.alt(
+    comb.value({"type": "Controller"}, lit("you cast")),
+    comb.value(Filter((), "Opponent").node(), lit("an opponent casts")),
+)
+_SPELL_TYPES: dict[str, str] = {
+    kind.lower(): kind for kind in (*PERMANENT_TYPES, *SPELL_TYPES)
+}
+_TYPES_OF_IT = separated(one_of(_SPELL_TYPES), " or ").map(lambda read: read[0])
+_CASTS_ONE = say(_CASTS, ARTICLE, _TYPES_OF_IT, "spell")
+_SO_CALLED = comb.seq(comb.tag(" "), say("with the same name", "as"), comb.tag(" "))
+_IN_THEIR_YARD = say(ARTICLE, "card in", "their graveyard")
+
+
+def _casts_a_namesake(s: str) -> tuple[Said, str] | None:
+    """ "An opponent casts a creature or planeswalker spell with the same name as a card
+    in their graveyard", as phase has it of your spell (Pyromancer Ascension)."""
+    casts = _CASTS_ONE.run(s)
+    alike = casts and _SO_CALLED.run(casts[1])
+    there = alike and _IN_THEIR_YARD.run(alike[1])
+    if not casts or not there:
+        return None
+    who, _a, types = casts[0]
+    kinds = [Filter((kind,)).node() for kind in types]
+    lies = {"type": "InZone", "zone": "Graveyard"}
+    theirs = {"type": "Owned", "controller": "TriggeringPlayer"}
+    card = Filter(("Card",), None, (lies, theirs)).node()
+    name = {"type": "SharesQuality", "quality": "Name", "reference": card}
+    of = {"type": "Or", "filters": kinds} if kinds[1:] else kinds[0]
+    both = [of, Filter((), None, (name,)).node()]
+    fields = {
+        "mode": "SpellCast",
+        "valid_card": {"type": "And", "filters": both},
+        "valid_target": who,
+    }
+    by_another = who != {"type": "Controller"}
+    said = Said(of_an_object=True, by_a_player=by_another, fields=fields)
+    return said, there[1]
+
+
 _ENERGY = say(comb.alt(lit("one or more"), COUNT), "{E}")
 #: What a player does.
 _BY_A_PLAYER = comb.alt(
@@ -141,7 +201,9 @@ _BY_A_PLAYER = comb.alt(
     _does("expend", COUNT),
     _does("get", _ENERGY),
     _does("sacrifice", _OBJECT, an_object=True),
+    comb.Parser(_casts_a_namesake),
     _does("cast", _A_SPELL, an_object=True),
+    _does("give", lit("a gift"), mode=DOES, deed="GiveGift"),
 )
 #: No other creature attacks beside it (CR 506.5).
 _ALONE = {"type": "Not", "condition": {"type": "MinCoAttackers", "minimum": 1}}
@@ -154,12 +216,13 @@ def _moves(to: str, origin: str | None = None) -> dict:
 
 _DIES = _moves("Graveyard", "Battlefield")
 #: What happens to one object, and what phase writes for it.
-_HAPPENS = one_of(
+_SIMPLY = one_of(
     {
         "enters or attacks": {**_moves("Battlefield"), "mode": "EntersOrAttacks"},
         "enters": _moves("Battlefield"),
         "dies": _DIES,
         "attacks alone": {"mode": "Attacks", "condition": _ALONE},
+        "attacks or blocks": {"mode": "AttacksOrBlocks"},
         "attacks": {"mode": "Attacks"},
         "blocks": {"mode": "Blocks"},
         "becomes tapped": {"mode": "Taps"},
@@ -167,6 +230,19 @@ _HAPPENS = one_of(
         "is turned face up": {"mode": "TurnFaceUp"},
     }
 )
+
+
+def _tapped_for(origin: str) -> dict:
+    paid = {"type": "TapCreatures", "origin": origin}
+    return {"mode": "Taps", "tap_cause": {"type": "CostPayment", "kind": paid}}
+
+
+#: The additional costs that tap creatures (CR 702.194a, 702.78a), by phase's word.
+_TAPPING_COSTS = one_of({"teamwork": "Teamwork", "conspire": "Conspire"})
+_TO_PAY = say("becomes tapped", "to pay", ARTICLE, _TAPPING_COSTS, "cost").map(
+    lambda read: _tapped_for(read[1])
+)
+_HAPPENS = comb.alt(_TO_PAY, _SIMPLY)
 
 
 def _happens(read: list) -> Said:
@@ -209,7 +285,23 @@ def _deals(read: list) -> Said:
     return Said(of_an_object=True, on_a_player=whom is not None, fields=fields)
 
 
+#: "one or more +1/+1 counters are", "a +1/+1 counter is": what the event puts.
+_COUNTERS_ARE = comb.alt(
+    say("one or more", ANY_COUNTER_NOUN, "are"), say(ARTICLE, ANY_COUNTER_NOUN, "is")
+).map(lambda read: read[-1])
+
+
+def _put_on(read: list) -> Said:
+    """Of counters of any kind phase says beside it that they come in a batch, which
+    this grammar does not tell."""
+    kind, thing = read
+    of = {"valid_card": thing.node, "counter_filter": {"counter_type": kind}}
+    fields = {"mode": "CounterAdded", **of} if kind else None
+    return Said(of_an_object=True, fields=fields)
+
+
 _TO_AN_OBJECT = comb.alt(
+    say(_COUNTERS_ARE, "put on", _OBJECT).map(_put_on),
     say(_OBJECT, _HAPPENS).map(_happens),
     say(_OBJECT, _DEALT, comb.value(_DIES, lit("dies"))).map(_dies_of_it),
     say(_OBJECT, _DEALS).map(_deals),
@@ -248,6 +340,13 @@ _IN_TURNS = comb.alt(
 )
 
 
+#: "This ability triggers only twice each turn", as phase limits a trigger; once a turn
+#: is a limit of another name there.
+TIMES_A_TURN = say("this ability triggers only", TIMES, "each turn").map(
+    lambda read: {"type": "MaxTimesPerTurn", "max": read[0]}
+)
+
+
 def _first_time(words: str) -> tuple[dict | None, str] | None:
     """ "whenever you gain life for the first time each turn,", "... during each of your
     turns,": the fields of the event. Phase says "the first time" of a turn as an
@@ -259,6 +358,85 @@ def _first_time(words: str) -> tuple[dict | None, str] | None:
     ((said,), _), ((_space, beside, _comma), rest) = first, turns
     once = {"constraint": {"type": "OncePerTurn"}, **beside}
     return said.fields and {**said.fields, **once}, rest
+
+
+# ── The next time it happens this turn ───────────────────────────────────────
+
+#: What a trigger holds beside its event, as phase writes one that waits.
+_HOLDS_NOTHING = (
+    "execute",
+    "origin",
+    "destination",
+    "phase",
+    "description",
+    "constraint",
+    "condition",
+)
+_AT_REST: dict = {
+    **dict.fromkeys((*ABOUT, *_HOLDS_NOTHING)),
+    **dict.fromkeys(("optional", "secondary", "batched"), False),
+    "trigger_zones": [],
+    "damage_kind": "Any",
+}
+_BY_YOU = {"valid_target": {"type": "Controller"}}
+#: An ability by its keyword, as phase tells an activation of one apart from any other
+#: (its ``AbilityTag``: CR 702.142a, 702.177a, 702.107a).
+_TAGGED = say(
+    one_of({"a boast": "Boast", "an exhaust": "Exhaust", "an outlast": "Outlast"}),
+    "ability",
+).map(lambda read: {"mode": {"KeywordAbilityActivated": {"type": read[0]}}})
+_AN_ABILITY = comb.alt(
+    _TAGGED,
+    comb.value(
+        {"mode": "LoyaltyAbilityActivated", **_BY_YOU}, say("a loyalty", "ability")
+    ),
+    comb.value({"mode": "AbilityActivated", **_BY_YOU}, lit("an ability")),
+)
+_NOT_FOR_MANA = comb.value(
+    {"condition": {"type": "ActivatedAbilityIsNonMana"}},
+    comb.seq(comb.tag(" "), say("that isn't", "a mana ability")),
+)
+
+
+def _of_these(kinds: list[str]) -> dict:
+    """The filter of "an instant or sorcery": one kind, or any of them."""
+    (one, *more) = nodes = [Filter((kind,)).node() for kind in kinds]
+    return {"type": "Or", "filters": nodes} if more else one
+
+
+def _next_activated(s: str) -> tuple[tuple[dict, str], str] | None:
+    """ "activate an exhaust ability that isn't a mana ability"."""
+    read = comb.preceded(comb.tag("activate "), _AN_ABILITY).run(s)
+    if read is None:
+        return None
+    fields, rest = read
+    beside = _NOT_FOR_MANA.run(rest)
+    fields, rest = ({**fields, **beside[0]}, beside[1]) if beside else (fields, rest)
+    return (fields, "ability"), rest
+
+
+def _next_cast(read: list) -> tuple[dict, str]:
+    cast = {"mode": "SpellCast", "valid_card": _of_these(read[1]), **_BY_YOU}
+    return cast, "spell"
+
+
+def _waits_for(trigger: dict) -> dict:
+    return {"type": "WhenNextEvent", "trigger": trigger, "or_trigger": None}
+
+
+#: "when you next activate an exhaust ability that isn't a mana ability this turn,",
+#: "when you next cast an instant or sorcery spell this turn,": phase's condition that
+#: waits for it, and what the event is of.
+WHEN_YOU_NEXT = say(
+    "when you next",
+    comb.alt(
+        comb.Parser(_next_activated),
+        say("cast", ARTICLE, _TYPES_OF_IT, "spell").map(
+            lambda read: _next_cast(read[-2:])
+        ),
+    ),
+    "this turn,",
+).map(lambda read: (_waits_for({**_AT_REST, **read[0][0]}), read[0][1]))
 
 
 #: When what waits is done: phase's ``DelayedTriggerCondition``.
@@ -388,6 +566,41 @@ def type_whose_turn(rec: dict) -> bool:
     return any(done)
 
 
+# ── A part of the event phase left out ───────────────────────────────────────
+
+
+def _only_adds(name: str, said: object, typed: object) -> bool:
+    """Whether ``said`` is what phase has in the field ``name`` and a part beside it."""
+    if name == "tap_cause":
+        return typed is None
+    if not isinstance(said, dict) or said.get("type") != "And":
+        return False
+    return said["filters"][0] == typed
+
+
+def _left_out(trig: dict) -> dict:
+    """The fields of the event of ``trig`` of which phase has the rest: the cost a
+    permanent is tapped for (OUR slot, ``slots.SLOTS``), the name a spell shares."""
+    told = event_of(str(trig.get("description") or "")) or {}
+    more = {name: said for name, said in told.items() if trig.get(name) != said}
+    adds = all(_only_adds(name, said, trig.get(name)) for name, said in more.items())
+    return more if adds else {}
+
+
+def leaves_a_part(trig: dict) -> bool:
+    return bool(_left_out(trig))
+
+
+def type_the_part_left_out(rec: dict) -> bool:
+    """Each such part put on its trigger."""
+    done = False
+    for trig in triggers(rec.get("triggers")):
+        more = _left_out(trig)
+        trig.update(more)
+        done = done or bool(more)
+    return done
+
+
 # ── The "if" right behind the event (CR 603.4) ───────────────────────────────
 
 #: What stands behind a joining word inside one condition: "three or more", "white and
@@ -487,4 +700,4 @@ def asked_of_the_spell(words: str) -> str:
 
 
 #: The turn last: it is laid beside the condition that stands there.
-RULES = (type_the_if_behind_the_event, type_whose_turn)
+RULES = (type_the_if_behind_the_event, type_whose_turn, type_the_part_left_out)

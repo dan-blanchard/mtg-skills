@@ -151,10 +151,11 @@ def test_other_words_of_a_take_are_not_read(was, now, read):
     assert typed["destination"] == "Hand"
 
 
-@pytest.mark.parametrize("card", ["Coralhelm Chronicler", "You Meet in a Tavern"])
-def test_a_take_with_a_word_nobody_reads_stays_parked(card):
-    """ "A card with a kicker ability"; "any number of creature cards"."""
-    parked = {n.get("name") for n in _nodes(corrected_record(_record(card)))}
+# invariant: a take with a word nobody reads stays parked
+def test_a_take_with_a_word_nobody_reads_stays_parked():
+    """ "A card with a kicker ability"."""
+    chronicler = corrected_record(_record("Coralhelm Chronicler"))
+    parked = {n.get("name") for n in _nodes(chronicler)}
     assert "dig_from_among_filter" in parked
 
 

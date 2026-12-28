@@ -10,6 +10,7 @@ from dataclasses import replace
 import pytest
 
 from mtg_utils import testkit
+from mtg_utils._analysis import value_readout
 from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import animated as an
@@ -218,6 +219,7 @@ def _ability(name, unit):
     return link, card
 
 
+# invariant: the older hand ranges; Rampaging Geoderm's stands in the test below
 @pytest.mark.parametrize(
     ("name", "unit", "low", "high"),
     [
@@ -232,7 +234,6 @@ def _ability(name, unit):
             0.612,
         ),  # the step on the same creature, 2026-12-25
         ("Hand of Vecna", 2, 1.28, 2.09),  # the step on the same creature, 2026-12-25
-        ("Rampaging Geoderm", 0, 0.48, 0.80),
         (
             "Triton Wavebreaker",
             0,
@@ -246,6 +247,25 @@ def test_a_boost_of_the_wearer_is_near_its_hand_figure(name, unit, low, high):
     got = ab.link_ability_boost(link, card, LIMITED)
     assert low <= got.value <= high
     assert got.status == "quick pass"
+
+
+def test_a_boost_with_a_counter_instead_on_a_battle_is_near_its_hand_figure():
+    """ "Target attacking creature gets +1/+1 until end of turn. If it's attacking a
+    battle, put a +1/+1 counter on it instead": the line's one hand figure, now that
+    both halves are on the card: the boost of a turn is the larger part of it, and
+    never both of one attack."""
+    card = testkit.test_card("Rampaging Geoderm")
+    (turn,) = (k for k in bi.card_boost_links(card) if k.held == "turn")
+    boost = ab.link_ability_boost(turn, card, LIMITED)
+    (line,) = (
+        one.value
+        for family in value_readout.card_readout(card, LIMITED).families
+        for one in family.figures
+        if (family.family, one.unit) == ("boosts", "points of win chance")
+    )
+    assert 0.48 <= line <= 0.80
+    assert line / 2 < boost.value < line
+    assert boost.status == "quick pass"
 
 
 def test_the_wearer_on_another_card_waits_for_an_equipment_of_yours():

@@ -234,9 +234,10 @@ def test_a_condition_left_out_keeps_its_word(name, family, word):
 
 # invariant: the gate as it was, shown on a card phase still parks
 def test_a_parked_trigger_is_left_out():
-    """Rampaging Geoderm's attack trigger holds a clause phase parked (the gate
-    ``residue``): the table's rows never read it (a parse gap is closed in the tree)."""
-    card = testkit.test_card("Rampaging Geoderm")
+    """The trigger of Gimli, Mournful Avenger holds a clause phase parked ("When this
+    ability resolves for the third time this turn", the gate ``residue``): the table's
+    rows never read it (a parse gap is closed in the tree)."""
+    card = testkit.test_card("Gimli, Mournful Avenger")
     links = [lk for lk in bo.card_boost_links(card) if "residue" in lk.gates]
     assert links
     assert not any(qp.admits(lk) for lk in links)

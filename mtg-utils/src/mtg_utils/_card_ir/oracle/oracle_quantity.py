@@ -24,14 +24,17 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     lit,
     map_opt,
     one_of,
+    only_behind,
     say,
     separated,
 )
 from mtg_utils._card_ir.oracle.oracle_target import (
     CALLED,
     NOUN,
+    SPELLS,
     Filter,
     already_named,
+    counted_kinds,
     filters,
     joined,
     most_among,
@@ -153,7 +156,8 @@ def _objects(ctx: ParseContext) -> comb.Parser[dict]:
         cards = any(_zoned(f) or _CARD.types[0] in f.types for f in kinds)
         return None if cards else _ref("ObjectCount", filter=joined(kinds))
 
-    return map_opt(say(filters(ctx), comb.opt(lit("on the battlefield"))), count)
+    here = comb.opt(lit("on the battlefield"))
+    return map_opt(say(counted_kinds(ctx), here), count)
 
 
 def _zoned(kind: Filter) -> bool:
@@ -252,17 +256,19 @@ def _devoured(ctx: ParseContext) -> comb.Parser[dict]:
     return map_opt(say(NOUN, _itself(ctx), "devoured"), count)
 
 
-def _doors(ctx: ParseContext) -> comb.Parser[dict]:
+_DOORS_AMONG = say("unlocked", comb.alt(lit("doors"), lit("door")), "among")
+
+
+def unlocked_doors(ctx: ParseContext) -> comb.Parser[dict]:
     """ "Unlocked doors among Rooms you control": the halves of those that are
     unlocked (CR 709.5c), a slot of ours. A Room may have two."""
 
-    def count(read: list) -> dict | None:
+    def count(read: tuple) -> dict | None:
         _door, (kinds, _joints) = read
         rooms = all(f.types == ({"Subtype": "Room"},) and not _zoned(f) for f in kinds)
         return _ref("UnlockedDoorCount", filter=joined(kinds)) if rooms else None
 
-    door = comb.alt(lit("doors"), lit("door"))
-    return map_opt(say("unlocked", door, "among", filters(ctx)), count)
+    return map_opt(only_behind(_DOORS_AMONG, lambda: filters(ctx)), count)
 
 
 # ── What happened in a turn ──────────────────────────────────────────────────
@@ -315,7 +321,6 @@ SPELL_KIND = comb.alt(
     _SPELL_TYPE.map(lambda types: tuple((t, None) for t in types)),
     map_opt(separated(COLOR, *ANY_OF), _of_a_color),
 )
-SPELLS = comb.alt(lit("spells"), lit("spell"))
 _HAND = {"type": "InZone", "zone": "Hand"}
 
 
@@ -401,7 +406,7 @@ def counted(ctx: ParseContext) -> comb.Parser[dict]:
         kinds = (
             _buried(ctx),
             _devoured(ctx),
-            _doors(ctx),
+            unlocked_doors(ctx),
             _DEEDS,
             comb.Parser(_spells_you_cast),
             _objects(ctx),
@@ -494,7 +499,7 @@ _PROPERTY = {"Power": "Power", "Toughness": "Toughness", "ObjectManaValue": "Man
 
 # ── The whole amount ─────────────────────────────────────────────────────────
 
-_TIMES = one_of({"twice": 2, "three times": 3})
+TIMES = one_of({"twice": 2, "three times": 3})
 
 
 def times(factor: int, counted_: dict) -> dict:
@@ -586,4 +591,4 @@ def _amount(ctx: ParseContext, its: dict[str, str]) -> comb.Parser[dict]:
     more = say(NUMBER, "plus", one).map(
         lambda read: {"type": "Offset", "inner": read[1], "offset": read[0]}
     )
-    return comb.alt(say(_TIMES, one).map(lambda read: times(*read)), more, one)
+    return comb.alt(say(TIMES, one).map(lambda read: times(*read)), more, one)

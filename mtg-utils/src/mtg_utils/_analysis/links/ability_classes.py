@@ -1521,6 +1521,20 @@ def _own_flash(u: dict) -> bool:
     )
 
 
+#: The card itself cast again, from a graveyard or from exile.
+ITSELF_AGAIN = "static:GraveyardCastPermission/self"
+
+
+def _again_by_its_keyword(card: dict, u: dict, rules: Rules) -> Ability | None:
+    """The line that lets the card be cast from the graveyard by a keyword whose second
+    cast has a number ("using its warp ability"): the casts it allows are among those
+    that number counts, so it is that number's; ``None`` where there is none."""
+    answered = _second_cast_keyword(card, u["face"], str(u.get("variant") or ""), rules)
+    if answered is None or answered.cls != A:
+        return None
+    return replace(answered, unit=u["unit"], keyword="")
+
+
 def _learned_static(u: dict) -> str:
     """The learned kind of a static or a replacement that changes the rules while
     in play (``learned_lines.json``' ``statics``), or ``""``. Read ahead is a
@@ -1535,7 +1549,7 @@ def _learned_static(u: dict) -> str:
         types = set(u.get("types") or ())
         return NO_BODY if types == {"Land"} else ""  # its own body's
     if group == "static:GraveyardCastPermission" and u["affected"] == "SelfRef":
-        return f"{group}/self"  # the card itself again, from a graveyard or exile
+        return ITSELF_AGAIN
     if u.get("variant") == TAPPED and {"Creature", "Land"} & set(u.get("types") or ()):
         return ""  # its body's to read; a land's is the mana number's
     if group == "replacement:Choose" and "Saga" not in (u.get("subtypes") or ()):
@@ -2538,6 +2552,12 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             # the bestowed casting's line: its other half's zero answer is its own
             sub = f"{ZERO}: {bi.BESTOWED_NO_MORE}"
             out.append(Ability(u["face"], u["unit"], A, sub, A, "boost", 0.0, STATED))
+            continue
+        again = (
+            _again_by_its_keyword(card, u, rules) if learned == ITSELF_AGAIN else None
+        )
+        if again is not None:
+            out.append(again)
             continue
         if learned:
             line = _learned_line(

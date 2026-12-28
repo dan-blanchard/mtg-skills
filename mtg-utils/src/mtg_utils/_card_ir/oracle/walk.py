@@ -171,9 +171,8 @@ def _mode(rec: dict, node: dict) -> str | None:
     modes = rec.get("abilities") or ()
     if len(said) != len(modes) or node.get("description"):
         return None
-    return next(
-        (str(w) for w, mode in zip(said, modes, strict=True) if mode is node), None
-    )
+    own = (w for w, mode in zip(said, modes, strict=True) if mode is node)
+    return next((doc.past_its_name(str(w)) for w in own), None)
 
 
 def _left_over(rec: dict, node: dict) -> str | None:
