@@ -544,6 +544,8 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-28: [what the second full reading found](0070/2026-12-28-what-the-second-full-reading-found.md)
 - 2026-12-28: [the numbers sixty cards were missing](0070/2026-12-28-the-numbers-sixty-cards-were-missing.md)
 - 2026-12-28: [what the review of the second full reading's mends asked](0070/2026-12-28-what-the-review-of-reading-b-asked.md)
+- 2026-12-28: [a line your attack sets off is read by its own count](0070/2026-12-28-a-line-your-attack-sets-off-is-read-by-its-own-count.md)
+- 2026-12-28: [who kept the card, costs in words, and six more patterns](0070/2026-12-28-who-kept-the-card-and-costs-in-words.md)
 
 ## Consequences
 
