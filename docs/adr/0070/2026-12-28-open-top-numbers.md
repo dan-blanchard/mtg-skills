@@ -1,6 +1,6 @@
 # The heaviest open rows whose number is wrong, limited alone
 
-Seventy rows of the last full readings, by shape. Four are mended here, eight were gone on this base; what is left stands in
+Seventy rows of the last full readings, by shape. Three are mended here, six were gone on this base; what is left stands in
 the backlog.
 
 - **A discard its own casts made.** "Draw a card. Then discard a card unless you control another creature with power 2 or
