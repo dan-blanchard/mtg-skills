@@ -504,6 +504,8 @@ def test_a_use_brings_what_its_words_say(card, family, part, low, high):
     ],
     ids=lambda x: x["name"] if isinstance(x, dict) else "",
 )
+# invariant: every card still here says so on the base too (Splitskin Doll's went: its
+# discard is counted now)
 def test_a_figure_off_by_a_quarter_says_which_way(card, family, part, way, of):
     said = _errs(_words(card, family, part))
     assert [word for word in said if word.startswith(way) and of in word]
