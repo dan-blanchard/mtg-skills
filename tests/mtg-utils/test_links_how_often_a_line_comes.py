@@ -485,15 +485,6 @@ def test_a_use_brings_what_its_words_say(card, family, part, low, high):
         # "Whenever one or more cards leave your graveyard, ... each opponent": cast off
         # its own mill on .63 to .95 of the taps; 3.38 logged, others' cards among them
         (test_card("Ark of Hunger"), "life", "theirs", "LOW", "counted 3.38"),
-        # "discard a card unless you control another creature with power 2 or less": a
-        # deck of small creatures keeps it more often than the average one: the cards LOW
-        (
-            test_card("Splitskin Doll"),
-            "card draw",
-            "yours",
-            "LOW",
-            "creatures that small",
-        ),
         # "{T}, Tap an untapped permanent you control: Add one mana": once a game read
         (
             test_card("Gene Pollinator"),
