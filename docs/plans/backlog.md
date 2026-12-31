@@ -6905,6 +6905,13 @@ headroom and parked items.
 - **Inalla's zone word** ("if Inalla is in the command zone or on the battlefield") is true whenever the ability can matter, and reads as a condition: one firing for a repeating maker, LOW. The Sibsig Ceremony's `WasCast` is a real condition
   ("if you cast it" is false for a token and for a creature put into play, its own Zombie among them): the share of your
   creatures that arrive cast is what it wants, and no file holds it.
+- **The counts behind the heaviest open rows: what the slice `open-top-2d` left** (2026-12-31; ADR-0070's amendment "what the logs say
+  of the heaviest open rows"; `impact/open-top-2d/left.tsv`). Counts to run: the plays of cards an own ability exiled (Tinybones, Bauble
+  Burglar; Azula, Cunning Usurper). Counted and read by nobody yet: the halves of split and Adventure cards have ids of their own in the
+  logs, so each half's casts can stand in the place of its kind's (`own_casts.halves`; Burn Together .44 of the copies, read .58); the
+  cards a cast of a return spell with modes, a gift or a copied cast brings back (Decoy Ploy 1.62, Gravedig .70, Consumed by Greed .37,
+  Dig Up the Body 1.62); 31 lighter return spells stand on the average cast. The general delivered share is taken of a counted size
+  (LOW by a twentieth). Hexgold Slith's energy payments show in no number of the log and stand on another card's rate.
 
 ## From slice `life-amounts`
 

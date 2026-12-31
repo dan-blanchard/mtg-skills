@@ -5,6 +5,8 @@ import pytest
 
 from mtg_utils import testkit
 from mtg_utils._analysis import value_readout as vr
+from mtg_utils._analysis.links import own_casts, own_counts
+from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import BOARDS
 
 LIMITED = BOARDS["limited"]
@@ -78,6 +80,17 @@ def test_a_discard_is_made_as_often_as_counted(name, least, most):
 )
 def test_a_return_brings_back_as_many_as_counted(name, least, most):
     assert least < _of(name, "card draw", "yours") < most
+
+
+def test_only_a_return_made_at_every_cast_reads_the_count():
+    """Urborg Repossession, as printed: its kicked return is under a condition."""
+    card = testkit.test_card("Urborg Repossession")
+    board = own_casts.on(card, LIMITED, 1)
+    sizes = {
+        link.conditional: own_counts.size_of_a_use(card, link, board, own_counts.CARDS)
+        for link in card_draw_links(card)
+    }
+    assert sizes == {False: pytest.approx(1.5153), True: None}
 
 
 def test_a_life_total_above_its_start_is_the_cards_own_turns():

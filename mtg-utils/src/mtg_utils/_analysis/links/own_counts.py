@@ -512,20 +512,20 @@ def _its_part(card: dict, link: object) -> float | None:
     """What ``link`` has of the cards one cast of its spell brought back
     (:data:`RETURNED`), ``None`` where nobody counted them: the returns made at every
     cast share them alike ("up to one target creature card, up to one target Vehicle
-    card"), and one under a condition has nothing beside them, for the count holds its
-    card already. (LOW by a twentieth: the share of uses that are delivered, which the
-    count holds, is taken of every draw.)"""
+    card"); one under a condition reads none (a kicked cast is read as a card of its
+    own, both returns made at each). (LOW by a twentieth: the share of uses that are
+    delivered, which the count holds, is taken of every draw.)"""
     from mtg_utils._analysis.links.draws import card_draw_links
 
     entry, seen = _entry(card) or {}, cast("Any", link)
-    if RETURNED not in entry or not _enough(entry):
+    if RETURNED not in entry or seen.conditional or not _enough(entry):
         return None
     always = [
         one
         for one in card_draw_links(card)
         if _brings_back(one) and one.unit == seen.unit and not one.conditional
     ]
-    return 0.0 if seen.conditional and always else entry[RETURNED] / max(1, len(always))
+    return entry[RETURNED] / len(always) if always else None
 
 
 def met(card: dict, link: object, board: Board) -> float | None:
