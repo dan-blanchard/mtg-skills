@@ -1376,6 +1376,9 @@ def _sides(row: str, board: Board, turn: int, *, once: bool, colours: int) -> Si
         counted = float(kind != "theirs"), 0.0 if kind == "yours" else others
     elif row == TAPPED_FOR_MANA:
         counted = _tapped_for_mana(turn), 0.0
+    elif row == aimed.LEAVES_ALIVE:
+        # a round's, whole, on the turn a card comes too
+        counted = 0.0, board.your_creatures_leaving(row, turn)
     elif who == COMBAT:
         blocking = board.combat_rate(kind, attacking=False)
         counted = board.combat_rate(kind) - blocking, blocking

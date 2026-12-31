@@ -718,22 +718,29 @@ STATED = inputs()["stated"]["play_off_the_top"]["value"]
 @pytest.mark.parametrize(
     ("name", "mana_value", "stays"),
     [
-        # "As long as The Lunar Whale attacked this turn, you may play the top
-        # card of your library." ({3}{U} Vehicle)
-        ("The Lunar Whale", 4, "other"),
         # "As long as The Reality Chip is attached to a creature, you may play
         # lands and cast spells from the top of your library." ({1}{U})
         ("The Reality Chip", 2, "creature"),
     ],
 )
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+# invariant: a condition that is no attack of the card's own keeps the one value
 def test_a_gated_play_off_the_top_reads_the_value(board, name, mana_value, stays):
     """Counted once (a gated repeatable link), the stated cards at the cast,
-    times the one value: The Lunar Whale 0.70 x 0.5 x 0.6888 = 0.2411 on
-    limited (it read 0.3444, no condition)."""
+    times the one value."""
     hand = COND * STATED * cast_by(mana_value, board, stays)
     got = cards_gained(test_card(name), board)
     assert got == pytest.approx(hand, rel=WITHIN)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_play_off_the_top_gated_by_its_own_attack_comes_with_each_attack(board):
+    """ "As long as The Lunar Whale attacked this turn, you may play the top card of your
+    library." ({3}{U} Vehicle): the stated cards on each turn it is out after the one it
+    comes, on the board's share of them that it attacks."""
+    out = sum(w for _t, w in turn_weights(4, board, "other", 1))
+    got = cards_gained(test_card("The Lunar Whale"), board)
+    assert got == pytest.approx(STATED * board.attack_rate * out, rel=WITHIN)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)

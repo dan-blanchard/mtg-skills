@@ -168,11 +168,12 @@ def test_a_search_takes_the_deciding_puts_condition():
     assert not qp.admits(link)
 
 
-#: The head's own values (c392686a8; the review's 1.3619 and 1.4745), each inside a
-#: two-sided 1% range.
+#: Each inside a two-sided 1% range. They come whether wanted or not, so at the share of
+#: any three extra mana of that turn (.48 to .41 of each on turns 4 to 7), no ritual's:
+#: 1.389 and 1.475 before.
 _IF_CAST_LIMITED = {
-    "Iridescent Tiger": 1.388603,
-    "Coal Stoker": 1.474547,
+    "Iridescent Tiger": 0.855044,
+    "Coal Stoker": 0.912892,
 }  # from the code
 
 

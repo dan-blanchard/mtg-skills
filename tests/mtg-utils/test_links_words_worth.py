@@ -57,11 +57,14 @@ def test_an_attacks_count_of_creatures_with_counters() -> None:
 
 
 def test_mana_an_entering_creature_adds_under_a_condition() -> None:
-    # Flamecache Gecko's {B}{R} is Burning-Tree Emissary's {R}{G}, on the turns an
-    # opponent lost life: counted by turn (.35 over a two-drop's), not the .7 (G698)
+    # Flamecache Gecko's {B}{R}: a two-drop's two mana at the ritual's share, 1.635
+    # (q5b/hand.py), on the turns an opponent lost life: counted by turn (.35 over a
+    # two-drop's), not the .7 (G698). Its player waits for that turn with a use in hand
     gecko = mana_with_a_use(test_card("Flamecache Gecko"), LIMITED).yours
+    assert _near(gecko, 0.35 * 1.634778)
+    # Burning-Tree Emissary asks nothing, and its {R}{G} comes wanted or not
     emissary = mana_with_a_use(test_card("Burning-Tree Emissary"), LIMITED).yours
-    assert _near(gecko, 0.35 * emissary)
+    assert gecko < emissary < 1.634778 / 2
 
 
 @pytest.mark.parametrize(

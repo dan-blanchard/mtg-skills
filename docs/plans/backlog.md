@@ -9719,3 +9719,15 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **Consign // Oblivion's second half** (aftermath) is read by nobody, and no second cast is counted for it.
 - **"Unless they pay life" beside a return or an exile** reads the payment at the condition value, and the other arm too (Athreos, God of
   Passage): the payment is the rest of it, as damage is since this slice.
+## Left by `open-top-2b` (2026-12-31; ADR-0070's amendment "what a card's own lines bring each other, and mana nobody waited for")
+
+- **How often a creature attacks is one number for all** (`Board.attack_rate`): The Lunar Whale's play on each turn it attacks is LOW for a
+  flyer. A count by size and evasion would serve every "whenever this creature attacks".
+- **More than three extra mana at once** is worth the table's three (`mana_use_share.json`): Iridescent Tiger's five, LOW.
+- **A creature whose mana pays its own cost back** (Burning-Tree Emissary) may be held for the turn of a second spell: it reads any two extra
+  mana's share, LOW. Row Q5.4's note in `quick_pass.json` (written by its script) still says that an enters reads the ritual's.
+- **"You may pay life. If you do, draw a card"** is taken as always paid on Raiders' Spoils, at the one condition value on Call of the Ring;
+  Gix, Yawgmoth Praetor holds no life for it at all. One reading for the three.
+- **A delayed trigger asks its event for an attack and for its own creature's hit alone**: Mistway Spy (a creature of yours hits), Warhost's
+  Frenzy and Waltz of Rage (a creature of yours dies) still draw once a use.
+- **How many of the cards a card sets aside are played** is the ladder's half, not a count (Tinybones, Bauble Burglar).

@@ -248,8 +248,9 @@ def test_an_exile_that_waits_for_one_of_two_kickers_had_its_target():
     [
         # extort's gain 1.19 less 2 x 1.42 offers x .7 taken x .95: -.71
         ("The Kingpin of Crime", -0.8, -0.6),
-        # .607 cards drawn at 2 life each
-        ("Call of the Ring", -1.3, -1.1),
+        # 2.14 cards drawn at 2 life each: 3.22 choices of a Ring-bearer, one an upkeep
+        # as logged, x .7 taken x .95 (.607 while the choice was read once a game)
+        ("Call of the Ring", -4.7, -3.9),
     ],
 )
 def test_life_offered_as_a_line_resolves_is_paid_as_often_as_taken(name, low, high):

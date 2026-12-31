@@ -721,11 +721,14 @@ def _tapped_by_its_own(link: ManaLink, card: dict) -> ManaLink:
     Eldrazi Spawn), the ability of each of them there: used on every own turn, by as
     many as are out, a creature from the turn after (CR 302.6); so is one handed to
     every creature of yours, by the average deck's count of them (HIGH: one that attacks
-    is not tapped for mana). Handed to any other kind the card does not make, or by one
-    of its options alone, it stays one tap a game. "Whenever you tap a creature for
-    mana" on a card that makes a land of yours a creature goes off as that land is
-    tapped, once on every own turn (Badgermole Cub); "whenever you tap a land for mana"
-    as each of your lands is, all of them on every own turn."""
+    is not tapped for mana); so is one handed to a kind the card itself is, by the card
+    alone ("Each land and Ally you control has ..." on an Ally; LOW by the others of the
+    kind), and two mana handed to each of your lands, by one of them, on every own turn
+    (LOW: a dear spell is paid with more). Handed to any other kind the card does not
+    make, or by one of its options alone, it stays one tap a game. "Whenever you tap a
+    creature for mana" on a card that makes a land of yours a creature goes off as that
+    land is tapped, once on every own turn (Badgermole Cub); "whenever you tap a land
+    for mana" as each of your lands is, all of them on every own turn."""
     from mtg_utils._analysis.links import token_counts
     from mtg_utils._analysis.links.deaths import _narrowing
 
@@ -739,13 +742,18 @@ def _tapped_by_its_own(link: ManaLink, card: dict) -> ManaLink:
         lands = replace(link, amount=None, counts="lands")
         return replace(lands, unpriced=(), rated_by="enchanted")
     handed = (link.delivery, link.kind) == ("granted:activated", "mana")
-    if not handed or not link.tap or link.amount != 1 or link.back_face:
+    if not handed or not link.tap or link.back_face:
+        return link
+    if link.on_land and _held_by_your_lands(link, card):
+        return replace(link, unpriced=(), rated_by="enchanted")
+    if link.amount != 1:
         return link
     for tree in trees_for(dict(card)):
         for unit in tree.units if tree.name == link.card else ():
             mods = list_field(unit.node, "modifications")
             to = getattr(unit.node, "affected", None)
-            if filter_controller(to) != "You" or not any(
+            its_own = link.creature and fed.names_itself(card, to)
+            if not (its_own or filter_controller(to) == "You") or not any(
                 tag_of(mod) == "GrantAbility" for mod in mods
             ):
                 continue
@@ -765,7 +773,24 @@ def _tapped_by_its_own(link: ManaLink, card: dict) -> ManaLink:
                 key = _HANDED + having.YOURS + having.AND.join(asked)
                 sick = not token_counts.makes_things(card, kind)
                 return replace(link, unpriced=(), amount=None, counts=key, sick=sick)
+            if its_own:
+                return replace(link, unpriced=(), delivery="activated", sick=True)
     return link
+
+
+def _held_by_your_lands(link: ManaLink, card: dict) -> bool:
+    """Whether a static of the card's own hands ``link``'s ability to every land of
+    yours ("Lands you control have ..."): one is there on each of your turns."""
+    at = gates.unit_of(card, link)
+    if at is None or (unit := at[0].units[at[1]]).origin != "static":
+        return False
+    to = getattr(unit.node, "affected", None)
+    return (
+        filter_controller(to) == "You"
+        and filter_core_types(to) == ("Land",)
+        and not filter_subtypes(to)
+        and not filter_predicates(to)
+    )
 
 
 def _taps_any_land(link: ManaLink, card: dict) -> bool:

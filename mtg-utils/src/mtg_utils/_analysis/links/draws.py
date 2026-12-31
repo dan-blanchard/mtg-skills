@@ -59,6 +59,7 @@ from mtg_utils._analysis.links.deaths import (
     ability_blockers,
     card_blockers,
     delivery_blockers,
+    has_haste,
     host_side,
     line_key,
     ultimate_cost,
@@ -795,6 +796,10 @@ class DrawLink:
     #: combat damage to a player this turn ("Whenever that creature deals combat damage
     #: to a player this turn, you draw a card").
     its_hit: bool = False
+    #: The creature types ("Subtype:Kraken|Merfolk") whose attacks a delayed trigger of
+    #: the use waits for that turn, each attack another gain ("until end of turn,
+    #: whenever a Kraken, Leviathan, ... attacks, draw a card"); ``""`` for any other.
+    attack_of: str = ""
     #: Whether a play is without paying its mana cost.
     free: bool = False
     #: The greatest mana value a spell cast from a graveyard may have ("mana value 4
@@ -1914,6 +1919,7 @@ def _base(
         "verb": verb,
         "delivery": "delayed" if step.delayed else way.delivery,
         "its_hit": step.delayed and _waits_for_its_hit(root, node),
+        "attack_of": _waits_for_an_attack(root, node) if step.delayed else "",
         "of_opponents": _of_opponents(unit),
         # once where it happens only as its controller gives up the card
         # itself for it as the ability resolves (``terms.ends_its_card``),
@@ -5359,6 +5365,25 @@ def _waits_for_its_hit(root: object, node: object) -> bool:
     )
 
 
+def _waits_for_an_attack(root: object, node: object) -> str:
+    """:attr:`DrawLink.attack_of` of an instruction inside a delayed trigger."""
+    trigger = getattr(delayed_trigger_conditions(root).get(id(node)), "trigger", None)
+    if getattr(trigger, "mode", None) != "Attacks":
+        return ""
+    watched = getattr(trigger, "valid_card", None)
+    arms = list_field(watched, "filters") if tag_of(watched) == "Or" else (watched,)
+    kinds = [filter_subtypes(arm) for arm in arms]
+    others = any(
+        filter_controller(arm) not in (None, "You")
+        or filter_core_types(arm)
+        or list_field(arm, "properties")
+        for arm in arms
+    )
+    if others or not all(len(kind) == 1 for kind in kinds):
+        return ""
+    return "Subtype:" + "|".join(name for kind in kinds for name in kind)
+
+
 def second_of(unit: AbilityUnit, node: object) -> str:
     """:attr:`DrawLink.second_of` of an instruction of a trigger on permanents of yours
     entering, ``""`` for any other or a kind no file counts."""
@@ -5544,7 +5569,7 @@ def _static_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[DrawLink]:
             if narrowed and (buried or mode == "TopOfLibraryCastPermission")
             else ()
         )
-        yield DrawLink(
+        link = DrawLink(
             card=tree.name,
             route="play",
             rule="CR 601.3 + 116.2a + 401.5"
@@ -5576,6 +5601,29 @@ def _static_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[DrawLink]:
                 share="you",
             ),
         )
+        yield _on_its_attack(link, tree, sdef)
+
+
+def _on_its_attack(link: DrawLink, tree: ConceptTree, sdef: object) -> DrawLink:
+    """``link``, or where its static holds only in a turn the card itself attacked ("As
+    long as The Lunar Whale attacked this turn, ..."), the one of each such turn: the
+    condition is that attack and is asked as boast's is (:attr:`DrawLink.attacked`),
+    never at the one condition value beside it."""
+    condition = getattr(sdef, "condition", None)
+    asked = [
+        (tag_of(one), getattr(one, "attacked", None) in (None, MISSING))
+        for one in list_field(getattr(condition, "filter", None), "properties")
+    ]
+    if tag_of(condition) != "SourceMatchesFilter" or asked != [
+        ("AttackedThisTurn", True)
+    ]:
+        return link
+    return replace(
+        link,
+        attacked=True,
+        sick=not has_haste(tree),
+        conditional=False,
+    )
 
 
 def _keyword_links(tree: ConceptTree) -> Iterator[DrawLink]:
@@ -5696,6 +5744,10 @@ def _rated_trigger(link: DrawLink) -> bool:
     )
 
 
+#: The word of a standing permission to play cards that another line exiles.
+PLAYS_WHAT_ANOTHER_EXILES = "a play of cards another ability exiles"
+
+
 def _number_words(link: DrawLink, reads: tuple[legacy.DrawRead, ...]) -> list[str]:
     """What of a repeatable link the card-draw number does not price, past the
     death family's tests (as ``mana._link_words`` for the mana number): plan
@@ -5716,7 +5768,7 @@ def _number_words(link: DrawLink, reads: tuple[legacy.DrawRead, ...]) -> list[st
     top = link.delivery == "static" and (link.from_zone == "Library" or link.grave)
     if link.amount is None and link.delivery == "static" and not top:
         # (an amount that is a count is read at every use: :attr:`DrawLink.amount_at`)
-        words.append("a play of cards another ability exiles")
+        words.append(PLAYS_WHAT_ANOTHER_EXILES)
     if link.counts == "All" and link.from_zone == "Exile":
         words.append("the cards set aside are taken once")
     return words
@@ -5975,6 +6027,8 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
             if index in both:
                 # it enters once and leaves once, each timed by its own moment
                 words = [w for w in words if not w.startswith("the event ")]
+            if link.delivery == "static" and link.attacked:
+                words = [w for w in words if w != legacy.A_CONDITION]
             link = _own_count(unit, link)  # noqa: PLW2901
             link = _amount_at(tree, unit, link)  # noqa: PLW2901
             if looks := _looks_at(unit, link):

@@ -75,8 +75,10 @@ from mtg_utils._analysis.links import (
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.choices import own_choice
+from mtg_utils._analysis.links.cost_changes import A_CONDITION
 from mtg_utils._analysis.links.cost_impact import own_cast_rates_input
 from mtg_utils._analysis.links.counter_impact import share_of_its_casts
+from mtg_utils._analysis.links.deaths import ability_blockers
 from mtg_utils._analysis.links.impact import (
     Board,
     _figure,
@@ -91,6 +93,7 @@ from mtg_utils._analysis.links.mana import (
     card_mana_links,
 )
 from mtg_utils._card_ir.crosswalk.reads import SPEND_ABILITY, SPEND_SPELL
+from mtg_utils._card_ir.paid_costs import split_id
 
 #: The quick pass's status (the owner's decisions 74 and 75): ranked worst of all.
 QUICK = "quick pass"
@@ -826,6 +829,22 @@ def reads_as_a_ritual(link: ManaLink) -> bool:
     return link.delivery in ONCE_TRIGGERS
 
 
+def _comes_unasked(link: ManaLink, card: dict) -> bool:
+    """Whether the mana comes as its permanent enters and its trigger asks nothing else
+    (a condition its cast always holds, "if you cast it", is none; "if it was bargained"
+    asks a price, on the cast that paid it too: the card as printed says it). A mode of
+    a choice is picked when the mana is wanted ("choose one: put a +1/+1 counter ...;
+    add two mana of any one color")."""
+    if link.delivery != "triggered:enters" or link.option is not None:
+        return False
+    printed = {**card, "oracle_id": split_id(str(card.get("oracle_id") or ""))[0]}
+    at = gates.unit_of(printed, link)
+    if at is None:
+        return False
+    tree, index = at
+    return A_CONDITION not in ability_blockers(tree, tree.units[index])
+
+
 def _as_a_ritual(
     link: ManaLink, card: dict, board: Board, note: Callable[[str], None] | None
 ) -> tuple[float, str]:
@@ -834,11 +853,15 @@ def _as_a_ritual(
     the pooled share of its turn of use; the turn and the uses ``mana_made``'s own),
     status quick pass. A Saga's chapter past its first comes as your first main phase
     begins, whether you want the mana or not (CR 505.4): the share of any extra mana of
-    that turn, not a ritual's, cast when it is wanted. ``(0, ONE_SHOT)`` where
-    :func:`reads_as_a_ritual` refuses it or it makes no net mana."""
+    that turn, not a ritual's, cast when it is wanted. So does what a permanent adds as
+    it enters and asks nothing for ("When this creature enters, add one mana of any
+    color"): it is cast for itself. One that asks something first ("if you attacked this
+    turn"; a bargain) is held until that is so, and for a use of its mana with it: the
+    ritual's share. ``(0, ONE_SHOT)`` where :func:`reads_as_a_ritual` refuses it or it
+    makes no net mana."""
     if not reads_as_a_ritual(link):
         return 0.0, ONE_SHOT
-    forced = (link.chapter or 0) > 1
+    forced = (link.chapter or 0) > 1 or _comes_unasked(link, card)
     kinds = spend(link).kinds
     shares = _Shares(board, kinds) if forced else _RitualShares(board, kinds)
     got = mi.link_mana(link, card, board, share=shares)

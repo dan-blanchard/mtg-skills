@@ -109,7 +109,10 @@ _COUNTERS, _PLUS_ONE = "counter_added", "P1P1"
 #: ... for the cards a permanent exiled.
 _WITH_IT = "CardsExiledBySource"
 #: phase's events a sacrifice of yours brings.
-_GOES = frozenset({"sacrificed", "leaves", "dies"})
+_LEAVES = "leaves"
+_GOES = frozenset({"sacrificed", _LEAVES, "dies"})
+#: Where a creature that leaves the battlefield goes that does not die.
+_ALIVE = frozenset({"exile", "hand", "library"})
 #: phase's event of an action a player does, which names the actions as it names the
 #: instructions ("whenever you scry or surveil", "whenever you forage"); the two that
 #: ask the cards of your graveyard; what several cards of one use bring one each of.
@@ -130,6 +133,10 @@ _DOES = {
     "scry": frozenset({"Scry"}),
 }
 _LEVEL_GAINED = "classlevelgained"
+#: A trigger's own condition that says its event over again -> that event: the Ring
+#: tempts you, and you choose the Ring-bearer (CR 701.54a).
+_SAID_AGAIN = {"ChoseRingBearer": "ringtemptsyou"}
+_A_CONDITION = "a condition"
 #: The instructions that bring a face-down permanent (CR 701.40a, 701.58a, 701.62a).
 _FACE_DOWN, _TURNED_DOWN = "FaceDown", frozenset({"Cloak", "Manifest", "ManifestDread"})
 #: The predefined tokens with a use of their own that ends them (CR 111.10).
@@ -155,6 +162,8 @@ def waits(unit: AbilityUnit) -> tuple[object, ...]:
     trig = cast("Any", unit.node)
     if unit.origin != "trigger" or trigger_def_event(trig) not in _GOES:
         return ()
+    if _spares_the_dead(unit):
+        return ()  # a sacrifice is a death
     watched = getattr(trig, "valid_card", None)
     arms = (
         tuple(list_field(watched, "filters")) if tag_of(watched) == "Or" else (watched,)
@@ -186,6 +195,47 @@ def puts_on_it(tree: ConceptTree, unit: AbilityUnit) -> tuple[int, ...]:
             and trigger_def_event(cast("Any", one.node)) == _COUNTERS
         )
         and any(_puts(effect.node, asked) for effect in one.effects)
+    )
+
+
+def _spares_the_dead(unit: AbilityUnit) -> bool:
+    """Whether a trigger goes off on a leaving that is no death ("leave the battlefield
+    without dying": to any zone but a graveyard, CR 700.4)."""
+    spared = getattr(unit.node, "destination_constraint", None)
+    return (tag_of(spared), getattr(spared, "data", None)) == ("NotEquals", _GRAVEYARD)
+
+
+def leaves_alive(tree: ConceptTree, unit: AbilityUnit) -> tuple[int, ...]:
+    """The lines of ``tree`` that take a creature of yours off the battlefield to a
+    hand, a library or exile, by index, for a trigger ``unit`` that waits for another
+    creature of yours to leave it without dying ("Return another target creature you
+    control to its owner's hand"): none that may take an opponent's, none that puts it
+    into a graveyard, none for any other trigger, and none for one that waits for its
+    own card to leave."""
+    from mtg_utils._analysis.links.deaths import _moves_to
+
+    watched = getattr(unit.node, "valid_card", None)
+    if _awaited(unit) != _LEAVES or not _spares_the_dead(unit):
+        return ()
+    if filter_controller(watched) != "You" or "Creature" not in filter_core_types(
+        watched
+    ):
+        return ()
+
+    def takes(node: Any) -> bool:  # noqa: ANN401 - an instruction or a price
+        moved = getattr(node, "target", None)
+        yours = filter_controller(moved) == "You"
+        return (
+            yours
+            and "Creature" in filter_core_types(moved)
+            and _moves_to(tree, node, moved, leaves=True) in _ALIVE
+        )
+
+    return tuple(
+        index
+        for index, one in _other_lines(tree, unit)
+        if any(takes(effect.node) for effect in one.effects)
+        or any(takes(leaf) for c in one.costs for leaf in iter_cost_leaves(c.node))
     )
 
 
@@ -542,6 +592,7 @@ def _feeders(tree: ConceptTree, unit: AbilityUnit) -> set[int]:
     family = _by_a_family(tree, unit)
     return {
         *puts_on_it(tree, unit),
+        *leaves_alive(tree, unit),
         *(index for index, _said in does_it(tree, unit)),
         *activates_it(tree, unit),
         *(index for index, _node in makes_it(tree, unit)),
@@ -1116,6 +1167,7 @@ def may_be(tree: ConceptTree, unit: AbilityUnit) -> bool:
     return bool(
         waits(unit)
         or puts_on_it(tree, unit)
+        or leaves_alive(tree, unit)
         or does_it(tree, unit)
         or activates_it(tree, unit)
         or makes_it(tree, unit)
@@ -1180,6 +1232,19 @@ def _names(arm: object, given: _Given) -> bool:
     return not types or bool(types & set(given.kinds))
 
 
+def names_itself(card: dict, filt: object) -> bool:
+    """Whether what ``filt`` names of yours is ``card`` itself too ("Each land and Ally
+    you control" on an Ally), by its own types."""
+    arms = list_field(filt, "filters") if tag_of(filt) == "Or" else (filt,)
+    own = _Given(_type_words(card), itself=True)
+    return any(filter_controller(arm) == "You" and _names(arm, own) for arm in arms)
+
+
+def _type_words(card: dict) -> list[str]:
+    """The types and subtypes on a card's type line."""
+    return str(card.get("type_line") or "").replace("—", " ").split()
+
+
 def spends_itself(ability: object) -> bool:
     """Whether an ability's cost sacrifices the permanent it is on."""
     return any(
@@ -1217,8 +1282,7 @@ def _named_share(link: DeathLink, card: dict, arms: tuple[object, ...]) -> float
     token = True if _TOKEN in link.narrowed else None
     subtypes = [t.removeprefix(_SUBTYPE) for t in link.narrowed if _SUBTYPE in t]
     if link.whose == "self":
-        kinds = str(card.get("type_line") or "").replace("—", " ").split()
-        gives = [_Given(kinds, itself=True)]
+        gives = [_Given(_type_words(card), itself=True)]
     else:
         gives = [_Given((one, *subtypes), token) for one in link.types]
     named = [any(_names(arm, given) for arm in arms) for given in gives]
@@ -1714,6 +1778,7 @@ def beside(card: dict, tree: ConceptTree, unit: AbilityUnit, board: Board) -> fl
     arms = waits(unit)
     puts: list[tuple[int, float, object]]
     puts = [(index, 1.0, None) for index in puts_on_it(tree, unit)]
+    puts += [(index, 1.0, None) for index in leaves_alive(tree, unit)]
     puts += [
         (i, _each_time(unit, said, board) * _over(unit, tree.units[i], said), said)
         for i, said in does_it(tree, unit)
@@ -1958,17 +2023,38 @@ def tally_share(link: object, card: dict, board: Board) -> float | None:
     return held / every if every else None
 
 
+def _says_its_event_again(unit: AbilityUnit) -> bool:
+    """Whether the own condition of the trigger ``unit`` is the wording of its event
+    ("Whenever you choose a creature as your Ring-bearer", :data:`_SAID_AGAIN`), no
+    "if" beside it."""
+    cond = tag_of(getattr(unit.node, "condition", None))
+    return cond is not None and _SAID_AGAIN.get(cond) == _awaited(unit)
+
+
 def on[L](link: L, card: dict, board: Board) -> L:
     """``link`` with what its card's own lines bring of its event beside the event's
-    row (``how_often.Event.beside``): what every number reads its uses by."""
-    from mtg_utils._analysis.links import gates, how_often
+    row (``how_often.Event.beside``): what every number reads its uses by. Where they
+    bring it, a condition that only says that event again keeps its line to no single
+    use (ruling G48: "until the event's rate reads it"); what the line then asks ("you
+    may pay 2 life. If you do") stays at the one condition value, on the cards and on
+    the life alike."""
+    from mtg_utils._analysis.links import aimed, gates, how_often
 
     one = cast("Any", link)
     event = getattr(one, "rate_event", None)
+    if event == aimed.LEAVES_ALIVE:
+        # the board's own count of such leavings, a row like any other beside its lines'
+        event = how_often.Event(event, fed=True)
     if not isinstance(event, how_often.Event) or not event.fed or event.beside:
         return link
     at = gates.unit_of(card, one)
     if at is None:
         return link
-    fed_one = fed_event(card, at[0], at[0].units[at[1]], event, board)
-    return link if fed_one is event else replace(one, rate_event=fed_one)
+    unit = at[0].units[at[1]]
+    fed_one = fed_event(card, at[0], unit, event, board)
+    if fed_one is event:
+        return link
+    if _says_its_event_again(unit):
+        words = tuple(w for w in one.unpriced if w != _A_CONDITION)
+        one = replace(one, unpriced=words)
+    return replace(one, rate_event=fed_one)

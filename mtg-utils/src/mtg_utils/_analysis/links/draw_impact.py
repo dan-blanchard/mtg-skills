@@ -103,6 +103,7 @@ from mtg_utils._analysis.links.draws import (
     NONARTIFACT,
     NOT_LEGENDARY,
     ONE_OF_EACH,
+    PLAYS_WHAT_ANOTHER_EXILES,
     PUT_THIS_TURN,
     SEARCH,
     SEEKS_AS_MANY,
@@ -160,7 +161,7 @@ from mtg_utils._analysis.links.outcomes import (
     turned_down,
     weighed,
 )
-from mtg_utils._card_ir.crosswalk.reads import WAITS_NTH, tag_of
+from mtg_utils._card_ir.crosswalk.reads import WAITS_NTH, chapter_number, tag_of
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import is_land
 
@@ -2024,7 +2025,43 @@ def link_draws(
         gone = sum(link_lost(card, x, board).yours for x in lost_links(card))
         _note(note, LOST_READING)
         got = got.times(min(1.0, gone / got.gained))
+    if (aside := _set_aside(link, card, board, note)) is not None and got.gained:
+        got = got.times(min(1.0, aside / got.gained))
     return got
+
+
+def _set_aside(link: DrawLink, card: dict, board: Board, note: Note) -> float | None:
+    """The cards the card's other lines exile over a game that can be played by
+    ``link``, a standing permission to play them ("you may play cards you don't own with
+    stash counters on them from exile"): never more are played. Where whoever they are
+    taken from picks them, or chance does, a land or a card there is no mana for lies
+    among them, so the ladder's ``even`` of them is played (HIGH where the card seldom
+    lives to your next turn); each of those your own ability aims at is your pick, for
+    the play. ``None`` for any other link, and where the graveyard number counts one of
+    those exiles not at all."""
+    from mtg_utils._analysis.links.fed import _EXILES_OFF_THE_TOP
+    from mtg_utils._analysis.links.graveyard_impact import counted_links, link_moved
+
+    if PLAYS_WHAT_ANOTHER_EXILES not in link.unpriced:
+        return None
+    exiling = [
+        f"{tree.name}|{index}"
+        for tree in trees_for(card)
+        for index, unit in enumerate(tree.units)
+        for one in unit.effects
+        if getattr(one.node, "destination", None) == "Exile"
+        or tag_of(one.node) in _EXILES_OFF_THE_TOP
+    ]
+    moves = [one for one in counted_links(card) if one.to == "exile"]
+    if not exiling or sorted(one.unit for one in moves) != sorted(exiling):
+        return None
+    if not all(one.targeted for one in moves):
+        _note(note, HALF_ARE_PLAYED)
+    return sum(
+        (got.theirs + got.yours) * (1.0 if one.targeted else qp.step("even"))
+        for one in moves
+        for got in (link_moved(one, card, board),)
+    )
 
 
 def skip_wait(link: DrawLink | LifeLink, card: dict) -> str:
@@ -2082,6 +2119,36 @@ def _ceilinged(
     return _over_a_game(repeating, card, board, deck=deck, note=note)
 
 
+def _by_attacks(
+    link: DrawLink, card: dict, board: Board, note: Note
+) -> tuple[tuple[int, float], ...]:
+    """The uses of a delayed trigger on each attack of a kind of creature that turn
+    (:attr:`DrawLink.attack_of`): as often as its ability goes off, times that turn's
+    attackers of yours that are of the kind (``having``), and the card itself where it
+    is one and is there to attack: a Saga is, but as its last chapter resolves (CR
+    715.4), whether it does the one condition value (LOW: it is soon gone and no
+    blocker worth keeping back)."""
+    from mtg_utils._analysis.links.body_presence import last_chapter
+    from mtg_utils._analysis.links.effect_events_impact import unit_use_turns
+
+    face, _, index = link.unit.rpartition("|")
+    tree = next(one for one in trees_for(card) if one.name == face)
+    chapter = chapter_number(tree.units[int(index)].node)
+    kinds = link.attack_of.removeprefix("Subtype:").split("|")
+    there = 1 < chapter < last_chapter(card) and tree.is_type("Creature")
+    itself = there and not set(kinds).isdisjoint(tree.card_subtypes)
+    own = _condition(note) if itself else 0.0
+
+    def attacks(turn: int) -> float:
+        share = having.hitter_share(link.attack_of, turn, board) or 0.0
+        return own + share * having.attackers_a_turn(turn)
+
+    return tuple(
+        (turn, count * attacks(turn))
+        for turn, count in unit_use_turns(card, face, int(index), board)
+    )
+
+
 def _by_its_hit(
     link: DrawLink, card: dict, board: Board
 ) -> tuple[tuple[int, float], ...]:
@@ -2119,6 +2186,8 @@ def _use_profile(
         return tuple(sorted(made.items()))
     if link.its_hit:
         return _by_its_hit(link, card, board)
+    if link.attack_of:
+        return _by_attacks(link, card, board, note)
     board = as_it_ends(card, link, board)
     note = own_counts.told(link, note)
     ours = own_counts.before_its_gates(link)
@@ -2272,6 +2341,7 @@ def _over_a_game(
             if own_counts.return_was_there(card, link)
             or own_counts.is_sized(card, link, board)
             else _found(link, board, turn, note=note)
+            / _one_target_there(link, card, board, turn)
         )
         if stock is not None and count:
             there, out = stock(turn)
@@ -2305,6 +2375,31 @@ def _stock(
     if link.milled or link.mills_first or own_counts.return_was_there(card, link):
         return None
     return _cap(card, board, "yours", _END if link.step == _END_STEP else _MOMENT)
+
+
+def _one_target_there(link: DrawLink, card: dict, board: Board, turn: int) -> float:
+    """The chance that a card for one mode or another of ``link``'s spell lies in your
+    graveyard on own turn ``turn``, where each of its modes returns a target from there
+    ("Choose one or both — Return target Villain card ...; return target Hero card
+    ..."): a mode without its target can't be chosen (CR 700.2a), so the card's own
+    logged casts are the casts that had one, and a mode's chance is its share of those.
+    1 for any other spell, and where the casts are its kind's. The two kinds are taken
+    to lie there each for itself (stated)."""
+    if link.option is None or not (board.own_counts and own_counts.of(card)):
+        return 1.0
+    modes: dict[int, DrawLink] = {
+        one.option.option: one
+        for one in card_draw_links(card)
+        if one.option is not None
+        and one.option.choice == link.option.choice
+        and one.delivery == "spell"
+        and (one.route, one.from_zone) == ("to_hand", "Graveyard")
+        and not (one.up_to or one.mills_first)
+    }
+    if len(modes) < link.option.printed:
+        return 1.0
+    none = prod(1 - _found(one, board, turn) for one in modes.values())
+    return 1 - none if none < 1 else 1.0
 
 
 def _found(link: DrawLink, board: Board, turn: int, *, note: Note = None) -> float:
@@ -2803,6 +2898,9 @@ RETURNED_ROW = "RK.1"
 #: What else a counterspell does, as often as it counters (:func:`_as_it_counters`).
 WITH_ITS_COUNTER = "as often as the counter number has the spell stop one"
 _ELSEWHERE[WITH_ITS_COUNTER] = QUICK
+#: A standing permission to play what the card's other lines exile (:func:`_set_aside`).
+HALF_ARE_PLAYED = "of the cards its other lines exile the ladder's half is played"
+_ELSEWHERE[HALF_ARE_PLAYED] = QUICK
 #: Beside a counter of a spell aimed at what is yours.
 WITH_WHAT_IT_GUARDS = "as often as a spell is aimed at what it guards, stated at half"
 _ELSEWHERE[WITH_WHAT_IT_GUARDS] = QUICK
