@@ -1,7 +1,7 @@
 # The heaviest open rows whose number is wrong, limited alone
 
-Seventy rows of the last full readings, by shape. Three are mended here, six were gone on this base; what is left stands in
-the backlog.
+Seventy rows of the last full readings, by shape. Three are mended here, four were gone on this base; what is left stands in
+the backlog. Two rows that were called gone err the other way now and are open (Rise from the Wreck, Elenda).
 
 - **A discard its own casts made.** "Draw a card. Then discard a card unless you control another creature with power 2 or
   less" (Splitskin Doll) was read at the average board's chance, .505. Its player waits with the card until the small creature is

@@ -56,7 +56,7 @@ def build(
     d.mkdir(parents=True, exist_ok=True)
     played = pool.weights(pool_file)
     limited = None if limited_file is None else pool.limited_weights(limited_file)
-    data = isolation.card_data(root)
+    data = isolation.card_data(root, say)
     default = cached_path(root, h, kind, pool.digest(played, limited), data)
     if out is None:
         out = d / "limit.parquet" if limit else default

@@ -61,6 +61,26 @@ def test_renewed_card_data_is_another_table(tmp_path, monkeypatch):
     )
 
 
+def test_card_data_a_download_replaced_is_said(tmp_path, monkeypatch):
+    """A download puts a new file in place of the one the work root is linked to: the
+    kit goes on with the old data, and says so."""
+    home, root, said = tmp_path / "home", tmp_path / "root", []
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("MTG_SKILLS_CACHE_DIR", raising=False)
+    file = home / ".cache" / "mtg-skills" / "mtgjson" / "AllPrintings.json"
+    file.parent.mkdir(parents=True)
+    file.write_text("{}")
+    first = isolation.card_data(root, said.append)
+    assert said == []
+    new = file.with_name("new.json")
+    new.write_text('{"data": 1}')
+    new.replace(file)
+    assert isolation.card_data(root, said.append) == first
+    assert len(said) == 1
+    assert "OLD CARD DATA" in said[0]
+    assert "mtgjson/AllPrintings.json" in said[0]
+
+
 def test_the_limited_pool_is_read_and_refused(tmp_path, monkeypatch):
     monkeypatch.delenv(roots.LIMITED_ENV, raising=False)
     assert roots.limited_pool() is None

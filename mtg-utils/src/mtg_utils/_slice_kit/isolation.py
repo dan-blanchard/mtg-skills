@@ -18,7 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Generator, Sequence
+from collections.abc import Callable, Generator, Sequence
 from pathlib import Path
 
 from mtg_utils._proof_kit import cache as kit_cache
@@ -106,12 +106,24 @@ def share_indexes(cache: Path, shared: Path) -> None:
                         os.link(index, cache / folder / index.name)
 
 
-def card_data(root: Path) -> str:
+def _link_card_data(cache: Path, say: Callable[[str], object]) -> None:
+    """Link the real card data into ``cache``; say which files it keeps though the real
+    cache holds a newer one of that name (a download puts a NEW file in place)."""
+    _made, stale = kit_cache.prepare(cache)
+    if stale:
+        say(
+            f"OLD CARD DATA: {cache} keeps {', '.join(stale)}, which a download has "
+            "replaced: delete it there to read the new"
+        )
+
+
+def card_data(root: Path, say: Callable[[str], object] = print) -> str:
     """The stamp (``cache.data_stamp``) of the card data in the work root's private
-    cache, linked in first: what :func:`run_probe`'s code reads."""
+    cache, linked in first: what :func:`run_probe`'s code reads. ``say`` is told of a
+    file a download has replaced since it was linked."""
     cache = root / "cache"
     try:
-        kit_cache.prepare(cache)
+        _link_card_data(cache, say)
     except kit_cache.CacheError as exc:
         raise KitError(str(exc)) from exc
     return kit_cache.data_stamp(cache)
@@ -122,7 +134,7 @@ def private_cache(root: Path, source: Path) -> Path:
     checked to hold the phase data ``source`` needs (the kit downloads nothing)."""
     cache = root / "cache"
     try:
-        kit_cache.prepare(cache)
+        _link_card_data(cache, lambda line: print(line, file=sys.stderr))
         why, _notes = kit_cache.phase_refusal(cache, source)
     except kit_cache.CacheError as exc:
         raise KitError(str(exc)) from exc
