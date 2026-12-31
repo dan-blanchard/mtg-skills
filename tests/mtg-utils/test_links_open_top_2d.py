@@ -84,3 +84,23 @@ def test_a_life_total_above_its_start_is_the_cards_own_turns():
     """Elenda, Saint of Dusk: her lifelink lifts it. Above 20 on .35 of her turns out
     (+1/+1 and menace, 1.97 points while it holds), by ten on .07 (+5/+5, 4.9)."""
     assert 0.85 < _of("Elenda, Saint of Dusk", "boosts", "yours") < 1.2
+
+
+@pytest.mark.parametrize(
+    ("family", "part", "least", "most"),
+    [
+        # 1.32 hits: .42 of them took the card, .30 the two counters, the rest the copy
+        ("card draw", "yours", 0.46, 0.58),
+        ("boosts", "counters placed", 0.65, 0.9),
+        ("effect events", "BecomeCopy: yours", 0.3, 0.45),
+    ],
+)
+def test_modes_taken_one_after_another_share_the_uses(family, part, least, most):
+    """Silent Hallcreeper: "choose one that hasn't been chosen"."""
+    assert least < _of("Silent Hallcreeper", family, part) < most
+
+
+def test_a_payment_the_log_does_not_list_is_seen_by_its_damage():
+    """Thriving Skyclaw: .53 of its cast copies attack, and .81 of the first attacks
+    pay (4 damage alone and unblocked, not 3): .43 a cast copy, .32 a copy seen."""
+    assert 0.26 < _of("Thriving Skyclaw", "boosts", "counters placed") < 0.38

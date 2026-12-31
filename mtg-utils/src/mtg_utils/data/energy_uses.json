@@ -31,7 +31,8 @@
     "sha256": "0cc4d18fa743cdaeefe49432f5150e6317392a8868012bd134d0d806d175db74"
    }
   ],
-  "written_by": "impact/energy-uses/write_energy_uses.py"
+  "written_by": "impact/energy-uses/write_energy_uses.py",
+  "seen_by_damage": "Thriving Skyclaw's payments, which its log does not list, by what its first attack alone and unblocked dealt: 3 where it was not paid, 4 where the counter came on this attack, beside 3-power flyers nothing makes bigger: paid on 0.808 of the first attacks, laid on the turns out those fall on; later payments (of other cards' energy) are in no cell; measured (impact/open-top-2d/attacks.py, attacks2.py, write_energy.py)"
  },
  "cards": {
   "5c0ffe37-16ce-4788-a434-58b6fc34bd9c": {
@@ -385,25 +386,25 @@
   "d268143f-27f0-4f14-8cd3-481923aaff6d": {
    "card": "Thriving Skyclaw",
    "class": "T",
-   "status": "stated",
+   "status": "measured",
    "opponents": 0.0,
    "by_asked": {
     "3": {
      "u": [
-      0.0385,
-      0.1779,
-      0.1038,
-      0.0654,
-      0.0455,
-      0.0303
+      0.0836,
+      0.5439,
+      0.0677,
+      0.0414,
+      0.0288,
+      0.0308
      ],
      "copies": [
-      25226,
-      14985,
-      7744,
-      3533,
-      1399,
-      1146
+      23476,
+      13471,
+      7144,
+      3356,
+      1347,
+      1154
      ]
     }
    }
@@ -473,11 +474,11 @@
      "Thriving Skyclaw"
     ],
     "u": [
-     0.0312,
-     0.1829,
-     0.109,
-     0.0709,
-     0.0498,
+     0.0434,
+     0.2627,
+     0.1027,
+     0.0676,
+     0.0482,
      0.0313
     ]
    }

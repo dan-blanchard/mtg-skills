@@ -1583,6 +1583,19 @@ def once(first: dict, board: Board) -> Board:
     return replace(board, read_before=board.read_before | held_lines(first))
 
 
+def _of_its_mode(
+    counted: Use | None, card: dict, line: str, link: object
+) -> Use | None:
+    """``counted``, or, of a line whose modes are taken one after another over its uses
+    ("choose one that hasn't been chosen"), the uses that took ``link``'s mode, where
+    the file says how many did (``modes``, by the printed order)."""
+    option = getattr(link, "option", None)
+    modes = (_entry(card) or {}).get("lines", {}).get(line, {}).get("modes")
+    if counted is None or not modes or option is None or not option.once:
+        return counted
+    return counted._replace(uses=tuple(n * modes[option.option] for n in counted.uses))
+
+
 def on[L](card: dict, link: L, board: Board) -> L:
     """``link``, after ``gates.on`` and ``fed.on``, with its line's own count on it
     (``own_use``) where ``board`` reads own counts and the line has one. Of a line the
@@ -1610,7 +1623,7 @@ def on[L](card: dict, link: L, board: Board) -> L:
         if counted is None and (own := _its_own_line_handed(card, tree, index)):
             return replace(cast("Any", link), own_use=own)
     else:
-        counted = use(card, f"{tree.name}|{index}")
+        counted = _of_its_mode(use(card, f"{tree.name}|{index}"), card, line, link)
         if counted is None and _is_plain(link):
             counted = _comings(card, tree, index, board)
     if counted is None or counted.mark == SILENT:

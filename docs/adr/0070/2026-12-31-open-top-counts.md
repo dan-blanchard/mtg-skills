@@ -19,3 +19,10 @@
 - **A life total above its start, on the card's own turns** (`life_above`, read by `own_counts.met`). Elenda, Saint of Dusk has lifelink:
   above 20 on .31 of the turns that begin with her out and .38 of those that end so, by ten or more on .05 and .09, where the average deck
   is above 20 on .05 to .09. Her +1/+1 and menace go from .17 to .68 points, her +5/+5 (unread until now) stands at .34.
+- **Modes taken one after another share the uses** (`modes` in `own_counts.json`, laid on by `own_counts.on`). "Choose one that hasn't been
+  chosen": each mode stood at nearly every use. Silent Hallcreeper's 1.32 hits took the card on .42, the two counters on .30, the copy
+  on the rest (.60 of the first hits drew, .31 of the second): .87 to .52 cards, 1.74 to .75 counters, .92 to .37 copies.
+- **A payment the log does not list, seen by its damage** (`energy_uses.json`). An "if you do" trigger is logged paid or not, so Thriving
+  Skyclaw's payments were carried from another card's rate, .19 a cast copy. Its first attacks alone and unblocked deal 3 on .16 and 4
+  on .57, a plain 3-power flyer's 3 on .83: paid on .81 of them, .43 a cast copy. .15 to .32 counters. Ruling G539 yields to the count for
+  this card; Hexgold Slith's first strike shows in no number of the log, and its row stays.

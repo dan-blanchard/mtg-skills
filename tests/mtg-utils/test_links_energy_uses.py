@@ -44,7 +44,7 @@ def test_the_file_is_the_counts_own():
     raw = files("mtg_utils").joinpath("data/energy_uses.json").read_bytes()
     assert (
         hashlib.sha256(raw).hexdigest()
-        == "9cde915ed9cd8c654a106415a49de1b44cd3a50b875e1a65bac0b86898f273d6"
+        == "436f2efd39ebb998920dc134480df075651c14d918a1d79bf901de31939e00c2"
     )
 
 
@@ -53,7 +53,7 @@ def test_the_file_is_the_counts_own():
     [
         ("Conduit Goblin", 1, 0.291),
         ("Hexgold Slith", 2, 0.089),
-        ("Thriving Skyclaw", 3, 0.088),
+        ("Thriving Skyclaw", 3, 0.2),  # by its damage: 9,980 paid, 49,948 turns out
         ("Smelted Chargebug", 1, 0.071),
     ],
 )
@@ -142,7 +142,7 @@ def test_a_trigger_nobody_counted_reads_its_events_curve():
         energy.uses_on(energy.counted(test_card(n)["oracle_id"], asked), 1)
         for n, asked in (("Hexgold Slith", 2), ("Thriving Skyclaw", 3))
     )
-    assert skyclaw < energy.uses_on(link.energy, 1) < slith
+    assert slith < energy.uses_on(link.energy, 1) < skyclaw
     assert not energy.by_event("attacks", 0)
 
 
@@ -203,10 +203,10 @@ def _boost(name):
 # invariant: the count's and the boosts' figures, a made token's points apart
 @pytest.mark.parametrize(
     ("name", "counters", "low", "high"),
-    # .162 counters a copy seen on a 3-mana flier that is out 1.4 turns more, .215 on
+    # .35 counters a copy seen on a 4-mana flier (.43 a cast copy), .215 on
     # a one-drop with no power to begin with
     [
-        ("Thriving Skyclaw", 0.162, 0.604, 3.02),
+        ("Thriving Skyclaw", 0.35, 0.604, 3.02),
         ("Thriving Turtle", 0.215, 2.0, 6.0),
     ],  # the step on the same creature, 2026-12-25
 )
