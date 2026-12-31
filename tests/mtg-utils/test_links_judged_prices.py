@@ -414,7 +414,7 @@ def test_a_granted_ability_that_gives_up_its_bearer_is_no_pick() -> None:
         # (DSK), its player waits for the small creature; the average board says .505.
         # .30 for .219 since 2026-12-31: let off as the average deck is, .557 to its
         # holders' .621
-        ("Splitskin Doll", 0.64, 0.75),
+        ("Splitskin Doll", 0.64, 0.73),
         # 1.683 cards x (1 - .271 x .75 / 2): counted on its own casts (LCI)
         ("Chart a Course", 1.46, 1.54),
     ],

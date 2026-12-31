@@ -28,3 +28,12 @@
   Skyclaw's payments were carried from another card's rate, .19 a cast copy. Its first attacks alone and unblocked deal 3 on .16 and 4
   on .57, a plain 3-power flyer's 3 on .83: paid on .81 of them, .43 a cast copy. .15 to .32 counters. Ruling G539 yields to the count for
   this card; Hexgold Slith's first strike shows in no number of the log, and its row stays.
+
+### BEFORE ANYTHING READS THESE NUMBERS
+
+1. A land's lost mana is stated in one part: life is paid only where the mana has a use. Plays that paid for nothing would make it larger.
+2. A counted return keeps the general share of uses that are delivered (.95), which its count holds already: LOW by a twentieth.
+3. Thriving Skyclaw's payments are seen on first attacks made alone and unblocked, and laid on all its first attacks. Brawl and Commander
+   read the same curve over their own casts, so its counters doubled there too (.14 to .29, .15 to .31): carried from limited.
+4. The share of Silent Hallcreeper's second hit that took the copy is stated, from the first hit's rate of going on.
+5. The wholes Elenda's shares are laid on (1.97 and 4.88 points while each holds) are the boosts' own, not counted here.
