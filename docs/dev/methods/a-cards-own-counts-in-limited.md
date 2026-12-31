@@ -5,7 +5,7 @@ files:
 kind: measured
 script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast), then add_still.py (impact/own-shares/: `still`), then write_hands.py and write_mantle.py (impact/mend-judged-top-price/: `drawn`, `hand_given`, Lunarch Mantle's `handed`), then counts.py and write_shares.py (impact/mend-judged-top-often/), then hands.py and write_hands.py (impact/known-top-a/: `hand_given`, `cards`, `exchanged`, Narset's `drawn`), then amounts.py and write_sizes.py (impact/unread-shapes-unsized/: `sizes`, `met`) with impact/mend-unread-shapes-unsized/met.py, then asks.py, count.py, scale.py and write_scale.py (impact/ceilings/: `average`), then count.py and write_met.py (impact/mend-next-86/: `met` of three lines), then ransom.py and write_ransom.py (impact/mend-unread-top-parser-2/: Hold for Ransom's `handed`), then p1_uses.py and write_p1.py (impact/mend-next-88/: the sacrifice lines of five creatures, under ids the map holds as unmatched or shared), then p2_treasures.py and write_p2.py (the same folder: `treasures_spent`), then p3_bomb2.py and write_p3.py (`kills`), then p4_breaker.py and write_p4.py (`no_creature`), then p6_powerups.py and write_p6.py (`as_it_came` of two), then p7_station.py and write_p7.py (`station_taps`), then write_scale.py (impact/ceilings/) again and write.py (impact/own-scale-1/), last of all
 sha256:
-  - ff5b22aca4ec40944012ab85a1636596ea6e2a6018281bb8fcc275a93ef1b33d
+  - c616da8d0b254a34f56a60ddc60b859168cb996e86316add20ce8ccf8ddfa4a1
 ---
 
 ## WHAT IT DOES
@@ -322,3 +322,9 @@ use discard, by turn number. A trigger that always discards (Bellowing Crier, 57
 that drew past the regular draw, over the same of a use that always draws. `let_off`: what the average deck of the set has of the thing
 asked over what the holders' decks have, on turns without the card out; a graveyard of seven is told by creatures that died, instants
 and sorceries cast and discards (no mill), a face-down permanent by the spells and abilities that make one: both low on both sides.
+
+**The cards a return spell brought back** (`impact/open-top-2d/returns.py`, `write.py`): `returned`, beside a card's `casts`. Over the
+own turn of one cast: what the hand holds at its end and what was cast, played, discarded or foretold, less what it held before and
+what was drawn or tutored, by card id, the spell itself left out; less the same on the same games' own turns without the cast, by turn
+number. Sam's Desperate Rescue, which returns exactly one, reads .971 of 89,687 casts; Claim the Precious, a removal spell, -.037. Casts
+on the other player's turn are left out: draws there are not listed.

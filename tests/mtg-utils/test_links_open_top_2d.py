@@ -61,3 +61,20 @@ def test_a_land_whose_life_is_not_paid_loses_its_mana(name, least, most):
 )
 def test_a_discard_is_made_as_often_as_counted(name, least, most):
     assert least < _of(name, "card draw", "yours") < most
+
+
+@pytest.mark.parametrize(
+    ("name", "least", "most"),
+    [
+        # .545 casts, 2.24 cards each, four "up to one" lines together
+        ("Rise from the Wreck", 1.05, 1.25),
+        # .638 casts, 1.52 each: the kicked card is in the count, not beside it
+        ("Urborg Repossession", 0.85, 1.0),
+        # .55 casts, 1.84 each, less the card discarded
+        ("Macabre Waltz", 0.52, 0.63),
+        # .562 casts, .90 each: bargained, the other goes to the battlefield
+        ("Back for Seconds", 0.44, 0.55),
+    ],
+)
+def test_a_return_brings_back_as_many_as_counted(name, least, most):
+    assert least < _of(name, "card draw", "yours") < most

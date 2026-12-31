@@ -479,6 +479,8 @@ CARDS, YOUR_LIFE, THEIR_LIFE, DAMAGE = "cards", "yours", "theirs", "damage"
 MET = "met"
 #: The tokens of its own kind one use of a line made.
 TOKENS = "tokens"
+#: Of a return spell, the cards one cast brought from your graveyard to your hand.
+RETURNED = "returned"
 
 
 def size_of_a_use(card: dict, link: object, board: Board, what: str) -> float | None:
@@ -490,10 +492,40 @@ def size_of_a_use(card: dict, link: object, board: Board, what: str) -> float | 
     at = gates.unit_of(card, link) if board.own_counts else None
     if at is None:
         return None
+    if what == CARDS and _brings_back(link):
+        return _its_part(card, link)
     sizes = (_entry(card) or {}).get("sizes", {}).get(_named(card, *at), {})
     if not sizes or not _enough({"copies": (_entry(card) or {})["copies"]}):
         return None
     return sizes.get(what)
+
+
+def _brings_back(link: object) -> bool:
+    """Whether ``link`` is a spell's return of cards from your graveyard to hand."""
+    seen = cast("Any", link)
+    return type(link).__name__ == "DrawLink" and (
+        (seen.route, seen.from_zone, seen.delivery) == ("to_hand", "Graveyard", "spell")
+    )
+
+
+def _its_part(card: dict, link: object) -> float | None:
+    """What ``link`` has of the cards one cast of its spell brought back
+    (:data:`RETURNED`), ``None`` where nobody counted them: the returns made at every
+    cast share them alike ("up to one target creature card, up to one target Vehicle
+    card"), and one under a condition has nothing beside them, for the count holds its
+    card already. (LOW by a twentieth: the share of uses that are delivered, which the
+    count holds, is taken of every draw.)"""
+    from mtg_utils._analysis.links.draws import card_draw_links
+
+    entry, seen = _entry(card) or {}, cast("Any", link)
+    if RETURNED not in entry or not _enough(entry):
+        return None
+    always = [
+        one
+        for one in card_draw_links(card)
+        if _brings_back(one) and one.unit == seen.unit and not one.conditional
+    ]
+    return 0.0 if seen.conditional and always else entry[RETURNED] / max(1, len(always))
 
 
 def met(card: dict, link: object, board: Board) -> float | None:
@@ -528,7 +560,7 @@ def is_sized(card: dict, link: object, board: Board) -> bool:
     family = type(link).__name__
     if family.endswith("BodyLink") or getattr(link, "kind", "") == "token":
         whats: tuple[str, ...] = (TOKENS,)
-    elif getattr(link, "amount_kind", "") != "counted":
+    elif getattr(link, "amount_kind", "") != "counted" and not _brings_back(link):
         return False
     else:
         whats = (CARDS,) if family == "DrawLink" else (YOUR_LIFE, THEIR_LIFE)
@@ -541,6 +573,10 @@ def _held_by_its_size[L](card: dict, link: L, board: Board) -> L:
     held is counted (:func:`met`), without the gates that answer it too."""
     if met(card, link, board) is not None:
         return gates.answered_by_a_count(link)
+    if _brings_back(link) and is_sized(card, link, board):
+        # (as many as came back, whatever number the card prints)
+        as_counted = {"amount": None, "amount_kind": "counted", "conditional": False}
+        return replace(cast("Any", link), **as_counted)
     if not getattr(link, "conditional", False) or not is_sized(card, link, board):
         return link
     held = cast("Any", link)

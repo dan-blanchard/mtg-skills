@@ -10,3 +10,9 @@
   Bookworm .543. Where the let-off asks what ELSE you have, the share let off is scaled to the average deck (`let_off`, G772): Looter's
   graveyard .77, Bookworm's face-down permanent .60, Splitskin Doll's small creature .90. Bookworm's "you may" is declined on .13 of
   its uses: turns with the regular draw alone discard on .01. Cards: .79 to .97, .43 to .67, 1.43 to 1.09, .75 to .70.
+- **A return spell brings back as many cards as its casts did** (`returned` in `own_counts.json`, read by `own_counts.size_of_a_use`). Its
+  player holds the spell until the cards are there, so the average graveyard is too poor. By the hand's own count over the turn, 24
+  of the 28 heaviest: Rise from the Wreck 2.24 a cast (.76 to 1.16 cards a copy), Urborg Repossession 1.52 with its kicker (.73 to .92),
+  Rogues' Gallery 2.35, Unseal the Necropolis 1.79, Back for Seconds .90 (.91 to .48: bargained, one of the two goes to the
+  battlefield). LOW by a twentieth: the general delivered share is still taken of it. Counted and not read: Decoy Ploy 1.62 and Gravedig
+  .70 (modes), Consumed by Greed .37 (a gift), Dig Up the Body 1.62 (a copied cast).
