@@ -42,7 +42,6 @@ from mtg_utils._analysis.links import (
     token_counts,
 )
 from mtg_utils._analysis.links import quick_pass as qp
-from mtg_utils._analysis.links.bodies import ENDURE
 from mtg_utils._analysis.links.effect_events import DEFENSE, THEIR_GIFT
 from mtg_utils._analysis.links.fed import PREDEFINED
 from mtg_utils._analysis.links.mana import ManaLink
@@ -377,13 +376,6 @@ NO_OTHER_THERE = Err(
     "handed on every time the card comes, though its player often has no other creature"
     " to put the counter on",
 )
-#: "It endures X, where X is the number of counters on this creature".
-ONE_COUNTER = Err(
-    "CR 701.63a",
-    LOW,
-    "a body as large as the counters on the card, read as one counter: it grows by each"
-    " more",
-)
 #: A counter put on an opponent's creature, among what an opponent gets of you.
 A_COUNTER_GIVEN = Err(
     "CR 122.1a",
@@ -589,9 +581,6 @@ def _of_what_it_does(link: object, card: dict, board: Board) -> tuple[Err, ...]:
         return (*((GIVEN_BESIDE,) if given else ()), *((GROSS,) if gross else ()))
     if getattr(link, "condition", "") == _ANOTHER and verb.startswith("GenericEffect/"):
         return (NO_OTHER_THERE,)
-    sized = (getattr(link, "kind", ""), getattr(link, "counts", ""))
-    if sized == (ENDURE, having.OWN_COUNTERS):
-        return (ONE_COUNTER,)
     if verb == THEIR_GIFT and (at := gates.unit_of(card, link)):
         promised = map(tag_of, at[0].units[at[1]].iter_typed())
         return () if THEIR_GIFT in promised else (A_COUNTER_GIVEN,)

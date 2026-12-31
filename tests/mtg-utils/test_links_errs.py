@@ -73,13 +73,12 @@ def test_a_negated_condition_errs_the_other_way():
     assert [e.way for e in errs.of_gate(turned)] == ["high"]
 
 
+# invariant: the made body's row went (its counters are read by turn now)
 @pytest.mark.parametrize(
     ("name", "said", "like"),
     [
         # .37 of its 41,916 casts have no other creature of its player's
         ("Enduring Bondwarden", "HIGH (CR 702.165a): ", "Murder"),
-        # X is 2.02 on the mean of its 15,047 arrivals, a body as large as one counter
-        ("Warden of the Grove", "LOW (CR 701.63a): ", "Dusyut Earthcarver"),
         # a counter of the card's own on their creature, never a promised gift
         ("Sunset Saboteur", "STATED (CR 122.1a): in events", "Dawn's Truce"),
         # what shares a type with a nonland permanent is no land; Braids's may be left

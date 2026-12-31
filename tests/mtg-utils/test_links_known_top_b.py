@@ -187,9 +187,10 @@ def test_a_look_as_deep_as_your_caves_finds_no_more_than_they_are():
 
 def test_a_sweep_of_attackers_takes_none_of_yours():
     """Only the active player's creatures attack (CR 508.1a), and Aetherize is held for
-    the opponent's attack."""
+    the opponent's attack: .54 casts on the 1.7 creatures that attack then, away until
+    they are cast again (.55)."""
     assert figure("Aetherize", "removal", "yours") == 0
-    assert 0.25 < figure("Aetherize", "removal", "theirs") < 0.42
+    assert 0.44 < figure("Aetherize", "removal", "theirs") < 0.58
 
 
 def test_the_creature_that_deals_its_power_does_not_die_of_it():

@@ -627,6 +627,11 @@ def _condition(note: Note) -> float:
     return float(_figure("condition", "value"))
 
 
+#: Damage a player takes to be let off what the line does to them (its route and
+#: ``LifeLink.surface``).
+_LET_OFF = ("damage", "unless")
+
+
 def chance(link: LifeLink, *, note: Note = None) -> float:
     """The share of a use's life that moves: none for a link gated on a
     cast from another zone than the hand (``cast_elsewhere``); a payment made
@@ -657,9 +662,11 @@ def chance(link: LifeLink, *, note: Note = None) -> float:
         return share * kept
     if link.opponent_decides and not arm:
         # their choice beside the line's own condition (the arm they pick is one);
-        # where it is what paying leaves (a made body's ``in_place``), the rest of it
+        # where it is what paying leaves (a made body's ``in_place``) or the price
+        # (damage "unless": the removal number holds the other arm), the rest of it
         taken_up = _condition(note)
-        share *= 1 - taken_up if getattr(link, "in_place", False) else taken_up
+        rest = getattr(link, "in_place", False) or (route, surface) == _LET_OFF
+        share *= 1 - taken_up if rest else taken_up
     return share
 
 

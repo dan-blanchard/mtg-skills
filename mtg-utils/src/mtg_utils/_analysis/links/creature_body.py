@@ -823,7 +823,7 @@ def _own_size(card: dict, tree: ConceptTree, raises: tuple[int, ...]) -> _Size:
         ((key, entering),) = counts
         itself = _counts_itself(key, tree)
         counted = SizeCount(
-            key,
+            own_sizes.at_its_pace(key, card),
             each["power"],
             each["toughness"],
             entering,

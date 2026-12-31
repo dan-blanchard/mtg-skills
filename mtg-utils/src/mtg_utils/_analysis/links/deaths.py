@@ -4350,7 +4350,31 @@ def copied_object(
         return tree.card_enchant_filter
     if tag_of(copied) == "SelfRef" and holder is not _THE_CARD:
         return holder
-    return _what_it_names(tree, unit, node, copied)
+    named = _what_it_names(tree, unit, node, copied)
+    return named if unit is None else _exiled_by_another(tree, unit, named)
+
+
+#: The tag of "a card exiled with this": what an ability of the card exiled.
+_EXILED_WITH_IT = "ExiledBySource"
+
+
+def _exiled_by_another(tree: ConceptTree, unit: AbilityUnit, named: object) -> object:
+    """``named``, or, where it says "the exiled card" of another ability of the card
+    (CR 607.2a: linked to it), what that ability exiled: The Cloning of Shredder's
+    second chapter copies the creature card its first one exiled."""
+    if tag_of(named) != "TrackedSet" and not any(
+        tag_of(arm) == _EXILED_WITH_IT for arm in iter_typed_nodes(named)
+    ):
+        return named
+    exiled = (
+        getattr(one.node, "target", None)
+        for other in tree.units
+        if other is not unit
+        for one in other.effects
+        if tag_of(one.node) == "ChangeZone"
+        and getattr(one.node, "destination", None) == "Exile"
+    )
+    return next(exiled, named)
 
 
 def makes_creature_tokens(

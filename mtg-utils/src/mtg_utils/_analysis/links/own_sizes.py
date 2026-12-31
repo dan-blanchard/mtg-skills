@@ -4,9 +4,10 @@
 The greatest mana value among the cards in your graveyard (the cards there by turn,
 their mana values as your casts' until then), with the cards the card's own arrival
 mills; the card types among them; the cards the card itself has exiled, so many a
-round, never more than the graveyards held; and ONE for a count no file holds (the
-greatest of your artifacts' mana values, cards you own in exile, a kind of creature
-the card itself is): the least it is once it counts at all."""
+round (its graveyard number's on limited, elsewhere its ability's most), never more
+than the graveyards held; and ONE for a count no file holds (the greatest of your
+artifacts' mana values, cards you own in exile, a kind of creature the card itself is):
+the least it is once it counts at all."""
 
 from __future__ import annotations
 
@@ -122,6 +123,22 @@ def _exiles(tree: ConceptTree) -> int:
     return 0
 
 
+def at_its_pace(key: str, card: dict) -> str:
+    """``key`` with the cards ``card`` exiles a round it is out, where it counts
+    those: what its graveyard number moves over the rounds a copy is out, on limited,
+    whose logs hold how often such an ability is used (one figure for the line and for
+    the size it makes). Any other key as it is."""
+    from mtg_utils._analysis.links import impact, ways
+    from mtg_utils._analysis.links.graveyard_impact import graveyard_cards_moved
+
+    if not key.startswith(_EXILED):
+        return key
+    board = ways.as_cast(card, impact.BOARDS["limited"])
+    moved = graveyard_cards_moved(card, board)
+    rounds = impact.turns_out(impact.printed_value(card), board, impact.stays_as(card))
+    return f"{key}:{(moved.theirs + moved.yours) / rounds}" if rounds else key
+
+
 def levels(
     key: str, mana_value: float, board: Board, turn: int
 ) -> tuple[tuple[int, float], ...]:
@@ -141,7 +158,9 @@ def levels(
         return _greatest(int(key.removeprefix(_GREATEST)), board, turn)
     held = bp.buried(f"{_BURIED}every:all", board, turn)
     rounds = 1 + _age(mana_value, board, turn)
-    return bp.split_levels(min(held, int(key.removeprefix(_EXILED)) * rounds))
+    most, _, counted = key.removeprefix(_EXILED).partition(":")
+    each = float(counted) if counted and board.own_counts else int(most)
+    return bp.split_levels(min(held, each * rounds))
 
 
 _BURIED = "grave:"

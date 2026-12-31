@@ -38,7 +38,6 @@ from mtg_utils._card_ir.crosswalk.boosts import named_object
 from mtg_utils._card_ir.crosswalk.core import (
     AbilityUnit,
     ConceptTree,
-    iter_typed_nodes,
     trigger_def_unit,
     walk_effect_chain,
 )
@@ -63,8 +62,6 @@ from mtg_utils._card_ir.trees import trees_for
 PRINTED, ITSELF, AVERAGE = "printed", "itself", "average"
 _COPY = "CopyTokenOf"
 _VEHICLE, _CREW = "Vehicle", "Crew"
-#: "A card exiled with this Saga": what another ability of the card exiled.
-_EXILED_WITH_IT = "ExiledBySource"
 _SETS = {"SetPower": "power", "SetToughness": "toughness"}
 #: ``DeathLink.delivery`` of a clean-up a use sets for later the same turn ("at the
 #: beginning of the next end step", "at end of combat").
@@ -263,24 +260,8 @@ def _with_its_counters(unit: AbilityUnit) -> bool:
 
 
 def _arms(tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode) -> list[object]:
-    """What a copy names, its ``Or``'s arms apart (``deaths.copied_object``); of "the
-    exiled card" of another ability of the card, what that ability exiled."""
-    copied = copied_object(tree, node, unit=unit)
-    if tag_of(copied) == "TrackedSet" or any(
-        tag_of(arm) == _EXILED_WITH_IT for arm in iter_typed_nodes(copied)
-    ):
-        copied = next(
-            (
-                getattr(cnode.node, "target", None)
-                for other in tree.units
-                if other is not unit
-                for cnode in other.effects
-                if tag_of(cnode.node) == "ChangeZone"
-                and getattr(cnode.node, "destination", None) == "Exile"
-            ),
-            copied,
-        )
-    return list(or_arms(copied))
+    """What a copy names, its ``Or``'s arms apart (``deaths.copied_object``)."""
+    return list(or_arms(copied_object(tree, node, unit=unit)))
 
 
 def _needs(tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode) -> str:

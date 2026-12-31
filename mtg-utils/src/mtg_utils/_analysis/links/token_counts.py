@@ -62,6 +62,8 @@ if TYPE_CHECKING:
 LEFT = "leaves_any"
 SECOND_SPELL = "second_spell"
 SECOND_DRAW = "second_draw"
+#: The kind of token whose spending is counted for the card that makes it.
+TREASURE = "Subtype:Treasure"
 #: You discarded a card this turn; or a player did ("if a player discarded"): the
 #: one row, the opponent's turns at your own turns' share, by symmetry (stated).
 DISCARDED = "discarded"
@@ -611,6 +613,8 @@ def holds(card: dict, link: BodyLink, board: Board) -> OnTurn | None:
         kind, least, _others = link.asks
         at = gates.moment(link)
         return lambda turn: paid * gates.died(kind, least, turn, at)
+    if (filled := _filled_by_its_chapters(card, link)) is not None:
+        return filled(board)
     if not (link.repeatable and link.conditional) or link.opponent_decides:
         return None
     # an arm of an exclusive choice: its chance is ``outcomes_chance``'s
@@ -654,6 +658,106 @@ def holds(card: dict, link: BodyLink, board: Board) -> OnTurn | None:
         return having.chance(kind, least, board, turn, out=out, itself=itself)
 
     return None if there(1) is None else cast("OnTurn", there)
+
+
+def _filled_by_its_chapters(
+    card: dict, link: BodyLink
+) -> Callable[[Board], OnTurn] | None:
+    """How often "then if you control four or more Treasures, sacrifice this Saga. If
+    you do, ..." holds as a chapter comes, on a Saga whose own chapters make the
+    Treasures; ``None`` for any other line. Its chapters have made one more by each:
+    those still wanting are the average deck's, and what they made stands but for the
+    share spent by then, spread evenly over the turns the game had left. STATED: a
+    player who spends one spends them all."""
+    from mtg_utils._analysis.links import own_counts
+    from mtg_utils._analysis.links.bodies import what_is_asked
+    from mtg_utils._analysis.links.boosts import _conditions
+    from mtg_utils._analysis.links.deaths import event_facts
+
+    at = gates.unit_of(card, link)
+    if not (link.chapter and link.last_act and link.conditional) or at is None:
+        return None
+    tree, index = at
+    unit = tree.units[index]
+    asked = {
+        what_is_asked(cond)
+        for effect in unit.effects
+        for cond in _conditions(unit, effect.node)
+        if tag_of(cond) is not None
+    } - {None}
+    if len(asked) != 1:
+        return None
+    ((kind, least, _others),) = cast("set[tuple[str, int, bool]]", asked)
+    made = [
+        (int(cast("Any", event_facts(tree, tree.units[on])).get("chapter") or 0), many)
+        for its_tree, on, _node, many in _things(card, (kind,))
+        if its_tree is tree
+    ]
+    made = [(on, many) for on, many in made if on and on <= link.chapter]
+    if not made:
+        return None
+    whole = sum(many for _on, many in made)
+
+    def on_board(board: Board) -> OnTurn:
+        spent = (
+            own_counts.treasures_spent(card)[0]
+            if kind == TREASURE
+            else used_share(card, {kind}, board, gone=True)
+        )
+
+        def there(turn: int) -> float:
+            stand = 0.0
+            for on, many in made:
+                came = turn - link.chapter + on
+                left = sum(board.reaches[came:]) / (board.reaches[came] or 1)
+                gone = spent * min(1.0, (turn - came) / left) if left else spent
+                stand += many * (1 - gone) / whole
+            if whole >= least:
+                return stand
+            more = having.chance(
+                kind, least - whole, board, turn, out=False, itself=False
+            )
+            return stand * (more or 0.0)
+
+        return cache(there)
+
+    return on_board
+
+
+def _at_its_chapter(card: dict, link: BodyLink, board: Board) -> BodyLink:
+    """``link`` with its line's own count on the turns of its own chapter. The log lists
+    the chapters of one paragraph ("II, III") as one line, and what is not the first
+    one's stands on each in equal parts (``own_counts``): each comes its number of turns
+    after the Saga, in the games that get there (``impact.at_chapter``), so all the line
+    did is shared out by that."""
+    from mtg_utils._analysis.links import own_counts
+    from mtg_utils._analysis.links.arrivals_impact import arrival_rows
+    from mtg_utils._analysis.links.bodies import card_body_links
+    from mtg_utils._analysis.links.impact import at_chapter
+
+    counted = link.own_use
+    if counted is None or not counted.holds or link.chapter <= 1:
+        return link
+    line = own_counts.use(card, link.line)
+    alike = {
+        one.chapter
+        for one in card_body_links(card)
+        if one.chapter > 1
+        and (other := own_counts.use(card, one.line)) is not None
+        and line is not None
+        and other.uses == line.uses
+    }
+    if len(alike) <= 1:
+        return link
+    came = arrival_rows(card, board)
+    comes = {n: dict(at_chapter(came, n, board)) for n in alike}
+    whole = sum(q for one in comes.values() for q in one.values())
+    if not whole:
+        return link
+    share = sum(counted.uses) * len(alike) / whole
+    mine = comes[link.chapter]
+    uses = tuple(share * mine.get(turn, 0.0) for turn in range(1, len(board.reaches)))
+    return replace(link, own_use=counted._replace(uses=uses))
 
 
 def _one_of_its_own(card: dict, link: BodyLink, board: Board) -> OnTurn | None:
@@ -830,11 +934,12 @@ def at_its_count(
 
     if link.own_use is None:
         return tuple(used)
+    link = _at_its_chapter(card, link, board)
     left = _left_by_its_count(card, link, board)
     before = tuple((turn, n / left(turn)) for turn, n in used if left(turn))
     level = own_counts.level(link, before)
     grows = of_line(card, link.line) if link.count is None else None
-    if link.own_use.holds and grows is not None:
+    if cast("Any", link.own_use).holds and grows is not None:
         level = grown(level, grows, cast_for(card, link), board, stays_as(card))
     return tuple((turn, n * left(turn)) for turn, n in level)
 

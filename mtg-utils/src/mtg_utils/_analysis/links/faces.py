@@ -742,11 +742,22 @@ def _halves(card: dict, board: Board) -> tuple[FaceRead, ...]:
 
 
 def _either(card: dict, board: Board) -> tuple[FaceRead, ...]:
-    """A split card, each half a card of its own cost on the board as it is."""
+    """A split card, each half a card of its own cost. Only the chosen half is cast (CR
+    709.3a): two options of one cast, each at its full number, on no more casts than the
+    card's own copies were seen to make as either half (``ways.as_cast``)."""
+    from mtg_utils._analysis.links.ways import as_cast
+
     if _back_tree(card) is None or _front_tree(card) is None:
         return ()
     return tuple(
-        FaceRead(half, board, str(half["name"]), back=False, half=True, either=True)
+        FaceRead(
+            half,
+            as_cast(half, board),
+            str(half["name"]),
+            back=False,
+            half=True,
+            either=True,
+        )
         for half in _views(card, own_value=True)
     )
 

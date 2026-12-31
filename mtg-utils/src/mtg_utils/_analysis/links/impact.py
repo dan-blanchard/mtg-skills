@@ -3766,6 +3766,14 @@ def per_use(
             count *= board.counted_sweep_share
     elif link.reach == "all":
         count = there * takes
+        if attackers and turn is not None:
+            from mtg_utils._analysis.links import having
+
+            if having.counted_on(board):
+                # how many attack on such a turn, counted by turn (yours; theirs the
+                # same: stated), not the share of the creatures of the average turn
+                attack = having.attackers(max(1, round(turn)))
+                count = attack * named / board.attacking_in_an_attack * takes
         if sides == ("theirs",) and _timed_sweep(link, board):
             # cast into the board its player waits for: on its cast turn
             # (rule C, :func:`uses_by_turn`: the measured delay after it can
@@ -7343,6 +7351,17 @@ def _card_link_impact(
                 for t in link.narrowed
             ),
         )
+    if link.delivery == "triggered:turnfaceup" and (side, link.reach) == (
+        "theirs",
+        "all",
+    ):
+        # turned face up whenever its player likes (CR 116.2b), after the attack that
+        # taps their creatures (CR 508.1f): "all other tapped creatures" are those that
+        # attacked, not the share tapped on any turn (Thousand Winds)
+        link = replace(
+            link,
+            narrowed=tuple("Attacking" if t == "Tapped" else t for t in link.narrowed),
+        )
     link = of_creatures(link)
     marks = [token for token in link.narrowed if _with_a_counter(token) is not None]
     if marks:
@@ -9049,6 +9068,15 @@ def comes_beside(link: object) -> bool:
     return bool(getattr(link, "on_host", False)) and delivery.startswith("triggered:")
 
 
+def adds_to_a_tap(link: object) -> bool:
+    """Whether a trigger adds mana as a permanent is tapped for mana: that tap has given
+    its own by then (CR 106.12a), whichever line of the card made the permanent, so the
+    mana comes on top of it and is nobody's alternative (Roxanne's, on the token she
+    makes)."""
+    delivery = str(getattr(link, "delivery", ""))
+    return delivery == "triggered:tapsformana" and getattr(link, "kind", "") == "mana"
+
+
 def sum_key(link: object) -> tuple[str, str]:
     """A link's face and the key :func:`sum_by_ability` adds over: its
     ability (``deaths.ability_key``), save where two abilities share what a
@@ -9058,9 +9086,12 @@ def sum_key(link: object) -> tuple[str, str]:
     card's own uses that cost mana or its tap (CR 107.5; an attack trigger
     taps it too, CR 508.1f) share your mana and its tap each turn, so they
     are alternatives (``use``: Scourge of Kher Ridges' two, Cabal
-    Patriarch's; stated: each assumes the same share of your mana)."""
+    Patriarch's; stated: each assumes the same share of your mana). A line handed to
+    another permanent that waits for either of two events is two abilities (CR 603.2:
+    each event sets it off): one key an event."""
     face, _, ability = (getattr(link, "ability", "") or "|").partition("|")
-    if _unrated_trigger(link) and not ability.startswith("chapter:"):
+    waits = _unrated_trigger(link) and not adds_to_a_tap(link)
+    if waits and not ability.startswith("chapter:"):
         # a trigger on an event the board has no rate for (Kozilek's Return's
         # "Whenever you cast an Eldrazi creature spell with mana value 7 or
         # greater"): the card's alternative best link, not added to its main
@@ -9081,6 +9112,9 @@ def sum_key(link: object) -> tuple[str, str]:
         and not ability.startswith(("hand:", "graveyard:"))
     ):
         return face, "use"
+    event = getattr(link, "given_event", None)
+    if event is not None and ability.isdigit():
+        return face, f"{ability}:{event.row}"
     return face, ability
 
 

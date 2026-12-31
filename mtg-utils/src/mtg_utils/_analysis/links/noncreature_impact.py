@@ -412,6 +412,10 @@ ONE_VALUE = (
     "stated: a sweep of one mana value takes the half of them that the removal number"
     " takes of the creatures"
 )
+PICKED = (
+    "stated: its player picks the mana value: one of theirs at the least a use, and of"
+    " yours those whose value is the same"
+)
 NARROWED_QUICK = (
     "quick pass: read without its mana value, times the share of the played cards of "
     "the kind that have it"
@@ -501,7 +505,8 @@ _CMC = re.compile(r"Cmc:(LE|GE|EQ):(\d+)")
 #: :data:`_EXACTLY`).
 _AT_X = (frozenset({"Cmc:EQ:X", "Cmc:LE:X"}), frozenset({"Cmc:LE:X"}))
 #: One exact mana value of the many, paid for or counted off your own permanents.
-_EXACTLY = frozenset({"Cmc:EQ:X", "Cmc:EQ:counted"})
+_PAID_X = "Cmc:EQ:X"
+_EXACTLY = frozenset({_PAID_X, "Cmc:EQ:counted"})
 #: "Room", "Vehicle": not a land's basic type (which lands an opponent plays is a
 #: colour's share, and a sweep of them no one target: UNREAD).
 _A_SUBTYPE = "Subtype:"
@@ -1628,7 +1633,57 @@ def link_removed(card: dict, link: DeathLink, board: Board, side: Side) -> _Take
     take = _Take(kinds, creatures, status, words, kstatus, cstatus)
     if isinstance(got, Admitted):
         take = _narrowed(take, got, link, board)
+        if _PAID_X in link.narrowed and got.one_value and not link.creature:
+            return _at_the_value_picked(take, got, card, link, board, side)
     return _one_a_use(take, card, link, board, side)
+
+
+def _times_used(card: dict, link: DeathLink, board: Board, side: Side) -> float:
+    return sum(
+        weight * _uses(card, read, board, side)[0][0]
+        for weight, read in wait_routes(link, board, link.skip_wait)
+    )
+
+
+def _at_the_value_picked(
+    take: _Take, got: Admitted, card: dict, link: DeathLink, board: Board, side: Side
+) -> _Take:
+    """``take``, a sweep of the kinds at every value, at the one its player picks as
+    they pay for it ("destroy each artifact with mana value X", CR 107.3a). They pay
+    where it takes something: of theirs one at the least a use. Of yours, those that
+    share the value: how often two played cards of the kind do (LOW: tokens, all of
+    value 0, are no played cards)."""
+    took = take.kinds.total + take.creatures.total
+    if not took:
+        return take
+    if side == "theirs":
+        used = _times_used(card, link, board, side) * _chance(link, board)
+        more = max(1.0, used / took)
+        kinds, creatures = take.kinds.times(more), take.creatures.times(more)
+    else:
+
+        def alike(kind: str, *, creature: bool) -> float:
+            def share(op: str, value: int) -> float:
+                asked = got._replace(mana_value=((op, value),))
+                return _narrow_share(asked, kind, link.card, creature=creature)
+
+            both, value = 0.0, 0
+            while share("GE", value):
+                same = share("EQ", value)
+                both += same * same
+                value += 1
+            return both
+
+        def at_one(of: Kinds, *, creature: bool) -> Kinds:
+            held = {k: n for k, n in of._asdict().items() if n}
+            return of._replace(
+                **{k: n * alike(k, creature=creature) for k, n in held.items()}
+            )
+
+        kinds = at_one(take.kinds, creature=False)
+        creatures = at_one(take.creatures, creature=True)
+    words = take.words - {ONE_VALUE} | {PICKED}
+    return take._replace(kinds=kinds, creatures=creatures, words=words)
 
 
 def _one_a_use(
@@ -1641,10 +1696,7 @@ def _one_a_use(
     took = take.kinds.total + take.creatures.total
     if not took or link.creature or not had_its_object(link, side):
         return take
-    used = sum(
-        weight * _uses(card, read, board, side)[0][0]
-        for weight, read in wait_routes(link, board, link.skip_wait)
-    )
+    used = _times_used(card, link, board, side)
     more = used * link.targets * _chance(link, board) / took
     return take._replace(
         kinds=take.kinds.times(more), creatures=take.creatures.times(more)

@@ -360,15 +360,11 @@ def test_up_to_x_modes_ask_that_x_is_one():
         assert (link.option.chosen, link.option.more) == (1, 3)
 
 
+# invariant: the emblem's row went (learned now); the other still has no number
 def test_what_nobody_reads_beside_a_figure_says_so():
-    """An emblem that is "no maximum hand size" alone beside the cards drawn, and a
-    creature turned face up beside a boost, each had no line and no word."""
-    for name, silent in (
-        ("Spirit Water Revival", "CreateEmblem"),
-        ("Hustle // Bustle", "TurnFaceUp/another"),
-    ):
-        row = fm.card_row(test_card(name))
-        assert silent in {one for a in ac.classify(row) for one in a.silent}
+    """A creature turned face up beside a boost had no line and no word."""
+    row = fm.card_row(test_card("Hustle // Bustle"))
+    assert "TurnFaceUp/another" in {one for a in ac.classify(row) for one in a.silent}
 
 
 def test_a_copy_bought_with_x_is_the_better_of_the_two():

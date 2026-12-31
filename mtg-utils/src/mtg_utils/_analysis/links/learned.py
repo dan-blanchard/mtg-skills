@@ -70,6 +70,8 @@ _HOST = "EnchantedBy"
 _SAID_OF_CREATURES = frozenset({"CantBeBlockedByMoreThan", "DoubleTriggers"})
 _KIND = "Subtype:"
 BACK_NO_CREATURE = "back-no-creature"
+#: "You have no maximum hand size", of the card itself or of an emblem.
+NO_MAXIMUM = "N15"
 #: The kind of a restriction on the card itself.
 _OWN_BAR = "N1"
 
@@ -411,6 +413,10 @@ def _lines_of(card: dict, board: Board) -> tuple[LearnedLine, ...]:
             elif kind.measure == "turns":
                 stood = _condition_met(its_card, its_board, row, a)
                 stood *= _one_of_its_kind(its_card, its_board, a)
+                if key == NO_MAXIMUM and not in_force:
+                    # a spell is never out itself: the emblem it leaves stands from its
+                    # cast to the end of the game (CR 114.1)
+                    in_force = im.turns_out(printed_value(its_card), its_board)
                 amounts = (in_force * stood,)
                 if kind.on_its_host != 1 and _on_its_host(row, a):
                     amounts = tuple(n * kind.on_its_host for n in amounts)

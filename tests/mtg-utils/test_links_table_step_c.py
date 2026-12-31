@@ -1614,7 +1614,8 @@ def test_fix2_a_restriction_its_cost_always_meets_is_no_condition():
         # inputs (the round's verification): 2.73 creatures of yours x 0.69
         # attacking x 0.23 with toughness 1 x 0.8691 uses = 0.3765; the (before the hold's level; repinned after slice H)
         # sacrifice's 0.1109 is the number's own figure.
-        (LIMITED, 0.3955),
+        # limited: the attackers of the turn counted (1.7), for .69 of the average turn's
+        (LIMITED, 0.4155),
         (
             BRAWL,
             0.3912,

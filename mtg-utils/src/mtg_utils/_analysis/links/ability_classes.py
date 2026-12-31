@@ -846,6 +846,8 @@ LOOK_AT_TOP = "MayLookAtTopOfLibrary"
 LOOK_AT_FACE_DOWN = "LookAtFaceDown"
 #: CR 402.2's maximum hand size, removed for a player by a static (its mode).
 NO_MAXIMUM_HAND_SIZE = "NoMaximumHandSize"
+#: Its learned kind.
+_NO_MAXIMUM = "N15"
 #: The statics that give the card itself a subtype or a colour (a subtype it adds, a
 #: colour it sets, a type or colour chosen as it enters): its own colour or type, N12
 #: (a TYPE it adds is not here: the row does not say which type, and "it's an artifact
@@ -1078,7 +1080,7 @@ def _silent(
         for o in face_units
     )
     names = u.get("typed") or ()
-    if u["effects"] == [answers.EMBLEM] and set(u["emblem"]) == {NO_MAXIMUM_HAND_SIZE}:
+    if _keeps_every_card(u):
         names = [name for name in names if name != answers.EMBLEM]  # N15's own
     if any(lk["verb"] == "HideawayConceal" for o in others for lk in o["links"]):
         # the hideaway's own link counts the play this line makes (CR 607.2a)
@@ -2294,13 +2296,26 @@ def _with_its_words_kinds(a: Ability) -> Ability:
     )
 
 
+def _keeps_every_card(u: dict) -> bool:
+    """Whether a unit makes an emblem with that static alone (CR 114.1; CR 402.2)."""
+    return answers.EMBLEM in u["effects"] and set(u.get("emblem") or ()) == {
+        NO_MAXIMUM_HAND_SIZE
+    }
+
+
 def _with_the_tokens_own(out: list[Ability], units: list[dict]) -> list[Ability]:
     """``out`` with what the tokens a counted line makes have of their own to learn
-    (``token_learned.kinds``) beside the line's number."""
+    (``token_learned.kinds``) beside the line's number, and an emblem that says no more
+    than "you have no maximum hand size" ("Draw seven cards, and you have ...")."""
     own = {
         (u["face"], u["unit"]): keys
         for u in units
-        if (keys := tuple(u.get("token_kinds") or ()))
+        if (
+            keys := (
+                *(u.get("token_kinds") or ()),
+                *((_NO_MAXIMUM,) if _keeps_every_card(u) else ()),
+            )
+        )
     }
     return [
         replace(a, kinds=tuple(dict.fromkeys((*a.kinds, *keys))), worth=False)

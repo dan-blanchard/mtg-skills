@@ -30,8 +30,8 @@ FILE_SHA256 = "aba4487732c8b3b7525a7aa8819fb6578018b4b96a91312965fdc01d500bf0cc"
         ("Unsummon", 0.369, 0.288, 0.339),
         ("Man-o'-War", 0.379, 0.287, 0.310),
         ("Tolarian Geyser", 0.376, 0.276, 0.324),
-        # every attacker, every creature: each at the same share
-        ("Aetherize", 0.434, 0.252, 0.364),
+        # every attacker (limited's by the turn, 1.7), every creature: at the same share
+        ("Aetherize", 0.647, 0.252, 0.364),
         ("Evacuation", 1.027, 0.466, 2.339),
         # airbend: cast again from exile for {2}, so sooner
         ("Airbending Lesson", 0.302, 0.221, 0.259),

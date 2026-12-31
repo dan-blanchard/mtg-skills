@@ -9709,3 +9709,13 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   (`StaticMode::ActivateAsThoughUnactivated`), so the arm can ask the node.
 - **`cheat_into_play` reads a put another player makes as yours** where the player is not a chosen opponent: Divine Gambit ("That player may
   put ..."), Hunted Wumpus ("each other player may ...").
+
+## Left by `open-top-2c` (2026-12-31; a row a line in `~/mtg/tuner-work/cause-graph/impact/open-top-2c/left.tsv`)
+
+- **What a line does to a library or a graveyard beside its number is not learned** (Villainous Wealth's 2.4 cards exiled, Moment of
+  Truth's .8 cards into your graveyard), nor the land Magmatic Hellkite leaves tapped and stunned, nor a creature of yours turned face
+  up (Hustle // Bustle): words alone.
+- **"No maximum hand size" of Spirit Water Revival is learned on every cast**, not on the .59 that pay for it: HIGH.
+- **Consign // Oblivion's second half** (aftermath) is read by nobody, and no second cast is counted for it.
+- **"Unless they pay life" beside a return or an exile** reads the payment at the condition value, and the other arm too (Athreos, God of
+  Passage): the payment is the rest of it, as damage is since this slice.

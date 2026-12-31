@@ -589,6 +589,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/takes_impact.py",
         # the casts of an Aura whose creature its own card removes
         "_analysis/links/tap_impact.py",
+        # the turns a Saga comes on, for its later chapters
+        "_analysis/links/token_counts.py",
     ]
 
 

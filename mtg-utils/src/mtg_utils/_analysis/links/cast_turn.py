@@ -339,8 +339,9 @@ SECOND_CAST_COSTS: dict[str, str] = {
 #: The keyword whose cast from the hand is the one that does not last (exiled at the
 #: next end step, CR 702.185a): the second one is the card's own stay.
 WARP = "warp"
-#: The zero answer of a creature no line of which does a thing on that turn.
-WARPED_NOTHING = "warped, it does nothing on the one turn it is there"
+#: The zero answer of a creature no line of which moves a number on that turn (what is
+#: only learned, Starfield Vocalist's doubled triggers, is in force then too).
+WARPED_NOTHING = "warped, no line of it moves a number on the one turn it is there"
 #: The zero answer of a second cast whose lines alone would bring something: what a copy
 #: was logged with holds both casts (``own_counts.once``).
 IN_ITS_OWN_COUNT = "its lines' own counts hold what the second cast brings"

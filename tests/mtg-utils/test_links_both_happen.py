@@ -247,7 +247,8 @@ def test_a_price_is_not_added_to_what_it_pays_for() -> None:
         # a second artifact nobody counted
         ("Relic Crush", "removal", "theirs: artifact", 0.19, 0.22),
         # each attacking creature OR each blocking one
-        ("Lava Storm", "removal", "theirs", 0.38, 0.43),
+        # (.67 casts, 1.7 attackers that turn, .55 of them small enough)
+        ("Lava Storm", "removal", "theirs", 0.56, 0.68),
         # the second creature only where its owner would rather not lose 5 life
         ("This Is How It Ends", "removal", "theirs", 0.60, 0.66),
         # one prohibition printed as two

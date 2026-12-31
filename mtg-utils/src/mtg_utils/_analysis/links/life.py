@@ -1634,7 +1634,8 @@ def _unless_links(read: _Read) -> Iterator[LifeLink]:
     (CR 109.5: its "you"): "Enchanted creature has "... exile this creature unless you
     pay 2 life"". One of the two happens, and the removal number counts the exile in
     full, so the payment is no link beside it: where the creature may be yours ("All
-    creatures have ...": Vile Consumption) too."""
+    creatures have ...": Vile Consumption) too. Damage the payer has the card deal
+    them in its place is a link: the removal number holds their choice."""
     given = {
         id(inner)
         for mod in iter_typed_nodes(read.root)
@@ -1646,9 +1647,17 @@ def _unless_links(read: _Read) -> Iterator[LifeLink]:
         if unless is MISSING or unless is None:
             continue
         paid = _pays_life(getattr(unless, "cost", None))
+        whose = _whose(read, node, getattr(unless, "payer", None))
+        hurt = getattr(getattr(unless, "cost", None), "effect", None)
+        if tag_of(hurt) == "DealDamage" and isinstance(hurt, TypedMirrorNode):
+            # "unless its controller has [this] deal damage to them" (Combustion Man)
+            step = _Step(hurt, 0, None, delayed=False)
+            much = getattr(hurt, "amount", None)
+            yield _link(
+                read, step, "damage", "DealDamage", whose, much, surface="unless"
+            )
         if paid is None:
             continue
-        whose = _whose(read, node, getattr(unless, "payer", None))
         if whose == "yours" and id(node) in given:
             continue
         step = _Step(paid, 0, None, delayed=False)

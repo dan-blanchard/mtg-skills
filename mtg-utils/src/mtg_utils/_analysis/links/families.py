@@ -79,6 +79,7 @@ owner's G6); the supply measured on limited, carried elsewhere")}
 
 from __future__ import annotations
 
+import math
 import re
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -217,6 +218,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     WAITS_NTH,
     entry_condition,
     evasion_keyword_kind,
+    iter_cost_leaves,
     iter_static_defs,
     list_field,
     names_attached_object,
@@ -4878,6 +4880,8 @@ def price_paid(card: dict, board: Board) -> Figure | None:
     if must is not None and must.returns:
         casts = sum(_casts_of(card, way, on) for way, on in card_ways(card, board))
         return Figure(pa.PAID, casts, _GIVEN_UP[must.returns], QUICK)
+    if given is None and (gone := _exiled_as_a_price(card, board)):
+        return Figure(pa.PAID, gone, CREATURES_REMOVED)
     unit = "" if given is None else price_unit(given.price)
     if given is None or not unit:
         return None
@@ -4892,6 +4896,30 @@ def price_paid(card: dict, board: Board) -> Figure | None:
     _share, said = _beside_its_casts(card, given, board)
     paid = paid_casts(card, given) * given.price.count
     return Figure(pa.PAID, paid, unit, QUICK, said)
+
+
+def _exiled_as_a_price(card: dict, board: Board) -> float:
+    """How often a creature card is itself exiled off the battlefield for an ability of
+    its own ("{1}{B}{G}, Exile this creature: ...", Nyx Weaver), by the logs' count of
+    its uses, 0 where nobody counted them: no leave link says it (a sacrifice has one).
+    A craft exiles its materials too, and its card comes back (CR 702.167a): none."""
+    if im.stays_as(card) != "creature" or not board.own_counts:
+        return 0.0
+    gone = 0.0
+    for tree in trees_for(dict(card)):
+        for at, unit in enumerate(tree.units):
+            leaves = iter_cost_leaves(getattr(unit.node, "cost", None))
+            exiled = [leaf for leaf in leaves if tag_of(leaf) == "Exile"]
+            itself = [
+                leaf
+                for leaf in exiled
+                if tag_of(getattr(leaf, "filter", None)) == "SelfRef"
+                and getattr(leaf, "zone", None) in (None, "Battlefield")
+            ]
+            counted = own_counts.use(card, f"{tree.name}|{at}")
+            if itself and itself == exiled and counted is not None:
+                gone += math.fsum(counted.uses)
+    return gone
 
 
 def _casts_in_place_of_mana(card: dict, board: Board) -> float | None:

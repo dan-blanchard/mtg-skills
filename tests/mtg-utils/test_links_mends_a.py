@@ -63,8 +63,9 @@ def _figure(card: dict, family: str, part: str) -> float:
         ("Turn Inside Out", "mill", "yours", 0.145, 0.18),
         # an attack's trigger: your own turn alone, .080
         ("Grim Javelineer", "card draw", "yours", 0.014, 0.018),
-        # one Dragon at most: the best chapter's .56, never the four's sum
-        ("The Misty Mountains Cold", "tokens", "yours", 0.46, 0.62),
+        # one Dragon at most: the last chapter's, where four Treasures lie by then,
+        # never the four's sum
+        ("The Misty Mountains Cold", "tokens", "yours", 0.33, 0.52),
         # a gift each combat, counted 1.68 a copy: 2.27 combats x .7
         ("Iroh, Tea Master", "tokens", "yours", 1.43, 1.75),
     ],

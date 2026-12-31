@@ -77,8 +77,13 @@ from mtg_utils._analysis.links.bodies import (
     MadeBodyLink,
     card_made_body_links,
 )
-from mtg_utils._analysis.links.boost_impact import event_uses, holding, is_named
-from mtg_utils._analysis.links.boosts import P1P1
+from mtg_utils._analysis.links.boost_impact import (
+    event_uses,
+    holding,
+    is_named,
+    stated_amount,
+)
+from mtg_utils._analysis.links.boosts import COUNTER, P1P1, card_boost_links
 from mtg_utils._analysis.links.counter_impact import share_that_counters
 from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.impact import (
@@ -294,6 +299,9 @@ def levels(
         return ()
     if link.counts == how_many.PAID_X:
         return x_on(card, link, board, turn)
+    if link.counts == having.OWN_COUNTERS and grows_by_itself(card, link):
+        put = placed_by_then(card, link, board, turn)
+        return tuple((n * link.count_times, share) for n, share in put)
     used = link.use
     if link.counts.startswith(how_many.VALUE):
         mean = how_many.amount_on(
@@ -318,6 +326,60 @@ def levels(
         asker=used if stands else None,
     )
     return tuple((n * link.count_times, share) for n, share in found)
+
+
+def grows_by_itself(card: dict, link: MadeBodyLink) -> tuple[BoostLink, ...]:
+    """The card's other lines that put a printed number of +1/+1 counters on it again
+    and again, under no condition: what its ``link``, which counts the counters on it,
+    finds there."""
+    return tuple(
+        one
+        for one in card_boost_links(card)
+        if (one.who, one.held, one.counter) == ("self", COUNTER, P1P1)
+        and one.repeatable
+        and one.count
+        and not one.conditional
+        and one.unit != link.unit
+    )
+
+
+def placed_by_then(
+    card: dict, link: MadeBodyLink, board: Board, turn: int
+) -> how_many.Spread:
+    """The +1/+1 counters on the card as its line ``link`` counts them on own turn
+    ``turn``, as (counters, share of the copies out then): those it enters with, and
+    those its own repeating lines (:func:`grows_by_itself`) have put there on each turn
+    since the copy came, the turn it came on among them and this one not (a line of
+    this turn's end comes after; LOW for one at its start). How often such a line comes
+    on a turn: its uses there (its own count where the board reads one), over the
+    copies out. Where ``link`` waits for an event, a copy new that turn has seen none
+    (:func:`_at_its_event`): the copies of earlier turns alone."""
+    value, stays = printed_value(card), stays_as(card)
+    copies = arrival_profiles(value, board, stays)
+    out: dict[int, float] = {}
+    for _came, turns in copies:
+        for on, weight in turns:
+            out[on] = out.get(on, 0.0) + weight
+    a_turn: dict[int, float] = {}
+    for one in grows_by_itself(card, link):
+        used = own_counts.on(card, one, board)
+        profile = uses(
+            reading(cast("LifeLink", used), card, board), value, board, stays
+        )
+        for on, times in own_counts.level(used, profile):
+            if out.get(on):
+                a_turn[on] = a_turn.get(on, 0.0) + times * (one.count or 0) / out[on]
+    there = stated_amount(having.OWN_COUNTERS, card)
+    last = turn - 1 if _event_counted(link) else turn
+    asked = [(came, dict(turns).get(turn, 0.0)) for came, turns in copies]
+    asked = [(came, weight) for came, weight in asked if weight and came <= last]
+    whole = sum(weight for _came, weight in asked)
+    found: dict[int, float] = {}
+    for came, weight in asked:
+        put = sum(n for on, n in a_turn.items() if came <= on < turn)
+        for n, share in bp.split_levels(there + put):
+            found[n] = found.get(n, 0.0) + share * weight / whole
+    return tuple(sorted(found.items()))
 
 
 def _answered(card: dict, link: MadeBodyLink, board: Board) -> bool:
@@ -360,6 +422,19 @@ def use_profile(
     too, a material or a land card of your graveyard (CR 602.2b)."""
     if link.own_use is None:
         return _of_its_kind(card, link, board)
+    if link.asks and link.lasts and not own_counts.aimed(card, link):
+        # "up to one other": the log lists it with nothing to aim at too, so the count
+        # is asked for one beside the card; the same one serves again each turn, never
+        # the k-th use a k-th of them
+        profile, once = use_profile(card, replace(link, asks=""), board)
+        kind = f"Type:{link.asks}"
+        there = [
+            having.chance(kind, 1, board, turn, out=True, itself=False) or 0.0
+            for turn, _q in profile
+        ]
+        return tuple(
+            (turn, q * share) for (turn, q), share in zip(profile, there, strict=True)
+        ), once
     if link.own_use.holds:
         repeats = link.use is not None and link.use.repeatable
         # (what is asked as the line resolves is in none of the uses counted)
