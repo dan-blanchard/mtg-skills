@@ -492,8 +492,8 @@ def size_of_a_use(card: dict, link: object, board: Board, what: str) -> float | 
     at = gates.unit_of(card, link) if board.own_counts else None
     if at is None:
         return None
-    if what == CARDS and _brings_back(link):
-        return _its_part(card, link)
+    if what == CARDS and (part := _its_part(card, link)) is not None:
+        return part
     sizes = (_entry(card) or {}).get("sizes", {}).get(_named(card, *at), {})
     if not sizes or not _enough({"copies": (_entry(card) or {})["copies"]}):
         return None
@@ -518,7 +518,9 @@ def _its_part(card: dict, link: object) -> float | None:
     from mtg_utils._analysis.links.draws import card_draw_links
 
     entry, seen = _entry(card) or {}, cast("Any", link)
-    if RETURNED not in entry or seen.conditional or not _enough(entry):
+    if RETURNED not in entry or not _brings_back(link) or not _enough(entry):
+        return None
+    if seen.conditional:
         return None
     always = [
         one

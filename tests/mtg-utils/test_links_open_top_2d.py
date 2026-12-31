@@ -82,6 +82,12 @@ def test_a_return_brings_back_as_many_as_counted(name, least, most):
     assert least < _of(name, "card draw", "yours") < most
 
 
+# invariant: the size of a line that counts its cards stands where no cast was counted
+def test_a_return_whose_line_was_sized_before_keeps_its_size():
+    """Wisdom of Ages: "return all instant and sorcery cards"."""
+    assert 2.3 < _of("Wisdom of Ages", "card draw", "yours") < 2.7
+
+
 def test_only_a_return_made_at_every_cast_reads_the_count():
     """Urborg Repossession, as printed: its kicked return is under a condition."""
     card = testkit.test_card("Urborg Repossession")
