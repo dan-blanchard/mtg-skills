@@ -138,12 +138,15 @@ def test_the_first_arm_of_an_instead_keeps_the_uses_the_second_leaves():
 
 
 def test_a_life_above_its_start_is_counted():
-    """Elenda, Saint of Dusk: +1/+1 and menace on the .08 to .09 of the turns begun
-    above 20 life, no .7 of them."""
+    """Elenda, Saint of Dusk: +1/+1 and menace on .35 of her own turns out, +5/+5 on
+    .07 (counted 2026-12-31; the average deck's .08 to .09 before), no .7 of them. The
+    average deck's share, and the word that it is LOW, stay where nobody counted."""
     grown = _of("Elenda, Saint of Dusk", "boosts")
-    assert 0.1 < grown.value < 0.25
-    assert any(errs.A_LIFE_OF_ITS_OWN.row in word for word in grown.words)
-    assert _of("Elenda, Saint of Dusk", "boosts", board=BRAWL).value > 0.6
+    assert 0.85 < grown.value < 1.2
+    assert not any(errs.A_LIFE_OF_ITS_OWN.row in word for word in grown.words)
+    brawl = _of("Elenda, Saint of Dusk", "boosts", board=BRAWL)
+    assert brawl.value > 0.6
+    assert any(errs.A_LIFE_OF_ITS_OWN.row in word for word in brawl.words)
 
 
 # invariant: the edict took a stated share before, a measured one now, near each other

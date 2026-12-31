@@ -188,14 +188,20 @@ def test_the_readout_says_taken_together(name: str, says: str) -> None:
 def test_the_modes_of_a_counted_line_come_out_of_its_count() -> None:
     """Silent Hallcreeper, "Whenever this creature deals combat damage to a player,
     choose one that hasn't been chosen": 1.316 hits a copy were logged on .916 casts.
-    The first mode is taken once a cast, a second on the .4 hits left: the draw and the
-    counters read the same hits (.61 for its kind)."""
+    Each mode's own share of the hits is counted (2026-12-31): the card on .42 of them,
+    the two counters on .30, and each stands whole beside the others."""
     card, counted = test_card("Silent Hallcreeper"), im.BOARDS["limited"]
     (drawn,) = card_draw_links(card)
     assert tt.uses_in_all(drawn, card, counted) == pytest.approx(
-        (1.316, 0.916), abs=0.001
+        (1.316, 1.316 * 0.4158), abs=0.001
     )
     (grown,) = (one for one in card_boost_links(card) if tt.several(one))
     hits = tt.uses_in_all(grown, card, counted)
-    assert hits == pytest.approx((1.316, 0.916), abs=0.001)
+    assert hits == pytest.approx((1.316, 1.316 * 0.3013), abs=0.001)
+    three = {drawn.option._replace(option=at): 3.0 - at for at in range(3)}
+    whole = dict.fromkeys(range(3), 1.0)
+    ((_share, picked),) = tt.taken(three, drawn, card, counted)
+    assert {one.option: part for one, part in picked} == whole
+    ((_share, picked),) = tt.taken(three, drawn, card, LIMITED)
+    assert {one.option: part for one, part in picked} != whole
     assert tt.uses_in_all(grown, card, LIMITED)[0] < 0.7

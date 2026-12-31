@@ -698,6 +698,7 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     small = any(_waits_for_an_empty_hand(gate, board) for gate in held)
     found += [AN_EMPTY_HAND] if small else []
     above = any(gate.kind == rare_conditions.ABOVE_THE_START for gate in held)
+    above = above and own_counts.met(card, link, board) is None
     found += [A_LIFE_OF_ITS_OWN] if above and _gains_life_itself(link, card) else []
     if isinstance(link, ManaLink) and COST_WORDS["TapCreatures"] in link.unpriced:
         found.append(A_TAP_OF_ANOTHER)

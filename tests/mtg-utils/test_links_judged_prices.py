@@ -411,8 +411,10 @@ def test_a_granted_ability_that_gives_up_its_bearer_is_no_pick() -> None:
     ("name", "low", "high"),
     [
         # .944 casts x .95 x (1 - .219 x .75): the discard counted on its own casts
-        # (DSK), its player waits for the small creature; the average board says .505
-        ("Splitskin Doll", 0.70, 0.80),
+        # (DSK), its player waits for the small creature; the average board says .505.
+        # .30 for .219 since 2026-12-31: let off as the average deck is, .557 to its
+        # holders' .621
+        ("Splitskin Doll", 0.64, 0.75),
         # 1.683 cards x (1 - .271 x .75 / 2): counted on its own casts (LCI)
         ("Chart a Course", 1.46, 1.54),
     ],
@@ -452,9 +454,11 @@ def test_a_let_off_read_for_the_average_deck_says_it_is_low(monkeypatch) -> None
     assert any("LOW: a deck that plays the card" in word for word in draw.words)
 
 
-# invariant: a let-off nobody counts, a rare one, is not read as the usual case
-def test_a_rare_let_off_nobody_counts_keeps_its_discard() -> None:
-    assert 1.2 <= figure("Oblivious Bookworm", "card draw", "yours") <= 1.7
+# invariant: a rare let-off is not read as the usual case
+def test_a_rare_let_off_keeps_its_discard() -> None:
+    """Oblivious Bookworm, counted since 2026-12-31: 3.163 draw steps x .87 taken x
+    (1 - .777 discards x .75) x .95; let off at every use it would draw 2.6."""
+    assert 0.95 <= figure("Oblivious Bookworm", "card draw", "yours") <= 1.25
 
 
 @pytest.mark.parametrize(

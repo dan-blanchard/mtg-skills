@@ -170,6 +170,11 @@ def taken(
     if first.budget:
         return ((1.0, _purchase(worth) or ((first, 1.0),)),)
     if first.once:
+        # that number reads boosts and bodies, which import this module
+        from mtg_utils._analysis.links import own_counts
+
+        if own_counts.modes_are_counted(link, card, board):
+            return ((1.0, tuple((one, 1.0) for one in good)),)
         every, once = uses_in_all(link, card, board) if len(good) > 1 else (1.0, 1.0)
         left = [every / once - at if once else 0.0 for at in range(len(good))]
         return (

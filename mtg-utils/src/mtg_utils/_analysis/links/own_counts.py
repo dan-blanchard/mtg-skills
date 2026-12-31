@@ -1592,10 +1592,26 @@ def _of_its_mode(
     ("choose one that hasn't been chosen"), the uses that took ``link``'s mode, where
     the file says how many did (``modes``, by the printed order)."""
     option = getattr(link, "option", None)
-    modes = (_entry(card) or {}).get("lines", {}).get(line, {}).get("modes")
+    modes = _modes(card, line)
     if counted is None or not modes or option is None or not option.once:
         return counted
     return counted._replace(uses=tuple(n * modes[option.option] for n in counted.uses))
+
+
+def _modes(card: dict, line: str) -> list[float] | None:
+    """The share of the uses of ``line`` that took each of its modes, in printed order,
+    ``None`` where nobody counted them."""
+    return (_entry(card) or {}).get("lines", {}).get(line, {}).get("modes")
+
+
+def modes_are_counted(link: object, card: dict, board: Board) -> bool:
+    """Whether the uses of each mode of ``link``'s line are counted apart, so that the
+    figure of each stands as it is beside the others'."""
+    option = getattr(link, "option", None)
+    if not board.own_counts or option is None or not option.once:
+        return False
+    at = gates.unit_of(card, link)
+    return at is not None and bool(_modes(card, _named(card, *at)))
 
 
 def on[L](card: dict, link: L, board: Board) -> L:

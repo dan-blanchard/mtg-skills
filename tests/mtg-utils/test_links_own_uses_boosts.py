@@ -130,9 +130,10 @@ def test_a_step_that_asks_what_every_deck_has_comes_as_often_as_logged():
 
 def test_an_offer_of_energy_is_taken_as_often_as_energy_is_paid():
     """Thriving Skyclaw, "you may pay {E}{E}{E}. If you do, put a +1/+1 counter on it":
-    .703 attacks a copy, and energy for one payment."""
+    .703 attacks a copy, and energy for one payment: .43 a cast copy pay (seen by the
+    damage of its first attacks, 2026-12-31), .32 a copy seen."""
     assert _uses("Thriving Skyclaw", 1) == pytest.approx(0.703, abs=0.001)
-    assert 0.1 < _parts("Thriving Skyclaw")[PLACED] < 0.3
+    assert 0.26 < _parts("Thriving Skyclaw")[PLACED] < 0.38
 
 
 # invariant: what is asked as it resolves says when a keyword counter first lands
