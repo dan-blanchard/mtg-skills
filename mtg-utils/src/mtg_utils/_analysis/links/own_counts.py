@@ -108,7 +108,7 @@ from dataclasses import replace
 from importlib.resources import files
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
-from mtg_utils._analysis.links import gates, having, how_often, wants
+from mtg_utils._analysis.links import gates, having, how_often, rare_conditions, wants
 from mtg_utils._analysis.links.choices import loyalty_of
 from mtg_utils._analysis.links.deaths import energy_given
 from mtg_utils._analysis.links.life import LIFE_TOKENS
@@ -533,9 +533,26 @@ def met(card: dict, link: object, board: Board) -> float | None:
     (:data:`MET`), on a board that reads own counts; ``None`` where nobody counted it.
     Of what comes where it did not hold (the arm an "instead" or an "otherwise" leaves:
     one Blood, where no Angel was given up) the rest of them. A number that reads it
-    asks the condition no second time."""
+    asks the condition no second time. Of a line that stands while your life is above
+    its starting total, the share of the card's own turns out on which it was."""
+    if (above := _life_was_above(card, link, board)) is not None:
+        return above
     share = size_of_a_use(card, link, board, MET)
     return 1 - share if share is not None and _is_the_rest(link) else share
+
+
+def _life_was_above(card: dict, link: object, board: Board) -> float | None:
+    """Of the own turns the card was out, the share on which its player's life was as
+    far above the starting total as ``link``'s line asks (``life_above``)."""
+    counted = (_entry(card) or {}).get("life_above") if board.own_counts else None
+    at = gates.unit_of(card, link) if counted else None
+    if counted is None or at is None:
+        return None
+    asked = {
+        rare_conditions.life_above(getattr(node, "condition", None))
+        for node in at[0].units[at[1]].iter_typed()
+    } - {None}
+    return counted.get(str(asked.pop())) if len(asked) == 1 else None
 
 
 def _is_the_rest(link: object) -> bool:

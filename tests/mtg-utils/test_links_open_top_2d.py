@@ -78,3 +78,9 @@ def test_a_discard_is_made_as_often_as_counted(name, least, most):
 )
 def test_a_return_brings_back_as_many_as_counted(name, least, most):
     assert least < _of(name, "card draw", "yours") < most
+
+
+def test_a_life_total_above_its_start_is_the_cards_own_turns():
+    """Elenda, Saint of Dusk: her lifelink lifts it. Above 20 on .35 of her turns out
+    (+1/+1 and menace, 1.97 points while it holds), by ten on .07 (+5/+5, 4.9)."""
+    assert 0.85 < _of("Elenda, Saint of Dusk", "boosts", "yours") < 1.2

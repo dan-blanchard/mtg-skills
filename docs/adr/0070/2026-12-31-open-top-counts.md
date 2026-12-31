@@ -16,3 +16,6 @@
   Rogues' Gallery 2.35, Unseal the Necropolis 1.79, Back for Seconds .90 (.91 to .48: bargained, one of the two goes to the
   battlefield). LOW by a twentieth: the general delivered share is still taken of it. Counted and not read: Decoy Ploy 1.62 and Gravedig
   .70 (modes), Consumed by Greed .37 (a gift), Dig Up the Body 1.62 (a copied cast).
+- **A life total above its start, on the card's own turns** (`life_above`, read by `own_counts.met`). Elenda, Saint of Dusk has lifelink:
+  above 20 on .31 of the turns that begin with her out and .38 of those that end so, by ten or more on .05 and .09, where the average deck
+  is above 20 on .05 to .09. Her +1/+1 and menace go from .17 to .68 points, her +5/+5 (unread until now) stands at .34.

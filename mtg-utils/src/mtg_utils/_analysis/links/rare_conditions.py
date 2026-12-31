@@ -117,6 +117,16 @@ def _life(cond: object) -> tuple[str, str]:
     return whose, str(getattr(cond, "comparator", ""))
 
 
+def life_above(cond: object) -> int | None:
+    """How far above its starting total a condition asks your life to be at the least
+    ("greater than your starting life total": 1; "at least 10 greater": 10); ``None``
+    for any other."""
+    if (asks(cond) or ("",))[0] == ABOVE_THE_START:
+        return 1
+    more = getattr(cond, "comparator", "") == "GE"
+    return _number(cond) if more and tag_of(_qty(cond)) == "LifeAboveStarting" else None
+
+
 def _buried(cond: object) -> str:
     """The one card type a condition asks one or more of in your graveyard."""
     qty = _qty(cond)
