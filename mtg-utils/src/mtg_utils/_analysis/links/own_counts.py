@@ -428,13 +428,21 @@ def still_out(card: dict) -> float | None:
 
 def discard_made(card: dict, link: object, board: Board) -> float | None:
     """Of the casts of a card that has you discard unless you have what lets you off
-    (a loss under a condition of its own on ``link``), the share on which the discard
-    was made, on a board that reads own counts: its player waits with the card for what
-    it asks, so the average board's chance is too high. ``None``: nobody counted it."""
+    (a loss under a condition of its own on ``link``), or of the uses of a trigger that
+    does, the share on which the discard was made, on a board that reads own counts: its
+    player waits with the card for what it asks, so the average board's chance is too
+    high. Where it asks what ELSE you have (``let_off``), its holders have more of it
+    than the average deck: the share let off is scaled down to that deck's (G772).
+    ``None``: nobody counted it."""
     let_off = getattr(link, "loss_if", False) or getattr(link, "loss_unless", None)
     if not board.own_counts or not let_off or not getattr(link, "discards", 0):
         return None
-    return (_entry(card) or {}).get("discards")
+    entry, at = _entry(card) or {}, gates.unit_of(card, link)
+    line = {} if at is None else entry.get("lines", {}).get(_named(card, *at), {})
+    counted = line if "discards" in line else entry
+    if "discards" not in counted:
+        return None
+    return 1 - (1 - counted["discards"]) * min(1, counted.get("let_off", 1))
 
 
 def least_copies() -> int:

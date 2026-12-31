@@ -44,7 +44,7 @@ def _read(name: str, board: im.Board) -> am.Ambush:
 def test_the_data_file_is_the_scripts_byte_for_byte():
     raw = files("mtg_utils").joinpath("data/flash_ambush.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "d773ebd00a398790bc5191b787e543150bca85a897323850bebacdeb97027dd1"
+        "5e1e8ca4bae037771ae186e71bb6b90542b24a99afbbace06cd6b7fe0527e60e"
     )
 
 

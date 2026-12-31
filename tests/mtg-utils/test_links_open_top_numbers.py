@@ -29,10 +29,11 @@ def _figures(name: str, family: str, board=COUNTED) -> dict:
 
 
 def test_a_discard_is_counted_on_its_own_casts_where_own_counts_are_read():
-    """Splitskin Doll: .2192 of 53,621 casts; no other board reads the count."""
+    """Splitskin Doll: .2192 of 53,621 casts, let off by a small creature the average
+    deck has .897 as often as its holders: 1 - .781 x .897; no other board reads it."""
     doll = testkit.test_card("Splitskin Doll")
     (draw,) = draws.card_draw_links(doll)
-    assert own_counts.discard_made(doll, draw, COUNTED) == pytest.approx(0.22, abs=0.01)
+    assert own_counts.discard_made(doll, draw, COUNTED) == pytest.approx(0.30, abs=0.01)
     assert own_counts.discard_made(doll, draw, UNCOUNTED) is None
     free = replace(draw, loss_if=False, loss_unless=None)
     assert own_counts.discard_made(doll, free, COUNTED) is None
@@ -40,7 +41,7 @@ def test_a_discard_is_counted_on_its_own_casts_where_own_counts_are_read():
     assert own_counts.discard_made(doll, kept, COUNTED) is None
     mine = _figures("Splitskin Doll", "card draw")["yours"]
     average = _figures("Splitskin Doll", "card draw", UNCOUNTED)["yours"]
-    assert 0.70 <= mine.value <= 0.80
+    assert 0.65 <= mine.value <= 0.75
     assert average.value < 0.62
     # what the average deck holds errs nowhere on a figure the count decides
     assert not any("small_creature" in word for word in mine.words)

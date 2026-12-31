@@ -41,3 +41,23 @@ def test_a_land_whose_life_is_not_paid_loses_its_mana(name, least, most):
     for board in ("brawl", "commander"):
         assert _of(name, "mana", "tapped entry", BOARDS[board]) == 0
         assert _of(name, "life", "yours", BOARDS[board]) < -0.9
+
+
+@pytest.mark.parametrize(
+    ("name", "least", "most"),
+    [
+        # 2.26 hits, a card each; the discard on .73 of them: .65 counted, its graveyard
+        # of seven rarer in the average deck
+        ("Shoreline Looter", 0.89, 1.05),
+        # 2.08 spells; .516, let off by the mana of the spell itself: no factor
+        ("Muse Seeker", 0.6, 0.73),
+        # 3.16 end steps, .87 of the offers taken, the discard on .78 of the cards drawn
+        ("Oblivious Bookworm", 1.0, 1.2),
+        # .90 arrivals; .22 counted, let off by a small creature its holders have oftener
+        ("Splitskin Doll", 0.65, 0.73),
+        # let off by its own attack: its player's own timing, the count as it stands
+        ("Chart a Course", 1.44, 1.58),
+    ],
+)
+def test_a_discard_is_made_as_often_as_counted(name, least, most):
+    assert least < _of(name, "card draw", "yours") < most
