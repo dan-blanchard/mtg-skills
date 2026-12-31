@@ -399,12 +399,12 @@ def test_a_shock_land_loses_no_mana_and_pays_its_life():
     (CR 119.4), so no mana is lost (the mana link says the life is counted)
     and the life number counts ``-2 x sum_t P(t) x use(t)`` on your side; on limited,
     where such lands were counted, 2 life on .215 of the plays, and the mana of the
-    other plays is a word (LOW), no figure."""
+    other plays is lost (his decision 279: ``test_links_open_top_2d``)."""
     card = test_card("Hallowed Fountain")
     (link,) = _tapped("Hallowed Fountain")
     assert link.unpriced == (SHOCK_WORD,)
-    assert SHOCK_WORD.endswith("stands in no number: LOW")
-    assert mana_made(card, BRAWL) == 0.0
+    assert SHOCK_WORD.endswith("no mana lost")
+    assert mana_made(card, BRAWL) == mana_made(card, COMMANDER) == 0.0
     (pay,) = [p for p in card_life_links(card) if p.surface == ENTRY_PAYMENT]
     assert (pay.route, pay.amount, pay.whose, pay.ability) == (
         "pay",

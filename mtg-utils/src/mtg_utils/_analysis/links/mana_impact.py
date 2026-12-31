@@ -112,6 +112,7 @@ from mtg_utils._analysis.links.mana import (
     KEPT,
     NO_PRICE_WORDS,
     OWN_ENTRY,
+    SHOCK_WORD,
     TAPPED_ENTRY,
     UNTAPS_WORD,
     WAITS_WORD,
@@ -129,6 +130,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_core_types,
     filter_predicates,
     filter_subtypes,
+    life_to_enter_untapped,
     list_field,
 )
 from mtg_utils._card_ir.trees import trees_for
@@ -2174,7 +2176,8 @@ def tapped_entries_price(
 
     A link with a word of ``mana.NO_PRICE_WORDS`` (a shock land's, another
     paid skip, a land a card's own text takes a land with) prices nothing
-    under either read.
+    under either read; a shock land's does where its life was counted
+    (:func:`_left_tapped`).
 
     Beside the land's own entry, never joined with it, a land it fetches tapped and
     what it pays to be kept (:func:`_played_price`)."""
@@ -2316,10 +2319,39 @@ def _times_played(card: dict, board: Board) -> float:
     return 1 if own is None else sum(share for _turn, share in own)
 
 
+def _left_tapped(links: list[ManaLink], card: dict, board: Board) -> float:
+    """The mana lost by a land that enters tapped unless life is paid
+    (``mana.SHOCK_WORD``), on the board such lands were counted on (the owner's
+    decision 279), positive: on each own turn it is played on, the share of land drops
+    whose mana has a use (``tapped_price_on``'s ``use``) less the share of such lands'
+    plays that paid (``land_uses.life_paid``), never below 0. Stated: life is paid only
+    where the mana has a use, so every play that paid is one of those (LOW where it was
+    paid for nothing). 0 on any other board, where the life is paid whenever the mana
+    has a use (his decision 2 of 2026-12-16), and for an amount nobody counted."""
+    if not having.counted_on(board):
+        return 0.0
+    if not any(SHOCK_WORD in link.unpriced for link in links):
+        return 0.0
+    asked = [
+        life_to_enter_untapped(entry.unit)
+        for tree in trees_for(dict(card))
+        for entry in tapped_entries(tree)
+    ]
+    paid = land_uses.life_paid(next((life for life in asked if life), None))
+    if not paid:
+        return 0.0
+    return math.fsum(
+        share * max(0, tapped_price_on(turn, "use") - paid[min(turn, max(paid))])
+        for turn, share in land_plays(card, board)
+    )
+
+
 def _own_entries_price(
     links: list[ManaLink], card: dict, board: Board, read: str | None
 ) -> float:
     """:func:`tapped_entries_price` of the entries the land's own text states."""
+    if lost := _left_tapped(links, card, board):
+        return -lost
     keys = _entry_keys(card)
     if _read(read) == "as_played":
         sized = [keys.get(link.ability, "") for link in links if not link.unpriced]
@@ -2444,8 +2476,9 @@ def tapped_entry_status(
     if link.verb == BARE:
         # what a colour is out by: the nonland permanents (:func:`_bare_on`)
         return "stated"
-    if link.verb == KEPT:
-        # that the player pays is this number's own choice (CR 118.12a: may)
+    if link.verb == KEPT or _left_tapped([link], card, board):
+        # that the player pays is this number's own choice (CR 118.12a: may), as is
+        # that life is paid only where the mana has a use
         return "stated"
     own = link.delivery == OWN_ENTRY
     key = _entry_keys(card).get(link.ability, "") if own else ALWAYS

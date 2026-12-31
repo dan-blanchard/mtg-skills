@@ -24,7 +24,8 @@ the one of them used most would be alone (stated: no land with two is counted of
 
 A land cycled from the hand (:func:`cycled`) stands here too: how often, by what the
 land is. So does A LAND THAT TAPS FOR MANA TILL IT IS CRACKED for a land that enters
-tapped (:func:`cracks`): when it goes and what that turn's mana was worth.
+tapped (:func:`cracks`): when it goes and what that turn's mana was worth. And HOW
+OFTEN LIFE IS PAID to have a land enter untapped (:func:`life_paid`).
 
 Counted on limited's games; carried on Brawl and Commander, by their own turns."""
 
@@ -66,6 +67,20 @@ def counts() -> Mapping[str, Any]:
     """The pinned counts (``data/land_uses.json``)."""
     path = files("mtg_utils").joinpath("data/land_uses.json")
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+@functools.cache
+def life() -> Mapping[str, Any]:
+    """The life lands are paid with, counted (``data/land_life.json``)."""
+    path = files("mtg_utils").joinpath("data/land_life.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def life_paid(asked: int | None) -> Mapping[int, float]:
+    """``own turn -> share``: of the plays of a land that asks ``asked`` life to enter
+    untapped, the share that paid it; empty for an amount nobody counted."""
+    cell = life()["paid"].get(str(asked)) or {}
+    return {int(turn): float(share) for turn, share in cell.get("by_turn", {}).items()}
 
 
 def _cracks(asked: int) -> Mapping[str, Any] | None:

@@ -81,11 +81,8 @@ Nothing reads this number yet: the tuner's swap loop is unchanged.
 
 from __future__ import annotations
 
-import functools
-import json
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
-from importlib.resources import files
 from typing import TYPE_CHECKING, Any, NamedTuple, Protocol
 
 from mtg_utils._analysis.card_reads import whole
@@ -97,6 +94,7 @@ from mtg_utils._analysis.links import (
     having,
     how_many,
     how_often,
+    land_uses,
     own_counts,
     own_deck,
     quick_pass,
@@ -1224,13 +1222,6 @@ def _bearer_lives(link: LifeLink, card: dict, board: Board) -> float:
     return max(0.0, 1.0 - max(kills)) if kills else 1.0
 
 
-@functools.cache
-def _land_life() -> Mapping[str, Any]:
-    """The life lands are paid with, counted (``data/land_life.json``)."""
-    path = files("mtg_utils").joinpath("data/land_life.json")
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
 def _is_a_dearer_tap(link: LifeLink, card: dict) -> bool:
     """Whether ``link`` is the 1 life of a land's tap for mana that has another beside
     it which asks nothing but the tap ("{T}: Add {C}."): the free one is taken wherever
@@ -1257,7 +1248,7 @@ def _paid_by_taps(link: LifeLink, card: dict, board: Board, note: Note) -> float
     at the land's plays; ``None`` for any other link, or on a board nobody counted."""
     if not (having.counted_on(board) and _is_a_dearer_tap(link, card)):
         return None
-    counted = _land_life()["taps"]
+    counted = land_uses.life()["taps"]
     own = counted["lands"].get(card.get("oracle_id"), counted["any"])
     _note(note, LAND_LIFE_TAPS)
     return -own["life"] * sum(share for _turn, share in land_plays(card, board))
@@ -1283,7 +1274,7 @@ def entry_payment(
     can enter untapped, so it is never held for an idle turn and is played on
     any land drop (``P(t)``), and its player pays exactly on the drops whose
     mana had a use, the share ``use(t)`` measured on untapped drops."""
-    paid_on = _land_life()["paid"] if having.counted_on(board) else {}
+    paid_on = land_uses.life()["paid"] if having.counted_on(board) else {}
     counted = paid_on.get(str(link.amount))
     if counted is not None:
         _note(note, LAND_LIFE_PAID)

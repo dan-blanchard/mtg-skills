@@ -224,14 +224,12 @@ _LAND_TYPES: frozenset[str] = frozenset({"Land", "Permanent"})
 #: land's "you may pay 2 life. If you don't, it enters tapped"; CR 119.4: a
 #: player pays life only with the life to pay): it loses no mana. The owner's
 #: decision 2 of 2026-12-16: the player pays when the mana has a use and the
-#: life number counts that life (``life.card_life_links``' entry payment).
-#: On limited the logs show it paid on about a fifth of the plays, and the life
-#: number reads that; what the land costs where it then enters tapped waits for the
-#: owner's word, so the figure says LOW there.
+#: life number counts that life (``life.card_life_links``' entry payment). On
+#: limited, where the logs count how often it is paid, the land loses its mana on the
+#: other plays (his decision 279: ``mana_impact._left_tapped``).
 SHOCK_WORD = (
     "the owner's decision 2: pays its life when the mana has a use (the life "
-    "number counts it), no mana lost; on limited the life is read as often as it was "
-    "paid in the logs, and the mana of the other plays stands in no number: LOW"
+    "number counts it), no mana lost"
 )
 #: The word of a tapped-entry link the player may skip by a cost that is no
 #: life (Theorist's Sanctum's "you may behold a Jace"): no mana lost, the cost
