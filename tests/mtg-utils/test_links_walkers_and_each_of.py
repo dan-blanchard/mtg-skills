@@ -139,9 +139,9 @@ def test_what_a_placement_reaches(name, limited, brawl):
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 1.465), (BRAWL, 0.674)], ids=["limited", "brawl"]
+    ("board", "hand"), [(LIMITED, 1.170), (BRAWL, 0.546)], ids=["limited", "brawl"]
 )
 def test_a_plus_reads_the_combat_of_the_turn_it_is_used_on(board, hand):
-    # the creatures there before your turn fight in it (CR 302.6)
+    # the creatures there before your turn fight in it (CR 302.6); the lifelink is life
     parts = ab.ability_boosts(test_card("Ajani Steadfast"), board).parts
     assert sum(p.value for p in parts) == pytest.approx(hand, rel=0.02)

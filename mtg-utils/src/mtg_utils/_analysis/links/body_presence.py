@@ -81,6 +81,7 @@ number but 0 and 1: every value comes from ``data/body_presence.json``
 from __future__ import annotations
 
 import functools
+import itertools
 import json
 import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -404,6 +405,15 @@ def _still_blocked(body: CreatureBody, size: str) -> float:
         return 1.0
     least = min(float(rows[k]["share"]) for k in kinds)
     return least / float(rows[f"{_PLAIN} {size}"]["share"])
+
+
+def blocked_share(body: CreatureBody) -> float:
+    """The share of the attacks of creatures of this body's size that were blocked (the
+    body file's ``blocked`` rows), with its flying or menace those such a creature
+    met."""
+    size = band(body.size or 0)
+    rows = body_presence_input()["blocked"]["rows"]
+    return _still_blocked(body, size) * float(rows[f"{_PLAIN} {size}"]["share"])
 
 
 def _premium(
@@ -827,6 +837,21 @@ def _each_point(
 
 
 @functools.cache
+def _saved_by_more(held: int, more: int) -> float:
+    """What ``more`` points of toughness alone save a creature of toughness ``held``, as
+    many times what the first of them does: a creature deals damage by its power (CR
+    510.1a), so each further one is worth the share of the counted powers that it then
+    survives and did not before (``Board.power_at_most``), never above the first, the
+    measured point (HIGH on a creature of toughness 1, LOW against two blockers)."""
+    least = measured_board().power_at_most
+    of_power = [now - before for before, now in itertools.pairwise((0.0, *least))]
+    first = of_power[held] if held < len(of_power) else 0.0
+    if not first:
+        return 1.0
+    return sum(min(1.0, one / first) for one in of_power[held : held + more])
+
+
+@functools.cache
 def step_at(
     side: str,
     name: str,
@@ -836,6 +861,7 @@ def step_at(
     turn: int,
     *,
     stock: bool = False,
+    held: float | None = None,
 ) -> float:
     """What ``power`` and ``toughness`` points more add to a creature ALREADY OUT of the
     class ``name`` whose power and toughness together are ``size``, measured on the same
@@ -846,15 +872,20 @@ def step_at(
     NEVER a difference of two bodies' rents (:func:`rent_of`): between two cards the
     size holds the card, and the bigger one's shorter stay. No more power is
     added than a player has life at the start of the game it was measured on: no hit
-    takes more (CR 104.3b; the cap is our own decision). Kept: it is the file's own
+    takes more (CR 104.3b; the cap is our own decision). A boost of toughness ALONE
+    says what toughness the creature has (``held``): each point after the first is then
+    worth what it still saves (:func:`_saved_by_more`). Kept: it is the file's own
     figure for these numbers, whichever card asks."""
     power = min(power, _most_power())
     bends_at = body_presence_input()["step"]["meta"]["past size"]
     past = max(0, size + power + toughness - bends_at) - max(0, size - bends_at)
     each = _each_point(side, name, turn, stock=stock)
-    return sum(
+    added = sum(
         points * one for points, one in zip((power, toughness, past), each, strict=True)
     )
+    if held is None or power or toughness <= 1:
+        return added
+    return added * _saved_by_more(max(1, round(held)), round(toughness)) / toughness
 
 
 def step_of(
@@ -865,11 +896,12 @@ def step_of(
     turn: int,
     *,
     stock: bool = False,
+    alone: bool = False,
 ) -> float:
     """:func:`step_at` for a body of known power and toughness, as it stands without
-    them. No more is taken than it has; one with no power before nor after gains nothing
-    by toughness past what the curve reads of it (``power 0``: it assigns no combat
-    damage, CR 510.1a)."""
+    them; ``alone``, of a boost that gives toughness and no power. No more is taken than
+    it has; one with no power before nor after gains nothing by toughness past what the
+    curve reads of it (``power 0``: it assigns no combat damage, CR 510.1a)."""
     name = class_of(body)
     had, held = _stands_at(body)
     has, holds = max(0, had + power), max(0, held + toughness)
@@ -877,7 +909,8 @@ def step_of(
         none = body_presence_input()["curve"][side][name]["power 0"]
         most = none["toughness read as at most"]
         held, holds = min(held, most), min(holds, most)
-    return step_at(side, name, had + held, has - had, holds - held, turn, stock=stock)
+    raised, stands = (has - had, holds - held), held if alone else None
+    return step_at(side, name, had + held, *raised, turn, stock=stock, held=stands)
 
 
 def keyword_columns(body: CreatureBody) -> tuple[str, ...]:

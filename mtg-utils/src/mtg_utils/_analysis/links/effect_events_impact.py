@@ -66,6 +66,7 @@ from mtg_utils._analysis.links.draw_impact import (
 from mtg_utils._analysis.links.effect_events import (
     ANY_OF,
     DEFENSE,
+    DOOR_LOCK,
     EACH_PAYMENT,
     GROUP,
     LOSES,
@@ -266,7 +267,8 @@ BATTLE_STANDS = "even"
 
 def _each(card: dict, link: EffectEventLink, board: Board, turn: int) -> float:
     """The events of one use on own turn ``turn``: its printed number, the creatures an
-    untap of all of them finds tapped (:func:`_untapped`), the X that turn's lands
+    untap of all of them, or of up to so many, finds tapped (:func:`_untapped`,
+    ``having.tapped_by_your_attack``), the X that turn's lands
     leave mana for (``how_many.x_paid``), or for storm the other spells of the turn it
     is cast on (``how_many.BESIDE_IT``: the asking cards' own casts; HIGH where one is
     cast after it, LOW without an opponent's, and LOW by half and more for a card whose
@@ -277,6 +279,10 @@ def _each(card: dict, link: EffectEventLink, board: Board, turn: int) -> float:
     if link.count is not None and link.verb == DEFENSE and link.option is not None:
         # a mode: its card's count is the whole choice's, and a battle must stand
         return link.count * qp.step(BATTLE_STANDS)
+    if link.count is not None and link.fewer and link.of_creatures:
+        # "untap up to four target creatures": those its player's attack has tapped
+        attacked = link.delivery in _IT_ATTACKS
+        return having.tapped_by_your_attack(turn, link.count, itself=attacked)
     if link.count is not None:
         tapped = _untapped(link, board, turn)
         if tapped is not None:
@@ -560,6 +566,9 @@ def _waits_for(
         out.append(_Share(lambda t: _some_there(link.picked_from, t), aimed))
     elif link.picks and _held(link, card, board, 1) is not None:
         out.append(_Share(lambda t: cast("float", _held(link, card, board, t)), aimed))
+        if link.verb == DOOR_LOCK:
+            # that a door of it is still locked is stated, at the one condition value
+            out.append(_Share(board.conditional, aimed))
     elif link.picky:
         out.append(_Share(board.conditional, aimed))
     if later is not None:
@@ -795,7 +804,8 @@ class Events:
 #: phase's tags for an effect that confers a static, for a while or for good: it types
 #: one sentence as several ("becomes a 3/2 creature. It can't be blocked"; "the same is
 #: true for first strike, double strike, ...": Mutable Pupa; "can't cast instant or
-#: sorcery spells, and can't activate abilities": Abeyance), so two in one use are one.
+#: sorcery spells, and can't activate abilities": Abeyance), so two in one use are one,
+#: save what only the turn's second use confers (:func:`_once_more`).
 CONFERS = ("GenericEffect", "ApplyPerpetual", "AddRestriction")
 
 
@@ -826,7 +836,9 @@ def events(
             if link.verb == verb and getattr(got, side)
         ]
         apart = own_counts.counted_apart(card, sized, board)
-        if not verb.startswith(CONFERS):
+        if verb.startswith(CONFERS):
+            apart = [(got, _once_more(link)) for got, link in apart]
+        else:
             apart = outcomes_weighed(apart, board, frozenset(), card=card)
         parts.append(((verb, side), sum_by_ability(apart, event_rate=board.event_rate)))
     asked: dict[str, float] = {}
@@ -850,6 +862,15 @@ def _as_a_line(link: EffectEventLink) -> EffectEventLink:
     if link.delivery != "spell" or link.option or link.branch:
         return link
     return replace(link, ability=link.unit)
+
+
+def _once_more(link: EffectEventLink) -> EffectEventLink:
+    """``link`` under a key of its own where it is what a line confers the second time
+    it resolves in a turn (Sizzling Soloist): that use confers the line's first effect
+    as well, so the two are two events. An "instead" gives the one for the other."""
+    if not link.second_of or link.branch:
+        return link
+    return replace(link, ability=f"{link.ability}|{link.second_of}")
 
 
 def outcome_chance(link: EffectEventLink, board: Board) -> float:

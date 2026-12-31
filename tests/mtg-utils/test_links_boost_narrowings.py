@@ -30,8 +30,8 @@ def _part(name: str, board, *, turn: bool = False, held: str = "") -> bi.Part:
         (
             "Civil Servant",
             "NB.7",
-            0.0818,
-            0.0119,
+            0.0344,  # +1/+0 alone: its lifelink is life (ruling G808 (3))
+            0.0050,
         ),  # the step on the same creature, 2026-12-25
         (
             "Due Diligence",

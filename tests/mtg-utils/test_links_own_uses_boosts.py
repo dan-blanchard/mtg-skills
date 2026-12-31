@@ -278,7 +278,8 @@ def test_an_offer_whose_answer_nobody_counted_keeps_our_reading_of_its_price():
     Citizen you control. If you do ... +1/+0 and gains lifelink": 1.288 attacks a copy,
     another untapped Citizen on under a third of them."""
     assert _uses("Civil Servant", 0) == pytest.approx(1.288, abs=0.001)
-    assert 0.06 < _parts("Civil Servant")["yours"] < 0.2
+    # +1/+0 on them; the lifelink is life (ruling G808 (3))
+    assert 0.03 < _parts("Civil Servant")["yours"] < 0.09
 
 
 def test_the_haste_an_ability_gives_comes_as_often_as_counted():
@@ -521,7 +522,7 @@ def test_what_comes_again_is_returned_as_often_as_it_is_out():
         ("Valor Singer", 0.30, 0.33),
         # 1.288 uses a copy of its own attack trigger, each on the turn after it came (a
         # turn early: .132)
-        ("Civil Servant", 0.09, 0.115),
+        ("Civil Servant", 0.042, 0.055),
     ],
 )
 # invariant: these readings stand; a change to how they are read moves them

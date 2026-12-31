@@ -54,8 +54,9 @@ def test_a_point_that_takes_is_not_taken():
     4 bends a point past size 6 from .404 to .175: a +1/+4 is worth what its best part
     is, never less."""
     assert bi.risen(4, "neither", (0, 4), "", 1) == 0
-    # four of toughness, .27 each, two of them bent by .14
-    assert 0.7 < bi.risen(4, "neither", (0, 4), "", 4) < 0.9
+    # four of toughness alone, .27 for the first and x .55 for the second, which keeps a
+    # 2/2 from powers of 3 alone; the last two, bent by .14, add next to nothing
+    assert 0.38 < bi.risen(4, "neither", (0, 4), "", 4) < 0.47
 
 
 def _never_down(value, columns) -> None:

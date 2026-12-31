@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links import turn_events
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
+from mtg_utils._card_ir.crosswalk.core import tag_of
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Iterable, Mapping
@@ -519,10 +520,33 @@ def attacks_alone(turn: int) -> float:
     return row[0] - row[1]
 
 
+def waits_on_a_lone_attack(trigger: object) -> bool:
+    """Whether a trigger, printed or delayed, waits for "a creature you control attacks
+    alone" (CR 506.5): phase's "not beside one more attacker"."""
+    asks = cast("Any", getattr(trigger, "condition", None))
+    alone = cast("Any", getattr(asks, "condition", None))
+    yours = getattr(getattr(trigger, "valid_card", None), "controller", None) == "You"
+    lone = tag_of(asks) == "Not" and tag_of(alone) == "MinCoAttackers"
+    return yours and lone and alone.minimum == 1
+
+
 def attackers_a_turn(turn: int) -> float:
     """How many of your creatures attack on own turn ``turn``, the turns with no attack
     counted: how many of them are tapped by one."""
     return sum(cast("list[float]", _on(turn_counts()["attackers"], turn)))
+
+
+def tapped_by_your_attack(
+    turn: int, most: int | None = None, *, itself: bool = False
+) -> float:
+    """How many of your creatures an attack of yours on own turn ``turn`` has tapped (CR
+    508.1f), as it goes off or later that turn: its attackers, no more than ``most``;
+    ``itself``: as one of them sees them, an attack of three three times. LOW for a card
+    its holders attack with more than the average deck does."""
+    row = cast("list[float]", _on(turn_counts()["attackers"], turn))
+    seen = [(n, p * (n if itself else 1)) for n, p in _apart(row) if n]
+    every = sum(weight for _n, weight in seen)
+    return sum(w * min(n, most or n) for n, w in seen) / every if every else 0.0
 
 
 def beside(kind: str, turn: int) -> float | None:

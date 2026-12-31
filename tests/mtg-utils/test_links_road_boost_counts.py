@@ -144,19 +144,22 @@ def test_an_eerie_card_is_read_at_its_room_half_too(board) -> None:
 
 def test_the_two_events_of_an_eerie_line_add() -> None:
     # an enchantment entering and a Room unlocked are two events
-    for card, want in (
+    for card, want, life in (
         # counted: an enchantment .740, a Room .039 (worked: Gremlin Tamer)
         (
             test_card("Erratic Apparition"),
             0.2394,
+            0.0,
         ),  # the step on the same creature, 2026-12-25
         # counted: an enchantment .740, a Room .039 (worked: Gremlin Tamer)
-        (test_card("Cult Healer"), 0.0818),
+        (test_card("Cult Healer"), 0.0, 0.512),
         # counted: an enchantment .740, a Room .039 (worked: Gremlin Tamer)
-        (test_card("Dashing Bloodsucker"), 0.2115),  # from the code
+        (test_card("Dashing Bloodsucker"), 0.1177, 0.615),  # from the code
     ):
-        got = ab.ability_boosts(card, LIMITED).yours
-        assert got == pytest.approx(want, abs=0.005)
+        got = ab.ability_boosts(card, LIMITED)
+        assert got.yours == pytest.approx(want, abs=0.005)
+        # its lifelink: .58 uses x .42 attacks x .7 x 3 power (Cult Healer), x 4
+        assert got.drained == pytest.approx(life, abs=0.03)
 
 
 # invariant: the other card this read (War-Trained Slasher) has a figure now
@@ -170,4 +173,5 @@ def test_a_back_face_read_by_its_turning_is_not_opened() -> None:
     assert not opened.open_lines(aang)
     got = fm.figures_of(fm.by_name("boost"), aang, LIMITED, None)
     turned = {f.part: f.value for f in got}
-    assert 0.2 < turned["turned over: yours"] < 0.35
+    # its attack finds itself and the others that attack tapped
+    assert 0.42 < turned["turned over: yours"] < 0.70

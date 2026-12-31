@@ -119,6 +119,7 @@ import functools
 import json
 import math
 import re
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from importlib.resources import files
 from typing import TYPE_CHECKING, Any, cast
@@ -222,11 +223,12 @@ from mtg_utils._analysis.links.taps import _stolen
 from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
     PROTECTIVE_KEYWORDS,
+    chapter_number,
     filter_core_types,
     iter_typed_nodes,
 )
 from mtg_utils._card_ir.paid_costs import split_id
-from mtg_utils._card_ir.trees import trees_for
+from mtg_utils._card_ir.trees import phase_records_for, trees_for
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
@@ -234,6 +236,7 @@ if TYPE_CHECKING:
     from mtg_utils._analysis.links.choices import Option
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
+    from mtg_utils._analysis.links.own_casts import OwnCasts
     from mtg_utils._analysis.links.token_bodies import TokenBodyLink
 
 #: The unit (``families.WIN_POINTS``).
@@ -887,6 +890,8 @@ class Part:
     #: The arrival-turn attack a haste on its own body adds (Q3), in ONE
     #: opponent's life points (``body_presence.ArrivalAttack``), never added.
     life: float = 0.0
+    #: The life a lifelink an ability gives for the turn gains you, never added.
+    drained: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -1026,6 +1031,8 @@ def _ways_of_a_size(
     size: int, fly: str, gain: Gain, to_kind: str, turn: int, *, stock: bool
 ) -> Ways:
     """The points of :func:`risen`, kept: the same for every card that asks."""
+    # of a boost of toughness alone, on a creature of as much toughness as power
+    held = None if gain[0] else size / len((bp.POWER, bp.TOUGHNESS))
 
     def adds(now: str, power: int, toughness: int) -> float:
         up = (
@@ -1034,7 +1041,9 @@ def _ways_of_a_size(
             if now != fly
             else 0
         )
-        return up + bp.step_at(SIDE, now, size, power, toughness, turn, stock=stock)
+        return up + bp.step_at(
+            SIDE, now, size, power, toughness, turn, stock=stock, held=held
+        )
 
     return _ways(size, fly, gain, to_kind, adds)
 
@@ -1093,10 +1102,15 @@ def _ways_of_a_body(
     flier = replace(body, flying=True)
 
     def adds(now: str, power: int, toughness: int) -> float:
-        if now == fly:
-            return bp.step_of(SIDE, body, power, toughness, turn, stock=stock)
-        up = bp.flying_adds(SIDE, body, turn, stock=stock, token=token)
-        return up + bp.step_of(SIDE, flier, power, toughness, turn, stock=stock)
+        up = (
+            0.0
+            if now == fly
+            else bp.flying_adds(SIDE, body, turn, stock=stock, token=token)
+        )
+        of, only = body if now == fly else flier, not gain[0]
+        return up + bp.step_of(
+            SIDE, of, power, toughness, turn, stock=stock, alone=only
+        )
 
     return _ways(cast("int", body.size), fly, gain, to_kind, adds)
 
@@ -1728,12 +1742,51 @@ def _is_counted(link: BoostLink) -> bool:
     return link.own_use is not None and link.own_use.holds
 
 
+def _a_chapter_on(uses: Sequence[float], board: Board) -> tuple[float, ...]:
+    """A chapter's ``uses`` by own turn, one turn later in the games that go on so
+    long: how often the next one comes."""
+    reached = board.reaches
+    carried = (
+        n * (reached[turn + 1] / reached[turn] if reached[turn] else 0.0)
+        for turn, n in enumerate(uses[:-1], start=1)
+    )
+    return 0.0, *carried
+
+
+def _apart_from_its_chapter(link: BoostLink, card: dict, board: Board) -> BoostLink:
+    """``link`` of a later chapter that waits for a lone attack that turn ("III —
+    Whenever a creature you control attacks alone this turn, ..."), at the count of
+    those attacks: the log holds them on one line with the chapter itself, which came as
+    often as the chapter before it goes on a turn more, at the rate that one went on
+    from the first. ``link`` as it was, on the average deck's lone attacks
+    (:func:`loose_pick`), where those chapters have no count that is their own (one of
+    "I, II —" comes more than once a copy)."""
+    at = gates.unit_of(card, link)
+    if not board.own_counts or link.narrowed != _ALONE or at is None or link.own_use:
+        return link
+    counts: dict[int, own_counts.Use] = {}
+    for index, unit in enumerate(at[0].units):
+        counted = own_counts.use(card, f"{at[0].name}|{index}")
+        if counted is not None and counted.holds:
+            counts[chapter_number(unit.node)] = counted
+    whole = counts.get(link.chapter)
+    before, first = counts.get(link.chapter - 1), counts.get(link.chapter - 1 - 1)
+    if whole is None or before is None or sum(before.uses) > 1:
+        return link
+    came = _a_chapter_on(before.uses, board)
+    went_on = sum(_a_chapter_on(first.uses, board)) if first is not None else 0.0
+    rate = sum(before.uses) / went_on if went_on else 1.0
+    pairs = zip(whole.uses, came, strict=True)
+    attacks = tuple(max(0.0, both_of - chapter * rate) for both_of, chapter in pairs)
+    return replace(link, own_use=whole._replace(uses=attacks), narrowed=())
+
+
 def at_its_count(link: BoostLink, card: dict, board: Board) -> BoostLink:
     """``link`` with its line's own count on it (``own_counts.on``), for a number that
     takes some chance off after its uses (:func:`taken_after`)."""
     if link.own_use is not None:
         return link
-    read = own_counts.on(card, link, board)
+    read = _apart_from_its_chapter(own_counts.on(card, link, board), card, board)
     counted = read.own_use
     offered = link.delivery not in ("activated", "loyalty")
     if not (counted and counted.holds and offered and link.energy):
@@ -2932,6 +2985,44 @@ def _vehicles_crewed(board: Board, turn: int) -> float:
     return board.attack_rate * sum(n * share for n, share in held)
 
 
+#: The cards whose makers are being read at all their uses (:func:`_at_all_its_uses`).
+_FOLLOWED: ContextVar[frozenset[str]] = ContextVar("_FOLLOWED", default=frozenset())
+
+
+def _at_all_its_uses(
+    link: BoostLink,
+    card: dict,
+    board: Board,
+    turn: int,
+    made: TokenBodyLink,
+    count: float,
+) -> float:
+    """How many tokens of ``made`` stand beside the card as ``link`` asks, with those
+    that what the card's other lines pay sets off (a Food her own forage takes makes
+    Camellia's Squirrel, before the counters are placed); ``count``, those without them,
+    where nothing of the card feeds the maker, and where what a payment buys is asked
+    for the maker's own sake: that loop is followed once (ruling G756)."""
+    from mtg_utils._analysis.links import token_counts
+
+    asked = _FOLLOWED.get()
+    name = str(card.get("oracle_id") or "")
+    if not getattr(made.rate_event, "fed", False) or made.counts or name in asked:
+        return count
+    token = _FOLLOWED.set(asked | {name})
+    try:
+        return token_counts.alive_on(
+            card,
+            made,
+            board,
+            turn,
+            same=token_counts.moment(made) <= token_counts.moment(link),
+            came=token_counts.came_on(link, turn),
+            waits=token_counts.waits(link, board),
+        )
+    finally:
+        _FOLLOWED.reset(token)
+
+
 def _with_its_own(
     link: BoostLink,
     card: dict,
@@ -2961,14 +3052,20 @@ def _with_its_own(
         waits=token_counts.waits(link, board),
         with_the_card=token_counts.comes_alone(card, link),
     )
+    came = token_counts.came_on(link, turn)
     held: list[tuple[CreatureBody, float]] = []
     for made, count in own:
         if made.unit == link.unit and not _made_before(link):
             continue
+        if made.unit != link.unit:
+            count = _at_all_its_uses(link, card, board, turn, made, count)  # noqa: PLW2901
         attacks = _ATTACKING in link.narrowed and not made.one_turn
         many = count * (board.attack_rate if attacks else 1)
         bodies = token_counts.bodies_on(card, made, board, turn)
         held += [(body, many * share) for body, share in bodies]
+    attacks = board.attack_rate if _ATTACKING in link.narrowed else 1
+    for made, count in its_own_kind_out(link, card, board, turn, came):
+        held.append((made.body, count * attacks))
     more = sum(many for _body, many in held)
     if not more:
         return others
@@ -2990,6 +3087,102 @@ def _with_its_own(
             key = next(k for k in reversed(sizes) if _size_of(k) <= size)
             sizes[key] += share
     return whole, mix
+
+
+def _follows_its_spell(board: Board, came: int) -> float:
+    """Of a permanent's casts on own turn ``came``, the share made from exile after its
+    card's Adventure (CR 716.3d), as the card's own copies were cast
+    (``own_casts.OwnCasts.later``); 0 on a board that reads no card's own casts."""
+    later = getattr(board.arrival, "later", ())
+    if not (came < len(later) and later[came]):
+        return 0.0
+    return later[came] / cast("OwnCasts", board.arrival).arrivals[came]
+
+
+def _of_its_spell(
+    link: BoostLink, card: dict, board: Board
+) -> list[tuple[TokenBodyLink, Callable[[int], float]]]:
+    """The creature tokens the group ``link`` names that the Adventure of its card
+    makes, each with how many one cast of it on an own turn makes: a fixed number, or
+    the X paid for that half; any other number is left out (LOW)."""
+    from mtg_utils._analysis.links import token_counts
+    from mtg_utils._analysis.links.token_bodies import card_token_body_links
+
+    if not any(getattr(board.arrival, "later", ())) or link.side == "theirs":
+        return []
+    bare = next((t.oracle_id for t in trees_for(dict(card)) if t.name == link.card), "")
+    costs = {r["name"]: r.get("mana_cost") or {} for r in phase_records_for(bare)}
+    # (the type you choose is one of these tokens')
+    wanted = [token for token in link.narrowed if token not in _CHOSEN]
+    found: list[tuple[TokenBodyLink, Callable[[int], float]]] = []
+    for made in card_token_body_links({**card, "oracle_id": bare}):
+        if made.card == link.card or made.delivery != "spell" or made.option:
+            continue
+        if not token_counts.is_named(card, made, wanted):
+            continue
+        shards: list[str] = list(costs.get(made.card, {}).get("shards") or ())
+        symbols = shards.count("X")
+        other = costs.get(made.card, {}).get("generic", 0) + len(shards) - symbols
+        if made.count:
+            found.append((made, lambda _on, n=made.count: float(n)))
+        elif made.counts == how_many.PAID_X and symbols:
+            paid = functools.partial(how_many.x_paid, other, symbols, board)
+            found.append((made, lambda on, x=paid: sum(n * p for n, p in x(on))))
+    return found
+
+
+def its_own_kind_out(
+    link: BoostLink, card: dict, board: Board, turn: int, came: int | None = None
+) -> tuple[tuple[TokenBodyLink, float], ...]:
+    """The creature tokens of the group ``link`` that its card's Adventure has made and
+    that stand on own turn ``turn`` beside each copy out then (those that ``came`` on
+    one turn, where given): made on the turn before the permanent followed it (HIGH
+    where the permanent waits for its own mana), each staying as a made token does."""
+    from mtg_utils._analysis.links.token_counts import _copies
+
+    if not (named := _of_its_spell(link, card, board)):
+        return ()
+    copies, on = _copies(card, board, came), bp.read_on(board)
+    beside = {
+        first - 1: _follows_its_spell(board, first) * turns.get(turn, 0.0)
+        for first, turns in copies.rows.items()
+        if first > 1 and came in (None, first)
+    }
+    out = copies.out(turn)
+    alive = {
+        spell: weight * _stays(spell, on, "creature", None).get(turn, 0.0) / out
+        for spell, weight in beside.items()
+        if weight
+    }
+    return tuple(
+        (made, sum(many(spell) * share for spell, share in alive.items()))
+        for made, many in named
+    )
+
+
+def _on_its_spells(
+    link: BoostLink, card: dict, board: Board, profile: Rows, value: float
+) -> float:
+    """What a static adds to the creature tokens its card's Adventure made
+    (:func:`its_own_kind_out`) over its turns out ``profile``, beside ``value``, what it
+    gives the average deck's creatures: where you choose the type, in place of what
+    those casts that follow the Adventure would have of ``value``, if it is more."""
+    kept = replace(
+        link,
+        narrowed=(),
+        keywords=tuple(sorted(folded_keywords(link) - {bp.HASTE})),
+    )
+    gives = sum(
+        w * many * _on_body(kept, made.body, turn, stocks=False)
+        for turn, w in profile
+        for made, many in its_own_kind_out(link, card, board, turn)
+        if made.body.power is not None and not bp.unread(made.body)
+    )
+    if not gives or not set(_CHOSEN).intersection(link.narrowed):
+        return gives
+    came = arrival_rows(card, board)
+    followed = sum(q * _follows_its_spell(board, round(t)) for t, q in came)
+    return max(0.0, gives - value * followed / sum(q for _t, q in came))
 
 
 def _made_before(link: BoostLink) -> bool:
@@ -3235,6 +3428,15 @@ FACE_DOWN = ("FaceDown",)
 FACE_DOWN_ROW = "R2B.step.o4"
 
 
+def _tapped_ones(link: BoostLink, turn: int) -> float:
+    """How many of your creatures ``link`` finds tapped on own turn ``turn``: the
+    attackers of the attack that sets it off, that one among them; for any other line
+    the turn's, the turns with no attack counted."""
+    if link.delivery == _ON_ATTACK:
+        return having.tapped_by_your_attack(turn, itself=True)
+    return having.attackers_a_turn(turn)
+
+
 def _state_share(link: BoostLink, card: dict, board: Board) -> When | None:
     """The share of your creatures, by turn, in a state a count answers: ENCHANTED or
     EQUIPPED (one of them wears the Aura, or the Equipment, you have out: that kind's
@@ -3271,7 +3473,7 @@ def _state_share(link: BoostLink, card: dict, board: Board) -> When | None:
     def share(turn: int) -> float:
         n = _count(board, turn)["e_n_given_1"]
         if tokens == _TAPPED_ONES:
-            return min(1.0, having.attackers_a_turn(turn) / n)
+            return min(1.0, _tapped_ones(link, turn) / n)
         if news:
             rows = [having.turn_counts()["enters"][arm]["own"]["mean"] for arm in news]
             return min(1.0, sum(r[min(turn, len(r)) - 1] for r in rows) / n)
@@ -3327,7 +3529,7 @@ def _token_share(token: str, link: BoostLink, card: dict, board: Board) -> When 
         return max(1.0, _count(board, turn)["e_n_given_1"])
 
     def tapped(turn: int) -> float:
-        return min(1.0, having.attackers_a_turn(turn) / each(turn))
+        return min(1.0, _tapped_ones(link, turn) / each(turn))
 
     def worn(kind: str, turn: int) -> float:
         there = having.chance(kind, 1, board, turn, out=out, itself=False)
@@ -3765,10 +3967,11 @@ def holding(
         tokens = tuple(t for t in kind.split(_AND) if t != having.CREATURE)
         its_own = _is_one(tokens, link, card)
         kind = gates.standing(kind, least, others=others, itself=its_own)
+        out = _own_creature(link, card)
         gate = gates.Gate(
             *gates.whose_attack(kind, least, link, card),
-            when=_looked_at(link, kind),
-            out=_own_creature(link, card),
+            when=gates.as_it_is_paid(_looked_at(link, kind), kind, card, out=out),
+            out=out,
             itself=may_be_it and its_own,
         )
         held = gates.when(gate, printed_value(card), board, stays_as(card))
@@ -6822,6 +7025,8 @@ def link_boosted(
         value = (_anthem(link, card, board, profile) + came) * chance(
             _as_life(link), note=noted.append
         )
+        if not unread:
+            own += _on_its_spells(link, card, board, profile, value)
         # (the token count holds its own share of uses that deliver)
         value += own
         if own:

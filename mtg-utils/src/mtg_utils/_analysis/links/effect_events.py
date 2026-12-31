@@ -219,6 +219,8 @@ class EffectEventLink:
     count: int | None = 1
     #: Its player may take fewer targets than ``count`` ("up to three", "one or two").
     fewer: bool = False
+    #: An untap of target creatures: of no more than an attack has tapped.
+    of_creatures: bool = False
     #: :data:`FIXED`, :data:`GROUP`, :data:`X_AMOUNT` or :data:`COUNTED`.
     how_many: str = FIXED
     #: Of an untap of every creature of a group (:func:`_group_untapped`): what else
@@ -1310,6 +1312,16 @@ def _group_facts(unit: AbilityUnit, node: object, delivery: str) -> dict[str, An
     return {"group": (*but_itself, *_narrowing(group)), "chosen": picked}
 
 
+def _creature_untapped(node: object) -> bool:
+    """Whether ``node`` untaps target creatures, no permanent of another type."""
+    return (
+        tag_of(node) == "SetTapState"
+        and settap_state(cast("Any", node)) == UNTAP
+        and tag_of(getattr(node, "scope", None)) != _ALL
+        and set(filter_core_types(getattr(node, "target", None))) == {"Creature"}
+    )
+
+
 def _count_of(unit: AbilityUnit, node: object) -> tuple[int | None, str]:
     """(count, how_many) of one effect a use, before any repeat."""
     tag = tag_of(node)
@@ -1397,16 +1409,17 @@ def _flip_repeated(unit: AbilityUnit, nodes: Sequence[object]) -> frozenset[int]
     return frozenset(out)
 
 
+#: "Lock or unlock a door of a Room" (CR 709.5): a door of one Room of yours.
+DOOR_LOCK = "SetRoomDoorLock"
 #: The effects whose one target is read here: a held spell's targets (a spell of an
 #: opponent's sent back) are chosen as the spell is.
 #: A permanent of yours of one kind, counted as the board holds it.
-OF_A_KIND = frozenset({TURNED, SAGA_BACK, *(f"PutCounter/{c}" for c in _ON_YOURS)})
+OF_A_KIND = frozenset(
+    {TURNED, SAGA_BACK, DOOR_LOCK, *(f"PutCounter/{c}" for c in _ON_YOURS)}
+)
 #: One given to an opponent, of a kind the board holds as it holds any creature of one.
 _GIVEN = "GiveControl"
-_PICKS = (
-    frozenset({"CopySpell", ABILITY_COPIED, "SetRoomDoorLock", UNTAP, _GIVEN})
-    | OF_A_KIND
-)
+_PICKS = frozenset({"CopySpell", ABILITY_COPIED, UNTAP, _GIVEN}) | OF_A_KIND
 _ON_THE_STACK = frozenset({"StackSpell", "StackAbility"})
 _ANY_KIND = frozenset({"Non:Land", "Another"})
 #: Between the subtypes one target may be of (:func:`_picks`).
@@ -1620,6 +1633,7 @@ def _unit_links(
                 fewer=how_many == FIXED
                 and (count or 1) > 1
                 and effect_may_take_fewer(unit.node, node),
+                of_creatures=_creature_untapped(node),
                 how_many=how_many,
                 waits=name == "CopySpell" and in_delayed_trigger(unit, node),
                 awaits=_awaited(unit, node) if name == ABILITY_COPIED else "",

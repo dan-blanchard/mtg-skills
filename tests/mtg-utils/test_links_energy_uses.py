@@ -83,8 +83,8 @@ def test_the_known_answers_a_turn_out(name, asked, a_turn):
         (
             "Riddle Gate Gargoyle",
             1,
-            0.0552,
-            0.0500,  # the step on the same creature, 2026-12-25
+            0.6054,  # life, .39 uses x .7 x 2.22 power (ruling G808 (3))
+            0.5660,
         ),  # the step on the same creature, 2026-12-25
         (
             "Smelted Chargebug",
@@ -182,7 +182,10 @@ def test_a_choice_of_two_reads_the_better_never_the_sum():
     options = [lk["value"] for lk in _links(card["name"], 1, LIMITED)]
     assert len(options) == 2
     assert all(options)
-    assert ab.ability_boosts(card, LIMITED).yours == pytest.approx(max(options))
+    got = ab.ability_boosts(card, LIMITED)
+    # vigilance and lifelink on an attacker of 4 power, over +1/+1 on each other one
+    assert got.yours == pytest.approx(min(options))
+    assert got.drained == pytest.approx(0.42 * 0.42 * 0.7 * 4, abs=0.02)
 
 
 # invariant: the count's and the boosts' figures, a made token's points apart

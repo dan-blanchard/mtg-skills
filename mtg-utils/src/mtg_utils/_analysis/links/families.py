@@ -1204,9 +1204,9 @@ def _boost_value(
         # a one-turn boost an ability delivers (slice B5): its unit's points, or the
         # attacks of the haste it gives (life points, batch B6b)
         got = ab.link_ability_boost(link, card, board)
-        if got.value or got.life:
+        if got.value or got.life or got.drained:
             note(got.status)
-        return got.value or got.life
+        return got.value or got.life or got.drained
     if tr.one_turn(link):
         # a one-turn boost (slice B4): its events in their own units; the row's
         # value is the largest of them (the arrivals number's rule), never a sum
@@ -1835,7 +1835,7 @@ def _boost_read(
         Figure("theirs, a trick's damage", trick.damage, LIFE_POINTS, status),
         Figure(
             "yours, a trick's lifelink",
-            trick.life + (drained := bi.made_lifelink(card, board)),
+            trick.life + (drained := bi.made_lifelink(card, board) + ability.drained),
             LIFE_POINTS,
             QUICK if trick.life + drained else None,
         ),

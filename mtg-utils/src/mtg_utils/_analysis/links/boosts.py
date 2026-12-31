@@ -754,6 +754,9 @@ class BoostLink:
     #: The one keyword of "your choice of" several this link is read as, where the
     #: ability number reads the choice option by option; ``""`` everywhere else.
     picked: str = ""
+    #: How the ability number reads its lifelink: "rent", or "life" (left out of the
+    #: points beside it); ``""`` everywhere else.
+    lifelink_as: str = ""
     animation: tuple[int, str] | None = None
     own_death: bool = False
     own_moment: bool = False
@@ -922,6 +925,13 @@ def _taken_from(unit: AbilityUnit, counts: str) -> str:
     return counts
 
 
+def _before(unit: AbilityUnit, node: object) -> tuple[object, ...]:
+    """The instructions of the unit that resolve before ``node``, in order."""
+    nodes = [c.node for c in unit.effects]
+    at = next((i for i, one in enumerate(nodes) if one is node), 0)
+    return tuple(nodes[:at])
+
+
 def _after_its_mill(unit: AbilityUnit, node: object, counts: str) -> str:
     """``counts`` of the creature cards in your graveyard, with the cards the same
     ability mills before it counts ("mill two cards, then put a +1/+1 counter on this
@@ -934,11 +944,9 @@ def _after_its_mill(unit: AbilityUnit, node: object, counts: str) -> str:
     yours = (tag_of(qty.scope) or qty.scope) == "Controller"
     if not yours or "Creature" not in kinds or set(kinds) - {"Artifact", "Creature"}:
         return counts
-    nodes = [cast("Any", c.node) for c in unit.effects]
-    at = next((i for i, one in enumerate(nodes) if one is node), 0)
     milled = [
         many
-        for one in nodes[:at]
+        for one in cast("tuple[Any, ...]", _before(unit, node))
         if tag_of(one) == "Mill" and tag_of(one.target) == "Controller"
         if (many := _fixed(getattr(one, "count", None)))
     ]
@@ -1955,6 +1963,13 @@ def _of_the_next_creature(unit: AbilityUnit, node: object) -> bool:
     )
 
 
+def _of_a_lone_attack(unit: AbilityUnit, node: object) -> bool:
+    """Whether ``node`` waits for "whenever a creature you control attacks alone this
+    turn" (CR 603.7a, 506.5), set up before it."""
+    waits = delayed_trigger_conditions(unit.node).get(id(node))
+    return having.waits_on_a_lone_attack(getattr(waits, "trigger", None))
+
+
 #: A counter that gives the creature an Equipment is attached to +1/+0 (CR 122.1j), and
 #: that Equipment as :mod:`having` names it.
 _HONE = "hone"
@@ -2029,6 +2044,7 @@ def _placement_link(
         counts, times = _boost_count(getattr(put, "count", MISSING))
         counts = _taken_from(unit, counts)
         counts = _after_its_mill(unit, node, counts)
+        counts = how_many.of_the_paid(counts, _before(unit, node), base.delivery)
         times = times or int(bool(counts))
         if _one_a_card(unit, getattr(put, "count", MISSING)):
             count, how, counts, times = 1, "fixed", "", 0
@@ -2039,6 +2055,8 @@ def _placement_link(
         # counter" (Metallic Mimic): each entering creature the replacement watches
         obj = getattr(unit.node, "valid_card", None)
     whom = _whom(tree, unit, node, obj, recipient, group=acts_on_a_group(node, unit))
+    if whom and _of_a_lone_attack(unit, node):
+        whom |= {"narrowed": (*whom.get("narrowed", ()), "AttackingAlone")}
     asks, conditional = _unit_asks(unit, node), _conditional(unit, node)
     if base.condition == _NEXT_EVENT:
         asks, conditional = (f"{having.ENTERS}NonToken", 1, False), True

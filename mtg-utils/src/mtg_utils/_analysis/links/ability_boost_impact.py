@@ -91,6 +91,7 @@ from mtg_utils._analysis.links import (
     how_often,
     own_counts,
     rare_conditions,
+    turn_events,
 )
 from mtg_utils._analysis.links import paid as pa
 from mtg_utils._analysis.links import quick_pass as qp
@@ -134,6 +135,7 @@ from mtg_utils._analysis.links.impact import (
     turn_weights,
 )
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
+from mtg_utils._analysis.links.trick_impact import _of_the_kind, _power_given
 from mtg_utils._card_ir.crosswalk.reads import PROTECTIVE_KEYWORDS
 
 if TYPE_CHECKING:
@@ -290,6 +292,10 @@ _OFF_BATTLEFIELD: frozenset[str] = frozenset({"triggered:becomesplotted"})
 #: Phase's one-of-several effect (a choice, "your choice of flying, vigilance, or
 #: lifelink").
 _CHOICE = "ChooseOneOf"
+_LIFELINK = "lifelink"
+#: How a lifelink for the turn is read (``BoostLink.lifelink_as``): at its rent, to know
+#: how often the use is made, and left out of the points, its life beside them.
+AS_RENT, AS_LIFE = "rent", "life"
 _EACH = "each"
 _STAYS_CREATURE = "creature"
 #: The classes of the uses on the turn a card comes (:func:`arrival_class_of`).
@@ -456,6 +462,8 @@ class AbilityBoosts:
     #: Haste given: the attacks of your arriving creatures, in ONE OPPONENT'S LIFE
     #: POINTS, beside the points and never added to them.
     life: float = 0.0
+    #: The life the lifelink they give for the turn gains you (:func:`_with_its_life`).
+    drained: float = 0.0
     #: The mana an Equipment's equips ask, where the creature it is on gets a sized
     #: boost (``boost_impact.equip_mana``); a static of the card pays it already.
     equips: float = 0.0
@@ -921,13 +929,16 @@ def _unit_link(link: BoostLink, live: tuple[BoostLink, ...]) -> BoostLink:
     if link.delivery == ENLISTED:
         # +X/+0, X the helper's power: one point, as many times as it has (CR 702.154a)
         live = (replace(link, power=1, toughness=0),)
+    kws = {k for lk in live for k in folded_keywords(lk)}
+    if link.lifelink_as == AS_LIFE:
+        kws.discard(_LIFELINK)
     return replace(
         link,
         base_set=base,
         base_x=any(lk.base_x for lk in live if lk.base_set),
         power=sum(lk.power or 0 for lk in live),
         toughness=sum(lk.toughness or 0 for lk in live),
-        keywords=tuple(sorted({k for lk in live for k in folded_keywords(lk)})),
+        keywords=tuple(sorted(kws)),
         amount=_FIXED if any(_pt(lk) for lk in live) else "",
     )
 
@@ -1382,6 +1393,76 @@ def _others_out(link: BoostLink, card: dict, board: Board) -> bi.When | None:
     return at
 
 
+def _gives_lifelink(link: BoostLink, card: dict, board: Board) -> bool:
+    """Whether one use of the link's ability gives a creature lifelink for the turn: not
+    a creature you take for it (LOW), nor the tokens its own line made with haste
+    (``boost_impact.made_lifelink``)."""
+    return (
+        link.side != "theirs"
+        and any(_LIFELINK in folded_keywords(lk) for lk in _held(card, link))
+        and not bi.drinks_at_once(link, card, board)
+    )
+
+
+def _deals(link: BoostLink, board: Board, turn: int) -> float:
+    """How many creatures a use on own turn ``turn`` gives lifelink deal their damage
+    that turn, by the share a trick's do (``trick_impact.LIFE_ROW``): all where the use
+    waits for the attack or for the damage (an attack trigger, an ability held for it),
+    else those of a turn with an attack, and the card itself as often as one of yours
+    attacks; of a group, each attacker."""
+    share = qp.factor(qp.row(tr.LIFE_ROW))
+    if link.who == _GROUP:
+        share *= turn_events.attackers(turn, board, together=True)
+    held = link.delivery == _ACTIVATED and not link.sorcery_speed
+    if held or link.delivery == _ATTACKS:
+        return share
+    here = board.attack_rate if link.who == _SELF else having.any_attacks(turn)
+    return share * here
+
+
+def _in_points(part: bi.Part, board: Board) -> float:
+    """A use's points and life in one unit, to tell the better of two options
+    (``trick_impact.ONE_UNIT_ROW``)."""
+    point = qp.factor(qp.row(tr.ONE_UNIT_ROW)) * bp.life_scale(board)
+    return part.value + part.drained * point
+
+
+def _with_its_life(
+    link: BoostLink, card: dict, board: Board, *, alone: bool
+) -> bi.Part:
+    """A use that gives lifelink for the turn: the life its creature's damage gains you
+    (CR 702.15b), as the trick number reads a spell's (``trick_impact._drained``), as
+    often as the use was read, on the turns the card comes (LOW for a later use), and
+    beside it the points of what else it gives, without the keyword: one gain counts
+    once. Of a choice of keywords the better of the two alone (decision 125). At its
+    rent where nobody says how many creatures of its kind attack."""
+    chosen = _CHOICE in link.unit_effects
+    rent = replace(link, lifelink_as=AS_RENT)
+    got = link_ability_boost(
+        replace(rent, picked=_LIFELINK) if chosen else rent, card, board, alone=alone
+    )
+    rest = link_ability_boost(
+        replace(link, lifelink_as=AS_LIFE), card, board, alone=alone
+    )
+    drinks = next(lk for lk in _held(card, link) if _LIFELINK in folded_keywords(lk))
+    itself = link.who == _SELF
+    power = card_body(card).power if itself else board.mean_power()
+    came = arrival_rows(card, board)
+    seen = sum(q for _turn, q in came)
+    deals = sum(q * _deals(link, board, round(turn)) for turn, q in came)
+    life = got.uses * _of_the_kind(drinks, card)
+    life *= (power or 0) + _power_given(drinks, card, board)
+    no_part_of_it = not chosen and got.value <= rest.value  # a rider's own word
+    if no_part_of_it or not (seen and power and life and deals):
+        return link_ability_boost(rent, card, board, alone=alone)
+    got = replace(got, value=rest.value, drained=life * deals / seen)
+    got = qp.marked(got, qp.row(tr.LIFE_ROW))
+    if not chosen:
+        return got
+    drunk = qp.marked(replace(got, value=0.0), qp.row(CHOICE_ROW))
+    return drunk if _in_points(drunk, board) >= rest.value else rest
+
+
 def link_ability_boost(
     link: BoostLink,
     card: dict,
@@ -1403,7 +1484,11 @@ def link_ability_boost(
     each ``level`` of its count, on that level's share of each turn (``when``:
     ``boost_impact.weighed``). The boost of the line that turns its card over is given
     first (``impact.as_it_turns``). A boost worth less than its price is not bought
-    (:func:`_not_worth_it`)."""
+    (:func:`_not_worth_it`). A lifelink is the life it gains, no points
+    (:func:`_with_its_life`)."""
+    plain = not lifted and level is None and when is None
+    if plain and not link.lifelink_as and _gives_lifelink(link, card, board):
+        return _with_its_life(link, card, board, alone=alone)
     got = _as_read(
         link, card, board, lifted=lifted, alone=alone, level=level, when=when
     )
@@ -1620,7 +1705,7 @@ def _best_keyword(
     none = bi.Part(ABILITY, link.unit, link.ability, word=KEYWORD_CHOICE)
     read = [
         _unit_boost(
-            replace(lk, picked=word),
+            replace(lk, picked=word, lifelink_as=link.lifelink_as),
             card,
             board,
             lifted=lifted,
@@ -2441,10 +2526,12 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
         # haste is asked for on the turn the card comes, a choice's other keywords on
         # the turns after it (Shifting Ceratops): each a use of its own
         key = (lk.unit, not p.value)
-        if not (p.value or p.life) or tr.RIDER_MARK in p.marks:
+        if not (p.value or p.life or p.drained) or tr.RIDER_MARK in p.marks:
             continue
         # of a choice's options the best alone, each read at its own full number
-        if key not in once or (lk.option and p.value > once[key][0].value):
+        if key not in once or (
+            lk.option and _in_points(p, board) > _in_points(once[key][0], board)
+        ):
             once[key] = (p, lk)
     for p in parts:
         # a second effect under a condition adds to its unit's own boost
@@ -2461,8 +2548,15 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
             first, own = once[key]
             both = replace(first, value=first.value + p.value, life=first.life + p.life)
             once[key] = (both, own)
-    # two abilities that set the same body's size for the turn: the better one alone
-    bases = [k for k, (_p, lk) in once.items() if lk.base_set and lk.who == _SELF]
+    # two abilities that set the same body's size for the turn: the better one alone,
+    # save where the log counted each (Reptil, Dinomorpher): shares of the same copies
+    bases = [
+        k
+        for k, (_p, lk) in once.items()
+        if lk.base_set
+        and lk.who == _SELF
+        and not own_counts.is_counted(card, lk.unit, board)
+    ]
     for spare in sorted(bases, key=lambda k: -once[k][0].value)[1:]:
         del once[spare]
     sized = _events_added([(p.value, lk) for p, lk in once.values()])
@@ -2482,6 +2576,7 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
         else "",
         asked=sum(p.asked for p, _lk in once.values()),
         life=sum(p.life for p, _lk in once.values()),
+        drained=sum(p.drained for p, _lk in once.values()),
         equips=bi.equip_mana(card, board) if worn else 0.0,
     )
 

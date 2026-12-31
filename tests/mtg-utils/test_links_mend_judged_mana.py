@@ -39,13 +39,14 @@ def figure(name: str, family: str, part: str, board: Board = LIMITED) -> float:
         ),  # the step on the same creature, 2026-12-25
         ("Melancholic Poet", "life", "yours", 0.74, 0.89),
         ("Informed Inkwright", "creature tokens' bodies", "yours", 5.0, 6.0),
-        # prowess: KTK casts fewer noncreature spells, 1.16 joined x .8
+        # prowess: KTK casts fewer noncreature spells, 1.16 joined x .8; its lifelink is
+        # life beside the points (ruling G808 (3))
         (
             "Seeker of the Way",
             "boosts",
             "yours",
-            0.357,
-            0.428,
+            0.26,
+            0.32,
         ),  # the step on the same creature, 2026-12-25
         # "if four or more mana was spent": FIN's casts of 4 or more are .37 to .42 of
         # its casts on turns 4 to 8 for .32 to .37 joined, over .43 counters

@@ -37,7 +37,7 @@ from mtg_utils._proof_kit import coverage as cv
 TABLE = Path(qp.__file__).parents[2] / "data" / "quick_pass.json"
 #: sha256 of data/quick_pass.json: batch 1's rows as fixed, then each later batch's rows
 #: and `out` keys appended by tools/box/merge_quick_pass_table.py (re-pinned at each batch)
-TABLE_SHA256 = "75b740b1bc6532ca47541fa41bbd9b9b55fb3c5b38a6b87a6c746c5092b40bff"
+TABLE_SHA256 = "2d53d0ba26c1f6f7a5b6c7f03a5253e041083fce473b2de9a362939340898444"
 BOARD_NAMES = ("limited", "brawl", "commander")
 
 #: (row, board) -> the hand value (hand.py's last column), its family's card entry

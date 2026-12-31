@@ -91,9 +91,13 @@ ITS_EVENT = "the event's"
 AS_IT_DIES = "its death"
 #: ... while the card lies in its graveyard, by the end of a turn of yours.
 IN_ITS_GRAVE = "its graveyard"
+#: ... as a creature is cast for its own mana: what else you do that turn, you do with
+#: the mana left over (:func:`_beside_its_cast`).
+WITH_ITS_CAST = "its own cast"
 #: ... as a creature of yours leaves, on either player's turn.
 AS_YOURS_LEAVES = "a creature of yours leaves"
 _A_CONDITION = "a condition"
+_SPELLS, _PLOT = f"{holds.EVENT}spells", "Plot"
 #: The verb of a link whose card is one its player searched for.
 _SEARCHED = "SearchLibrary"
 #: The word of a condition over more turns than one ("if you haven't been dealt combat
@@ -413,6 +417,16 @@ def _in_the_turn(event: str, gate: Gate, turn: int) -> float:
     return _shares(own, after, BOTH if stands else gate.when)
 
 
+def _beside_its_cast(least: int, mana_value: float, turn: int) -> float:
+    """The chance that you cast ``least`` spells or more on own turn ``turn``, a
+    creature of ``mana_value`` among them: the counted share of your turns with a
+    creature cast, on a turn with a mana over the card's own (another spell asks one at
+    least). LOW for a player who waits for such a turn."""
+    if turn <= mana_value:
+        return 0.0
+    return turn_events.beside_a_creature(_SPELLS.removeprefix(holds.EVENT), least, turn)
+
+
 #: An opponent controls more lands than you, counted at the start of your turn.
 _BEHIND = f"{holds.EVENT}more_lands"
 
@@ -590,6 +604,8 @@ def when(gate: Gate, mana_value: float, board: Board, stays: Stays) -> When | No
         return lambda turn: _behind_on_lands(mana_value, board, turn)
     if kind.startswith(holds.EVENT):
         event = kind.removeprefix(holds.EVENT)
+        if gate.when == WITH_ITS_CAST:
+            return lambda turn: _beside_its_cast(gate.least, mana_value, turn)
         return lambda turn: _in_the_turn(event, gate, turn)
     if kind.startswith(holds.ROW):
         return lambda turn: _row_share(kind.removeprefix(holds.ROW), gate.when, turn)
@@ -980,6 +996,16 @@ def looked_at(link: object, kind: str) -> str:
         starts = _STEPS.get(str(getattr(link, "step", ""))) == AT_THE_START
         return AT_THE_START if yours and starts else looked
     return looked
+
+
+def as_it_is_paid(looked: str, kind: str, card: dict, *, out: bool) -> str:
+    """``looked``, or :data:`WITH_ITS_CAST` for the spells of the turn a creature comes
+    (``out``) that is cast for its own mana. The cards ``turn_events.as_cast`` counted
+    beside another spell are no such creatures: spells a second one makes cheap or that
+    cost two, and a plotted card, cast for nothing on a later turn (CR 702.170d)."""
+    plotted = _PLOT in (card.get("keywords") or ())
+    asks = (looked, kind) == (AS_CAST, _SPELLS)
+    return WITH_ITS_CAST if asks and out and not plotted else looked
 
 
 #: A kind of permanent of yours that ``turn_events`` counts at the average deck of the
@@ -1423,7 +1449,7 @@ def _gate(cond: object, card: dict, link: object) -> Gate | None:
         kind,
         least,
         mana=half or 0,
-        when=asked_at,
+        when=as_it_is_paid(asked_at, kind, card, out=out),
         out=out,
         itself=itself or half is not None,
         asker=str(card.get("name") or "") if kind.startswith(ON_TOP) else "",
@@ -2189,13 +2215,8 @@ def _attack_row(unit: AbilityUnit, link: object) -> str:
     if getattr(getattr(node, "execute", None), "condition", None) is not None:
         return ""
     asks = cast("Any", getattr(node, "condition", None))
-    watched = getattr(node, "valid_card", None)
-    if tag_of(asks) == "Not":
-        alone = cast("Any", getattr(asks, "condition", None))
-        yours = getattr(watched, "controller", None) == "You"
-        if tag_of(alone) == "MinCoAttackers" and alone.minimum == 1 and yours:
-            return how_often.LONE_ATTACK
-        return ""
+    if having.waits_on_a_lone_attack(node):
+        return how_often.LONE_ATTACK
     if tag_of(asks) != "EventTime":
         return ""
     asks = asks.condition

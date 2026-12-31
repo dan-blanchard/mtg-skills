@@ -445,6 +445,18 @@ def of_the_given(key: str, trigger: object, before: tuple[object, ...] = ()) -> 
     return SACRIFICED_SOME if counted and least and condition.rhs.value == 1 else key
 
 
+def of_the_paid(key: str, before: tuple[object, ...], delivery: str) -> str:
+    """``key``, or for "that many" just after a payment of life of a counted amount
+    ("you may pay life equal to its power. If you do, put that many +1/+1 counters on
+    it") that amount's own key: what is paid is what is placed."""
+    last = cast("Any", before[-1] if before else None)
+    cost = getattr(last, "cost", None) if tag_of(last) == "PayCost" else None
+    if key != SOME or tag_of(cost) != "PayLife":
+        return key
+    paid, times = amount_key(getattr(cost, "amount", None), before[:-1], delivery)
+    return paid if times == 1 else key
+
+
 def aimed_there(count: object, before: tuple[object, ...], aims: int) -> str:
     """:data:`AIMED_THERE` for a count of the creature cards among the ``aims`` cards
     the instruction before it exiled from graveyards; ``""`` for any other count."""

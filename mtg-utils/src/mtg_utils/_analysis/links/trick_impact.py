@@ -98,6 +98,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.colour_screw import cost_mana_value
+from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import (
     having,
@@ -124,6 +125,7 @@ from mtg_utils._analysis.links.boosts import (
     link_word,
 )
 from mtg_utils._analysis.links.choices import another_option, own_choice
+from mtg_utils._analysis.links.creature_body import CreatureBody
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import (
@@ -327,6 +329,13 @@ ALL_KEYWORD, ALL_KEYWORD_ROW = (
 #: strike damage deals the rest as well (CR 702.4b). A trampler's blocker takes its
 #: part first (CR 702.19b), so trample is no raise of that size.
 _ITS_POWER_AGAIN = frozenset({"flying", "doublestrike"})
+#: Flying or menace a sorcery gives one creature: no instant's cell, whose casts are
+#: largely blocks (:func:`_by_its_attack`): word and row.
+SLOW_EVASION, SLOW_EVASION_ROW = (
+    "an evasion given before attacks: what that attack deals more",
+    "PA.9",
+)
+_AVOIDS_BLOCKS = frozenset({"flying", "menace"})
 ALL_ONCE = "a pump of all your creatures: counted once a cast, its attackers in the row"
 #: A unit that takes the creature it pumps: no row reads a theft.
 _THEFT = "GainControl"
@@ -1695,6 +1704,24 @@ def _events(
     return events, tuple(filter(None, stands))
 
 
+def _by_its_attack(given: Given, board: Board) -> float:
+    """What a cast before attacks deals more by an evasion it gives (CR 307.1, 702.9b):
+    your average creature attacks that turn with all it was given, less what it would
+    have dealt anyway, attacking as often as one of yours does (``Board.attack_rate``),
+    each less the attacks blocked at its size (``body_presence.blocked_share``)."""
+    power = board.mean_power()
+    size = round(power)
+    plain = CreatureBody(power=size, toughness=size)
+    evades = replace(
+        plain,
+        flying="flying" in given.keywords,
+        keywords=given.keywords & _AVOIDS_BLOCKS,
+    )
+    dealt = (1 - bp.blocked_share(evades)) * (power + (given.power or 0))
+    anyway = board.attack_rate * (1 - bp.blocked_share(plain)) * power
+    return max(0.0, dealt - anyway)
+
+
 def _read(
     link: BoostLink,
     card: dict,
@@ -1709,7 +1736,15 @@ def _read(
     ones (1 on limited for a card with no cut of its own; less for a mode that asks more
     mana than the card, :func:`_as_printed`); a card's own casts (``own_casts``) over
     the casts inside the row's events."""
-    events, stands = _events(row, given, parts, slow=_slowly(card, link))
+    slow = _slowly(card, link)
+    events, stands = _events(row, given, parts, slow=slow)
+    evades = link.who == _ONE and given.keywords & _AVOIDS_BLOCKS
+    if slow and evades and _DAMAGE in parts:
+        a_copy = trick_inputs()["rows"][row]["cast_share"] * _by_its_attack(
+            given, board
+        )
+        events[_DAMAGE] = slow * a_copy + (1 - slow) * events[_DAMAGE]
+        stands = (*stands, SLOW_EVASION_ROW)
     inputs: list[tuple[str, str]] = [(PER_CAST, MEASURED), (CARRIED_CASTS, STATED)]
     measured = _measured(board)
     noted: list[str] = []

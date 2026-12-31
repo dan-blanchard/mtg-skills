@@ -160,7 +160,7 @@ def test_an_abilitys_boost_by_hand(name, row, limited, brawl):
     ],
 )
 def test_an_abilitys_boost_reads_its_rows(name, rows):
-    sized = [part for _lk, part in _ability(name) if part.value]
+    sized = [part for _lk, part in _ability(name) if part.value or part.drained]
     assert sized
     assert all(part.status == qp.QUICK for part in sized)
     assert all(rows <= _rows(part) for part in sized)

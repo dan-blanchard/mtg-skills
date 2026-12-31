@@ -9731,3 +9731,15 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **A delayed trigger asks its event for an attack and for its own creature's hit alone**: Mistway Spy (a creature of yours hits), Warhost's
   Frenzy and Waltz of Rage (a creature of yours dies) still draw once a use.
 - **How many of the cards a card sets aside are played** is the ladder's half, not a count (Tinybones, Bauble Burglar).
+## Left by `open-top-2a` (2026-12-31; a row a card in `~/mtg/tuner-work/cause-graph/impact/open-top-2a/left.tsv`)
+
+- **A back face's group does not find the tokens its front made** (Docent of Perfection, Sidequest: Raise a Chocobo, Bloodline
+  Keeper): only an Adventure's do (`boost_impact.its_own_kind_out`). It wants the copies that turn over with tokens out (`faces`).
+- **What a sorcery's raise of one creature kills** is still the instants' cell (HIGH, row B6.1), and trample beside counters (Pack a
+  Punch, Storm the Seedcore) reads the least power counted with it (HIGH). What such a raise DEALS agrees with its attack.
+- **A chapter that waits for another event than a lone attack** (Summon: Fenrir's creature spell, Roads Go Ever, Ever On's attack)
+  has the event on the chapter's line of the log too: `boost_impact._apart_from_its_chapter` could take each apart.
+- **Toughness alone where creatures deal damage by their toughness** (Baldin, Century Herdmaster; Assault Formation) is read as if it
+  only kept them alive (LOW): no such card is in limited's pool.
+- **A turn's lifelink on a creature you take** (Zidane, Tantalus Thief) and on a kind no file counts attacking (Wispdrinker Vampire,
+  Apocalypse Runner) stays in points at its rent.

@@ -315,14 +315,18 @@ def test_a_choice_among_keywords_is_read_as_one_of_them():
         ]
         assert len(links) > 1
         for board in BOARDS.values():
-            alone = [
-                ab.link_ability_boost(replace(lk, picked=word), card, board).value
+            read = [ab.link_ability_boost(lk, card, board) for lk in links]
+            assert len({(p.value, p.drained) for p in read}) == 1, name
+            # the lifelink alone, as life (ruling G808 (3)), or the best of the others
+            assert (read[0].value == 0) != (read[0].drained == 0), name
+            others = [
+                ab.link_ability_boost(
+                    replace(lk, picked=word, lifelink_as=ab.AS_LIFE), card, board
+                ).value
                 for lk in links
                 for word in lk.keywords
             ]
-            read = {ab.link_ability_boost(lk, card, board).value for lk in links}
-            assert read == {max(alone)}, name
-            assert max(alone) < sum(alone), name
+            assert ab._in_points(read[0], board) >= max(others) > 0, name
 
 
 # invariant: `_between` alone changed, and only for a hand of 0

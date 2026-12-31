@@ -83,10 +83,14 @@ def test_a_counter_is_worth_something_on_every_creature_of_every_size(side, name
 
 def test_power_and_toughness_are_read_apart_and_a_point_taken_is_the_same():
     """Own turn 6: +2/+0 is two points of power (2 x .785465), +0/+2 two of toughness
-    (2 x .997314); what a creature has is all that can be taken of it."""
+    (2 x .997314), or, of a boost of toughness ALONE, the first and x .55 for the second,
+    which keeps it from powers of 3 alone (.209 of the creatures against .380 of power
+    2); what a creature has is all that can be taken of it."""
     bears = _of_size("neither", 2, 2)
     assert step_of("yours", bears, 2, 0, 6, stock=True) == pytest.approx(1.57093)
     assert step_of("yours", bears, 0, 2, 6, stock=True) == pytest.approx(1.994628)
+    only = step_of("yours", bears, 0, 2, 6, stock=True, alone=True)
+    assert only == pytest.approx(1.545837)
     assert step_of("yours", bears, -1, 0, 6, stock=True) == pytest.approx(-0.785465)
     # five power less of a 2/2 is two (CR 510.1a: it deals no less than none)
     assert step_of("yours", bears, -5, 0, 6, stock=True) == pytest.approx(-1.57093)

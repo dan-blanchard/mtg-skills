@@ -308,12 +308,13 @@ def test_a_boost_by_the_first_of_two_counts_says_so():
 def test_a_lifelink_beside_a_save_is_read_too():
     """Lotusguard Disciple gives lifelink and indestructible for the turn: the save was
     read, the lifelink set aside with it as a protection. One turn's lifelink on one
-    creature of yours, .95 uses a copy: a tenth of a point, as it is alone. Ezrim gains
+    creature of yours, .95 uses a copy: life (ruling G808 (3)). Ezrim gains
     ONE of vigilance, lifelink and hexproof: each read alone, the best counts, .58 times
     a copy (.663 as logged, .88 of it with the average deck's artifacts to give up)."""
-    assert 0.08 < _figure(test_card("Lotusguard Disciple"), "boost", "yours") < 0.2
+    life = "yours, a trick's lifelink"
+    assert 0.6 < _figure(test_card("Lotusguard Disciple"), "boost", life) < 1.2
     ezrim = test_card("Ezrim, Agency Chief")
-    assert 0.10 < _figure(ezrim, "boost", "yours") < 0.20
+    assert 1.6 < _figure(ezrim, "boost", life) < 2.6
     assert _figure(ezrim, "protection", "yours") > 0.3
 
 

@@ -42,8 +42,9 @@ def test_a_stay_asks_its_own_condition(name: str, hand: float) -> None:
         ("Twinferno", "CopySpell", 0.195),
         # .837 arrivals x .7: an instant or sorcery on the stack
         ("Dualcaster Mage", "CopySpell", 0.586),
-        # .73 arrivals x .7: a Room of yours
-        ("Ghostly Dancers", "SetRoomDoorLock", 0.511),
+        # .73 arrivals x a Room of yours in play (.45 on own turns 5 to 9) x .7: a door
+        # of it still locked
+        ("Ghostly Dancers", "SetRoomDoorLock", 0.23),
         # 1.724 uses x .7: a Wall
         ("Fifty Feet of Rope", "GenericEffect/AddStaticMode", 1.207),
         # near miss: a spell sent back is held for its target
