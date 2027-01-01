@@ -263,3 +263,13 @@ def _returned(name: str) -> list[str]:
 )
 def test_which_zone_the_card_came_from(name, zones):
     assert _returned(name) == zones
+
+
+# ── M5: a batch that comes once, on one of several turns ───────────────────────
+
+
+def test_fourteen_treasures_come_on_one_turn():
+    """There and Back Again: its Mountain .32, and the Dragon that dies in .33 of games
+    with the card leaves fourteen Treasures, of which two or so find a use: .5."""
+    there = testkit.test_card("There and Back Again")
+    assert 0.6 < _figure(there, "mana", "had a use") < 1.0

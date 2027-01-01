@@ -1561,7 +1561,9 @@ def _held_by_cast(
     each cast turn of the card (``Board.arrival``, as :func:`uses` reads it) is
     one stock holding every use of that cast (:func:`_held_tokens` on the board
     of that cast, :func:`_cast_on`), weighted by the share of games that cast it
-    then; a card cast on one turn only (on curve) reads as before. A line's own count
+    then; a card cast on one turn only (on curve) reads as before. Within one cast a
+    use that comes once, on one of several turns, is a stock of its own on each (There
+    and Back Again's fourteen Treasures, as its Dragon dies). A line's own count
     (:func:`used`) is of all casts together: a repeating one raises or lowers each
     cast's uses alike, so that all of them add up to the count. That of a trigger handed
     to the creature the card is on (``impact.given_fires``) is held once, on its own
@@ -1571,27 +1573,38 @@ def _held_by_cast(
         whole = uses(link, when, as_it_ends(card, link, board), stays)
         made = tuple((turn, count) for turn, count in whole if count)
         return _held_tokens(link, card, board, made, held, deck, chance, gross=gross)
-    plain = sum(n for _t, n in uses(link, when, as_it_ends(card, link, board), stays))
-    counted = used(link, card, board, when, stays)
-    by_cast = link.repeatable or link.counted  # an amount counted by the cast's turn
-    if link.own_use is not None and not (by_cast and plain):
-        # one use a cast, each on its counted turn, is one stock
+
+    def turn_by_turn(
+        at: Board,
+        profile: Sequence[tuple[int, float]],
+        priced: Board | None = None,
+    ) -> float:
+        """Each turn of ``profile`` as a stock of its own: it is used on one of them,
+        and every token it makes comes then."""
         return sum(
             count
             / board.reaches[turn]
             * _held_tokens(
                 link,
                 card,
-                board,
+                at,
                 ((turn, board.reaches[turn]),),
                 held,
                 deck,
                 chance,
                 gross=gross,
+                priced=priced,
             )
-            for turn, count in counted
+            for turn, count in profile
             if count and board.reaches[turn] > 0
         )
+
+    plain = sum(n for _t, n in uses(link, when, as_it_ends(card, link, board), stays))
+    counted = used(link, card, board, when, stays)
+    by_cast = link.repeatable or link.counted  # an amount counted by the cast's turn
+    if link.own_use is not None and not (by_cast and plain):
+        # one use a cast, each on its counted turn, is one stock
+        return turn_by_turn(board, counted)
     casts = [
         (share, at, uses(link, when, as_it_ends(card, link, at), stays))
         for cast, share in board.arrival.turns(
@@ -1607,7 +1620,11 @@ def _held_by_cast(
     total = 0.0
     for share, at, used_so in casts:
         profile = tuple((turn, n * times) for turn, n in used_so if n)
-        if profile:
+        if profile and not by_cast:
+            # used once, on one of several turns (its token's death): never a part of
+            # the batch on each, which would all find a use
+            total += share * turn_by_turn(at, profile, board)
+        elif profile:
             total += share * _held_tokens(
                 link, card, at, profile, held, deck, chance, gross=gross, priced=board
             )
