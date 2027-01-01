@@ -21,8 +21,11 @@ from mtg_utils._analysis.links.impact import BOARDS
 
 #: (card, board) -> hand.py's value of the card's mana that had a use (row Q5.4)
 MANA_HAND = {
-    # (what comes as a creature enters, asked by nothing, reads no ritual's share:
-    # ``test_links_open_top_2b.py``)
+    # its own enters, {R}{G}: net 2 (ONE mana that comes as a creature enters, asked by
+    # nothing, reads no ritual's share: ``test_links_open_top_2b.py``)
+    ("Burning-Tree Emissary", "limited"): 1.634778,
+    ("Burning-Tree Emissary", "brawl"): 1.414689,
+    ("Burning-Tree Emissary", "commander"): 1.446492,
     # a creature that sacrifices itself: net 1
     ("Goldhound", "limited"): 0.648340,
     ("Goldhound", "brawl"): 0.607643,
@@ -67,8 +70,7 @@ def _near(value: float, hand: float) -> bool:
     return lo < value < hi
 
 
-# invariant: mana wanted when it is made keeps the ritual's share; the Saga and the
-# creature that adds it as it enters went out
+# invariant: mana wanted when it is made keeps the ritual's share; the Saga went out
 @pytest.mark.parametrize(("name", "board"), sorted(MANA_HAND))
 def test_one_shot_mana_reads_the_ritual_share(name, board):
     got = mu.mana_with_a_use(testkit.test_card(name), BOARDS[board])

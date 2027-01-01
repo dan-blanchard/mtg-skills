@@ -71,12 +71,10 @@ HAND = {
     ("Q5.3", "limited"): 1.841924,
     ("Q5.3", "brawl"): 1.213253,
     ("Q5.3", "commander"): 1.586486,
-    # Burning-Tree Emissary: its enters {R}{G} comes whether wanted or not, at the share
-    # of two extra mana on its turn (.448 + .124 on turn 2, .624 + .321 on turn 4;
-    # open-top-2b/hand_emissary.py), no ritual's: 1.635, 1.415 and 1.446 before
-    ("Q5.4", "limited"): 0.5924,
-    ("Q5.4", "brawl"): 0.5022,
-    ("Q5.4", "commander"): 0.4923,
+    # Burning-Tree Emissary: its enters {R}{G} at the ritual's share (q5b/hand.py)
+    ("Q5.4", "limited"): 1.634778,
+    ("Q5.4", "brawl"): 1.414689,
+    ("Q5.4", "commander"): 1.446492,
     # Vandalblast's overload: the board's artifacts a board, each opponent's (q5b/hand.py);
     # limited reads the supply's measured count, no quick pass
     ("Q5.5", "brawl"): 0.164210,

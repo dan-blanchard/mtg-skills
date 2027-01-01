@@ -829,13 +829,24 @@ def reads_as_a_ritual(link: ManaLink) -> bool:
     return link.delivery in ONCE_TRIGGERS
 
 
+def is_past_its_share(link: ManaLink, board: Board) -> bool:
+    """Whether one-shot mana a permanent adds (:func:`reads_as_a_ritual`) nets more than
+    the net its share was measured on (:data:`RITUAL_BEYOND`): the rest counts nothing."""
+    return reads_as_a_ritual(link) and (link.net or 0) > _RitualShares(board).read_to
+
+
 def _comes_unasked(link: ManaLink, card: dict) -> bool:
     """Whether the mana comes as its permanent enters and its trigger asks nothing else
     (a condition its cast always holds, "if you cast it", is none; "if it was bargained"
     asks a price, on the cast that paid it too: the card as printed says it). A mode of
     a choice is picked when the mana is wanted ("choose one: put a +1/+1 counter ...;
-    add two mana of any one color")."""
-    if link.delivery != "triggered:enters" or link.option is not None:
+    add two mana of any one color"). More than ONE mana is what the card is played for:
+    its player waits for the turn that has a use for it, as for a ritual's."""
+    if (
+        link.delivery != "triggered:enters"
+        or link.option is not None
+        or link.amount != 1
+    ):
         return False
     printed = {**card, "oracle_id": split_id(str(card.get("oracle_id") or ""))[0]}
     at = gates.unit_of(printed, link)
@@ -853,12 +864,12 @@ def _as_a_ritual(
     the pooled share of its turn of use; the turn and the uses ``mana_made``'s own),
     status quick pass. A Saga's chapter past its first comes as your first main phase
     begins, whether you want the mana or not (CR 505.4): the share of any extra mana of
-    that turn, not a ritual's, cast when it is wanted. So does what a permanent adds as
-    it enters and asks nothing for ("When this creature enters, add one mana of any
-    color"): it is cast for itself. One that asks something first ("if you attacked this
-    turn"; a bargain) is held until that is so, and for a use of its mana with it: the
-    ritual's share. ``(0, ONE_SHOT)`` where :func:`reads_as_a_ritual` refuses it or it
-    makes no net mana."""
+    that turn, not a ritual's, cast when it is wanted. So does the ONE mana a permanent
+    adds as it enters and asks nothing for ("When this creature enters, add one mana of
+    any color"): it is cast for itself. One that adds more is cast for its mana, and one
+    that asks something first ("if you attacked this turn"; a bargain) is held until that
+    is so, and for a use of its mana with it: the ritual's share. ``(0, ONE_SHOT)`` where
+    :func:`reads_as_a_ritual` refuses it or it makes no net mana."""
     if not reads_as_a_ritual(link):
         return 0.0, ONE_SHOT
     forced = (link.chapter or 0) > 1 or _comes_unasked(link, card)

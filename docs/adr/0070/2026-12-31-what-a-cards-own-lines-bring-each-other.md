@@ -10,11 +10,12 @@ Nine heavy rows of the full readings, limited alone; one shared read a place. Ei
   of yours from the battlefield to a hand, a library or exile feeds a trigger on that. Dour Port-Mage .94 cards for .24.
 - **A spell that only returns cards had one at each logged cast** (`draw_impact._one_target_there`): a mode without its target
   can't be chosen (CR 700.2a), so each mode's chance is given that one of them is there. Decoy Ploy .65 for .43.
-- **Mana that comes as the card enters is no ritual's** (`mana_use._comes_unasked`): a line that asks nothing gives its mana
-  whether anything waits for it (Priest of Gix's ruling), so it is read at the share of any extra mana of that turn. One that asks
-  something first (a raid, a bargain), or is a mode its player picks, is waited for and stays. Outcaster Trailblazer .34 for .86,
-  Iridescent Tiger 1.03 for 1.60. Row Q5.4 of the quick pass read these at the ritual's share and called them high itself; outside
-  limited's pool Burning-Tree Emissary (.59 for 1.63), Coal Stoker, Priest of Gix and Eager Flameguide move with them.
+- **ONE mana that comes as the card enters is no ritual's** (`mana_use._comes_unasked`): a line that asks nothing gives its mana
+  whether anything waits for it, so it is read at the share of any extra mana of that turn. Outcaster Trailblazer .34 for .86
+  (.36 logged). More than one is what the card is played for, and its player waits for the turn that spends it; so is one that
+  asks something first (a raid, a bargain) or is a mode its player picks. They keep row Q5.4's reading, the ritual's share:
+  Iridescent Tiger 1.60, of whose five mana 3.74 were spent beyond the lands on the turn it came (12,941 turns, 3.2 a copy).
+  The sheet says of every such line past the second mana that it is LOW (`errs.MANA_AT_ONCE`).
 - **A mana ability a static hands to the card's own kind is the card's own** (`fed.names_itself`), and what is handed to each of
   your lands past their own one mana is there on every own turn (`mana_impact._held_by_your_lands`). Great Divide Guide .90,
   Clement, the Worrywort .45, Resonating Lute .42; Katilda, Dawnhart Prime, Manaweft Sliver and Tectonic Split outside the pool.
@@ -33,8 +34,7 @@ Nine heavy rows of the full readings, limited alone; one shared read a place. Ei
 ## BEFORE ANYTHING READS THESE NUMBERS
 
 1. Every own attack is read at the average creature's rate (`Board.attack_rate`): The Lunar Whale is LOW, for it flies.
-2. The share of extra mana was measured to three: a fourth and a fifth count nothing (Iridescent Tiger LOW). A creature whose mana
-   pays its own cost back may be held for the turn of a second spell (Burning-Tree Emissary LOW).
+2. A ritual's share was measured to its second net mana: a third and beyond count nothing (Iridescent Tiger LOW, by about half).
 3. One land a turn gives what your lands are handed: LOW for a dear spell, and for Tectonic Split, whose sacrificed lands are not
    taken off either.
 4. Half of the cards exiled is the ladder's step, not a count; what a play from there asks beside its mana (three counters,

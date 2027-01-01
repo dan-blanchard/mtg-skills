@@ -406,6 +406,16 @@ GROSS = Err(
 )
 
 
+#: Three mana or more that a permanent adds once. Of Iridescent Tiger's five 3.74 were
+#: spent beyond the lands on the turn it came (12,941 turns), 3.2 a copy for the 1.6 read.
+MANA_AT_ONCE = Err(
+    "Q5.4",
+    LOW,
+    "more mana at once than the share was measured on, and the rest counts nothing: of"
+    " five that come as a creature enters the logs spend about twice what is read",
+)
+
+
 #: A card whose own Treasures nobody counted (it makes X of them at once).
 POOLED_SPENT = Err(
     "G805",
@@ -561,7 +571,7 @@ def _of_what_it_does(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     kind of creature as it blocks and is blocked, a text backup hands
     on, a body sized by the card's own counters, a counter given to an opponent, a token
     another line may give up, or whose use asks as much mana as it gives, tokens that
-    gain you life as they come."""
+    gain you life as they come, more mana at once than its share was measured on."""
     from mtg_utils._analysis.links.boost_impact import drinks_at_once
     from mtg_utils._analysis.links.boosts import BoostLink
 
@@ -573,6 +583,8 @@ def _of_what_it_does(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     if isinstance(link, ManaLink) and mana_use.is_kept_for_later(link, card, board):
         own = own_counts.treasures_spent(card)[1]
         return (GROSS,) if own else (GROSS, POOLED_SPENT)
+    if isinstance(link, ManaLink) and mana_use.is_past_its_share(link, board):
+        return (MANA_AT_ONCE,)
     verb = getattr(link, "verb", "")
     if verb in _USED_ALIKE and getattr(link, "whose", "") == "yours":
         mine = getattr(link, "ability", "")

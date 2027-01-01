@@ -9723,9 +9723,8 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 
 - **How often a creature attacks is one number for all** (`Board.attack_rate`): The Lunar Whale's play on each turn it attacks is LOW for a
   flyer. A count by size and evasion would serve every "whenever this creature attacks".
-- **More than three extra mana at once** is worth the table's three (`mana_use_share.json`): Iridescent Tiger's five, LOW.
-- **A creature whose mana pays its own cost back** (Burning-Tree Emissary) may be held for the turn of a second spell: it reads any two extra
-  mana's share, LOW. Row Q5.4's note in `quick_pass.json` (written by its script) still says that an enters reads the ritual's.
+- **Mana a creature adds as it enters, spent on that turn by its trigger**, one count for the five cards of the shape as a row of
+  `own_counts.json`: a ritual's share reads the second net mana and no further, and Iridescent Tiger spends 3.74 of its five.
 - **"You may pay life. If you do, draw a card"** is taken as always paid on Raiders' Spoils, at the one condition value on Call of the Ring;
   Gix, Yawgmoth Praetor holds no life for it at all. One reading for the three.
 - **A delayed trigger asks its event for an attack and for its own creature's hit alone**: Mistway Spy (a creature of yours hits), Warhost's

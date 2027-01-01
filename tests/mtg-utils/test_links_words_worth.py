@@ -62,9 +62,9 @@ def test_mana_an_entering_creature_adds_under_a_condition() -> None:
     # two-drop's), not the .7 (G698). Its player waits for that turn with a use in hand
     gecko = mana_with_a_use(test_card("Flamecache Gecko"), LIMITED).yours
     assert _near(gecko, 0.35 * 1.634778)
-    # Burning-Tree Emissary asks nothing, and its {R}{G} comes wanted or not
+    # Burning-Tree Emissary's {R}{G} asks nothing: the same two mana on every arrival
     emissary = mana_with_a_use(test_card("Burning-Tree Emissary"), LIMITED).yours
-    assert gecko < emissary < 1.634778 / 2
+    assert _near(gecko, 0.35 * emissary)
 
 
 @pytest.mark.parametrize(

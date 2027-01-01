@@ -7,7 +7,14 @@ from __future__ import annotations
 from dataclasses import replace
 
 from mtg_utils import testkit
-from mtg_utils._analysis.links import draw_impact, draws, fed, mana, mana_impact
+from mtg_utils._analysis.links import (
+    draw_impact,
+    draws,
+    errs,
+    fed,
+    mana,
+    mana_impact,
+)
 from mtg_utils._analysis.links.impact import BOARDS
 from mtg_utils._analysis.value_readout import card_readout
 from mtg_utils._card_ir.trees import trees_for
@@ -80,14 +87,25 @@ def test_a_mode_that_asks_no_graveyard_leaves_the_other_its_own_chance():
     assert draw_impact._one_target_there(back, scour, LIMITED, 5) == 1
 
 
-def test_mana_that_comes_unasked_has_the_use_of_any_extra_mana():
+def test_one_mana_that_comes_unasked_has_the_use_of_any_extra_mana():
     """Outcaster Trailblazer's one mana comes on turns 3 to 8 whether it is wanted or
-    not, one extra mana's .42 to .26 of .915 arrivals; Iridescent Tiger's five, "if you
-    cast it" asking nothing: the first three at .66, .48 and .27, LOW."""
+    not, one extra mana's .42 to .26 of .915 arrivals (.36 logged)."""
     outcaster = testkit.test_card("Outcaster Trailblazer")
     assert 0.3 < _figure(outcaster, MANA, HAD_A_USE) < 0.5
+
+
+def test_more_than_one_mana_is_what_the_card_is_played_for():
+    """Iridescent Tiger's five mana, "if you cast it" asking nothing: its player waits
+    for the turn that spends them, .86 arrivals x 2 (a ritual's share goes no further)
+    x .94 = 1.6, and the sheet says its own log spends about twice that (3.74 of the
+    five on 12,941 turns); one mana comes as it may and says nothing of the kind."""
     tiger = testkit.test_card("Iridescent Tiger")
-    assert 0.85 < _figure(tiger, MANA, HAD_A_USE) < 1.3
+    assert 1.4 < _figure(tiger, MANA, HAD_A_USE) < 1.8
+    (five,) = mana.card_mana_links(tiger)
+    assert errs.MANA_AT_ONCE in errs.of_link(five, tiger, LIMITED)
+    outcaster = testkit.test_card("Outcaster Trailblazer")
+    (one,) = mana.card_mana_links(outcaster)
+    assert errs.MANA_AT_ONCE not in errs.of_link(one, outcaster, LIMITED)
 
 
 # invariant: a player who waits for a line's condition waits with a use for its mana
@@ -170,14 +188,6 @@ def test_a_draw_that_waits_for_an_attack_asks_who_attacks():
         for link in draws.card_draw_links(leviathan)
     )
     assert 0 < third < second / 4  # the others of its kinds alone
-
-
-def test_two_mana_nobody_waited_for_is_half_used_early():
-    """Burning-Tree Emissary's {R}{G} as it enters, on turns 2 to 4: .57 of the two there
-    until turn 4, .95 later, .87 arrivals: .5 to .7 in all (LOW: a player may hold it
-    for the turn of a second spell); the ritual's 1.9 would read 1.6."""
-    emissary = testkit.test_card("Burning-Tree Emissary")
-    assert 0.45 < _figure(emissary, MANA, HAD_A_USE) < 0.75
 
 
 # invariant: a mode that adds mana is picked when the mana is wanted
