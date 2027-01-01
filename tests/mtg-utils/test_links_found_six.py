@@ -222,6 +222,7 @@ def _lent(name: str) -> set[str]:
         ("Fake Your Own Death", {ITS_END}),
         ("Thief's Knife", set()),  # worn: every combat it stays
         ("Hangar Scrounger", set()),  # backup: whenever it becomes tapped
+        ("Clavileño, First of the Blessed", set()),  # as long as the creature stays
     ],
 )
 def test_what_a_lent_trigger_waits_for(name, waits):
