@@ -1884,8 +1884,6 @@ _NOT_NARROWING: frozenset[str] = frozenset(
 
 #: "Target creature other than enchanted creature", as a narrowing token.
 ALL_BUT_ITS_HOST = "Not:host"
-#: "With the chosen name": phase's ``HasChosenName``, a filter of its own.
-CHOSEN_NAME = "HasChosenName"
 #: What names the creature the card itself is on.
 _ON_ITS_HOST = frozenset({"EnchantedBy", "EquippedBy"})
 
@@ -2105,9 +2103,6 @@ def _narrowing(filt: object) -> tuple[str, ...]:
         ):
             joined.add("Either:Attacking|Blocking")
         return tuple(sorted(joined))
-    if tag == CHOSEN_NAME:
-        # "a spell with the chosen name": a bare filter, no property of a Typed one
-        return (CHOSEN_NAME,)
     if tag != "Typed":
         return ()
     tokens = {

@@ -2416,14 +2416,12 @@ def chosen_name_word(link: object, card: dict) -> str:
     """:data:`A_CHOSEN_NAME` for a link whose trigger waits for a spell or a card with
     the chosen name (Silverquill Silencer, Curse of Silence), else ``""``: no file
     counts how often a name somebody chose comes up."""
-    from mtg_utils._analysis.links.deaths import CHOSEN_NAME
-
     if (at := unit_of(card, link)) is None:
         return ""
     tree, index = at
     watched = getattr(tree.units[index].node, "valid_card", None)
     named = any(
-        tag_of(n) == CHOSEN_NAME for n in iter_typed_nodes(cast("Any", watched))
+        tag_of(n) == "HasChosenName" for n in iter_typed_nodes(cast("Any", watched))
     )
     return A_CHOSEN_NAME if named else ""
 
