@@ -930,6 +930,19 @@ def _lead_status(link: ManaLink) -> set[str]:
     return {STATED} if mi.lead_kind(link) else set()
 
 
+def handed_to_its_kind(link: ManaLink, card: dict) -> bool:
+    """Whether the number reads a mana ability a static hands to a kind of yours on
+    ``card`` alone, itself one of the kind (``mana_impact._tapped_by_its_own``)."""
+    if link.delivery != "granted:activated":
+        return False
+    return mi._tapped_by_its_own(link, card).delivery == "activated"  # noqa: SLF001
+
+
+def _handed_status(link: ManaLink, card: dict) -> set[str]:
+    """That the card stands for its whole kind is stated, whatever its tap's share."""
+    return {STATED} if handed_to_its_kind(link, card) else set()
+
+
 def _asked_status(link: ManaLink) -> set[str]:
     """A land put by a use that asks mana: the asked mana is priced at the seam's
     forced share (``mana_impact._had_a_use``; the owner's decision 24), a share
@@ -1264,6 +1277,7 @@ def link_used(
             | _counted_status(link)
             | _lead_status(link)
             | _body_status(link)
+            | _handed_status(link, card)
         ):
             note(status)
     if got and spend(link).kinds:
@@ -1439,7 +1453,7 @@ def mana_with_a_use(
             statuses |= one.statuses
         for link in read:
             statuses |= _asked_status(link) | _counted_status(link) | _lead_status(link)
-            statuses |= _body_status(link)
+            statuses |= _body_status(link) | _handed_status(link, card)
         if any(one.beyond for one in tables):
             left.append((FOURTH, ""))
         if any(one.beyond for one in rituals):

@@ -452,6 +452,19 @@ def use_profile(
     return own_counts.level(link, profile, own_counts.left_of(link, left)), once
 
 
+def found_share(card: dict, link: MadeBodyLink, board: Board) -> float:
+    """Of the counted uses of a line that may be used with nothing to aim at, the share
+    :func:`use_profile` reads: those that find it. 1 for any other line."""
+    read = own_counts.on(card, link, board)
+    if read.own_use is None or not read.asks:
+        return 1.0
+    every, found = (
+        sum(q for _turn, q in use_profile(card, one, board)[0])
+        for one in (replace(read, asks=""), read)
+    )
+    return found / every if every else 1.0
+
+
 def _of_its_kind(
     card: dict, link: MadeBodyLink, board: Board
 ) -> tuple[tuple[tuple[int, float], ...], bool]:

@@ -5,8 +5,16 @@ by hand from the card's text and its own logged uses."""
 from __future__ import annotations
 
 from mtg_utils import testkit
+from mtg_utils._analysis.links import errs
 from mtg_utils._analysis.links.boosts import card_boost_links
-from mtg_utils._analysis.links.families import Figure
+from mtg_utils._analysis.links.draw_impact import HALF_ARE_PLAYED
+from mtg_utils._analysis.links.families import (
+    LIFE_POINTS,
+    WIN_POINTS,
+    Figure,
+    by_name,
+    rows_of,
+)
 from mtg_utils._analysis.links.impact import BOARDS
 from mtg_utils._analysis.value_readout import card_readout
 
@@ -84,3 +92,105 @@ def test_a_lifelink_all_your_creatures_gain_is_every_attackers():
     assert 1.8 < _figure(sorin, LIFE) < 2.9
     crystal = testkit.test_card("The Wind Crystal")
     assert 1.4 < _figure(crystal, LIFE) < 2.1
+
+
+def _says(card: dict, part: str, family: str, err: errs.Err) -> bool:
+    """Whether the card's figure says which way it errs, by ``err``."""
+    (figure,) = _figures(card, part, family)
+    return any(err.why in word and err.way in word.lower() for word in figure.words)
+
+
+def _lines(card: dict, family: str) -> dict[tuple[str, ...], tuple]:
+    """What each line of ``family`` prints: its parts by the keywords it gives."""
+    return {
+        tuple(getattr(link, "keywords", ())): row.get("parts", ())
+        for link, row in rows_of(by_name(family), card, LIMITED, parts=True)[0]
+    }
+
+
+def test_one_option_of_a_choice_says_so_and_its_life_is_on_its_own_line():
+    """Ezrim, Agency Chief gains ONE of vigilance, lifelink and hexproof: the life, 2.0,
+    is at most, and stands on the lifelink's line alone; vigilance's holds the points
+    that keyword is worth, .11 (ruling G808)."""
+    ezrim = testkit.test_card("Ezrim, Agency Chief")
+    (life,) = _figures(ezrim, LIFE)
+    assert any("one of 3 options" in one and "at most" in one for one in life.words)
+    lines = _lines(ezrim, "boost")
+    assert lines[("lifelink",)] == (("", LIFE_POINTS, life.value),)
+    ((_side, unit, points),) = lines[("vigilance",)]
+    assert unit == WIN_POINTS
+    assert 0.05 < points < 0.2
+
+
+def test_a_lifelink_that_is_no_choices_says_nothing_of_one():
+    """Civil Servant gives +1/+0 AND lifelink: no option of anything."""
+    (life,) = _figures(testkit.test_card("Civil Servant"), LIFE)
+    assert not any("options of a choice" in one for one in life.words)
+
+
+def test_cards_taken_as_played_are_said():
+    """Tinybones, Bauble Burglar: half of the .62 cards exiled, and the line says so."""
+    tinybones = testkit.test_card("Tinybones, Bauble Burglar")
+    (cards,) = _figures(tinybones, "yours", "card draw")
+    assert HALF_ARE_PLAYED in cards.words
+
+
+def test_an_ability_handed_to_a_kind_is_stated_and_low():
+    """Great Divide Guide: read on itself alone, .90, where 1.4 mana a copy were spent
+    beyond the lands: the other Allies tap too. Spara's Adjudicators hands to a land it
+    is not."""
+    guide = testkit.test_card("Great Divide Guide")
+    (mana,) = _figures(guide, "had a use", "mana")
+    assert mana.status == "stated"
+    assert _says(guide, "had a use", "mana", errs.HANDED_TO_ITS_KIND)
+    other = testkit.test_card("Spara's Adjudicators")
+    found = {
+        err
+        for link, _row in rows_of(by_name("mana"), other, LIMITED)[0]
+        for err in errs.of_link(link, other, LIMITED)
+    }
+    assert errs.HANDED_TO_ITS_KIND not in found
+
+
+def test_figures_read_at_an_average_say_which_way_they_err():
+    """Roxanne's second mana (.61 spent a copy, .90 read), Labship's artifact that is no
+    creature (1.6 to 2.4 by hand, 3.5 read), a spell that waits for a large attack
+    (1.1 to 1.2 by hand for Settle the Wreckage, .80 read), and a copy of a card that
+    was perhaps never exiled (Mardu Siegebreaker)."""
+    for name, part, family, err in (
+        ("Roxanne, Starfall Savant", "had a use", "mana", errs.TAPPED_FOR_MORE),
+        (
+            "Synthesizer Labship",
+            "yours",
+            "bodies made (no token)",
+            errs.NO_CREATURE_YET,
+        ),
+        ("Settle the Wreckage", "theirs", "removal", errs.WAITS_FOR_MORE),
+        ("Aetherize", "theirs", "removal", errs.WAITS_FOR_MORE),
+        ("Mardu Siegebreaker", "yours", "tokens", errs.NOTHING_EXILED),
+        (
+            "Mardu Siegebreaker",
+            "yours",
+            "creature tokens' bodies",
+            errs.NOTHING_EXILED,
+        ),
+    ):
+        assert _says(testkit.test_card(name), part, family, err), name
+
+
+def test_the_share_a_line_is_read_at_holds_the_share_that_finds_its_target():
+    """Synthesizer Labship's trigger comes with nothing to aim at too: 2.53 a copy, and
+    another artifact is there on about .65 of them, .94 by the average deck."""
+    labship = testkit.test_card("Synthesizer Labship")
+    (made,) = _figures(labship, "yours", "bodies made (no token)")
+    assert any("counted: 2.53 a copy, read at 0.62 of it" in one for one in made.words)
+
+
+def test_a_payments_line_shows_what_the_card_counts():
+    """Call of the Ring: 2 life on .7 of 3.1 offers, -4.3; the line printed every offer,
+    -6.2."""
+    ring = testkit.test_card("Call of the Ring")
+    (life,) = _figures(ring, "yours", "life")
+    ((_side, _unit, line),) = _lines(ring, "life")[()]
+    assert -5 < life.value < -3.5
+    assert abs(line - life.value) < 1e-9

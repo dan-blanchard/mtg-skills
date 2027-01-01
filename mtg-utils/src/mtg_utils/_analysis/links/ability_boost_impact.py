@@ -86,6 +86,7 @@ from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import (
     energy,
     fed,
+    gates,
     having,
     how_many,
     how_often,
@@ -136,7 +137,8 @@ from mtg_utils._analysis.links.impact import (
 )
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._analysis.links.trick_impact import _of_the_kind, _power_given
-from mtg_utils._card_ir.crosswalk.reads import PROTECTIVE_KEYWORDS
+from mtg_utils._card_ir.crosswalk.core import tag_of
+from mtg_utils._card_ir.crosswalk.reads import PROTECTIVE_KEYWORDS, list_field
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Iterable, Mapping
@@ -467,6 +469,9 @@ class AbilityBoosts:
     #: The life points of haste that the better option of its choice left out, at its
     #: own full number: said beside the figure (:data:`OR_ITS_HASTE`), never added.
     or_haste: float = 0.0
+    #: How many options the choice has that the life in :attr:`drained` is one of, 0
+    #: where it is no choice's: said beside the figure (:data:`ONE_OPTION`).
+    one_of: int = 0
     #: The mana an Equipment's equips ask, where the creature it is on gets a sized
     #: boost (``boost_impact.equip_mana``); a static of the card pays it already.
     equips: float = 0.0
@@ -2556,9 +2561,36 @@ OR_ITS_HASTE = (
     "the better of a choice's options alone: of the same uses, and never added, haste's"
     " attacks, {:.3g} life points"
 )
+#: The word on a life that one option of a choice gives (decision 125, ruling G808).
+ONE_OPTION = (
+    "one of {} options of a choice, read as picked at every use and never added to the"
+    " others: at most"
+)
 #: One option of a choice: a mode's, or a branch of "your choice of first strike or
 #: lifelink" (``BoostLink.either``); neither for a line with no choice.
 type Arm = tuple[object, str]
+
+
+def _out_of(link: BoostLink, card: dict) -> int:
+    """How many options the choice has that ``link`` is one of, each use taking one; 0
+    for a line with no such choice."""
+    if link.option is not None:
+        return link.option.printed if link.option.chosen == 1 else 0
+    at = gates.unit_of(card, link) if link.either else None
+    if at is None:
+        return 0
+    nodes = at[0].units[at[1]].iter_typed()
+    return next(len(list_field(n, "branches")) for n in nodes if tag_of(n) == _CHOICE)
+
+
+def as_its_option(link: BoostLink, card: dict, board: Board) -> bi.Part:
+    """:func:`link_ability_boost` for the row of ``link`` alone: where the life its unit
+    reads is another option's of a choice of keywords, what this one gives ("vigilance,
+    lifelink, or hexproof": vigilance's own points)."""
+    got = link_ability_boost(link, card, board)
+    if not (got.drained and link.either) or _LIFELINK in folded_keywords(link):
+        return got
+    return link_ability_boost(replace(link, lifelink_as=AS_LIFE), card, board)
 
 
 def _added(first: bi.Part, other: bi.Part) -> bi.Part:
@@ -2654,6 +2686,9 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
         asked=sum(p.asked for p, _lk in once.values()),
         life=sum(p.life for p, _lk in once.values()),
         drained=sum(p.drained for p, _lk in once.values()),
+        one_of=max(
+            (_out_of(lk, card) for p, lk in once.values() if p.drained), default=0
+        ),
         or_haste=or_haste,
         equips=bi.equip_mana(card, board) if worn else 0.0,
     )

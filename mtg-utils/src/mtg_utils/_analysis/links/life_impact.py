@@ -1465,6 +1465,20 @@ class Paying(Protocol):
         ...
 
 
+def link_paid(
+    link: LifeLink, card: dict, board: Board, paid: Paying | None, note: Note = None
+) -> Life:
+    """:func:`link_moved`, a payment on the share of its own uses that what it buys
+    counts (``paid``): what the card's figure holds of the line."""
+    got = link_moved(link, card, board, note=note)
+    if not paid or link.route != "pay":
+        return got
+    if link.surface not in ("activation", "resolution"):
+        return got
+    own = sum(used for _turn, used in card_use_turns(link, card, board))
+    return got.times(paid(link, own))
+
+
 def life_moved(
     card: dict,
     board: Board,
@@ -1508,14 +1522,7 @@ def life_moved(
                 amount=_loss_amount(loss, card, board),
             )
         else:
-            got = link_moved(link, card, board)
-            if (
-                paid
-                and link.route == "pay"
-                and link.surface in ("activation", "resolution")
-            ):
-                own = sum(used for _turn, used in card_use_turns(link, card, board))
-                got = got.times(paid(link, own))
+            got = link_paid(link, card, board, paid)
         scored.append((got, link))
     total = best_by_ability(
         own_counts.counted_apart(card, _by_unit(scored, card, board, paid), board),

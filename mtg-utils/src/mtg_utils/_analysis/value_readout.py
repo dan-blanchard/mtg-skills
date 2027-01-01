@@ -37,10 +37,11 @@ from mtg_utils._analysis.links import choices as ch
 from mtg_utils._analysis.links import errs, own_counts
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import fit as ft
+from mtg_utils._analysis.links import made_body_impact as mb
 from mtg_utils._analysis.links import paid as pa
 from mtg_utils._analysis.links import prices as pr
 from mtg_utils._analysis.links.answers import said
-from mtg_utils._analysis.links.bodies import BodyLink
+from mtg_utils._analysis.links.bodies import BodyLink, MadeBodyLink
 from mtg_utils._analysis.links.boosts import COUNTER, BoostLink
 from mtg_utils._analysis.links.face_down import turning
 from mtg_utils._analysis.links.impact import (
@@ -216,7 +217,9 @@ def _said(
         if row["state"] != "sized":
             continue
         words = errs.said(errs.of_link(link, read, board))
-        count = own_counts.said(read, link, board)
+        made = isinstance(link, MadeBodyLink)
+        found = mb.found_share(read, link, board) if made else 1
+        count = own_counts.said(read, link, board, found=found)
         if low := _read_low(fam, read, link, row["side"], board):
             words = (*words, low)
         own = [(part, unit) for part, unit, _value in row["parts"]]

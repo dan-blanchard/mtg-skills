@@ -1468,10 +1468,12 @@ def followed_up(card: dict, link: object, board: Board) -> float | None:
     return None if counted is None else counted.followed
 
 
-def said(card: dict, link: object, board: Board) -> str:
+def said(card: dict, link: object, board: Board, *, found: float = 1) -> str:
     """The count a figure of ``link`` was read by, for a readout: its uses a copy, the
     copies and their sets, with its mark where it is no use of the line's own; ``""``
-    where ``board`` or the link's family reads none."""
+    where ``board`` or the link's family reads none. ``found``: of those uses, the share
+    the number reads besides, where the line finds what it may aim at
+    (``made_body_impact.found_share``)."""
     counted: Use | None = getattr(where_read(card, link, board), "own_use", None)
     entry = _entry(card)
     if counted is None or entry is None:
@@ -1482,12 +1484,13 @@ def said(card: dict, link: object, board: Board) -> str:
         return UNFOUND
     times = math.fsum(counted.uses)
     taken = "" if counted.accepted is None else f", {counted.accepted:.2f} of it taken"
-    if counted.average is not None:
-        share = f"{counted.average:.2f} of it"
+    if counted.average is not None or found < 1:
+        average = counted.average or 1
+        share = f"{average * found:.2f} of it"
         if counted.bounds:
             how = f"the least it is read at, {share} the most"
         else:
-            times /= counted.average
+            times /= average
             how = f"read at {share}"
         asks = "the average deck's share of what the line asks for"
         taken = f", {how}: {asks}{taken}"

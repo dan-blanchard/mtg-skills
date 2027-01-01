@@ -2872,8 +2872,14 @@ DISCARD_COUNTED = (
     "a card given up unless you have what lets you off: counted on its own casts"
 )
 _ELSEWHERE[DISCARD_COUNTED] = "measured"
+#: A standing permission to play what the card's other lines exile (:func:`_set_aside`).
+HALF_ARE_PLAYED = (
+    "at most half of the cards its other lines exile are taken as played, stated: "
+    "lands lie among them (HIGH: where the card seldom lives to your next turn)"
+)
+_ELSEWHERE[HALF_ARE_PLAYED] = QUICK
 #: The inputs that err one way, said beside the cards gained.
-ERR_ONE_WAY = (PAID_OFF, LET_OFF)
+ERR_ONE_WAY = (PAID_OFF, LET_OFF, HALF_ARE_PLAYED)
 #: Row R2D.G4.c1: a card exiled from the cards looked at, that you may cast.
 ONE_OF_THE_LOOK = "the quick pass's reading of a card exiled from the cards looked at"
 _ELSEWHERE[ONE_OF_THE_LOOK] = QUICK
@@ -2898,9 +2904,6 @@ RETURNED_ROW = "RK.1"
 #: What else a counterspell does, as often as it counters (:func:`_as_it_counters`).
 WITH_ITS_COUNTER = "as often as the counter number has the spell stop one"
 _ELSEWHERE[WITH_ITS_COUNTER] = QUICK
-#: A standing permission to play what the card's other lines exile (:func:`_set_aside`).
-HALF_ARE_PLAYED = "of the cards its other lines exile the ladder's half is played"
-_ELSEWHERE[HALF_ARE_PLAYED] = QUICK
 #: Beside a counter of a spell aimed at what is yours.
 WITH_WHAT_IT_GUARDS = "as often as a spell is aimed at what it guards, stated at half"
 _ELSEWHERE[WITH_WHAT_IT_GUARDS] = QUICK

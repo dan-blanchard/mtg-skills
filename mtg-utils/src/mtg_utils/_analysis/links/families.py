@@ -801,7 +801,8 @@ def _draw_why(card: dict, link: DrawLink, board: Board) -> str:
 def _life_value(
     card: dict, link: LifeLink, _side: str | None, board: Board, note: Note
 ) -> float:
-    return max(abs(x) for x in lim.link_moved(link, card, board, note=note))
+    got = lim.link_paid(link, card, board, pa.of_a_life(card, board), note)
+    return max(abs(x) for x in got)
 
 
 def _life_parts(
@@ -809,7 +810,7 @@ def _life_parts(
 ) -> tuple[LinkPart, ...]:
     """The link's life by whose (``life_impact.Life``'s parts: yours, theirs,
     everyone, aimed), as :func:`_life_read` names them."""
-    got = lim.link_moved(link, card, board)
+    got = lim.link_paid(link, card, board, pa.of_a_life(card, board))
     return tuple(
         (part, LIFE_POINTS, value)
         for part, value in zip(got._fields, got, strict=True)
@@ -1203,7 +1204,7 @@ def _boost_value(
     if ab.ability_link(link, card):
         # a one-turn boost an ability delivers (slice B5): its unit's points, or the
         # attacks of the haste it gives (life points, batch B6b)
-        got = ab.link_ability_boost(link, card, board)
+        got = ab.as_its_option(link, card, board)
         if got.value or got.life or got.drained:
             note(got.status)
         return got.value or got.life or got.drained
@@ -1234,8 +1235,17 @@ def _boost_value(
 def _boost_parts(
     card: dict, link: BoostLink, side: str | None, board: Board
 ) -> tuple[LinkPart, ...]:
-    """One part: a power lowered beside a card drawn in its own unit (learned), any
-    other link's value in the family's first."""
+    """One part: a power lowered beside a card drawn in its own unit (learned), the life
+    a lifelink for the turn gains you in life, any other link's value in the family's
+    first."""
+    if ab.ability_link(link, card):
+        got = ab.as_its_option(link, card, board)
+        if got.drained:
+            life = (side or "", LIFE_POINTS, got.drained)
+            return (
+                *(((side or "", WIN_POINTS, got.value),) if got.value else ()),
+                life,
+            )
     unit = POWER_TAKEN if tr.lowers_beside_a_draw(link, card) else WIN_POINTS
     return ((side or "", unit, _boost_value(card, link, side, board, _no_note)),)
 
@@ -1838,7 +1848,14 @@ def _boost_read(
             trick.life + (drained := bi.made_lifelink(card, board) + ability.drained),
             LIFE_POINTS,
             QUICK if trick.life + drained else None,
-            (ab.OR_ITS_HASTE.format(ability.or_haste),) if ability.or_haste else (),
+            (
+                *((ab.ONE_OPTION.format(ability.one_of),) if ability.one_of else ()),
+                *(
+                    (ab.OR_ITS_HASTE.format(ability.or_haste),)
+                    if ability.or_haste
+                    else ()
+                ),
+            ),
         ),
         Figure(
             "theirs, power lowered beside a card drawn",

@@ -44,7 +44,7 @@ from mtg_utils._analysis.links import (
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.effect_events import DEFENSE, THEIR_GIFT
 from mtg_utils._analysis.links.fed import PREDEFINED
-from mtg_utils._analysis.links.mana import ManaLink
+from mtg_utils._analysis.links.mana import ManaLink, card_mana_links
 from mtg_utils._analysis.links.supplies import COST_WORDS
 from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.crosswalk.reads import effect_wrapper_field, iter_typed_nodes
@@ -52,6 +52,7 @@ from mtg_utils._card_ir.crosswalk.reads import effect_wrapper_field, iter_typed_
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
+    from mtg_utils._analysis.links.bodies import BodyLink
     from mtg_utils._analysis.links.creature_body import CreatureBody
     from mtg_utils._analysis.links.gates import Gate
     from mtg_utils._analysis.links.impact import Board
@@ -416,6 +417,46 @@ MANA_AT_ONCE = Err(
 )
 
 
+#: "Each land and Ally you control has ..." on an Ally: of the mana spent beyond the
+#: lands 1.4 a copy of Great Divide Guide (12,765 copies), .90 read.
+HANDED_TO_ITS_KIND = Err(
+    "CR 113.1a",
+    LOW,
+    "an ability handed to a kind of yours, read on the card alone: the others of the"
+    " kind are tapped for mana too",
+)
+#: "Whenever you tap an artifact token for mana, add one mana" on a card that makes one:
+#: .61 a copy of Roxanne spent beyond the lands, both her mana together .90 read.
+TAPPED_FOR_MORE = Err(
+    "CR 106.12a",
+    HIGH,
+    "one mana more at the tap of a token the card makes, each of the two read at a lone"
+    " mana's use: the logs of the one card counted spend two thirds of that",
+)
+#: Another artifact made a creature at each combat (Synthesizer Labship): there is one
+#: on .71 of its turns, and one that was no creature attacked on .22.
+NO_CREATURE_YET = Err(
+    "CR 508.1a",
+    HIGH,
+    "what it makes a creature for the turn is read as attacking as often as any"
+    " creature does: one that is no creature already is sent less",
+)
+#: "All attacking creatures", by a spell: 2.6 of them at the casts of Settle the
+#: Wreckage and 3.0 at Aetherize's, where the average attack is 1.7.
+WAITS_FOR_MORE = Err(
+    "CR 117.1a",
+    LOW,
+    "the attackers of an average attack: its player waits with it for a larger one",
+)
+#: "A copy of the exiled card", where the line that exiles takes "up to one".
+NOTHING_EXILED = Err(
+    "CR 115.6",
+    HIGH,
+    "a copy of a card another line exiles, made each time: where that line found"
+    " nothing to exile there is nothing to copy",
+)
+
+
 #: A card whose own Treasures nobody counted (it makes X of them at once).
 POOLED_SPENT = Err(
     "G805",
@@ -571,10 +612,13 @@ def _of_what_it_does(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     kind of creature as it blocks and is blocked, a text backup hands
     on, a body sized by the card's own counters, a counter given to an opponent, a token
     another line may give up, or whose use asks as much mana as it gives, tokens that
-    gain you life as they come, more mana at once than was measured."""
+    gain you life as they come, more mana at once than was measured, and those of
+    :func:`_read_by_the_average`."""
     from mtg_utils._analysis.links.boost_impact import drinks_at_once
     from mtg_utils._analysis.links.boosts import BoostLink
 
+    if (one := _read_by_the_average(link, card)) is not None:
+        return (one,)
     if isinstance(link, BoostLink) and drinks_at_once(link, card, board):
         return (HASTY_TOKENS,) if link.delivery != "spell" else ()
     body = getattr(link, "body", None)
@@ -597,6 +641,45 @@ def _of_what_it_does(link: object, card: dict, board: Board) -> tuple[Err, ...]:
         promised = map(tag_of, at[0].units[at[1]].iter_typed())
         return () if THEIR_GIFT in promised else (A_COUNTER_GIVEN,)
     return ()
+
+
+def _read_by_the_average(link: object, card: dict) -> Err | None:
+    """The row of a line read at what the average card, attack or turn has of it."""
+    from mtg_utils._analysis.links.bodies import BodyLink, MadeBodyLink
+    from mtg_utils._analysis.links.deaths import DeathLink
+    from mtg_utils._analysis.links.impact import adds_to_a_tap
+
+    if isinstance(link, ManaLink):
+        if mana_use.handed_to_its_kind(link, card):
+            return HANDED_TO_ITS_KIND
+        own = any(one.kind == "token" for one in card_mana_links(card))
+        return TAPPED_FOR_MORE if own and adds_to_a_tap(link) else None
+    if isinstance(link, MadeBodyLink):
+        each_turn = link.asks and link.delivery == "triggered:phase"
+        return NO_CREATURE_YET if each_turn else None
+    if isinstance(link, DeathLink):
+        sweeps = (link.delivery, link.reach) == ("spell", "all")
+        return WAITS_FOR_MORE if sweeps and "Attacking" in link.narrowed else None
+    if isinstance(link, BodyLink):
+        return NOTHING_EXILED if _copies_what_may_be_none(link, card) else None
+    return None
+
+
+def _copies_what_may_be_none(link: BodyLink, card: dict) -> bool:
+    """Whether ``link``'s token copies the card another line of ``card`` exiled (CR
+    607.2a), a line that may be used with nothing to exile."""
+    from mtg_utils._analysis.links.deaths import _EXILED_WITH_IT, card_leave_links
+
+    at = gates.unit_of(card, link)
+    copies = at is not None and any(
+        tag_of(leaf) == _EXILED_WITH_IT
+        for node in at[0].units[at[1]].iter_typed()
+        if tag_of(node) == "CopyTokenOf"
+        for leaf in iter_typed_nodes(getattr(node, "target", None))
+    )
+    return copies and any(
+        one.to == "exile" and one.avoidable for one in card_leave_links(card)
+    )
 
 
 def _by_one_kind(body: CreatureBody) -> bool:
