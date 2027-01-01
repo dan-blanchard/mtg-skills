@@ -14,12 +14,7 @@ from mtg_utils._analysis.links.enters import card_enter_links
 from mtg_utils._analysis.links.impact import BOARDS
 from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._analysis.value_readout import card_readout
-from mtg_utils._card_ir.crosswalk.reads import (
-    ITS_END,
-    ITS_HIT,
-    done_either_way,
-    iter_typed_nodes,
-)
+from mtg_utils._card_ir.crosswalk import reads
 from mtg_utils._card_ir.trees import trees_for
 
 LIMITED = BOARDS["limited"]
@@ -63,10 +58,10 @@ def test_the_card_comes_back_in_both_arms():
 def _otherwise(name: str) -> list[bool]:
     """``done_either_way`` of each instruction of the card with an "otherwise"."""
     return [
-        done_either_way(unit.node, node.effect)
+        reads.done_either_way(unit.node, node.effect)
         for tree in trees_for(testkit.test_card(name))
         for unit in tree.units
-        for node in iter_typed_nodes(unit.node)
+        for node in reads.iter_typed_nodes(unit.node)
         if isinstance(getattr(node, "effect", None), object)
         and hasattr(getattr(node, "else_ability", None), "effect")
     ]
@@ -216,10 +211,10 @@ def _lent(name: str) -> set[str]:
 @pytest.mark.parametrize(
     ("name", "waits"),
     [
-        ("Trash the Town", {ITS_HIT}),
-        ("Furnace Reins", {ITS_HIT}),
-        ("Rabid Attack", {ITS_END}),
-        ("Fake Your Own Death", {ITS_END}),
+        ("Trash the Town", {"its hit"}),
+        ("Furnace Reins", {"its hit"}),
+        ("Rabid Attack", {"its end"}),
+        ("Fake Your Own Death", {"its end"}),
         ("Thief's Knife", set()),  # worn: every combat it stays
         ("Hangar Scrounger", set()),  # backup: whenever it becomes tapped
         ("Clavileño, First of the Blessed", set()),  # as long as the creature stays
@@ -307,9 +302,9 @@ def test_the_land_has_its_mana():
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Michelangelo, Improviser", ai.A_LAND_LEFT_OUT),
-        ("Eerie Ultimatum", ai.LANDS_LEFT_OUT),
-        ("Genesis Wave", ai.LANDS_LEFT_OUT),
+        ("Michelangelo, Improviser", "A_LAND_LEFT_OUT"),
+        ("Eerie Ultimatum", "LANDS_LEFT_OUT"),
+        ("Genesis Wave", "LANDS_LEFT_OUT"),
         ("Ojer Kaslem, Deepest Growth", ""),  # its land has a link
         ("Shepherd of the Clouds", ""),  # one permanent card: seldom a land
     ],
@@ -318,6 +313,5 @@ def test_a_land_no_number_holds_is_said(name, word):
     card = testkit.test_card(name)
     (put,) = (x for x in ai.links_on(card, LIMITED) if x.route == "put")
     marks = ai.link_arrivals(put, card, LIMITED).marks
-    assert [m for m in marks if m in (ai.LANDS_LEFT_OUT, ai.A_LAND_LEFT_OUT)] == (
-        [word] if word else []
-    )
+    words = {"LANDS_LEFT_OUT": ai.LANDS_LEFT_OUT, "A_LAND_LEFT_OUT": ai.A_LAND_LEFT_OUT}
+    assert [k for k, mark in words.items() if mark in marks] == ([word] if word else [])

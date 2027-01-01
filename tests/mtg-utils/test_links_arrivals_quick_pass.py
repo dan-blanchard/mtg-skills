@@ -117,6 +117,7 @@ def test_every_q4_row_names_its_word_formula_and_mark():
 
 
 @pytest.mark.parametrize("row", list(EXAMPLES))
+# invariant: the other rows' examples are read as they were
 def test_a_rows_example_is_covered_by_a_quick_pass_reading(row):
     """Its coverage row: an enter link read with input quick pass, and its
     ability counted (class A) at its worst input, quick pass."""
