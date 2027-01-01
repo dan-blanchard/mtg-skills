@@ -2,9 +2,10 @@
 
 ``compare`` is the "same bytes" proof: every dump file of two folders equal once
 decompressed (``pool.json``, ``poolx.json``, ``linkvals.jsonl.gz``, ``facts.jsonl.gz``,
-``lanes.json``, ``needs.json.gz``, ``needs-brawl.json.gz``, ``scan.json``), ``scan.txt``
-but for its two run-specific lines (its first, which names the ``mtg_utils`` the run
-imported, and its ``done <N>s`` line), and the two ``SRCHASH`` stamps equal.
+``values.jsonl.gz``, ``lanes.json``, ``needs.json.gz``, ``needs-brawl.json.gz``,
+``scan.json``), ``scan.txt`` but for its two run-specific lines (its first, which names
+the ``mtg_utils`` the run imported, and its ``done <N>s`` line), and the two ``SRCHASH``
+stamps equal.
 
 A kit's ``KITHASH`` covers its own files, so moving the scripts changed it, and a
 verdict refuses two dumps of different kits. Rather than re-dump every kept baseline
@@ -48,6 +49,7 @@ COMPARED = (
     "poolx.json",
     "linkvals.jsonl.gz",
     "facts.jsonl.gz",
+    "values.jsonl.gz",
     "lanes.json",
     "needs.json.gz",
     "needs-brawl.json.gz",
@@ -71,10 +73,9 @@ def scan_text_core(data: bytes) -> bytes:
 
 
 # what a later kit's dump holds beyond an older kit's, and an older kit's baseline
-# lacks: the registry's facts (``workers/facts.py``); the family values file is in no
-# comparison (``COMPARED`` names the files both kits write). The
-# older kit's baseline is adopted without them: the verdict says "not compared" for a
-# side that lacks them.
+# lacks: the registry's facts (``workers/facts.py``). ``COMPARED`` names the files both
+# kits write, the family values among them since 2027-01-01. The older kit's baseline is
+# adopted without them: the verdict says "not compared" for a side that lacks them.
 LATER_FACT_KEYS = ("boost", "protection")
 
 

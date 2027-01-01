@@ -211,7 +211,7 @@ trial of main against the last run of the old scripts in the fresh root changed 
 | `DONE` | a finished FULL dump (never written by a quick dump) |
 | `QUICK` | a quick dump's report; its `KITHASH` is then `QUICK-not-a-full-dump:<kit hash>` |
 | `COMMIT` | a baseline's commit (always written once the folder is stamped) |
-| `COVERHASH` | the coverage rows' worker (`workers/coverage.py`), sha1 of its bytes, then the board (the row it writes is the target's `families.card_row`, covered by `SRCHASH`): the rows are a readout beside a finished dump, outside `KITHASH` (below, "Coverage") |
+| `COVERHASH` | the coverage rows' worker and what shares its cards out (`workers/coverage.py`, `workers/_split.py`), sha1 of their bytes, then the board (the row it writes is the target's `families.card_row`, covered by `SRCHASH`): the rows are a readout beside a finished dump, outside `KITHASH` (below, "Coverage") |
 | `ADOPTED` | a baseline copied from an older kit, and the proof that allowed it |
 
 A dump REFUSES: a source of no tree (above); a cache missing the target's phase data
