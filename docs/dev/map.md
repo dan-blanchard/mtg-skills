@@ -57,7 +57,7 @@ update this page in the commit that moves it.
   `presence`, `left` = links counted 0 with word, `reading`, `supply_status`; `.events()`,
   `.worth`); `Events` (273). Entry: `arrivals(card, board, *, timed=TIMED)` (989); per link
   `link_arrivals` (used families.py:446); timing `arrival_rows` (530).
-- `quick_reading` (the quick pass's rows Q4.1-Q4.8 for the arrivals words; `_supply_word` is link_word's tail)
+- `quick_reading` (the quick pass's rows Q4.1-Q4.7 for the arrivals words, a noncreature card's by its own kind in `_of_a_kind`; `_supply_word` is link_word's tail)
 - mana_use.py: `ManaUsed` 179, `card_link_word` 601, `link_used` 610, `mana_with_a_use` 647;
   a cast at another cost: `cost_changes.OTHER_COSTS` (keyword, rule, what else it takes), its share `data/cheaper_casts.json`,
   a saved mana that had a use (decision 114): `cost_impact.USED` (`yours_used`, `own_arrival_used`),
