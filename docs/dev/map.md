@@ -399,7 +399,8 @@ Shared machinery (each the ONE place):
   `shape_line`, `shape_fit`), its files `data/fit_worths.json`, `fit_average_deck.json`,
   `fit_shape.json`, `fit_words.json` (the readout's plain words); read by the readout alone
   (`fit_cell`, the `fit` column); tests `tests/mtg-utils/test_links_fit.py`.
-- A card's learned lines and their amounts for the refit: `links/learned.py` (`learned_lines(card, board)`).
+- A card's learned lines and their amounts for the refit: `links/learned.py` (`learned_lines(card, board)`). Add amounts within one
+  `unit` alone, and never those of two options of one choice (`option`, and `within`, the choice it stands inside).
 - Uses that ask energy: `links/energy.py` (`data/energy_uses.json`; `counted`, `by_event`, `uses_on`;
   `supplies.Refill.counted`, read by `impact.use_turns`); energy left over: `learned.energy_left`.
 ## 6. Tests
