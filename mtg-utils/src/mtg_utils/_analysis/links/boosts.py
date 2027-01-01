@@ -1425,6 +1425,7 @@ def _base_of_mods(
     *,
     creature: bool = False,
     printed: tuple[int | None, int | None] = (None, None),
+    affected: object = None,
 ) -> tuple[int, int] | None:
     """The (power, toughness) a creature's base becomes, both printed numbers;
     ``None`` where one is unset or counted, or where it makes a creature (but of a
@@ -1436,10 +1437,12 @@ def _base_of_mods(
             got.setdefault(name, (own, "fixed"))
     makes = any(
         getattr(m, "core_type", None) == "Creature"
-        # "becomes a 4/4 Dragon creature" replaces the card types (CR 205.1a)
+        # "becomes a 4/4 Dragon creature" replaces the card types (CR 205.1a); of
+        # creatures already ("loses all abilities and becomes a Frog") it makes none
         or (
             tag_of(m) == "SetCardTypes"
             and "Creature" in (getattr(m, "core_types", None) or ())
+            and not _names_creatures(affected)
         )
         for m in mods
     )
@@ -1661,7 +1664,7 @@ def _static_links(
                         asks=asks,
                         line_kind=line,
                         spent=held == ATTACHED and _spends_granter(mods),
-                        base_set=_base_of_mods(mods)
+                        base_set=_base_of_mods(mods, affected=affected)
                         if whom["who"] == "group"
                         else None,
                         **whom,
@@ -2527,7 +2530,10 @@ def _generic_links(
         printed = (tree.power, tree.toughness) if itself else (None, None)
         base_set = (
             _base_of_mods(
-                mods, creature=itself or _names_creatures(own), printed=printed
+                mods,
+                creature=itself or _names_creatures(own),
+                printed=printed,
+                affected=getattr(st, "affected", None),
             )
             if held == TURN
             else None

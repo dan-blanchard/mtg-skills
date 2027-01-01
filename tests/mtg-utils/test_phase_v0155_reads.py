@@ -220,3 +220,10 @@ def test_tap_it_after_a_save_of_its_own_taps_itself(name, board):
     assert (
         0.2 < _figures(name, "effect events", board)["SetTapState/itself: yours"] < 1.0
     )
+
+
+# invariant: main said it too, when phase wrote no ``SetCardTypes`` there
+def test_creatures_that_become_other_creatures_are_no_animation():
+    """Polymorphist's Jest: "each creature target player controls ... becomes a blue
+    Frog with base power and toughness 1/1": creatures already."""
+    assert ANIMATION not in _left("Polymorphist's Jest", "boosts")
