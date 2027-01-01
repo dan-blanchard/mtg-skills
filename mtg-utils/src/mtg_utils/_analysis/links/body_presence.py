@@ -138,6 +138,7 @@ from mtg_utils._analysis.links.mana_impact import count_on
 from mtg_utils._card_ir.crosswalk.reads import (
     ATTACKS_ALWAYS,
     ATTACKS_CONDITIONALLY,
+    ability_cost,
     final_chapter,
 )
 from mtg_utils.formats import FORMATS
@@ -674,6 +675,79 @@ def crewable(needed: int, board: Board, turn: int) -> float:
         share * _power_together(board.power_at_most, count, needed)
         for count, share in board.spread("yours", turn)
     )
+
+
+def own_taps(card: dict) -> tuple[int, ...]:
+    """The activated abilities of ``card``'s front face that pay {T} (CR 107.5: "Tap
+    this permanent"), by their place among its units; one that gives the card itself up
+    costs it no later turn by its tap, and is none of them."""
+    tree = _front_tree(card)
+    costs = (
+        (at, ability_cost(getattr(unit.node, "cost", None)))
+        for at, unit in enumerate(() if tree is None else tree.units)
+        if unit.origin == "ability"
+    )
+    return tuple(at for at, cost in costs if cost.tap and not cost.spends_itself)
+
+
+def _mana_taps(card: dict, board: Board) -> dict[int, dict[int, float]]:
+    """How often each line of ``card`` that pays {T} for mana was tapped on each own
+    turn, by the line's place: the mana number's uses, as often as their mana had a use
+    (``mana_use.link_used``), on the turns it had one. What the line makes at once is
+    one tap's."""
+    from mtg_utils._analysis.links import mana_impact, mana_use
+
+    lines: dict[int, dict[int, float]] = {}
+    front, tapped = _front_tree(card), own_taps(card)
+    for link in mana_impact.counted_links(card):
+        at = gates.unit_of(card, link) if link.tap else None
+        if at is None or at[0] is not front or at[1] not in tapped:
+            continue
+        share, made = mana_use.saved_share(board), max(1, link.amount or 0)
+        on = {
+            turn: count * share(turn, made)
+            for turn, count in mana_impact.card_use_turns(link, card, board)
+        }
+        had, total = mana_use.link_used(link, card, board)[0] / made, sum(on.values())
+        if total and had > sum(lines.get(at[1], {}).values()):
+            lines[at[1]] = {turn: had * n / total for turn, n in on.items()}
+    return lines
+
+
+def charged_for_its_taps(body: CreatureBody) -> bool:
+    """Whether the turns an ability of its own taps ``body`` are taken off what it is
+    worth: a Vehicle's are, unless it has vigilance, which attacks untapped (CR
+    702.20b). A creature's are not yet: whether its tap costs it the attack alone or the
+    block too is counted nowhere, and the readout says so (``errs.of_its_taps``)."""
+    return body.crew is not None and _VIGILANCE not in keyword_columns(body)
+
+
+def tapped_for_itself(card: dict, board: Board) -> dict[int, float]:
+    """The share of the copies of ``card`` out on each own turn that an ability of their
+    own has tapped that turn: each line that pays {T} for it (:func:`own_taps`) at its
+    own counted uses, or those its kind is read at
+    (``effect_events_impact.unit_use_turns``); of the lines that make mana, the one
+    whose mana had a use most often. Never more than all: a permanent untaps once a
+    round (CR 502.3)."""
+    from mtg_utils._analysis.links.effect_events_impact import unit_use_turns
+
+    tree, mana = _front_tree(card), _mana_taps(card, board)
+    if tree is None:
+        return {}
+    taps = dict(max(mana.values(), key=lambda on: sum(on.values()), default={}))
+    for at in own_taps(card):
+        if at in mana:
+            continue
+        for turn, count in unit_use_turns(card, tree.name, at, board):
+            taps[turn] = taps.get(turn, 0.0) + count
+    out: dict[int, float] = {}
+    for turn, weight in weights(card, board):
+        out[turn] = out.get(turn, 0.0) + weight
+    return {
+        turn: min(1.0, count / out[turn])
+        for turn, count in taps.items()
+        if out.get(turn)
+    }
 
 
 def _plain_rent(side: str, power: int, turn: int) -> float:
@@ -1887,15 +1961,21 @@ def _crewed(
     held_back: float,
     *,
     token: bool = False,
+    tapped_itself: float = 0.0,
 ) -> list[tuple[str, str, float]]:
     """A Vehicle's rows on own turn ``turn`` (row B1.3): its body's rents less the
     creatures that crew it, on the share of turns it can be crewed; none where it
-    is worth no more than they are."""
+    is worth no more than they are. A turn on which an ability of its own taps it
+    (``tapped_itself``: :func:`tapped_for_itself`) is none of them: an attack taps the
+    creature (CR 508.1f) and a tapped one neither attacks nor blocks, so one untapping
+    gives the attack or the {T}. A turn nobody can crew it loses nothing by the tap, so
+    those take the taps first. LOW where the attack would have been the better use of
+    the turn (``errs.of_its_taps``)."""
     rows = _rents(side, body, turn, held_back, board.conditional, token=token)
     tapped = crew_rent(side, needed, turn)
     if sum(points for _s, _p, points in rows) <= tapped:
         return []
-    share = crewable(needed, board, turn)
+    share = min(crewable(needed, board, turn), 1 - tapped_itself)
     rows.append((TAPPED_SOURCE, STATED, -tapped))
     return [(source, part, points * share) for source, part, points in rows]
 
@@ -2001,6 +2081,7 @@ def presence(
     board = card_kinds.at_home(card, board)
     on = read_on(board)
     held = _held_on(card, body, board)
+    itself = tapped_for_itself(card, board) if charged_for_its_taps(body) else {}
     if body.station is not None:
         rows = _charged(side, card, body, body.station, board)
     else:
@@ -2014,7 +2095,15 @@ def presence(
             for source, part, points in (
                 _rents(side, at, turn, held_back, board.conditional)
                 if at.crew is None
-                else _crewed(side, at, at.crew, board, turn, held_back)
+                else _crewed(
+                    side,
+                    at,
+                    at.crew,
+                    board,
+                    turn,
+                    held_back,
+                    tapped_itself=itself.get(turn, 0.0),
+                )
             )
         ]
     tapped = turns_out is None and waits_untapped(body)

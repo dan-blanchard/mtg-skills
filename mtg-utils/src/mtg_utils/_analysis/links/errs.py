@@ -187,6 +187,22 @@ THE_CREW = Err(
 )
 
 
+#: A creature with a {T} ability of its own, whose body is its whole body's.
+ITS_TAPS = Err(
+    "CR 107.5",
+    HIGH,
+    "the turns it taps for its own ability are not taken off: attacking, blocking and"
+    " {T} share one untapping a round",
+)
+#: A Vehicle with one, which is not crewed on the turns that tap took.
+A_TAP_TAKEN_OFF = Err(
+    "CR 107.5",
+    LOW,
+    "not crewed on any turn its own ability tapped it, though the attack was at times"
+    " the better use",
+)
+
+
 #: A mode that moves a battle's counters: its card's count is the whole choice's,
 #: so it is read on the turns a battle stands, at the ladder's step
 #: (``effect_events_impact``).
@@ -411,6 +427,18 @@ def of_its_bar(card: dict) -> tuple[Err, ...]:
         for gate in gates.of_its_bar(card)
         for err in of_gate(gate)
     )
+
+
+def of_its_taps(card: dict) -> tuple[Err, ...]:
+    """What a body with a {T} ability of its own is not charged, or charged in full
+    (``body_presence.charged_for_its_taps``)."""
+    from mtg_utils._analysis.links import body_presence as bp
+    from mtg_utils._analysis.links.creature_body import card_body
+
+    body = card_body(card)
+    if not (body.creature or body.crew is not None) or not bp.own_taps(card):
+        return ()
+    return (A_TAP_TAKEN_OFF if bp.charged_for_its_taps(body) else ITS_TAPS,)
 
 
 def _of_its_loss(err: Err) -> Err:
@@ -1031,6 +1059,7 @@ __all__ = [
     "of_event",
     "of_gate",
     "of_its_bar",
+    "of_its_taps",
     "of_link",
     "said",
 ]

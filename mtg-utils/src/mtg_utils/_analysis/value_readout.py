@@ -369,7 +369,12 @@ def card_readout(
             errors.append(f"{cfam.name}: ERR {type(exc).__name__}: {str(exc)[:160]}")
             continue
         bar = errs.said(errs.of_its_bar(card)) if cfam.name == "body" else ()
-        held = {(f.part, f.unit): bar for f in got if f.value and bar}
+        taps = errs.said(errs.of_its_taps(card)) if cfam.name == "body" else ()
+        held = {
+            (f.part, f.unit): (*bar, *(taps if f.unit == fm.WIN_POINTS else ()))
+            for f in got
+            if f.value and (bar or taps)
+        }
         figures = _figures(got, (), read_on, held)
         words = tuple(w for f in got if not f.value for w in f.words)
         out.append(FamilyReadout(_label(cfam), figures, words))
