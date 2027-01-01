@@ -1993,7 +1993,9 @@ def _route_reads(
             reads_its_own_doing=read.opponent_pays or read.if_it_is_one,
         )
         if read.lent_waits and read.own_use is None:
-            lent = used(read, card, board, when, stays)
+            # a permanent hands it out on any turn it stands, not as it arrives
+            often = replace(read, unpriced=()) if read.repeatable else read
+            lent = used(often, card, board, when, stays)
             comes = sum(n * comes_that_turn(read.lent_waits, t) for t, n in lent)
             chance *= comes / (sum(n for _t, n in lent) or 1)
         if share is not None and held is not None and holds_itself(read):

@@ -175,6 +175,8 @@ def test_no_word_where_no_turn_is_lost_to_a_tap(name):
         ("Trash the Town", "card draw", "yours", 0.55, 0.90),
         # .77 casts x .445 as it was x .44: .2
         ("Furnace Reins", "mana", "had a use", 0.17, 0.25),
+        # a land's ability, on any turn it stands: .71 of a Treasure's mana x .35
+        ("Dragon-Cursed Halls", "mana", "had a use", 0.18, 0.35),
         # its log: 1.09 uses a copy, x .44 of those turns: .48
         ("Herd Heirloom", "card draw", "yours", 0.38, 0.58),
         # chapter III .55 a copy by its log, x .75 that die, two cards: .83; scry .38
@@ -307,6 +309,7 @@ def test_the_land_has_its_mana():
         ("Genesis Wave", "LANDS_LEFT_OUT"),
         ("Ojer Kaslem, Deepest Growth", ""),  # its land has a link
         ("Shepherd of the Clouds", ""),  # one permanent card: seldom a land
+        ("Hatchery Spider", ""),  # a green permanent card: no land is green (CR 202.2b)
     ],
 )
 def test_a_land_no_number_holds_is_said(name, word):

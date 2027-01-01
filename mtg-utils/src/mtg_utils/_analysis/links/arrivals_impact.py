@@ -343,13 +343,14 @@ _NONCREATURE_TYPES: frozenset[str] = frozenset(
     {"Artifact", "Enchantment", "Planeswalker", "Battle"}
 )
 _NONLAND_PERMANENT = "nonland_permanent"
+_HAS_COLOUR = "HasColor"
 #: The narrowing tokens a find or hold share of 1 still reads, disclosed as
 #: reading high (G292.3, G299.2): a card type, a supertype, a colour, a mana value, a
 #: mana cost or a power bound, and a negated card type or subtype ("non-Human");
 #: every other token (a subtype, a name, a shared quality, a chosen type, a token
 #: no kind names) is OUT, as :func:`_bound` reads it for the family's sized puts.
 _FIND_KINDS: frozenset[str] = frozenset(
-    {"Cmc", "HasColor", "HasSupertype", "ManaCostIn", "Power", "Type"}
+    {"Cmc", _HAS_COLOUR, "HasSupertype", "ManaCostIn", "Power", "Type"}
 )
 _NON, _EITHER = "Non", "Either"
 #: The counts a use puts by the amount it names.
@@ -1097,12 +1098,14 @@ def link_arrivals(
 def _lands_left_out(link: EnterLink, card: dict) -> str:
     """What a put says that can bring a land beside what this number counts, where no
     land link of the card does (``mana.ManaLink``, kind ``land``): one that names lands
-    beside another type, or several permanent cards of any. ``""`` for any other, and
-    for ONE permanent card: the best there is seldom a land."""
+    beside another type, or several permanent cards of any. ``""`` for any other, for
+    cards of a colour (a land has none: CR 202.2b), and for ONE permanent card: the
+    best there is seldom a land."""
     one = link.count == _COUNT_ONE or (link.count == _COUNT_UP_TO and link.amount == 1)
     named = _LAND in link.types and len(link.types) > 1
     several = link.types == (PERMANENT,) and (not one or _looks(link))
-    if not (named or several) or f"{_NON}:{_LAND}" in link.narrowed:
+    coloured = any(one.partition(":")[0] == _HAS_COLOUR for one in link.narrowed)
+    if not (named or several) or coloured or f"{_NON}:{_LAND}" in link.narrowed:
         return ""
     if any(
         made.kind == "land" and made.from_zone.lower() in ("", link.from_zone)

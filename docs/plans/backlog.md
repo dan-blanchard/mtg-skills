@@ -9787,11 +9787,11 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 
 ## Left by `mend-found-six` (2027-01-01)
 
-- **What a {T} ability costs its creature's body** is a word, HIGH, on 306 creatures and no number: the attack it does not make and the
+- **What a {T} ability costs its creature's body** is a word, HIGH, on 306 creatures of limited and no number: the attack it does not make and the
   block it misses want a count of creatures with {T} against others of their size.
 - **"A creature card and/or a land card from your hand"** (Michelangelo, Improviser; Yuna's Decision) is parsed as "or": a rule for it
   writes one of each, as a look's `MatchEachFilter` has it. Avatar Destiny's second put is not parsed at all.
 - **Cards drawn by a toughness or by the damage dealt** are read at one (`DrawLink.amount_least`): The Pride of Hull Clade .15 for about .5,
-  Hunter's Prowess .29 for about 1.5.
+  Hunter's Prowess .29 for about 1.5; Subterfuge .32 for about .9.
 - **"Each creature card milled this way" onto the battlefield** reads every creature card in the graveyard (Random Encounter: 2.1 a cast
   for 1.7).

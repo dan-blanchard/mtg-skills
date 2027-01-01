@@ -172,6 +172,7 @@ def test_a_word_the_batch_leaves_keeps_it(name, word, why):
         assert ar.left_word(link).startswith(why), (name, ar.left_word(link))
 
 
+# invariant: the hand's word is as it was; the slice took one row out of ``HAND`` only
 def test_a_count_the_text_names_is_put_each_use():
     """Tooth and Nail ("up to two creature cards from your hand"): two a use at
     hold share 1; a dig's kept card (Turntimber Symbiosis: "a creature card from
