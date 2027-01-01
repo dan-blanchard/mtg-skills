@@ -13,7 +13,9 @@ tree whose numbers it reads. A target older than that registry has no
 ``families``: this worker refuses it, and its rows are made by its own checkout's kit.
 
     (the kit's runner: _proof_kit.dump.run_worker) coverage.py <out.jsonl.gz>
-        [board=limited|brawl|commander] [name=<card> ...]
+        [board=limited|brawl|commander] [name=<card> ...] [--jobs=N]
+
+``--jobs=N`` over 1 shares the cards out over N processes (``_split.py``): the same file.
 """
 
 from __future__ import annotations
@@ -66,16 +68,26 @@ def main(argv: list[str]) -> None:
         cards = [c for c in cards if c["name"] in names]
     t0 = time.time()
     n_units = n_bad = 0
+
+    def make(card: dict) -> dict:
+        try:
+            row = card_row(card, *on)
+        except Exception as exc:  # noqa: BLE001
+            row = {
+                "name": card["name"],
+                "error": f"ERR {type(exc).__name__}: {str(exc)[:200]}",
+            }
+        row["board"] = board
+        return row
+
+    made = map(make, cards)
+    if any(a.startswith("--jobs=") for a in argv):
+        import _split  # beside this script
+
+        made = _split.rows(cards, make, _split.jobs_of(argv))
     with gzip.open(out, "wt") as fh:
-        for i, card in enumerate(cards):
-            try:
-                row = card_row(card, *on)
-            except Exception as exc:  # noqa: BLE001
-                row = {
-                    "name": card["name"],
-                    "error": f"ERR {type(exc).__name__}: {str(exc)[:200]}",
-                }
-            row["board"] = board
+        # strict: not one card may be missing from the file in silence
+        for i, (_, row) in enumerate(zip(cards, made, strict=True)):
             if row.get("error") or row.get("errors"):
                 n_bad += 1
             n_units += len(row.get("units") or ())

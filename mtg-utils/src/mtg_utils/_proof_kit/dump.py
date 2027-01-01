@@ -37,7 +37,8 @@ STAMPS (each a file in the dump folder): ``SRCHASH`` (the target's ``mtg-utils/s
 every ``*.py``, ``*.json`` and ``*.toml`` file, ``shasum`` lines over the sorted ``./``
 paths, hashed: the installed definition, so the same tree stamps the same), ``KITHASH``
 (``kithash``: the bytes of what can change a dump's bytes, ``STAMPED``: the nine workers
-that write dump files, ``needs_quick.py`` included, this module and ``quick.py``; not
+that write dump files, ``needs_quick.py`` included, their ``_split.py``, this module and
+``quick.py``; not
 the guard, ``cache.py`` or the lock, whose safety fixes must not invalidate every
 baseline), ``DATA`` (``cache.data_stamp``), ``MADE`` (each file a step
 moved into place, with its sha256), ``DONE`` (a finished full dump), ``QUICK`` (a quick
@@ -85,6 +86,7 @@ STAMPED = (
             "needs_merge.py",
             "needs_quick.py",
             "values.py",
+            "_split.py",
         )
     ),
     HERE / "dump.py",
@@ -106,6 +108,7 @@ FILES = (
     "needs.part1.json.gz",
 )
 QUICK_MARK = "QUICK-not-a-full-dump:"
+JOBS_ENV = "MTG_SKILLS_KIT_JOBS"  # processes of values.py and coverage.py, no other's
 REFUSED, FAILED = 2, 1
 
 
@@ -293,6 +296,13 @@ def run_worker(
         )
 
 
+def jobs_args() -> list[str]:
+    """``--jobs=N`` for ``values.py`` and ``coverage.py`` from ``JOBS_ENV`` (none where
+    it is absent or 1). The other workers are never given it."""
+    n = int(os.environ.get(JOBS_ENV) or 1)
+    return [f"--jobs={n}"] if n > 1 else []
+
+
 def _say(msg: str) -> None:
     print(msg, flush=True)
 
@@ -418,6 +428,7 @@ def dump(source: Path, out: Path, cache: Path, mode: str = "") -> int:
                 "Use a new folder."
             )
             return REFUSED
+    jobs = jobs_args()  # read here: a bad number stops the dump before any step
     run = _Run(source, out, cache)
     for f in FILES:
         if (out / f).exists() and not run.made(f):
@@ -438,7 +449,11 @@ def dump(source: Path, out: Path, cache: Path, mode: str = "") -> int:
     pool = (("pool.json",), "poolall.py", (f"{t}/pool.json",))
     facts = (("facts.jsonl.gz",), "facts.py", (f"{t}/facts.jsonl.gz",))
     # every family's figures (the value readout over the registry), full and quick alike
-    values = (("values.jsonl.gz",), "values.py", (f"{t}/values.jsonl.gz",))
+    values = (
+        ("values.jsonl.gz",),
+        "values.py",
+        (f"{t}/values.jsonl.gz", *jobs),
+    )
     t_quick = time.monotonic()
     if mode == "quick":
         # tier a only, two tracks: lanes -> scan | pool -> facts -> values

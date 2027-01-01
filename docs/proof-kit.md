@@ -119,6 +119,10 @@ trial of main against the last run of the old scripts in the fresh root changed 
   TARGET's `mtg-utils/src` only, so `import mtg_utils` is the target's; the worker checks
   it is (`_kit_guard.check_target`). Nothing of the kit is imported from the target, and
   the kit's own code (the orchestration, the verdict) is the checkout's.
+- **More processes for the two long steps.** `MTG_SKILLS_KIT_JOBS=N` (absent or 1: one
+  process) has `values.py` and `coverage.py` (`coverage-rows`, and so the gate) share their
+  cards out over N forked processes (`workers/_split.py`), the parent alone writing them in
+  card order: the same bytes. No other worker reads it.
 - **The private cache: the safety rule.** The target's code writes caches beside the card
   data it is given (the loader's index, the phase records, the signals index, the
   write-back sidecars). So every worker runs with `MTG_SKILLS_CACHE_DIR` = `<root>/cache`,
@@ -201,7 +205,7 @@ trial of main against the last run of the old scripts in the fresh root changed 
 | file | what |
 |---|---|
 | `SRCHASH` | the source: `shasum` lines over every `*.py`, `*.json`, `*.toml` under `mtg-utils/src` (sorted `./` paths), hashed. The installed definition: the same tree stamps the same |
-| `KITHASH` | the kit: sha1 over the bytes of what can change a dump's bytes, in this order: the eight workers that write a full dump's files (`poolall.py`, `facts.py`, `lanesall.py`, `tablescan.py`, `linkvals.py`, `poolx.py`, `needs.py`, `needs_merge.py`), `needs_quick.py`, `_proof_kit/dump.py` and `_proof_kit/quick.py` (`proof-kit kithash`). NOT the guard, `cache.py`, `lock.py` or the CLI: a safety fix must not invalidate every baseline. Two constants outside it CAN change a dump's bytes and are in neither `KITHASH` nor `DATA`: `cache.NO_NETWORK` (the closed network decides that a worker reads the known-tokens fallback) and `LINKED` (the guard's table, `cache.LINKED`: which card-data and card-IR files a worker can read); a change to either needs a new same-bytes proof (an old and a new dump of one tree, compared). `verdict.py`, `quick_verdict.py`, `cmp.py`, `sources.py` and `duck/` are outside it too, so **the merge-gate verdict is run from main's checkout, never from the slice's** |
+| `KITHASH` | the kit: sha1 over the bytes of what can change a dump's bytes, in this order: the eight workers that write a full dump's files (`poolall.py`, `facts.py`, `lanesall.py`, `tablescan.py`, `linkvals.py`, `poolx.py`, `needs.py`, `needs_merge.py`), `needs_quick.py`, `values.py`, `_split.py`, `_proof_kit/dump.py` and `_proof_kit/quick.py` (`proof-kit kithash`). NOT the guard, `cache.py`, `lock.py` or the CLI: a safety fix must not invalidate every baseline. Two constants outside it CAN change a dump's bytes and are in neither `KITHASH` nor `DATA`: `cache.NO_NETWORK` (the closed network decides that a worker reads the known-tokens fallback) and `LINKED` (the guard's table, `cache.LINKED`: which card-data and card-IR files a worker can read); a change to either needs a new same-bytes proof (an old and a new dump of one tree, compared). `verdict.py`, `quick_verdict.py`, `cmp.py`, `sources.py` and `duck/` are outside it too, so **the merge-gate verdict is run from main's checkout, never from the slice's** |
 | `DATA` | the card data: one line `<size> <mtime ns> <path in the cache>` per file (the bulk, its price file, phase's card-data), links followed, hashed |
 | `MADE` | each dump file a step moved into place, with its sha256 |
 | `DONE` | a finished FULL dump (never written by a quick dump) |

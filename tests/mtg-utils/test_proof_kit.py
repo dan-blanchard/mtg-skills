@@ -1968,7 +1968,7 @@ def test_kithash_covers_what_can_change_a_dumps_bytes_only():
     assert names == [
         "poolall.py", "facts.py", "lanesall.py", "tablescan.py", "linkvals.py",
         "poolx.py", "needs.py", "needs_merge.py", "needs_quick.py", "values.py",
-        "dump.py",
+        "_split.py", "dump.py",
         "quick.py",
     ]  # fmt: skip
     for safety in ("_kit_guard.py", "cache.py", "lock.py", "cleanup.py", "adopt.py"):

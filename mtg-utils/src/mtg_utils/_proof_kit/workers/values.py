@@ -21,6 +21,9 @@ ROW = [board, family, part, unit, value, status, info, words]
   families that read stay.
 
     (the kit's runner: _proof_kit.dump.run_worker) values.py <out.jsonl.gz> [--sample N]
+        [--jobs=N]
+
+``--jobs=N`` over 1 shares the cards out over N processes (``_split.py``): the same file.
 """
 
 from __future__ import annotations
@@ -112,9 +115,18 @@ def main() -> None:
         cards = [c for c in cards if c["name"] in names]
     t0 = time.time()
     n_rows = n_err = 0
+
+    def make(card: dict) -> dict:
+        return card_row(card, BOARDS)
+
+    made = map(make, cards)
+    if any(a.startswith("--jobs=") for a in sys.argv):
+        import _split  # beside this script
+
+        made = _split.rows(cards, make, _split.jobs_of(sys.argv))
     with gzip.open(out, "wt") as fh:
-        for i, card in enumerate(cards):
-            row = card_row(card, BOARDS)
+        # strict: not one card may be missing from the file in silence
+        for i, (card, row) in enumerate(zip(cards, made, strict=True)):
             n_rows += len(row["rows"])
             n_err += len(row["errors"])
             for e in row["errors"]:

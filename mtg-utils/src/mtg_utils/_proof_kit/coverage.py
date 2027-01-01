@@ -813,7 +813,7 @@ def add_rows(source: Path, out: Path, cache: Path, board: str = DEFAULT_BOARD) -
     tmp.mkdir(exist_ok=True)
     log = out / f"coverage{_suffix(board)}.log"
     try:
-        args = [str(tmp / name), f"board={board}"]
+        args = [str(tmp / name), f"board={board}", *kit_dump.jobs_args()]
         rc = kit_dump.run_worker(source, WORKER, args, log, cache)
         made_now = tmp / name
         if rc != 0 or not (made_now.is_file() and made_now.stat().st_size):
