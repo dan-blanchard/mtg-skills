@@ -66,9 +66,8 @@ def _open(name: str) -> dict[str, str]:
         # .84. Its own copies stay 4.45 turns for its kind's 3.35, the later ones with
         # more lands: over 1.12; were the equip always paid 1.91
         ("Swiftfoot Boots", 1.12, 1.40),
-        # a 5/4 flier's own: .80 cast x .238 of them (counted) x 5 x .94 unblocked: .89;
-        # as often as another creature is there to give up 2.29
-        ("Butcher of the Horde", 0.80, 1.00),
+        # (Butcher of the Horde's .97 is the lesser option of a choice with lifelink:
+        # ``test_links_open_top_2_mended.py``)
     ],
 )
 def test_haste_on_arrival_is_that_turn_s_attack(name, low, high):

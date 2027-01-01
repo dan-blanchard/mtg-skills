@@ -464,6 +464,9 @@ class AbilityBoosts:
     life: float = 0.0
     #: The life the lifelink they give for the turn gains you (:func:`_with_its_life`).
     drained: float = 0.0
+    #: The life points of haste that the better option of its choice left out, at its
+    #: own full number: said beside the figure (:data:`OR_ITS_HASTE`), never added.
+    or_haste: float = 0.0
     #: The mana an Equipment's equips ask, where the creature it is on gets a sized
     #: boost (``boost_impact.equip_mana``); a static of the card pays it already.
     equips: float = 0.0
@@ -1414,11 +1417,20 @@ def _deals(link: BoostLink, board: Board, turn: int) -> float:
     share = qp.factor(qp.row(tr.LIFE_ROW))
     if link.who == _GROUP:
         share *= turn_events.attackers(turn, board, together=True)
+    if link.who == _ONE and link.chosen_by_one > 1:
+        share *= _attackers_up_to(link.chosen_by_one, turn)
     held = link.delivery == _ACTIVATED and not link.sorcery_speed
     if held or link.delivery == _ATTACKS or _bought_as_it_attacks(link):
         return share
     here = board.attack_rate if link.who == _SELF else having.any_attacks(turn)
     return share * here
+
+
+def _attackers_up_to(most: int, turn: int) -> float:
+    """Of ``most`` creatures its player aims at, how many attack on an own turn
+    ``turn`` with an attack: a further one where a further one attacks."""
+    shares = [turn_events.at_least("attackers", k, turn) for k in range(1, most + 1)]
+    return sum(shares) / shares[0] if shares[0] else 1.0
 
 
 def _bought_as_it_attacks(link: BoostLink) -> bool:
@@ -1447,10 +1459,10 @@ def _in_a_combat_of_its_own(link: BoostLink, card: dict, board: Board) -> float:
 
 
 def _in_points(part: bi.Part, board: Board) -> float:
-    """A use's points and life in one unit, to tell the better of two options
-    (``trick_impact.ONE_UNIT_ROW``)."""
+    """A use's points and life, theirs and yours, in one unit, to tell the better of two
+    options (``trick_impact.ONE_UNIT_ROW``)."""
     point = qp.factor(qp.row(tr.ONE_UNIT_ROW)) * bp.life_scale(board)
-    return part.value + part.drained * point
+    return part.value + (part.life + part.drained) * point
 
 
 def _with_its_life(
@@ -1486,8 +1498,8 @@ def _with_its_life(
     got = qp.marked(got, qp.row(tr.LIFE_ROW))
     if not chosen:
         return got
-    drunk = qp.marked(replace(got, value=0.0), qp.row(CHOICE_ROW))
-    return drunk if _in_points(drunk, board) >= rest.value else rest
+    drunk = qp.marked(replace(got, value=0.0, life=0.0), qp.row(CHOICE_ROW))
+    return drunk if _in_points(drunk, board) >= _in_points(rest, board) else rest
 
 
 def link_ability_boost(
@@ -2539,6 +2551,41 @@ def _beside_the_first(first: BoostLink, link: BoostLink) -> bool:
     )
 
 
+#: The word on a figure whose choice has haste among its other options.
+OR_ITS_HASTE = (
+    "the better of a choice's options alone: of the same uses, and never added, haste's"
+    " attacks, {:.3g} life points"
+)
+#: One option of a choice: a mode's, or a branch of "your choice of first strike or
+#: lifelink" (``BoostLink.either``); neither for a line with no choice.
+type Arm = tuple[object, str]
+
+
+def _added(first: bi.Part, other: bi.Part) -> bi.Part:
+    """``first`` with what ``other`` gives in the same use."""
+    return replace(
+        first,
+        value=first.value + other.value,
+        life=first.life + other.life,
+        drained=first.drained + other.drained,
+    )
+
+
+def _take(
+    options: dict[Arm, tuple[bi.Part, BoostLink]], part: bi.Part, link: BoostLink
+) -> None:
+    """Add ``part`` to what its option of a choice gives: each link of one recipient
+    reads the option's one worth, so the first stands; the second recipient of a branch
+    ("this creature AND up to one other target creature both gain your choice of ...")
+    gets it beside the first (CR 608.2c)."""
+    arm = (link.option, link.either)
+    had = options.get(arm)
+    if had is None:
+        options[arm] = (part, link)
+    elif link.either and link.who != had[1].who:
+        options[arm] = (_added(had[0], part), had[1])
+
+
 def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
     """``card``'s one-turn boosts by abilities on ``board``: each ability unit
     counted once (its links read one worth), units sharing an ability key the best
@@ -2549,32 +2596,35 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
     read = tuple(link_ability_boost(lk, card, board) for lk in links)
     parts = _by_their_rows(read, links)
     once: dict[tuple[str, bool], tuple[bi.Part, BoostLink]] = {}
+    arms: dict[tuple[str, bool], dict[Arm, tuple[bi.Part, BoostLink]]] = {}
     for p, lk in zip(parts, links, strict=True):
         # haste is asked for on the turn the card comes, a choice's other keywords on
         # the turns after it (Shifting Ceratops): each a use of its own
         key = (lk.unit, not p.value)
         if not (p.value or p.life or p.drained) or tr.RIDER_MARK in p.marks:
             continue
+        _take(arms.setdefault(key, {}), p, lk)
+    or_haste = 0.0
+    for key, options in arms.items():
         # of a choice's options the best alone, each read at its own full number
-        if key not in once or (
-            lk.option and _in_points(p, board) > _in_points(once[key][0], board)
-        ):
-            once[key] = (p, lk)
+        first, *others = options.values()
+        better = [got for got in others if got[1].option or got[1].either]
+        once[key] = max((first, *better), key=lambda got: _in_points(got[0], board))
+        left = [p for p, lk in options.values() if lk.either != once[key][1].either]
+        or_haste += sum(p.life for p in left)
     for p in parts:
         # a second effect under a condition adds to its unit's own boost
         at = next((k for k in ((p.unit, False), (p.unit, True)) if k in once), None)
         if tr.RIDER_MARK in p.marks and at is not None:
             first, lk = once[at]
-            both = replace(first, value=first.value + p.value, life=first.life + p.life)
-            once[at] = (qp.marked(both, qp.row(tr.RIDER_ID)), lk)
+            once[at] = (qp.marked(_added(first, p), qp.row(tr.RIDER_ID)), lk)
     for p, lk in zip(parts, links, strict=True):
         # "this creature gets +1/+0 and creatures you control gain trample": two
         # instructions on two recipients, both of them each time (CR 608.2c)
         key = (lk.unit, not p.value)
         if key in once and _beside_the_first(once[key][1], lk):
             first, own = once[key]
-            both = replace(first, value=first.value + p.value, life=first.life + p.life)
-            once[key] = (both, own)
+            once[key] = (_added(first, p), own)
     # two abilities that set the same body's size for the turn: the better one alone,
     # save where the log counted each (Reptil, Dinomorpher): shares of the same copies
     bases = [
@@ -2604,6 +2654,7 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
         asked=sum(p.asked for p, _lk in once.values()),
         life=sum(p.life for p, _lk in once.values()),
         drained=sum(p.drained for p, _lk in once.values()),
+        or_haste=or_haste,
         equips=bi.equip_mana(card, board) if worn else 0.0,
     )
 

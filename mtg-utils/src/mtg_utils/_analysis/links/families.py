@@ -1838,6 +1838,7 @@ def _boost_read(
             trick.life + (drained := bi.made_lifelink(card, board) + ability.drained),
             LIFE_POINTS,
             QUICK if trick.life + drained else None,
+            (ab.OR_ITS_HASTE.format(ability.or_haste),) if ability.or_haste else (),
         ),
         Figure(
             "theirs, power lowered beside a card drawn",

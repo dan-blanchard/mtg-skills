@@ -275,6 +275,8 @@ def test_nothing_reads_the_number():
         # the rate of the event an Nth counter waits for
         "_analysis/links/nth_event.py",
         "_analysis/links/paid.py",
+        # whether a line's boost gains life beside its points: no price is held under them
+        "_analysis/links/prices.py",
         "_analysis/links/protection.py",
         "_analysis/links/protection_impact.py",
         # whom an ability's save reaches (batch B9)
