@@ -89,6 +89,8 @@ GROWN = "woken, with a counter"
 #: Another body for good, by its own ability or trigger, or chosen as it enters
 #: (``new_shape``).
 SHAPED = "another body for good"
+#: The ways that leave it a creature from then on (:data:`FOR_ANOTHER` is a Vehicle's).
+STAYS_ONE = frozenset({LAND, FOR_GOOD})
 ROWS = {
     LAND: "R8.2",
     FOR_GOOD: "BF.1",

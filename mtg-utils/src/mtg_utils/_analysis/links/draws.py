@@ -76,6 +76,7 @@ from mtg_utils._analysis.links.outcomes import (
     other_arm,
 )
 from mtg_utils._analysis.links.supplies import Uses, add_spends, fewer_uses
+from mtg_utils._card_ir.crosswalk.core import walk_effect_chain
 from mtg_utils._card_ir.crosswalk.reads import (
     BASIC_LAND_TYPE_COLORS,
     DONE_CONDITIONS,
@@ -5581,7 +5582,48 @@ def _granted_links(
                     lent_waits=waits,
                 )
                 link, discards = _cost_discard(link, discards, random=random)  # noqa: PLW2901
+                if body_kind == "trigger":
+                    link = _amount_handed(link, body, root, container)  # noqa: PLW2901
                 yield _as_holder(link, holder)
+
+
+def _amount_handed(
+    link: DrawLink, trigger: TypedMirrorNode, root: TypedMirrorNode, container: object
+) -> DrawLink:
+    """``link`` of a trigger handed to a creature, with :attr:`DrawLink.amount_at`, what
+    its own instruction counts ("whenever this creature deals combat damage to a player,
+    draw cards equal to its toughness"): that creature's, never the card's, with what
+    the same static adds to it ("gets +3/+3 and gains ...")."""
+    from mtg_utils._analysis.links import having, how_many
+    from mtg_utils._analysis.links.boosts import _pt_of_mods
+
+    if link.amount is not None or link.amount_kind != "counted":
+        return link
+    nodes = [c.node for c in walk_effect_chain(root)]
+    for at, node in enumerate(nodes):
+        count = getattr(node, "count", None)
+        if count is None or count_amount(count)[1:] != ("counted", link.counts):
+            continue
+        before = tuple(nodes[:at])
+        event = f"triggered:{trigger_def_event(trigger)}"
+        key, times = how_many.amount_key(count, before, event)
+        key = how_many.of_its_own_hit(key, trigger, before)
+        power, toughness, _how, _signs = _pt_of_mods(
+            list_field(container, "modifications")
+        )
+        whose = {
+            having.OWN_POWER: (how_many.POWER, power),
+            how_many.POWER: (how_many.POWER, power),
+            having.OWN_TOUGHNESS: (how_many.TOUGHNESS, toughness),
+            how_many.TOUGHNESS: (how_many.TOUGHNESS, toughness),
+        }
+        if key not in whose:
+            return link
+        key, more = whose[key]
+        if more:
+            key = f"{how_many.PLUS}{more}:{key}"
+        return replace(link, amount_at=(key, times))
+    return link
 
 
 def _exiles_from_graves(tree: ConceptTree, unit: AbilityUnit) -> bool:

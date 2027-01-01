@@ -164,9 +164,11 @@ from mtg_utils._card_ir.crosswalk.reads import (
     is_zone_fact,
     iter_cost_leaves,
     iter_static_defs,
+    its_own_event,
     just_chosen,
     kept_by_each_player,
     kept_by_its_controller,
+    lent_for_a_turn,
     library_place,
     linked_return,
     list_field,
@@ -1449,6 +1451,11 @@ class DeathLink:
     #: the cast, for a spell held until one does: set by the number's reading
     #: (``impact._waits_for_its_size``); 1 for every other link.
     size_wait: float = 1.0
+    #: What the trigger it comes by waits for, where an effect hands that trigger to a
+    #: creature for one turn: ``draws.DrawLink.lent_waits``'s fact ("target attacking
+    #: creature gains 'Whenever this creature deals combat damage to a player, destroy
+    #: target artifact that player controls'").
+    lent_waits: str = ""
     #: Whether every mode of the modal spell holding it sweeps (a tiered spell
     #: whose every tier deals damage to each creature — Fire Magic): no mode
     #: share applies.
@@ -6265,6 +6272,7 @@ def _conferred_links(
                     share=share,
                 ),
             )
+        lent = not token and id(sdef) in lent_for_a_turn(node)
         made = legacy.chosen_at_random(tree, node) if token else ()
         retyped = not token and _takes_the_creature_type(sdef)
         for definition, kind, trigger in _grants(list_field(sdef, "modifications")):
@@ -6282,7 +6290,12 @@ def _conferred_links(
                 trigger=trigger,
                 share=share,
             ):
-                yield replace(link, branch=made + link.branch, retyped=retyped)
+                yield replace(
+                    link,
+                    branch=made + link.branch,
+                    retyped=retyped,
+                    lent_waits=its_own_event(trigger) if lent else "",
+                )
 
 
 def _sets_toughness_to_nothing(sdef: object) -> bool:

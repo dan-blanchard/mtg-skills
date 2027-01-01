@@ -5929,8 +5929,18 @@ def uses_by_turn(
 ) -> tuple[float, tuple[tuple[float, float], ...]]:
     """:func:`uses` and how they fall over your turns, ``(turn, uses)``: the turns
     its kind gives it (:func:`_kinds_uses`), at its line's own count where the link has
-    one (``own_counts.level``): a kill is worth what it is on the turn it comes."""
+    one (``own_counts.level``): a kill is worth what it is on the turn it comes. Of a
+    trigger handed to a creature for one turn, as often as what it waits for comes that
+    turn (:attr:`DeathLink.lent_waits`)."""
     count, profile = _kinds_uses(link, mana_value, board, side, stays, made, cast_turn)
+    if link.own_use is None and link.lent_waits:
+        from mtg_utils._analysis.links.mana_impact import comes_that_turn
+
+        came = tuple(
+            (turn, used * comes_that_turn(link.lent_waits, round(turn)))
+            for turn, used in profile
+        )
+        return math.fsum(used for _turn, used in came), came
     if link.own_use is None:
         return count, profile
     from mtg_utils._analysis.links import own_counts

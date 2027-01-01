@@ -113,6 +113,7 @@ from mtg_utils._analysis.links.creature_body import (
     CreatureBody,
     SizeCount,
     TappedEntry,
+    _back_tree,
     _front_tree,
     card_body,
     front_cost,
@@ -677,11 +678,11 @@ def crewable(needed: int, board: Board, turn: int) -> float:
     )
 
 
-def own_taps(card: dict) -> tuple[int, ...]:
-    """The activated abilities of ``card``'s front face that pay {T} (CR 107.5: "Tap
-    this permanent"), by their place among its units; one that gives the card itself up
-    costs it no later turn by its tap, and is none of them."""
-    tree = _front_tree(card)
+def own_taps(card: dict, *, back: bool = False) -> tuple[int, ...]:
+    """The activated abilities of ``card``'s front face (``back``: of the other) that
+    pay {T} (CR 107.5: "Tap this permanent"), by their place among its units; one that
+    gives the card itself up costs it no later turn by its tap, and is none of them."""
+    tree = _back_tree(card) if back else _front_tree(card)
     costs = (
         (at, ability_cost(getattr(unit.node, "cost", None)))
         for at, unit in enumerate(() if tree is None else tree.units)

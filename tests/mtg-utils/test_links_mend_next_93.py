@@ -7,10 +7,13 @@ import pytest
 
 from mtg_utils import testkit
 from mtg_utils._analysis.links import effect_events_impact as ei
-from mtg_utils._analysis.links.families import KEPT_DOWN, TAPPED, Figure
+from mtg_utils._analysis.links import errs
+from mtg_utils._analysis.links.arrivals_impact import A_LAND_LEFT_OUT, FOUND_EVERY_TIME
+from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._analysis.links.families import CARDS, KEPT_DOWN, TAPPED, Figure
 from mtg_utils._analysis.links.impact import BOARDS
 from mtg_utils._analysis.links.learned import LearnedLine, learned_lines
-from mtg_utils._analysis.value_readout import card_readout
+from mtg_utils._analysis.value_readout import CardReadout, card_readout
 
 COUNTED = BOARDS["limited"]
 
@@ -20,9 +23,13 @@ def _learned(name: str, kind: str) -> list[LearnedLine]:
     return [one for one in lines if one.kind == kind]
 
 
+def _readout(name: str) -> CardReadout:
+    return card_readout(testkit.test_card(name), COUNTED)
+
+
 def _figures(name: str, part: str) -> list[Figure]:
-    read = card_readout(testkit.test_card(name), COUNTED)
-    return [one for fam in read.families for one in fam.figures if one.part == part]
+    read = _readout(name).families
+    return [one for fam in read for one in fam.figures if one.part == part]
 
 
 @pytest.mark.parametrize("name", ["Fancy Footwork", "Join Forces"])
@@ -84,3 +91,113 @@ def test_a_choice_inside_no_other_stands_in_none():
 def test_a_learned_line_says_the_share_its_amount_takes(name, kind, word):
     (one,) = _learned(name, kind)
     assert one.word == word
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # .285 at one card x the average creature's power and the +3 handed with it: 1.5
+        ("Hunter's Prowess", 1.2, 1.8),
+        # .32 at one card x that creature's power, 2.2 to 2.8: .71 to .90
+        ("Subterfuge", 0.6, 0.95),
+        # .40 uses by its log x .38 hits x its toughness, 2.5 to 3: .38 to .46
+        ("The Pride of Hull Clade", 0.32, 0.50),
+    ],
+)
+def test_a_handed_triggers_draw_counts_what_its_creature_is(name, low, high):
+    (drawn,) = [one for one in _figures(name, "yours") if one.unit == CARDS]
+    assert low <= drawn.value <= high
+
+
+# invariant: a count the board has no figure for is left out, and says so
+def test_a_handed_count_no_file_holds_stays_unsized():
+    # "draw a card for each kind of counter on it"
+    left = [one for one in _readout("Blitzball Stadium").not_read if "none" in one.why]
+    (why,) = [one.why for one in left]
+    assert why.endswith(
+        "unsized: a number of cards that can be none, which no file holds"
+    )
+
+
+def test_a_removal_handed_for_one_turn_waits_for_its_hit():
+    """Dreadmaw's Ire: "destroy target artifact that player controls" whenever its
+    creature deals combat damage to a player that turn: .18 on every cast x .44."""
+    taken = [
+        one.value
+        for part in ("theirs: artifact", "theirs: artifact creature")
+        for one in _figures("Dreadmaw's Ire", part)
+    ]
+    assert 0.06 <= sum(taken) <= 0.10
+
+
+# invariant: a trigger an Equipment hands for as long as it is worn is no one turn's
+def test_a_removal_handed_for_good_waits_for_no_one_turn():
+    links = card_leave_links(testkit.test_card("Sword of Sinew and Steel"))
+    assert {one.lent_waits for one in links} == {""}
+
+
+def test_a_death_its_card_cannot_answer_is_said_to_read_high():
+    """Fall of Gil-galad's third chapter: .75 was counted on instants cast as a creature
+    was about to die."""
+    (drawn,) = [
+        one for one in _figures("Fall of Gil-galad", "yours") if one.unit == CARDS
+    ]
+    assert errs.said((errs.A_DEATH_NOT_ANSWERED,))[0] in drawn.words
+    # an instant is what was counted
+    (answered,) = _figures("Rabid Attack", "yours")
+    assert not any(errs.A_DEATH_NOT_ANSWERED.why in word for word in answered.words)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # the face it turns into pays {T}
+        "Invasion of Mercadia // Kyren Flamewright",
+        "Invasion of Zendikar // Awakened Skyclave",
+        "Extricator of Sin // Extricator of Flesh",
+        "The Legend of Kyoshi // Avatar Kyoshi",
+        # it becomes a creature for good, and pays {T} for its mana
+        "Soulstone Sanctuary",
+        "Great Hall of the Biblioplex",
+        "Haunted Screen",
+    ],
+)
+def test_a_body_it_turns_into_says_its_taps_are_not_taken_off(name):
+    (body,) = [
+        one
+        for read in _readout(name).families
+        if read.family == "creature body"
+        for one in read.figures
+        if one.part == "yours"
+    ]
+    assert errs.said((errs.ITS_TAPS,))[0] in body.words
+
+
+# invariant: awake for the turn alone, its tap for mana is that turn's other use
+def test_a_land_awake_for_one_turn_says_no_such_thing():
+    assert errs.of_its_taps(testkit.test_card("Restless Ridgeline")) == ()
+
+
+def test_a_look_at_a_counted_number_of_cards_may_find_none():
+    """Anzrag's Rampage: a creature card among the top X, X the artifacts that died."""
+    (put,) = _figures("Anzrag's Rampage", "yours creature")
+    assert FOUND_EVERY_TIME in put.words
+    # four milled, whatever died
+    (milled,) = [
+        one for one in _figures("Random Encounter", "yours creature") if one.value
+    ]
+    assert FOUND_EVERY_TIME not in milled.words
+
+
+def test_one_card_found_among_several_leaves_no_land_out():
+    # "put a creature, enchantment, or land card from among the milled cards"
+    (put,) = _figures("Bramble Familiar // Fetch Quest", "yours creature")
+    assert A_LAND_LEFT_OUT not in put.words
+    # "a creature card and/or a land card from your hand": one of each
+    words = {
+        word
+        for read in _readout("Michelangelo, Improviser").families
+        for one in read.figures
+        for word in one.words
+    }
+    assert A_LAND_LEFT_OUT in words

@@ -165,6 +165,8 @@ from mtg_utils._analysis.links.life_impact import (
     uses,
 )
 from mtg_utils._analysis.links.mana import card_mana_links
+from mtg_utils._card_ir.crosswalk.core import tag_of
+from mtg_utils._card_ir.crosswalk.reads import fixed_count
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -320,6 +322,12 @@ LANDS_LEFT_OUT = "the land cards it puts onto the battlefield are on no figure"
 #: "or", one of each (Michelangelo, Improviser).
 A_LAND_LEFT_OUT = "a land card it may put onto the battlefield is on no figure"
 ONE_A_USE = "a count the text does not fix read as one card a use (stated)"
+#: "Exile the top X cards of your library, where X is the number of artifacts that were
+#: put into graveyards this turn. You may put a creature card exiled this way ...".
+FOUND_EVERY_TIME = (
+    "HIGH: a card found on every use, among as many cards as a count says: at times"
+    " none"
+)
 UNTIMED = "the supply at the cast turn alone (stated, read low: no wait for a target)"
 
 # ── the quick pass's readings (ADR-0070's amendment "the quick pass: the
@@ -1092,17 +1100,34 @@ def link_arrivals(
         got = _sized(link, card, board, timed=timed, repeat=repeat)
     if (lands := _lands_left_out(link, card)) and any(got.events):
         got = got._replace(marks=(*got.marks, lands))
+    if any(got.events) and _exiles_a_count(link, card):
+        got = got._replace(marks=(*got.marks, FOUND_EVERY_TIME))
     return _as_creatures(got) if link.animated else got
+
+
+def _exiles_a_count(link: EnterLink, card: dict) -> bool:
+    """Whether ``link`` puts a card found among the top cards of your library its line
+    exiles, as many as something counts."""
+    if link.named_by != _FOUND or link.from_zone != "library":
+        return False
+    at = gates.unit_of(card, link)
+    counts = (
+        getattr(effect.node, "count", None)
+        for effect in (at[0].units[at[1]].effects if at else ())
+        if tag_of(effect.node) == "ExileTop"
+    )
+    return any(fixed_count(count) is None for count in counts)
 
 
 def _lands_left_out(link: EnterLink, card: dict) -> str:
     """What a put says that can bring a land beside what this number counts, where no
     land link of the card does (``mana.ManaLink``, kind ``land``): one that names lands
     beside another type, or several permanent cards of any. ``""`` for any other, for
-    cards of a colour (a land has none: CR 202.2b), and for ONE permanent card: the
-    best there is seldom a land."""
+    cards of a colour (a land has none: CR 202.2b), and for ONE permanent card, or one
+    found among several: the best there is seldom a land."""
     one = link.count == _COUNT_ONE or (link.count == _COUNT_UP_TO and link.amount == 1)
-    named = _LAND in link.types and len(link.types) > 1
+    found = one and link.named_by == _FOUND
+    named = _LAND in link.types and len(link.types) > 1 and not found
     several = link.types == (PERMANENT,) and (not one or _looks(link))
     coloured = any(one.partition(":")[0] == _HAS_COLOUR for one in link.narrowed)
     if not (named or several) or coloured or f"{_NON}:{_LAND}" in link.narrowed:

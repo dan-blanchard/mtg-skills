@@ -181,7 +181,7 @@ def test_no_word_where_no_turn_is_lost_to_a_tap(name):
         ("Herd Heirloom", "card draw", "yours", 0.38, 0.58),
         # chapter III .55 a copy by its log, x .75 that die, two cards: .83; scry .38
         ("Fall of Gil-galad", "card draw", "yours", 1.0, 1.4),
-        # .78 casts x .75 x a card, .95 of it drawn: .55
+        # .68 casts by its log x .75 x a card, .95 of it drawn: .48
         ("Rabid Attack", "card draw", "yours", 0.40, 0.58),
     ],
 )

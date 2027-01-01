@@ -51,7 +51,9 @@ from mtg_utils._analysis.links.mana import ManaLink, card_mana_links
 from mtg_utils._analysis.links.supplies import COST_WORDS
 from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
+    ITS_END,
     ITS_HIT,
+    at_instant_speed,
     effect_targets_optional,
     effect_wrapper_field,
     iter_typed_nodes,
@@ -204,6 +206,14 @@ A_TAP_TAKEN_OFF = Err(
 )
 
 
+#: ... on its death that turn: the share is of instants and the like, cast as a creature
+#: was about to die (``data/returns.json``).
+A_DEATH_NOT_ANSWERED = Err(
+    "returns.granted",
+    HIGH,
+    "counted on spells cast in answer to a creature's death, and this one is handed out"
+    " at a time of its own: its creature dies less often that turn",
+)
 #: A trigger handed for one turn to the creature you pick, on its combat damage.
 A_HIT_YOU_PICK = Err(
     "turn_events.hits_player",
@@ -448,16 +458,30 @@ def of_its_bar(card: dict) -> tuple[Err, ...]:
     )
 
 
+def _handed_at_its_own_time(link: object, card: dict) -> bool:
+    """Whether ``link`` is of a trigger on a creature's death that turn which its card
+    cannot hand out as that creature is about to die (a Saga's chapter, a sorcery)."""
+    at = gates.unit_of(card, link)
+    waits = getattr(link, "lent_waits", "") == ITS_END
+    return waits and at is not None and not at_instant_speed(at[0], at[0].units[at[1]])
+
+
 def of_its_taps(card: dict) -> tuple[Err, ...]:
     """What a body with a {T} ability of its own is not charged, or charged in full
-    (``body_presence.charged_for_its_taps``)."""
+    (``body_presence.charged_for_its_taps``): the card's, the one it turns into, or the
+    one it becomes for good."""
+    from mtg_utils._analysis.links import animated, back_face
     from mtg_utils._analysis.links import body_presence as bp
     from mtg_utils._analysis.links.creature_body import card_body
 
-    body = card_body(card)
-    if not (body.creature or body.crew is not None) or not bp.own_taps(card):
-        return ()
-    return (A_TAP_TAKEN_OFF if bp.charged_for_its_taps(body) else ITS_TAPS,)
+    body, taps = card_body(card), bp.own_taps(card)
+    if taps and (body.creature or body.crew is not None):
+        return (A_TAP_TAKEN_OFF if bp.charged_for_its_taps(body) else ITS_TAPS,)
+    woken, turned = animated.becomes(card), back_face.back(card)
+    stays = taps and woken is not None and woken.kind in animated.STAYS_ONE
+    if turned is not None and turned.creature:
+        stays = stays or bp.own_taps(card, back=True)
+    return (ITS_TAPS,) if stays else ()
 
 
 def _of_its_loss(err: Err) -> Err:
@@ -980,6 +1004,7 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     found += [THE_COUNTERS_BEFORE] if _reads_its_power_grown(link, card) else []
     hit = getattr(link, "lent_waits", "") == ITS_HIT
     found += [A_HIT_YOU_PICK] if hit else []
+    found += [A_DEATH_NOT_ANSWERED] if _handed_at_its_own_time(link, card) else []
     found += [A_LOSS_BEFORE_ITS_RETURN] if getattr(link, "put_from", "") else []
     if getattr(link, "hosted", None) is not None:
         found += [A_WEARER_THAT_DIES] if getattr(link, "uncounted_event", ()) else []
