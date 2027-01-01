@@ -186,4 +186,6 @@ def test_nothing_reads_the_number():
         # a land's flying is in its made body: the links alone, never the number
         "_analysis/links/boost_impact.py",
         "_analysis/links/families.py",
+        # the share of a count that finds its target, for the count's word alone
+        "_analysis/value_readout.py",
     ]

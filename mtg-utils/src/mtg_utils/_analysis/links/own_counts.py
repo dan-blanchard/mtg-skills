@@ -1472,8 +1472,8 @@ def said(card: dict, link: object, board: Board, *, found: float = 1) -> str:
     """The count a figure of ``link`` was read by, for a readout: its uses a copy, the
     copies and their sets, with its mark where it is no use of the line's own; ``""``
     where ``board`` or the link's family reads none. ``found``: of those uses, the share
-    the number reads besides, where the line finds what it may aim at
-    (``made_body_impact.found_share``)."""
+    the number reads besides, where the line finds what it may aim at (a permanent made
+    a creature, in place of none)."""
     counted: Use | None = getattr(where_read(card, link, board), "own_use", None)
     entry = _entry(card)
     if counted is None or entry is None:
