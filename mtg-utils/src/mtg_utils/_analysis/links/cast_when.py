@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from mtg_utils._analysis.links import gates, how_many, turn_events
+from mtg_utils._analysis.links import gates, how_many
 from mtg_utils._card_ir.trees import phase_records_for
 
 if TYPE_CHECKING:
@@ -74,25 +74,19 @@ def row_of(card: dict) -> str:
     return _asked(card)[0]
 
 
-def _with_another(card: dict, turn: int) -> float:
-    """The chance that you cast another spell on own turn ``turn`` beside the card: the
-    counted share of your turns with a creature cast that hold a second spell, on a turn
-    with a mana over the card's own (the other spell asks one at least)."""
-    if turn <= float(card.get("cmc") or 0):
-        return 0.0
-    return turn_events.beside_a_creature("spells", 1 + 1, turn)
-
-
 def shares(card: dict, board: Board) -> tuple[float, ...]:
     """The chance, by own turn, that the card's own cast condition lets it be cast in
     that round, empty for a card with none read. A creature that died: on your own turn,
     and on the opponent's too for a card that may be cast there (flash, an instant), as
     counted (``gates.died``; one opponent's turn, carried to a table of more: LOW).
-    Another spell of yours: :func:`_with_another`, your own turns alone (LOW with
-    flash)."""
+    Another spell of yours beside it (``gates._beside_its_cast``): your own turns alone
+    (LOW with flash)."""
     row, record = _asked(card)
     if row == BESIDE_ROW:
-        return tuple(_with_another(card, turn) for turn in range(len(board.reaches)))
+        mana_value = float(card.get("cmc") or 0)
+        turns = range(len(board.reaches))
+        beside = gates._beside_its_cast  # noqa: SLF001
+        return tuple(beside(1 + 1, mana_value, turn) for turn in turns)
     if row:
         core = (record.get("card_type") or {}).get("core_types") or ()
         any_turn = _FLASH in (record.get("keywords") or ()) or "Instant" in core
