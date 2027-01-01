@@ -108,14 +108,23 @@ class LearnedLine:
     option: Option | None = None
     #: The stated share its amount takes, and which way that errs; ``""`` for none.
     word: str = ""
+    #: What :attr:`amount` counts: its family's unit of measure (a permanent tapped and
+    #: an untap step it skips are two: no reader adds them), else :attr:`measure`.
+    unit: str = ""
+    #: The option the whole line is where its event stands in a choice of its own inside
+    #: it ("when this is turned face up, you may tap or untap ...": cast face down, one
+    #: of its two castings, and then one of the two).
+    within: Option | None = None
 
 
 class _Amount(NamedTuple):
-    """One amount of a line, with its :attr:`LearnedLine.option` and ``word``."""
+    """One amount of a line, with its :attr:`LearnedLine.option`, ``word`` and
+    ``unit``."""
 
     amount: float
     option: Option | None = None
     word: str = ""
+    unit: str = ""
 
 
 def _unit_of(card: dict, a: ac.Ability) -> tuple[ConceptTree, AbilityUnit] | None:
@@ -130,6 +139,11 @@ def _whole_line_is(card: dict, a: ac.Ability) -> Option | None:
     """:attr:`LearnedLine.option` of an ability of ``card`` that is one as a whole."""
     found = _unit_of(card, a)
     return option_of(*found) if found else None
+
+
+def _inside(inner: Option | None, outer: Option | None) -> bool:
+    """Whether an event's own option is of another choice than the whole line's."""
+    return bool(inner and outer and inner.choice != outer.choice)
 
 
 def _gives_energy_in(card: dict, a: ac.Ability) -> Option | None:
@@ -237,6 +251,9 @@ def _events(
         for lk in u["links"]
     ]
     events = ac.learned_table()["events"]
+    said = _stated_of(card, board, a)
+    words: dict[tuple[str, Option | None], dict[str, None]] = {}
+    measured: dict[str, str] = {}
     apart: dict[tuple[str, Option | None], float] = {}
     for lk in rows:
         if lk.get("worth") is not False:
@@ -246,6 +263,9 @@ def _events(
                 continue
             at = unit, lk.get("option")
             held = apart.get(at, 0.0)
+            measured[unit] = unit.removeprefix(f"{lk['family']}:{lk['verb']}:")
+            if lk["family"] == fm.EFFECT_EVENTS:
+                words.setdefault(at, {}).update(said.get((lk["verb"], at[1]), {}))
             # what one effect confers is one event, however many links say it ("lose
             # first strike and double strike"), as the family counts it
             conferred = str(lk["verb"]).startswith(ei.CONFERS)
@@ -258,7 +278,23 @@ def _events(
         capped = (one._replace(amount=min(one.amount, *most)) for one in used)
         used = tuple(capped) if most else used
         return used or ((_Amount(0.0),) if a.cls == ac.W else ())
-    return tuple(_Amount(amount, option) for (_unit, option), amount in apart.items())
+    return tuple(
+        _Amount(amount, at[1], "; ".join(words.get(at, ())), measured[at[0]])
+        for at, amount in apart.items()
+    )
+
+
+def _stated_of(
+    card: dict, board: Board, a: ac.Ability
+) -> dict[tuple[str, Option | None], dict[str, None]]:
+    """The stated readings in the events of an ability's own effects, by effect and
+    option (``effect_events_impact.link_events``)."""
+    said: dict[tuple[str, Option | None], dict[str, None]] = {}
+    for link in fm.effect_event_links(card):
+        if link.unit == f"{a.face}|{a.unit}":
+            words = sorted(ei.link_events(card, link, board).words)
+            said.setdefault((link.verb, link.option), {}).update(dict.fromkeys(words))
+    return said
 
 
 def _open_price(unit: AbilityUnit) -> bool:
@@ -539,8 +575,10 @@ def _lines_of(card: dict, board: Board) -> tuple[LearnedLine, ...]:
                     kind.side,
                     kind.measure,
                     one.amount,
-                    option or one.option,
+                    one.option or option,
                     one.word,
+                    one.unit or kind.measure,
+                    option if _inside(one.option, option) else None,
                 )
                 for one in amounts
             ]

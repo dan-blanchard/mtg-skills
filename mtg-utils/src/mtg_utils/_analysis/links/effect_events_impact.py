@@ -163,6 +163,11 @@ TRICKS_TARGET = (
     "stated: a trick's own target is tapped as often as any creature of yours (LOW: its"
     " caster picks the moment)"
 )
+#: An untap of up to so many target creatures by a spell (:func:`_each`).
+AN_ATTACKS_TARGETS = (
+    "stated: as many of its targets as an attack has tapped, as if always cast on a"
+    " turn with one (HIGH: a trick is cast on other turns too, and finds fewer tapped)"
+)
 PICKED_FROM = "counted: a card of the kind in your graveyard, by own turn"
 #: Counters taken off a permanent of theirs (:data:`WITH_COUNTER`).
 COUNTER_THERE = (
@@ -181,6 +186,7 @@ WORDS: tuple[str, ...] = (
     PICKY,
     COUNTER_THERE,
     TRICKS_TARGET,
+    AN_ATTACKS_TARGETS,
     UNREAD_SIDE,
     OPPONENT_DECIDES,
     X_COUNT,
@@ -359,7 +365,8 @@ def link_words(link: EffectEventLink, board: Board) -> frozenset[str]:
         sized = _untapped(link, board, 1) is not None
         out.add(GROUP_TAPPED if sized else GROUP_AS_ONE)
     if link.fewer:
-        out.add(MOST_TARGETS)
+        tapped = link.of_creatures and link.delivery not in _IT_ATTACKS
+        out.add(AN_ATTACKS_TARGETS if tapped else MOST_TARGETS)
     if link.pays:
         out.add(PAID_EACH_TIME)
     if link.waits:
