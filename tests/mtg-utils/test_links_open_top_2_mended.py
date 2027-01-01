@@ -124,6 +124,7 @@ def test_one_option_of_a_choice_says_so_and_its_life_is_on_its_own_line():
     assert 0.05 < points < 0.2
 
 
+# invariant: only a choice's life is said to be one option
 def test_a_lifelink_that_is_no_choices_says_nothing_of_one():
     """Civil Servant gives +1/+0 AND lifelink: no option of anything."""
     (life,) = _figures(testkit.test_card("Civil Servant"), LIFE)

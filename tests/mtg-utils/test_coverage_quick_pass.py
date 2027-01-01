@@ -407,6 +407,7 @@ def test_explore_of_the_opponent_s_maps_is_their_cards():
         ("Spirit Water Revival", "N2", "Waterbend", "covered"),
     ],
 )
+# invariant: a row is corrected here; the code read Spirit Water Revival so before
 def test_a_new_no_value_kind_is_in(name, key, where, card_class):
     """The owner's decisions 78, 84 and 85 and the coordinator's kin under his
     existing rule (decision 88): each kind read off the typed tree."""

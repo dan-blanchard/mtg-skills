@@ -87,6 +87,7 @@ def test_a_mode_that_asks_no_graveyard_leaves_the_other_its_own_chance():
     assert draw_impact._one_target_there(back, scour, LIMITED, 5) == 1
 
 
+# invariant: the one card the rule was made for stays where it was
 def test_one_mana_that_comes_unasked_has_the_use_of_any_extra_mana():
     """Outcaster Trailblazer's one mana comes on turns 3 to 8 whether it is wanted or
     not, one extra mana's .42 to .26 of .915 arrivals (.36 logged)."""

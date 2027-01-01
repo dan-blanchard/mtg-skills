@@ -70,6 +70,7 @@ def _open(name: str) -> dict[str, str]:
         # ``test_links_open_top_2_mended.py``)
     ],
 )
+# invariant: a row is taken out here (Butcher of the Horde's), none is added
 def test_haste_on_arrival_is_that_turn_s_attack(name, low, high):
     assert low < _boosts(name)[GIVEN] < high
     assert _open(name) == {}
