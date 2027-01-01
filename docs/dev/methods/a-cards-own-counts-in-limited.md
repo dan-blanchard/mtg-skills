@@ -358,5 +358,5 @@ Omen's share is counted and not written.
 
 **The marks at phase v0.155.0** (`impact/next-92/write_marks.py`, the last program to write the file): the counting program works a line's
 mark out from the parse, and phase reads four lines otherwise now. No use of the log changed. Geralf, the Fleshwright's second line and
-Luxurious Locomotive's attack are their own logged uses, Sharae of Numbing Depths' draw is held to the printed event, and the discard
-ability of Mjölnir, Hammer of Thor lost its line: phase parks that clause now. Each is under .01% of limited's play.
+Luxurious Locomotive's attack are their own logged uses, Sharae of Numbing Depths' draw is held to the printed event, and "Equip worthy
+{1}" of Mjölnir, Hammer of Thor lost its line: phase parks that clause now. Each is under .01% of limited's play.
