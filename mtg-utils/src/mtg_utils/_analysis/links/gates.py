@@ -46,6 +46,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     fixed_count,
     gating_wrappers,
     is_self_enters_trigger,
+    iter_cost_leaves,
     iter_typed_nodes,
     linked_exile_uses,
     list_field,
@@ -641,6 +642,15 @@ def when(gate: Gate, mana_value: float, board: Board, stays: Stays) -> When | No
             return None  # the card's own player picked the type for it
         share = board.names(tokens) if tokens and board.reads(tokens) else None
         return None if share is None else lambda _turn: share
+    if kind.startswith(holds.ITS_KILLS):
+        return _its_part_of_the_dead(kind, mana_value, board, stays)
+    if kind.startswith(holds.THAT_ONE):
+        one = kind.removeprefix(holds.THAT_ONE)
+        if having.creature_share(one, 1, board) is None:
+            return None
+        return lambda turn: having.group_share(
+            one, having.creature_share(one, turn, board) or 0.0, turn, board
+        )
     if kind == holds.ITS_SADDLED:
         return lambda _turn: float(having.turn_counts()["saddled"])
     if kind == holds.ITS_TAPPED:
@@ -789,8 +799,10 @@ def dungeon_completed(kind: str, looked: str, turn: int) -> float:
 def asked_by(kind: str, card: dict) -> str:
     """The key ``card`` asks ``kind`` by: a completed dungeon is another count for a
     card that ventures into the dungeon itself (CR 701.49a); ``""`` for one that gives
-    the initiative, which ventures each upkeep (CR 727.2): no counted set has one."""
-    if kind != holds.DUNGEON:
+    the initiative, which ventures each upkeep (CR 727.2): no counted set has one; the
+    creatures it kills in combat, by its printed power and its haste, and ``""`` for a
+    card whose own lines deal damage too (Hawkeye, Avenging Archer)."""
+    if kind not in (holds.ITS_KILLS, holds.DUNGEON):
         return kind
     does = {
         str(tag_of(node))
@@ -798,9 +810,64 @@ def asked_by(kind: str, card: dict) -> str:
         for unit in tree.units
         for node in iter_typed_nodes(unit.node)
     }
+    if kind == holds.ITS_KILLS:
+        # what it shoots dies by it as well, and its fights alone would be too few
+        return "" if does & _SHOOTS else _by_its_size(card)
     if does & _INITIATIVE:
         return ""
     return holds.OWN_DUNGEON if does & _VENTURES else kind
+
+
+#: The instructions by which a card deals damage without a fight.
+_SHOOTS = frozenset({"DealDamage", "DamageAll"})
+#: The haste of the card :data:`holds.ITS_KILLS` is asked of, beside its power.
+_HASTY = ", hasty"
+#: A creature dies, yours or theirs: the event of "whenever a creature dies".
+_ANY_DEATH = "dying:leaves_creature+dying:their_creature_leaves"
+
+
+def _by_its_size(card: dict) -> str:
+    """:data:`holds.ITS_KILLS` of ``card``, its printed power behind it (what makes it
+    larger unread: LOW) and :data:`_HASTY` where it attacks the turn it comes (CR
+    702.10b); ``""`` for one with no power."""
+    from mtg_utils._analysis.links.creature_body import card_body
+    from mtg_utils._analysis.links.deaths import has_haste
+
+    power = card_body(card).power
+    hasty = any(has_haste(tree) for tree in trees_for(card)[:1])
+    return f"{holds.ITS_KILLS}{power}{_HASTY * hasty}" if power else ""
+
+
+def _its_part_of_the_dead(
+    kind: str, mana_value: float, board: Board, stays: Stays
+) -> When | None:
+    """Of the creatures that die in a round, by own turn, the part the card fought and
+    is large enough to kill (``Board.combat_rate``: as it attacks and is blocked, and as
+    it blocks); one it hurt and something else finished is in neither (LOW). ``None``
+    for a ``kind`` that names no size (:func:`_by_its_size`)."""
+    from mtg_utils._analysis.links import how_often
+    from mtg_utils._analysis.links.impact import arrival_profiles
+
+    size, comma, _ = kind.removeprefix(holds.ITS_KILLS).partition(_HASTY)
+    if not size:
+        return None
+    out: dict[int, float] = {}
+    fought: dict[int, float] = {}
+    for came, turns in arrival_profiles(mana_value, board, stays):
+        for turn, weight in turns:
+            ready = turn > came or bool(comma)
+            fights = board.combat_rate("damage_creature", attacking=ready)
+            out[turn] = out.get(turn, 0.0) + weight
+            fought[turn] = fought.get(turn, 0.0) + weight * fights
+    died_at = how_often.Event(row=_ANY_DEATH)
+
+    def share(turn: int) -> float:
+        dead = sum(how_often.on_turn(died_at, board, turn))
+        if not dead or not out.get(turn):
+            return 0.0
+        return min(1.0, board.killable(int(size)) * fought[turn] / out[turn] / dead)
+
+    return share
 
 
 @functools.cache
@@ -1289,6 +1356,45 @@ def _of_its_other_arm(kind: str, least: int, card: dict, link: object) -> Gate |
     return replace(gate, own=1 - share if kind != named else share)
 
 
+_ENTERS, _ONE_OF_YOURS = "triggered:enters", ("one", "yours")
+
+
+def _in_its_own_role(kind: str, least: int, card: dict) -> Gate | None:
+    """The gate of "if you control an enchanted creature" on a card that puts a Role (an
+    Aura token) on one of yours as it enters: over its turns, that there was one to put
+    it on (``boost_impact.pick_reach``) and that this one is still there as the turn
+    begins (CR 704.5m: the Role goes with it). Another card's Aura is not in it (LOW).
+    ``None`` for a card that puts none."""
+    from mtg_utils._analysis.links.boost_impact import card_boost_links, pick_reach
+    from mtg_utils._analysis.links.impact import (
+        LIMITED,
+        _own_stay,
+        arrival_profiles,
+        printed_value,
+        stays_as,
+    )
+
+    if least != 1 or f"{holds.WEARS}:Aura" not in kind.split(having.AND):
+        return None
+    roles = [
+        one
+        for one in card_boost_links(card)
+        if one.token
+        and one.delivery == _ENTERS
+        and (one.who, one.side) == _ONE_OF_YOURS
+    ]
+    if not roles:
+        return None
+    turns = found = 0.0
+    for came, out in arrival_profiles(printed_value(card), LIMITED, stays_as(card)):
+        put = pick_reach(roles[0], card, LIMITED, came)[0]
+        for turn, weight in out:
+            if turn > came:
+                stays = _own_stay(LIMITED, "creature", turn - 1 - came, came)
+                turns, found = turns + weight, found + weight * put * stays
+    return Gate(kind, least, own=found / turns) if turns else None
+
+
 #: The zone a card leaves, as phase names it.
 _YARD = "Graveyard"
 #: A card of yours left your graveyard this turn, and the event others' cards bring.
@@ -1428,6 +1534,8 @@ def _gate(cond: object, card: dict, link: object) -> Gate | None:
     out = stays == "creature" and getattr(link, "delivery", "") != "spell" and not afar
     if brings_its_own(kind, card, link):
         return _of_its_other_arm(kind, least, card, link)
+    if (role := _in_its_own_role(kind, least, card)) is not None:
+        return role
     static = getattr(link, "delivery", "") == "static"
     if kind.endswith(holds.ITS_TAPPED) and (static or not out):
         return None  # an attack taps a creature on its own turn: nothing else is read
@@ -1880,6 +1988,11 @@ def held_by_its_count[L](link: L, card: dict) -> L:
     if "rate_event" in names:
         one = replace(one, rate_event="")
     waits = getattr(one, "waits_for", ())
+    if waits and (at := unit_of(card, link)) is not None:
+        # a price was there at every use it counts
+        price = _one_to_pay(at[0].units[at[1]], card, link)
+        waits = tuple(gate for gate in waits if gate != price)
+        one = replace(one, waits_for=waits)
     if any(arm.kind in ("instead", "otherwise") for arm in getattr(one, "branch", ())):
         return one
     if any(g.kind == GROWING for g in waits):
@@ -2313,6 +2426,35 @@ def of_its_modes(link: object, card: dict) -> Gate | None:
     return None
 
 
+def _one_to_pay(unit: AbilityUnit, card: dict, link: object) -> Gate | None:
+    """What the price of an ability asks for ("Sacrifice another Goblin"): that you have
+    a creature of that type, the card itself where it may be the one, or it is not used
+    at all. ``None`` for a price of no one creature type, and of a type the card's own
+    text makes."""
+    from mtg_utils._analysis.links.boost_impact import is_named
+    from mtg_utils._analysis.links.impact import stays_as
+    from mtg_utils._analysis.links.token_counts import gives_kind
+
+    many = getattr(link, "sacrifices", 0)
+    if unit.origin != "ability" or not many:
+        return None
+    given = [
+        getattr(leaf, "target", None)
+        for cost in unit.costs
+        for leaf in iter_cost_leaves(cost.node)
+        if tag_of(leaf) == "Sacrifice"
+    ]
+    held = holds.kind_held(given[0], anyones=True) if len(given) == 1 else None
+    if held is None:
+        return None
+    kind = held[0].removeprefix(having.CREATURE + having.AND)
+    if not having.is_creature_type(kind) or gives_kind(card, kind.partition(":")[2]):
+        return None
+    out = stays_as(card) == "creature" and not getattr(link, "graveyard", False)
+    itself = out and not held[1] and is_named((kind,), cast("Any", link), card)
+    return Gate(kind, many, out=out, itself=itself, to_use=True)
+
+
 def modes_open(link: object, card: dict, board: Board) -> When | None:
     """:func:`of_its_modes` by own turn (:func:`when`), for a number whose links carry
     no gates of their own."""
@@ -2370,8 +2512,9 @@ def on[L](link: L, card: dict) -> L:
     arm = _arm(one)
     given = arm is not None and arm.arm == "taken"
     if not (one.conditional or arm):
-        modes = of_its_modes(link, card)
-        return replace(one, waits_for=(modes,)) if modes else link
+        asked = of_its_modes(link, card), _one_to_pay(tree.units[index], card, link)
+        asked = tuple(gate for gate in asked if gate)
+        return replace(one, waits_for=asked) if asked else link
     if row := _attack_row(tree.units[index], one):
         from mtg_utils._analysis.links import how_often
 

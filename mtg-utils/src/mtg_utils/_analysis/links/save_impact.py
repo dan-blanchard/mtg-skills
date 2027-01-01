@@ -68,6 +68,7 @@ from mtg_utils._analysis.links import ability_boost_impact as abi
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import (
+    gates,
     having,
     how_many,
     how_often,
@@ -755,7 +756,9 @@ def _out_of_its_sweep(link: ProtectionLink, card: dict, board: Board) -> Save:
         (t, q * sum(board.at_least(_YOURS, n + 1, t) for n in range(len(kicks))))
         for t, q in turns
     ]
-    kept = min(sum(q for _t, q in each), impact(card, board, _YOURS)[0])
+    # (the count of what it was logged to take of yours has the kept ones out already)
+    swept = impact(card, replace(board, own_counts=False), _YOURS)[0]
+    kept = min(sum(q for _t, q in each), swept)
     got = Save(
         SWEEP_ROW,
         link.unit,
@@ -816,7 +819,7 @@ def _of_a_kind(b: BoostLink) -> bool:
 
 
 def _covers(
-    link: ProtectionLink, b: BoostLink | None, board: Board
+    link: ProtectionLink, b: BoostLink | None, card: dict, board: Board
 ) -> tuple[Callable[[int], float], Callable[[int], float], int]:
     """(the share of a round the save covers on the own turn ``u`` its source arrives
     on, on own turn ``u`` after it, a chapter's lag). An activation's mana is held on
@@ -824,33 +827,47 @@ def _covers(
     that asks mana covers nothing of that round; one that asks NONE covers it as any
     other (:func:`_ready`): the share of
     your lands' mana a held ability may take (``Board.spare_mana``) over what it
-    asks. A trigger covers the turn it comes on. A condition is at the board's one
-    condition value."""
+    asks. A trigger covers the turn it comes on. A condition is as often so as its
+    counts say on that turn (:func:`_is_so`)."""
     half = abi.ability_boost_rates()["read"]["half_round"][_TURN]
-    held = (link, b) if b is not None else (link,)
-    given = board.conditional if any(x.conditional for x in held) else 1.0
-    if b is not None and _of_a_kind(b):
-        given *= qp.factor(qp.row(_KIND_ROW))
+    so = _is_so(link, b, card, board)
+    kind = qp.factor(qp.row(_KIND_ROW)) if b is not None and _of_a_kind(b) else 1.0
     if link.lasting == _ACTIVATED or b is None:
         asked = float(link.mana or 0)
-        f = half[_OPP] * given
+        f = half[_OPP] * kind
         there = _to_give(link, b, board) if link.gives_up else lambda _u: 1.0
 
         def later_on(u: int) -> float:
             fits = min(1.0, u * board.spare_mana / asked) if asked else 1.0
-            return f * there(u) * fits
+            return f * so(u) * there(u) * fits
 
         ready = _ready(link)
         return (lambda u: later_on(u) if ready else 0.0), later_on, 0
     first, later, lag = _comes(b) or (0.0, 0.0, 0)
-    f = half[_OWN] * given
+    f = half[_OWN] * kind
     if later < 0:
         event = b.rate_event
         if b.who != "one" and isinstance(event, how_often.Event):
             # a second one the same turn protects the same creatures again
             event = replace(event, once=True)
-        return (lambda _u: f * first), (lambda u: f * _comes_on(event, board, u)), lag
-    return lambda _u: f * first, lambda _u: f * later, lag
+        return (
+            (lambda u: f * so(u) * first),
+            (lambda u: f * so(u) * _comes_on(event, board, u)),
+            lag,
+        )
+    return lambda u: f * so(u) * first, lambda u: f * so(u) * later, lag
+
+
+def _is_so(
+    link: ProtectionLink, b: BoostLink | None, card: dict, board: Board
+) -> Callable[[int], float]:
+    """How often by own turn what a save's line asks is so, 1 where it asks nothing: as
+    the boost of the same line reads it ("whenever Luke Cage attacks ALONE":
+    ``gates.by_turn``), at the board's one condition value where no file counts it."""
+    asks = next((x for x in (b, link) if x is not None and x.conditional), None)
+    if asks is None:
+        return lambda _u: 1.0
+    return gates.by_turn(asks, card, board)[1]
 
 
 def _comes_on(event: object, board: Board, turn: int) -> float:
@@ -918,7 +935,7 @@ def _by_use(link: ProtectionLink, card: dict, board: Board) -> Save:
         if (lk.ability, lk.protects) == (link.ability, link.protects)
         and not use_word(lk, card)
     )
-    first, later, lag = _covers(link, b, board)
+    first, later, lag = _covers(link, b, card, board)
     # a colour or a card type named in answer: the share of the answers that have one
     of = _of_the_answers(link)
     share_row = pi.QUALITY_ROW if pi.chosen(link) is None else pi.CHOSEN_ROW

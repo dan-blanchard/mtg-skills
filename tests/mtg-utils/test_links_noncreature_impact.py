@@ -530,7 +530,8 @@ def test_the_code_holds_no_input_number_of_its_own():
 def test_nothing_reads_the_number():
     """Read by nothing on the swap loop's path: the families registry reads it for
     the proof kit's coverage row and the value readout (``deck-tune --values``), and
-    the payments module, which the registry alone imports, reads its supply."""
+    the payments module, which the registry and the mana that had a use import, reads
+    its supply."""
     root = pathlib.Path(inspect.getfile(noncreature_impact)).parents[2]
     readers = sorted(
         str(path.relative_to(root))
@@ -545,10 +546,13 @@ def test_nothing_reads_the_number():
         "_analysis/links/ability_classes.py",  # its zero answer, for the meter
         # the draw a permanent put on a library costs its owner; the registry reads it
         "_analysis/links/draw_impact.py",
+        # a search for each land its own removal destroyed
+        "_analysis/links/effect_events_impact.py",
         "_analysis/links/families.py",
         "_analysis/links/fight_impact.py",  # a fight's casts; the registry reads it
         "_analysis/links/having.py",  # how many nonbasic lands you control
         "_analysis/links/impact.py",  # how often a card sacrifices itself (own_end)
+        "_analysis/links/life_impact.py",  # a mode's life asks that its target is there
         "_analysis/links/paid.py",
         # the other kind a victim may give up; the removal number reads it
         "_analysis/links/picks.py",

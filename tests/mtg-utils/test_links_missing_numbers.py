@@ -74,7 +74,9 @@ def _figure(name: str, family: str, part: str) -> float:
         ("Coerced to Kill", "creatures taken", "yours: the body gained", 3.2, 4.2),
         # one front face, which phase's card data lists twice
         ("Scavenger Regent", "protection", "yours", 0.12, 0.18),
-        ("Bloomvine Regent", LIFE, "yours", 1.3, 1.8),
+        # its creature is .844 casts x .69 (.31 were the Omen, its own share): 3 life
+        # a coming
+        ("Bloomvine Regent", LIFE, "yours", 1.9, 2.25),
     ],
 )
 def test_the_figure_is_the_one_worked_by_hand(

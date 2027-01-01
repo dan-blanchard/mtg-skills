@@ -34,6 +34,7 @@ from mtg_utils._card_ir.crosswalk.boosts import named_object
 from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
     bars_the_fight,
+    effect_target_count,
     effect_wrapper_field,
     filter_predicates,
     final_chapter,
@@ -95,6 +96,9 @@ class TakeLink(MillLink):
     #: Where the power it may take is told against the card's own: how much more than
     #: that power it may be ("with lesser power": one less).
     over_own: int | None = None
+    #: The mana value that all the creatures one use takes may have together ("up to two
+    #: target creatures with total mana value 6 or less"); ``None`` where none is said.
+    total: int | None = None
     #: The power that bound prints itself: the counters its own line has just put on an
     #: Army ("power less than or equal to the amassed Army's power").
     army: int | None = None
@@ -152,6 +156,20 @@ def _its_army(unit: AbilityUnit, target: object) -> int | None:
     return made[0] if len(made) == 1 else None
 
 
+def _how_many(unit: AbilityUnit, node: object) -> tuple[int, int | None]:
+    """How many creatures one use of ``node`` takes at most, and their total mana value
+    (:attr:`TakeLink.total`); one alone under any other bound on them together."""
+    many = effect_target_count(unit.node, node)
+    bounds: Any = effect_wrapper_field(unit.node, node, "target_constraints")
+    if not (many > 1 and isinstance(bounds, (list, tuple)) and bounds):
+        return many, None
+    most = fixed_count(bounds[0].value) if tag_of(bounds[0]) == "Total" else None
+    read = len(bounds) == 1 and most is not None
+    if not read or (bounds[0].property, bounds[0].comparator) != ("ManaValue", "LE"):
+        return 1, None
+    return many, most
+
+
 def _over_own(target: object) -> int | None:
     """:attr:`TakeLink.over_own` of the filter ``target``."""
     for asked in list_field(target, "properties"):
@@ -204,9 +222,12 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[TakeLi
         # (not "permanent you own but don't control": yours, back again)
         any_kind = facts["creature"] or facts["types"] == ("Permanent",)
         any_kind = any_kind and "Owned" not in filter_predicates(target)
+        count, total = _how_many(unit, node)
         out.append(
             replace(
                 base,
+                count=count,
+                total=total,
                 option=option_of(tree, unit, node=node),
                 lasts=FOR_GOOD
                 if held is None

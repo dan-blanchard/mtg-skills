@@ -307,6 +307,11 @@ LOYALTY = "unsized: damage of a size nobody knows to a planeswalker"
 #: and of yours at your own. A ZERO ANSWER (``ability_classes.ZERO_ANSWERS``).
 NO_LOSS = "0: damage to a battle takes nothing from its controller (CR 310.12b)"
 UNREAD = "unsized: a narrowing the supply cannot read"
+#: What a removal of "target permanent that's one or more colors" says of its figure.
+CREATURES_ALONE = (
+    "LOW: its creatures alone: what else it may take, by a colour, a name, a mana"
+    " value or a turn, no count holds"
+)
 RIDER = "unsized: a rider on one object"
 #: "Destroy up to one Equipment attached to that creature" (Light of Judgment): the
 #: creature is the line's own choice and the Equipment comes with it (CR 301.5), so
@@ -1966,6 +1971,18 @@ def counted_links_of_the_removal_number(card: dict, side: Side) -> list[DeathLin
         for link in removal_counted_links(card, share=side_share(side))
         if reads_link(link, side) and isinstance(admitted(link), Admitted)
     ]
+
+
+def reads_creatures_alone(card: dict, side: Side) -> bool:
+    """Whether a removal of ``card`` names permanents of other kinds beside its
+    creatures by a narrowing the supply cannot read (:data:`CREATURES_ALONE`); an
+    "artifact creature" is no other kind."""
+    return any(
+        reads_link(link, side)
+        and admitted(link) == UNREAD
+        and not any(token.startswith("Type:") for token in link.narrowed)
+        for link in removal_counted_links(card, share=side_share(side))
+    )
 
 
 def permanents_removed(

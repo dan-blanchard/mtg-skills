@@ -335,8 +335,9 @@ def test_a_token_that_lives_by_its_counters_stays_beside_them_by_kind():
     """A 0/0 kept alive by a printed number of +1/+1 counters (Additive Evolution's
     three) or by its maker's own raise (Master of Waves' +1/+1 on Elementals): what
     keeps it alive is the boost number's, so the body under it is read by its kind, as
-    a 1/1 of the small band, never as a 0/1 on the curve."""
-    for name, worth in (("Additive Evolution", 4.391), ("Master of Waves", 14.303)):
+    a 1/1 of the small band, never as a 0/1 on the curve. The Master's leave with him:
+    by hand .65 to .75 of the 14.3 they are worth if they stayed."""
+    for name, worth in (("Additive Evolution", 4.391), ("Master of Waves", 9.715)):
         card = test_card(name)
         (link,) = card_token_body_links(card)
         assert lives_by_more(link)

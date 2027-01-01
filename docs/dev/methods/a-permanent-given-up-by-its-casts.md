@@ -5,7 +5,7 @@ files:
 kind: measured
 script: outside the repo, impact/mend-judged-top-price/left.py (its plan is plan.md there) and write_given.py
 sha256:
-  - 368c04ecace9dd82ba4b2e637843c7d7c449173013c5a60148af2d817da2da57
+  - cb0aace112c80a589f9000680c0a7868cfd9c61c1420d6e1bd8b779c2882708d
 ---
 
 ## WHAT IT DOES
@@ -15,6 +15,10 @@ that is a sacrifice, CR 702.33a; emerge, CR 702.119a; "sacrifice a creature or p
 over its own set's logged limited games; who won is never read. Where the payment saves mana, the mana spent that turn tells, less
 the turn's other spells as printed; else a permanent that could be given is gone at the turn's end, less the same on the casts of
 plain removal with as many of them on like turns. `links/ways.given_up_at` reads it, on boards that read the cards' own counts.
+
+The five Flares of one cycle ("you may sacrifice a nontoken ... creature rather than pay this spell's mana cost", CR 118.9) were counted
+later, on every cast (`impact/recount-2`, before it `impact/count-2`): by the creature that is gone, .11 (Flare of Cultivation) to .60;
+by the mana .003 to .031 more. Flare of Duplication has 424 casts: thin.
 
 ## WHY NOTHING WE HAVE CAN DO IT
 

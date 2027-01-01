@@ -55,7 +55,7 @@ from mtg_utils._analysis.links.answers import NO_CONDITION
 from mtg_utils._analysis.links.boost_impact import before_its_other_arm, holding
 from mtg_utils._analysis.links.boosts import PAID_THEN, BoostLink
 from mtg_utils._analysis.links.cost_impact import own_casts
-from mtg_utils._analysis.links.deaths import _narrowing
+from mtg_utils._analysis.links.deaths import _narrowing, card_leave_links
 from mtg_utils._analysis.links.draw_impact import (
     IN_YOUR_HAND,
     UNREAD_FILTER,
@@ -81,7 +81,10 @@ from mtg_utils._analysis.links.effect_events import (
 from mtg_utils._analysis.links.how_many import PERMANENT, answered, board_counts, levels
 from mtg_utils._analysis.links.impact import (
     arrival_profiles,
+    card_link_impact,
     cast_by,
+    impact,
+    outcomes_chance,
     outcomes_weighed,
     printed_value,
     rated_by_its_stay,
@@ -763,6 +766,34 @@ def _bought(card: dict, link: EffectEventLink, board: Board) -> float | None:
     return max(made, default=None)
 
 
+#: phase's verb of a removal's every-target form, paid by its overload cost.
+_OVERLOAD = "Overload"
+
+
+def taken_before(card: dict, link: EffectEventLink, board: Board) -> float | None:
+    """How many permanents of an opponent's the instruction before ``link``'s takes over
+    a game, where ``link`` is done once for each of them by its controller
+    (:attr:`EffectEventLink.done_to`: "for each land destroyed this way, its controller
+    may search"): the removal's own figure; ``None`` where it is not."""
+    if not link.done_to:
+        return None
+    from mtg_utils._analysis.links import noncreature_impact as nc
+
+    before = [one for one in card_leave_links(card) if link.done_to == one.instruction]
+    if not before:
+        return None
+    if len(before) > 1 and any(one.verb == _OVERLOAD for one in before):
+        # one target or each (CR 702.96a): the ways to cast it share out one cast,
+        # and the removal's own figure sums them
+        return abs(impact(card, board, THEIRS)[0])
+    return max(
+        abs(card_link_impact(card, one, board, THEIRS))
+        if one.creature
+        else nc.link_events(card, one, board, THEIRS)
+        for one in before
+    )
+
+
 def link_events(card: dict, link: EffectEventLink, board: Board) -> LinkEvents:
     """``link``'s events over a game on ``board``, per seen copy, each side (the
     module docstring): 0 with its word where the number leaves it unsized
@@ -771,6 +802,8 @@ def link_events(card: dict, link: EffectEventLink, board: Board) -> LinkEvents:
     if word:
         return LinkEvents(word=word)
     each = _bought(card, link, board)
+    if each is None:
+        each = taken_before(card, link, board)
     if each is None:
         each = sum(
             q * _each(card, link, board, turn) for turn, q in _uses(link, card, board)
@@ -809,6 +842,11 @@ class Events:
 CONFERS = ("GenericEffect", "ApplyPerpetual", "AddRestriction")
 
 
+#: The outcomes the rules give their chance (a coin's side, CR 705.1; a die's row, CR
+#: 706.1a): no count of a line's uses says which one came.
+_BY_CHANCE = frozenset({"flip", "die"})
+
+
 def events(
     card: dict, board: Board, links: Sequence[EffectEventLink] | None = None
 ) -> Events:
@@ -831,7 +869,10 @@ def events(
     parts = []
     for verb, side in keys:
         sized = [
-            (getattr(got, side), rated_by_its_stay(_as_a_line(link)))
+            (
+                getattr(got, side) * outcomes_chance(link, board, _BY_CHANCE),
+                rated_by_its_stay(_as_a_line(link)),
+            )
             for link, got in read
             if link.verb == verb and getattr(got, side)
         ]
@@ -839,7 +880,7 @@ def events(
         if verb.startswith(CONFERS):
             apart = [(got, _once_more(link)) for got, link in apart]
         else:
-            apart = outcomes_weighed(apart, board, frozenset(), card=card)
+            apart = outcomes_weighed(apart, board, _BY_CHANCE, card=card)
         parts.append(((verb, side), sum_by_ability(apart, event_rate=board.event_rate)))
     asked: dict[str, float] = {}
     for link, _got in read:

@@ -2005,22 +2005,26 @@ def test_the_players_own_moments_are_timed():
 
 def test_the_timed_sweep_is_read_only_inside_its_measured_population():
     """The cast board was measured on creature sweeps of the whole board,
-    every narrowing read, a fixed or chosen amount, one face (a modal spell's
-    sweep mode at its measured share): "with the same name" (Bile Blight) and
-    an omen's face (Exude Toxin) are outside it; "all creatures and Spacecraft" (Beyond the Quiet)
-    and a chosen X (Toxic Deluge) inside."""
+    every narrowing read, a fixed or chosen amount (a modal spell's sweep mode at its
+    measured share): "with the same name" (Bile Blight) and a back face's, which comes
+    as the card turns over, are outside it; "all creatures and Spacecraft" (Beyond the
+    Quiet), a chosen X (Toxic Deluge) and an omen's face (Exude Toxin), cast for itself
+    like any sweep, inside."""
     from mtg_utils._analysis.links.impact import _timed_sweep
 
     def sweep(name):
         return next(lk for lk in counted_links(test_card(name)) if lk.reach == "all")
 
+    assert not _timed_sweep(sweep("Bile Blight"), COMMANDER)
     for name in (
-        "Bile Blight",
+        "Beyond the Quiet",
+        "Toxic Deluge",
+        "Wrath of God",
         "Scavenger Regent // Exude Toxin",
     ):
-        assert not _timed_sweep(sweep(name), COMMANDER), name
-    for name in ("Beyond the Quiet", "Toxic Deluge", "Wrath of God"):
         assert _timed_sweep(sweep(name), COMMANDER), name
+        turned = replace(sweep(name), back_face=True)
+        assert not _timed_sweep(turned, COMMANDER), name
 
 
 @pytest.mark.parametrize(
@@ -2050,23 +2054,24 @@ def test_the_timed_sweep_is_read_only_inside_its_measured_population():
             True,
             # at Finality's own six mana, not both halves' eight (CR 709.3a): a spell of
             # six is cast .658 for .526 of the copies seen, .433 for .455, .567 for .645
-            (0.996, 0.501, 2.230),
+            # by hand .658 x the 2.85 a board waited for holds, nearly all of them dead
+            (1.873, 0.862, 3.926),
         ),
         (
             "Invasion of Fiora // Marchesa, Resolute Monarch",
             True,
-            # "choose one or both": every legendary creature .084 / .060 / .270 and every
-            # other one .802 / .568 / 2.567
-            (0.886, 0.628, 2.837),
+            # "choose one or both": every legendary creature and every other one, a board it
+            # waited for (.886 / .628 / 2.837 on the average one), by hand 1.7 on limited
+            (1.610, 1.025, 4.874),
         ),
     ],
 )
 def test_a_token_the_card_makes_is_no_face_of_it(name, faces, expected):
     """``trees_for`` holds the tree of a token a card makes beside the card's
     own (``trees._known_token_trees``); that tree is no face of the card, so
-    a one-face card that makes a token is timed like any one-face sweep and
-    a card of two faces is not (``DeathLink.faces``, read off its phase face
-    records). Each removal number is pinned on the real boards to 3% around
+    a one-face card that makes a token is timed like any one-face sweep, and so
+    is the sweep of a card of two faces (``DeathLink.faces``, read off its phase
+    face records) that comes with the face's own cast. Each removal number is pinned on the real boards to 3% around
     its value: before the fix Ral read 0.581 / 0.678 / 1.682 and Terisiare's
     Devastation 0.692 / 0.709 / 3.168, outside them; Ral's is checked by hand
     on the on-curve boards in the test below."""
@@ -2079,9 +2084,7 @@ def test_a_token_the_card_makes_is_no_face_of_it(name, faces, expected):
     sweeps = [lk for lk in counted_links(card) if lk.reach == "all" and lk.creature]
     assert sweeps
     for sweep in sweeps:
-        assert _timed_sweep(sweep, imp.COMMANDER) is not faces
-        # the flag alone denies a two-faced card's sweep its timing
-        assert _timed_sweep(replace(sweep, faces=False), imp.COMMANDER)
+        assert _timed_sweep(sweep, imp.COMMANDER)
     for board, value in zip(
         (imp.LIMITED, imp.BRAWL, imp.COMMANDER), expected, strict=True
     ):

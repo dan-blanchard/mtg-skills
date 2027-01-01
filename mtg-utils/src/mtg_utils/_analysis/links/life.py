@@ -567,7 +567,8 @@ class LifeLink:
     repeatable: bool
     #: How many permanents hold a handed-out ability, by the key of the count
     #: (``how_many.THEIR_DEAD``) where it is what the same ability has just put there
-    #: ("They are Food artifacts with ..." — Supper for Spiders), else ``""``.
+    #: ("They are Food artifacts with ..." — Supper for Spiders), or each of your
+    #: attackers (``having.ATTACKING``), else ``""``.
     holders: str = ""
     #: Whose creatures' deaths the delayed trigger it stands in goes off on, each of
     #: them ("Whenever a creature dies this turn, you gain 1 life"), else ``()``.
@@ -583,6 +584,10 @@ class LifeLink:
     #: player or planeswalker" (Goblin Bomb) and the player or planeswalker
     #: an attacker attacks.
     creature_target: bool = False
+    #: Whether damage at a target its controller picks goes to another than those its
+    #: ability named before it ("4 damage to any target and 3 damage to each of up to
+    #: two other targets"): no player takes both.
+    other_target: bool = False
     #: For a loss of a player the ability targets, whether the same target draws the
     #: ability's cards ("Target player draws two cards and loses 2 life"): one player
     #: takes both halves (CR 115.1), so the loss is on the side the cards are.
@@ -1131,6 +1136,10 @@ def _recipient(read: _Read, node: TypedMirrorNode) -> object:
     return recipient
 
 
+#: What phase says of a target that is none of those its ability named before it.
+_ANOTHER_TARGET = "OtherThanEarlierTargets"
+
+
 def _damage_player(read: _Read, node: TypedMirrorNode) -> tuple[str, bool] | None:
     """``(whose, any_target)`` of damage that can reach a player (CR 120.1,
     ``reads.effect_reaches_player``), ``None`` for damage that cannot, or
@@ -1454,6 +1463,8 @@ def _step_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
                 any_target=any_target,
                 creature_target=any_target
                 and _can_be_a_creature(_recipient(read, node)),
+                other_target=any_target
+                and _ANOTHER_TARGET in filter_predicates(_recipient(read, node)),
                 per_player=not any_target and _per_player(read, node),
             )  # fmt: skip
             yield _never_replaced_at_a_player(read, link)
@@ -1814,6 +1825,10 @@ class Granted:
     token: object = None
     #: Whether what has it is the one object the card is attached to.
     borne: bool = False
+    #: Whether each creature of yours has it for the turn, and it goes off as that
+    #: creature attacks ("creatures you control gain 'Whenever this creature attacks,
+    #: you gain 1 life'").
+    each_attacker: bool = False
 
 
 def granted_roots(tree: ConceptTree, unit: AbilityUnit) -> Iterator[Granted]:
@@ -1872,6 +1887,11 @@ def granted_roots(tree: ConceptTree, unit: AbilityUnit) -> Iterator[Granted]:
                 kind == "granted"
                 and unit.origin == "static"
                 and how_often.on_its_bearer(given_to),
+                unit.origin != "static"
+                and filter_controller(given_to) == "You"
+                and plain_creatures(given_to)
+                and getattr(body, "mode", None) == "Attacks"
+                and tag_of(getattr(body, "valid_card", None)) == "SelfRef",
             )
 
 
@@ -1949,7 +1969,9 @@ def _granted_links(
                     ends=granted.own_death,
                     theirs=holder == "theirs",
                 ),
-                holders=how_many.THEIR_DEAD if theirs else "",
+                holders=how_many.THEIR_DEAD
+                if theirs
+                else having.ATTACKING * granted.each_attacker,
                 branch=made + link.branch,
             )
 

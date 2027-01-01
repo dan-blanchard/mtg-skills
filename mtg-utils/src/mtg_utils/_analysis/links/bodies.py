@@ -73,6 +73,7 @@ from mtg_utils._analysis.links.token_counts import (
     SECOND_SPELL,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
+    PROTECTIVE_KEYWORDS,
     amount_factor,
     earthbend_effects,
     effect_is_delayed,
@@ -1207,6 +1208,9 @@ class MadeBodyLink:
     #: The body's flying class (:data:`FLIES`, else :data:`NEITHER`): a token's
     #: printed keywords.
     fly: str = NEITHER
+    #: Whether the token is printed with a keyword that keeps it out longer (hexproof,
+    #: indestructible: ``reads.PROTECTIVE_KEYWORDS``): a word, which no number reads.
+    kept: bool = field(default=False, compare=False)
     #: How long an animated body is a creature: :data:`FOR_A_TURN` (until end of
     #: turn), :data:`FOR_A_ROUND` (until your next turn), ``""`` for good, or for as
     #: long as something holds.
@@ -2084,6 +2088,7 @@ def _counted_bodies(
             turned=tag == "Incubate" and _turns_it(tree, unit, node),
             own_power=not token and _own_power(node),
             fly=next((f for f in FLIES if f in words), NEITHER),
+            kept=bool(PROTECTIVE_KEYWORDS.intersection(words)),
             conditional=bool(facts["conditional"]) and not (found or in_place),
             in_place=in_place,
             waits_for=found,

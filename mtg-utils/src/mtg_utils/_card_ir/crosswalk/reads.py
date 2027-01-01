@@ -9397,12 +9397,18 @@ def _named_death_ids(root: object) -> frozenset[int]:
     named = {"ParentTarget"}
     if getattr(root, "kind", None) == "Spell":
         named.add("SelfRef")
+
+    def is_named(filt: object) -> bool:
+        # "when it dies under your control": the named one, and whose it is
+        arms = list_field(filt, "filters") if tag_of(filt) == "And" else (filt,)
+        return any(tag_of(arm) in named for arm in arms)
+
     return frozenset(
         id(inner)
         for delayed in iter_typed_nodes(root)
         if tag_of(delayed) == "CreateDelayedTrigger"
         and tag_of(when := getattr(delayed, "condition", None)) == "WhenDies"
-        and tag_of(getattr(when, "filter", None)) in named
+        and is_named(getattr(when, "filter", None))
         for inner in iter_typed_nodes(delayed)
         if inner is not delayed
     )

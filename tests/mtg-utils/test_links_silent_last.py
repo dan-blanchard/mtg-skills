@@ -36,7 +36,8 @@ def _silent(card):
         # casts, promised on .4576 and .4198
         (test_card("Peerless Recycling"), "GiftDelivery", 0.358, 0.281),
         (test_card("Blooming Blast"), "GiftDelivery", 0.328, 0.257),
-        (test_card("Path to Exile"), _THEIRS, 0.781, 0.648),
+        # one search for each creature of theirs it exiles, not one a cast
+        (test_card("Path to Exile"), _THEIRS, 0.723, 0.579),
         # one of mana value 3: .763 / .595, a Food on .3189
         (test_card("Nocturnal Hunger"), "GiftDelivery", 0.243, 0.190),
         # two energy a cast, and none of its own abilities spends it

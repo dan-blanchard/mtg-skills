@@ -123,6 +123,7 @@ from mtg_utils._analysis.links.boosts import (
     card_boost_links,
     folded_keywords,
 )
+from mtg_utils._analysis.links.choices import is_casting
 from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.impact import (
     PASSED_STEPS,
@@ -2574,8 +2575,12 @@ type Arm = tuple[object, str]
 def _out_of(link: BoostLink, card: dict) -> int:
     """How many options the choice has that ``link`` is one of, each use taking one; 0
     for a line with no such choice."""
-    if link.option is not None:
-        return link.option.printed if link.option.chosen == 1 else 0
+    if (taken := link.option) is not None:
+        # a way to cast it (face up or down) is no choice of the line's, and one
+        # option printed is none
+        if is_casting(taken) or taken.printed <= 1:
+            return 0
+        return taken.printed if taken.chosen == 1 else 0
     at = gates.unit_of(card, link) if link.either else None
     if at is None:
         return 0

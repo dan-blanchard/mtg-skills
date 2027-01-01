@@ -9687,7 +9687,6 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **The X of a prepared spell** (Infirmary Healer: 1.09 life read, about 1.45 logged). The spell's life is an X, which reads no counted size, and no program counts
   a copy's X.
 - **The holders' own Caves** (Bat Colony): its Bats are read at the average deck's Caves; how many its own decks hold is not counted beside them.
-- **How often Dyadrine's offer is taken** is not counted: its Robots read about .73 where about .42 is right.
 - **A Treasure for each of your permanents** (Avengers: Under Siege): the mana made is read at 2.3 a use, the mana that had a use at 1.0 to 1.2 of them.
 - **Other events than your attack at their holders' own count** (creatures entering, artifacts given up, a crime), scaled as the attacks are: ruling G807 speaks of attacks alone.
 
@@ -9730,6 +9729,18 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **A delayed trigger asks its event for an attack and for its own creature's hit alone**: Mistway Spy (a creature of yours hits), Warhost's
   Frenzy and Waltz of Rage (a creature of yours dies) still draw once a use.
 - **How many of the cards a card sets aside are played** is the ladder's half, not a count (Tinybones, Bauble Burglar).
+
+## Left by `open-top-3b` (2026-12-31; ADR-0070's amendment "what a card eats of its own, and effects read on no more than they reach"; a row a card in `~/mtg/tuner-work/cause-graph/impact/open-top-3b/left.tsv`)
+
+- **Options bought one by one in one use** (Hawkeye, Master Marksman: "pay {1} up to three times ... choose up to that many"): each
+  reads as one of three. It asks how many {1} a turn leaves and a best-first sum over the options (`taken_together`).
+- **Two prices for one use** (Hand of Vecna: equip for life by the cards in your hand, or for {2}): the life is asked only on the
+  turns {2} is not left, and no number splits a use so.
+- **The average discover's value** ("discover again for the same value", Curator of Sun's Creation) is in no file, so its free cast
+  saves no mana and says nothing.
+- **How often a flier attacks and hits** (Mu Yanling, Wind Rider's own Vehicle): `evasion.json` holds blocks alone. With it, a
+  trigger on a keyword that a static of the card gives its own tokens can be fed by them (`fed.makes_its_kind`).
+
 ## Left by `open-top-2a` (2026-12-31; a row a card in `~/mtg/tuner-work/cause-graph/impact/open-top-2a/left.tsv`)
 
 - **A back face's group does not find the tokens its front made** (Docent of Perfection, Sidequest: Raise a Chocobo, Bloodline
@@ -9742,3 +9753,42 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   only kept them alive (LOW): no such card is in limited's pool.
 - **A turn's lifelink on a creature you take** (Zidane, Tantalus Thief) and on a kind no file counts attacking (Wispdrinker Vampire,
   Apocalypse Runner) stays in points at its rent.
+
+## Left by `open-top-3a` (2026-12-31; a row a line in `~/mtg/tuner-work/cause-graph/impact/open-top-3a/left.tsv`)
+
+- **A removal paid with a creature of one type does not wait for one** (Airdrop Condor, General Kudro of Drannith): the draw, life and
+  mana numbers ask `gates._one_to_pay`, the removal's own uses do not. No such card is in limited's pool.
+- **A printed damage divided among targets keeps an even share to each** (Arc Lightning, Magic Missile, Gandalf, Spark Starter: LOW):
+  dealt to the smallest first, as a counted one now is (`Board.divided_over`), three damage kills 1.19 a cast where .91 stands.
+- **How often the creature that wears an Equipment dies** is counted by nobody: Avacyn's Collar and Slayer's Plate take it as sure,
+  once (HIGH, about half again too much).
+- **Down in the Valley's landfall line** is the card's own from chapter II on (a `GrantTrigger` on itself): its Elves, about 1.3, are
+  in no count. `bodies.links_of` has to go into it, and a maker has to wait for a land of the turn (`Board.land_drop_on`).
+## Left by `open-top-3c` (2026-12-31; a row a card in `~/mtg/tuner-work/cause-graph/impact/open-top-3c/left.tsv`)
+
+- **A trigger a card gives itself for good** (Down in the Valley's landfall from chapter II on) makes no token link: `bodies.links_of`
+  reads the printed units alone. By hand 1.2 to 1.35 Elves. It wants a link for each turn the trigger stands and, in
+  `token_counts` and `gates`, "a land of yours entered this turn". Until then `effect_events` says it gives ANOTHER card a trigger.
+- **Hexproof and indestructible on a body a card makes** (Atlantis Attacks, The Sentry's Void) are said, not valued: the protection
+  number's longer stay (`protection_impact`) would have to take a made body.
+- **A count read as a ceiling where the card feeds the line itself** (Camellia, the Seedmiser: .86 logged forages, .51 counters for about
+  .8 by hand) is `own_counts`' to say.
+- **A base size smaller than the creature it is given to** takes away what the creature had more: a loss nobody reads
+  (`boost_impact._up_to`); your own choice alone keeps such a creature out of it.
+- **The count of nonbasic lands under a removal is low** (`noncreature_impact`'s supply on limited): two logs say .62 (Magmatic Hellkite)
+  and .26 (Volatile Fault) a copy where the removal's KIND reads .358 and .160 (limited's board, which reads the logs, says .623
+  and .261); off it the searches that follow such a removal are as low.
+## Left by `open-top-3d` (2026-12-31; a row a card in `~/mtg/tuner-work/cause-graph/impact/open-top-3d/left.tsv`)
+
+- **A sweep that does not come with its card's cast** (Karn's Sylex, Thousand Winds, Winter, Cursed Rider, Mjölnir, Hammer of Thor, Elspeth,
+  Sun's Champion) still takes the average board of yours: HIGH, and says so. A count at the line's own uses would mend the five.
+- **A Saga whose first chapter destroys creatures** (The Rise of Sozin) lives to its third oftener than its kind: turned over .28 a copy
+  for .45 logged.
+
+## Left by `mend-next-91` (2026-12-31)
+
+- **Two permanents' sweeps still read high on their own side** and say HIGH: Orcus, Prince of Undeath .51 of yours for a counted .28,
+  Restricted Office .14 for .09. The share is counted on sweeps that are spells; a count of permanents' sweeps would mend both.
+- **A size that counts artifacts and creatures** reads the artifacts that are no creature as the two counted kinds' difference
+  (Thousand Moons Smithy 13.4 points on line 1, about 12 by hand).
+- **The words of a figure at 0** are now printed for every family; nothing checks that each still says something a reader needs.

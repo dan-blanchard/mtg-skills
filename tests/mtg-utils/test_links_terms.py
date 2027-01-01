@@ -833,6 +833,7 @@ def test_the_link_families_read_the_record():
         "_analysis/links/countering.py",
         "_analysis/links/deaths.py",
         "_analysis/links/draws.py",
+        "_analysis/links/effect_events.py",  # the instruction its event is done to
         "_analysis/links/enters.py",
         "_analysis/links/gates.py",  # how often what a line waits for holds
         "_analysis/links/holds.py",  # what a condition asks, in one vocabulary
@@ -877,12 +878,19 @@ def test_the_link_families_read_the_record():
             "arriving_bodies",
             # how often a hideaway's card is played, asked by the free cast's saving
             "effect_events_impact",
+            # its links, a reader too: the instruction an event is done to
+            "effect_events",
             # the turn a save is cast on, asked by the counter beside it
             "save_impact",
+            # what a card's own lines give up of the tokens it makes, asked by the mana
+            # they would make (open-top-3b)
+            "paid",
             # an Aura's other arm, a lock, asked by the boost it gives way to: the
             # links and their number, whose record reads are the tap number's
             "locks",
             "lock_impact",
+            # what a token leaves behind as it dies, asked by the token count
+            "token_body_impact",
             # every price a line asks, a family of the registry (prices-1)
             "prices",
             # how a counted card's casts are shared out between its two castings,

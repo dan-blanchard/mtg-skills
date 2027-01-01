@@ -83,6 +83,9 @@ LIBRARY, GRAVE, SPELL, YOURS, THEIRS = (
 #: The excess of a fixed damage over the toughness of the creature it kills: this and
 #: the damage.
 EXCESS = NEW + "excess:"
+#: The nonland cards "exile cards from the top of your library until you exile cards
+#: with total mana value N or greater" turns up, by its N (:func:`_cards_until`).
+UNTIL_VALUE = NEW + "until_value:"
 #: The colours of mana spent on a cast, of your permanents: the average deck's.
 COLOURS_SPENT = "colours"
 #: The X you pay; where the card halves it, this, ":", the divisor, ":" and the
@@ -692,13 +695,23 @@ def greatest_toughness(qty: object) -> bool:
     )
 
 
+#: The instructions that give up what a later one counts ("the discarded card's mana
+#: value"): the last of them is what it points back to.
+_GIVES_UP = ("Discard", "Sacrifice")
+
+
 def _where(qty: object, before: tuple[object, ...], delivery: str) -> str:
     """Where the object whose mana value counts comes from: what a cost gave up
-    (yours), a card off the top of a library, one from a graveyard, a permanent the
-    ability aims at (with the printed bound on its mana value), the spell a cast
-    trigger names; ``""`` for any other."""
+    (yours), a card just discarded or one off the top of a library, one from a
+    graveyard, a permanent the ability aims at (with the printed bound on its mana
+    value), the spell a cast trigger names; ``""`` for any other. A SPELL that deals the
+    discarded card's mana value is cast for it, so its player throws a nonland card
+    (stated: LOW, for they throw the dearest)."""
     if tag_of(getattr(qty, "scope", None)) == "CostPaidObject":
-        return YOURS
+        given = [tag_of(node) for node in before if tag_of(node) in _GIVES_UP]
+        # (a card of your hand is as one off a library: lands are among them)
+        thrown = bool(given) and given[-1] == "Discard" and delivery != "spell"
+        return LIBRARY if thrown else YOURS
     that_spell = tag_of(getattr(qty, "scope", None)) == "Demonstrative" and (
         delivery in ("triggered:cast_spell", "granted:triggered")
         or any(tag_of(node) == "ChangeTargets" for node in before)
@@ -774,6 +787,8 @@ def amount_on(
         return 1.0 if _is_counted(key, link, card) else None
     if key.startswith(VALUE):
         return _mean_value(key.removeprefix(VALUE), board, turn)
+    if key.startswith(UNTIL_VALUE):
+        return _cards_until(int(key.removeprefix(UNTIL_VALUE)))
     if key.startswith(EXCESS):
         dealt = key.removeprefix(EXCESS)
         if dealt.isdigit():
@@ -889,7 +904,15 @@ def one_use(
         got = 1 + (got - 1) * _a_turn(link, board)
     if got is not None and _paid_for_the_count(link, card):
         got = max(1.0, _where_some(key, asks, card, board, turn) or got)
-    return None if got is None else got * times
+    if got is None:
+        return None
+    if key == having.OWN_POWER:
+        from mtg_utils._analysis.links.impact import put_first
+
+        # the counter its line puts on the card before this use reads it; those
+        # of the uses before are unread (``errs``: LOW)
+        got += put_first(card, link)
+    return got * times
 
 
 def _paid_for_the_count(link: object, card: dict) -> bool:
@@ -1174,6 +1197,23 @@ def _mean_value(where: str, board: Board, turn: int) -> float:
         return sum(mv * share for mv, share in enumerate(shares)) / sum(shares)
     mean = card_kinds.mean_value(lambda _kinds, _mv: True)
     return mean * (1 - board.hand_land_share) if where == LIBRARY else mean
+
+
+def _cards_until(total: int) -> float:
+    """The nonland cards off the top of a library until their mana values come to
+    ``total`` or more, each a card limited decks play: the first always, another as
+    often as those before it fall short. A land among them adds nothing to the total
+    (CR 202.3a) and is no spell to cast."""
+    whole = card_kinds.played(lambda _kinds, _mv: True)
+    shares = [
+        card_kinds.played(lambda _kinds, mv, at=value: mv == at) / whole
+        for value in range(total)
+    ]
+    more = [0.0]
+    for short in range(1, total + 1):
+        after = sum(shares[value] * more[short - value] for value in range(1, short))
+        more.append((1 + after) / (1 - shares[0]))
+    return more[total]
 
 
 def _named_lands(qty: object) -> bool:

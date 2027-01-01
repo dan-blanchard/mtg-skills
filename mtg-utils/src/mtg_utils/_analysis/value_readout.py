@@ -162,6 +162,10 @@ def _family_rows(row: dict, name: str) -> list[dict]:
     return [lk for lk in links if lk["family"] == name]
 
 
+#: How a word begins that says why a figure is none.
+NOT_COUNTED = "not counted"
+
+
 def _left(rows: Iterable[dict]) -> tuple[str, ...]:
     """The words of the links a number leaves at 0, once each."""
     return tuple(
@@ -205,7 +209,7 @@ def _said(
     links = ((side, link) for side in fam.sides for link in fam.built(read, side))
     if not any(
         errs.of_link(link, read, board)
-        or own_counts.said(read, link, board)
+        or own_counts.said(read, link, board, side or "")
         or _read_low(fam, read, link, side, board)
         for side, link in links
     ):
@@ -219,7 +223,7 @@ def _said(
         words = errs.said(errs.of_link(link, read, board))
         made = isinstance(link, MadeBodyLink)
         found = mb.found_share(read, link, board) if made else 1
-        count = own_counts.said(read, link, board, found=found)
+        count = own_counts.said(read, link, board, row["side"] or "", found=found)
         if low := _read_low(fam, read, link, row["side"], board):
             words = (*words, low)
         own = [(part, unit) for part, unit, _value in row["parts"]]
@@ -338,7 +342,20 @@ def card_readout(
         try:
             read = fm.figures_of(fam, card, board, deck)
             figures = _figures(read, rows, read_on, _said(fam, card, board, read, deck))
-            left = (*_left(rows), *_counts_unread(fam, card, board))
+            # and why a figure at 0 is not counted (the other words of one are said
+            # of what it would have held)
+            at_zero = (
+                w
+                for f in read
+                if not f.value
+                for w in f.words
+                if w.startswith(NOT_COUNTED)
+            )
+            left = tuple(
+                dict.fromkeys(
+                    (*_left(rows), *_counts_unread(fam, card, board), *at_zero)
+                )
+            )
         except Exception as exc:  # noqa: BLE001
             errors.append(f"{fam.name}: ERR {type(exc).__name__}: {str(exc)[:160]}")
             continue

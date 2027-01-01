@@ -23,3 +23,8 @@ Limited alone. Each figure was worked by hand first (`impact/open-top-2c/hand.md
 - **A creature exiled as its own ability's price** is charged, apart, at the logged uses (`families._exiled_as_a_price`): Nyx Weaver .28.
 - **Words**: an emblem that is "no maximum hand size" alone is learned beside what its line brings; a warped body's zero says that no
   line moves a number that turn, not that it does nothing.
+
+## BEFORE ANYTHING READS THESE NUMBERS
+
+The third packet of limited's heaviest open rows; each figure above is a seen copy's. HIGH and LOW where a bullet says so;
+the other readings stand stated.

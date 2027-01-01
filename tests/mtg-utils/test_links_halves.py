@@ -40,12 +40,13 @@ def _figure(name: str, family: str, part: str) -> float:
 
 # ── the two halves add ────────────────────────────────────────────────────────────
 def test_the_halves_add_in_removal():
-    """Stonehide Ancient's own kill and Warning Tremor's, Omen: .26 and .21 a copy
-    seen; the larger one alone threw the other away."""
+    """Stonehide Ancient's own sweep and Warning Tremor's kill, Omen: .47 (.26 on the
+    average board, and the board a six-mana sweep waits for holds 1.8 times as many) and
+    .21 a copy seen; the larger one alone threw the other away."""
     assert (
-        0.45
+        0.62
         < impact(test_card("Stonehide Ancient // Warning Tremor"), LIMITED, "theirs")[0]
-        < 0.49
+        < 0.74
     )
 
 
@@ -69,9 +70,9 @@ def test_the_registry_reads_the_same_sums():
     """The figures the coverage meter and the readout take, a part of both halves one
     figure: the sums above."""
     assert (
-        0.45
+        0.62
         < _figure("Stonehide Ancient // Warning Tremor", "removal", "theirs")
-        < 0.49
+        < 0.74
     )
     assert (
         1.0

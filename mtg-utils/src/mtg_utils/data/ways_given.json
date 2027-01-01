@@ -287,6 +287,41 @@
      "told_by": "left",
      "share": 0.1455,
      "review": ".15"
+    },
+    "Flare of Fortitude": {
+     "casts": 851,
+     "buys": "in place of mana",
+     "told_by": "left",
+     "share": 0.595,
+     "review": "impact/count-2 on one-spell turns, impact/recount-2 on every cast"
+    },
+    "Flare of Denial": {
+     "casts": 5150,
+     "buys": "in place of mana",
+     "told_by": "left",
+     "share": 0.514,
+     "review": "impact/count-2 on one-spell turns, impact/recount-2 on every cast"
+    },
+    "Flare of Malice": {
+     "casts": 8554,
+     "buys": "in place of mana",
+     "told_by": "left",
+     "share": 0.56,
+     "review": "impact/count-2 on one-spell turns, impact/recount-2 on every cast"
+    },
+    "Flare of Duplication": {
+     "casts": 424,
+     "buys": "in place of mana",
+     "told_by": "left",
+     "share": 0.495,
+     "review": "impact/count-2 on one-spell turns, impact/recount-2 on every cast; thin"
+    },
+    "Flare of Cultivation": {
+     "casts": 2705,
+     "buys": "in place of mana",
+     "told_by": "left",
+     "share": 0.109,
+     "review": "impact/count-2 on one-spell turns, impact/recount-2 on every cast"
     }
    },
    "why_apart": "impact/mend-judged-top-price/beside-the-review.tsv, why.py",
@@ -817,7 +852,12 @@
    "d23ca3d2-0731-4df4-a3c6-69ddf0c58601": 0.7124,
    "c7ad20a3-51bf-4a22-a09c-fff8cae22765": 0.4804,
    "83d0c4bc-aab9-4c14-a7dc-a344fcce4fea": 0.6471,
-   "5c26c30b-bc4a-4d20-8406-ef9022256e0d": 0.1455
+   "5c26c30b-bc4a-4d20-8406-ef9022256e0d": 0.1455,
+   "4ff07b7c-e97a-4b57-bcf1-2f22c37a8bd6": 0.595,
+   "437cfd16-94bc-43ba-afd8-e9e9d028a4ca": 0.514,
+   "4ce156f8-6b0b-41ce-9e8f-b2735c757406": 0.56,
+   "f586ecb8-310c-4f40-a766-6a7ca46a254d": 0.495,
+   "1766f1f4-0924-4436-8379-94030adcccc5": 0.109
   },
   "pooled": {
    "mana": 0.5126

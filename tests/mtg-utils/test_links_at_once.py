@@ -117,13 +117,15 @@ def test_a_price_no_file_counts_reads_nothing_with_its_word(board):
 
 def test_a_return_from_the_graveyard_is_held_to_its_turn():
     """Eldrazi Ravager's "Sacrifice two Eldrazi: return this card from your graveyard",
-    held to all your creatures (the quick pass, high); .251 without the price."""
+    held to your Eldrazi, two of them (.21 held to all your creatures, .25 without the
+    price): an average deck has fewer than one that plays the card, whose log, which
+    its own number reads, has .18 (LOW)."""
     (got,) = (
         k
         for k in _links("Eldrazi Ravager", "draw", im.LIMITED)
         if k["input"] == "quick pass"
     )
-    assert got["value"] == pytest.approx(0.2073, abs=0.002)  # from the code
+    assert 0.05 < got["value"] < 0.18
 
 
 @pytest.mark.parametrize("board", [im.LIMITED, im.BRAWL])

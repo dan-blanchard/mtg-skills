@@ -12,3 +12,8 @@ the backlog. Two rows that were called gone err the other way now and are open (
 - **An attachment its own granted ability sacrifices** gives its boost until then. Where its own copies' stay was counted, that stay
   ends with the sacrifice, so the boost is read over those turns: Spare Dagger .669 points, Sunfire Torch .528. Without a counted
   stay it keeps its word and 0.
+
+## BEFORE ANYTHING READS THESE NUMBERS
+
+Three shapes of limited's heaviest open rows, on limited's board, which reads own counts. What the file's own counts do not
+hold stays as it stood: the fighter's loss is stated (.07), and an attachment with no counted stay reads 0 with its word.

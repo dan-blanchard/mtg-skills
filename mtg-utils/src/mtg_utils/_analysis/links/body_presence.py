@@ -102,6 +102,7 @@ from mtg_utils._analysis.links import (
 )
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.creature_body import (
+    CREATURES_AND_ARTIFACTS,
     GRAVE,
     LAID,
     NOT_A_CREATURE,
@@ -269,6 +270,7 @@ _CANT_ATTACK = "CantAttack"
 _YOUR_CREATURES = frozenset({"creatures", "creatures:others"})
 _GREATEST_POWER = "power:yours"
 _COLOURS = "colours"
+_ARTIFACT = "Type:Artifact"
 
 
 def band(size: int) -> str:
@@ -530,6 +532,8 @@ def _size_levels(
     the basic land types among your lands are counted in the sets that play the card;
     the colours of mana spent are the row's stated two (an average deck's),
     never the card's colour identity (a cost elsewhere on it is not spent)."""
+    if count.key == CREATURES_AND_ARTIFACTS:
+        return _with_artifacts(count, board, turn)
     if count.key == X_PAID:
         return how_many.x_paid(count.mana_value, count.x_symbols, board, turn)
     if count.key.startswith(LAID):
@@ -548,6 +552,41 @@ def _size_levels(
             count.key, card, board, turn, out=True, itself=count.itself
         )
     return levels_on(count.key, card, board, turn)
+
+
+def _with_artifacts(
+    count: SizeCount, board: Board, turn: int
+) -> tuple[tuple[int, float], ...]:
+    """Your creatures, and beside them your artifacts that are none: the artifacts you
+    have out less the artifact creatures (both counted, ``kinds_held.json``), and the
+    maker where it is one (:attr:`SizeCount.beside`). A board that counts no kind keeps
+    the creatures alone."""
+    creatures = _size_levels(replace(count, key="creatures"), board, turn)
+    if not having.counted_on(board):
+        return creatures
+
+    def mean(levels: tuple[tuple[int, float], ...]) -> float:
+        return sum(n * share for n, share in levels)
+
+    artifacts = having.levels(_ARTIFACT, board, turn, out=False, itself=False)
+    animate = []
+    for least in range(1, having.kinds_held()["meta"]["most"] + 1):
+        got = having.chance(
+            having.CREATURE + having.AND + _ARTIFACT,
+            least,
+            board,
+            turn,
+            out=False,
+            itself=False,
+        )
+        animate.append(got or 0.0)
+    others = split_levels(max(0.0, mean(artifacts) - sum(animate)))
+    out: dict[int, float] = {}
+    for n, share in creatures:
+        for more, chance in others:
+            total = n + more + count.beside
+            out[total] = out.get(total, 0.0) + share * chance
+    return tuple(sorted(out.items()))
 
 
 def _cast_for(count: SizeCount) -> float:

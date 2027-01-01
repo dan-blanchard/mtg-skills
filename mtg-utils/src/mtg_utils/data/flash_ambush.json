@@ -263,7 +263,7 @@
    {
     "name": "own_counts",
     "path": "mtg-utils/src/mtg_utils/data/own_counts.json",
-    "sha256": "bf65f96ae0ee999e4c79b395e49fe9cc1c88c58bfbd78f0d62ad89735fc43daf"
+    "sha256": "7560d2726769f01df8dfc0dec66dc92a87a3a4486bd14dcdd98ee8bccdf92302"
    }
   ],
   "statuses": {

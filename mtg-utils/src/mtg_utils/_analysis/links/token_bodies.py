@@ -26,7 +26,11 @@ from mtg_utils._analysis.links.boosts import (
     boost_links,
 )
 from mtg_utils._analysis.links.choices import as_often
-from mtg_utils._analysis.links.creature_body import CreatureBody, body_of
+from mtg_utils._analysis.links.creature_body import (
+    CREATURES_AND_ARTIFACTS,
+    CreatureBody,
+    body_of,
+)
 from mtg_utils._analysis.links.deaths import (
     ability_key,
     card_leave_links,
@@ -99,6 +103,8 @@ class TokenBodyLink(bl.BodyLink):
     boosts: tuple[BoostLink, ...] = ()
     #: An ability of the token's own makes a creature token (Reef Worm's Fish).
     makes_more: bool = False
+    #: The creature tokens those abilities make, each with what it is.
+    then: tuple[TokenBodyLink, ...] = ()
     #: The same ability puts counters on it (``BoostLink.on_made``), which the boost
     #: number reads: a 0/0 lives by them (CR 704.5f).
     countered: bool = False
@@ -527,7 +533,7 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
         unit = f"{tree.name}|{index}"
         boosts: tuple[BoostLink, ...] = ()
         for_good: tuple[str, ...] = ()
-        makes_more = False
+        then: tuple[TokenBodyLink, ...] = ()
         if tag_of(node) == _COPY:
             source, body = _copied_body(card, tree, tree.units[index], node)
         else:
@@ -535,7 +541,15 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
             face = token_face(tree, node, for_good)
             source, body = PRINTED, body_of({}, face)
             boosts = boost_links(face)
-            makes_more = bool(bl.links_of(face, _token_nodes))
+            then = token_links(card, face)
+            counted_as = body.counted
+            if (
+                counted_as is not None
+                and counted_as.key == CREATURES_AND_ARTIFACTS
+                and tree.is_type("Artifact")
+                and not tree.is_type("Creature")
+            ):
+                body = replace(body, counted=replace(counted_as, beside=1))
         key, times, laid = "", 1, False
         by_count = unit in counted
         if (
@@ -570,7 +584,8 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
                 if "Legendary" in list_field(node, "supertypes")
                 else "",
                 boosts=boosts,
-                makes_more=makes_more,
+                makes_more=bool(then),
+                then=then,
                 countered=unit in grown or (by_count and not laid),
                 sized_by=key,
                 size_times=times,

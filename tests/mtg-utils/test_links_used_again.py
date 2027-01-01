@@ -125,8 +125,9 @@ def test_a_creature_its_aura_turns_into_a_treasure_is_the_removals():
         ("Wickerfolk Indomitable", LIMITED, 0.268, 2.98),
         ("Tenacious Underdog", LIMITED, 0.327, 1.486),
         # its condition ("a non-Zombie creature died this turn") holds 0.7
-        ("Undead Sprinter", LIMITED, 0.229, 2.30),  # the curve by size, 2026-12-24
-        ("Undead Sprinter", BRAWL, 0.183, 1.883),  # the curve by size, 2026-12-24
+        # a 3/3 as it returns, by its line's counter (2.30 and 1.88 as the 2/2 it prints)
+        ("Undead Sprinter", LIMITED, 0.229, 2.94),
+        ("Undead Sprinter", BRAWL, 0.183, 2.406),
     ],
 )
 def test_a_card_cast_from_its_graveyard_arrives_again(name, board, returns, points):

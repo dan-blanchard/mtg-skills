@@ -72,10 +72,10 @@ def test_a_card_that_waits_for_its_own_leaving_is_fed_by_no_other():
 
 def test_a_spell_whose_every_mode_needs_a_card_had_one_when_it_was_cast():
     """Decoy Ploy was cast .523 times a copy, each with a Villain or a Hero to return
-    (CR 700.2a): 1.25 cards a cast, .62. Read at the average deck's casts the chance
-    stays the graveyard's."""
+    (CR 700.2a), and brought 1.60 cards a cast: .84, .80 delivered. Read at the average
+    deck's casts the chance stays the graveyard's."""
     ploy = testkit.test_card("Decoy Ploy")
-    assert 0.48 < _figure(ploy, DRAWS) < 0.70
+    assert 0.72 < _figure(ploy, DRAWS) < 0.88
     assert _figure(ploy, DRAWS, board=UNCOUNTED) < 0.52
 
 

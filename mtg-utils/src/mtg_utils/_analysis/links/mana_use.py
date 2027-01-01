@@ -59,7 +59,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
-from typing import Any, NamedTuple, cast
+from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import cost_impact as ci
@@ -94,6 +94,10 @@ from mtg_utils._analysis.links.mana import (
 )
 from mtg_utils._card_ir.crosswalk.reads import SPEND_ABILITY, SPEND_SPELL
 from mtg_utils._card_ir.paid_costs import split_id
+from mtg_utils._card_ir.trees import trees_for
+
+if TYPE_CHECKING:
+    from mtg_utils._analysis.links.deaths import DeathLink
 
 #: The quick pass's status (the owner's decisions 74 and 75): ranked worst of all.
 QUICK = "quick pass"
@@ -1270,6 +1274,7 @@ def link_used(
     held = shares.held if isinstance(shares, _Shares) else None
     kept = is_kept_for_later(link, card, board)
     got = mi.link_mana(link, card, board, share=shares, held=held, gross=kept)
+    got = left_for_mana(link, card, board, got)
     if note is not None and got:
         for status in (
             shares.statuses
@@ -1297,6 +1302,108 @@ def link_used(
     if got and _arrives_untapped(link):
         return got, ARRIVAL
     return got, ""
+
+
+def _made_of(card: dict, kind: str) -> list[ManaLink]:
+    """The card's lines that make tokens of ``kind`` ("Treasure") that spend
+    themselves."""
+    return [
+        link
+        for link in mi.counted_links(card)
+        if link.kind == "token" and link.verb == kind and link.spends_itself
+    ]
+
+
+def _both_halves(card: dict, board: Board) -> tuple[dict, Board]:
+    """The card with the lines of its other face, where ``card`` is one of two
+    (``faces.reads``), on the board that asks nothing of which is up."""
+    tree = next(iter(trees_for(card)), None)
+    if board.face is None or tree is None:
+        return card, board
+    return {**card, "oracle_id": tree.oracle_id}, replace(board, face=None)
+
+
+def _eaten(card: dict, kind: str) -> list[DeathLink]:
+    """The payments of the card that name a token of ``kind``."""
+    from mtg_utils._analysis.links import paid
+    from mtg_utils._analysis.links.deaths import card_leave_links
+
+    named = f"Subtype:{kind}"
+    links = card_leave_links(card, "you")
+    return [one for one in links if paid.is_payment(one) and named in one.narrowed]
+
+
+def given_up_of(card: dict, kind: str, board: Board) -> float:
+    """Of the tokens of ``kind`` ("Treasure") the card makes itself, the part its own
+    OTHER lines, of either face, give up ("Sacrifice a Treasure: ..."), 0 where none
+    does: given over made, both from one source (the coordinator's G809 (2)), the logs'
+    counts where they hold every line of the two, else our own readings. No token is
+    both given up and spent on mana (CR 701.21a)."""
+    from mtg_utils._analysis.links import paid
+
+    makers = _made_of(card, kind)
+    both, on = _both_halves(card, board)
+    gives = [
+        one
+        for one in _eaten(both, kind)
+        if one.ability not in {link.ability for link in makers}
+    ]
+    counts = [
+        own_counts.on(both, one, on).own_use for one in (*_made_of(both, kind), *gives)
+    ]
+    if not all(seen is not None and seen.holds for seen in counts):
+        board, on = (replace(each, own_counts=False) for each in (board, on))
+    given = math.fsum(
+        paid.split(both, one, on).get(paid.TOKEN, 0.0) * paid.price(one)
+        for one in gives
+    )
+    if not given:
+        return 0.0
+    made = math.fsum(mi.link_mana(one, card, board, gross=True) for one in makers)
+    return min(1.0, given / made) if made else 0.0
+
+
+def left_for_mana(link: ManaLink, card: dict, board: Board, got: float) -> float:
+    """``got``, the mana that had a use of the tokens ``link`` makes, less what the
+    card's own other lines eat of them (:func:`given_up_of`). Where the logs say of the
+    same copies that they made AT LEAST so many, which is no reading of ours, what is
+    left is that less what they gave up, at the counted share of such tokens that are
+    used, never more than ``got`` (G785 (1), G809 (2): Professional Face-Breaker)."""
+    from mtg_utils._analysis.links.token_counts import used_share
+
+    if got <= 0 or not (link.kind == "token" and link.spends_itself):
+        return got
+    kind = str(link.verb)
+    if not (eaten := given_up_of(card, kind, board)):
+        return got
+    logged = _logged_left(card, kind, board)
+    if logged is None:
+        return got * (1 - eaten)
+    return min(got, logged * used_share(card, {kind}, board))
+
+
+def _logged_left(card: dict, kind: str, board: Board) -> float | None:
+    """The tokens of ``kind`` that the logged copies made at least, less those they gave
+    up, both as counted among their own players; ``None`` where a line of either is not
+    counted so."""
+    from mtg_utils._analysis.links import paid
+
+    both, on = _both_halves(card, board)
+
+    def counted(link: ManaLink | DeathLink, each: int, mark: str) -> float:
+        seen = own_counts.on(both, link, on).own_use
+        if seen is None or seen.mark != mark:
+            return math.nan
+        # (a count brought to the average deck is taken back to its own players')
+        return each * seen.taken * math.fsum(seen.uses) / (seen.average or 1)
+
+    made = [
+        counted(one, one.amount or 1, own_counts.AT_LEAST)
+        for one in _made_of(both, kind)
+    ]
+    gone = [counted(one, paid.price(one), own_counts.OWN) for one in _eaten(both, kind)]
+    left = math.fsum(made) - math.fsum(gone)
+    return None if math.isnan(left) else max(0.0, left)
 
 
 def counted_too_late(link: ManaLink, card: dict, board: Board) -> bool:
@@ -1423,14 +1530,19 @@ def mana_with_a_use(
     if read:
         _scored, total = mi.links_combined(
             read,
-            lambda link: mi.link_mana(
+            lambda link: left_for_mana(
                 link,
                 card,
                 board,
-                deck=deck,
-                share=share(link),
-                held=held(link),
-                gross=is_kept_for_later(link, card, board),
+                mi.link_mana(
+                    link,
+                    card,
+                    board,
+                    deck=deck,
+                    share=share(link),
+                    held=held(link),
+                    gross=is_kept_for_later(link, card, board),
+                ),
             ),
             lambda link: mi.link_once_and_again(
                 link, card, board, deck=deck, share=share(link), held=held(link)

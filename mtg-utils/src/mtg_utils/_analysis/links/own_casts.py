@@ -12,9 +12,10 @@ other board, and for a card nobody counted, it changes nothing.
   cuts takes nothing more off the turn (``ways.AsCast``), and each way to cast the card
   is a share of these same casts.
 - A card of several objects (a permanent and its Adventure or Omen, a Room's two doors,
-  a creature and the 2/2 it is face down) is counted whole, for the file does not say
-  which was cast: its casts are shared out turn by turn as often as each one's kind is
-  cast on it (:func:`shared_out`, stated), and add up to the count. An Adventure's
+  a creature and the 2/2 it is face down) is counted whole: where the file does not say
+  which was cast, its casts are shared out turn by turn as often as each one's kind is
+  cast on it (:func:`shared_out`, stated), and add up to the count. It says so of an
+  Adventure (``own_counts.Own.half``, :func:`_parted`). An Adventure's
   creature cast from exile later (CR 716.3d) is no first cast from the hand: it stands
   beside them, as often after its spell as counted on its kind (:func:`halves`).
 - A LAND's plays are its casts. Of a spell with a land on its other side the file counts
@@ -49,7 +50,6 @@ from mtg_utils._analysis.links.impact import (
     as_spell_half,
     cast_turns,
     printed_value,
-    spell_casts_of_its_kind,
     stays_as,
 )
 from mtg_utils._card_ir.crosswalk.boosts import named_object
@@ -254,6 +254,8 @@ def shared_out(
     are shared as often as each one's kind is cast on it (``kinds_casts``); on a turn no
     kind is cast on they are the ``early`` one's. Where the file says how often and not
     when (``Own.by_turn``), the kinds' own turns at the card's level."""
+    if counted.half:
+        return _parted(counted, kinds_casts)
     turns = [sum(at) for at in zip(*kinds_casts, strict=True)]
     whole = sum(counted.casts)
     if counted.by_turn:
@@ -269,14 +271,32 @@ def shared_out(
     )
 
 
+def _parted(
+    counted: own_counts.Own, kinds_casts: Sequence[tuple[float, ...]]
+) -> tuple[tuple[float, ...], ...]:
+    """:func:`shared_out` of a permanent and its Adventure that the logs tell apart
+    (``Own.half``), each at its own count: by its own turns, or, where the file says how
+    often and not when, by its kind's turns at that level."""
+    first = tuple(n - s for n, s in zip(counted.casts, counted.half, strict=True))
+    out = []
+    for mine, kind in zip((first, counted.half), kinds_casts, strict=True):
+        if counted.by_turn or not sum(kind):
+            casts = (0.0, *mine, *([0.0] * len(kind)))[: len(kind)]
+        else:
+            casts = tuple(sum(mine) * n / sum(kind) for n in kind)
+        out.append(tuple(casts))
+    return tuple(out)
+
+
 def halves(card: dict, board: Board) -> tuple[Board, Board] | None:
     """``board`` as the permanent and as the spell of ``card``, a card with an Adventure
     or an Omen, are cast by its own copies: the first casts of both add up to the
     count; the permanent's :attr:`OwnCasts.later` follow its spell, on the turn after it
-    or on the first its own mana is there. How often it follows: so often that the
-    permanent comes as often as its own copies did (``own_counts.arrivals``), else as
-    its kind's does over the kind's mean spell. ``None`` where nobody counted the
-    card."""
+    or on the first its own mana is there. How often it follows
+    (:func:`after_its_spell`): the card's own counted share (:attr:`Own.half_followed`);
+    else so often that the permanent comes as often as its own copies did
+    (``own_counts.arrivals``), else as its kind's does over the kind's mean spell.
+    ``None`` where nobody counted the card."""
     counted = own_counts.of(card) if board.own_counts and board.arrival.rows else None
     if counted is None:
         return None
@@ -287,8 +307,7 @@ def halves(card: dict, board: Board) -> tuple[Board, Board] | None:
     value = printed_value(card)
     came = of_its_kind(permanent, value, arrival_class(stays_as(card)))
     said = of_its_kind(spell, asked, "adventure")
-    mean = spell_casts_of_its_kind(card)
-    follows = min(1, after_its_spell(card) * sum(came) / mean) if mean else 0
+    follows = after_its_spell(card, sum(came))
     earliest = permanent.arrival.first(value)
     first = tuple(
         max(0, n - after)
@@ -296,7 +315,7 @@ def halves(card: dict, board: Board) -> tuple[Board, Board] | None:
     )
     mine, theirs = shared_out(counted, (first, said), int(asked < value))
     arrived = own_counts.arrivals(card)
-    if arrived is not None and any(theirs):
+    if counted.half_followed is None and arrived is not None and any(theirs):
         # its own arrivals: what the first casts leave of them followed the spell
         follows = min(1, max(0, arrived - sum(mine)) / sum(theirs))
     again = _followed(theirs, follows, earliest)

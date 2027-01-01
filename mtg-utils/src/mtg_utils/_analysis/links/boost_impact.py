@@ -344,6 +344,8 @@ WITH_COUNTER_ROW = "CN.3"
 #: decks play on a card that is one itself, a keyword counter from its first turn.
 ANOTHER_ROW, ONE_ARM_ROW, STATE_SHARE_ROW = "NB.1", "NB.2", "NB.3"
 CHOSEN_MODE_ROW, ITSELF_ALONE_ROW, FIRST_ROW = "NB.4", "NB.5", "NB.6"
+#: A base power and toughness set (``ability_boost_impact.BASE_ROW``), here by a static.
+BASE_ROW = "B6b.3"
 _NOT_THAT_ONE = frozenset({("Not",), (ALL_BUT_ITS_HOST,), ("DistinctFrom",)})
 _NEW = ("EnteredThisTurn",)
 #: "tapped creatures you control": your attackers of the turn; "of the chosen color":
@@ -536,6 +538,8 @@ NO_COLUMN = "a keyword with no measured column"
 #: An Aura's boost of yours where its other arm, a lock on an opponent's creature,
 #: takes more: one cast is one of the two.
 OTHER_ARM_LOCKS = "not counted: its Aura's other arm, a lock, takes more (one cast)"
+#: An Equipment that is a Vehicle too (:func:`_worn_beside_its_crew`).
+CREWED_INSTEAD = "not counted: crewed it comes off its creature, and is worth more so"
 #: and its two kinds the refit learns: reach alone handed out for a turn (it stops one
 #: flier's attack: G482 (3)), and keywords that ARE triggered abilities (CR 702.83a
 #: exalted, 702.91a battle cry, 702.100a evolve, 702.108a prowess, 702.123a fabricate).
@@ -602,6 +606,7 @@ CREATURE_OR_ATTACHED = (
 )
 WORDS: tuple[str, ...] = (
     OTHER_ARM_LOCKS,
+    CREWED_INSTEAD,
     NOT_COUNTERS,
     X_WORD,
     COUNTED_WORD,
@@ -1229,6 +1234,7 @@ def cell_gain(
     columns: tuple[str, ...] = (),
     without: Mapping[str, Mapping[str, float | None]] | None = None,
     held: Mapping[str, str] | None = None,
+    base: Gain | None = None,
 ) -> float:
     """The average creature of a mix cell, boosted: over its sizes (:func:`sizes_in`)
     each one's own step (:func:`risen`: one turn's, an anthem's; ``stock``, a
@@ -1236,7 +1242,8 @@ def cell_gain(
     printed kind without it times the keyword's worth on it (the design's 2.4; CR
     702.19g and kin: a creature that prints it gains nothing); a flying grant gives a
     flier nothing. ``held``: a granted column the group's creatures already hold the
-    lesser keyword of (:data:`body_presence.INCLUDES`) gains the difference."""
+    lesser keyword of (:data:`body_presence.INCLUDES`) gains the difference. ``base``:
+    the base power and toughness each is given first (:func:`_up_to`)."""
     holds = held or {}
 
     def granted(printed: str) -> Callable[[int, str], float]:
@@ -1258,7 +1265,7 @@ def cell_gain(
         * risen(
             size,
             fly,
-            gain,
+            gain if base is None else _up_to(base, size, gain),
             to_kind,
             turn,
             stock=stock,
@@ -1266,6 +1273,15 @@ def cell_gain(
         )
         for fly, size, share in sizes_in(cell, turn)
     )
+
+
+def _up_to(base: Gain, size: int, gain: Gain) -> Gain:
+    """``gain`` and the rise of a creature of P+T ``size`` to the base power and
+    toughness ``base`` (CR 613.4b), as much power as toughness; one as large or larger
+    rises by nothing."""
+    more = max(0, sum(base) - size)
+    half = more // len(base)
+    return gain[0] + more - half, gain[1] + half
 
 
 def _count(board: Board, turn: int) -> Mapping[str, float]:
@@ -2405,6 +2421,11 @@ def _attack_life(cell: Mapping[str, Any]) -> float:
             rate = first[_kind(size, fly)]
             total += share * rate["attack"] * (1 - rate["blocked"]) * size
     return total * float(qp.row(HASTE_ROW)["factor"]["value"])
+
+
+def first_attack_life(turn: int) -> float:
+    """:func:`_attack_life` of a creature of yours that enters on own turn ``turn``."""
+    return _attack_life(boost_inputs()["mix"]["entry"][_turn_key(turn)])
 
 
 def given_haste(
@@ -4430,6 +4451,7 @@ def _anthem(
                 columns=columns,
                 without=boost_inputs()["kw"][_turn_key(turn)],
                 held=_held_columns(link),
+                base=link.base_set,
             )
         )
     return total
@@ -7118,6 +7140,8 @@ def link_boosted(
         part = qp.marked(part, qp.row(ATTACKERS_ROW))
     if link.bearer_is:
         part = qp.marked(part, qp.row(BEARER_ROW))
+    if kind == ANTHEM and link.base_set:
+        part = qp.marked(part, qp.row(BASE_ROW))
     if link.held == COUNTER and energy.is_event(link.energy):
         # counters bought at its event's curve, not its own card's (nobody counted it)
         part = qp.marked(part, qp.row(ENERGY_ROW))
@@ -7217,6 +7241,38 @@ def _locked_instead(card: dict, board: Board) -> float:
     if not any(is_whose(link.option) for link in card_lock_links(card)):
         return 0.0
     return body_locked(card, board).value
+
+
+def _worn_beside_its_crew(
+    parts: tuple[Part, ...], links: Sequence[BoostLink], card: dict, board: Board
+) -> tuple[Part, ...]:
+    """``parts`` of an Equipment that is a Vehicle too (Rover Blades): worn or crewed,
+    never both ("An Equipment that's also a creature can't equip a creature unless that
+    Equipment has reconfigure", CR 301.5c), so what it gives its creature counts by what
+    it is worth above its crewed body (ruling G809 (4)): the better of the two in all,
+    and its equips in that share."""
+    # (its body's readers import this module)
+    from mtg_utils._analysis.links.animated import presence
+
+    worn = sum(
+        p.value
+        for p, link in zip(parts, links, strict=True)
+        if p.kind == EQUIPMENT and link.verb == _STATIC_VERB
+    )
+    if not worn or card_body(card).crew is None:
+        return parts
+    left = max(0.0, 1 - presence(card, board).value / worn)
+    return tuple(
+        replace(
+            p,
+            value=p.value * left,
+            asked=p.asked * left,
+            word=p.word if left else CREWED_INSTEAD,
+        )
+        if p.kind == EQUIPMENT and p.value
+        else p
+        for p in parts
+    )
 
 
 def _marks_beside(card: dict, board: Board) -> Beside:
@@ -7337,6 +7393,7 @@ def boosted(card: dict, board: Board) -> Boosted:
             else p
             for p, lk in zip(parts, links, strict=True)
         )
+    parts = _worn_beside_its_crew(parts, links, card, board)
     other = _other_casting(parts, links)
     for p, link in zip(parts, links, strict=True):
         if is_whose(link.option) and link.option != best:

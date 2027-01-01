@@ -81,6 +81,7 @@ Nothing reads this number yet: the tuner's swap loop is unchanged.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, Protocol
@@ -122,6 +123,7 @@ from mtg_utils._analysis.links.impact import (
     at_chapter,
     best_by_ability,
     card_per_use,
+    cast_turns,
     count_once_ceiling,
     inputs,
     leave_turns,
@@ -435,9 +437,10 @@ def _amount(link: LifeLink, turn: int, board: Board, card: dict, note: Note) -> 
 
 
 def _holders(link: LifeLink, turn: int, board: Board, card: dict, note: Note) -> float:
-    """How many permanents the ability just put there hold the one it hands out
-    (:attr:`LifeLink.holders`: row LA.1's counts), each used as often as a token made
-    with such an ability is cracked where the use ends it; 1 for any other link."""
+    """How many permanents the ability just put there hold the one it hands out, or of
+    your attackers do (:attr:`LifeLink.holders`: row LA.1's counts), each used as often
+    as a token made with such an ability is cracked where the use ends it; 1 for any
+    other link."""
     if not link.holders:
         return 1.0
     _note(note, COUNTED_ROW)
@@ -1159,6 +1162,9 @@ def link_moved(
     if _gives_its_creature_up(link, card):
         _note(note, THEIR_PRICE_ROW)
         return moved.times(quick_pass.factor(quick_pass.row(THEIR_PRICE_ROW)))
+    if (there := _its_target_there(link, card, board)) < 1:
+        _note(note, "stated")
+        moved = moved.times(there)
     held = own_counts.on(card, link, board).own_use
     # (its own count holds no use after its bearer died)
     lives = 1.0 if held and held.holds else _bearer_lives(link, card, board)
@@ -1182,13 +1188,14 @@ def _adds_to_your_gains(link: LifeLink) -> bool:
 def _more_life(link: LifeLink, card: dict, board: Board, note: Note) -> Life:
     """What a larger gain adds (row R2L.G1): on each round it is out, the counted
     gains of yours, on your turn and the opponent's after it (``having.GAINED``), times
-    what it adds to a gain of ONE ("that much", ``how_many.SOME``), a condition at the
-    one condition value."""
+    what it adds to a gain of ONE ("that much", ``how_many.SOME``), where its condition
+    holds on that turn (``gates.by_turn``: "while you have 5 or less life")."""
     from mtg_utils._analysis.links import having
 
     _note(note, MORE_LIFE_ROW)
     some = quick_pass.factor(quick_pass.row(MORE_LIFE_ROW))
     turns = turn_weights(printed_value(card), board, stays_as(card))
+    link, met = gates.by_turn(link, card, board)
 
     def adds(turn: int) -> float:
         times = link.counts == "Multiply"
@@ -1196,10 +1203,39 @@ def _more_life(link: LifeLink, card: dict, board: Board, note: Note) -> Life:
         return float(became or 0) - some
 
     got = sum(
-        weight * adds(turn) * having.a_round(having.GAINED, turn)
+        weight * met(turn) * adds(turn) * having.a_round(having.GAINED, turn)
         for turn, weight in turns
     )
     return Life(yours=got).times(chance(link, note=note))
+
+
+def _its_target_there(link: LifeLink, card: dict, board: Board) -> float:
+    """Of the casts a MODE of a spell is read on, the share that finds the artifact or
+    enchantment it must destroy to bring you the life beside it ("Destroy target
+    artifact or enchantment. You gain 2 life"): without a target the mode can't be
+    chosen (CR 700.2a), so its life goes with the removals counted of it. 1 for any
+    other line: a spell with no other mode is held until its target is there."""
+    from mtg_utils._analysis.links.deaths import card_leave_links
+    from mtg_utils._analysis.links.noncreature_impact import link_events
+
+    if link.option is None or link.delivery != "spell" or link.route != "gain":
+        return 1.0
+    for one in card_leave_links(card):
+        if (
+            one.option == link.option
+            and one.targeted
+            and (one.route, one.reach) == ("destroy", "one")
+            and not {"Creature", "Permanent"} & set(one.types)
+        ):
+            casts = math.fsum(
+                share
+                for _turn, share in cast_turns(
+                    printed_value(card), board, stays_as(card)
+                )
+            )
+            found = link_events(card, one, board, "theirs")
+            return min(1.0, found / casts) if casts else 1.0
+    return 1.0
 
 
 def _gives_its_creature_up(link: LifeLink, card: dict) -> bool:
@@ -1369,6 +1405,19 @@ def chosen_use(link: LifeLink) -> bool:
     return link.delivery in ("activated", "loyalty") or link.optional
 
 
+def _a_player_each(
+    pairs: list[tuple[Life, LifeLink]], board: Board
+) -> list[tuple[Life, LifeLink]]:
+    """The links of one use, less the damage no player is left for: of several targets
+    that must differ (:attr:`LifeLink.other_target`) each opponent is one, so one
+    opponent takes the greatest of it and what is left hits something else."""
+    if not any(link.other_target for _got, link in pairs):
+        return pairs
+    aimed = [pair for pair in pairs if pair[1].any_target]
+    kept = sorted(aimed, key=lambda pair: -pair[0].worth)[: board.opponents]
+    return [pair for pair in pairs if not pair[1].any_target or pair in kept]
+
+
 def _by_unit(
     scored: list[tuple[Life, LifeLink]], card: dict, board: Board, paid: Paying | None
 ) -> list[tuple[Life, LifeLink]]:
@@ -1386,7 +1435,8 @@ def _by_unit(
         ).append((got, link))
     read: list[tuple[Life, LifeLink]] = []
     for modes in units.values():
-        for pairs in modes.values():
+        for both in modes.values():
+            pairs = _a_player_each(both, board)
             held = gates.arm_share((link for _got, link in pairs), card, board)
             value = _condition(None) if held is None else held
             parts = [

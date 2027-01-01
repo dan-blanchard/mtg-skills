@@ -260,7 +260,10 @@ _MAIN_L16B = {
         0.7202,
         0.4077,
     ),  # repinned: hold's level (slice H)
-    ("Rakdos, the Showstopper", "limited"): (1.189410, 0.889394),
+    ("Rakdos, the Showstopper", "limited"): (
+        1.189410,
+        0.476004,  # repinned: .5352 of .889394, a full sweep's share of yours
+    ),
     ("Rakdos, the Showstopper", "brawl"): (
         0.659,  # repinned: hold's level (slice H)
         0.5713,  # repinned: hold's level (slice H)

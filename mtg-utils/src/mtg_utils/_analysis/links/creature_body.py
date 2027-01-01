@@ -115,6 +115,8 @@ X_PAID = "x"
 #: The counts of yours a size is read from (``mana._counts``' keys; a basic land type
 #: by :data:`_BASIC`): not one creature type's, an opponent's, or a greatest power
 #: (which the body itself may be).
+#: "The number of artifacts and/or creatures you control": an artifact creature once.
+CREATURES_AND_ARTIFACTS = "creatures+artifacts"
 _SIZE_COUNTS = frozenset(
     {
         "lands",
@@ -178,6 +180,9 @@ class SizeCount:
     itself: bool = False
     #: The card that asks: a count read of the sets that play it is read with its name.
     asker: str = ""
+    #: What counts beside the body whatever the board holds: the noncreature artifact
+    #: that makes a token sized by artifacts too (Thousand Moons Smithy).
+    beside: int = 0
 
 
 @dataclass(frozen=True)
@@ -670,6 +675,20 @@ def _laid(tree: ConceptTree, value: object) -> tuple[int, int, str] | None:
     return (1, 0, f"{LAID}{laid}") if laid else None
 
 
+def _creatures_and_artifacts(qty: object) -> bool:
+    """Whether ``qty`` counts your creatures and your artifacts together ("artifacts
+    and/or creatures you control"): the count of any other read keeps the creatures
+    alone (``boosts._count_key``)."""
+    from mtg_utils._analysis.links.boosts import kind_held
+
+    if tag_of(qty) != "ObjectCount" or tag_of(getattr(qty, "filter", None)) != "Or":
+        return False
+    arms = [
+        kind_held(arm) for arm in list_field(getattr(qty, "filter", None), "filters")
+    ]
+    return sorted(arms, key=str) == [(having.CREATURE, False), ("Type:Artifact", False)]
+
+
 def _quantity(value: object) -> tuple[int, int, str] | None:
     """(for each one counted, the fixed part, the count's key) of a phase quantity
     ("twice the number of basic land types", "that number plus 1"), ``None`` where
@@ -698,6 +717,8 @@ def _quantity(value: object) -> tuple[int, int, str] | None:
         and not list_field(qty, "card_types")
     ):
         return 1, 0, how_many.HAND
+    if _creatures_and_artifacts(qty):
+        return 1, 0, CREATURES_AND_ARTIFACTS
     key = _buried(qty) or _counts(value, others=True)
     if key in _SIZE_COUNTS or key.startswith((_BASIC, GRAVE)):
         return 1, 0, key
@@ -821,7 +842,7 @@ def _own_size(card: dict, tree: ConceptTree, raises: tuple[int, ...]) -> _Size:
     counted = None
     if counts:
         ((key, entering),) = counts
-        itself = _counts_itself(key, tree)
+        itself = key == CREATURES_AND_ARTIFACTS or _counts_itself(key, tree)
         counted = SizeCount(
             own_sizes.at_its_pace(key, card),
             each["power"],

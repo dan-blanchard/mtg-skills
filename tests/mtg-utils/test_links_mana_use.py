@@ -452,8 +452,9 @@ HAND_M2 = {
         (1.079, 1.7027),
     ),  # repinned: hold's level (slice H)
     "Treasure Map": (
-        (0.9962, 1.1619),
-        (1.025, 1.144),
+        # .83 of the 1.74 made are given up for cards on the other face (.817 of 1.716)
+        (0.9962 * (1 - 0.83 / 1.743), 1.1619),
+        (1.025 * (1 - 0.817 / 1.716), 1.144),
     ),  # repinned: hold's level (slice H)
 }
 

@@ -40,6 +40,7 @@ where no file counts the kind, the ladder's step."""
 from __future__ import annotations
 
 import functools
+import math
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
@@ -907,10 +908,37 @@ def _awaits_a_cast_from_elsewhere(unit: AbilityUnit) -> bool:
 def _cast_from_elsewhere(
     card: dict, _unit: AbilityUnit, board: Board, lines: frozenset[str]
 ) -> float:
-    """The spells the card's own lines let you cast from another zone than a hand."""
-    return _casts(
-        card, board, lambda one: one.unit in lines and one.from_zone != "Hand"
-    )
+    """The spells the card's own lines let you cast from another zone than a hand, the
+    creatures of yours they exile for you to cast again among them."""
+    let = _casts(card, board, lambda one: one.unit in lines and one.from_zone != "Hand")
+    return let + _cast_again(card, board, lines)
+
+
+def _cast_again(card: dict, board: Board, lines: frozenset[str]) -> float:
+    """The creatures of yours the card's own lines exile with leave for their owner to
+    cast them ("airbend any number of other target nonland permanents you control": CR
+    701.65a), as the removal number counts them aimed at your own, less those counted
+    never to come back (``impact.bounce_away_input``). A permanent that is no creature
+    is left out: nobody counted how often its owner pays for it again (stated; the
+    figure errs low)."""
+    from mtg_utils._analysis.links import impact as im
+    from mtg_utils._analysis.links.deaths import card_leave_links
+    from mtg_utils._analysis.links.impact import _side_value
+
+    away = im.bounce_away_input()
+    casts = im.cast_turns(im.printed_value(card), board, im.stays_as(card))
+    got = 0.0
+    for link in card_leave_links(card, "you"):
+        if not link.recast or link.ability not in lines:
+            continue
+        bands = away["away"]["recast" if link.recast_paid else "hand"]
+        back = math.fsum(
+            share * (1 - min(bands[sum(turn > n for n in away["last_turn_of_band"])]))
+            for turn, share in casts
+        )
+        took = _side_value(card, link, board, "yours", blinks=True)
+        got += took * back / math.fsum(share for _turn, share in casts)
+    return got
 
 
 def _casts(card: dict, board: Board, admits: Callable[[Any], bool]) -> float:

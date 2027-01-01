@@ -463,16 +463,17 @@ def test_one_for_each_of_a_group_is_as_many_as_the_group(name, counts, low, high
     assert low < bodies(card, LIMITED) < high
 
 
+# invariant: its card was Valduk, whose count is now read
 def test_a_group_nobody_counts_is_read_as_one_and_says_so():
-    """The graveyard's creature cards and your creature tokens are counted; the Auras
-    and Equipment attached to one creature are not."""
+    """The graveyard's creature cards and your creature tokens are counted; the muster
+    counters on one enchantment are not."""
     grist = test_card("Grist, Voracious Larva")
     assert having.BURIED in {link.counts for link in card_body_links(grist)}
     rhys = test_card("Rhys the Redeemed")
     assert "yours:Creature & Token" in {ln.counts for ln in card_body_links(rhys)}
-    valduk = test_card("Valduk, Keeper of the Flame")
-    (link,) = card_body_links(valduk)
-    assert token_counts.number_unread(valduk, link, LIMITED)
+    legion = test_card("Assemble the Legion")
+    (link,) = card_body_links(legion)
+    assert token_counts.number_unread(legion, link, LIMITED)
 
 
 @pytest.mark.parametrize(

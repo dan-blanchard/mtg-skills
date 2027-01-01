@@ -625,8 +625,8 @@ class BoostLink:
     #: ``SetPower`` / ``SetToughness`` among its typed tags): an animation, not a
     #: boost (CR 613.4b sets a value; a boost modifies one, CR 613.4c).
     sets_base: bool = False
-    #: The base power and toughness a one-turn change gives a creature (CR 613.4b),
-    #: printed numbers alone; ``None`` for every other change.
+    #: The base power and toughness a one-turn change, or a static on a group, gives a
+    #: creature (CR 613.4b), printed numbers alone; ``None`` for every other change.
     base_set: tuple[int, int] | None = None
     #: The X paid for the ability is added to both numbers of :attr:`base_set` ("have
     #: base power and toughness X/X": 0/0 and X; "become equal to Sita Varma's power",
@@ -1655,6 +1655,9 @@ def _static_links(
                         asks=asks,
                         line_kind=line,
                         spent=held == ATTACHED and _spends_granter(mods),
+                        base_set=_base_of_mods(mods)
+                        if whom["who"] == "group"
+                        else None,
                         **whom,
                     )
                 )

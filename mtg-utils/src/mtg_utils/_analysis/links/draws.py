@@ -4749,6 +4749,20 @@ def _plays_what_it_exiled(tree: ConceptTree, unit: AbilityUnit) -> bool:
     )
 
 
+def _until_a_total(earlier: object) -> int | None:
+    """The total mana value an instruction exiles cards off the top for ("until you
+    exile cards with total mana value 4 or greater"); ``None`` for any other end."""
+    until = getattr(earlier, "until", None)
+    asks = (
+        tag_of(until),
+        getattr(until, "property", None),
+        getattr(until, "comparator", None),
+    )
+    if asks != ("CumulativeThreshold", "ManaValue", "GE"):
+        return None
+    return count_amount(getattr(until, "threshold", None))[0]
+
+
 def _play_link(read: _Read, at: int) -> DrawLink | None:
     """A permission to play cards an earlier instruction of the same body took
     off the top of a library (impulse: ``ExileTop`` then ``PlayFromExile`` or
@@ -4766,6 +4780,8 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
     earlier = _from_library_before(read.steps, at)
     aside = _just_set_aside(read, at) if earlier is None else None
     zone = _zone_of(target)
+    from mtg_utils._analysis.links import how_many
+
     if tag == "FreeCastFromZones":
         zones = [str(z) for z in list_field(node, "zones")]
         if not ({"Library", "Exile"} & set(zones)):
@@ -4790,6 +4806,7 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
     amount: int | None = None
     looked: int | None = None
     kind, counts = "unknown", ""
+    counted_at: tuple[str, int] | None = None
     source = ""
     seen_top = False
     if earlier is not None:
@@ -4810,6 +4827,10 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
         elif tag_of(earlier) in ("ExileFromTopUntil", "RevealUntil"):
             amount, kind = 1, "fixed"
             source = _source(read, earlier)
+            if (total := _until_a_total(earlier)) and tag == "CastFromZone":
+                # any number from among the cards it takes to come to that total
+                amount, kind, counts = None, "counted", "ManaValue"
+                counted_at = (f"{how_many.UNTIL_VALUE}{total}", 1)
         else:
             amount, kind, counts = count_amount(getattr(earlier, "count", None))
             if amount is None and (left := _left_of_a_search(read.steps, at)):
@@ -4928,6 +4949,7 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
         counts=counts,
         looked=looked,
         spent_least=_mana_spent(gate),
+        amount_at=counted_at,
         window=window,
         free=free,
         at_most=_bound(target) if zone == "Graveyard" and aside is None else None,

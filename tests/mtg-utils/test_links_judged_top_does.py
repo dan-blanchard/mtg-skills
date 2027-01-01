@@ -265,13 +265,10 @@ def test_the_rows_of_a_die_are_shares_of_one_roll():
 @pytest.mark.parametrize(
     ("name", "logged", "yours"),
     [
-        # .546 casts x 2.68 creatures a cast in the log; the Gates you control: about one
-        # on turns 5 to 7 (``kinds_of_land.json``: .93 and 1.26), so .25 to .34 of the
-        # .94 of yours a sweep of any size takes
-        ("Gates Ablaze", 1.46, 0.32),
-        # the permanent cards in your graveyard as it comes, two to three: .54 to .80 of
-        # the .89 of yours
-        ("Terror Tide", 1.61, 0.64),
+        # .546 casts x 2.68 creatures of theirs a cast in the log, x .706 of yours
+        ("Gates Ablaze", 1.46, 0.386),
+        # .517 casts x .987 of yours
+        ("Terror Tide", 1.61, 0.51),
     ],
 )
 def test_the_count_sizes_what_a_sweep_takes_of_yours_alone(name, logged, yours):
@@ -280,7 +277,7 @@ def test_the_count_sizes_what_a_sweep_takes_of_yours_alone(name, logged, yours):
     got = figures(name, "removal")
     assert 0.72 * logged < got["theirs"].value < logged
     assert im.WAITED_FOR in got["theirs"].words
-    assert got["yours"].value == pytest.approx(yours, abs=0.06)
+    assert got["yours"].value == pytest.approx(yours, abs=0.03)
     assert im.WAITED_FOR not in got["yours"].words
 
 
@@ -410,12 +407,12 @@ def test_up_to_three_targets_counted_in_full_say_so():
     assert any("each target its words allow" in word for word in got.words)
 
 
-def test_a_token_a_token_makes_is_said_to_be_unread():
-    """Reef Worm: a 3/3 Fish where it dies (.50 a copy), whose own death makes the 6/6
-    nobody reads."""
+def test_a_token_a_token_makes_as_it_dies_is_read():
+    """Reef Worm: a 3/3 Fish where it dies (.50 a copy), whose own death makes the 6/6,
+    and that one's the 9/9 (``test_links_open_top_3a``): no word says they are unread."""
     body = figures("Reef Worm", TOKENS)["yours"]
-    assert 4 < body.value < 6
-    assert any("a token's own ability makes" in word for word in body.words)
+    assert 7 < body.value < 11
+    assert not any("a token's own ability makes" in word for word in body.words)
 
 
 def test_the_token_a_woken_lands_attack_makes_reads_its_own_count():

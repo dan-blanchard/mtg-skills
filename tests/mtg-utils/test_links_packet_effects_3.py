@@ -108,6 +108,7 @@ def test_a_figure_is_the_hand_figure(name, family, part, low, high):
         ("Razorkin Hordecaller", 0),
         ("Dragon's Eye Savants", 0),
         ("Balamb Garden, SeeD Academy", 1),
+        ("Desperate Measures", 0),
     ],
 )
 def test_the_line_is_read(name, unit):
@@ -119,8 +120,6 @@ def test_the_line_is_read(name, unit):
 @pytest.mark.parametrize(
     ("name", "unit"),
     [
-        # its kill is of theirs, its two cards of a creature of yours: never both
-        ("Desperate Measures", 0),
         # five lands exiled for its other line to find: no card in your graveyard
         ("Omenpath Journey", 0),
         # (Koh, the Face Stealer's choice is its last line's now, a learned one: p3-worth;

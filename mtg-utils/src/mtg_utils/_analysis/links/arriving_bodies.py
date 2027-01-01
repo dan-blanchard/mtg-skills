@@ -38,7 +38,7 @@ from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import creature_body as cb
 from mtg_utils._analysis.links import having, own_counts
 from mtg_utils._analysis.links import quick_pass as qp
-from mtg_utils._analysis.links.arrivals_impact import _bound, _mix
+from mtg_utils._analysis.links.arrivals_impact import _HASTE, _bound, _mix
 from mtg_utils._analysis.links.boosts import P1P1
 from mtg_utils._analysis.links.cast_turn import mode_cost
 from mtg_utils._analysis.links.creature_body import _front_tree
@@ -128,6 +128,12 @@ CAST = "cast"
 GIVES_PERMANENT = "the permanent a cast from the graveyard gives up, its kind not told"
 RETURN_DISCARDS = "the cards a cast from the graveyard discards"
 RETURN_LIFE = "the life a cast from the graveyard pays"
+#: The word of :func:`first_attacks`.
+#: Said beside :data:`FIRST_ATTACKS` of a creature returned from your graveyard.
+RETURNED_ATTACKS = (
+    "LOW: an average creature stands for the one returned from your graveyard"
+)
+FIRST_ATTACKS = "the attack of the turn it comes, by the haste its line gives it"
 REPEATS = "one return a copy: its repeats are not read (reads low)"
 #: A card that returns itself is a new object each time (CR 400.7), so its own "when
 #: this enters" line happens again (Haunted Dead's Spirit): no family counts that.
@@ -697,6 +703,41 @@ def link_arrived(
         inputs=inputs,
         presence_inputs=inputs,
     )
+
+
+def first_attacks(card: dict, board: Board) -> float:
+    """The opponent's life points the creatures ``card`` puts there with haste deal the
+    turn they come ("Return target Saga card ... It gains haste until end of turn":
+    Rydia, Summoner of Mist), per seen copy, each the average creature's first attack
+    (``boost_impact.first_attack_life``; row B6b.2). None of a creature gone with the
+    turn, whose points are that one attack (:func:`one_turn_share`), nor of the card
+    itself, whose haste is the boosts family's. The best of an ability's modes."""
+    units: dict[str, float] = {}
+    for link in ar.links_on(card, board):
+        if _HASTE in link.grants and not (link.itself or link.lasts):
+            came = link_arrived(link, card, board).events.yours_creature
+            key = link.unit or link.ability
+            life = came * _over_its_uses(link, card, board) if came else 0.0
+            units[key] = max(units.get(key, 0.0), life)
+    return sum(units.values())
+
+
+def attacks_of_one_returned(card: dict, board: Board) -> bool:
+    """Whether a creature :func:`first_attacks` counts comes back from your graveyard:
+    the average creature stands for one its player picked."""
+    return any(
+        _HASTE in link.grants
+        and not (link.itself or link.lasts)
+        and link.from_zone == "graveyard"
+        for link in ar.links_on(card, board)
+    )
+
+
+def _over_its_uses(link: EnterLink, card: dict, board: Board) -> float:
+    """``boost_impact.first_attack_life`` over the own turns ``link``'s uses fall on."""
+    profile = ar.use_plan(link, card, board).profile
+    total = sum(x for _t, x in profile)
+    return sum(x * bi.first_attack_life(t) for t, x in profile) / total if total else 0
 
 
 def nothing_to_read(link: EnterLink, card: dict) -> bool:

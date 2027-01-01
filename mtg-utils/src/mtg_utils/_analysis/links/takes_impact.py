@@ -22,6 +22,7 @@ IT: the removal number does not count a creature taken.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import product
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links import body_presence as bp
@@ -217,8 +218,23 @@ def _lessened(link: TakeLink, mix: Mapping[str, Any], turn: int) -> float:
     )
 
 
+def _besides(link: TakeLink, board: Board) -> tuple[tuple[float, tuple[str, ...]], ...]:
+    """The creatures one use takes beyond the first (``TakeLink.count``), each as how
+    often it is there and the bound it is under: under a total (``TakeLink.total``) none
+    of N is dearer than an Nth of it (LOW: a dear one beside a cheap one fits too)."""
+    out = []
+    players = ((_THEIRS, board.opponents),)
+    for n in range(1, link.count or 0):
+        bound = () if link.total is None else (f"Cmc:LE:{link.total // (n + 1)}",)
+        share = board.names(bound)
+        more = board.timed_takes(players, share, n + 1)
+        out.append((more - board.timed_takes(players, share, n), bound))
+    return tuple(out)
+
+
 def link_taken(card: dict, link: TakeLink, board: Board) -> Taken:
-    """``link``'s parts over a game on ``board``, per seen copy."""
+    """``link``'s parts over a game on ``board``, per seen copy: those of each creature
+    one use takes, added."""
     word = zero_word(card, link, board)
     if word:
         return Taken(left=(word,))
@@ -231,11 +247,13 @@ def link_taken(card: dict, link: TakeLink, board: Board) -> Taken:
     row = qp.row(TURN_ROW if link.lasts == ONE_TURN else kept_row)
     found *= qp.factor(row)
     events = gone = gained = life = 0.0
-    for turn, share in _rows(card, link, board, holds_on):
-        took = share * holds_on(turn) * found
+    each = ((1.0, ()), *_besides(link, board))
+    rows = _rows(card, link, board, holds_on)
+    for (turn, share), (there, bound) in product(rows, each):
+        took = share * holds_on(turn) * found * there
         events += took
         mix = boost_inputs()["mix"]["board"][_turn_key(turn)]
-        mix = _no_larger(mix, _asked(card, link))
+        mix = _no_larger(mix, (*_asked(card, link), *bound))
         if link.lasts == ONE_TURN:
             life += took * _attack_life(mix)
             continue

@@ -1786,10 +1786,15 @@ def _cast_itself(tree: ConceptTree, unit: AbilityUnit) -> EnterLink | None:
             if tag_of(leaf) == "PayLife"
         ]
         given["PayLife"] = given.get("PayLife", 0) + sum(paid)
+    # "if you do, it enters with a +1/+1 counter on it": one of the kind it names
+    counter = getattr(perm, "enters_with_counter", None)
+    counters = (counter,) if isinstance(counter, str) else ()
     return EnterLink(
         card=tree.name,
         rule="CR 601.2",
         verb=_CAST_PERMISSION,
+        counters=counters,
+        counter_amounts=(1,) * len(counters),
         from_zone="graveyard",
         zone_whose="yours",
         under="you",

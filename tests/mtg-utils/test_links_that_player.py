@@ -31,8 +31,8 @@ def _near(got, by_hand):
         ("Haunt the Network", 0.675 * 0.95 * 3.42),
         # each hit of the creature it is on: 2.07 own turns after the one it comes on (its
         # Hero is new that turn), .42 attacks a turn, .75 of them hits; the discarded card
-        # is a nonland one, as Blast of Genius's (HIGH: a land is mana value 0)
-        ("Ninja's Blades", 2.07 * 0.42 * 0.75 * 0.95 * 3.008),
+        # is one of your hand, lands in: the nonland mean at .575 of a deck's cards
+        ("Ninja's Blades", 2.07 * 0.42 * 0.75 * 0.95 * 3.008 * 0.575),
     ],
 )
 def test_that_player_by_hand(name, by_hand):

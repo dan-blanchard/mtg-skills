@@ -19,10 +19,13 @@ The file, with one made-up card (own turn 1 first in every list)::
                                                 a card whose keyword gives one
         "casts_warped": [0, 0.1],               those of ``casts`` made for the warp
                                                 cost (the copy is gone as the turn ends)
+        "casts_half": [0, 0.2, 0],              those of ``casts`` made as its Adventure
         "casts_prepared": [0, 0.2, 0.3],        the casts of the copy its prepare spell
                                                 is, by own turn, whatever prepared it
         "discards": 0.22,                       of its casts, the share that made the
                                                 discard its own line lets you off
+        "yours_lost":                           of a sweep of both sides' creatures,
+            {"creatures": 0.5, "casts": 900},   those of yours one cast took
         "sizes": {"0|0123456789abcdef":         how large one use of a line is that
             {"cards": 2.5, "tokens": 1.2}},     counts it (:func:`size_of_a_use`)
         "casts_lost": 0.6,                      the logs lose the turn it is cast on (of
@@ -108,6 +111,7 @@ from dataclasses import replace
 from importlib.resources import files
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
+from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import gates, having, how_often, rare_conditions, wants
 from mtg_utils._analysis.links.choices import loyalty_of
 from mtg_utils._analysis.links.deaths import energy_given
@@ -157,6 +161,7 @@ from mtg_utils._card_ir.trees import trees_for
 from mtg_utils._card_ir.unit_text import unit_key
 
 if TYPE_CHECKING:
+    from mtg_utils._analysis.links.deaths import DeathLink
     from mtg_utils._analysis.links.impact import Board
 
 OWN, CEILING, PRINTED_ONLY, SILENT = "own", "ceiling", "printed only", "silent"
@@ -215,6 +220,12 @@ class Own(NamedTuple):
     warped: Curve = ()
     #: The casts of the copy its prepare spell is (CR 723.3c), whatever prepared it.
     prepared: Curve = ()
+    #: Those of :attr:`casts` made as the card's Adventure (CR 716.3); empty where the
+    #: logs do not tell the halves apart.
+    half: Curve = ()
+    #: Of the copies first cast as the Adventure, the share whose permanent was cast
+    #: after it (CR 716.3d); ``None`` where the card's own is not counted.
+    half_followed: float | None = None
 
     @property
     def by_turn(self) -> bool:
@@ -292,6 +303,13 @@ class Use(NamedTuple):
     #: Of an ability that costs less on the turn its card entered (power-up, CR
     #: 702.193a), the share of its uses on that turn; ``None`` where nobody counted it.
     as_it_came: float | None = None
+    #: Of a line another player answers with a card, a permanent or their life ("each
+    #: opponent may discard a card or sacrifice a permanent"), the share of its uses on
+    #: which the life was what they lost; ``None`` where nobody counted it.
+    taken_as_life: float | None = None
+    #: Of the same line's uses, the share on which a permanent was given up (the others
+    #: lost the life or a card); ``None`` where nobody counted it.
+    given_as_permanent: float | None = None
     #: The share of its uses on which what is read of the line comes (:func:`met`):
     #: :attr:`uses` hold it, and a number's own uses are brought down by it too.
     met: float = 1
@@ -400,9 +418,16 @@ def of(card: dict) -> Own | None:
     zone = entry.get("cast_from", FROM_HAND)
     beside = (
         tuple(entry.get(f"casts_{which}", ()))
-        for which in ("down", "again", "warped", "prepared")
+        for which in ("down", "again", "warped", "prepared", "half")
     )
-    return Own(casts, entry["copies"], entry["sets"], zone, *beside)
+    return Own(
+        casts,
+        entry["copies"],
+        entry["sets"],
+        zone,
+        *beside,
+        half_followed=entry.get("half_followed"),
+    )
 
 
 def stay(card: dict) -> tuple[Curve, ...] | None:
@@ -443,6 +468,117 @@ def discard_made(card: dict, link: object, board: Board) -> float | None:
     if "discards" not in counted:
         return None
     return 1 - (1 - counted["discards"]) * min(1, counted.get("let_off", 1))
+
+
+class SweptYours(NamedTuple):
+    """What a sweep of both sides' creatures its player times took of yours."""
+
+    #: Your creatures lost to one cast of its card, counted; ``None``: its kind's. 0 of
+    #: a spell's further sweep, which the count of the cast holds already.
+    a_cast: float | None = None
+    #: The casts that stands on; under :func:`least_copies` it is thin.
+    casts: int = 0
+    #: What is left of our own reading by its kind's counted cards; 1: not counted.
+    of_ours: float = 1
+
+    @property
+    def word(self) -> str:
+        """What a sheet says of it."""
+        if self.a_cast == 0:
+            return ""
+        if self.a_cast is not None:
+            thin = "" if _enough({"copies": self.casts}) else ": thin"
+            lost = f"counted: {self.a_cast:.2f} creatures of yours a cast"
+            return f"{lost}, {self.casts:,} casts{thin}"
+        if self.of_ours < 1:
+            return f"{self.of_ours:.2f} of our reading: counted on others of its kind"
+        return "HIGH: of yours not counted (what comes with a cast took half as many)"
+
+
+@functools.cache
+def _yours_lost() -> Mapping[str, Mapping[str, Any]]:
+    """The cards whose sweep was counted on your side, by the name of each face."""
+    return {
+        face: entry["yours_lost"]
+        for entry in table()["cards"].values()
+        if "yours_lost" in entry
+        for face in entry["name"].split(" // ")
+    }
+
+
+#: The deliveries a sweep comes with its card's cast by (a door is unlocked as its half
+#: is cast, CR 709.5d, 709.5h); a Saga's first chapter too.
+_WITH_ITS_CAST = frozenset(
+    {"spell", "triggered:enters", "triggered:cast_spell", "triggered:unlockdoor"}
+)
+
+
+def swept_yours(link: DeathLink, board: Board) -> SweptYours | None:
+    """What ``link``, a sweep of creatures its player times
+    (``impact._timed_sweep``), takes of your own, on a board that reads own counts: the
+    player casts it with fewer creatures out than usual, and those too big for it. By
+    the card's own casts (whatever mode or X they took: they hold a mode's share and a
+    condition), else by the share of our reading that was left on the counted cards of
+    its kind (:func:`_sweep_kind`). So is one that comes with its card's cast and is
+    not timed (a card of two faces, an X nobody reads), but one told by a combat, whose
+    word says it is high, and what only shares its one target's name.
+    What a counted spell does to every creature beside it ("Creatures that are green
+    and/or white get an additional -2/-2") is in the same count. ``None`` for any other
+    link, and for one aimed at one player, never at yourself."""
+    from mtg_utils._analysis.links.impact import (
+        _ATTACKED,
+        _COMBAT_STATES,
+        _sweeps_creatures,
+        _timed_sweep,
+    )
+
+    if not board.own_counts or link.one_player or not _sweeps_creatures(link):
+        return None
+    own = _yours_lost().get(link.card)
+    with_the_cast = link.delivery in _WITH_ITS_CAST or link.chapter == 1
+    if not _timed_sweep(link, board):
+        if own is not None:
+            further = link.reach == "all" and link.delivery == "spell"
+            return SweptYours(0) if further else None
+        if not with_the_cast or link.reach != "all" or link.whose == "yours":
+            return None
+        if "SameNameAsParentTarget" in link.narrowed:
+            # what one target brings with it, not a sweep of the board
+            return None
+        states = ("Blocking", "BlockStatus", "CombatRelation")
+        told_by_combat = {*_ATTACKED, *_COMBAT_STATES, *states}
+        if told_by_combat & set(link.narrowed):
+            return SweptYours()
+    elif not with_the_cast:
+        return SweptYours()
+    elif own is not None:
+        return SweptYours(own["creatures"], own["casts"])
+    kinds = table()["meta"].get("sweep_yours", {})
+    return SweptYours(of_ours=kinds.get(_sweep_kind(link, board), 1))
+
+
+def _sweep_kind(link: DeathLink, board: Board) -> str:
+    """The kind a sweep's own side was counted by (the file's ``sweep_yours``): one of a
+    spell's modes; one sized by an X or a count; one that names some creatures alone;
+    one that takes every creature; else its route and size (``damage:2``)."""
+    sized = link.route in ("damage", "shrink")
+    taken = link.option
+    # an ability's modes too ("When Orcus enters, choose one", its choice named by
+    # its unit), which ``modal``, a spell's word, does not say; a card's halves and
+    # its castings are no modes
+    by_unit = taken is not None and taken.choice.rpartition("|")[2].isdigit()
+    if link.modal or (by_unit and taken.chosen < taken.printed):
+        return "mode"
+    at_x = any(token.endswith(":X") for token in link.narrowed)
+    if link.counts or link.counted_amount or link.chosen_amount or at_x:
+        return "counted"
+    if sized and link.amount is None:
+        return "counted"
+    if board.names(link.narrowed) < 1:
+        return "narrowed"
+    if not sized or board.killable(link.amount) == 1:
+        return "full"
+    return f"{link.route}:{link.amount}"
 
 
 def least_copies() -> int:
@@ -508,12 +644,19 @@ def _brings_back(link: object) -> bool:
     )
 
 
+def _modes_of(link: Any) -> str:  # noqa: ANN401 - any family's link
+    """The choice of modes ``link`` is one of, by its name; ``""`` for no mode."""
+    return "" if link.option is None else link.option.choice
+
+
 def _its_part(card: dict, link: object) -> float | None:
     """What ``link`` has of the cards one cast of its spell brought back
     (:data:`RETURNED`), ``None`` where nobody counted them: the returns made at every
     cast share them alike ("up to one target creature card, up to one target Vehicle
     card"); one under a condition reads none (a kicked cast is read as a card of its
-    own, both returns made at each)."""
+    own, both returns made at each); so do the modes of a "choose one or both",
+    whichever a cast is read to take. (LOW by a twentieth: the share of uses that are
+    delivered, which the count holds, is taken of every draw.)"""
     from mtg_utils._analysis.links.draws import card_draw_links
 
     entry, seen = _entry(card) or {}, cast("Any", link)
@@ -521,10 +664,14 @@ def _its_part(card: dict, link: object) -> float | None:
         return None
     if seen.conditional:
         return None
+    # (read for one mode, the card shows that mode's return alone)
+    modes = _modes_of(seen)
     always = [
         one
-        for one in card_draw_links(card)
-        if _brings_back(one) and one.unit == seen.unit and not one.conditional
+        for one in card_draw_links(whole(card) if modes else card)
+        if _brings_back(one)
+        and (one.unit == seen.unit or _modes_of(one) == modes != "")
+        and not one.conditional
     ]
     return entry[RETURNED] / len(always) if always else None
 
@@ -660,6 +807,8 @@ def _use_at(card: dict, tree: ConceptTree, index: int) -> Use | None:
         followed=line.get("followed"),
         size=line.get("size"),
         as_it_came=line.get("as_it_came"),
+        taken_as_life=line.get("taken_as_life"),
+        given_as_permanent=line.get("given_as_permanent"),
     )
 
 
@@ -1473,12 +1622,25 @@ def followed_up(card: dict, link: object, board: Board) -> float | None:
     return None if counted is None else counted.followed
 
 
-def said(card: dict, link: object, board: Board, *, found: float = 1) -> str:
+def said(
+    card: dict, link: object, board: Board, side: str = "", *, found: float = 1
+) -> str:
     """The count a figure of ``link`` was read by, for a readout: its uses a copy, the
-    copies and their sets, with its mark where it is no use of the line's own; ``""``
-    where ``board`` or the link's family reads none. ``found``: of those uses, the share
-    the number reads besides, where the line finds what it may aim at (a permanent made
-    a creature, in place of none)."""
+    copies and their sets, with its mark where it is no use of the line's own, and on
+    the ``side`` yours what a sweep took there (:func:`swept_yours`); ``""`` where
+    ``board`` or the link's family reads none. ``found``: of those uses, the share the
+    number reads besides, where the line finds what it may aim at (a permanent made a
+    creature, in place of none)."""
+    swept = None
+    if side == "yours" and type(link).__name__ == "DeathLink":
+        swept = swept_yours(cast("DeathLink", link), board)
+    of_yours = "" if swept is None else swept.word
+    uses = _said_uses(card, link, board, found)
+    return "; ".join(filter(None, (uses, of_yours)))
+
+
+def _said_uses(card: dict, link: object, board: Board, found: float) -> str:
+    """:func:`said` of the line's uses."""
     counted: Use | None = getattr(where_read(card, link, board), "own_use", None)
     entry = _entry(card)
     if counted is None or entry is None:
@@ -1507,6 +1669,10 @@ def said(card: dict, link: object, board: Board, *, found: float = 1) -> str:
         for asks, what in (("its_hit", "hit"), ("waits", "spell")):
             if getattr(link, asks, False):
                 taken += f", the {what} it waits for on {counted.followed:.2f} of it"
+    if counted.taken_as_life is not None:
+        taken += f", their life on {counted.taken_as_life:.2f} of it"
+    if counted.given_as_permanent is not None:
+        taken += f", a permanent on {counted.given_as_permanent:.2f}"
     if counted.size is not None:
         taken += f", {counted.size:.2f} each by the power of the creature that used it"
     if counted.met < 1:

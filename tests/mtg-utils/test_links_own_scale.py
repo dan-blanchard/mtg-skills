@@ -101,11 +101,12 @@ def test_a_line_your_attack_sets_off_is_read_at_its_own_count(
 
 
 @pytest.mark.parametrize(
-    ("board", "low", "high"), [("commander", 0.6, 0.8), ("limited", 0.28, 0.38)]
+    ("board", "low", "high"), [("commander", 0.6, 0.8), ("limited", 0.36, 0.48)]
 )
 def test_damage_of_a_grown_power_is_still_divided(board, low, high):
     """Orca, Siege Demon deals its power, five and a counter for each other creature
-    that died, divided as you choose (CR 601.2d): two or three creatures, not one."""
+    that died, divided as you choose (CR 601.2d): two or three creatures, the smallest
+    first, not one (.33 on limited at an even share to each)."""
     assert low <= _figure("Orca, Siege Demon", REMOVAL, "theirs", board) <= high
 
 

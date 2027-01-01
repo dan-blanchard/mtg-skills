@@ -240,7 +240,8 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                         gap = True  # (the payment itself is none)
                     if why not in fa.AMOUNT_UNREAD:
                         continue
-                used = fa.times_used(fam, card, got, side, board)
+                # (a line used only while its price is there: ``gates.on``)
+                used = fa.times_used(fam, card, gates.on(got, card), side, board)
                 if fam.name == "protection" and got.protects == "self" and used:
                     option = getattr(got, "option", None)
                     waits = bool(getattr(got, "conditional", False))

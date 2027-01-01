@@ -44,11 +44,12 @@ def test_a_spell_that_cant_be_countered_keeps_p_c_of_each_of_its_numbers():
     """Supreme Verdict ({1}{W}{W}{U} sorcery, "This spell can't be countered.
     Destroy all creatures."): p_c(instant or sorcery, 3-4) 0.00504058 (inferred;
     the part reads unrecorded, as its F)
-    times the removal number's two sides, each in creatures removed, never added;
+    times the removal number's two sides, each in creatures removed, never added
+    (limited's yours .5352 of it: what a full sweep was counted to take of yours);
     carried on Brawl and Commander (decision 86). Excluded: p_c / (1 - p_c)
     (+0.51%), the creature cell 0.01238 (x2.5)."""
     hand = {
-        LIMITED: (0.00970386, 0.00711380, fm.UNRECORDED),
+        LIMITED: (0.00970386, 0.00380731, fm.UNRECORDED),
         BRAWL: (0.00462130, 0.00414058, fm.UNRECORDED),
         COMMANDER: (0.02280399, 0.00735586, fm.UNRECORDED),
     }

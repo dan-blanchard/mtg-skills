@@ -43,7 +43,7 @@ import functools
 import json
 import math
 from importlib.resources import files
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links import having
 from mtg_utils._card_ir.crosswalk.core import tag_of
@@ -64,6 +64,7 @@ ROW = "R2B.G3.o3"
 BOTH_SPELLS = "an instant and a sorcery in your graveyard"
 THEIR_LIFE = "an opponent's life at most"
 MUCH_LIFE = "your life high, an opponent's at most"
+OWN_LIFE = "your life at most"
 #: ``having.life_above_the_start``.
 ABOVE_THE_START = "your life above its starting total"
 ADVENTURE = "a card with an Adventure in exile"
@@ -84,6 +85,7 @@ _BY_STEP = frozenset(
     {ADVENTURE, DECLINED, A_BATTLE, THIRD_TIME, THREE_COLOURS, DOORS, DONE}
 )
 KEYS = _BY_STEP | {BOTH_SPELLS, COLOURED, THEIR_LIFE, MUCH_LIFE, ABOVE_THE_START}
+KEYS |= {OWN_LIFE}
 #: The row of a condition on what the same line has just done.
 OWN_LINE_ROW = "W5.own_line"
 #: The instructions that take a creature: yours, where you have one.
@@ -167,6 +169,8 @@ def asks(cond: object) -> tuple[str, int, bool] | None:
     other."""
     if _life(cond) == ("Opponent", "LE"):
         return (THEIR_LIFE, _number(cond), False)
+    if _life(cond) == ("Controller", "LE"):
+        return (OWN_LIFE, _number(cond), False)
     than = getattr(getattr(cond, "rhs", None), "qty", None)
     if _life(cond) == ("Controller", "GT") and tag_of(than) == "StartingLifeTotal":
         return (ABOVE_THE_START, 1, False)
@@ -263,10 +267,15 @@ def left_by_them(board: Board) -> float:
 def their_answer(link: object, what: str) -> float | None:
     """Of the times a line lets another player give something or be hurt, the counted
     share in which they give a ``card``, a ``permanent`` or neither (``life``): three
-    arms of one choice, by whether the line comes once or again and again. ``None`` for
-    an offer nobody counted (one thing alone: Painful Quandary)."""
+    arms of one choice, by whether the line comes once or again and again; the life as
+    often as the line's own uses took it, where the logs show that
+    (``own_counts.Use.taken_as_life``). ``None`` for an offer nobody counted (one thing
+    alone: Painful Quandary)."""
     from mtg_utils._analysis.links.impact import inputs
 
+    counted = getattr(link, "own_use", None)
+    if what == "life" and getattr(counted, "taken_as_life", None) is not None:
+        return float(cast("Any", counted).taken_as_life)
     row = inputs()[THEIR_CHOICE]["offers"].get(getattr(link, "instead", ""))
     if row is None:
         return None

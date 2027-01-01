@@ -1459,8 +1459,8 @@ class DeathLink:
     #: Whether the card's face holding it is a modal spell (phase's card-root
     #: modes, CR 700.2: Seeker's Folly), and whether the card has
     #: two faces (an omen, an adventure, a modal double-faced card; a token
-    #: it makes is no face of it): the timed sweep's measured board is of
-    #: neither (``impact._timed_sweep``).
+    #: it makes is no face of it): the timed sweep's measured board was
+    #: counted on neither, and is read for both (``impact._timed_sweep``).
     modal: bool = False
     faces: bool = False
     #: Whether it is on the back face of a card that turns over by its own

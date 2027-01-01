@@ -6,6 +6,8 @@ code was asked, a tenth to a fifth either way.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from mtg_utils import testkit
@@ -195,8 +197,11 @@ def test_a_sweep_of_attackers_takes_none_of_yours():
 
 def test_the_creature_that_deals_its_power_does_not_die_of_it():
     """Waltz of Rage: 2.09 creatures of yours on the board, 1.28 of them beside the one
-    that deals the damage: .61 of the .94 read before."""
-    assert 0.48 < figure("Waltz of Rage", "removal", "yours") < 0.68
+    that deals the damage: .61 of the .94 read before; its 9,341 casts took .61 each of
+    yours, .33 a copy, where the card's own count is read."""
+    assert 0.29 < figure("Waltz of Rage", "removal", "yours") < 0.37
+    plain = replace(LIMITED, own_counts=False)
+    assert 0.6 < figure("Waltz of Rage", "removal", "yours", plain) < 0.85
     assert 1.1 < figure("Waltz of Rage", "removal", "theirs") < 1.5
 
 
@@ -213,9 +218,9 @@ def test_an_exiled_cards_power_spares_nobody():
 def test_a_size_set_before_the_damage_takes_one_more_and_spares_one():
     """Hostile Takeover's 3 damage: .8 of creatures, and of an opponent's two or so one
     was too big .35 of the time, at .64 casts: 1.56 and .23. Of yours the 4/4 stays:
-    1.28 of 2.09, so .61 of 1.1."""
+    its 14,573 casts took .37 each, .24 a copy."""
     assert 1.65 < figure("Hostile Takeover", "removal", "theirs") < 1.95
-    assert 0.55 < figure("Hostile Takeover", "removal", "yours") < 0.8
+    assert 0.21 < figure("Hostile Takeover", "removal", "yours") < 0.28
 
 
 def test_each_players_creatures_enter_tapped_yours_too():
@@ -296,10 +301,10 @@ def test_the_offer_is_refused_only_by_whose_creature_it_hits():
 
 
 def test_an_offer_before_the_damage_is_theirs_to_take():
-    """Zoyowa Lava-Tongue, .81 end steps after a descent, 3 damage: at the condition
-    value, as an "unless" nobody counted is, 1.6 and not 2.3. An offer of a card or a
-    NONLAND permanent has counted shares of its own."""
-    assert 1.4 < figure("Zoyowa Lava-Tongue", "life", "theirs") < 1.85
+    """Zoyowa Lava-Tongue, .77 end steps after a descent, 3 damage on the .47 of them
+    that an opponent was seen to take it: 1.1, not 2.3. An offer of a card or a NONLAND
+    permanent has counted shares of its own."""
+    assert 0.95 < figure("Zoyowa Lava-Tongue", "life", "theirs") < 1.2
     assert 0.7 < figure("Osseous Sticktwister", "life", "theirs") < 0.95
 
 

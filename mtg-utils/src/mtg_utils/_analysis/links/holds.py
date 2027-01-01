@@ -94,6 +94,14 @@ GIVEN = frozenset(
 )
 #: The kind of an ask "if N or more mana was spent to cast that spell".
 SPENT_ON_IT = "spent on the spell"
+#: "If it was a Human", of the creature of yours whose death or leaving sets the line
+#: off: the share of your creatures that are of the kind.
+THAT_ONE = "that creature:"
+#: "A creature dealt damage by this creature this turn", of one that dies: of those
+#: deaths, the ones this card's own fights bring (``gates.asked_by``).
+ITS_KILLS = "its own kills:"
+#: "Using mana produced by this", of a spell you cast (``token_counts.later_event``).
+WITH_ITS_MANA = "paid with its own mana"
 CARD_WORDS = {
     ("Permanent",): "permanent",
     ("Land",): "land",
@@ -184,12 +192,8 @@ def asked(cond: object) -> tuple[str, int, bool] | None:
         if rare := rare_conditions.asks(leaf):
             return rare
         held = kind_held(filt, anyones=True)
-        if held and held[0] == _WEARS:
-            # "if that creature is equipped": which of the two it wears
-            from mtg_utils._analysis.links.boosts import _narrowed
-
-            worn = [t for t in _narrowed(filt) if t.startswith(f"{_WEARS}:")]
-            held = (worn[0], held[1]) if worn else None
+        if held and held[0] == WEARS:
+            return None
         return (having.TARGET + held[0], least, held[1]) if held else None
     if tag_of(leaf) not in ("IsPresent", "ControlsType"):
         qty = getattr(getattr(leaf, "lhs", None), "qty", None)
@@ -223,8 +227,8 @@ def asked(cond: object) -> tuple[str, int, bool] | None:
 _UNSAID = frozenset({"Owned", "EnchantedBy", "EquippedBy", "AttachedTo"})
 
 
-#: "Enchanted" and "equipped" as a target's one predicate.
-_WEARS = "HasAttachment"
+#: "Enchanted" and "equipped": the predicate, and with which of the two it is said.
+WEARS = "HasAttachment"
 
 
 def _mixed_words(filt: object) -> bool:
@@ -259,8 +263,14 @@ def kind_held(filt: object, *, anyones: bool = False) -> tuple[str, bool] | None
     types = [
         f"Type:{t}" for t in filter_core_types(filt) if t not in ("Permanent", "Card")
     ]
+    named = _narrowing(filt)
+    if WEARS in named:  # "enchanted", "equipped": which of the two
+        from mtg_utils._analysis.links.boosts import _narrowed
+
+        worn = [one for one in _narrowed(filt) if one.startswith(f"{WEARS}:")]
+        named = [*(one for one in named if one != WEARS), *(worn or [WEARS])]
     # a CREATURE of a kind opens with "Creature": "a land" is no land creature
-    kind = " & ".join(sorted((*types, *_narrowing(filt)), key=_creature_first))
+    kind = " & ".join(sorted((*types, *named), key=_creature_first))
     kind = kind.replace("Type:Creature", "Creature", 1)
     return (kind, "Another" in filter_predicates(filt)) if kind else None
 
@@ -421,6 +431,13 @@ def _of_the_turn(cond: object) -> tuple[str, int, bool] | None:
             return (COUNTERED, 1, True)
         held = kind_held(leaf.filter, anyones=True)
         return (held[0], 1, True) if held else None
+    if tag == "ZoneChangeObjectMatchesFilter":
+        # of its subtype alone: a token, a power compared or a counter is no kind
+        kind = (kind_held(leaf.filter, anyones=True) or ("",))[0]
+        is_kind = kind.startswith("Subtype:") and having.AND not in kind
+        return (THAT_ONE + kind, 1, False) if is_kind else None
+    if tag == "DealtDamageBySourceThisTurn":
+        return (ITS_KILLS, 1, False)
     if tag == "RevealedHasCardType":
         land = leaf.card_types == ["Land"]
         return (LAND_REVEALED, 1, False) if land else None
@@ -603,8 +620,9 @@ def turn_asks(cond: object) -> tuple[str, int, bool] | None:
 def _mana_spent_asks(cond: object, qty: object) -> tuple[str, int, bool] | None:
     """What a condition on the mana a spell was cast with asks: "if five or more mana
     was spent to cast that spell" (:data:`SPENT_ON_IT`, the number) of the spell the
-    trigger watches, "if mana from a Treasure was spent to cast this spell" a permanent
-    of that kind; ``None`` for any other."""
+    trigger watches, "using mana produced by this" the card's own, "if mana from a
+    Treasure was spent to cast this spell" a permanent of that kind; ``None`` for any
+    other."""
     if tag_of(qty) != "ManaSpentToCast":
         return None
     metric = getattr(qty, "metric", None)
@@ -615,6 +633,8 @@ def _mana_spent_asks(cond: object, qty: object) -> tuple[str, int, bool] | None:
     ):
         return (SPENT_ON_IT, least, False) if how == "GE" and least else None
     if tag_of(metric) == "FromSource" and (how, least) == ("GT", 0):
+        if tag_of(getattr(metric, "source_filter", None)) == "SelfRef":
+            return (WITH_ITS_MANA, 1, False)
         kinds = filter_subtypes(getattr(metric, "source_filter", None))
         if len(kinds) == 1:
             return (f"Subtype:{next(iter(kinds))}", 1, False)

@@ -73,6 +73,7 @@ from mtg_utils._analysis.links.deaths import (
     card_leave_links,
     card_meets_narrowing,
     counts_nothing_known,
+    instructions,
     its_holders_choice,
     kept_by_you,
     leave_arms_read,
@@ -99,6 +100,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     ends_on_another_decline,
     filter_can_name_creature,
     filter_controller,
+    fixed_count,
     iter_static_defs,
     list_field,
     memo_on,
@@ -1265,16 +1267,24 @@ def spell_casts_of_its_kind(card: dict) -> float:
     return sum(one["copies"] * one["casts"] for one in cells) / copies if copies else 0
 
 
-def after_its_spell(card: dict) -> float:
-    """Of the casts of the permanent of ``card``, a card with an Adventure or an Omen,
-    the share whose copy had been cast as the spell half before (CR 716.3d), as counted
-    on its kind and mana value (``both_halves`` over ``share``), or over all its kind's
-    where that value has no cell."""
+def after_its_spell(card: dict, came: float) -> float:
+    """Of the casts of the spell half of ``card``, a card with an Adventure or an Omen,
+    the share whose permanent is cast after it (CR 716.3d): the card's own counted share
+    (``own_counts.Own.half_followed``); else, of the ``came`` casts of its permanent, as
+    many as its kind and mana value's had been cast as the spell before (``both_halves``
+    over ``share``, or over all its kind's where that value has no cell), over the
+    kind's mean spell."""
+    from mtg_utils._analysis.links import own_counts
+
+    own = own_counts.of(card)
+    if own is not None and own.half_followed is not None:
+        return own.half_followed
     counted = (_ARRIVAL_DATA.get("halves") or {}).get("counted") or {}
     cells = _of_its_half_cells(card, counted)
     casts = sum(one["copies"] * one["share"] for one in cells)
     both = sum(one["copies"] * one["both_halves"] for one in cells)
-    return both / casts if casts else 0
+    mean = spell_casts_of_its_kind(card)
+    return min(1, both / casts * came / mean) if casts and mean else 0
 
 
 def as_permanent(card: dict, board: Board) -> Board:
@@ -2627,6 +2637,41 @@ class Board:
             return left * one ** (players - 1)
         return one**players
 
+    def _had_by(
+        self, players: tuple[tuple[str, int], ...], *, out: bool = False
+    ) -> dict[int, float]:
+        """How many creatures those ``players`` (``(side, count)``) have together, each
+        number at its share (the pooled spread of each player's, summed)."""
+        total: dict[int, float] = {0: 1.0}
+        for side, count in players:
+            spread = self.spread(side, out=out and side == "yours")
+            for _ in range(count):
+                step: dict[int, float] = {}
+                for have, p in total.items():
+                    for more, share in spread:
+                        step[have + more] = step.get(have + more, 0.0) + p * share
+                total = step
+        return total
+
+    def divided_over(
+        self, players: tuple[tuple[str, int], ...], named: float, damage: float
+    ) -> float:
+        """How many creatures of those ``players`` have ``damage`` divided among any
+        number of them kills, over those the whole of it would kill dealt to one: the
+        smallest first, by the counted sizes (``toughness_at_most``). The most it can
+        kill: HIGH where its player would sooner have one large one."""
+        had = self._had_by(players)
+        sizes = tuple(self.toughness_at_most)
+
+        def killed(damage: int, picks: int) -> float:
+            each = _smallest_first(sizes, named, damage, picks)
+            return sum(share * each(have) for have, share in had.items())
+
+        low, frac = int(damage), damage - int(damage)
+        whole = killed(low, low) * (1 - frac) + killed(low + 1, low + 1) * frac
+        one = killed(low, 1) * (1 - frac) + killed(low + 1, 1) * frac
+        return whole / one if one else 1.0
+
     def timed_takes(
         self,
         players: tuple[tuple[str, int], ...],
@@ -2647,15 +2692,7 @@ class Board:
         a creature 0.933 of the time),
         so an empty board is no discount; a narrowing still is, read among
         boards that have creatures, never times the chance they have none."""
-        total: dict[int, float] = {0: 1.0}
-        for side, count in players:
-            spread = self.spread(side, out=out and side == "yours")
-            for _ in range(count):
-                step: dict[int, float] = {}
-                for have, p in total.items():
-                    for more, share in spread:
-                        step[have + more] = step.get(have + more, 0.0) + p * share
-                total = step
+        total = self._had_by(players, out=out)
         # the shares as measured sum to 1 to rounding
         some = sum(total.values()) - total.get(0, 0.0)
         if some <= 0:
@@ -3222,6 +3259,10 @@ def _size(link: DeathLink) -> float | None:
     return None
 
 
+#: A narrowing to one mana value, that value paid as X (:func:`with_x`).
+EXACT_X = "Cmc:EQ:X"
+
+
 def with_x(card: dict, link: DeathLink, board: Board, turn: float) -> DeathLink:
     """``link`` with an X paid in mana read at the cast turn: the mana you
     have that turn (``Board.your_mana``, read between turns) less the rest of
@@ -3258,10 +3299,22 @@ def with_x(card: dict, link: DeathLink, board: Board, turn: float) -> DeathLink:
         + board.on_turn(board.your_mana, low + 1) * frac
     )
     x = max(0.0, have - rest)
-    narrowed = tuple(
-        f"{t[: -len('X')]}{math.floor(x)}" if t.endswith(":X") else t
-        for t in link.narrowed
-    )
+    most = math.floor(x)
+
+    def read_as(token: str) -> str:
+        if not token.endswith(":X"):
+            return token
+        stem = token[: -len("X")]
+        if token != EXACT_X or link.reach != "all":
+            return f"{stem}{most}"
+        # "with mana value X" (Punishment): one value alone, so its player
+        # picks the X that catches most, from none up to what they can pay
+        return max(
+            (f"{stem}{v}" for v in range(most, -1, -1)),
+            key=lambda one: board.names((one,)),
+        )
+
+    narrowed = tuple(read_as(t) for t in link.narrowed)
     if link.counts == "x-targets":
         # as many as its X targets that are there: on the condition they are
         # (the one condition value, ``Board.conditional``)
@@ -3343,11 +3396,10 @@ def with_count(
     if link.counts == "x-targets":
         return link
     if link.by_own_power:
-        from mtg_utils._analysis.links.boost_impact import grown_at_its_end
-
-        more = grown_at_its_end(link, card, board)
-        size = (link.amount or 0) + more
-        return replace(link, amount=None, count_size=size) if more else link
+        size = own_power_dealt(link, card, board, max(1, round(turn)))
+        if size == link.amount:
+            return link
+        return replace(link, amount=None, count_size=max(size, 1e-9))
     if not link.counts:
         if not (link.counted_amount or link.any_size):
             return link
@@ -3370,6 +3422,73 @@ def with_count(
 
     size = count_on(link.counts, board, max(1, round(turn)), card)
     return replace(link, count_size=max(size, 1e-9))
+
+
+def own_power_dealt(link: DeathLink, card: dict, board: Board, turn: int) -> float:
+    """The damage a line that deals its own card's power deals at one use: the mean of
+    its own log's uses where it has one (``Use.size``: the power it was used at); else
+    the printed power with the +1/+1 counters the line puts on the card before it deals
+    the damage (:func:`put_first`; those of its uses before that one unread: LOW), and
+    at the card's own end what its lines had put there."""
+    from mtg_utils._analysis.links import having
+    from mtg_utils._analysis.links.boost_impact import grown_at_its_end
+    from mtg_utils._analysis.links.how_many import one_use
+
+    logged = link.own_use is not None and link.own_use.size is not None
+    if logged and (size := one_use((having.OWN_POWER, 1), link, card, board, turn)):
+        return size
+    more = grown_at_its_end(link, card, board) + put_first(card, link)
+    return (link.amount or 0) + more
+
+
+def put_first(card: dict, link: object) -> int:
+    """How many +1/+1 counters the ability of ``link`` puts on its own card before the
+    damage it deals ("put a +1/+1 counter on this creature, then it deals damage equal
+    to its power")."""
+    from mtg_utils._analysis.links.boosts import P1P1
+
+    at = gates.unit_of(card, link)
+    if at is None:
+        return 0
+    nodes = [node for _c, node in instructions(at[0].units[at[1]].effects)]
+    dealt = next((n for n, one in enumerate(nodes) if tag_of(one) == "DealDamage"), 0)
+    return sum(
+        fixed_count(getattr(one, "count", None)) or 0
+        for one in nodes[:dealt]
+        if tag_of(one) == "PutCounter"
+        and getattr(one, "counter_type", None) == P1P1
+        and tag_of(getattr(one, "target", None)) == "SelfRef"
+    )
+
+
+@functools.cache
+def _smallest_first(
+    at_most: tuple[float, ...], named: float, damage: int, picks: int
+) -> Callable[[int], float]:
+    """How many of ``have`` creatures ``damage`` kills, dealt out to ``picks`` of them
+    at most, the smallest first; ``named``: the chance it may be dealt to one at all."""
+
+    def up_to(size: int) -> float:
+        return named * (at_most[size] if size < len(at_most) else 1.0)
+
+    @functools.cache
+    def killed(have: int, size: int, damage: int, picks: int) -> float:
+        # of ``have`` creatures, none smaller than ``size``
+        if not have or not picks or damage < size:
+            return 0.0
+        larger = 1.0 - up_to(size - 1)
+        share = min(1.0, (up_to(size) - up_to(size - 1)) / larger) if larger else 0.0
+        out = 0.0
+        for so_large in range(have + 1):
+            chance = math.comb(have, so_large) * share**so_large
+            chance *= (1.0 - share) ** (have - so_large)
+            dead = min(so_large, damage // size, picks)
+            left = damage - dead * size
+            rest = have - so_large if dead == so_large else 0
+            out += chance * (dead + killed(rest, size + 1, left, picks - dead))
+        return out
+
+    return lambda have: killed(have, 1, damage, picks)
 
 
 def _big_enough(link: DeathLink, board: Board) -> float:
@@ -3423,6 +3542,10 @@ def _chance(link: DeathLink, board: Board) -> float:
     # it covers of N, a coin flip's side a half, an "otherwise", "instead" or
     # "if you don't" arm the rest), a loss another player may decline read at
     # its own value and not weighed again
+    own_use = getattr(link, "own_use", None)
+    if own_use is not None and own_use.given_as_permanent is not None:
+        # another player answers the line with a permanent, a card or their life
+        chance *= own_use.given_as_permanent
     return chance * outcomes_chance(link, board, reads_its_own_doing=declined)
 
 
@@ -3600,6 +3723,16 @@ def per_use(
             )
             for one in sides
         )
+    # your own creatures lost to a sweep you time: counted a cast on its card, whose
+    # casts hold its mode and its condition (of two exclusive arms each its share), else
+    # what was left of the reading below on its kind's cards
+    from mtg_utils._analysis.links.own_counts import swept_yours
+
+    swept = swept_yours(link, board) if sides == ("yours",) else None
+    if swept is not None and swept.a_cast is not None:
+        share = _chance(link, board) if gates.in_an_arm(link) else 1.0
+        return swept.a_cast * share
+
     # the creatures there its filter names; one player's, for a sweep of what
     # one player controls (Angrath, Minotaur Pirate's -11)
     named = board.names(link.narrowed)
@@ -3858,10 +3991,17 @@ def per_use(
                 return aimed(picks, takes)
             return min(picks * hit(takes), there * takes)
 
-        count = takes_for(picks, takes)
+        by_count = link.count_size if link.divided and link.amount is None else 0
+        count = takes_for(link.mode_times if by_count >= 1 else picks, takes)
         # (a power its own counters have grown stands in ``count_size``)
-        if link.divided and (dealt := int(link.count_size or link.amount or 0)):
-            # damage divided among its targets (CR 601.2d): an even share to each of
+        if by_count >= 1:
+            # a counted damage divided among any number of targets (CR 601.2d): its
+            # player counts it as it is dealt and divides it at the board they see
+            count *= board.divided_over(
+                tuple((one, board.players(one)) for one in sides), named, by_count
+            )
+        elif link.divided and (dealt := int(link.count_size or link.amount or 0)):
+            # a printed damage divided among its targets: an even share to each of
             # as many of them as takes most; one that may have X targets (its link
             # says one) has the X it is read as paid with
             most = link.targets if link.targets > 1 else int(X_COST_VALUE)
@@ -3897,6 +4037,8 @@ def per_use(
     if pk.yours(link) if mine else pk.victims(link):
         # who picks gives up the least they have, a creature only a share of the time
         count *= pk.a_creature(link, board, spread_turn, yours=mine)
+    if swept is not None:
+        count *= swept.of_ours
     return count * level * _chance(link, board)
 
 
@@ -5582,18 +5724,23 @@ def token_ends(
         return ()
 
     def gone(at: int, turn: int) -> float:
-        if best.one_turn or turn <= at:
-            return float(best.one_turn and turn == at)
-        before, after = (
-            _own_stay(board, "creature", k - at, at) for k in (turn - 1, turn)
-        )
-        return (before - after) * board.reaches[turn] / board.reaches[at]
+        if best.one_turn:
+            return float(turn == at)
+        return token_leaves(at, turn, board)
 
     left = (
         (turn, body_worth(card, best, board, lambda at, turn=turn: gone(at, turn)))
         for turn in range(1, len(board.reaches))
     )
     return tuple((turn, count) for turn, count in left if count > 0)
+
+
+def token_leaves(at: int, turn: int, board: Board) -> float:
+    """The share of creature tokens made on own turn ``at`` that leave on ``turn``."""
+    if turn <= at:
+        return 0.0
+    before, after = (_own_stay(board, "creature", k - at, at) for k in (turn - 1, turn))
+    return (before - after) * board.reaches[turn] / board.reaches[at]
 
 
 def _maker_of(
@@ -6032,8 +6179,9 @@ def _timed_sweep(link: DeathLink, board: Board) -> bool:
     not "blocking or blocked": Fight to the Death), its amount is fixed, an
     X its player chooses or a count (one the board carries read at it; one
     it does not, energy paid or cards exiled, at the measured
-    ``counted_sweep_share`` of a full sweep: the fifth review), and the card
-    is not of two faces (the review of 2026-12-01)."""
+    ``counted_sweep_share`` of a full sweep: the fifth review), and it comes with
+    its face's own cast: a front face's, a spell half's, not one of a back face, which
+    comes as the card turns over."""
     sized = link.route not in ("damage", "shrink") or (
         link.amount is not None
         or link.chosen_amount
@@ -6049,7 +6197,7 @@ def _timed_sweep(link: DeathLink, board: Board) -> bool:
         and not ({*_ATTACKED, "Blocking", "CombatRelation"} & set(link.narrowed))
         and board.reads(link.narrowed)
         and sized
-        and not link.faces
+        and not link.back_face
         # one that asks all five colours comes when they are there
         and not five_colours.counted(link.use_kind, board)
         # nor one a land is given up for: it comes when the land can be spared
@@ -6245,7 +6393,9 @@ def bodies(card: dict, board: Board) -> float:
         lambda body: body_worth(card, body, board),
         lambda body: body_readings(card, body, board),
     )
-    return makers_added(card, read, board)
+    from mtg_utils._analysis.links.token_body_impact import left_behind
+
+    return makers_added(card, read, board) + left_behind(card, board)
 
 
 def makers_added(
@@ -6586,7 +6736,10 @@ def _body_uses(
             if whole
             else 0.0
         )
-        return tuple((turn, count * share) for turn, count in profile)
+        # what the wearer does (``hosted``) comes no earlier than the turn after
+        # the card and its equip (CR 702.6a: a sorcery) have both been paid for
+        first = 0 if read.hosted is None else math.ceil(mana_value + read.hosted) + 1
+        return tuple((max(turn, first), count * share) for turn, count in profile)
 
     def again(read: BodyLink) -> BodyLink | None:
         # read repeating at its own rate (:func:`repeat_reading`), as the

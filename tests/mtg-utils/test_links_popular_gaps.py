@@ -232,13 +232,14 @@ def test_cleave_is_a_second_way_to_cast():
 # ── a creature held while a Saga stays ───────────────────────────────────────────
 def test_a_saga_holds_what_it_took_until_its_last_chapter():
     """Three chapters: the ends of two own turns, a part of what a creature taken for
-    good brings (CR 715.4)."""
+    good brings (CR 715.4). Two creatures of six mana together: .63 and the half of it
+    again that finds a second one small enough."""
     war = test_card("The Super Hero Civil War")
     (link,) = card_take_links(war)
     share = takes_impact.held_share(war, link, LIMITED, 5)
     assert 0.2 < share < 0.6
     got = takes_impact.creatures_taken(war, LIMITED)
-    assert 0.4 < got.events < 0.8
+    assert 0.75 < got.events < 1.05
     assert got.gone > 0
 
 

@@ -504,6 +504,29 @@ def uses(
     return at_chapter(used, link.chapter, board)
 
 
+def as_it_turns_over(
+    link: ManaLink, card: dict, board: Board
+) -> tuple[tuple[int, float], ...] | None:
+    """How often mana is made by the very ability that turns its card over once what it
+    asks is met ("if there are three or more landmark counters on it, ... transform this
+    artifact, and create three Treasure tokens"): as often as the other face is counted
+    to come up (``Face.comes``), by own turn. ``None`` for any other link."""
+    from mtg_utils._analysis.links import back_face
+
+    comes = board.face.comes if board.face is not None else ()
+    at = gates.unit_of(card, link) if comes and link.conditional else None
+    if at is None or not back_face.turns_over(at[0].units[at[1]]):
+        return None
+    out: dict[int, float] = {}
+    casts = board.arrival.turns(
+        printed_value(card), board.reaches, arrival_class(stays_as(card))
+    )
+    for cast, share in casts:
+        for turn, new in enumerate(comes[cast], cast):
+            out[turn] = out.get(turn, 0.0) + share * new * board.reaches[turn]
+    return tuple(sorted(out.items()))
+
+
 def used(
     link: ManaLink, card: dict, board: Board, when: float, stays: Stays
 ) -> tuple[tuple[int, float], ...]:
@@ -511,6 +534,8 @@ def used(
     ``board`` reads one (``own_counts.level``). A tap for mana alone is hardly ever
     logged: it keeps our share of the turns the permanent's OTHER counted abilities
     leave it (:func:`_left_by_the_others`)."""
+    if (over := as_it_turns_over(link, card, board)) is not None:
+        return over
     ours = own_counts.before_its_gates(link)
     profile = uses(ours, when, as_it_ends(card, link, board), stays)
     if link.own_use is None:
@@ -1919,6 +1944,8 @@ def _route_reads(
             chance *= 1 + qp.step("sometimes")
         if read.in_place:
             chance *= 1 - board.conditional
+        elif as_it_turns_over(read, card, board) is not None:
+            pass  # what it asks was met where the other face came up
         elif read.conditional or read.opponent_pays:
             # a condition, or another player's decision, at the one value
             # (the owner's ruling "one value for every condition": "another

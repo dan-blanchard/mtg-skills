@@ -335,8 +335,8 @@ def test_a_second_land_nobody_counted_says_low():
             0.6,
         ),
         # "Whenever a creature dies this turn, you gain 1 life" beside -2/-2 on all:
-        # .86 of theirs and .60 of yours die of it: 1.46 at .95 (.50, once a cast)
-        (test_card("Death Frenzy"), "life", "yours", 1.2, 1.6),
+        # .86 of theirs and .20 of yours die of it (.531 casts x .38): 1.06 at .95
+        (test_card("Death Frenzy"), "life", "yours", 0.9, 1.15),
     ],
     ids=lambda x: x["name"] if isinstance(x, dict) else "",
 )

@@ -155,13 +155,14 @@ def test_a_sheet_says_the_count_and_the_share():
     assert "counted: 0.31 a copy, the least it is read at, 1.19 of it the most" in said
 
 
+# invariant: these three stand; Lord Skitter's Blessing stood here too, and its own Role
+# now answers what it waits for
 @pytest.mark.parametrize(
     "name",
     [
         "Essence Anchor",  # a token, "if a card left your graveyard this turn"
         "Scurry of Gremlins",  # a boost, four energy
         "Roil Cartographer",  # cards, six energy
-        "Lord Skitter's Blessing",  # life and a card, an enchanted creature
     ],
 )
 def test_a_count_nobody_could_scale_is_said_beside_a_low_reading(name):

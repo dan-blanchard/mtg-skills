@@ -1375,6 +1375,7 @@ def _leave_read(
     theirs = im.counted_links(card, share=im.side_share("theirs"))
     or_spell = any(link.or_spell for link in theirs)
     waited = any(im.sized_by_its_count(card, link, board) for link in theirs)
+    beside = nc.reads_creatures_alone(card, "theirs")
     return (
         # the removal number records no status (the backlog): never the worst
         # input the count of noncreature removals notes on the same family's rows;
@@ -1393,6 +1394,7 @@ def _leave_read(
                 *((PARTNER_WAIT,) if waits else ()),
                 *((OR_A_SPELL,) if or_spell else ()),
                 *((im.WAITED_FOR,) if waited else ()),
+                *((nc.CREATURES_ALONE,) if beside else ()),
                 *picks.words(card, own, board, mine=False),
             ),
         ),
@@ -1696,6 +1698,7 @@ def _arrivals_read(
     got = arb.arrivals(card, board)
     mana, from_hand = arb.asked(card, board)
     cards, life, given = arb.price(card, board)
+    hasty = arb.first_attacks(card, board)
     parts = (
         ("yours creature", got.yours_creature, ARRIVALS),
         ("yours noncreature", got.yours_noncreature, ARRIVALS),
@@ -1748,6 +1751,15 @@ def _arrivals_read(
             CARDS,
             QUICK if given else None,
             (arb.GIVES_PERMANENT,),
+        ),
+        Figure(
+            "the arrivals' first attack",
+            hasty,
+            LIFE_POINTS,
+            QUICK if hasty else None,
+            (arb.FIRST_ATTACKS, arb.RETURNED_ATTACKS)
+            if arb.attacks_of_one_returned(card, board)
+            else (arb.FIRST_ATTACKS,),
         ),
     )
 
@@ -5062,7 +5074,11 @@ def figures_of(
     floor); the coverage rows (:func:`rows_of`) say which lines are read, so they keep
     every way's."""
     removes = isinstance(fam, Family) and fam.units[0] == CREATURES_REMOVED
-    if removes and (whole := im.whole_way(card, board)) is not None:
+    after = fam.name == EFFECT_EVENTS and any(
+        link.done_to for link in effect_event_links(card)
+    )
+    if (removes or after) and (whole := im.whole_way(card, board)) is not None:
+        # (what is done for each thing removed is read on the way its removal is)
         return _read_way(fam, *whole, deck)
     if not card_casts(card):
         figures = figures_by_way(fam, card_ways(card, board), deck)

@@ -39,8 +39,9 @@ def _lasting(name: str, verb: str) -> float:
         ("Rakish Scoundrel", 0.47, 0.237),
         # its own death is no event at a rate
         ("Bronzehide Lion", 1.5252, 1.3980),
-        # a condition at the board's one value
-        ("Luke Cage, Power Man", 0.4747, 0.3865),
+        # alone on .33 of the attacks of the turns he is out, .38 of those with most turns
+        # to come (Brawl .36 and .42): between the two, where a condition read .7
+        ("Luke Cage, Power Man", 0.4747 / 0.7 * 0.354, 0.3865 / 0.7 * 0.389),
         # turned face up, at its factor
         ("Mistfire Weaver", 0.1725, 0.1261),
         # a group, by the creatures it reaches

@@ -408,6 +408,7 @@ Apocalypse	sr
 Apocalypse Hydra	r
 Apostle's Blessing	rrr
 Appa, Loyal Sky Bison	sr
+Appa, Steadfast Guardian	rs
 Appeal	s
 Applied Geometry	rr
 Apprentice Sharpshooter	r
@@ -1066,6 +1067,7 @@ Bolas's Citadel	s
 Bold Defense	sr
 Bold Plagiarist	r
 Bolg of the North	rrr
+Bolg's Company	s
 Bolg, Erebor's Reckoning	ss
 Bolt Bend	r
 Boltwave	s
@@ -1141,6 +1143,8 @@ Boxing Ring	sr
 Brackish Blunder	sr
 Brago, King Eternal	r
 Braid of Fire	r
+Braided Net	srur
+Braided Quipu	r
 Braids's Frightful Return	sssrrr
 Braids, Arisen Nightmare	u
 Braids, Cabal Minion	r
@@ -1908,6 +1912,7 @@ Creepy Doll	u
 Cremate	ss
 Crescendo of War	s
 Crested Sunmare	s
+Crime	r
 Crimestopper Sprite	sr
 Crimson Wisps	rs
 Crippling Chill	srs
@@ -2290,6 +2295,7 @@ Devious Cover-Up	srr
 Devoted Druid	ss
 Devour Flesh	r
 Devour in Flames	s
+Devourer of Destiny	ur
 Devouring Sugarmaw	ss
 Devout Invocation	rr
 Diabolic Edict	r
@@ -2397,6 +2403,7 @@ Diviner of Mist	srr
 Diviner's Portent	r
 Diviner's Wand	rss
 Divining Dive	rr
+Dizzying Swoop	s
 Djinn of Fool's Fall	u
 Djinn of the Fountain	ssrs
 Doc Ock, Evil Inventor	r
@@ -2495,6 +2502,7 @@ Dragonweave Tapestry	rs
 Dragoon's Wyvern	s
 Drake Hatcher	sr
 Drake Haven	rs
+Drakuseth, Maw of Flames	r
 Dralnu's Pet	r
 Dramatic Accusation	rs
 Drana, Liberator of Malakir	s
@@ -2936,6 +2944,7 @@ Extended Absence	ss
 Exterminator Magmarch	r
 Exterminatus	rs
 Extinction	r
+Extinction Event	rr
 Extinguish All Hope	s
 Extinguisher Battleship	sr
 Extirpate	rrr
@@ -2978,6 +2987,7 @@ Faerie Slumber Party	sr
 Faerie Snoop	rr
 Faerie Tauntings	r
 Failure	r
+Faith & Grief	s
 Faith of the Devoted	rs
 Faith's Fetters	s
 Faith's Reward	r
@@ -3965,6 +3975,7 @@ Haven of the Harvest	rr
 Havengul Laboratory	srr
 Havengul Mystery	sss
 Havi, the All-Father	r
+Hawkeye, Avenging Archer	sr
 Hawkeye, Master Marksman	rrr
 Haystack	r
 Haywire Mite	rs
@@ -4282,6 +4293,7 @@ Improvised Act	ss
 Improvised Arsenal	r
 Impulse	u
 Impulsive Pilferer	us
+Imskir Iron-Eater	sr
 In Search of Greatness	rs
 In Thrall to the Pit	rssr
 In Too Deep	s
@@ -4425,6 +4437,7 @@ Ironscale Hydra	r
 Ironwill Forger	r
 Irreverent Gremlin	u
 Ishai, Ojutai Dragonspeaker	s
+Ishgard, the Holy See	sr
 Ishi-Ishi, Akki Crackshot	r
 Ishkanah, Grafwidow	sr
 Isilu, Carrier of Twilight	rs
@@ -4802,6 +4815,7 @@ Kraul Harpooner	sr
 Kraum, Violent Cacophony	s
 Krav, the Unredeemed	rrr
 Kree Sentinel	u
+Krenko's Buzzcrusher	rr
 Krenko, Baron of Tin Street	su
 Krenko, Mob Boss	s
 Krenko, Tin Street Kingpin	r
@@ -4947,6 +4961,7 @@ Lifebane Zombie	u
 Lifeline	r
 Light 'Em Up	sr
 Light Up the Stage	sr
+Light of Hope	sss
 Light of Judgment	sr
 Light-Paws, Emperor's Voice	r
 Lightfoot Rogue	r
@@ -5140,6 +5155,7 @@ Magmaroth	ss
 Magmasaur	srr
 Magmatic Force	s
 Magmatic Galleon	ss
+Magmatic Hellkite	u
 Magnetic Snuffler	rs
 Magnetic Web	sr
 Magnificent End	s
@@ -6427,6 +6443,7 @@ Pummeler for Hire	s
 Puncturing Light	s
 Punishing Fire	srr
 Punishing Punch	r
+Punishment	r
 Puppet Conjurer	ss
 Puppet Master	drs
 Puppet's Verdict	u
@@ -6906,6 +6923,7 @@ Rooftop Nuisance	srsr
 Rookie Mistake	r
 Roon of the Hidden Realm	sru
 Roost Seek	r
+Root Manipulation	rs
 Root Maze	r
 Rootborn Defenses	rs
 Rootcast Apprenticeship	srrr
@@ -6979,6 +6997,7 @@ Rush of Ice	sr
 Rush of Inspiration	sr
 Rush the Room	sr
 Rust Elemental	rr
+Rust Harvester	s
 Rust-Shield Rampager	r
 Rustler Rampage	rs
 Ruthless Disposal	r
@@ -7306,6 +7325,7 @@ Share the Spoils	rr
 Shared Animosity	r
 Shark Shredder, Killer Clone	u
 Shark Typhoon	urr
+Sharp-Eyed Rookie	r
 Sharpshooter Elf	s
 Shatter	s
 Shatter Assumptions	rr
@@ -7507,6 +7527,7 @@ Slaughter Games	rrr
 Slaughter Specialist	rs
 Slaughter the Strong	r
 Slave of Bolas	rssr
+Slayer's Plate	r
 Sleep	rr
 Sleep Magic	ss
 Sleep with the Fishes	r
@@ -7723,6 +7744,7 @@ Spirit of Resilience	r
 Spirit-Sister's Call	srrr
 Spiritcall Enthusiast	r
 Spirited Companion	s
+Spiteful Banditry	rs
 Spiteful Hexmage	s
 Spiteful Shadows	r
 Spiteful Sliver	r
@@ -7824,6 +7846,7 @@ Sticky Fingers	ss
 Stifle	r
 Stigma Lasher	r
 Stillness in Motion	sr
+Stimulus Package	ss
 Sting, the Glinting Dagger	s
 Stingerback Terror	u
 Stingerquill Charm	ssrr
@@ -7923,6 +7946,7 @@ Summon: Bahamut	sssrr
 Summon: Brynhildr	rrrrr
 Summon: Esper Maduin	rrssr
 Summon: Fenrir	rrrrr
+Summon: G.F. Cerberus	srur
 Summon: G.F. Ifrit	ssssssr
 Summon: Knights of Round	ssssrrr
 Summon: Kujata	rrr
@@ -8460,6 +8484,7 @@ Thomil, the Destroyer	sss
 Thopter Assembly	r
 Thopter Engineer	s
 Thopter Shop	ss
+Thorin's Last Stand	sss
 Thorin, Mountain-king	rr
 Thorn Thallid	rs
 Thorna and Twigtooth	r
@@ -9318,9 +9343,11 @@ Whispers of the Muse	s
 Whisperwood Elemental	rrr
 White Glove Gourmand	s
 White Mage's Staff	rs
+White Orchid Phantom	sr
 White Sun's Twilight	srr
 White Tiger, Ava Ayala	r
 Whitemane Lion	r
+Wick, the Whorled Mind	sru
 Wicked Guardian	rs
 Wicked Slumber	str
 Wickerfolk Thresher	rrr
@@ -9328,6 +9355,7 @@ Widespread Brutality	r
 Widespread Thieving	srrr
 Widow's Bite	ss
 Widow's Walk	s
+Wight	rr
 Wight of the Reliquary	r
 Wild Beastmaster	s
 Wild Dogs	ur
@@ -9412,6 +9440,7 @@ Within Range	sr
 Witty Roastmaster	s
 Wizard Class	rrs
 Wizard's Rockets	rsr
+Wizard's Spellbook	sr
 Wizened Githzerai	r
 Woe Strider	ssr
 Woebringer Demon	rr

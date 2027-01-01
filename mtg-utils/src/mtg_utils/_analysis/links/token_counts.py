@@ -30,14 +30,23 @@ from typing import TYPE_CHECKING, NamedTuple, cast
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import fed, gates, having, how_many, how_often
-from mtg_utils._analysis.links.holds import NOT, of_a_turn
+from mtg_utils._analysis.links.holds import (
+    ITS_KILLS,
+    NOT,
+    WITH_ITS_MANA,
+    filter_arms,
+    of_a_turn,
+)
 from mtg_utils._card_ir.crosswalk import tag_of
 from mtg_utils._card_ir.crosswalk.core import ConceptTree, _iter_typed_nodes
 from mtg_utils._card_ir.crosswalk.reads import (
+    effect_wrapper_field,
+    filter_core_types,
     filter_subtypes,
     fixed_count,
     list_field,
     normalised_keyword_name,
+    trigger_watched,
     unit_repeats,
 )
 from mtg_utils._card_ir.trees import trees_for
@@ -296,6 +305,24 @@ def _a_mana_from(card: dict, link: BodyLink) -> str:
     return ""
 
 
+def _attached_to_it(card: dict, link: BodyLink) -> str:
+    """The key of what is attached to the card itself, where one token is made for each
+    ("for each Aura and Equipment attached to Valduk, create a 3/1"; ``how_many.
+    ANY_OF``: one, where you have any: HIGH where it is on another creature, LOW where
+    there are two), ``""`` for any other count."""
+    from mtg_utils._analysis.links.boosts import _record_key
+
+    if (at := gates.unit_of(card, link)) is None:
+        return ""
+    unit = at[0].units[at[1]]
+    for effect in unit.effects if link.count is None else ():
+        number = effect_wrapper_field(unit.node, effect.node, "repeat_for")
+        key = _record_key(getattr(number, "qty", None))
+        if tag_of(effect.node) == "Token" and key.startswith(how_many.ANY_OF):
+            return key
+    return ""
+
+
 def levels(card: dict, link: BodyLink, board: Board, turn: int) -> Spread:
     """How many tokens a use on own turn ``turn`` makes, as (number, share); ``()``
     where nothing answers."""
@@ -313,7 +340,7 @@ def levels(card: dict, link: BodyLink, board: Board, turn: int) -> Spread:
     size = own_counts.size_of_a_use(card, link, board, own_counts.TOKENS)
     if size is not None:
         return split_levels(size)
-    key, out = link.counts, _there(card, link)
+    key, out = link.counts or _attached_to_it(card, link), _there(card, link)
     if key == OWN_COPIES:
         from mtg_utils._analysis.links import quick_pass as qp  # it reads impact
 
@@ -460,12 +487,14 @@ def later_event(
 ) -> OnTurn | None:
     """How often a round brings the second of an event in a turn that a repeating
     maker waits for (``BodyLink.later_event``), your turn's and the opponent's added,
-    or your attack with any creature (your own turn's): that IS its use, no share of
-    one. ``None`` for any other link, one a condition or a
-    price gates besides (but an event counted beside its price: :func:`_priced`), and
-    an event no file counts for this card."""
+    or your attack with any creature (your own turn's), or a spell the card's own mana
+    helps pay (:func:`_paid_by_it`): that IS its use, no share of one. ``None`` for any
+    other link, one a condition or a price gates besides (but an event counted beside
+    its price: :func:`_priced`), and an event no file counts for this card."""
     if link.priced_event is not None and link.repeatable and not link.branch:
         return _priced(card, link.priced_event)
+    if link.asks and link.asks[0] == WITH_ITS_MANA and link.repeatable:
+        return None if link.price or link.branch else _paid_by_it(card, link, board)
     gated = link.gated or link.price or link.opponent_decides or link.branch
     if gated or not link.repeatable or link.on_turns == "other":
         return None
@@ -475,6 +504,24 @@ def later_event(
         return _gains(card, link, board)
     theirs = link.on_turns == "their"
     return second_in_a_turn(card, link.later_event, theirs=theirs, board=board)
+
+
+def _paid_by_it(card: dict, link: BodyLink, board: Board | None) -> OnTurn | None:
+    """How often a turn it is out brings a spell of the types the trigger of ``link``
+    names, for "whenever you cast an artifact or creature spell using mana produced by"
+    the card: ONE a turn at most, for it taps once, and its player pays such a spell
+    with it whenever there is one (HIGH); of several types the one most often cast (LOW:
+    an artifact creature is both, and nobody counted either). ``None`` for a trigger
+    that names no type."""
+    at = gates.unit_of(card, link)
+    watched = None if at is None else trigger_watched(at[0].units[at[1]].node)
+    kinds = {t for arm in filter_arms(watched) for t in filter_core_types(arm)}
+    casts = [replace(how_often.casts_of((k,), ()), once=True) for k in sorted(kinds)]
+    if not casts:
+        return None
+    return lambda turn: max(
+        how_often.on_turn(one, cast("Board", board), turn)[0] for one in casts
+    )
 
 
 def _gains(card: dict, link: BodyLink, board: Board | None) -> OnTurn | None:
@@ -625,7 +672,8 @@ def holds(card: dict, link: BodyLink, board: Board) -> OnTurn | None:
     if _own_supply(card, link):
         return None
     kind, least, others = link.asks
-    if of_a_turn(kind):
+    if of_a_turn(kind) or kind == ITS_KILLS:
+        kind = gates.asked_by(kind, card)
         gate = gates.Gate(kind, least, when=gates.looked_at(link, kind))
         return gates.when(gate, printed_value(card), board, stays_as(card))
     counted_here = kind in _EVENTS or having.enters(kind)
@@ -862,6 +910,9 @@ def _uncounted(card: dict, link: BodyLink, board: Board) -> bool:
         # "you may have an opponent gain control of ... When you do": your own act, made
         # anew each time the trigger comes (Iroh, Tea Master), at the condition value
         return False
+    if link.uncounted_event and link.hosted is not None:
+        # how often its wearer dies nobody counted, whatever answers the condition
+        return True
     if gates.reads_all(link, card, board):
         return False
     return holds(card, link, board) is None

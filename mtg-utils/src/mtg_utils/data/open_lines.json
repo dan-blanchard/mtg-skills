@@ -956,17 +956,6 @@
    "mended": "the creature that deals the damage is written"
   },
   {
-   "card": "Desperate Measures",
-   "field": "abilities",
-   "said": "Target creature gets +1/-1 until end of turn. When it dies under your control this turn, draw two cards.",
-   "read": "1ad1764d757840e33b24ff49462802f4dda8aacdf20119f6d25067f255954c86",
-   "word": "the two cards come only when the creature that dies is yours",
-   "stands": [
-    "leave",
-    "boost"
-   ]
-  },
-  {
    "card": "Security Rhox",
    "field": "casting_options",
    "said": "",

@@ -36,13 +36,14 @@ def _figure(name: str, family: str, part: str) -> float:
         ("Scour for Scrap", "card draw", "yours", 0.78, 0.80),
         # up to two of four: the creature card .69 and the land card .12, never all four
         ("Call Damage Control", "card draw", "yours", 0.79, 0.82),
-        # one or both: every legendary creature .08, every other one .80
+        # one or both: every legendary creature .08, every other one .80, and
+        # twice as many on a board it waited for: by hand 1.7
         (
             "Invasion of Fiora // Marchesa, Resolute Monarch",
             "removal",
             "theirs",
-            0.87,
-            0.89,
+            1.45,
+            1.85,
         ),
         # one or both: the sweep 1.05 over the .747 of the casts of a "choose one" that
         # take it, for the land costs it nothing

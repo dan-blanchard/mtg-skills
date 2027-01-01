@@ -42,12 +42,19 @@ from mtg_utils._analysis.links import (
     token_counts,
 )
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.bodies import BodyLink, MadeBodyLink
+from mtg_utils._analysis.links.boosts import card_boost_links
+from mtg_utils._analysis.links.deaths import DeathLink, card_leave_links
 from mtg_utils._analysis.links.effect_events import DEFENSE, THEIR_GIFT
 from mtg_utils._analysis.links.fed import PREDEFINED
 from mtg_utils._analysis.links.mana import ManaLink, card_mana_links
 from mtg_utils._analysis.links.supplies import COST_WORDS
 from mtg_utils._card_ir.crosswalk.core import tag_of
-from mtg_utils._card_ir.crosswalk.reads import effect_wrapper_field, iter_typed_nodes
+from mtg_utils._card_ir.crosswalk.reads import (
+    effect_targets_optional,
+    effect_wrapper_field,
+    iter_typed_nodes,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -64,6 +71,8 @@ HIGH, LOW, EITHER = "high", "low", "either"
 WAYS = (HIGH.upper(), LOW.upper())
 _TURNED = {HIGH: LOW, LOW: HIGH}
 _KICKED = "AdditionalCostPaid"
+#: phase's narrowing of a land that is no basic one (CR 205.4a).
+_NONBASIC = "NotSupertype:Basic"
 #: The key of an event narrowed by what no file counts, beside its row's own.
 _NARROWED = "narrowed"
 #: The key of an "or" one permanent may answer twice: a kind beside a card type.
@@ -207,6 +216,22 @@ A_LAND_AT_RISK = Err(
 )
 
 
+#: A body made with hexproof or indestructible (``bodies.MadeBodyLink.kept``): yours and
+#: the price of one an opponent gets (The Sentry's Void) alike.
+A_BODY_THAT_HOLDS = Err(
+    "CR 702.11b",
+    LOW,
+    "the keyword that keeps the made body out longer is not in what it is worth",
+)
+#: A copy of a card another ability of the card exiled ("exile up to one other target
+#: creature you control", Mardu Siegebreaker): every use is read as finding one.
+AN_EXILE_THERE = Err(
+    "CR 707.2",
+    HIGH,
+    "a copy of the card its other ability exiled, read as if one was exiled each time",
+)
+
+
 #: The second land of a turn, of a line whose own log nobody counted: Tannuk, Memorial
 #: Ensign's own is .24 of its uses, where every set's turns bring .02 to .03.
 A_SECOND_LAND = Err(
@@ -256,6 +281,126 @@ A_TAP_OF_ANOTHER = Err(
     "mana that taps another permanent of yours too, read once a game: it can come every"
     " turn that one is to spare",
 )
+
+
+#: A line that puts a +1/+1 counter on its card and then reads the card's power
+#: (Rust Harvester), with no log of the power it was used at.
+THE_COUNTERS_BEFORE = Err(
+    "CR 122.1a",
+    LOW,
+    "its power with the counter this use puts first: the counters its uses before"
+    " left on it are not read",
+)
+
+
+def _reads_its_power_grown(link: object, card: dict) -> bool:
+    """Whether ``link`` is a use whose power holds the counters its own line puts
+    first and no more (:func:`~.impact.put_first`)."""
+    from mtg_utils._analysis.links.impact import put_first
+
+    logged = getattr(link, "own_use", None)
+    if logged is not None and logged.size is not None:
+        return False
+    amount = getattr(link, "amount_at", None)
+    reads = (
+        getattr(link, "by_own_power", False)
+        or getattr(link, "amount_key", "") == having.OWN_POWER
+        or bool(amount and amount[0] == having.OWN_POWER)
+    )
+    return reads and put_first(card, link) > 0
+
+
+#: A sweep a permanent brings, its own side read at the share counted on the sweeps
+#: of its kind: they are spells, cast at their player's moment.
+A_PERMANENTS_SWEEP = Err(
+    "CR 603.6a",
+    HIGH,
+    "your own side at the share counted on sweeps of its kind, which are spells: a"
+    " permanent's comes where its player has built for it",
+)
+
+
+def _sweeps_by_its_permanent(link: object, board: Board) -> bool:
+    """Whether ``link`` is a permanent's sweep (its enters or its door) whose own side
+    the share of its kind reads."""
+    if not isinstance(link, DeathLink) or link.reach != "all":
+        return False
+    if link.delivery not in ("triggered:enters", "triggered:unlockdoor"):
+        return False
+    swept = own_counts.swept_yours(link, board)
+    return swept is not None and swept.of_ours < 1
+
+
+#: A body made by what the wearer does, where nothing counts how often (Avacyn's
+#: Collar): its creature is taken to die, once.
+A_WEARER_THAT_DIES = Err(
+    "CR 700.4",
+    HIGH,
+    "the creature that wears it is taken to die, once",
+)
+
+
+#: Damage divided as its player chooses, by a counted amount (Ureni): dealt to the
+#: smallest first.
+SMALLEST_FIRST = Err(
+    "CR 601.2d",
+    HIGH,
+    "dealt to the smallest first, the most it can kill",
+)
+
+
+#: A removal of a nonbasic land, and what follows each one removed (White Orchid
+#: Phantom's search).
+A_POOLED_LAND = Err(
+    "CR 205.4a",
+    LOW,
+    "nonbasic lands read from the supply of every deck pooled: the opponent who plays"
+    " one worth removing is picked",
+)
+
+
+#: A draw on the death of a creature its own spell pumps, that spell lowering the
+#: toughness too (Desperate Measures).
+ITS_OWN_KILL = Err(
+    "CR 704.5f",
+    LOW,
+    "the creature dies this turn as often as any pumped one does: the toughness its"
+    " spell takes kills it more often",
+)
+
+
+def _takes_a_nonbasic_land(link: object, card: dict) -> bool:
+    """Whether ``link``, or the removal it is done for each of (``done_to``), takes
+    nonbasic lands alone."""
+
+    def alone(one: object) -> bool:
+        narrowed = getattr(one, "narrowed", ())
+        return getattr(one, "types", ()) == ("Land",) and _NONBASIC in narrowed
+
+    if done := getattr(link, "done_to", ""):
+        return any(
+            alone(one) for one in card_leave_links(card) if one.instruction == done
+        )
+    return alone(link)
+
+
+def _draws_on_its_own_shrunk(link: object, card: dict) -> bool:
+    """Whether ``link`` is a draw that waits on the death of a creature the same
+    ability pumps and lowers the toughness of."""
+    if type(link).__name__ != "DrawLink" or gates.pumped_dies(link, card) is None:
+        return False
+    return any(
+        (one.toughness or 0) < 0 and one.unit == gates.line_of(link)
+        for one in card_boost_links(card)
+    )
+
+
+def _smallest_takes_first(link: object) -> bool:
+    return getattr(link, "divided", False) and bool(
+        getattr(link, "counted_amount", False)
+        or getattr(link, "counts", "")
+        or getattr(link, "by_own_power", False)
+    )
 
 
 def of_its_bar(card: dict) -> tuple[Err, ...]:
@@ -646,7 +791,6 @@ def _of_what_it_does(link: object, card: dict, board: Board) -> tuple[Err, ...]:
 def _read_by_the_average(link: object, card: dict) -> Err | None:
     """The row of a line read at what the average card, attack or turn has of it."""
     from mtg_utils._analysis.links.bodies import BodyLink, MadeBodyLink
-    from mtg_utils._analysis.links.deaths import DeathLink
     from mtg_utils._analysis.links.impact import adds_to_a_tap
 
     if isinstance(link, ManaLink):
@@ -746,6 +890,27 @@ def _takes_one_of_two(link: object, card: dict) -> bool:
     return any(tag_of(node) == "Max" for node in at[0].units[at[1]].iter_typed())
 
 
+def _copies_another_exile(link: object, card: dict) -> bool:
+    """Whether a token link copies a card exiled by another ability of the card, which
+    may have exiled none ("up to one")."""
+    at = gates.unit_of(card, link) if isinstance(link, BodyLink) else None
+    if at is None:
+        return False
+    tree, index = at
+    copies = any(
+        tag_of(node) == "CopyTokenOf"
+        and tag_of(getattr(node, "target", None)) == "ExiledBySource"
+        for node in tree.units[index].iter_typed()
+    )
+    return copies and any(
+        tag_of(one.node) == "ChangeZone"
+        and getattr(one.node, "destination", None) == "Exile"
+        and effect_targets_optional(unit.node, one.node)
+        for unit in tree.units
+        for one in unit.effects
+    )
+
+
 def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     """Every row a link of ``card`` meets on ``board``: its event's, and that of each
     part of its condition the reader answers, beside a part nobody counts too; of a line
@@ -761,7 +926,17 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     if getattr(link, "verb", "") == DEFENSE and getattr(link, "option", None):
         found.append(A_BATTLE_TO_STAND)
     found += [ONE_OF_TWO] if _takes_one_of_two(link, card) else []
+    if isinstance(link, MadeBodyLink) and link.kept:
+        found.append(A_BODY_THAT_HOLDS)
+    found += [AN_EXILE_THERE] if _copies_another_exile(link, card) else []
     found += _of_its_line(link, card, board)
+    found += [THE_COUNTERS_BEFORE] if _reads_its_power_grown(link, card) else []
+    if getattr(link, "hosted", None) is not None:
+        found += [A_WEARER_THAT_DIES] if getattr(link, "uncounted_event", ()) else []
+    found += [SMALLEST_FIRST] if _smallest_takes_first(link) else []
+    found += [A_POOLED_LAND] if _takes_a_nonbasic_land(link, card) else []
+    found += [ITS_OWN_KILL] if _draws_on_its_own_shrunk(link, card) else []
+    found += [A_PERMANENTS_SWEEP] if _sweeps_by_its_permanent(link, board) else []
     asked = getattr(counted, "waits_for", ())
     if counted is not None and (asked or not getattr(counted, "conditional", False)):
         held, whole = asked, True
@@ -837,7 +1012,9 @@ def said(errs: Iterable[Err]) -> tuple[str, ...]:
 
 __all__ = [
     "AN_EMPTY_HAND",
+    "AN_EXILE_THERE",
     "A_BATTLE_TO_STAND",
+    "A_BODY_THAT_HOLDS",
     "A_CARD_SET_ASIDE",
     "A_LAND_AT_RISK",
     "A_LIFE_OF_ITS_OWN",

@@ -65,6 +65,8 @@ from mtg_utils._analysis.links.token_bodies import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from mtg_utils._analysis.links.bodies import BodyLink
     from mtg_utils._analysis.links.boosts import BoostLink
     from mtg_utils._analysis.links.impact import Board
@@ -108,7 +110,8 @@ NEVER_MADE = "a token never made from the hand"
 #: A printed 0/0 its maker attaches itself to as it is made (living weapon, CR
 #: 702.92a): 0 is the token's own answer (G601).
 ON_BEARER = "a 0/0 its maker is attached to: the Equipment's number holds its body"
-#: The word of a token whose own ability makes the next one: read by no number.
+#: The word of a token whose own ability makes the next one otherwise than as it dies
+#: (:func:`_as_it_dies`): read by no number.
 MAKES_MORE = "the creature token a token's own ability makes"
 #: What the reading of X copies of each of X things says beside its row.
 EACH_ALONE = (
@@ -217,6 +220,10 @@ def _body_price(card: dict, link: TokenBodyLink, board: Board, turn: int) -> flo
         )
 
     stay = token_stay(turn, board, one_turn=link.one_turn)
+    if link.raised:
+        # printed at toughness 0, it dies as its maker leaves (CR 704.5f)
+        maker = bi._stays(turn, board, im.stays_as(card), im.printed_value(card))  # noqa: SLF001
+        stay = tuple((at, weight * maker.get(at, 0.0)) for at, weight in stay)
     there = _there(link, board, turn)
     whole = there * sum(w * rent(at) for at, w in stay)
     if not link.tapped or link.one_turn or link.body.cant_block or not stay:
@@ -323,6 +330,43 @@ def _boost_price(
     return total
 
 
+def _as_it_dies(link: TokenBodyLink) -> tuple[TokenBodyLink, ...]:
+    """The tokens a token of ``link``'s makes as it dies, asking nothing (Reef Worm's
+    Fish leaves a Whale, the Whale a Kraken)."""
+    return tuple(one for one in link.then if one.own_death and not one.unpriced)
+
+
+def _with_the_next(
+    link: TokenBodyLink, board: Board, price: Callable[[TokenBodyLink, int], float]
+) -> dict[int, float]:
+    """By the own turn one token of ``link``'s is made on, its ``price`` and that of
+    what it leaves behind (:func:`_as_it_dies`): made on the turns such a token leaves
+    (``impact.token_leaves``), at the share of leavings that are deaths (CR 700.4)."""
+    turns = range(1, len(board.reaches))
+    out = {turn: price(link, turn) for turn in turns}
+    for one in _as_it_dies(link):
+        its = _with_the_next(one, board, price)
+        for turn in turns:
+            out[turn] += (one.count or 1) * sum(
+                im.token_leaves(turn, at, board)
+                * how_often.deaths_among_leavings(board, at)
+                * its[at]
+                for at in turns
+                if at > turn
+            )
+    return out
+
+
+def left_behind(card: dict, board: Board) -> float:
+    """The creature tokens the tokens of ``card`` leave behind as they die."""
+    links = [lk for lk in card_token_body_links(card) if _as_it_dies(lk)]
+    more = [_with_the_next(lk, board, lambda _link, _turn: 1.0) for lk in links]
+    return sum(
+        im.body_worth(card, lk, board, lambda t, by=by: by[t] - 1)
+        for lk, by in zip(links, more, strict=True)
+    )
+
+
 def _parts(
     card: dict, link: TokenBodyLink, board: Board, *, held: bool = True
 ) -> tuple[float, float]:
@@ -331,9 +375,18 @@ def _parts(
     if zero_word(card, link, board):
         return 0.0, 0.0
     boosts = [boost for boost in link.boosts if reads_boost(boost)]
+
+    def price(one: TokenBodyLink, turn: int) -> float:
+        return _body_price(card, one, board, turn)
+
+    each = _with_the_next(link, board, price) if _as_it_dies(link) else None
     return (
         im.body_worth(
-            card, link, board, lambda t: _body_price(card, link, board, t), held=held
+            card,
+            link,
+            board,
+            lambda t: each[t] if each else price(link, t),
+            held=held,
         ),
         sum(
             im.body_worth(
@@ -461,7 +514,7 @@ def token_bodies(card: dict, board: Board) -> TokenBodies:
         dict.fromkeys(filter(None, (zero_word(card, lk, board) for lk in links)))
     )
     left += token_counts.beside_words(links)
-    if any(link.makes_more for link in links):
+    if any(link.then != _as_it_dies(link) for link in links):
         left += (MAKES_MORE,)
     if _one_of_a_name([(0.0, link) for link in links])[1]:
         left += (token_counts.ONE_AT_A_TIME,)

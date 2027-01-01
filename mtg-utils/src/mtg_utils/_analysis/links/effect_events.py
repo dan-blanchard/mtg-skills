@@ -41,7 +41,7 @@ from importlib.resources import files
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links import boosts, having
+from mtg_utils._analysis.links import boosts, having, terms
 from mtg_utils._analysis.links.bodies import copies_what_it_makes
 from mtg_utils._analysis.links.boosts import (
     BoostLink,
@@ -82,6 +82,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
     chosen_x_sign,
     damage_from_toughness,
+    earlier_clause,
     effect_actor_scope,
     effect_child_items,
     effect_may_take_fewer,
@@ -361,6 +362,10 @@ class EffectEventLink:
     beside_cast: tuple[Gate, ...] = ()
     #: Its line's own count, on a board that reads them (``own_counts.on``).
     own_use: Use | None = None
+    #: The instruction whose victims' controllers do this, each once ("destroy target
+    #: land. Its controller may search their library", "for each land destroyed this
+    #: way"): its place (``terms.place_of``), ``""`` for any other effect.
+    done_to: str = dataclasses.field(default="", compare=False)
 
 
 #: The instructions that put or remove counters, and the counters read only where the
@@ -812,6 +817,17 @@ def _their_land(node: object) -> bool:
     return facts is not None and facts[1]
 
 
+def _done_to(tree: ConceptTree, unit: AbilityUnit, node: object) -> str:
+    """:attr:`EffectEventLink.done_to`: the instruction before ``node`` where the player
+    who acts is the controller of what it took, one permanent each; ``""`` for "that
+    many" cards found in one search (Settle the Wreckage: one, LOW)."""
+    if tag_of(getattr(node, "target_player", None)) != _ITS_CONTROLLER:
+        return ""
+    if fixed_count(getattr(node, "count", None), up_to=True) is None:
+        return ""
+    return terms.place_of(tree, earlier_clause(unit.node, node))
+
+
 def _back_on_itself(unit: AbilityUnit, node: object) -> bool:
     """Whether a "tap it" points back at the card itself: its parent is a static the
     line hands to its own card, and no instruction of the line picks a target
@@ -1224,6 +1240,12 @@ def _variant(tree: ConceptTree, node: object, side: str) -> str:
             return "rules"
         if word == "StepEndUnspentMana":
             return "spend"
+        if any(
+            static_mode_tag(mod) == "CantBeActivated"
+            for mod in list_field(static, "modifications")
+        ):
+            # "its activated abilities can't be activated" (Braided Net)
+            return "activated"
         if word == "CantGainLife":
             # "your life total can't change" binds you, no opponent (Flare of Fortitude)
             bound = getattr(getattr(static, "affected", None), "controller", None)
@@ -1368,9 +1390,28 @@ def _how_many(
     if tag_of(times) == "AdditionalCostPaymentCountFor":
         return count, EACH_PAYMENT
     amount, kind, _counts = repeated_amount(unit.node, node, count, "fixed", "")
+    if kind == "fixed" and (later := _set_up_by(unit, node)) is not None:
+        # "when you next cast ... this turn, copy it twice": the wait is repeated
+        amount, kind, _counts = repeated_amount(unit.node, later, amount, kind, "")
     if kind == "fixed":
         return amount, how_many
     return None, X_AMOUNT if kind == "x" else COUNTED
+
+
+def _set_up_by(unit: AbilityUnit, node: object) -> object | None:
+    """The instruction that sets up the delayed trigger ``node`` is done by (CR 603.7),
+    ``None`` for one done as the ability resolves."""
+    if not in_delayed_trigger(unit, node):
+        return None
+    return next(
+        (
+            later
+            for later in unit.iter_typed()
+            if tag_of(later) == "CreateDelayedTrigger"
+            and any(inner is node for inner in iter_typed_nodes(later))
+        ),
+        None,
+    )
 
 
 def _copies_each_of_them(unit: AbilityUnit, node: object) -> bool:
@@ -1653,6 +1694,7 @@ def _unit_links(
                 ),
                 paid_first=_paid_first(tree, unit),
                 takes=take_arms(getattr(plotted_from_hand(unit, node), "target", None)),
+                done_to=_done_to(tree, unit, node) if name == THEIR_SEARCH else "",
                 conditional=_stated_condition(tree, node) or _may_pay(tree, node),
                 condition=_condition(unit, node),
                 condition_reads=_condition_reads(unit, node),

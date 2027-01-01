@@ -215,7 +215,9 @@ def _bodies_without(
         # rate, at the value once, not twice (0.70 x 0.70 x 2.1334 = 1.0454): (before the hold's level; repinned after slice H)
         # 0.70 x 2.1334 (the cap read 0.6234), 1.4934; since slice 5 at the
         # carried share weighted by its uses, 0.8020: 1.4934 x 0.8020
-        ("Avacyn's Collar", 0.5923),  # one firing (decision 220)
+        # (.5923 as one firing, decision 220), and the .24 of a Commander deck's
+        # creatures that are Humans in place of the .70: .5923 / .70 x .24
+        ("Avacyn's Collar", 0.2024),
         # the coordinator's G100 as revised: an X the caster chooses (CR
         # 107.3a) is the cast that pays it, as the removal number reads a
         # timed sweep's X (the arrival at the mana value plus X): "Gain control
@@ -395,16 +397,17 @@ def test_a_held_trigger_on_an_unrated_event_reads_its_stated_rate():
     .repeat_reading``'s ``stated``). "Whenever equipped creature dies, if it
     was a Human, create a 1/1 white Spirit creature token with flying."
     (Avacyn's Collar, an artifact of mana value 1, 2.133 every such death at
-    the stated event rate): 0.70 x 2.1334 = 1.4934, one reading (``body_readings``
-    gives no second), and since the token count's slice 5 only on the turns
-    you have a creature to carry it, 1.4934 x 0.8020 = 1.1977. Mutation-proof:
-    without the stated reading it would count once (0.6234 before slice 5)."""
+    the stated event rate) is read once (``body_readings`` gives no second), and
+    since the token count's slice 5 only on the turns you have a creature to carry
+    it: 1.138 at the condition value of .70, 1.626 past it, x the .24 of a Commander
+    deck's creatures that are Humans = .389. Mutation-proof: without the stated
+    reading it would count once (.20)."""
     card = test_card("Avacyn's Collar")
     (link,) = bodies.card_body_links(card)
     assert (link.conditional, link.unpriced) == (True, (legacy.A_CONDITION,))
     assert impact.body_readings(card, link, impact.COMMANDER)[1] is None
     again = impact.body_worth(card, link, impact.COMMANDER, held=False)
-    assert 1.1361 < again < 1.1399  # repinned: hold's level (slice H)
+    assert 0.36 < again < 0.42
     assert impact.bodies(card, impact.COMMANDER) < again
 
 
