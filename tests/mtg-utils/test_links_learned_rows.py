@@ -8,6 +8,7 @@ import pytest
 
 from mtg_utils import testkit
 from mtg_utils._analysis.links import lock_impact
+from mtg_utils._analysis.links.effect_events_impact import TRICKS_TARGET
 from mtg_utils._analysis.links.families import KEPT_DOWN
 from mtg_utils._analysis.links.impact import BOARDS
 from mtg_utils._analysis.links.learned import (
@@ -232,10 +233,38 @@ def test_a_trick_untaps_its_target_where_that_is_tapped(name, low, high):
     assert low <= untapped <= high
 
 
-def test_an_untap_its_own_log_counts_keeps_it():
-    (bear,) = _amounts("Little Bear", "Untap")
-    assert 0.5 <= bear <= 0.7
-    # an untap of all of them, no trick's target: the attackers of the turn
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # .765 triggers by its log, its target tapped on .42 of them: .32
+        ("Guac & Marshmallow Pizza", 0.26, 0.38),
+        # .794 and .692 the same way, each coming onto the creature it boosts: .33, .29
+        ("Super Suit", 0.27, 0.39),
+        ("Galadhrim Bow", 0.23, 0.35),
+        # .595 triggers, the untap what it is cast for: .25
+        ("Little Bear", 0.20, 0.30),
+    ],
+)
+def test_a_log_counts_the_uses_and_not_what_was_tapped(name, low, high):
+    (untapped,) = _lines(name, "Untap")
+    assert low <= untapped.amount <= high
+    figures = [
+        one
+        for read in card_readout(testkit.test_card(name), COUNTED).families
+        for one in read.figures
+        if one.part == "Untap: yours"
+    ]
+    assert [TRICKS_TARGET in one.words for one in figures] == [True]
+
+
+def test_an_aura_that_boosts_its_host_untaps_it_where_it_is_tapped():
+    # "untap enchanted permanent", its +1/+2 in the line below: .69 casts x .42 = .29
+    (silk,) = _amounts("Silken Strength", "Untap")
+    assert 0.23 <= silk <= 0.35
+
+
+# invariant: an untap of all of them is no trick's one target
+def test_an_untap_of_all_of_them_counts_the_attackers_of_the_turn():
     (rampage,) = _amounts("Rustler Rampage", "Untap")
     assert 1.0 <= rampage <= 1.45
 

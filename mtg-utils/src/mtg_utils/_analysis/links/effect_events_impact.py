@@ -53,7 +53,12 @@ from mtg_utils._analysis.links import (
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.answers import NO_CONDITION
 from mtg_utils._analysis.links.boost_impact import before_its_other_arm, holding
-from mtg_utils._analysis.links.boosts import PAID_THEN, BoostLink, card_boost_links
+from mtg_utils._analysis.links.boosts import (
+    ATTACHED,
+    PAID_THEN,
+    BoostLink,
+    card_boost_links,
+)
 from mtg_utils._analysis.links.cost_impact import own_casts
 from mtg_utils._analysis.links.deaths import _narrowing, card_leave_links
 from mtg_utils._analysis.links.draw_impact import (
@@ -102,7 +107,12 @@ from mtg_utils._analysis.links.supplies import (
     tapped_beside,
 )
 from mtg_utils._analysis.links.token_counts import face_x
-from mtg_utils._card_ir.crosswalk.reads import fixed_count, iter_cost_leaves, tag_of
+from mtg_utils._card_ir.crosswalk.reads import (
+    fixed_count,
+    iter_cost_leaves,
+    names_attached_object,
+    tag_of,
+)
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -516,14 +526,27 @@ _A_TRICKS_MOMENT = frozenset({"spell", "triggered:enters"})
 
 def _a_tricks_own(card: dict, link: EffectEventLink) -> bool:
     """Whether ``link`` untaps the one creature a trick's own boost is on ("target
-    creature gets +2/+2 ... Untap it"): cast for the boost, it finds its target tapped
+    creature gets +2/+2 ... Untap it"), or the one an Aura or Equipment comes onto and
+    boosts for as long as it is there: cast for the boost, it finds its target tapped
     or not. An untap of several counts the tapped ones already (:func:`_each`)."""
     several = link.group is not None or (link.fewer and link.of_creatures)
-    return (
-        link.verb == UNTAP
-        and not several
-        and link.delivery in _A_TRICKS_MOMENT
-        and any(one.unit == link.unit for one in card_boost_links(card))
+    if link.verb != UNTAP or several or link.delivery not in _A_TRICKS_MOMENT:
+        return False
+    on_host = _untaps_its_host(card, link)
+    return any(
+        one.unit == link.unit or (on_host and one.held == ATTACHED)
+        for one in card_boost_links(card)
+    )
+
+
+def _untaps_its_host(card: dict, link: EffectEventLink) -> bool:
+    """Whether the ability of ``link`` untaps the permanent its Aura or Equipment is on
+    ("untap enchanted permanent")."""
+    unit = gates.unit_named(card, link.unit)
+    return any(
+        tag_of(effect.node) == "SetTapState"
+        and names_attached_object(getattr(effect.node, "target", None))
+        for effect in getattr(unit, "effects", ())
     )
 
 
@@ -614,8 +637,9 @@ def _waits_for(
         out.append(_Share(board.conditional, aimed))
     if _a_tricks_own(card, link):
         # only a tapped permanent can be untapped (CR 701.26b): the share a "target
-        # tapped creature" is read by; the line's own log has counted its untaps
-        out.append(_Share(board.names((_ONE_TAPPED,)), counted is not None))
+        # tapped creature" is read by; the line's own log counts its uses, never what
+        # they found
+        out.append(_Share(board.names((_ONE_TAPPED,)), counted=False))
     if later is not None:
         out.append(_Share(later, counted=True))
     if link.variant == LOSES:
@@ -857,7 +881,7 @@ def link_events(card: dict, link: EffectEventLink, board: Board) -> LinkEvents:
     words = link_words(link, board)
     if own_counts.followed_up(card, link, board) is not None:
         words -= {NEXT_SPELL}  # counted, on the card's own uses
-    if own_counts.on(card, link, board).own_use is None and _a_tricks_own(card, link):
+    if _a_tricks_own(card, link):
         words |= {TRICKS_TARGET}
     return LinkEvents(
         yours=each if link.side in _YOURS else 0.0,
