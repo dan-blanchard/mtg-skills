@@ -9456,8 +9456,8 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **A creature of seven mana that nothing makes cheaper** was cast on .577 of the copies seen (60 cards; the eight that cycle, on .39, are
   cycled instead), and the arrival table's last row says .619, for it holds the cards whose cost is cut: HIGH by 7%. A row for seven would
   move every such body by that. Brawl's and Commander's tables end at seven too, with no counts of their own.
-- **"Draw that many cards" granted by an effect** (Hunter's Prowess, Subterfuge; Kosei, Penitent Warlord to itself) reads one card, not the
-  power that hits: LOW. The Treasures and the life lost of the same words (Kain, Traitorous Dragoon) read one and none.
+- **"That much" granted by an effect**: the Treasures and the life lost (Kain, Traitorous Dragoon) read one and none, not the power that hits:
+  LOW. The cards of the same words read it (`draws._amount_handed`).
 - **A Role's own scry** (Unassuming Sage, Living Lectern, Splashy Spellcaster, Spellbook Vendor: the Sorcerer Role) is a token's text, which no link
   reads. LOW; row B4.3 says so.
 - **A card that returns itself and boosts as it enters** (Grafted Butcher): the second time is counted for every number but the boosts', which
@@ -9790,8 +9790,6 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   block it misses want a count of creatures with {T} against others of their size.
 - **"A creature card and/or a land card from your hand"** (Michelangelo, Improviser; Yuna's Decision) is parsed as "or": a rule for it
   writes one of each, as a look's `MatchEachFilter` has it. Avatar Destiny's second put is not parsed at all.
-- **Cards drawn by a toughness or by the damage dealt** are read at one (`DrawLink.amount_least`): The Pride of Hull Clade .15 for about .5,
-  Hunter's Prowess .29 for about 1.5; Subterfuge .32 for about .9.
 - **"Each creature card milled this way" onto the battlefield** reads every creature card in the graveyard (Random Encounter: 2.1 a cast
   for 1.7).
 ## Left by `mend-learned-rows` (2027-01-01; a row a card in `~/mtg/tuner-work/cause-graph/impact/mend-learned-rows/left.tsv`)
@@ -9799,9 +9797,19 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **Counters moved as a creature dies count the deaths without one too** (Enduring Bondwarden, Hei Bai, Essence Channeler): HIGH, no file
   says how often the dying creature had a counter.
 - **Proliferate asks for no counter to add to** (7 cards, .05% of play), and "equip costs less" for no Equipment (18 lines, .14%).
-- **An untap of the creature an Aura comes onto, with no boost in the same line** (Silken Strength) is still read on every cast.
 - **"Tap it" of a card's own arrival is read as another permanent's tap** (Dragon Turtle: 1.59 taps and 1.59 steps for .80 and .80):
   `taps.py` takes phase's `TriggeringSource` for any permanent.
-- **A learned line holds one option**: "tap or untap" on a line that is itself one of two ways to play the card (Granite Witness)
-  stands at the way's.
 - **The read-back says "held in the number for this card's own body" of every learned line left out**: a lock's taps are in the lock.
+
+## Left by `mend-next-93` (2027-01-01; a row a card in `~/mtg/tuner-work/cause-graph/impact/mend-next-93/left.tsv`)
+
+- **A choice inside a mode of a triggered ability** (Gandalf the Grey: "tap or untap" is the first of his four modes) says the inner choice
+  alone: no link of such a mode carries its place, so `LearnedLine.within` is empty.
+- **A card for each kind of counter on the creature a card itself puts counters on** (Blitzball Stadium) has no figure: about .5 by hand.
+- **A body whose size counts the colours of what it was crafted with** (Sunbird Effigy) has no figure, so nothing says that its {T} is not
+  taken off.
+- **The word of a removal handed for one turn** (Dreadmaw's Ire: LOW, since a spell is cast once the blocks are known) is given to "theirs",
+  and both its figures stand under a narrower part ("theirs: artifact"), so neither says it (`value_readout._said`).
+- **How often an untap's target was tapped, where the log counts the line's uses** is the share of any creature of yours, .42: LOW for a card
+  you put down to untap an attacker (Little Bear).
+- **A card found among as many as a count says** (Anzrag's Rampage) is found on every cast: HIGH, about twice.
