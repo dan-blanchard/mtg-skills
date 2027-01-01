@@ -2019,6 +2019,11 @@ def link_draws(
         return link_cards(link, deck=deck, note=note).times(
             share * delivered_share(link, note=note)
         )
+    if link.put_from:
+        from mtg_utils._analysis.links.arrivals_impact import put_from_elsewhere
+
+        _note(note, BACK_TO_THE_HAND)
+        return Cards(gained=put_from_elsewhere(link.unit, card, board))
     routes = wait_routes(link, board, skip_wait(link, card))
     if len(routes) > 1:
         _note(note, "condition")
@@ -2914,6 +2919,9 @@ NARROWED_ROW = "R2D.G4"
 RETURNED_TAKE = "the quick pass's reading of a return of a kind, or after its own mill"
 _ELSEWHERE[RETURNED_TAKE] = QUICK
 RETURNED_ROW = "RK.1"
+#: A card the same ability put onto the battlefield and returns to your hand.
+BACK_TO_THE_HAND = "as many as the arrivals number puts from outside your hand"
+_ELSEWHERE[BACK_TO_THE_HAND] = "stated"
 #: What else a counterspell does, as often as it counters (:func:`_as_it_counters`).
 WITH_ITS_COUNTER = "as often as the counter number has the spell stop one"
 _ELSEWHERE[WITH_ITS_COUNTER] = QUICK

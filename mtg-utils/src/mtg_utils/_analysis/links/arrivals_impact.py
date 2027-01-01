@@ -1943,6 +1943,48 @@ def _kind_there(link: EnterLink, cell: Mapping[str, Any]) -> float:
     return creatures * shares[0] + others * shares[1]
 
 
+#: Your hand and your graveyard, whichever the text names first.
+_HAND_OR_GRAVEYARD = ("hand+graveyard", "graveyard+hand")
+
+
+def _in_two_zones(asks: EnterLink, turn: int, moment: str) -> tuple[float, float]:
+    """The cards of the kind your graveyard and your hand hold on own turn ``turn``."""
+    from mtg_utils._analysis.links import draw_impact as di
+
+    *_of_each, in_deck = _kind_share(asks) or (0.0,)
+    a_card = (1 - ck.off_the_top((ck.LAND,))) * in_deck
+    buried = _kind_there(asks, supply_cell(_YOURS, turn, moment))
+    return buried, di._hand_at(turn) * a_card  # noqa: SLF001
+
+
+def put_from_elsewhere(unit: str, card: dict, board: Board) -> float:
+    """The cards of yours the ability ``unit`` of ``card`` puts onto the battlefield for
+    the turn and returns to your hand, that were not in that hand before: those of its
+    puts (:func:`link_arrivals`), and of a put "from your hand or graveyard" the part
+    the graveyard holds of the two, turn by turn. HIGH by the creature that dies first:
+    it stays where it went (CR 603.7c)."""
+    return sum(
+        link_arrivals(link, card, board).events.yours * _not_in_hand(link, card, board)
+        for link in links_on(card, board)
+        if link.unit == unit and link.lasts == "Bounce"
+    )
+
+
+def _not_in_hand(link: EnterLink, card: dict, board: Board) -> float:
+    """The share of ``link``'s puts whose card was in another zone than your hand."""
+    if link.from_zone not in _HAND_OR_GRAVEYARD:
+        return float(link.from_zone != "hand")
+    asks = replace(_as_looked(link), card=ck.asker(link.card, board))
+    plan = use_plan(link, card, board)
+    every = buried = 0.0
+    for turn, count in plan.profile:
+        there, held = _in_two_zones(asks, turn, plan.moment)
+        puts = count * (1 - math.exp(-there - held))
+        every += puts
+        buried += puts * there / ((there + held) or 1)
+    return buried / (every or 1)
+
+
 def _of_a_kind(link: EnterLink, card: dict, board: Board) -> LinkArrived | None:
     """A put of a card of a kind: its uses by the shared machinery, each finding one as
     often as the zone holds it, from your graveyard never more over the game than it
@@ -1989,9 +2031,8 @@ def _of_a_kind(link: EnterLink, card: dict, board: Board) -> LinkArrived | None:
             # "a card from among them" is one, however many of the look fit
             held = (having.tail(looks, a_card, n + 1) for n in range(link.keeps))
             cards += count * (sum(held) if link.keeps else looks * a_card)
-        elif link.from_zone in ("hand+graveyard", "graveyard+hand"):
-            there = _kind_there(asks, supply_cell(_YOURS, turn, plan.moment))
-            there += di._hand_at(turn) * a_card  # noqa: SLF001
+        elif link.from_zone in _HAND_OR_GRAVEYARD:
+            there = sum(_in_two_zones(asks, turn, plan.moment))
             cards += count * (1 - math.exp(-there))
         elif link.from_zone == "library":
             if own_counts.search_found(plan.read):

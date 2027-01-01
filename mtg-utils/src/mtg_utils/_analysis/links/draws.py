@@ -798,6 +798,11 @@ class DrawLink:
     #: cards'" — Trash the Town); ``""`` for any other
     #: (``mana_impact.comes_that_turn``).
     lent_waits: str = ""
+    #: The zone or zones a card came from that the same ability put onto the battlefield
+    #: and returns to your hand here (``EnterLink.from_zone``: "graveyard", "library",
+    #: "hand+graveyard"): as many cards as the arrivals number puts from another zone
+    #: than your hand; ``""`` for any other.
+    put_from: str = ""
     #: The creature types ("Subtype:Kraken|Merfolk") whose attacks a delayed trigger of
     #: the use waits for that turn, each attack another gain ("until end of turn,
     #: whenever a Kraken, Leviathan, ... attacks, draw a card"); ``""`` for any other.
@@ -3196,6 +3201,7 @@ def _step_links(
             _itself_back(read, at, hands)
             or _graveyard_bounce(read, at, hands)
             or _land_back(read, at, hands)
+            or _put_then_back(read, at, hands)
         )
         if link is not None:
             yield link
@@ -3899,6 +3905,42 @@ def _graveyard_bounce(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
         amount_kind=kind,
         counts=counts,
         up_to=kind == "up_to",
+        **facts,
+    )
+
+
+def _put_then_back(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
+    """The card the same ability put onto the battlefield from your graveyard or your
+    library, returned to your hand at the turn's end (Swift Warkite): a card more there.
+    One put from your hand alone is the card you had."""
+    from mtg_utils._analysis.links.enters import enter_links
+
+    step = read.steps[at]
+    target = tag_of(getattr(step.node, "target", None))
+    if read.granted or target not in ("ParentTarget", "TrackedSet"):
+        return None
+    put = next(
+        (
+            put
+            for put in enter_links(read.tree)
+            if read.tree.units[int(put.unit.rpartition("|")[2])] is read.unit
+            and (put.lasts, put.zone_whose) == ("Bounce", "yours")
+            and put.from_zone != "hand"
+        ),
+        None,
+    )
+    if put is None:
+        return None
+    facts = _base(read, step, "to_hand", "Bounce", ROUTES["to_hand"], "yours")
+    facts.update(_gain_facts(read, at, "yours", hands))
+    facts["from_zone"] = "Library" if put.from_zone == "library" else "Graveyard"
+    one = put.count == "one"
+    return DrawLink(
+        whose="yours",
+        amount=1 if one else None,
+        amount_kind="fixed" if one else "counted",
+        counts="",
+        put_from=put.from_zone,
         **facts,
     )
 

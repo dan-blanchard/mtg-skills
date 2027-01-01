@@ -225,3 +225,41 @@ def _lent(name: str) -> set[str]:
 )
 def test_what_a_lent_trigger_waits_for(name, waits):
     assert _lent(name) == waits
+
+
+# ── M2: put onto the battlefield for the turn, then into your hand ─────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "low", "high"),
+    [
+        # .61 uses, .83 with a card in the hand or the graveyard, .62 of those from the
+        # graveyard, .95 that resolve: .30 to .36
+        ("Swift Warkite", 0.27, 0.45),
+        # .71 casts and .24 more out of the graveyard, 1.6 of four milled: 1.4
+        ("Random Encounter", 1.2, 1.7),
+        # its -2 and +2 as they were (.25), and .05 uses of the -8
+        ("Nahiri, the Harbinger", 0.27, 0.33),
+    ],
+)
+def test_a_card_put_from_elsewhere_ends_in_your_hand(name, low, high):
+    assert low < _figure(testkit.test_card(name), "card draw") < high
+
+
+def _returned(name: str) -> list[str]:
+    links = card_draw_links(testkit.test_card(name))
+    return [link.put_from for link in links if link.put_from]
+
+
+@pytest.mark.parametrize(
+    ("name", "zones"),
+    [
+        ("Swift Warkite", ["hand+graveyard"]),
+        ("Nahiri, the Harbinger", ["library"]),
+        ("Random Encounter", ["graveyard"]),
+        ("Ilharg, the Raze-Boar", []),  # from your hand alone: the card you had
+        ("Bortuk Bonerattle", []),  # one or the other, never both
+    ],
+)
+def test_which_zone_the_card_came_from(name, zones):
+    assert _returned(name) == zones

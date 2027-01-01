@@ -213,6 +213,15 @@ A_HIT_YOU_PICK = Err(
 )
 
 
+#: A creature put onto the battlefield for the turn, then returned to your hand.
+A_LOSS_BEFORE_ITS_RETURN = Err(
+    "CR 603.7c",
+    HIGH,
+    "a creature that dies in the turn it is put there for stays in the graveyard, and"
+    " every one is read as returned",
+)
+
+
 #: A mode that moves a battle's counters: its card's count is the whole choice's,
 #: so it is read on the turns a battle stands, at the ladder's step
 #: (``effect_events_impact``).
@@ -971,6 +980,7 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     found += [THE_COUNTERS_BEFORE] if _reads_its_power_grown(link, card) else []
     hit = getattr(link, "lent_waits", "") == ITS_HIT
     found += [A_HIT_YOU_PICK] if hit else []
+    found += [A_LOSS_BEFORE_ITS_RETURN] if getattr(link, "put_from", "") else []
     if getattr(link, "hosted", None) is not None:
         found += [A_WEARER_THAT_DIES] if getattr(link, "uncounted_event", ()) else []
     found += [SMALLEST_FIRST] if _smallest_takes_first(link) else []
