@@ -1159,6 +1159,7 @@ FULL = (
 )
 
 
+# invariant: the fake kit holds one more file; what it shows holds on the base too
 def test_a_full_dump_stamps_and_records_every_file(fake_kit, tmp_path):
     source, cache = fake_kit
     out = tmp_path / "out"
@@ -1196,6 +1197,7 @@ def test_srchash_is_the_installed_definition(tmp_path):
     assert kit_dump.srchash(source) == out.stdout.strip()
 
 
+# invariant: the fake kit holds one more file; what it shows holds on the base too
 def test_a_quick_mode_dump_never_writes_done(fake_kit, tmp_path):
     source, cache = fake_kit
     out = tmp_path / "out"
@@ -1206,6 +1208,7 @@ def test_a_quick_mode_dump_never_writes_done(fake_kit, tmp_path):
     assert not (out / "needs.json.gz").exists()
 
 
+# invariant: the fake kit holds one more file; what it shows holds on the base too
 def test_a_failed_step_writes_no_done(fake_kit, tmp_path, monkeypatch):
     source, cache = fake_kit
     monkeypatch.setenv("FAKE_FAIL", "facts.py")
@@ -1216,6 +1219,7 @@ def test_a_failed_step_writes_no_done(fake_kit, tmp_path, monkeypatch):
     assert (out / "poolx.json").exists()  # the next step of its track still ran
 
 
+# invariant: the fake kit holds one more file; what it shows holds on the base too
 def test_a_failed_values_step_writes_no_done_in_a_full_or_quick_dump(
     fake_kit, tmp_path, monkeypatch
 ):
@@ -1229,6 +1233,7 @@ def test_a_failed_values_step_writes_no_done_in_a_full_or_quick_dump(
         assert (out / "facts.jsonl.gz").exists()  # the steps before it ran
 
 
+# invariant: the fake kit holds one more file; what it shows holds on the base too
 def test_the_dump_refusals(fake_kit, tmp_path, capsys):
     source, cache = fake_kit
     out = tmp_path / "out"
@@ -1248,6 +1253,7 @@ def test_the_dump_refusals(fake_kit, tmp_path, capsys):
     assert "was not made by the proof kit's dump" in capsys.readouterr().err
 
 
+# invariant: the fake kit holds one more file; what it shows holds on the base too
 def test_the_dump_refuses_an_unsafe_cache(fake_kit, tmp_path):
     source, _cache = fake_kit
     with pytest.raises(kit_cache.CacheError):
@@ -1599,6 +1605,7 @@ def test_duck_holds_the_family_values_and_the_registry_facts(tmp_path):
     assert "1" in links.stdout
 
 
+# invariant: the fake kit holds one more file; what it shows holds on the base too
 def test_the_quick_dump_refusals(fake_kit, tmp_path, capsys):
     from mtg_utils._proof_kit.quick import quick
 
@@ -1753,6 +1760,7 @@ open(sys.argv[1], "w").write(" ".join(map(str, inodes)))
 """
 
 
+# invariant: the fake kit holds one more file; what it shows holds on the base too
 def test_every_worker_inherits_the_lock(fake_kit, tmp_path):
     source, cache = fake_kit
     (kit_dump.WORKERS / "fds.py").write_text(FD_WORKER)
@@ -1820,6 +1828,7 @@ def _base_for(fake_kit, tmp_path: Path, tree: str) -> Path:
     )
 
 
+# invariant: the fake kit holds one more file; what it shows holds on the base too
 def test_quick_refuses_changed_need_code(fake_kit, tmp_path, capsys):
     """The review's mutation 7, the refusal."""
     from mtg_utils._proof_kit.quick import quick
@@ -1835,6 +1844,7 @@ def test_quick_refuses_changed_need_code(fake_kit, tmp_path, capsys):
     assert not out.exists()  # refused before any step
 
 
+# invariant: the fake kit holds one more file; what it shows holds on the base too
 def test_quick_marks_changed_links_code_unverified(fake_kit, tmp_path):
     """The review's mutation 7, the warning."""
     from mtg_utils._proof_kit.quick import quick
@@ -1860,6 +1870,7 @@ def test_quick_marks_changed_links_code_unverified(fake_kit, tmp_path):
     )
 
 
+# invariant: the fake kit holds one more file; what it shows holds on the base too
 def test_baseline_refuses_a_folder_of_another_kit(fake_kit, tmp_path, capsys):
     """The review's mutation 8."""
     from mtg_utils._proof_kit.sources import baseline
@@ -1875,6 +1886,7 @@ def test_baseline_refuses_a_folder_of_another_kit(fake_kit, tmp_path, capsys):
     assert not (out / "COMMIT").exists()
 
 
+# invariant: the fake kit holds one more file; what it shows holds on the base too
 def test_the_coverage_rows_are_added_beside_a_finished_dump(fake_kit, tmp_path):
     """Outside KITHASH: the dump's stamps and files are what they were, the rows and
     their own stamp beside them."""
@@ -1893,6 +1905,7 @@ def test_the_coverage_rows_are_added_beside_a_finished_dump(fake_kit, tmp_path):
     assert not (out / ".tmp").exists()
 
 
+# invariant: the fake kit holds one more file; what it shows holds on the base too
 def test_baseline_of_a_commit_dumps_it_once(fake_kit, tmp_path, capsys):
     from mtg_utils._proof_kit.sources import baseline
 
@@ -1930,6 +1943,7 @@ def test_adopt_refuses_a_folder_not_named_by_its_commits_tree(tmp_path, monkeypa
 # ------------------------------------------------------------------ a dump never downloads
 
 
+# invariant: the fake kit holds one more file; what it shows holds on the base too
 def test_a_dump_refuses_missing_phase_data(fake_kit, tmp_path, capsys):
     source, cache = fake_kit
     phase = source / "mtg-utils" / "src" / "mtg_utils" / "_phase.py"
@@ -1980,6 +1994,7 @@ def test_kithash_covers_what_can_change_a_dumps_bytes_only():
 
 
 @pytest.mark.parametrize("shape", ["missing", "no-package", "no-py"])
+# invariant: the fake kit holds one more file; what it shows holds on the base too
 def test_a_dump_refuses_a_source_of_no_tree(fake_kit, tmp_path, capsys, shape):
     _source, cache = fake_kit
     src = tmp_path / "bad"
@@ -2042,6 +2057,7 @@ def test_verdict_refuses_a_dump_of_no_source(tmp_path, value):
     assert "b's SRCHASH is missing, empty or the hash of no file" in out[-1]
 
 
+# invariant: the fake kit holds one more file; what it shows holds on the base too
 def test_baseline_refuses_a_folder_of_no_source(fake_kit, tmp_path, capsys):
     from mtg_utils._proof_kit.sources import baseline
 
@@ -2053,6 +2069,7 @@ def test_baseline_refuses_a_folder_of_no_source(fake_kit, tmp_path, capsys):
     assert "SRCHASH is empty or the hash of no file" in capsys.readouterr().err
 
 
+# invariant: the fake kit holds one more file; what it shows holds on the base too
 def test_a_worker_refuses_a_shadowed_mtg_utils(fake_kit, tmp_path):
     """The worker-side check: an ``mtg_utils`` found before the target's (here a
     package beside the worker script, first on ``sys.path``) is refused."""
@@ -2276,6 +2293,7 @@ def test_home_changed_prepare_makes_nothing_in_the_real_cache(tmp_path, monkeypa
     assert _listing(real) == before
 
 
+# invariant: the fake kit holds one more file; what it shows holds on the base too
 def test_an_output_in_the_real_cache_is_refused(fake_kit, tmp_path, capsys):
     from mtg_utils import proof_kit
     from mtg_utils._proof_kit.quick import quick
@@ -2469,6 +2487,7 @@ def test_an_interrupt_keeps_the_lock_and_starts_nothing(tmp_path, monkeypatch, s
             parent.wait()
 
 
+# invariant: the fake kit holds one more file; what it shows holds on the base too
 def test_a_stopped_run_starts_no_worker(fake_kit, tmp_path, monkeypatch):
     """Once the stop flag is set, no step and no worker starts, and no DONE is
     written."""
@@ -2589,6 +2608,7 @@ def test_a_scoring_run_hands_its_lock_to_every_process(tmp_path, monkeypatch):
     assert [c for c, has in seen if not has] == []
 
 
+# invariant: the fake kit holds one more file; what it shows holds on the base too
 def test_baseline_refuses_a_root_holding_the_real_cache(fake_kit, tmp_path, capsys):
     from mtg_utils._proof_kit.sources import baseline
 
