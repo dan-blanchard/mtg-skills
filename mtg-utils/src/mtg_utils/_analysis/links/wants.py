@@ -337,6 +337,8 @@ def _leaves(filt: object) -> list[_Leaf]:
         return [_Leaf(CARD, YOURS, about=ITSELF)]
     if tag == "AttachedTo":
         return [_Leaf(CARD, ANYONE, about=BEARER)]
+    if tag == "HasChosenName":
+        return [_Leaf(ANY_THING, ANYONE, marks=(tag,))]
     if tag != "Typed":
         return []
     controller = _get(filt, "controller")

@@ -959,6 +959,7 @@ def left_word(link: LifeLink, card: dict, board: Board) -> str:
         or condition_word(link, card, board)
         or gates.since_word(own_counts.where_read(card, link, board), card)
         or gates.namesake_word(link, card, board)
+        or gates.chosen_name_word(link, card)
         or amount_word(link, card, board)
         or (YOURS_TO_HOLD if _held_unread(link, card, board) else "")
         or (OTHER_CAST if _of_its_other_cast(link, card, board) else "")
@@ -1149,6 +1150,7 @@ def link_moved(
         condition_word(link, card, board)
         or gates.since_word(own_counts.where_read(card, link, board), card)
         or gates.namesake_word(link, card, board)
+        or gates.chosen_name_word(link, card)
     ):
         return Life()
     moved = Life()

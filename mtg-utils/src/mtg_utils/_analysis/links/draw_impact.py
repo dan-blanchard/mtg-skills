@@ -569,6 +569,7 @@ def unread_word(link: DrawLink, card: dict, board: Board) -> str:
         _look_of_a_cast(link, card)
         or _payer_word(link, card, board)
         or milled_word(link)
+        or gates.chosen_name_word(link, card)
         or gates.since_word(own_counts.where_read(card, link, board), card)
         or amount_word(link, card, board)
     )

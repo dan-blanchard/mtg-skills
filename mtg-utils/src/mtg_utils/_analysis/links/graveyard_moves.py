@@ -560,10 +560,29 @@ def _owner_keys(filt: object) -> set[str]:
     return out
 
 
+def _chosen_from_yours(unit: AbilityUnit, node: object) -> bool:
+    """Whether the last card chosen from a zone before ``node`` was chosen from your
+    own graveyard."""
+    yours = False
+    for clause in unit.effects:
+        if clause.node is node:
+            return yours
+        if tag_of(clause.node) == "ChooseFromZone":
+            yours = (
+                getattr(clause.node, "zone", None) == "Graveyard"
+                and getattr(clause.node, "zone_owner", None) == "Controller"
+            )
+    return False
+
+
 def _zone_whose(read: _Read, node: object, filt: object) -> tuple[str, bool]:
     """Whose graveyard, and whether it reaches every player of that side."""
     tag = tag_of(filt)
     scope = effect_owner_player_scope(read.root, node)
+    if tag == "ParentTarget" and _chosen_from_yours(read.unit, node):
+        # the card an earlier clause had you choose from your own graveyard
+        # (Conspiracy Theorist): yours, no player's the ability aims at
+        return "yours", False
     if tag in _PICKED or _actor(node) in _PICKED:
         return "target_player", False
     if tag in ("Controller", "SelfRef"):

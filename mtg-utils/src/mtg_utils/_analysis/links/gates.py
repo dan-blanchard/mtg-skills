@@ -108,6 +108,7 @@ SINCE_YOUR_LAST = (
     "unsized: a condition on what came since your last turn, which no file holds"
 )
 A_NAMESAKE = "unsized: waits for a card with the name of another, which nobody counted"
+A_CHOSEN_NAME = "unsized: waits for a chosen name, which nobody counted"
 _EXPLOIT = ":exploited"
 
 
@@ -2409,6 +2410,22 @@ def namesake_word(link: object, card: dict, board: Board) -> str:
     read = own_counts.where_read(card, link, board)
     counted = getattr(read, "own_use", None) is not None
     return A_NAMESAKE if named and not counted else ""
+
+
+def chosen_name_word(link: object, card: dict) -> str:
+    """:data:`A_CHOSEN_NAME` for a link whose trigger waits for a spell or a card with
+    the chosen name (Silverquill Silencer, Curse of Silence), else ``""``: no file
+    counts how often a name somebody chose comes up."""
+    from mtg_utils._analysis.links.deaths import CHOSEN_NAME
+
+    if (at := unit_of(card, link)) is None:
+        return ""
+    tree, index = at
+    watched = getattr(tree.units[index].node, "valid_card", None)
+    named = any(
+        tag_of(n) == CHOSEN_NAME for n in iter_typed_nodes(cast("Any", watched))
+    )
+    return A_CHOSEN_NAME if named else ""
 
 
 def of_its_modes(link: object, card: dict) -> Gate | None:

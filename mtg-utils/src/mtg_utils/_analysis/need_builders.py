@@ -34,6 +34,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_predicates,
     filter_subtypes,
     iter_typed_nodes,
+    list_field,
     or_arms,
     spells_cast_this_turn,
     tag_of,
@@ -651,6 +652,28 @@ def _effect_needs(unit_node: object, desc: str) -> Iterator[Need]:
             )
 
 
+def _your_spells_asked(node: object, aff: object) -> object | None:
+    """The filter with a mana-value floor on your SPELLS that a static holds beside
+    its ``affected``: a cost change's ``spell_filter``, or the arm of an
+    ``And[StackSpell, ...]`` whose caster is you (Thryx, the Sudden Storm); ``None``
+    where it holds none."""
+    mode = getattr(node, "mode", None)
+    if isinstance(mode, MirrorVariant) and mode.key == "ModifyCost":
+        spells = getattr(mode.inner, "spell_filter", None)
+        if filter_controller(aff) == "You" and filter_mana_value_floor(spells):
+            return spells
+        return None
+    arms = list_field(aff, "filters") if tag_of(aff) == "And" else []
+    yours = any(
+        tag_of(prop) == "CastThisTurn" and getattr(prop, "caster", None) == "You"
+        for arm in arms
+        for prop in list_field(arm, "properties")
+    )
+    if not (yours and any(tag_of(arm) == "StackSpell" for arm in arms)):
+        return None
+    return next((arm for arm in arms if filter_mana_value_floor(arm)), None)
+
+
 def _static_needs(node: object, desc: str) -> Iterator[Need]:
     """Needs read off a static ability's ``affected`` filter: your spells or
     permanents at a mana-value floor (Zhulodok's colorless spells with mana
@@ -677,7 +700,14 @@ def _static_needs(node: object, desc: str) -> Iterator[Need]:
             predicate=_typal_payoff,
         )
     aff = getattr(node, "affected", None)
-    if not _present(aff) or filter_controller(aff) != "You":
+    if not _present(aff):
+        return
+    if (asked := _your_spells_asked(node, aff)) is not None:
+        floor = filter_mana_value_floor(asked)
+        need = None if floor is None else _spell_floor_need(asked, floor, desc)
+        if need is not None:
+            yield need
+    if filter_controller(aff) != "You":
         return
     floor = filter_mana_value_floor(aff)
     if floor is not None:

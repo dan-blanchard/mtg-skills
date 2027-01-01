@@ -305,6 +305,8 @@ def zero_word(card: dict, link: EffectEventLink, board: Board) -> str:
         return WON_ALREADY
     if link.delivery == _STATIC:
         return GRANTED
+    if word := gates.chosen_name_word(link, card):
+        return word
     if link.alongside and link.dropped_condition:
         # never read as certain: the line stays open
         return NO_CONDITION
