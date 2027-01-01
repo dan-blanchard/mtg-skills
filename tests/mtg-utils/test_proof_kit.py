@@ -1135,6 +1135,7 @@ def fake_kit(tmp_path, monkeypatch):
         "needs.py",
         "needs_merge.py",
         "coverage.py",
+        "_split.py",
     ):
         (workers / f).write_text(FAKE_WORKER)
     (workers / "needs_quick.py").write_text(FAKE_NEEDS_QUICK)

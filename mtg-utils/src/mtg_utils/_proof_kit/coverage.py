@@ -781,10 +781,12 @@ def report(
 
 # ── the step: the rows beside a full dump ──────────────────────────────────────
 def coverhash(board: str = DEFAULT_BOARD) -> str:
-    """The coverage rows' stamp: the bytes of the worker that makes them (the kit
-    checkout's, which every dump runs; the row of a card it writes is the target's
-    ``families.card_row``, covered by the dump's ``SRCHASH``) and the board."""
-    return f"{kit_dump.sha1((kit_dump.WORKERS / WORKER).read_bytes())} {board}"
+    """The coverage rows' stamp: the bytes of the worker that makes them and of the
+    script that shares its cards over processes (the kit checkout's, which every dump
+    runs; the row of a card it writes is the target's ``families.card_row``, covered by
+    the dump's ``SRCHASH``) and the board."""
+    read = b"".join((kit_dump.WORKERS / n).read_bytes() for n in (WORKER, "_split.py"))
+    return f"{kit_dump.sha1(read)} {board}"
 
 
 def add_rows(source: Path, out: Path, cache: Path, board: str = DEFAULT_BOARD) -> int:

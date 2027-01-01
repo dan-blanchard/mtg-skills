@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import gzip
 import os
+import shutil
 import textwrap
 import threading
 import time
@@ -241,3 +242,13 @@ def test_only_the_two_long_steps_are_given_the_jobs(tmp_path, monkeypatch, env, 
 
 def test_the_split_module_is_part_of_the_kit_stamp():
     assert kit_dump.WORKERS / "_split.py" in kit_dump.STAMPED
+
+
+def test_the_split_module_is_part_of_the_coverage_stamp(monkeypatch, tmp_path):
+    for name in (kit_coverage.WORKER, "_split.py"):
+        shutil.copy(kit_dump.WORKERS / name, tmp_path / name)
+    before = kit_coverage.coverhash()
+    monkeypatch.setattr(kit_dump, "WORKERS", tmp_path)
+    assert kit_coverage.coverhash() == before
+    (tmp_path / "_split.py").write_text("# another way of sharing\n")
+    assert kit_coverage.coverhash() != before
