@@ -1465,12 +1465,10 @@ class Paying(Protocol):
         ...
 
 
-def link_paid(
-    link: LifeLink, card: dict, board: Board, paid: Paying | None, note: Note = None
-) -> Life:
+def link_paid(link: LifeLink, card: dict, board: Board, paid: Paying | None) -> Life:
     """:func:`link_moved`, a payment on the share of its own uses that what it buys
     counts (``paid``): what the card's figure holds of the line."""
-    got = link_moved(link, card, board, note=note)
+    got = link_moved(link, card, board)
     if not paid or link.route != "pay":
         return got
     if link.surface not in ("activation", "resolution"):

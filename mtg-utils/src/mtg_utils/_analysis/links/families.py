@@ -801,15 +801,15 @@ def _draw_why(card: dict, link: DrawLink, board: Board) -> str:
 def _life_value(
     card: dict, link: LifeLink, _side: str | None, board: Board, note: Note
 ) -> float:
-    got = lim.link_paid(link, card, board, pa.of_a_life(card, board), note)
-    return max(abs(x) for x in got)
+    return max(abs(x) for x in lim.link_moved(link, card, board, note=note))
 
 
 def _life_parts(
     card: dict, link: LifeLink, _side: str | None, board: Board
 ) -> tuple[LinkPart, ...]:
     """The link's life by whose (``life_impact.Life``'s parts: yours, theirs,
-    everyone, aimed), as :func:`_life_read` names them."""
+    everyone, aimed), as :func:`_life_read` names them, a payment's as that figure
+    counts it (:func:`_life_value` holds every use: what it buys is asked of it)."""
     got = lim.link_paid(link, card, board, pa.of_a_life(card, board))
     return tuple(
         (part, LIFE_POINTS, value)
