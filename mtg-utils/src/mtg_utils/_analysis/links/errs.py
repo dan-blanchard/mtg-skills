@@ -655,7 +655,7 @@ def _read_by_the_average(link: object, card: dict) -> Err | None:
         own = any(one.kind == "token" for one in card_mana_links(card))
         return TAPPED_FOR_MORE if own and adds_to_a_tap(link) else None
     if isinstance(link, MadeBodyLink):
-        each_turn = link.asks and link.delivery == "triggered:phase"
+        each_turn = link.asks and link.lasts and link.delivery == "triggered:phase"
         return NO_CREATURE_YET if each_turn else None
     if isinstance(link, DeathLink):
         sweeps = (link.delivery, link.reach) == ("spell", "all")
