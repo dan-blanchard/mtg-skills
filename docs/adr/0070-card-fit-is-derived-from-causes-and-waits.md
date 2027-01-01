@@ -552,6 +552,11 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-31: [what the logs say of the heaviest open rows, limited alone](0070/2026-12-31-open-top-counts.md)
 - 2026-12-31: [the third packet of the heaviest open rows: how lines add up, bodies, sweeps, halves](0070/2026-12-31-the-third-packet-of-the-heaviest-open-rows.md)
 - 2026-12-31: [what a card's own lines bring each other, and mana nobody waited for](0070/2026-12-31-what-a-cards-own-lines-bring-each-other.md)
+- 2026-12-31: [events once for each thing taken, a coin's side in the sum, an Equipment that is a Vehicle](0070/2026-12-31-events-once-for-each-thing-taken.md)
+- 2026-12-31: [what a line asks, whose sweep waits, and the tokens a token leaves](0070/2026-12-31-open-top-3a.md)
+- 2026-12-31: [what a card eats of its own, and effects read on no more than they reach](0070/2026-12-31-what-a-card-eats-of-its-own.md)
+- 2026-12-31: [what your own sweep takes of yours, three lines counted anew, and an Adventure's halves](0070/2026-12-31-what-your-own-sweep-takes.md)
+- 2027-01-01: [the last mends of round 3 before the blind check](0070/2026-12-31-the-last-mends-of-round-3.md)
 
 ## Consequences
 
