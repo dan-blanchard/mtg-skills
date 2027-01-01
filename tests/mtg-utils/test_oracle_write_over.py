@@ -1345,7 +1345,6 @@ OF_FEW: dict[object, OfFew] = {
         # opponent" have a line of their own, and no arm reads the others whole
         misread=frozenset(
             {
-                "Curse of the Pierced Heart",
                 "Disorienting Choice",
                 "Garland, Royal Kidnapper",
                 "Jovial Evil",
@@ -1355,8 +1354,6 @@ OF_FEW: dict[object, OfFew] = {
                 "Oriss, Samite Guardian",
                 "Shellshock",
                 "The Black Gate",
-                "Vial Smasher the Fierce",
-                "Windgrace's Judgment",
             }
         ),
     ),

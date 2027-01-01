@@ -5,7 +5,7 @@ Codegen'd from ``tests/fixtures/phase_mirror_schema.json`` by
 
 Part of the generated typed-mirror package (see this directory's
 ``__init__.py``). This module holds content keys ``modifications`` ..
-``pile_source`` (30 keys).
+``per_player_condition`` (29 keys).
 
 Class naming: ``S_<ckey>`` for a struct shape, ``T_<ckey>__<tag>`` for a tagged
 shape, ``U_<ckey>`` for the union of all tagged shapes at one content_key.
@@ -23,20 +23,12 @@ from mtg_utils._card_ir.mirror.runtime import (
 )
 
 if TYPE_CHECKING:
-    from mtg_utils._card_ir.mirror.generated.g03_activation_restricti import (
-        U_alt_ability_cost,
-    )
-    from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
-        S_cast_cost_modifier,
+    from mtg_utils._card_ir.mirror.generated.g04_attacker import (
         U_cap,
-        U_card_filter,
         U_colors,
     )
     from mtg_utils._card_ir.mirror.generated.g05_condition import (
         U_condition,
-    )
-    from mtg_utils._card_ir.mirror.generated.g06_conditional_enter_wi import (
-        U_cost,
     )
     from mtg_utils._card_ir.mirror.generated.g07_costs import (
         S_data,
@@ -44,20 +36,18 @@ if TYPE_CHECKING:
         U_data,
         U_designation,
     )
-    from mtg_utils._card_ir.mirror.generated.g08_dynamic_count import (
+    from mtg_utils._card_ir.mirror.generated.g08_duplicate_of import (
         U_effect,
     )
     from mtg_utils._card_ir.mirror.generated.g09_else_ability import (
         S_gap,
-        U_graveyard_replacement,
     )
-    from mtg_utils._card_ir.mirror.generated.g10_inner import (
-        U_invalidation,
+    from mtg_utils._card_ir.mirror.generated.g10_host import (
         U_lhs,
         U_max,
         U_min,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_player import (
+    from mtg_utils._card_ir.mirror.generated.g12_permission import (
         U_player_scope,
     )
     from mtg_utils._card_ir.mirror.generated.g13_properties import (
@@ -68,7 +58,7 @@ if TYPE_CHECKING:
         S_rows,
         U_rhs,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_selection_constraint import (
+    from mtg_utils._card_ir.mirror.generated.g16_segment import (
         S_sub_ability,
         U_source,
         U_substitution,
@@ -107,6 +97,12 @@ class S_on_decline(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class S_opponent_choice(TypedMirrorNode):
+    chooser: str
+    count: int
+
+
+@dataclass(frozen=True)
 class S_or_trigger(TypedMirrorNode):
     batched: bool
     condition: None
@@ -118,10 +114,10 @@ class S_or_trigger(TypedMirrorNode):
     mode: str
     optional: bool
     origin: None
-    phase: None
+    phase: str | None
     secondary: bool
     trigger_zones: list[object]
-    valid_card: U_valid_card
+    valid_card: U_valid_card | None
     valid_source: None
     valid_target: U_valid_target | None
 
@@ -361,6 +357,12 @@ class T_modifications__RemoveKeyword(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_modifications__RemoveSourceAbility(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "RemoveSourceAbility"
+    ability_index: int
+
+
+@dataclass(frozen=True)
 class T_modifications__RemoveSupertype(TypedMirrorNode):
     _tag: ClassVar[str | None] = "RemoveSupertype"
     supertype: str
@@ -556,6 +558,11 @@ class T_optional_player__DefendingPlayer(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_optional_player__EventTargetController(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "EventTargetController"
+
+
+@dataclass(frozen=True)
 class T_optional_player__Opponent(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Opponent"
 
@@ -618,6 +625,11 @@ class T_owner__Controller(TypedMirrorNode):
 class T_owner__DeclaredPlayer(TypedMirrorNode):
     _tag: ClassVar[str | None] = "DeclaredPlayer"
     group: int
+
+
+@dataclass(frozen=True)
+class T_owner__EventTargetController(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "EventTargetController"
 
 
 @dataclass(frozen=True)
@@ -771,6 +783,11 @@ class T_payer__Opponent(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_payer__OriginalController(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "OriginalController"
+
+
+@dataclass(frozen=True)
 class T_payer__ParentTargetController(TypedMirrorNode):
     _tag: ClassVar[str | None] = "ParentTargetController"
 
@@ -826,61 +843,6 @@ class T_per_player_condition__YouCastSpellThisTurn(TypedMirrorNode):
     _tag: ClassVar[str | None] = "YouCastSpellThisTurn"
 
 
-@dataclass(frozen=True)
-class T_permission__ExileWithAltCost(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "ExileWithAltCost"
-    cost: U_cost
-
-
-@dataclass(frozen=True)
-class T_permission__Foretold(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Foretold"
-    cost: U_cost
-    turn_foretold: int
-
-
-@dataclass(frozen=True)
-class T_permission__PlayFromExile(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "PlayFromExile"
-    duration: str | MirrorVariant
-    granted_to: int
-    alt_ability_cost: U_alt_ability_cost = MISSING
-    card_filter: U_card_filter = MISSING
-    cast_cost_modifier: S_cast_cost_modifier = MISSING
-    frequency: str = MISSING
-    graveyard_replacement: U_graveyard_replacement = MISSING
-    invalidation: U_invalidation = MISSING
-    land_enter_tapped: str = MISSING
-    mana_spend_permission: str = MISSING
-    mode: str = MISSING
-    play_window: MirrorVariant = MISSING
-    provenance: str = MISSING
-    single_use: bool = MISSING
-    without_paying_mana_cost: bool = MISSING
-
-
-@dataclass(frozen=True)
-class T_permission__Plotted(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Plotted"
-    turn_plotted: int
-
-
-@dataclass(frozen=True)
-class T_pile_source__Battlefield(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Battlefield"
-
-
-@dataclass(frozen=True)
-class T_pile_source__ExiledThisWay(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "ExiledThisWay"
-
-
-@dataclass(frozen=True)
-class T_pile_source__RevealedFromLibraryTop(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "RevealedFromLibraryTop"
-    data: S_data | MirrorVariant
-
-
 # --- discriminated-union aliases (one per tagged content_key) ---
 
 type U_modifications = (
@@ -916,6 +878,7 @@ type U_modifications = (
     | T_modifications__RemoveAllAbilities
     | T_modifications__RemoveAllSubtypes
     | T_modifications__RemoveKeyword
+    | T_modifications__RemoveSourceAbility
     | T_modifications__RemoveSupertype
     | T_modifications__RemoveType
     | T_modifications__SetBasicLandType
@@ -951,6 +914,7 @@ type U_op = T_op__LockOrUnlock | T_op__Unlock
 type U_optional_player = (
     T_optional_player__DeclaredPlayer
     | T_optional_player__DefendingPlayer
+    | T_optional_player__EventTargetController
     | T_optional_player__Opponent
     | T_optional_player__ParentTargetController
     | T_optional_player__ParentTargetOwner
@@ -963,6 +927,7 @@ type U_owner = (
     T_owner__AttachedTo
     | T_owner__Controller
     | T_owner__DeclaredPlayer
+    | T_owner__EventTargetController
     | T_owner__OriginalController
     | T_owner__ParentTarget
     | T_owner__ParentTargetController
@@ -990,6 +955,7 @@ type U_payer = (
     | T_payer__DefendingPlayer
     | T_payer__EventTargetController
     | T_payer__Opponent
+    | T_payer__OriginalController
     | T_payer__ParentTargetController
     | T_payer__Player
     | T_payer__ScopedPlayer
@@ -1002,15 +968,4 @@ type U_per_player_condition = (
     | T_per_player_condition__YouAttackedSourceControllerThisTurn
     | T_per_player_condition__YouAttackedThisTurn
     | T_per_player_condition__YouCastSpellThisTurn
-)
-type U_permission = (
-    T_permission__ExileWithAltCost
-    | T_permission__Foretold
-    | T_permission__PlayFromExile
-    | T_permission__Plotted
-)
-type U_pile_source = (
-    T_pile_source__Battlefield
-    | T_pile_source__ExiledThisWay
-    | T_pile_source__RevealedFromLibraryTop
 )

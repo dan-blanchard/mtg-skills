@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from mtg_utils._card_ir.shape_compat import restore_renamed_shapes
@@ -373,11 +375,48 @@ def _holding(rec: dict, wanted: object) -> int:
             "Target",
             id="the_dealer_an_earlier_step_named",
         ),
+        pytest.param(
+            "Command Bridge",  # "sacrifice it unless you tap an untapped ..."
+            {"type": "OriginalController"},
+            {"type": "Controller"},
+            id="you_pay",
+        ),
+        pytest.param(
+            "Phyrexian Unlife",
+            {"RuleModExemption": {"action": "ZeroLife"}},
+            "CantLoseTheGame",
+            id="zero_life",
+        ),
+        pytest.param(
+            "Comet Storm",
+            {
+                "type": "Or",
+                "filters": [
+                    {"type": "Player"},
+                    {
+                        "type": "Typed",
+                        "type_filters": [
+                            {"AnyOf": ["Creature", "Planeswalker", "Battle"]}
+                        ],
+                        "controller": None,
+                        "properties": [],
+                    },
+                ],
+            },
+            {"type": "Any"},
+            id="any_target_spelled_out",
+        ),
+        pytest.param(
+            "Expel the Interlopers",
+            {"type": "PlayerChosenNumber", "player": {"type": "Controller"}},
+            {"type": "ChosenNumber"},
+            id="chosen_number",
+        ),
     ],
 )
 def test_renamed_node_canary(name, new, old):
-    """A node v0.148.0 renamed and nothing more: the old form, wherever the record
-    holds the new one, and the input untouched."""
+    """A node v0.148.0 or v0.155.0 renamed and nothing more: the old form, wherever
+    the record holds the new one, and the input untouched."""
     (rec,) = test_phase_records(name)
     places = _holding(rec, new)
     assert places, (
@@ -465,3 +504,99 @@ def test_any_creatures_death_is_no_named_death():
         )
     ]
     assert kinds == ["WheneverEvent"]
+
+
+def _limits(rec: dict) -> list[tuple]:
+    return [(t["mode"], t["constraint"], t["condition"]) for t in rec["triggers"]]
+
+
+@pytest.mark.retirement_canary
+def test_its_controller_sacrifices_it_canary():
+    """Killing Wave: "its controller sacrifices it unless they pay X life"."""
+    (rec,) = test_phase_records("Killing Wave")
+    target = rec["abilities"][0]["effect"]["target"]
+    assert target["type"] == "And", (
+        "shape_compat of a permanent its controller sacrifices: RETIRE-READY — phase "
+        "writes the ParentTarget alone. Delete the fixed form and this canary."
+    )
+    out = restore_renamed_shapes(rec)
+    assert out["abilities"][0]["effect"]["target"] == {"type": "ParentTarget"}
+
+
+@pytest.mark.retirement_canary
+@pytest.mark.parametrize(
+    ("name", "constraint", "player"),
+    [
+        # "Whenever you gain life during your turn": the limit alone
+        ("Vampire Scrivener", "OnlyDuringYourTurn", None),
+        # "... becomes tapped during your turn, ... triggers only once each turn"
+        ("Interface Ace", "OncePerTurn", "Controller"),
+        # "Whenever an opponent casts a spell during their turn"
+        ("Sandswirl Wanderglyph", None, "TriggeringPlayer"),
+    ],
+)
+def test_turn_of_the_event_canary(name, constraint, player):
+    rec, *_front = test_phase_records(name)
+    assert '"EventTime"' in json.dumps(rec["triggers"]), (
+        f"shape_compat turn of the event: RETIRE-READY — phase has {name}'s turn as a "
+        "constraint or a plain condition again. Delete the row and this canary."
+    )
+    turn = player and {"type": "DuringPlayersTurn", "player": {"type": player}}
+    limit = constraint and {"type": constraint}
+    out = _limits(restore_renamed_shapes(rec))
+    assert (limit, turn) in [(held, asked) for _mode, held, asked in out]
+
+
+def test_the_turn_of_a_step_is_the_step_itself():
+    """ "At the beginning of your second main phase" (Acrobatic Cheerleader)."""
+    (rec,) = test_phase_records("Acrobatic Cheerleader")
+    ((mode, _limit, asked),) = _limits(restore_renamed_shapes(rec))
+    assert mode == "Phase"
+    assert "DuringPlayersTurn" not in json.dumps(asked)
+
+
+@pytest.mark.retirement_canary
+def test_first_time_each_turn_canary():
+    """ "Whenever one or more creature cards leave your graveyard for the first time
+    each turn" and the like: an ability that triggers once a turn (Crawling
+    Sensation)."""
+    (rec,) = test_phase_records("Crawling Sensation")
+    firsts = [t for t in rec["triggers"] if t.get("zone_change_occurrence")]
+    assert firsts, (
+        "shape_compat first time each turn: RETIRE-READY — phase has it as a "
+        "constraint again. Delete the row and this canary."
+    )
+    out = restore_renamed_shapes(rec)
+    assert {"type": "OncePerTurn"} in [t["constraint"] for t in out["triggers"]]
+    assert not any(t.get("zone_change_occurrence") for t in out["triggers"])
+
+
+@pytest.mark.retirement_canary
+@pytest.mark.parametrize("name", ["Sengir Vampire", "Unscythe, Killer of Kings"])
+def test_dealt_damage_of_the_event_canary(name):
+    (rec,) = test_phase_records(name)
+    (was,) = [t["condition"] for t in rec["triggers"]]
+    assert was["type"] == "EventTime", (
+        f"shape_compat damage of the event: RETIRE-READY — phase has {name}'s as the "
+        "condition itself again. Delete the row and this canary."
+    )
+    (now,) = [t["condition"] for t in restore_renamed_shapes(rec)["triggers"]]
+    assert now == was["condition"]
+
+
+def _casts(rec: dict) -> list[dict]:
+    held = [n for n in _nodes(rec) if isinstance(n.get("effect"), dict)]
+    return [n for n in held if n["effect"]["type"] == "CastFromZone"]
+
+
+@pytest.mark.retirement_canary
+def test_paid_offer_canary():
+    """ "You may cast that card": Chandra, Torch of Defiance."""
+    (rec,) = test_phase_records("Chandra, Torch of Defiance")
+    (cast,) = _casts(rec)
+    assert not cast["optional"], (
+        "shape_compat paid offer: RETIRE-READY — phase says it is an offer again. "
+        "Delete the row and this canary."
+    )
+    (now,) = _casts(restore_renamed_shapes(rec))
+    assert now == {**cast, "optional": True}

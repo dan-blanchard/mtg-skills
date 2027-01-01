@@ -218,14 +218,6 @@ def test_foul_renewal_shrink_is_served_by_its_rewritten_pump():
     assert "debuff_makers|any|" in _idents("Foul Renewal")
 
 
-@pytest.mark.retirement_canary
-def test_attempted_murder_counters_are_still_a_residue_canary():
-    assert _parked("Attempted Murder", "-1/-1 counters on that creature"), (
-        "Attempted Murder: RETIRE-READY — phase now types the -1/-1 PutCounter. "
-        "Delete graveyard_lifeloss._recovered_minus_counter_on_target."
-    )
-
-
 def test_minus_counters_on_the_chosen_target_are_a_debuff():
     assert "debuff_makers|any|" in _idents("Attempted Murder")
 
@@ -273,15 +265,10 @@ def test_a_recovered_burn_answers_the_types_it_names():
 
 # ── fresh_tap_target: "tap target creature …" typed as a back-reference ───────
 
-_FRESH_TAPS = [
-    "Stunning Shot",
-    "Mind Spiral",
-    "Snaremaster Sprite",
-    # Seasoned Cryomancer left at phase v0.118.0: its reflexive tap is parked
-    # whole (zone_change_reflexive_unbound_referent).
-]
+_FRESH_TAPS = ["Mind Spiral"]
 
 
+# invariant: its helper or its table changed with phase v0.155.0, not what it asks
 @pytest.mark.retirement_canary
 @pytest.mark.parametrize("name", _FRESH_TAPS)
 def test_fresh_tap_target_is_still_a_back_reference_canary(name):
@@ -298,6 +285,7 @@ def test_fresh_tap_target_is_still_a_back_reference_canary(name):
     )
 
 
+# invariant: its helper or its table changed with phase v0.155.0, not what it asks
 @pytest.mark.parametrize("name", _FRESH_TAPS)
 def test_fresh_tap_target_is_a_tapper(name):
     test_card_ir(name)
@@ -314,10 +302,10 @@ def test_fresh_tap_target_is_a_tapper(name):
 # ── bridge-ledger rows: the idents each dropped clause serves ─────────────────
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     ("name", "ident"),
     [
-        ("Insult // Injury", "removal|you|"),
         ("Tetsuo, Imperial Champion", "removal|you|"),
         ("Path of Mettle // Metzali, Tower of Triumph", "mass_removal|you|"),
         ("Decimator Beetle", "debuff_makers|any|"),
@@ -334,10 +322,10 @@ def test_dropped_clause_bridge_serves(name, ident):
     assert ident in _idents(name)
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 def test_kaboom_and_flames_still_serve_direct_damage():
-    """Their ``direct_damage`` rows still fire (Insult // Injury beside its
-    ``removal`` row)."""
-    for name in ("Kaboom!", "Flames of the Blood Hand", "Insult // Injury"):
+    """Flames of the Blood Hand by its ledger row, Kaboom! by its parked words."""
+    for name in ("Kaboom!", "Flames of the Blood Hand"):
         assert "direct_damage|you|" in _idents(name), name
 
 

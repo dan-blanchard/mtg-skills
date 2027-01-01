@@ -192,7 +192,7 @@ def test_the_exile_removal_lane_and_its_view_agree_on_every_snapshot_card():
         "Gimli, Mournful Avenger",
         # kept by a ledger row: the "instead" copy's added fight
         "Mythos of Illuna",
-        # kept by a ledger row: the Aftermath half phase has no record of
+        # an Aftermath half phase has a record of since v0.155.0
         "Prepare // Fight",
     ],
 )
@@ -226,7 +226,6 @@ def test_fight_makers_rows_fire_on_their_pins():
     assert {pin for row in bridges_for("fight_makers") for pin in row.pins} == {
         "Gimli, Mournful Avenger",
         "Mythos of Illuna",
-        "Prepare // Fight",
     }
 
 
@@ -414,7 +413,6 @@ _REMOVAL_LEDGER_PINS = frozenset(
         "Evil Twin",
         "Grim Contest",
         "Mega Flare",
-        "Insult // Injury",
         "Tetsuo, Imperial Champion",
     }
 )

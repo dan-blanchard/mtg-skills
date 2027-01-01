@@ -61,7 +61,6 @@ from mtg_utils._analysis._sweep_detectors import NAMED_PERMANENT_REGEX
 from mtg_utils._analysis.signal_base import Signal
 from mtg_utils._card_ir.crosswalk import (
     DAMAGE_EFFECT_TAGS,
-    TEAM_BOOST_OR_GRANT_GRANT_KW,
     _filter_type_words,
     aggregate_filter,
     chosen_type_payoffs,
@@ -227,20 +226,6 @@ def _zuko_match(tree: ConceptTree) -> bool:
 _REMINDER_RX = re.compile(r"\([^)]*\)")
 
 
-def _missing_face_gap(tree: ConceptTree) -> bool:
-    """A face phase has no record of (the text-only tree): goes False once
-    phase covers the face, and the label reads it from then on."""
-    return tree.is_text_only
-
-
-#: The additional cost of an Aftermath half phase has no record of (Start //
-#: Finish's "As an additional cost to cast this spell, sacrifice a creature.").
-_SACRIFICE_A_CREATURE_COST_RX = re.compile(
-    r"\bas an additional cost to cast this spell, sacrifice an? creature\b",
-    re.IGNORECASE,
-)
-
-
 # ── cheat_into_play residual class (ADR-0039 W7 endgame) ────────────────────
 # Three bridges close the LAST 20 of the key's residual live_only set (40 at
 # session start; 3 closed structurally — Dr. Eggman/Impromptu Raid's scan-
@@ -262,9 +247,8 @@ _SACRIFICE_A_CREATURE_COST_RX = re.compile(
 # []``, Empty the Laboratory's "equal to the number of Zombies sacrificed"
 # dynamic count drops to a bare ``Fixed(1)``/``Any()`` filter; a swallowed
 # CONDITION with zero residue at all — Matter Reshaper's "if it's a
-# permanent card with mana value 3 or less" and Eladamri's "if you reveal a
-# creature card this way" both vanish with no Unimplemented node, no
-# condition field, nothing; or the reveal/selection MECHANISM itself never
+# permanent card with mana value 3 or less" vanishes with no Unimplemented
+# node, no condition field, nothing; or the reveal/selection MECHANISM itself never
 # becomes a node — Turntimber Symbiosis's "look at the top seven cards...
 # put a creature card...onto the battlefield" survives only as the
 # CONSEQUENCE replacement [+1/+1 counters if mv<=3], Game Preserve's
@@ -311,7 +295,6 @@ _CHEAT_DROPPED_CLAUSE_RX = re.compile(
     r"(?:"
     r"you may put that card onto the battlefield if it's a permanent card "
     r"with mana value \d+ or less|"
-    r"if you reveal a creature card this way, put it onto the battlefield|"
     r"put those cards onto the battlefield and the rest on the bottom of "
     r"your library|"
     r"put a creature card from among them onto the battlefield\. if that "
@@ -333,14 +316,12 @@ def _cheat_dropped_clause_match(tree: ConceptTree) -> bool:
 # (3) A ``RevealUntil`` whose ``kept_destination`` reads 'Hand' even though
 # the card text puts the revealed card onto the BATTLEFIELD — an upstream
 # mis-parse (the revealer and the putter are DIFFERENT actors: "its
-# controller reveals... puts that card onto the battlefield" — Chaos
-# Mutation, Chaotic Transformation). No typed Battlefield destination
+# controller reveals... puts that card onto the battlefield" — Chaotic
+# Transformation). No typed Battlefield destination
 # survives anywhere for this clause; :func:`_cheat_no_battlefield_type_
 # evidence` is the shared gap.
 _CHEAT_KEPT_DEST_MISPARSE_RX = re.compile(
     r"(?:"
-    r"its controller reveals cards from the top of their library until "
-    r"they reveal a creature card, puts that card onto the battlefield|"
     r"its controller reveals cards from the top of their library until "
     r"they reveal a card that shares a card type with it, puts that card "
     r"onto the battlefield"
@@ -358,8 +339,7 @@ def _cheat_kept_dest_misparse_match(tree: ConceptTree) -> bool:
 # No ``DealDamage``/``DamageAll``/``DamageEachPlayer`` node ANYWHERE in the
 # tree structurally reaches a player (the lane's own ``effect_reaches_player``
 # / ``has_nested_damage_reaching_player`` checks both already missed, or the
-# tree carries no such node at all — including a phase-missing face with ZERO
-# units, Insult // Injury's Aftermath back half). Self-retiring PER CARD: the
+# tree carries no such node at all). Self-retiring PER CARD: the
 # day phase decomposes any one idiom below into a typed damage node whose
 # recipient resolves, this shared gap goes False for THAT card specifically
 # (``effect_reaches_player`` finds it and returns early) while staying True
@@ -409,22 +389,6 @@ def _curse_shaken_faith_match(tree: ConceptTree) -> bool:
     return bool(_CURSE_SHAKEN_FAITH_RX.search(tree.oracle or ""))
 
 
-# (7) Insult // Injury's Aftermath back face ("Injury deals 2 damage to
-# target creature and 2 damage to target player or planeswalker") gets ZERO
-# units in its ``ConceptTree`` — neither phase's own parse nor the W2c
-# text-only fallback structures this face at all (the shared gap trivially
-# holds: an empty ``tree.units`` loop never finds a reaching node).
-_INSULT_INJURY_RX = re.compile(
-    r"injury deals \d+ damage to target creature and \d+ damage to "
-    r"target player or planeswalker",
-    re.IGNORECASE,
-)
-
-
-def _insult_injury_match(tree: ConceptTree) -> bool:
-    return bool(_INSULT_INJURY_RX.search(tree.oracle or ""))
-
-
 # (9) Captain Rex Nebula's granted "Crash Land" trigger — "Whenever ~ deals
 # damage, roll a six-sided die. If the result is equal to ~'s mana value,
 # sacrifice ~, then it deals that much damage to any target." — decomposes
@@ -457,25 +421,6 @@ _ELLIE_VENGEFUL_HUNTER_RX = re.compile(
 
 def _ellie_vengeful_hunter_match(tree: ConceptTree) -> bool:
     return bool(_ELLIE_VENGEFUL_HUNTER_RX.search(tree.oracle or ""))
-
-
-# (13) Kaboom!'s "For each of them, reveal cards ... until you reveal a
-# nonland card, ~ deals damage equal to that card's mana value to that
-# player or planeswalker, then you put the revealed cards on the bottom..."
-# — the top-level ``TargetOnly(target=Player())`` DOES structurally choose
-# the "target players or planeswalkers," but the trailing damage clause
-# after the ``RevealUntil`` sub-ability chain (``sub_ability=None``) is
-# dropped entirely — no node ties the computed mana-value amount back to
-# that established target.
-_KABOOM_RX = re.compile(
-    r"deals damage equal to that card's mana value to that player or "
-    r"planeswalker",
-    re.IGNORECASE,
-)
-
-
-def _kaboom_match(tree: ConceptTree) -> bool:
-    return bool(_KABOOM_RX.search(tree.oracle or ""))
 
 
 # (14) Goblin Barrage / Unstable Footing's KICKER-MODE bonus target — "If
@@ -867,41 +812,6 @@ def _fungal_shambler_match(tree: ConceptTree) -> bool:
     return bool(_FUNGAL_SHAMBLER_RX.search(tree.oracle or ""))
 
 
-# Driven // Despair's "Despair" half never gets a phase record at all (the
-# SAME Aftermath-back-half gap ``opponent_discard``'s own W2c text-only-
-# tree arm closes for Consign // Oblivion) — this face's granted-ability
-# quoted text ("Whenever this creature deals combat damage to a player,
-# that player discards a card.") is a "that player" BACK-REFERENCE with no
-# "target opponent"/"target player"/"each player" anchor
-# :data:`~mtg_utils._analysis.lanes._TEXT_ONLY_OPP_DISCARD_
-# RX` requires — correctly NOT matched by the existing last-resort sweep
-# (see that regex's own module comment). Gap is "no REAL (phase-parsed)
-# unit anywhere" rather than a bare ``not tree.units`` — this exact face's
-# text ALSO trips an UNRELATED ``apply_tree_synthesis`` arm (a whole-card
-# scan matching the SAME "deals combat damage to a player" wording), which
-# appends a synthetic ``origin="synth"`` wrapper unit onto the tree BEFORE
-# this lane ever runs; ``all(u.origin == "synth" for u in tree.units)``
-# generalizes the main lane's own zero-unit check (vacuously true for a
-# genuinely empty tuple too) so the gap still holds. The narrow per-card
-# match keeps this a scalpel (Consign // Oblivion's "Oblivion" face is
-# ALSO a no-real-unit tree but its own "Target opponent discards two
-# cards" text doesn't match this bridge's back-reference-shaped anchor —
-# it's already served by the pre-existing sweep instead). Corpus-verified
-# sole hit, 2026-07-12, phase v0.20.0, 31,622 commander-legal.
-_DRIVEN_DESPAIR_RX = re.compile(
-    r"deals combat damage to a player, that player discards a card",
-    re.IGNORECASE,
-)
-
-
-def _driven_despair_gap(tree: ConceptTree) -> bool:
-    return tree.is_text_only
-
-
-def _driven_despair_match(tree: ConceptTree) -> bool:
-    return bool(_DRIVEN_DESPAIR_RX.search(tree.oracle or ""))
-
-
 # ── Rock Hydra → plus_one_matters ────────────────────────────────────────────
 # "For each 1 damage that would be dealt to ~, if it has a +1/+1 counter on
 # it, remove a +1/+1 counter from it and prevent that 1 damage." (CR 122.1,
@@ -965,33 +875,6 @@ def _named_synergy_match(tree: ConceptTree) -> bool:
 # over.
 
 
-# (1) Lightning Runner's "untap all creatures you control" (CR 701.26) —
-# the pay-{E} sub-ability chain IS structured (GainEnergy -> PayEnergy ->
-# AdditionalPhase all typed), but the "untap all creatures you control"
-# clause between them carries NO node at all, not even an Unimplemented
-# residue: the SAME absence-proof gap shape as the direct_damage "ZERO
-# trace" bridges above. Anchored to the card's full
-# surrounding sentence (not the bare "untap all creatures you control"
-# substring, which alone hits 32 commander-legal cards — Vitalize,
-# Aurelia, Drumbellower, … — every one of them ALREADY structurally read
-# by :func:`~mtg_utils._analysis.lanes.
-# _mass_untap_creature_filter`'s own SetTapState walk, so the shared gap
-# below stands every one of them down on its own).
-_LIGHTNING_RUNNER_UNTAP_RX = re.compile(
-    r"pay eight \{E\}\. if you pay, untap all creatures you control, and "
-    r"after this phase, there is an additional combat phase",
-    re.IGNORECASE,
-)
-
-
-def _lightning_runner_gap(tree: ConceptTree) -> bool:
-    return not any(tag_of(n) == "SetTapState" for n in tree.iter_typed())
-
-
-def _lightning_runner_match(tree: ConceptTree) -> bool:
-    return bool(_LIGHTNING_RUNNER_UNTAP_RX.search(tree.oracle or ""))
-
-
 def _hollow_static_says(tree: ConceptTree, rx: re.Pattern[str]) -> bool:
     """The gap every hollow-static bridge shares: one of phase's hollow static
     defs (:meth:`ConceptTree.hollow_statics` — ``affected: SelfRef``, an EMPTY
@@ -1003,29 +886,6 @@ def _hollow_static_says(tree: ConceptTree, rx: re.Pattern[str]) -> bool:
 
 def _oracle_says(tree: ConceptTree, rx: re.Pattern[str]) -> bool:
     return bool(rx.search(tree.oracle or ""))
-
-
-# (8) Illusionist's Gambit → extra_combats. "Remove all attacking creatures
-# from combat and untap them. After this phase, there is an additional
-# combat phase. Each of those creatures attacks that combat if able. They
-# can't attack you or planeswalkers you control that combat." — the
-# ``Condition_If`` clause grammar swallows the WHOLE sentence (a phase
-# ``SwallowedClause`` parse warning fires on it, unchanged since phase
-# v0.20.0 through v0.23.0), leaving the card's one static ability def with
-# ``affected: SelfRef`` and an EMPTY ``modifications`` list (a hollow static,
-# :func:`_hollow_static_says`), no ``AdditionalPhase`` node of any kind
-# reachable anywhere on the tree.
-_ILLUSIONISTS_GAMBIT_RX = re.compile(
-    r"after this phase, there is an additional combat phase", re.IGNORECASE
-)
-
-
-def _illusionists_gambit_gap(tree: ConceptTree) -> bool:
-    return _hollow_static_says(tree, _ILLUSIONISTS_GAMBIT_RX)
-
-
-def _illusionists_gambit_match(tree: ConceptTree) -> bool:
-    return _oracle_says(tree, _ILLUSIONISTS_GAMBIT_RX)
 
 
 # ── task B-3: keep_n_wrath — the Shape-B walk + Unimplemented-choose bridge ──
@@ -1325,21 +1185,6 @@ def _plural_attach_anaphor_match(tree: ConceptTree) -> bool:
 _XINYE_RX = re.compile(
     r"\bopponent destroys (?:four|five|six|\d+) lands\b", re.IGNORECASE
 )
-
-
-# ── Thoughtcutter Agent → hand_disruption ────────────────────────────────────
-# "Target player loses 1 life and reveals their hand." Phase v0.118.0 parks the
-# whole effect, subject peeled, as ``unparsed_verb_arguments`` ("lose 1 life and
-# reveals their hand"); recovery reads the first verb (the life loss), and the
-# hand reveal (CR 701.20a: a revealed card is shown to all players) rides the
-# second.
-_SECOND_VERB_REVEAL_HAND_RX = re.compile(
-    r"\band reveals? (?:their|his or her) hand\b", re.IGNORECASE
-)
-
-
-def _second_verb_reveal_hand_gap(tree: ConceptTree) -> bool:
-    return _says(_SECOND_VERB_REVEAL_HAND_RX, tree.residues("unparsed_verb_arguments"))
 
 
 def _xinye_gap(tree: ConceptTree) -> bool:
@@ -2110,7 +1955,6 @@ BRIDGES: dict[str, Bridge] = {
                 # granted to the returned creature. Mirri, Weatherlight Duelist
                 # graduated at v0.148.0: a MaxAttackersEachCombat on you.
                 "Varchild, Betrayer of Kjeldor",
-                "Illusionist's Gambit",
             ),
             gap=_parked_attack_you_gap,
             match=_parked_attack_you_match,
@@ -2460,24 +2304,6 @@ BRIDGES: dict[str, Bridge] = {
             match=_zuko_match,
         ),
         Bridge(
-            bridge_id="sacrifice_cost_aftermath_face_missing",
-            key="sacrifice_outlets",
-            kind="missing_face",
-            todo=(
-                "upstream phase-rs report candidate (Dan posts): phase has no "
-                "record of Start // Finish's Finish half, so its additional "
-                "cost reaches no tree but the text-only one — retires when "
-                "phase emits the face (the outlet link then reads it)"
-            ),
-            census=(
-                "1 hit / 1,583 text-only faces of 32,573 commander-legal "
-                "(Start // Finish), phase v0.133.0, 2026-11-29"
-            ),
-            pins=("Start // Finish",),
-            gap=_missing_face_gap,
-            match=_oracle_match(_SACRIFICE_A_CREATURE_COST_RX),
-        ),
-        Bridge(
             bridge_id="cheat_dropped_clause_zero_residue",
             key="cheat_into_play",
             kind="dropped_clause",
@@ -2488,8 +2314,7 @@ BRIDGES: dict[str, Bridge] = {
                 "(Curse of Misfortunes' self-referential 'Curse card' "
                 "subtype, Empty the Laboratory's 'equal to the number "
                 "sacrificed' dynamic count), a swallowed condition with "
-                "ZERO residue (Matter Reshaper's 'mana value 3 or less', "
-                "Eladamri's 'if you reveal a creature card'), or the "
+                "ZERO residue (Matter Reshaper's 'mana value 3 or less'), or the "
                 "reveal/put mechanism itself never becoming a node "
                 "(Turntimber Symbiosis, Game Preserve, Green Sun's Twilight's X-gated "
                 "destination) — retires PER-NODE as each filter/count/"
@@ -2497,14 +2322,15 @@ BRIDGES: dict[str, Bridge] = {
                 "arms fire on their own, no edit needed here)"
             ),
             census=(
-                "5 hits (the pins) / every card the bulk holds, matched against "
+                "4 hits (the pins) / every card the bulk holds, matched against "
                 "each card's own verbatim dropped-clause phrasing (a card-name-"
                 "keyed enumeration, not a generic substring — GLOSSARY.md's "
                 "third residue class), phase v0.148.0, 2026-12-23"
             ),
             pins=(
                 "Matter Reshaper",
-                "Eladamri, Korvecdal",
+                # Eladamri, Korvecdal graduated at phase v0.155.0: its put is typed
+                # behind the creature card revealed (``branches``).
                 # Curse of Misfortunes graduated at phase v0.131.0: its
                 # SearchLibrary filter is a typed Enchantment — Curse.
                 "Empty the Laboratory",
@@ -2539,7 +2365,7 @@ BRIDGES: dict[str, Bridge] = {
                 "_cheat_reveal_until_you_enters_put in "
                 "crosswalk_signals.py, not this bridge)"
             ),
-            pins=("Chaos Mutation", "Chaotic Transformation"),
+            pins=("Chaotic Transformation",),
             gap=_cheat_no_battlefield_type_evidence,
             match=_cheat_kept_dest_misparse_match,
         ),
@@ -2596,29 +2422,6 @@ BRIDGES: dict[str, Bridge] = {
             match=_curse_shaken_faith_match,
         ),
         Bridge(
-            bridge_id="insult_injury_aftermath_face_unparsed",
-            key="direct_damage",
-            kind="missing_face",
-            todo=(
-                "upstream phase-rs / W2c report candidate (Dan posts): "
-                "Insult // Injury's Aftermath back face ('Injury deals 2 "
-                "damage to target creature and 2 damage to target player or "
-                "planeswalker') gets ZERO units in its ConceptTree — "
-                "neither phase's own parse nor the W2c text-only fallback "
-                "structures this face at all. Retires when either path "
-                "produces at least one unit for this face's text"
-            ),
-            census=(
-                "1 hit / 31,622 commander-legal (Insult // Injury, a "
-                "singleton idiom — the only zero-unit Aftermath back face "
-                "carrying a direct-damage clause), phase v0.20.0, "
-                "2026-07-11"
-            ),
-            pins=("Insult // Injury",),
-            gap=_no_player_reaching_damage_node,
-            match=_insult_injury_match,
-        ),
-        Bridge(
             bridge_id="captain_rex_nebula_crash_land_final_step_drop",
             key="direct_damage",
             kind="dropped_clause",
@@ -2661,29 +2464,6 @@ BRIDGES: dict[str, Bridge] = {
             pins=("Ellie, Vengeful Hunter",),
             gap=_no_player_reaching_damage_node,
             match=_ellie_vengeful_hunter_match,
-        ),
-        Bridge(
-            bridge_id="kaboom_trailing_clause_drop",
-            key="direct_damage",
-            kind="dropped_clause",
-            todo=(
-                "upstream phase-rs report candidate (Dan posts): the top-"
-                "level TargetOnly(target=Player()) DOES structurally choose "
-                "'target players or planeswalkers,' but the trailing "
-                "'~ deals damage equal to that card's mana value to that "
-                "player or planeswalker' clause after the RevealUntil sub-"
-                "ability chain (sub_ability=None) is dropped entirely — no "
-                "node ties the computed mana-value amount back to the "
-                "established target. Retires on a phase bump that extends "
-                "the chain past RevealUntil"
-            ),
-            census=(
-                "1 hit / 31,622 commander-legal (Kaboom!, a singleton "
-                "idiom), phase v0.20.0, 2026-07-11"
-            ),
-            pins=("Kaboom!",),
-            gap=_no_player_reaching_damage_node,
-            match=_kaboom_match,
         ),
         Bridge(
             bridge_id="kicker_ptplayer_modal_new_target",
@@ -2961,31 +2741,6 @@ BRIDGES: dict[str, Bridge] = {
             match=_fungal_shambler_match,
         ),
         Bridge(
-            bridge_id="opp_discard_driven_despair_missing_face",
-            key="opponent_discard",
-            scope="opponents",
-            kind="missing_face",
-            todo=(
-                "retires when phase (or a W2c text-only-tree successor) "
-                "gains a real structural parse for an Aftermath back-"
-                "half's GRANTED-ability quoted text — the existing W2c "
-                "text-only tree already supplies the raw oracle for this "
-                "bridge to read, but a genuine typed read of the "
-                "granted trigger itself is the eventual retirement path"
-            ),
-            census=(
-                "1 hit / 31,622 commander-legal zero-unit text-only "
-                "trees matching this back-reference-shaped anchor, phase "
-                "v0.20.0, 2026-07-12 (Consign // Oblivion's own zero-unit "
-                "Oblivion face is already served by the pre-existing "
-                "_TEXT_ONLY_OPP_DISCARD_RX sweep, disjoint from this "
-                "anchor)"
-            ),
-            pins=("Driven // Despair",),
-            gap=_driven_despair_gap,
-            match=_driven_despair_match,
-        ),
-        Bridge(
             bridge_id="plus_one_rock_hydra_static_parse_failure",
             key="plus_one_matters",
             kind="upstream_parse_failure",
@@ -3030,55 +2785,6 @@ BRIDGES: dict[str, Bridge] = {
             pins=("Sheltered Valley", "Ominous Traveler"),
             gap=_named_synergy_gap,
             match=_named_synergy_match,
-        ),
-        Bridge(
-            bridge_id="lightning_runner_untap_all_dropped",
-            key="creatures_matter",
-            kind="dropped_clause",
-            todo=(
-                "upstream phase-rs report candidate (Dan posts): the "
-                "pay-{E} sub-ability chain structures GainEnergy/"
-                "PayEnergy/AdditionalPhase but drops the sandwiched "
-                "'untap all creatures you control' clause with ZERO "
-                "trace (no SetTapState node anywhere) — retires on a "
-                "phase bump that structures the untap clause"
-            ),
-            census=(
-                "1 hit / 105,561 commander-legal (Lightning Runner, "
-                "anchored to its full surrounding sentence, not the bare "
-                "'untap all creatures you control' substring — that "
-                "alone hits 32 commander-legal cards, every other one "
-                "already structurally read via "
-                "_mass_untap_creature_filter's own SetTapState walk, so "
-                "the shared no-SetTapState gap stands every one of them "
-                "down on its own), phase v0.20.0, 2026-07-12"
-            ),
-            pins=("Lightning Runner",),
-            gap=_lightning_runner_gap,
-            match=_lightning_runner_match,
-        ),
-        Bridge(
-            bridge_id="illusionists_gambit_additional_combat_swallowed",
-            key="extra_combats",
-            kind="upstream_parse_failure",
-            todo=(
-                "upstream phase-rs report candidate (Dan posts): the "
-                "Condition_If clause grammar's SwallowedClause warning "
-                "on Illusionist's Gambit's 'after this phase, there is "
-                "an additional combat phase' sentence leaves the card's "
-                "one static def (affected=SelfRef) with an EMPTY "
-                "modifications list — no AdditionalPhase node anywhere "
-                "on the tree — retires on a phase bump that structures "
-                "the additional-combat-phase clause"
-            ),
-            census=(
-                "1 hit / 31,622 commander-legal (Illusionist's Gambit; "
-                "still SwallowedClause at v0.23.0, unchanged from "
-                "v0.20.0), phase v0.23.0, 2026-07-12"
-            ),
-            pins=("Illusionist's Gambit",),
-            gap=_illusionists_gambit_gap,
-            match=_illusionists_gambit_match,
         ),
         Bridge(
             bridge_id="folded_object_text_only_each_player_loses",
@@ -3247,11 +2953,10 @@ BRIDGES: dict[str, Bridge] = {
                 "Ashnod the Uncaring",
                 "Ink-Treader Nephilim",
                 "Spellweaver Helix",
-                "Uldaros Theorix",
             ),
             _copy_spell_condition_gap,
             _oracle_match(_COPY_SPELL_CONDITION_RX),
-            hits=4,
+            hits=3,
         ),
         _residue_row(
             "conditional_threaten_haste_parked",
@@ -3286,25 +2991,6 @@ BRIDGES: dict[str, Bridge] = {
             hits=1,
         ),
         # unparsed_verb_arguments
-        Bridge(
-            bridge_id="second_verb_reveal_hand_parked",
-            key="hand_disruption",
-            kind="upstream_parse_failure",
-            todo=(
-                "upstream phase-rs regression (v0.104.0 → v0.118.0, report "
-                "candidate — Dan posts): 'target player loses 1 life and reveals "
-                "their hand' parks whole as unparsed_verb_arguments, subject "
-                "peeled; retires when phase types the LoseLife + RevealHand again"
-            ),
-            census=(
-                "1 hit / 780 unparsed_verb_arguments residues corpus-wide "
-                "(Thoughtcutter Agent), phase v0.118.0, 2026-10-30"
-            ),
-            pins=("Thoughtcutter Agent",),
-            gap=_second_verb_reveal_hand_gap,
-            match=_oracle_match(_SECOND_VERB_REVEAL_HAND_RX),
-            scope="opponents",
-        ),
         # perpetual_modify_pt
         _residue_row(
             "perpetual_x_pump_parked",
@@ -3437,10 +3123,10 @@ BRIDGES: dict[str, Bridge] = {
             "extra_combats",
             ("additional_phase", "emblem_creation"),
             '"after this phase, there is an additional combat phase"',
-            ("Lightning Runner", "Zariel, Archduke of Avernus"),
+            ("Zariel, Archduke of Avernus",),
             _additional_combat_gap,
             _oracle_match(_ADDITIONAL_COMBAT_RX),
-            hits=2,
+            hits=1,
         ),
     )
 }
@@ -3557,33 +3243,6 @@ def _redirect_parked(tree: ConceptTree) -> bool:
     return _says(_SPELL_REDIRECT_RX, tree.residues())
 
 
-# ── team_boost_or_grant: a team keyword grant phase loses ─────────────────────────────
-# "creatures you control gain <evergreen keyword>" (CR 702), the grant
-# ``lanes.triggers_damage`` reads off an AddKeyword over your creatures: on an
-# aftermath half phase has no record for (Appeal // Authority's
-# "Creatures you control gain vigilance"); one dropped beside a PumpAll (Tromp
-# the Domains) the lane reads off the recovery stage's decoration
-# (``crosswalk.pump_keyword_grants``). The lane's own team test
-# (``crosswalk.is_team_boost_or_grant_filter``) admits only the whole team, so nothing
-# may
-# stand between the clause's start (a sentence, a comma, an "and") and
-# "creatures": "Other red attacking creatures
-# you control gain trample" (Tori D'Avenant) is a subset grant the lane would
-# reject once phase typed it. The keywords are the lane's, in oracle spelling.
-_TEAM_GAIN_KEYWORDS = "|".join(
-    sorted(kw.replace("strike", " strike") for kw in TEAM_BOOST_OR_GRANT_GRANT_KW)
-)
-_TEAM_GAIN_KEYWORD_RX = re.compile(
-    r"(?:^|[.,;:\u2014]\s*|\band\s+)creatures you control gain "
-    rf"(?:{_TEAM_GAIN_KEYWORDS})\b",
-    re.IGNORECASE | re.MULTILINE,
-)
-
-
-def _text_only_face(tree: ConceptTree) -> bool:
-    return tree.is_text_only
-
-
 BRIDGES.update(
     {
         b.bridge_id: b
@@ -3694,24 +3353,6 @@ BRIDGES.update(
                 pins=("Emissary of Grudges", "Meddle", "Quicksilver Dragon"),
                 gap=_redirect_parked,
                 match=_oracle_match(_SPELL_REDIRECT_RX),
-            ),
-            Bridge(
-                bridge_id="team_keyword_grant_aftermath_face",
-                key="team_boost_or_grant",
-                kind="missing_face",
-                todo=(
-                    "the W2c gap (ADR-0038): phase has no record for an aftermath "
-                    "half (Appeal // Authority's Authority, 'Creatures you "
-                    "control gain vigilance until end of turn'). Retires when the "
-                    "face gets a unit"
-                ),
-                census=(
-                    "2 hits / 32,046 commander-legal (Appeal // Authority, "
-                    "Driven // Despair), MTGJSON 2026-10-17 @ phase v0.104.0"
-                ),
-                pins=("Appeal // Authority",),
-                gap=_text_only_face,
-                match=_oracle_match(_TEAM_GAIN_KEYWORD_RX),
             ),
         )
     }
@@ -3843,8 +3484,7 @@ BRIDGES.update(
                 todo=(
                     "upstream phase-rs report candidate (Dan posts): a clause "
                     "naming artifacts you control parks as a residue or a hollow "
-                    "static — Assassin's Ink's 'costs {1} less to cast if you "
-                    "control an artifact', Guardian Beast's noncreature-artifact "
+                    "static — Guardian Beast's noncreature-artifact "
                     "shield, Karn, Living Legacy's emblem tap cost, Phylactery "
                     "Lich's counter, Robobrain War Mind's energy count. Retires "
                     "per card as phase types the clause"
@@ -3855,7 +3495,6 @@ BRIDGES.update(
                     "MTGJSON 2026-10-17 @ phase v0.104.0, 2026-10-24"
                 ),
                 pins=(
-                    "Assassin's Ink",
                     "Guardian Beast",
                     "Karn, Living Legacy",
                     "Phylactery Lich",
@@ -4405,11 +4044,12 @@ BRIDGES.update(
             Bridge(
                 bridge_id="creature_return_cost_dropped",
                 key="permanent_recast",
-                kind="dropped_clause",
+                kind="upstream_parse_failure",
                 todo=(
                     "upstream phase-rs report candidate (Dan posts): a splice "
-                    "cost that returns a creature you control to hand leaves no "
-                    "node (Veil of Secrecy). The additional-cost and kicker forms "
+                    "cost that returns a creature you control to hand stays words "
+                    "(Veil of Secrecy, parked whole since v0.155.0). The "
+                    "additional-cost and kicker forms "
                     "(Familiar's Ruse, Arctic Merfolk) graduated 2026-11-01: phase "
                     "types their ReturnToHand cost, which the additional-cost walk "
                     "now keeps. Retires per card"
@@ -4732,30 +4372,10 @@ _LONE_ATTACKER_DOUBLE_STRIKE_RX = re.compile(
 _THAT_CREATURE_DOUBLE_STRIKE_RX = re.compile(
     r"\bthat creature gains double strike\b", re.IGNORECASE
 )
-_TARGET_GAINS_DOUBLE_STRIKE_RX = re.compile(
-    r"\btarget creature gains double strike\b", re.IGNORECASE
-)
 
 
 def _double_strike_parked(tree: ConceptTree) -> bool:
     return _parked_says(tree, _PARKED_DOUBLE_STRIKE_RX)
-
-
-# An aftermath half phase emits no record for (CR 702.127a: a half cast from
-# the graveyard) whose instruction is a bulk draw: "Draw two cards" (Spring //
-# Mind), "Draw two cards, then discard two cards" (Farm // Market), "Discard
-# any number of cards, then draw that many cards" (Leave // Chance), "Draw a
-# card for each creature you control with power 3 or greater" (Mouth // Feed)
-# — your own draw — and "Each player … draws seven cards" (Commit // Memory).
-_FACE_BULK_DRAW_RX = re.compile(
-    r"(?<!s )\bdraw (?:two|three|four|five|six|seven|x|that many) cards\b"
-    r"|\bdraw a card for each\b",
-    re.IGNORECASE,
-)
-_FACE_EACH_PLAYER_DRAW_RX = re.compile(
-    r"\beach player\b[^.]*\bdraws (?:two|three|four|five|six|seven) cards\b",
-    re.IGNORECASE,
-)
 
 
 def _no_double_strike_grant(tree: ConceptTree) -> bool:
@@ -4960,64 +4580,6 @@ BRIDGES.update(
                 match=_oracle_match(_THAT_CREATURE_DOUBLE_STRIKE_RX),
             ),
             Bridge(
-                bridge_id="aftermath_face_double_strike",
-                key="keyword_grant_target",
-                subject="double strike",
-                kind="missing_face",
-                todo=(
-                    "the W2c gap (ADR-0038): phase has no record for an aftermath "
-                    "half (Onward // Victory's Victory, 'Target creature gains "
-                    "double strike until end of turn'). Retires when the face gets "
-                    "a unit"
-                ),
-                census=_item_o_census("Onward // Victory"),
-                pins=("Onward // Victory",),
-                gap=_text_only_face,
-                match=_oracle_match(_TARGET_GAINS_DOUBLE_STRIKE_RX),
-            ),
-            Bridge(
-                bridge_id="aftermath_face_bulk_draw",
-                key="card_draw_engine",
-                kind="missing_face",
-                todo=(
-                    "the W2c gap (ADR-0038): phase has no record for an aftermath "
-                    "half whose instruction is a bulk draw (Spring // Mind's 'Draw "
-                    "two cards'). Retires when the face gets a unit"
-                ),
-                census=(
-                    "4 hits / the legal corpus (Spring // Mind, Farm // Market, "
-                    "Leave // Chance, Mouth // Feed), MTGJSON @ phase v0.118.0, "
-                    "2026-10-31"
-                ),
-                pins=(
-                    "Spring // Mind",
-                    "Farm // Market",
-                    "Leave // Chance",
-                    "Mouth // Feed",
-                ),
-                gap=_text_only_face,
-                match=_oracle_match(_FACE_BULK_DRAW_RX),
-            ),
-            Bridge(
-                bridge_id="aftermath_face_each_player_draw",
-                key="card_draw_engine",
-                kind="missing_face",
-                todo=(
-                    "the W2c gap (ADR-0038): phase has no record for Commit // "
-                    "Memory's Memory ('Each player shuffles their hand and "
-                    "graveyard into their library, then draws seven cards'). "
-                    "Retires when the face gets a unit"
-                ),
-                census=(
-                    "1 hit / the legal corpus (Commit // Memory), MTGJSON @ phase "
-                    "v0.118.0, 2026-10-31"
-                ),
-                pins=("Commit // Memory",),
-                gap=_text_only_face,
-                match=_oracle_match(_FACE_EACH_PLAYER_DRAW_RX),
-                scope="each",
-            ),
-            Bridge(
                 bridge_id="landwalk_choice_grant_parked",
                 key="keyword_grant_target",
                 subject="landwalk",
@@ -5064,7 +4626,6 @@ _ELF_CARD_TO_HAND_RX = re.compile(
     r"\bup to one Elf card from among them into your hand\b", re.IGNORECASE
 )
 _ZOMBIE_REFERENCE_PARKED_RX = re.compile(r"\bZombies you control gain\b", re.IGNORECASE)
-_ZOMBIE_GRANT_DROPPED_RX = re.compile(r"\band is a black Zombie\b", re.IGNORECASE)
 _PERPETUAL_DRAGON_GRANT_RX = re.compile(
     r"\bperpetually becomes a Dragon\b", re.IGNORECASE
 )
@@ -5073,12 +4634,6 @@ _PERPETUAL_DRAGON_RX = re.compile(
 )
 _SHARES_A_TYPE_WITH_TAPPED_RX = re.compile(
     r"\bshares a creature type with each creature tapped this way\b", re.IGNORECASE
-)
-_WIZARD_ENTERING_RX = re.compile(
-    r"\bIf a Wizard you control entering causes\b", re.IGNORECASE
-)
-_HUMAN_ENTERS_COUNTER_RX = re.compile(
-    r"\beach Human creature you control enters with\b", re.IGNORECASE
 )
 _CHOSEN_TYPE_MAJORITY_RX = re.compile(
     r"\bIf you control more creatures of that type than each other player\b",
@@ -5090,20 +4645,12 @@ def _names_yours(tree: ConceptTree, subtype: str) -> bool:
     return subtype in subtype_refs(tree).yours
 
 
-def _names_any(tree: ConceptTree, subtype: str) -> bool:
-    return subtype in subtype_refs(tree).any_side
-
-
 def _no_elf_reference(tree: ConceptTree) -> bool:
     return not _names_yours(tree, "Elf")
 
 
 def _zombie_reference_parked(tree: ConceptTree) -> bool:
     return _parked_says(tree, _ZOMBIE_REFERENCE_PARKED_RX)
-
-
-def _no_zombie_reference_any_side(tree: ConceptTree) -> bool:
-    return not _names_any(tree, "Zombie")
 
 
 def _perpetual_dragon_grant_parked(tree: ConceptTree) -> bool:
@@ -5116,14 +4663,6 @@ def _perpetual_dragon_parked(tree: ConceptTree) -> bool:
 
 def _no_shares_a_type_filter(tree: ConceptTree) -> bool:
     return not subtype_refs(tree).shares_type
-
-
-def _no_wizard_reference(tree: ConceptTree) -> bool:
-    return not _names_yours(tree, "Wizard")
-
-
-def _no_human_reference(tree: ConceptTree) -> bool:
-    return not _names_yours(tree, "Human")
 
 
 def _no_chosen_type_payoff(tree: ConceptTree) -> bool:
@@ -5186,16 +4725,6 @@ BRIDGES.update(
                 _oracle_match(_ZOMBIE_REFERENCE_PARKED_RX),
             ),
             _reference_row(
-                "zombie_grant_dropped",
-                "Zombie",
-                "dropped_clause",
-                "Nim Deathmantle's 'and is a black Zombie'",
-                ("Nim Deathmantle",),
-                _no_zombie_reference_any_side,
-                _oracle_match(_ZOMBIE_GRANT_DROPPED_RX),
-                scope="any",
-            ),
-            _reference_row(
                 "perpetual_dragon_grant_parked",
                 "Dragon",
                 "upstream_parse_failure",
@@ -5225,28 +4754,6 @@ BRIDGES.update(
                 ("Cryptic Gateway",),
                 _no_shares_a_type_filter,
                 _oracle_match(_SHARES_A_TYPE_WITH_TAPPED_RX),
-            ),
-            _reference_row(
-                "wizard_entering_dropped",
-                "Wizard",
-                "dropped_clause",
-                "Naban, Dean of Iteration's 'If a Wizard you control entering' (the "
-                "trigger doubler's cause keeps no filter)",
-                ("Naban, Dean of Iteration",),
-                _no_wizard_reference,
-                _oracle_match(_WIZARD_ENTERING_RX),
-            ),
-            _reference_row(
-                "human_enters_counter_misparse",
-                "Human",
-                "upstream_parse_failure",
-                "Dearly Departed's 'each Human creature you control enters with an "
-                "additional +1/+1 counter' (read as a replacement on the card "
-                "itself through v0.104.0, an as_long_as_gate residue since "
-                "v0.118.0)",
-                ("Dearly Departed",),
-                _no_human_reference,
-                _oracle_match(_HUMAN_ENTERS_COUNTER_RX),
             ),
             # A chosen creature type's payoffs (any tribe).
             _reference_row(
@@ -5432,18 +4939,6 @@ def _keyword_payoff_row(
 
 
 _KEYWORD_BODY_ROWS: tuple[tuple[str, str, str, str, tuple[str, ...], str], ...] = (
-    (
-        "furygale_flocking_token_flying",
-        "flying",
-        "dropped_clause",
-        (
-            "Furygale Flocking's 'create two 3/3 blue and red Elemental creature "
-            "tokens "
-            "with flying', a swallowed clause"
-        ),
-        ("Furygale Flocking",),
-        r"\bElemental creature tokens with flying that attack\b",
-    ),
     (
         "skeleton_token_suspected_dropped",
         "menace",
@@ -6106,15 +5601,6 @@ _COPY_TOKEN_FIGHT_RX = re.compile(
     re.IGNORECASE,
 )
 
-# Prepare // Fight's Aftermath half (CR 702.127a): "Target creature you control
-# fights target creature an opponent controls." Phase has no record of the Fight
-# face, so its text-only tree carries no link.
-_YOURS_FIGHTS_THEIRS_RX = re.compile(
-    r"\btarget creature you control fights target creature an opponent controls\b",
-    re.IGNORECASE,
-)
-
-
 BRIDGES.update(
     {
         b.bridge_id: b
@@ -6264,25 +5750,6 @@ BRIDGES.update(
                     pins=("Mythos of Illuna",),
                     gap=_no_fight_link,
                     match=_oracle_match(_COPY_TOKEN_FIGHT_RX),
-                ),
-            ),
-            *_with_crime_twin(
-                Bridge(
-                    bridge_id="fight_aftermath_face_missing",
-                    key="fight_makers",
-                    kind="missing_face",
-                    todo=_upstream(
-                        "phase has no record of Prepare // Fight's Fight half, so its "
-                        "fight reaches no tree but the text-only one. Retires when "
-                        "phase emits the face (the leave link then reads it)"
-                    ),
-                    census=(
-                        "1 hit / the text-only faces of every card the bulk holds "
-                        f"(Prepare // Fight), {_REMOVAL_KEYS_CENSUS}"
-                    ),
-                    pins=("Prepare // Fight",),
-                    gap=_missing_face_gap,
-                    match=_oracle_match(_YOURS_FIGHTS_THEIRS_RX),
                 ),
             ),
         )
@@ -6891,9 +6358,6 @@ _PER_OPPONENT_TARGET_DAMAGE_RX = re.compile(
 )
 
 
-# Injury (Insult // Injury's Aftermath face): "Injury deals 2 damage to target
-# creature and 2 damage to target player or planeswalker." Phase gives the face no
-# unit (the W2c gap ``insult_injury_aftermath_face_unparsed`` names).
 # Tetsuo, Imperial Champion's attack trigger, gated "if it's equipped", parks its
 # first mode's "deals damage ... to any target" (the gate the parked condition,
 # as the row's other keys read it: Awaken the Sleeper's "If it's equipped, you
@@ -7243,25 +6707,6 @@ BRIDGES.update(
                 ),
             ),
             *_removal_rows(
-                Bridge(
-                    bridge_id="insult_injury_aftermath_face_removal",
-                    key="removal",
-                    kind="missing_face",
-                    todo=(
-                        "the same W2c / phase gap as insult_injury_aftermath_face_"
-                        "unparsed: Injury's 'deals 2 damage to target creature' has "
-                        "no unit. Retires when either path gives the face a unit"
-                    ),
-                    census=(
-                        "1 hit / 32,046 commander-legal (Insult // Injury), MTGJSON "
-                        "2026-10-17 @ phase v0.104.0"
-                    ),
-                    pins=("Insult // Injury",),
-                    gap=_no_removal_link,
-                    match=_insult_injury_match,
-                ),
-            ),
-            *_removal_rows(
                 _residue_row(
                     "tetsuo_equipped_condition_removal_parked",
                     "removal",
@@ -7394,7 +6839,7 @@ BRIDGES.update(
                     "2 hits / every card the bulk holds (Inquisitor's Snare, Alpha "
                     f"Brawl), {_CRIMES_CENSUS}"
                 ),
-                pins=("Inquisitor's Snare", "Alpha Brawl"),
+                pins=("Inquisitor's Snare",),
                 gap=_no_crime_link,
                 match=_oracle_match(_TARGET_BACK_REFERENCE_REMOVAL_RX),
             ),

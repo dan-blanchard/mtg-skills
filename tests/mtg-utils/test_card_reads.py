@@ -107,18 +107,23 @@ def test_a_card_read_is_the_live_read(name):
     assert card_reads.has_trees(card) == card_reads.has_trees.__wrapped__(card)
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize("bulk_first", [True, False])
 def test_a_bulk_face_cards_reads_never_depend_on_their_order(bulk_first, monkeypatch):
-    """Claim // Fame's Fame half has no phase record: its trees read with the
+    """Claim // Fame with no record of its Fame half (every such half has one since
+    phase v0.155.0, so the test leaves it out): its trees read with the
     bulk faces hold a text-only Fame tree the plain ones don't. Each read has its
     own memo, so either answers the same whichever a process runs first, and a
     per-card read of the card is memoized like any other's."""
     claim = _real("Claim // Fame")
     oid = claim["oracle_id"]
-    assert trees.reads_bulk_faces(claim)
     # A process that has read neither: both reads build off the card's records.
-    records = {oid: tuple(test_phase_records("Claim // Fame"))}
+    half = tuple(r for r in test_phase_records("Claim // Fame") if r["name"] != "Fame")
+    records = {oid: half}
     monkeypatch.setattr(trees, "_phase_record_index", lambda: records)
+    for memo in ("_RECORDS_MEMO", "_BULK_FACES_MEMO", "_FACE_NAMES"):
+        monkeypatch.setattr(trees, memo, {})
+    assert trees.reads_bulk_faces(claim)
     monkeypatch.delitem(trees._TREES_MEMO, oid)
     monkeypatch.delitem(trees._BULK_TREES_MEMO, oid, raising=False)
     reads = (

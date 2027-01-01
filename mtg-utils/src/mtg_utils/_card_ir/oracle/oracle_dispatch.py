@@ -42,12 +42,7 @@ from mtg_utils._card_ir.oracle.assembly import (
     of_words,
 )
 from mtg_utils._card_ir.oracle.context import PARENT, SELF, TRIGGERING, ParseContext
-from mtg_utils._card_ir.oracle.oracle_condition import (
-    IS_SOLVED,
-    ONLY_IF_SOLVED,
-    both,
-    of_class_level,
-)
+from mtg_utils._card_ir.oracle.oracle_condition import both, of_class_level
 from mtg_utils._card_ir.oracle.oracle_nom import (
     ABILITY_WORD,
     GRANTER,
@@ -509,74 +504,4 @@ def type_the_events(rec: dict) -> bool:
             continue
         trig.update(said)
         done = True
-    return done
-
-
-# ── What a Case has once it is solved ────────────────────────────────────────
-
-
-def _once_solved(name: str, node: dict) -> dict | None:
-    """The condition of ``node``, in the list ``name``, once the Case has to be solved
-    for it (CR 702.169b, 702.169c); ``None`` where phase has no place for the two."""
-    asked = node.get("condition")
-    if name != oracle_replacement.REPLACEMENT:
-        return both(IS_SOLVED, asked)
-    return ONLY_IF_SOLVED if asked is None else None
-
-
-def _solved_lines(rec: dict) -> dict[int, str]:
-    """The printed lines behind "Solved — ", by their number."""
-    printed = str(rec.get("oracle_text") or "")
-    said = ((n, printed[slice(*span)]) for n, span in enumerate(doc.lines(printed)))
-    return {n: line for n, line in said if _SOLVED.run(line) is not None}
-
-
-def leaves_a_case(rec: dict) -> bool:
-    return bool(_solved_lines(rec))
-
-
-def _is_a_static(body: dict) -> bool:
-    """Whether the ability ``body`` is a static one phase read as an instruction and
-    gave no words: it costs nothing, waits for nothing and goes on to nothing."""
-    effect = body["effect"]
-    alone = ("cost", "sub_ability", "condition", "description")
-    if effect["type"] != "GenericEffect" or any(map(body.get, alone)):
-        return False
-    of_itself = [node.get("affected") == SELF for node in effect["static_abilities"]]
-    return bool(of_itself) and all(of_itself) and effect.get("duration") == "Permanent"
-
-
-def _give_the_statics_back(rec: dict, solved: dict[int, str]) -> bool:
-    """ "Solved — ~ is a 4/4 Gorgon creature with ...": what the Case is from then on
-    (CR 702.169b). Phase has the line's own nodes, inside an instruction."""
-    held = [node for name in (*LISTS, "triggers") for node in rec.get(name) or ()]
-    told = {
-        _of(rec, str(n.get("description") or "")) for n in (*held, *rec["abilities"])
-    }
-    without = [body for body in rec["abilities"] if _is_a_static(body)]
-    left = [n for n in solved if n not in told]
-    if len(left) != 1 or len(without) != 1:
-        return False
-    line = Line(left[0], solved[left[0]], [])
-    for node in without[0]["effect"]["static_abilities"]:
-        _put_in(rec, line, oracle_static.STATIC, node)
-    rec["abilities"] = [body for body in rec["abilities"] if body is not without[0]]
-    return True
-
-
-def gate_the_solved(rec: dict) -> bool:
-    """ "Solved — <a static or a triggered ability>": each node of that line is there,
-    or triggers, only while the Case is solved. Phase gates an activated one itself (CR
-    702.169d) and lets go of the word in front of the others."""
-    solved = _solved_lines(rec)
-    done = bool(solved) and _give_the_statics_back(rec, solved)
-    for name in (*LISTS, "triggers") if solved else ():
-        for node in rec.get(name) or ():
-            words = str(node.get("description") or "")
-            if not words or _of(rec, words) not in solved:
-                continue
-            asked = _once_solved(name, node)
-            if asked is not None:
-                node["condition"] = asked
-                done = True
     return done

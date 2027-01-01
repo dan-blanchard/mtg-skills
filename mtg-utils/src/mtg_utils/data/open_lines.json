@@ -1,6 +1,6 @@
 {
  "written_by": "by hand with open_lines.reading; the last keys at the pin's move to v0.148.0 (impact/phase-0148/open_at_bump.py), mend-bump-lines",
- "phase": "v0.148.0",
+ "phase": "v0.155.0",
  "rows": [
   {
    "card": "Nahiri's Wrath",
@@ -13,7 +13,7 @@
    "card": "Unstable Glyphbridge",
    "field": "triggers",
    "said": "When ~ enters, if you cast it, for each player, choose a creature with power 2 or less that player controls. Then destroy all creatures except creatures chosen this way.",
-   "read": "10c044bb1d7b09ea0a150130ccc967943622b5c29e3171e54b9df7894257d746",
+   "read": "f60ac2c0e4a4bff65429d11b589f4476b2e60b6796fe41ac554648cd38a9344e",
    "word": "spares one small creature a side"
   },
   {
@@ -62,13 +62,6 @@
    "mended": "the player the returned card enters under is written"
   },
   {
-   "card": "Mindreaver",
-   "field": "abilities",
-   "said": "{U}{U}, Sacrifice ~: Counter target spell with the same name as a card exiled with ~.",
-   "read": "e0d952dac0c97bab0294217aebcb28d293fd691b8b80f1569849b7fcb5a3d959",
-   "word": "only a spell with the same name as a card exiled with it"
-  },
-  {
    "card": "Grimoire Thief",
    "field": "abilities",
    "said": "{U}, Sacrifice ~: Turn all cards exiled with ~ face up. Counter all spells with those names.",
@@ -79,8 +72,9 @@
    "card": "Volatile Stormdrake",
    "field": "triggers",
    "said": "When ~ enters, exchange control of ~ and target creature an opponent controls. If you do, you get {E}{E}{E}{E}, then sacrifice that creature unless you pay an amount of {E} equal to its mana value.",
-   "read": "87eb6e23eade92e19044ca1d2f9a571335530ba16d513602d0bd8cbee234c814",
-   "word": "swapped for an opponent's creature, kept if its mana value is paid in energy"
+   "read": "b3dc62c9237f99fe1d4f80b8b0793a153ff402501a873682f00f98788adb55f5",
+   "word": "swapped for an opponent's creature, kept if its mana value is paid in energy",
+   "mended": "who pays to keep the creature is written: its new controller, you"
   },
   {
    "card": "Retribution of the Ancients",
@@ -335,32 +329,6 @@
    ]
   },
   {
-   "card": "Fisher's Talent",
-   "field": "triggers",
-   "said": "At the beginning of your upkeep, look at the top card of your library. You may reveal it if it's a land card. Create a 1/1 blue Fish creature token if you revealed it this way. Then draw a card.",
-   "read": "110a8b1f11ea958f1a47160bb5122d6954f370d6f70b57844e94d804945f53ef",
-   "word": "tokens made under a condition the link does not carry",
-   "stands": [
-    "leave",
-    "draw",
-    "mana",
-    "life",
-    "countering",
-    "enters",
-    "cost",
-    "boost",
-    "graveyard",
-    "protection",
-    "taps",
-    "made body",
-    "mill",
-    "locks",
-    "taken",
-    "effect_events",
-    "second cast"
-   ]
-  },
-  {
    "card": "Churning Reservoir",
    "field": "abilities",
    "said": "{2}, {T}: Create a 1/1 red Phyrexian Goblin creature token. Activate only if an oil counter was removed from a permanent you controlled this turn or a permanent with an oil counter on it was put into a graveyard this turn.",
@@ -392,16 +360,6 @@
    "said": "Whenever ~ attacks, double the power of each Dragon you control until end of turn.",
    "read": "0cb2d072aea9552c9e60d7ec5dac100f2878d25d14ada2dde467280519f0825e",
    "word": "the card itself, a Dragon, is left out of its own group of Dragons"
-  },
-  {
-   "card": "Agrus Kos, Wojek Veteran",
-   "field": "triggers",
-   "said": "Whenever ~ attacks, attacking red creatures get +2/+0 and attacking white creatures get +0/+2 until end of turn.",
-   "read": "7a40010c7caa37880f6aef76a3e99498fdb7dbcae3495158c51cc13026883a4a",
-   "word": "white creatures get +0/+2: no link reads it",
-   "stands": [
-    "boost"
-   ]
   },
   {
    "card": "The Deck of Many Things",
@@ -540,11 +498,12 @@
    "card": "Evolving Door",
    "field": "abilities",
    "said": "{1}, {T}, Sacrifice a creature: Count the colors of the sacrificed creature, then search your library for a creature card that's exactly that many colors plus one. Exile that card, then shuffle. You may cast the exiled card. Activate only as a sorcery.",
-   "read": "16391df20a89be7b33ae3c70729bf856ab93d4bd833c059db2be32e6bfd07b9b",
+   "read": "786fec92c427c5f67fe78b7ecb01513b1171fd902f66a2527ba73b97aa14fc0f",
    "word": "of exactly one color more than the creature sacrificed: dropped",
    "stands": [
     "leave"
-   ]
+   ],
+   "mended": "casting the exiled card is written as a choice"
   },
   {
    "card": "Coram, the Undertaker",
@@ -612,7 +571,7 @@
    "card": "Expedited Inheritance",
    "field": "triggers",
    "said": "Whenever a creature is dealt damage, its controller may exile that many cards from the top of their library. They may play those cards until the end of their next turn.",
-   "read": "3df1ab6aab1afb2d770659e06fa6704d0fa905b860aace76a840c27cac05ad84",
+   "read": "dba4efee9a80862bf3421f4b752ce97097ba3c193895889037c8cf89b4d9dbd7",
    "word": "the opponents' half of a draw for everyone has no reading and no word"
   },
   {
@@ -673,13 +632,6 @@
    "word": "the payment is parked, the X/X token is read unpaid"
   },
   {
-   "card": "Calamity, Galloping Inferno",
-   "field": "triggers",
-   "said": "Whenever ~ attacks while saddled, choose a nonlegendary creature that saddled it this turn and create a tapped and attacking token that's a copy of it. Sacrifice that token at the beginning of the next end step. Repeat this process once.",
-   "read": "02b231c1230d3b73d86fda65edac9cd25401024c441f22ae35a53d858a68a941",
-   "word": "the creature copied (one that saddled it) is parked beside the typed copy"
-  },
-  {
    "card": "Delina, Wild Mage",
    "field": "triggers",
    "said": "Whenever ~ attacks, choose target creature you control, then roll a d20.",
@@ -736,13 +688,6 @@
    "word": "the payment is parked"
   },
   {
-   "card": "Arc Spitter",
-   "field": "static_abilities",
-   "said": "Equipped creature has \"{1}: ~ deals 1 damage to target creature that's blocking it.\"",
-   "read": "6366c487258a8efdd1c8df908b8a668114b5d419db4ed6f2e278a684d0afe8ee",
-   "word": "the creature must be blocking it"
-  },
-  {
    "card": "Ares, God of War",
    "field": "triggers",
    "said": "Whenever an attacking creature you control dies, return that card to its owner's hand.",
@@ -791,14 +736,6 @@
     "ambush"
    ],
    "mended": "the death it waits for is written as its own target's (the parse holds the 6 damage and the watch)"
-  },
-  {
-   "card": "Case of the Locked Hothouse",
-   "field": "static_abilities",
-   "said": "You may look at the top card of your library any time, and you may play lands and cast creature and enchantment spells from the top of your library.",
-   "read": "db64353d356bbd2ca5f3f9d2d3e3d4f9e969a28b313d0d60309e42022a043cf0",
-   "word": "playing lands and casting spells from the top of the library is dropped",
-   "mended": "the look at the top card is added beside the line"
   },
   {
    "card": "Crashing Wave",
@@ -868,7 +805,7 @@
    "card": "North Wind Avatar",
    "field": "triggers",
    "said": "When ~ enters, if you cast it, you may put a card you own from outside the game into your hand.",
-   "read": "14e3583b7587546a01f7822c70390792b23707170cdde57713a866d779232acb",
+   "read": "5c3df963a8d42033ec9f31d8be050e94ceba0496a0a5bbc5264dc30d1828cd80",
    "word": "a card from outside the game is held as one of yours"
   },
   {
@@ -987,7 +924,7 @@
    "card": "Geralf, the Fleshwright",
    "field": "triggers",
    "said": "Whenever you cast a spell during your turn other than your first spell that turn, create a 2/2 blue and black Zombie Rogue creature token.",
-   "read": "a91a1915da99d24d68a69dae47a130aa5374e044026c5e0d0c8847b6300ec5ca",
+   "read": "c6e71bae048fe610cd7489e316b4f072a1fa9fa2dd550d8ace6c4363cb9fbd12",
    "word": "its exception dropped"
   },
   {

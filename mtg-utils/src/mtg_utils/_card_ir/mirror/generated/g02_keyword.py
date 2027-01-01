@@ -4,7 +4,7 @@ Codegen'd from ``tests/fixtures/phase_mirror_schema.json`` by
 ``mtg_utils._card_ir.mirror.codegen`` (run via ``build-card-ir-substrate``).
 
 Part of the generated typed-mirror package (see this directory's
-``__init__.py``). This module holds content keys ``Keyword`` .. ``action`` (74
+``__init__.py``). This module holds content keys ``Keyword`` .. ``action`` (75
 keys).
 
 Class naming: ``S_<ckey>`` for a struct shape, ``T_<ckey>__<tag>`` for a tagged
@@ -45,7 +45,7 @@ if TYPE_CHECKING:
         U_data,
         U_distribute,
     )
-    from mtg_utils._card_ir.mirror.generated.g08_dynamic_count import (
+    from mtg_utils._card_ir.mirror.generated.g08_duplicate_of import (
         U_dynamic_count,
         U_effect,
     )
@@ -55,7 +55,7 @@ if TYPE_CHECKING:
         U_filter,
         U_filters,
     )
-    from mtg_utils._card_ir.mirror.generated.g10_inner import (
+    from mtg_utils._card_ir.mirror.generated.g10_host import (
         S_modal,
         S_mode_abilities,
     )
@@ -64,7 +64,7 @@ if TYPE_CHECKING:
         S_pawprint_row,
         U_optional_player,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_player import (
+    from mtg_utils._card_ir.mirror.generated.g12_permission import (
         U_player,
         U_player_scope,
     )
@@ -78,7 +78,7 @@ if TYPE_CHECKING:
         U_repeat_for,
         U_repeat_until,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_selection_constraint import (
+    from mtg_utils._card_ir.mirror.generated.g16_segment import (
         S_sub_ability,
         U_source_filter,
         U_spell_filter,
@@ -293,7 +293,7 @@ class S_SuppressTriggers(TypedMirrorNode):
 @dataclass(frozen=True)
 class S_Suspend(TypedMirrorNode):
     cost: U_cost
-    count: int
+    count: U_count
 
 
 @dataclass(frozen=True)
@@ -322,6 +322,11 @@ class S_Typecycling(TypedMirrorNode):
 class S_UntilControllersNextTurn(TypedMirrorNode):
     after: str
     ends: str
+
+
+@dataclass(frozen=True)
+class S_UntilEndOfAddedCombat(TypedMirrorNode):
+    pass
 
 
 @dataclass(frozen=True)

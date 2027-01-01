@@ -4,8 +4,8 @@ Codegen'd from ``tests/fixtures/phase_mirror_schema.json`` by
 ``mtg_utils._card_ir.mirror.codegen`` (run via ``build-card-ir-substrate``).
 
 Part of the generated typed-mirror package (see this directory's
-``__init__.py``). This module holds content keys ``selection_constraint`` ..
-``tap_display`` (29 keys).
+``__init__.py``). This module holds content keys ``segment`` .. ``tap_display``
+(31 keys).
 
 Class naming: ``S_<ckey>`` for a struct shape, ``T_<ckey>__<tag>`` for a tagged
 shape, ``U_<ckey>`` for the union of all tagged shapes at one content_key.
@@ -34,7 +34,7 @@ if TYPE_CHECKING:
         S_data,
         U_distribute,
     )
-    from mtg_utils._card_ir.mirror.generated.g08_dynamic_count import (
+    from mtg_utils._card_ir.mirror.generated.g08_duplicate_of import (
         U_effect,
     )
     from mtg_utils._card_ir.mirror.generated.g09_else_ability import (
@@ -42,7 +42,7 @@ if TYPE_CHECKING:
         U_filter,
         U_filters,
     )
-    from mtg_utils._card_ir.mirror.generated.g10_inner import (
+    from mtg_utils._card_ir.mirror.generated.g10_host import (
         S_modal,
         S_mode_abilities,
         U_iteration_kind_binding,
@@ -56,7 +56,7 @@ if TYPE_CHECKING:
         U_optional_player,
         U_per_player_condition,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_player import (
+    from mtg_utils._card_ir.mirror.generated.g12_permission import (
         S_printed_clause,
         U_player_scope,
     )
@@ -188,6 +188,34 @@ class S_supplier(TypedMirrorNode):
 
 
 # --- tagged shapes (discriminated enum nodes) ---
+
+
+@dataclass(frozen=True)
+class T_segment__CreatedPhase(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "CreatedPhase"
+    data: str
+
+
+@dataclass(frozen=True)
+class T_segment__Phase(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Phase"
+    data: str
+
+
+@dataclass(frozen=True)
+class T_segment__Step(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Step"
+    data: str
+
+
+@dataclass(frozen=True)
+class T_selection__Chosen(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Chosen"
+
+
+@dataclass(frozen=True)
+class T_selection__Random(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Random"
 
 
 @dataclass(frozen=True)
@@ -409,6 +437,12 @@ class T_sources__ParentTarget(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_sources__TrackedSet(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "TrackedSet"
+    id: int
+
+
+@dataclass(frozen=True)
 class T_sources__TrackedSetFiltered(TypedMirrorNode):
     _tag: ClassVar[str | None] = "TrackedSetFiltered"
     caused_by: str
@@ -452,6 +486,12 @@ class T_spell_filter__And(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_spell_filter__HasChosenName(TypedMirrorNode):
     _tag: ClassVar[str | None] = "HasChosenName"
+
+
+@dataclass(frozen=True)
+class T_spell_filter__Not(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Not"
+    filter: U_filter
 
 
 @dataclass(frozen=True)
@@ -619,6 +659,11 @@ class T_substitution__Chosen(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_subtype_filter__HasChosenName(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "HasChosenName"
+
+
+@dataclass(frozen=True)
 class T_subtype_filter__Or(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Or"
     filters: list[U_filters]
@@ -677,6 +722,8 @@ class T_tap_display__Creature(TypedMirrorNode):
 
 # --- discriminated-union aliases (one per tagged content_key) ---
 
+type U_segment = T_segment__CreatedPhase | T_segment__Phase | T_segment__Step
+type U_selection = T_selection__Chosen | T_selection__Random
 type U_selection_constraint = (
     T_selection_constraint__MatchEachFilter
     | T_selection_constraint__SharesQualities
@@ -721,6 +768,7 @@ type U_source_rider = T_source_rider__Destroy | T_source_rider__LosesAbilities
 type U_sources = (
     T_sources__Objects
     | T_sources__ParentTarget
+    | T_sources__TrackedSet
     | T_sources__TrackedSetFiltered
     | T_sources__TurnJournal
     | T_sources__Typed
@@ -729,6 +777,7 @@ type U_spell_cast_origin = T_spell_cast_origin__Equals | T_spell_cast_origin__No
 type U_spell_filter = (
     T_spell_filter__And
     | T_spell_filter__HasChosenName
+    | T_spell_filter__Not
     | T_spell_filter__Or
     | T_spell_filter__Typed
 )
@@ -756,7 +805,9 @@ type U_subject = (
     | T_subject__Typed
 )
 type U_substitution = T_substitution__Chosen
-type U_subtype_filter = T_subtype_filter__Or | T_subtype_filter__Typed
+type U_subtype_filter = (
+    T_subtype_filter__HasChosenName | T_subtype_filter__Or | T_subtype_filter__Typed
+)
 type U_tag = T_tag__Backup | T_tag__Exhaust | T_tag__Modular
 type U_tally_mode = T_tally_mode__PerVote | T_tally_mode__TopVotes
 type U_tap_cause = T_tap_cause__CostPayment

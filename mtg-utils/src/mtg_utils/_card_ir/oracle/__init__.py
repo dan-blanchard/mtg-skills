@@ -90,7 +90,6 @@ def mend_the_chains(rec: dict) -> bool:
         assembly.cloak_of_a_look,
         assembly.ask_in_the_delay,
         assembly.limit_the_activation,
-        assembly.limit_the_trigger,
     )
     done = [mend(place) for place in list(places(rec)) for mend in mends]
     return any(done)
@@ -156,13 +155,12 @@ RULES: tuple[Callable[[dict], bool], ...] = (
     *oracle_trigger.RULES,
     *oracle_condition.RULES,
     *oracle_modal.RULES,
-    oracle_dispatch.gate_the_solved,
 )
 
 
 def _worth_reading(rec: dict) -> bool:
     """Whether a rule can have work in ``rec``: something parked, an event left as
-    words, a turn said, an "if" behind an event, a condition left as text, a static
+    words, an "if" behind an event, a condition left as text, a static
     ability that does nothing, a part of a cost, or the words of a rule that writes over
     phase."""
     if _over(rec) or oracle_condition.leaves_a_condition(rec):
@@ -173,10 +171,7 @@ def _worth_reading(rec: dict) -> bool:
         return True
     if oracle_dispatch.leaves_an_event(rec) or oracle_dispatch.leaves_a_static(rec):
         return True
-    if oracle_dispatch.leaves_a_case(rec):
-        return True
     said = (
-        oracle_trigger.says_a_turn,
         oracle_trigger.asks_first,
         oracle_trigger.leaves_a_part,
     )

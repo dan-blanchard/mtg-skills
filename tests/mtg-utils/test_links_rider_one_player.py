@@ -81,14 +81,17 @@ def test_declaration_in_stones_number_is_its_targeted_half():
     assert 0.617 <= total <= 0.632  # repinned: hold's level (slice H)
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 def test_alpha_brawl_sweeps_one_opponents_creatures_on_commander():
     """ "Target creature an opponent controls deals damage ... to each other
-    creature that player controls": one player's creatures, so the card's
-    number on Commander is under one creature a game (every opponent's read
-    1.94) and its sweep link carries ``one_player``."""
+    creature that player controls": one player's creatures, so the sweep takes
+    .54 creatures a game on Commander (every opponent's read 1.94) and its link
+    carries ``one_player``; "then each of those creatures deals damage equal to
+    its power to that creature": the target too, .55 at the spell's casts (phase
+    names it since v0.155.0)."""
     card = test_card("Alpha Brawl")
     assert any(
         link.reach == "all" and link.one_player for link in card_leave_links(card)
     )
     total, _best = impact(card, COMMANDER, "theirs")
-    assert 0.507 <= total <= 0.589  # repinned: hold's level (slice H)
+    assert 1.0 <= total <= 1.2

@@ -5,7 +5,7 @@ files:
 kind: measured
 script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast), then add_still.py (impact/own-shares/: `still`), then write_hands.py and write_mantle.py (impact/mend-judged-top-price/: `drawn`, `hand_given`, Lunarch Mantle's `handed`), then counts.py and write_shares.py (impact/mend-judged-top-often/), then hands.py and write_hands.py (impact/known-top-a/: `hand_given`, `cards`, `exchanged`, Narset's `drawn`), then amounts.py and write_sizes.py (impact/unread-shapes-unsized/: `sizes`, `met`) with impact/mend-unread-shapes-unsized/met.py, then asks.py, count.py, scale.py and write_scale.py (impact/ceilings/: `average`), then count.py and write_met.py (impact/mend-next-86/: `met` of three lines), then ransom.py and write_ransom.py (impact/mend-unread-top-parser-2/: Hold for Ransom's `handed`), then p1_uses.py and write_p1.py (impact/mend-next-88/: the sacrifice lines of five creatures, under ids the map holds as unmatched or shared), then p2_treasures.py and write_p2.py (the same folder: `treasures_spent`), then p3_bomb2.py and write_p3.py (`kills`), then p4_breaker.py and write_p4.py (`no_creature`), then p6_powerups.py and write_p6.py (`as_it_came` of two), then p7_station.py and write_p7.py (`station_taps`), then write_scale.py (impact/ceilings/) again and write.py (impact/own-scale-1/), then returns.py and write.py (impact/mend-returns-90/: `returned`), then halves_onecopy.py (impact/mend-next-91/) and write.py (impact/open-top-3d/: `casts_half` and `half_followed` of the thirteen Omens, ruling G817), last of all
 sha256:
-  - 7560d2726769f01df8dfc0dec66dc92a87a3a4486bd14dcdd98ee8bccdf92302
+  - b87aa67c7aab46036739f6b76b1be1d439aafeb92145d0bb17f367fa56c6dce8
 ---
 
 ## WHAT IT DOES
@@ -355,3 +355,8 @@ which the opponent took the 3 damage, by the life lost on turns with it logged o
 Adventure, by own turn. The log has an id for each half; the first cast from the hand of the only copy seen, the Adventure first where both
 came on one turn (CR 716.3d). Nine cards counted before by another program (`impact/recount-2d`) read the same to .001. 71 cards; an
 Omen's share is counted and not written.
+
+**The marks at phase v0.155.0** (`impact/next-92/write_marks.py`, the last program to write the file): the counting program works a line's
+mark out from the parse, and phase reads four lines otherwise now. No use of the log changed. Geralf, the Fleshwright's second line and
+Luxurious Locomotive's attack are their own logged uses, Sharae of Numbing Depths' draw is held to the printed event, and the discard
+ability of Mjölnir, Hammer of Thor lost its line: phase parks that clause now. Each is under .01% of limited's play.

@@ -62,6 +62,7 @@ def test_chandra_exiles_herself_and_returns_transformed():
 # ── Token copies parked, their delayed exile typed on the chosen creatures ──
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     ("board", "hand"),
     list(
@@ -84,7 +85,7 @@ def test_hate_mirage_exiles_the_tokens_it_made(board, hand):
     assert (exile.whose, exile.tokens_only, exile.reach, exile.delivery) == (
         "yours",
         True,
-        "all",
+        "one",  # phase's ``LastCreated``, as many as the token count says
         "delayed",
     )
     assert not removes(exile)

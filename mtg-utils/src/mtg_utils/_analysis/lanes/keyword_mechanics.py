@@ -1536,30 +1536,6 @@ def _sibling_reveal_direction(unit: AbilityUnit) -> str | None:
     return None
 
 
-# ADR-0038 W6 endgame — the Aftermath text-only-tree last resort (W2c):
-# Consign // Oblivion's "Oblivion" half ("Target opponent discards two
-# cards.") has NO phase record at all (a zero-unit text-only ``ConceptTree``
-# carrying only bulk oracle text — see the ``_ir_lookup`` module comment),
-# so this function's entire units-scoped walk is a structural no-op for it.
-# A raw whole-face scan is the ONLY possible read for a text-only tree (no
-# typed substrate exists to walk); scoped to ``not tree.units`` so it never
-# competes with — or risks over-firing against — the structural reads above
-# for any phase-BUILT tree. Corpus census over every commander-legal
-# text-only tree (4336): exactly one match, Consign // Oblivion's
-# "Oblivion" — Driven // Despair's "Despair" ("that player discards a
-# card") is a back-reference into a GRANTED trigger's quoted text with no
-# "opponent"/"target player"/"each player" anchor at all, correctly NOT
-# matched (deferred, bridge-ledger input). CR 701.9.
-_TEXT_ONLY_OPP_DISCARD_RX = re.compile(
-    r"\btarget opponent\b[^.\"]{0,40}?\bdiscards?\b"
-    r"|\beach opponent\b[^.\"]{0,40}?\bdiscards?\b"
-    r"|\btarget player\b[^.\"]{0,40}?\bdiscards?\b",
-    re.IGNORECASE,
-)
-_TEXT_ONLY_EACH_DISCARD_RX = re.compile(
-    r"\beach player\b[^.\"]{0,40}?\bdiscards?\b", re.IGNORECASE
-)
-
 # ADR-0039 grammar sprint (task #82) — two grammar_straggler idioms whose
 # recovered "discard" concept-node (the ADR-0038 ALLOWLIST re-decoration)
 # carries no recipient field of its own, so the direction survives ONLY in
@@ -1671,9 +1647,6 @@ def _opponent_discard(tree: ConceptTree) -> list[Signal]:
       resolves through :func:`_choose_opponent_bound_discard`'s
       immediate-successor position read (Fervent Mastery — CR 601.2c).
 
-    Plus the Aftermath text-only-tree last resort at the top (Consign //
-    Oblivion — see :data:`_TEXT_ONLY_OPP_DISCARD_RX`'s module comment).
-
     The remaining 63-card tail decomposes into exactly three shed classes
     (52 cards, all negative-pinned) plus 9 genuinely un-closed structural
     gaps this session characterized but did NOT force-fit:
@@ -1744,24 +1717,6 @@ def _opponent_discard(tree: ConceptTree) -> list[Signal]:
     cards moved to both — the landfall rule. CR 701.9 / 701.9a / 119.4 /
     601.2f / 123.1 / 614.1 / 506.2 / 510.1b verified this session.
     """
-    # ADR-0039 W7 BRIDGES wave: "no REAL (phase-parsed) unit" rather than
-    # the original bare ``not tree.units`` — Driven // Despair's "Despair"
-    # half's own text ALSO trips an UNRELATED ``apply_tree_synthesis`` arm
-    # (a whole-card scan gated on the SAME "deals combat damage to a
-    # player" wording this face's granted-ability text carries), which
-    # appends a synthetic ``origin="synth"`` wrapper unit — so the tree is
-    # no longer literally zero-unit by the time this lane runs, even
-    # though it still carries NO real phase-parsed structure at all. This
-    # generalizes the original check (an empty ``tree.units`` still
-    # vacuously satisfies it) rather than narrowing it.
-    if not any(u.origin != "synth" for u in tree.units):
-        kept = _kept(tree)
-        if _TEXT_ONLY_EACH_DISCARD_RX.search(kept):
-            return [Signal("opponent_discard", "each", "", "", tree.name, "high")]
-        if _TEXT_ONLY_OPP_DISCARD_RX.search(kept):
-            return [Signal("opponent_discard", "opponents", "", "", tree.name, "high")]
-        return []
-
     out: list[Signal] = []
     seen: set[str] = set()
 
@@ -2048,18 +2003,12 @@ def _extra_combats(tree: ConceptTree) -> list[Signal]:
     here. The phase gate discriminates against the mis-routed extra-upkeep/draw/end
     forms (a documented KEPT-DETECTOR ``project`` marker). Scope "you" — the active
     player takes the phase (the live forces "you").
-
-    task #85: falls back to the ``illusionists_gambit_additional_combat_
-    swallowed`` ledgered bridge (``bridge_ledger``) for Illusionist's
-    Gambit, whose whole "after this phase, there is an additional combat
-    phase" sentence phase swallows via a ``Condition_If`` parse-warning,
-    leaving no ``AdditionalPhase`` node anywhere on the tree.
     """
     for c in tree.effect_concepts("extra_phase"):
         if additional_phase_kind(c.node) in _COMBAT_PHASES:
             return [Signal("extra_combats", "you", "", c.raw, tree.name, "high")]
     # phase v0.104.0's "untap …, and after this phase, there is an additional
-    # combat phase" (Lightning Runner; Zariel's emblem) is the ledger row
+    # combat phase" (Zariel's emblem) is the ledger row
     # additional_combat_phase_parked: the added phase is the clause's second
     # verb, not the untap the recovery stage reads.
     return []

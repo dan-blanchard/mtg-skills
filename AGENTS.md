@@ -11,7 +11,7 @@ a symlink to it, so a file edited through any of them is the one copy. Each skil
 it ships. Python 3.12 or later, everything through `uv`.
 
 - **mtg-utils**: the package: every command, the shared modules, the Card IR correction layers (`_card_ir/`), the `_analysis`
-  core, the tuner. `_phase.PHASE_TAG` pins phase-rs, whose parse of the cards we read (currently `v0.148.0`).
+  core, the tuner. `_phase.PHASE_TAG` pins phase-rs, whose parse of the cards we read (currently `v0.155.0`).
 - **deck-wizard**, **cube-wizard**: build and tune decks and cubes. **deck-forge**: the deckbuilder in the browser (a FastAPI
   hub, a committed Svelte page). **deck-strat**: a strategy guide for a finished deck. **twohg-guide**: a Two-Headed Giant sealed
   sheet for one set. **rules-lawyer**: rules questions from the Comprehensive Rules and the rulings. **lgs-search**: a card list

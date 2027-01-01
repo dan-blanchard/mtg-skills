@@ -39,7 +39,7 @@ from mtg_utils._card_ir.mirror.infer import infer_schema
 from mtg_utils._card_ir.mirror.loader import MirrorDriftError, fits, strict_load_card
 from mtg_utils._card_ir.mirror.schema import MirrorSchema
 from mtg_utils._card_ir.open_lines import reading
-from mtg_utils._card_ir.oracle import assembly, read_own_words
+from mtg_utils._card_ir.oracle import assembly
 from mtg_utils._card_ir.oracle.context import SELF, TRIGGERING, Named, ParseContext
 from mtg_utils._card_ir.oracle.oracle_condition import (
     CastFor,
@@ -429,12 +429,6 @@ def test_our_nodes_are_the_shapes_and_the_slots():
         "War Historian",
         "Cut Short",
         "Rampaging Geoderm",
-        "Case of the Crimson Pulse",
-        "Case of the Market Melee",
-        "Case of the Ransacked Lab",
-        "Case of the Shattered Pact",
-        "Case of the Shifting Visage",
-        "Case of the Trampled Garden",
         "Botanical Brawler",
         "Titania, Rugged Rumbler",
         "Axebane Ferox",
@@ -668,24 +662,6 @@ def test_phases_own_parser_reads_the_rest_of_a_static(line):
     assert _said(static["condition"]) == line["reads"]
 
 
-#: The slot that stands beside a whole trigger of phase's: nothing of the line is ours but
-#: the condition, so its rest is phase's own record of the very card.
-BESIDE = "TriggerCondition::SourceIsSolved"
-SOLVED_CASES = [line["card"] for line in LINES if line["slot"] == BESIDE]
-
-
-@pytest.mark.parametrize("card", SOLVED_CASES)
-def test_a_solved_case_asks_beside_phases_own_trigger(card):
-    rec = _record(card)
-    ours = read_own_words(rec)["triggers"]
-    changed = [
-        (was, now) for was, now in zip(rec["triggers"], ours, strict=True) if was != now
-    ]
-    [(was, now)] = changed
-    assert now == {**was, "condition": {"type": "SourceIsSolved"}}
-    assert _is_whole(was)
-
-
 #: The rest of these lines is held to phase's own records in ``test_oracle_open_top.py``:
 #: a cost to the same words behind another keyword, a condition to one phase has.
 REST_ELSEWHERE = {
@@ -702,7 +678,7 @@ REST_ELSEWHERE = {
 def test_every_line_that_is_read_has_its_rest():
     read = {line["card"] for line in LINES if line["card"] not in STILL_OPEN}
     rests = {line["card"] for line in [*RESTS["lines"], *RESTS["statics"]]}
-    assert rests | {*SOLVED_CASES} | REST_ELSEWHERE == read
+    assert rests | REST_ELSEWHERE == read
 
 
 @pytest.mark.parametrize(

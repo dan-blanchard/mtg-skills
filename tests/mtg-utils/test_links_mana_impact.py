@@ -439,39 +439,13 @@ def test_a_trigger_on_the_cards_own_death_waits_for_it_to_die():
 @pytest.mark.parametrize("name", ["Jared Carthalion"])
 def test_a_condition_phase_drops_is_read_from_the_recovery_mark(name):
     """Jared Carthalion's "If that card was all colors, … create two Treasure
-    tokens" is typed as a plain step; the recovery stage marks it
-    (``ConceptNode.unread``), so the link is conditional and counts once.
+    tokens" is phase's own condition since v0.155.0, so the link is conditional and
+    counts once (the recovery stage marked it before, ``ConceptNode.unread``).
     Bounty of the Luxa's "Otherwise, add {C}{G}{U}" was marked so too: our parser
     reads it (``test_links_record_fixes_part_four.py``)."""
     link = _only(name)
     assert link.conditional
     assert "a condition" in link.unpriced
-
-
-# invariant: a canary on phase's records, less the card our parser reads now
-@pytest.mark.retirement_canary
-@pytest.mark.parametrize(
-    ("name", "tag"),
-    # our parser reads Bounty of the Luxa's ("no counters were removed this way")
-    [("Jared Carthalion", "Token")],
-)
-def test_phase_still_types_these_conditions_as_plain_steps(name, tag):
-    """Retires the recovery marks above once phase types the condition
-    itself (a ``condition`` on the instruction's own wrapper)."""
-    from mtg_utils._card_ir.crosswalk.reads import effect_conditional, tag_of
-    from mtg_utils._card_ir.trees import trees_for
-
-    card = test_card(name)
-    nodes = [
-        (unit, c)
-        for tree in trees_for(card)
-        for unit in tree.units
-        for c in unit.effects
-        if tag_of(c.node) == tag
-    ]
-    marked = [(unit, c) for unit, c in nodes if "a condition" in c.unread]
-    assert marked
-    assert not any(effect_conditional(unit.node, c.node) for unit, c in marked)
 
 
 # ── Dan's decisions of 2026-11-30 on the six open readings ─────────────────────

@@ -77,20 +77,19 @@ def test_extra_vote_is_a_voting_payoff():
     assert "voting_makers|each|" not in idents
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.retirement_canary
-def test_council_vote_is_still_a_residue_canary():
-    """Retirement canary for ``_voting_makers``' residue arm: phase v0.104.0
-    parks the council's dilemma vote as an ``Unimplemented`` "vote for …"
-    residue. Once phase types it as a ``Vote`` effect, delete the
+@pytest.mark.parametrize("name", ["Mob Verdict", "Messenger Jays"])
+def test_council_vote_is_still_a_residue_canary(name):
+    """Retirement canary for ``_voting_makers``' residue arm: phase v0.155.0 still
+    parks nine cards' votes ("each player votes for …") as an ``Unimplemented`` "vote
+    for …". Once phase types them as a ``Vote`` effect, delete the
     ``residue_is(c.node, "vote")`` arm and this canary."""
     nodes = [
-        c.node
-        for t in trees_for(test_card("Lieutenants of the Guard"))
-        for u in t.units
-        for c in u.effects
+        c.node for t in trees_for(test_card(name)) for u in t.units for c in u.effects
     ]
     assert any(residue_is(n, "vote") for n in nodes), (
-        "Lieutenants of the Guard: RETIRE-READY — phase now types the vote "
+        f"{name}: RETIRE-READY — phase now types the vote "
         f"({sorted({tag_of(n) for n in nodes})})"
     )
 

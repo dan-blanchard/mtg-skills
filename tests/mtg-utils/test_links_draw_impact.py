@@ -648,26 +648,13 @@ def test_a_search_sits_in_the_outcome_of_its_put(board):
     assert _gained("Distant Memories", board) == pytest.approx(hand, rel=WITHIN)
 
 
-@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
-def test_several_flips_read_each_flip_at_a_half(board):
-    """Yusri, Fortune's Flame: "choose a number between 1 and 5. Flip that
-    many coins. For each flip you win, draw a card": each flip a half (CR
-    705.1, the owner's ruling R16), at the most it can choose (the owner's
-    ruling G12 of 2026-12-02: a count the player chooses reads the best for
-    the thing counted, five flips; the damage a lost flip deals is a cost
-    fact): per attack 5 x 0.5 x 1 = 2.5 cards, at the delivered share 2.375,
-    over the uses its attack trigger gets."""
+# invariant: phase says it since v0.155.0, and the base has that pin
+def test_as_many_cards_as_flips_won_are_unread():
+    """Yusri, Fortune's Flame: "draw a card for each flip you won": phase counts the
+    flips won since v0.155.0 (``CoinFlipCount``), where it had a card behind each win,
+    and no number here reads that count yet: it says so and adds nothing."""
     card = test_card("Yusri, Fortune's Flame")
-    (link,) = counted_links(card)
-    used = sum(
-        count
-        for _turn, count in draw_impact.uses(
-            link, printed_value(card), board, stays_as(card)
-        )
-    )
-    assert link.branch[0].times == 5
-    hand = 5 * 0.5 * DELIVERED * used
-    assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
+    assert cards_gained(card, LIMITED) == 0
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)

@@ -46,7 +46,7 @@ Each is an instruction, why it stands, and where our code shows it.
    words. HERE: `test_a_rule_reads_words_by_the_grammar_alone` fails the file for `re`, for the searches, for a phrase looked
    for with `in`, and for what skips words unread (`comb.scan`, `comb.bounded_scan`, `comb.take_until`, `comb.take_until_clause`, `comb.regex_word`):
    phase's own parser uses those often, so a rule brought over from it is written anew. `comb.find_word` may only give a reason
-   to REFUSE, never a reason to read; no rule uses it today: a production reads every word in front, as `oracle_trigger._LIMITED`
+   to REFUSE, never a reason to read; no rule uses it today: a production reads every word in front, as `oracle_trigger._WHOLE`
    does, and refuses by reading nothing.
 5. **A word ends where the printed word ends.** Use `oracle_nom.lit`, not a bare `comb.tag`, for a word. WHY: a bare tag reads the
    article off "any" and a number off "tenth". HERE: lists of words are closed too: `oracle_nom.COUNTER_KINDS` holds the kinds the
@@ -64,7 +64,7 @@ Each is an instruction, why it stands, and where our code shows it.
 9. **What phase reads RIGHT is never written over. What it reads wrong is, by the rule for the sentence's pattern.** Look first
    whether phase reads the sentence (section 5, step 1). Then one of three:
    - Phase DROPPED a part: the rule adds that part, in the field phase keeps for it, and only where that field does not hold it.
-     HERE: `oracle_trigger._put_turn` does nothing when `oracle_trigger._names_a_turn` finds the turn there; `assembly._agrees`
+     HERE: `oracle_trigger.type_the_part_left_out` writes nothing where `oracle_trigger.leaves_a_part` finds none missing; `assembly._agrees`
      wants phase's own neighbours to be what we read.
    - Phase typed the WRONG thing: our reading takes its place when our grammar reads the WHOLE printed sentence and the two agree in
      everything but the one field the pattern is about. The rule names that field. Every card it changes is read, and a canary

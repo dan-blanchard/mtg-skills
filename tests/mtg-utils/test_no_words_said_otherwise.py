@@ -31,7 +31,7 @@ _CARD_IR = Path(mtg_utils.__file__).parent / "_card_ir"
 
 #: The lines read wrongly that no rule reads yet. A rule that reads one takes it out:
 #: the list may only shrink.
-OPEN_LINES = 96
+OPEN_LINES = 90
 
 
 #: What a count that does not match is told.
@@ -208,7 +208,7 @@ def test_every_other_file_is_of_a_known_kind():
 #: Where a printed clause may stand beside other words, and how often. Each says WHICH
 #: line is meant and none what it does; the numbers may only shrink.
 RECOGNISED = {
-    "data/open_lines.json": 86,  # the line, and why its reading is wrong
+    "data/open_lines.json": 80,  # the line, and why its reading is wrong
     "data/effect_events.json": 1,  # an example beside its kind
 }
 
@@ -398,13 +398,12 @@ WRITES = "a typed node outside the files that write them"
 #: a new sentence is a rule of ``_card_ir/oracle`` over its pattern.
 IN_PYTHON: dict[str, dict[str, int]] = {
     CLAUSE: {
-        "_analysis/bridge_ledger.py": 2,  # misread rows' patterns
+        "_analysis/bridge_ledger.py": 1,  # misread rows' patterns
         "_analysis/signals.py": 1,
         "_analysis/tree_synthesis/mana_ramp_lands.py": 2,
         "_analysis/tree_synthesis/mechanics_misc.py": 3,
         "_card_ir/clause_grammar.py": 2,
         "_card_ir/crosswalk/reads.py": 1,
-        "_card_ir/unit_text.py": 1,
         "card_classify.py": 1,
     },
     OTHERWISE: {"_analysis/tree_synthesis/mana_ramp_lands.py": 1},

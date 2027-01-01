@@ -2962,19 +2962,6 @@ def untargeted_object_effects(description: str) -> frozenset[str]:
     )
 
 
-_ANY_NUMBER_OF_OPPONENTS = comb.phrase(
-    {"for"}, {"any"}, {"number"}, {"of"}, {"opponents"}
-)
-
-
-def per_opponent_head(text: str) -> bool:
-    """Whether a parked clause head is "For any number of opponents" and
-    nothing more (Windgrace's Judgment: "For any number of opponents, destroy
-    target nonland permanent that player controls")."""
-    read = _ANY_NUMBER_OF_OPPONENTS.run(text)
-    return read is not None and not read[1].strip(" ,.")
-
-
 # ── A population an effect phase types as one object ───────────────────────────
 
 #: "each" / "all" opening a population of objects, never one of players ("each
@@ -3390,29 +3377,6 @@ def stated_damage(clause: str) -> int | None:
 
 #: A +1/+1 or -1/-1 counter as phase names its kind (CR 122.1a).
 _PT_COUNTER_KINDS = {"+1/+1": "P1P1", "-1/-1": "M1M1"}
-
-
-def die_result_counters(clause: str) -> str | None:
-    """The kind of counter (phase's name: ``M1M1``, ``P1P1``) a clause phase
-    parks after a roll of dice puts on the creature named before it, for each
-    even or each odd result, and nothing more: "For each even result, put two
-    -1/-1 counters on that creature" (Attempted Murder), ``M1M1``. ``None``
-    for any other clause: counters on another object ("on ~", "on a creature
-    of your choice"), another instruction ("create a 1/2 … token"), another
-    kind of counter."""
-    words = clause.strip().rstrip(".").split()
-    norm = [comb.norm_word(w) for w in words]
-    if (
-        len(words) != 11
-        or norm[:2] != ["for", "each"]
-        or norm[2] not in ("even", "odd")
-        or norm[3:5] != ["result", "put"]
-        or norm[5] not in _NUMBER_WORDS
-        or norm[7] not in ("counter", "counters")
-        or norm[8:] != ["on", "that", "creature"]
-    ):
-        return None
-    return _PT_COUNTER_KINDS.get(words[6])
 
 
 # ── How many cards a parked discard takes ─────────────────────────────────────
@@ -3919,34 +3883,6 @@ def self_exile_transformed(description: str) -> SelfTransform | None:
 
 
 # ── A token copy of each chosen creature ───────────────────────────────────────
-
-_COPY_OF_EACH_CHOSEN = comb.seq(
-    comb.phrase({"for"}, {"each"}, {"of"}),
-    comb.alt(comb.phrase({"those"}, {"creatures"}), comb.keyword({"them"})),
-    comb.phrase(
-        {"create"},
-        {"a"},
-        {"token"},
-        {"thats"},
-        {"a"},
-        {"copy"},
-        {"of"},
-        {"that"},
-        {"creature"},
-    ),
-)
-
-
-def copies_each_chosen(clause: str) -> bool:
-    """Whether a clause makes one token copy of each creature the ability
-    chose, where it says that and nothing before it: "For each of those
-    creatures, create a token that's a copy of that creature" (Hate Mirage;
-    Twinflame's "For each of them, …"). The tokens are the creating player's
-    (CR 111.2: "The player who creates a token is its owner. The token enters
-    the battlefield under that player's control"), each with the copiable
-    values of the creature it copies (CR 707.2)."""
-    return _COPY_OF_EACH_CHOSEN.run(clause) is not None
-
 
 # ── Tokens created with the card ───────────────────────────────────────────────
 

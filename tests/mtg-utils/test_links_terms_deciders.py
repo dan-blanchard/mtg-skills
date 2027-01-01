@@ -800,6 +800,7 @@ def test_any_side_adds_each_players_share():
 #: Pillar Tombs of Aku's "any" side: ``test_links_record_fixes_part_two``'s
 #: :func:`test_a_decline_by_another_player_ends_the_stay` (the owner's ruling
 #: G67).
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     ("name", "before", "hand"),
     [
@@ -810,11 +811,11 @@ def test_any_side_adds_each_players_share():
                 1.0234,
                 1.1650,
             ),  # repinned: hold's level (slice H): 1.5997 x 1.2794 / 1.9998 and 1.7197 x 1.5080 / 2.2259; back-solved, no derivation
-            (
-                2.0098,
-                1.2794,
-                1.508,
-            ),  # repinned: hold's level (slice H)  # from the code
+            # each upkeep takes a creature of whoever's turn it is (limited 1.444 of
+            # theirs, 1.444 of yours) while the Demon stays: it goes only at the
+            # upkeep of a player with no creature, .244 at the one condition value
+            # (phase names that "if" since v0.155.0; each upkeep's first before it)
+            (3.1312, 2.4236, 5.6048),
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )

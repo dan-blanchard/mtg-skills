@@ -73,6 +73,7 @@ _NAMES = frozenset(
         "AddType",
         "AddSubtype",
         "AddSupertype",
+        "SetCardTypes",
         "RemoveAllSubtypes",
         "SetTextName",
         "SetColor",

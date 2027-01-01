@@ -51,7 +51,6 @@ from mtg_utils._analysis.links.impact import (
     BY_KIND as BOARDS,
 )
 from mtg_utils._analysis.links.impact import (
-    _figure,
     cast_again,
     cast_turns,
     printed_value,
@@ -246,16 +245,15 @@ def test_a_cards_own_discount_is_its_arrival(name, why):
     assert got.yours.status == ""
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 def test_a_condition_reads_the_one_condition_value():
     # "Dragons — Spells your opponents cast that target you or a permanent you control
-    # cost {2} more to cast": how many of their spells aim at you nobody counts, the one
-    # condition value over the measured casts
-    card = test_card("Monastery Siege")
-    got = mana_saved(card, LIMITED).tax_theirs
-    plain = 2 * _by_hand(card, LIMITED, "theirs", "all", "mean")
-    assert got.value == pytest.approx(plain * _figure("condition", "value"))
-    assert got.status == "measured"
-    assert CONDITION_VALUE in got.why
+    # cost {2} more to cast": how many of their spells aim at you nobody counts. Phase
+    # types that kind since v0.155.0, as on every other such card: unsized, not the one
+    # condition value over all their casts
+    got = mana_saved(test_card("Monastery Siege"), LIMITED).tax_theirs
+    assert (got.value, got.status) == (0, "unsized")
+    assert got.why == (NO_OPPOSING_CASTS,)
     # "Max speed — Spells you cast cost {1} less to cast": a chance a file counts
     counted = mana_saved(test_card("Racers' Scoreboard"), LIMITED).yours
     assert CONDITION_VALUE not in counted.why
@@ -302,6 +300,7 @@ def test_the_module_holds_no_number_but_zero_and_one():
     assert numbers <= {0, 1}
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     ("name", "word"),
     [
@@ -315,7 +314,7 @@ def test_the_module_holds_no_number_but_zero_and_one():
         ("God-Pharaoh's Statue", ""),
         ("Disruptor Flute", NAMED_CARD),
         ("Curse of Silence", ON_A_PLAYER),
-        ("Kaervek's Torch", ON_A_SPELL),
+        ("Sparks Ablaze", ON_A_SPELL),
         ("Animar, Soul of Elements", ""),  # read at ONE (row R2C.G1.w3)
     ],
 )
@@ -586,7 +585,8 @@ def test_a_double_faced_card_counts_by_its_front_faces_colour():
     assert got.value > 0
 
 
-@pytest.mark.parametrize("name", ["Kaervek's Torch", "Sparks Ablaze"])
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
+@pytest.mark.parametrize("name", ["Sparks Ablaze"])
 def test_a_static_line_of_an_instant_or_sorcery_is_unsized(name):
     # CR 113.6: an instant's or sorcery's abilities usually function only while
     # it is on the stack, so no permanent's stay reads them

@@ -258,11 +258,9 @@ def test_a_sweep_of_every_attacker_takes_nothing_from_the_one_combat_arm(name):
     assert any(i.startswith("mass_removal|") for i in idents)
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.retirement_canary
-@pytest.mark.parametrize(
-    "name",
-    ["Trailblazer's Torch", "Ib Halfheart, Goblin Tactician", "Giant Albatross"],
-)
+@pytest.mark.parametrize("name", ["Giant Albatross"])
 def test_a_recovered_combat_relation_canary(name):
     """Phase leaves these sweeps' clauses unparsed (``Unimplemented``) and
     the recovery stage marks them "a combat relation"

@@ -1,15 +1,10 @@
 """The words of a trigger's event (phase: ``parser/oracle_trigger.rs``).
 
-``Whenever <event> during <whose> turn, ...``: the turn is a part of the event (CR
-603.2). Phase reads it beside a spell cast and some events more, and drops it from the
-others without a warning ("Whenever you gain life during your turn"). It would go into
-``parse_during_turn_spec``, before the event is dispatched. The event stays as phase
-has it.
-
 ``EVENT`` reads an event whole, or not at all: who does what, or what happens to which
-object. Whose turn it is limited to, and what "it" is behind it, are only taken from an
-event that was read; and of an event of one object :func:`event_of` gives the trigger's
-own fields, as phase writes them.
+object. What "it" is behind it is only taken from an event that was read; and of an
+event of one object :func:`event_of` gives the trigger's own fields, as phase writes
+them. The turn an event is limited to ("during your turn") phase keeps itself since
+v0.155.0.
 """
 
 from __future__ import annotations
@@ -49,7 +44,6 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     separated,
     whole,
 )
-from mtg_utils._card_ir.oracle.oracle_quantity import TIMES
 from mtg_utils._card_ir.oracle.oracle_target import (
     CALLED,
     NOUN,
@@ -73,12 +67,6 @@ _WHOSE = one_of(
         "their turn": "TriggeringPlayer",
     }
 )
-#: The constraint phase writes for a turn alone.
-_CONSTRAINT = {
-    "Controller": "OnlyDuringYourTurn",
-    "Opponent": "OnlyDuringOpponentsTurn",
-}
-
 # ── An event, read whole ─────────────────────────────────────────────────────
 
 
@@ -141,46 +129,10 @@ def _does(
 
 
 _A_SPELL = say(comb.alt(lit("another"), lit("an"), lit("a")), SPELL)
-#: Who casts it.
-_CASTS = comb.alt(
-    comb.value({"type": "Controller"}, lit("you cast")),
-    comb.value(Filter((), "Opponent").node(), lit("an opponent casts")),
-)
 _SPELL_TYPES: dict[str, str] = {
     kind.lower(): kind for kind in (*PERMANENT_TYPES, *SPELL_TYPES)
 }
 _TYPES_OF_IT = separated(one_of(_SPELL_TYPES), " or ").map(lambda read: read[0])
-_CASTS_ONE = say(_CASTS, ARTICLE, _TYPES_OF_IT, "spell")
-_SO_CALLED = comb.seq(comb.tag(" "), say("with the same name", "as"), comb.tag(" "))
-_IN_THEIR_YARD = say(ARTICLE, "card in", "their graveyard")
-
-
-def _casts_a_namesake(s: str) -> tuple[Said, str] | None:
-    """ "An opponent casts a creature or planeswalker spell with the same name as a card
-    in their graveyard", as phase has it of your spell (Pyromancer Ascension)."""
-    casts = _CASTS_ONE.run(s)
-    alike = casts and _SO_CALLED.run(casts[1])
-    there = alike and _IN_THEIR_YARD.run(alike[1])
-    if not casts or not there:
-        return None
-    who, _a, types = casts[0]
-    kinds = [Filter((kind,)).node() for kind in types]
-    lies = {"type": "InZone", "zone": "Graveyard"}
-    theirs = {"type": "Owned", "controller": "TriggeringPlayer"}
-    card = Filter(("Card",), None, (lies, theirs)).node()
-    name = {"type": "SharesQuality", "quality": "Name", "reference": card}
-    of = {"type": "Or", "filters": kinds} if kinds[1:] else kinds[0]
-    both = [of, Filter((), None, (name,)).node()]
-    fields = {
-        "mode": "SpellCast",
-        "valid_card": {"type": "And", "filters": both},
-        "valid_target": who,
-    }
-    by_another = who != {"type": "Controller"}
-    said = Said(of_an_object=True, by_a_player=by_another, fields=fields)
-    return said, there[1]
-
-
 #: "When you cast this spell": the card itself, which is on the stack then.
 _CASTS_THIS = comb.value(
     Said(
@@ -199,7 +151,6 @@ _BY_A_PLAYER = comb.alt(
     _does("get", _ENERGY),
     _does("sacrifice", _OBJECT, an_object=True),
     _CASTS_THIS,
-    comb.Parser(_casts_a_namesake),
     _does("cast", _A_SPELL, an_object=True),
     _does("give", lit("a gift"), mode="GiveGift"),
 )
@@ -335,13 +286,6 @@ _ON_YOURS = {"type": "DuringPlayersTurn", "player": {"type": "Controller"}}
 _IN_TURNS = comb.alt(
     comb.value({}, lit("each turn")),
     comb.value({"condition": _ON_YOURS}, say("during each", "of your turns")),
-)
-
-
-#: "This ability triggers only twice each turn", as phase limits a trigger; once a turn
-#: is a limit of another name there.
-TIMES_A_TURN = say("this ability triggers only", TIMES, "each turn").map(
-    lambda read: {"type": "MaxTimesPerTurn", "max": read[0]}
 )
 
 
@@ -496,52 +440,6 @@ def event_end(words: str, span: doc.Span) -> int | None:
     return next(ends, None)
 
 
-#: An event and the turn it is limited to, said last in it, right before its comma.
-_LIMITED = comb.seq(say(_HAPPENING, "during", _WHOSE), comb.tag(", "))
-
-
-def _whose_turn(words: str) -> str | None:
-    """The turn the event of ``words`` is limited to. Every word in front of the turn is
-    read: "other than during your turn" is no event, and nor is a second one joined by
-    "or", of which nothing says whether the turn is its own or both's."""
-    read = _LIMITED.run(words)
-    if read is None or len(words) - len(read[1]) != event_end(words, (0, len(words))):
-        return None  # said after the event, or not last in it
-    (event, whose), _comma = read[0]
-    if whose == "TriggeringPlayer" and not event.by_a_player:
-        return None  # "their" is no player the event names
-    return whose
-
-
-def _names_a_turn(node: object) -> bool:
-    """Whether phase has the turn on the trigger already, limit or condition."""
-    if isinstance(node, dict):
-        turn = node.get("type") in {
-            "DuringPlayersTurn",
-            "OnlyDuringYourTurn",
-            "OnlyDuringOpponentsTurn",
-            "OnlyDuringYourMainPhase",
-        }
-        return turn or any(map(_names_a_turn, node.values()))
-    return isinstance(node, list) and any(map(_names_a_turn, node))
-
-
-def _put_turn(trig: dict) -> bool:
-    limit, held = trig.get("constraint"), trig.get("condition")
-    known = isinstance(trig.get("mode"), str)  # else phase read no event to keep
-    if not known or _names_a_turn([limit, held]):
-        return False
-    whose = _whose_turn(str(trig.get("description") or ""))
-    if whose is None:
-        return False
-    if limit is None and whose in _CONSTRAINT:
-        trig["constraint"] = {"type": _CONSTRAINT[whose]}
-        return True
-    falls = {"type": "DuringPlayersTurn", "player": {"type": whose}}
-    trig["condition"] = {"type": "And", "conditions": [held, falls]} if held else falls
-    return True
-
-
 def triggers(node: object) -> list[dict]:
     """Every trigger under ``node``, a granted one and a token's own among them."""
     if isinstance(node, list):
@@ -550,18 +448,6 @@ def triggers(node: object) -> list[dict]:
         return []
     own = [node] if "execute" in node and "mode" in node else []
     return [*own, *(trig for held in node.values() for trig in triggers(held))]
-
-
-def says_a_turn(trig: dict) -> bool:
-    """Whether the event of ``trig`` is limited to somebody's turn by its words."""
-    return _whose_turn(str(trig.get("description") or "")) is not None
-
-
-def type_whose_turn(rec: dict) -> bool:
-    """The turn each trigger of ``rec`` says and does not hold, put on it: as its
-    ``constraint``, or as a condition where another limit stands there."""
-    done = [_put_turn(trig) for trig in triggers(rec.get("triggers"))]
-    return any(done)
 
 
 # ── A part of the event phase left out ───────────────────────────────────────
@@ -633,15 +519,19 @@ def _says_more(asked: str, held: dict) -> bool:
     return False
 
 
+_A_TURN = "DuringPlayersTurn"
+
+
 def _asked_of_the_event(trig: dict) -> dict | None:
     """The "if" behind the event of ``trig`` as its own condition, where phase wrote it
-    on the instruction and left the trigger's empty: the clause as our grammar reads it
-    whole, phase's reading or that one among several; else phase's own reading, where
-    the words are one condition too. An instruction phase parked says not where the
-    conditions end."""
+    on the instruction and left the trigger's empty, but for the turn the event is
+    limited to: the clause as our grammar reads it whole, phase's reading or that one
+    among several; else phase's own reading, where the words are one condition too. An
+    instruction phase parked says not where the conditions end."""
     does = trig.get("execute") or {}
     held = does.get("condition")
-    if trig.get("condition") or not held or parked(does) is not None:
+    stands = trig.get("condition") or {"type": _A_TURN}
+    if stands["type"] != _A_TURN or not held or parked(does) is not None:
         return None
     asked = _asked_first(str(trig.get("description") or ""))
     theirs = for_a_trigger(held)
@@ -669,33 +559,12 @@ def type_the_if_behind_the_event(rec: dict) -> bool:
     for trig in triggers(rec.get("triggers")):
         asked = _asked_of_the_event(trig)
         if asked is not None:
+            if turn := trig.get("condition"):
+                asked = {"type": "And", "conditions": [asked, turn]}
             trig["condition"], trig["execute"]["condition"] = asked, None
             done = True
     return done
 
 
-# ── The spell a player casts, where phase's fields name none ─────────────────
-
-#: What the words ask of the spell: a colour chosen as the card entered, or more than
-#: this grammar reads ("with {H} in its mana cost", "that's both red and white").
-CHOSEN_COLOUR, UNREAD = "IsChosenColor", "unread"
-_CASTER = comb.alt(lit("enchanted player"), lit("the chosen player"))
-_CAST = say(_WHEN, comb.alt(_does("cast", _A_SPELL), say(_CASTER, "casts", _A_SPELL)))
-_ANY_SPELL = comb.alt(_WHOLE, comb.seq(_CAST, comb.tag(",")))
-_OF_A_COLOUR = comb.seq(say(_CAST, "of the chosen color"), comb.tag(","))
-#: How phase opens its own words for a keyword ("CR 702.101a: Extort"): no printed line.
-_A_KEYWORD = lit("CR")
-
-
-def asked_of_the_spell(words: str) -> str:
-    """What the event ``words`` of a cast trigger ask of the spell beside being one, for
-    a trigger on which phase wrote no spell (its ``valid_card`` is empty both for any
-    spell and where it dropped the rest): ``""`` where every word up to the comma says
-    any spell, else :data:`CHOSEN_COLOUR` or :data:`UNREAD`."""
-    if _ANY_SPELL.run(words) or _A_KEYWORD.run(words) or whole(_CAST, words):
-        return ""
-    return CHOSEN_COLOUR if _OF_A_COLOUR.run(words) else UNREAD
-
-
 #: The turn last: it is laid beside the condition that stands there.
-RULES = (type_the_if_behind_the_event, type_whose_turn, type_the_part_left_out)
+RULES = (type_the_if_behind_the_event, type_the_part_left_out)

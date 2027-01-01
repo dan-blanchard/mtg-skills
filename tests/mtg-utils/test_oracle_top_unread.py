@@ -13,6 +13,7 @@ from mtg_utils._card_ir.oracle.oracle_condition import condition
 from mtg_utils._card_ir.oracle.oracle_cost import EQUIP, LESS_FOR_SOME
 from mtg_utils._card_ir.oracle.oracle_effect.imperative import put_counters_on_one
 from mtg_utils._card_ir.oracle.walk import links
+from mtg_utils._card_ir.shape_compat import restore_renamed_shapes
 from mtg_utils.testkit import test_phase_records
 
 PARENT = {"type": "ParentTarget"}
@@ -111,13 +112,14 @@ ASKED = {
 }
 
 
+# invariant: phase says it since v0.155.0, and the base has that pin
 @pytest.mark.parametrize("name", ASKED)
-def test_an_if_phase_dropped_is_asked(name):
-    before, after = _records(name)
+def test_an_if_behind_the_instruction_is_asked(name):
+    """Phase dropped each without a word before v0.155.0, and our own rule laid it on."""
+    rec, same = _records(name)
     at, asked = ASKED[name]
-    assert _bodies(before)[at]["condition"] is None
-    assert _bodies(after)[at]["condition"] == asked
-    assert _but(before, "condition") == _but(after, "condition")
+    assert _bodies(rec)[at]["condition"] == asked
+    assert same is rec
 
 
 def test_an_if_phase_dropped_from_a_mode_is_asked():
@@ -156,13 +158,6 @@ def test_an_if_one_word_away_is_left(name, was, now):
     before, _after = _records(name)
     near = _said(before, was, now)
     assert read_own_words(near) == near
-
-
-def test_the_exploited_creature_is_named_by_that_event_alone():
-    before, after = _records("Henry Wu, InGen Geneticist")
-    other = json.loads(json.dumps(before).replace('"Exploited"', '"Attacks"'))
-    assert before != after
-    assert read_own_words(other) == other
 
 
 # ── A second printed line that replaces the first one's damage (CR 614.15) ───
@@ -221,13 +216,23 @@ def _asking(rec: dict) -> dict:
     return found
 
 
+# invariant: phase says it since v0.155.0, and the base has that pin
+@pytest.mark.parametrize(
+    ("name", "affected"),
+    [("Seton's Desire", ENCHANTED), ("Stone-Tongue Basilisk", {"type": "SelfRef"})],
+)
+def test_all_must_block_it_while_it_is_so(name, affected):
+    """Phase asked only, and did nothing, before v0.155.0."""
+    rec, same = _records(name)
+    held = _asking(rec)
+    assert (held["mode"], held["affected"]) == ({"MustBeBlockedByAll": {}}, affected)
+    assert same is rec
+
+
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     ("name", "mode", "affected"),
-    [
-        ("Unable to Scream", "CantBeTurnedFaceUp", ENCHANTED),
-        ("Seton's Desire", {"MustBeBlockedByAll": {}}, ENCHANTED),
-        ("Stone-Tongue Basilisk", {"MustBeBlockedByAll": {}}, {"type": "SelfRef"}),
-    ],
+    [("Unable to Scream", "CantBeTurnedFaceUp", ENCHANTED)],
 )
 def test_a_static_that_only_asked_does_something(name, mode, affected):
     before, after = _records(name)
@@ -477,6 +482,7 @@ def _pair(rec: dict) -> tuple[dict, dict]:
     return one, other
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     ("name", "one", "keyword"),
     [
@@ -489,21 +495,18 @@ def _pair(rec: dict) -> tuple[dict, dict]:
     ],
 )
 def test_what_the_others_gain_is_not_on_the_card_itself(name, one, keyword):
-    before, after = _records(name)
-    (folded,) = [b for b in _bodies(before) if b["effect"]["type"] == "GenericEffect"]
-    (static,) = folded["effect"]["static_abilities"]
+    """Phase gave the card itself both before v0.155.0."""
+    rec, same = _records(name)
     given = {"type": "AddKeyword", "keyword": keyword}
-    assert (static["affected"], given in static["modifications"]) == (
-        {"type": "SelfRef"},
-        True,
-    )
-    first, second = _pair(after)
-    assert first == {**folded, "effect": one, "sub_ability": first["sub_ability"]}
+    first, second = _pair(rec)
+    assert first["effect"] == one
+    assert same is rec
     (static,) = second["effect"]["static_abilities"]
     assert (static["affected"], static["modifications"]) == (YOURS, [given])
     assert first["duration"] == second["duration"] == "UntilEndOfTurn"
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     ("name", "other"),
     [
@@ -527,11 +530,10 @@ def test_what_the_others_gain_is_not_on_the_card_itself(name, one, keyword):
     ],
 )
 def test_the_second_subject_phase_lost_is_there(name, other):
-    before, after = _records(name)
-    (alone,) = _bodies(before)
-    first, second = _pair(after)
-    assert first == {**alone, "sub_ability": second}
+    rec, same = _records(name)
+    _first, second = _pair(rec)
     assert second["effect"] == other
+    assert same is rec  # phase has both since v0.155.0
 
 
 def test_two_bodies_are_what_phase_writes_for_two_targets():
@@ -612,21 +614,19 @@ def test_two_moves_of_one_sentence_are_left():
 
 
 def test_the_first_life_of_each_of_your_turns():
-    """Cat Collector: phase kept the whole line as words. Attended Healer says "each
-    turn", and phase has it as an ability that triggers once a turn; whose turn it is
-    stands beside, as for "during your turn"."""
-    before, after = _records("Cat Collector")
-    food, cat = after["triggers"]
-    assert food == before["triggers"][0]
+    """Cat Collector, whose line phase kept as words before v0.155.0. Attended Healer
+    says "each turn", and phase has it as an ability that triggers once a turn; whose
+    turn it is stands beside, as for "during your turn"."""
+    rec, same = _records("Cat Collector")
+    assert same is rec
+    _food, cat = restore_renamed_shapes(rec)["triggers"]
     (healer,) = test_phase_records("Attended Healer")
-    theirs = healer["triggers"][0]
+    theirs = restore_renamed_shapes(healer)["triggers"][0]
     turn = {"type": "DuringPlayersTurn", "player": {"type": "Controller"}}
-    words = before["triggers"][1]["description"]
     assert cat["condition"] == turn
     assert cat["execute"]["effect"] == theirs["execute"]["effect"]
     apart = dict.fromkeys(("condition", "execute", "description"))
     assert {**cat, **apart} == {**theirs, **apart}
-    assert cat["description"] == words
 
 
 @pytest.mark.parametrize(
@@ -738,6 +738,7 @@ def test_more_counters_are_put_until_end_of_turn():
 YOURS_TO_PUT = ("valid_player", "counter_replacement_subject")
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 def test_counters_of_any_kind_and_twice_as_many():
     """Brad Boimler: "one or more counters", of any kind, as of Winding Constrictor; Lt.
     Cmdr. Geordi La Forge: a line of the card itself, "twice that many" as in Branching
@@ -748,10 +749,10 @@ def test_counters_of_any_kind_and_twice_as_many():
     line = constrictor["replacements"][0]
     apart = {"valid_card": _of(["Permanent"], controller="You"), "description": None}
     assert ours == {**line, **apart}
-    before, geordi = _records("Lt. Cmdr. Geordi La Forge")
+    geordi, _same = _records("Lt. Cmdr. Geordi La Forge")  # phase's own by v0.155.0
     (evolution,) = test_phase_records("Branching Evolution")
     (ours,), line = geordi["replacements"], evolution["replacements"][0]
-    assert (geordi["abilities"], len(before["abilities"])) == ([], 1)
+    assert geordi["abilities"] == []
     assert ours["quantity_modification"] == line["quantity_modification"]
     assert ours["counter_match"] == {"type": "OfType", "data": "charge"}
     assert ours["valid_card"] == _of(["Artifact"], controller="You")
@@ -814,11 +815,10 @@ LIMITED = {
 }
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     "name",
     [
-        "Flywheel Racer",
-        "Second Little Pig",
         "Krovikan Plague",
         "Veteran's Voice",
         "Dreadlight Monstrosity",
@@ -845,11 +845,19 @@ def test_an_enchanted_land_is_asked_as_phase_asks_it():
     assert _limits(earthlore) == [{**UNTAPPED, "required_type": "Land"}]
 
 
+# invariant: phase says it since v0.155.0, and the base has that pin
+@pytest.mark.parametrize("name", ["Flywheel Racer", "Second Little Pig"])
+def test_phase_has_the_limit_of_its_own_line(name):
+    """Both stood as words behind what the ability does before v0.155.0."""
+    rec, same = _records(name)
+    assert _limits(rec) == [LIMITED[name]]
+    assert same is rec
+
+
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     ("name", "was", "now"),
     [
-        ("Flywheel Racer", "only if this permanent", "only once if this permanent"),
-        ("Flywheel Racer", "is a creature", "was a creature"),
         ("Krovikan Plague", "creature is untapped", "creature is tapped"),
         ("Krovikan Plague", "Activate only if", "Activate this only if"),
         ("Veteran's Voice", "creature is untapped", "creature is blocked"),
@@ -859,13 +867,13 @@ def test_an_enchanted_land_is_asked_as_phase_asks_it():
 def test_a_limit_near_it_is_left(name, was, now):
     before, _after = _records(name)
     near = _said(before, was, now)
-    if "this permanent" in was:  # phase's own words have "~" for it
-        near = _said(near, was.replace("this permanent", "~"), now)
     assert _limits(read_own_words(near)) == []
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 def test_only_what_is_activated_has_such_a_limit():
-    before, _after = _records("Flywheel Racer")
+    before, after = _records("Krovikan Plague")
+    assert _limits(after)
     for ability in before["abilities"]:
         ability["kind"] = "Spell"
     assert _limits(read_own_words(before)) == []
@@ -1098,21 +1106,14 @@ def _cheaper(node: object) -> list[dict]:
     return own + [found for held in node.values() for found in _cheaper(held)]
 
 
-@pytest.mark.parametrize(
-    "name",
-    [
-        "Goblin Maskmaker",
-        "Armor Wars",
-        "Spellbinding Soprano",
-        "Ballad of the Black Flag",
-    ],
-)
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
+@pytest.mark.parametrize("name", CHEAPER)
 def test_only_those_spells_cost_less_this_turn(name):
-    before, after = _records(name)
-    (was,), (now,) = _cheaper(before["triggers"]), _cheaper(after["triggers"])
-    assert was["spell_filter"] is None
-    assert now == {**was, "spell_filter": CHEAPER[name]}
-    assert _but(before, "spell_filter") == _but(after, "spell_filter")
+    """Every spell was cheaper in phase's reading before v0.155.0."""
+    rec, same = _records(name)
+    (now,) = _cheaper(rec["triggers"])
+    assert now["spell_filter"] == CHEAPER[name]
+    assert same is rec
 
 
 @pytest.mark.parametrize(
@@ -1127,15 +1128,6 @@ def test_it_is_said_of_the_spells_a_line_for_good_is(name, like):
     (rec,) = test_phase_records(like)
     (line,) = _cheaper(rec["static_abilities"])
     assert line["spell_filter"] == CHEAPER[name]
-
-
-def test_a_face_down_creature_spell_is_as_phase_has_it():
-    before, _after = _records("Goblin Maskmaker")
-    (chisel,) = test_phase_records("Dream Chisel")
-    (line,) = _cheaper(chisel["static_abilities"])
-    near = _said(before, "face-down spells", "face-down creature spells")
-    (now,) = _cheaper(read_own_words(near)["triggers"])
-    assert now["spell_filter"] == line["spell_filter"]
 
 
 @pytest.mark.parametrize(

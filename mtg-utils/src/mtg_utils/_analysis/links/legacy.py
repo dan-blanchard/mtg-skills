@@ -1620,7 +1620,7 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         " named kind ('you may search your library for a Rat card' —"
         " Ratcatcher) is held to one use",
         # 14 until the card on top of the library was no named kind (Stronghold Arena)
-        13,
+        12,  # 13 before phase v0.155.0
         _held_optional(_W3, _W1, _W2),
         words=_r6,
         blocked_by=_SUPPLY_NOT_MEASURED
@@ -1698,7 +1698,8 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         " Cube) is held to one use",
         # 6 before record fixes, part five, fix 6: a cast of one card reads
         # its constraint as a condition and its alternative cost as a payment
-        2,
+        # 2 before phase v0.155.0: Sunbird's Invocation's cast from the revealed cards
+        3,
         _held_optional(_W7, _W1, _W2, _W3, _W4, _W5),
         words=_r6,
         blocked_by="the record does not read a constraint on which of a pool of"
@@ -1852,7 +1853,7 @@ DRAW: tuple[Departure, ...] = (
         # since phase v0.148.0 types Jiang Yanggu, Alone's lone attacker so, and
         # Boros Strike-Captain's exiled card is a permission with no condition
         # beside its battalion
-        39,
+        36,  # 39 before phase v0.155.0
         lambda d: _event_condition(d) is not MISSING,
         reads=_event_as_intervening,
         # was deleted with L27, which undid it on four Station cards (H.M.S.
@@ -2434,7 +2435,7 @@ DEATH: tuple[Departure, ...] = (
         ("conditional", "own_condition"),
         "a trigger's event written as a condition (EventTime, MinCoAttackers,"
         " ExceptFirstDrawInDrawStep) is an intervening 'if'",
-        51,
+        50,  # 51 before phase v0.155.0
         lambda d: _reads_conditions(d) and _event_condition(d) is not MISSING,
         reads=_event_as_intervening,
         # was deleted with L27, which undid it on two Station cards (D-7
@@ -3199,7 +3200,7 @@ BODY: tuple[Departure, ...] = (
         # Borg Vessel the record's own station tier is read since (L1c
         # deleted), so L48 alone no longer moves their condition; 6 since phase
         # v0.148.0 types Molten Lavamancer's event (damage "during your turn")
-        6,
+        5,  # 6 before phase v0.155.0
         lambda d: _event_condition(d) is not MISSING,
         reads=_event_as_intervening,
     ),

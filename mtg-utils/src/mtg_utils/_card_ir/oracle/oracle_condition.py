@@ -1790,11 +1790,6 @@ def _one_for_an_activation(asked: dict) -> dict | None:
 
 # ── A static ability's condition that phase left as text ─────────────────────
 
-#: A Case's lines behind "Solved" (CR 702.169b, 702.169c): phase's static condition, and
-#: a slot of ours on a trigger.
-IS_SOLVED = {"type": "SourceIsSolved"}
-#: The same on a replacement.
-ONLY_IF_SOLVED = {"type": "OnlyIfStatic", "condition": IS_SOLVED}
 ITSELF = Named(SELF)
 
 #: The words in front of a static ability's condition, and whether phase denies what

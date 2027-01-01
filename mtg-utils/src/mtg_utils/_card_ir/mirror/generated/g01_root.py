@@ -30,7 +30,7 @@ if TYPE_CHECKING:
         U_additional_cost,
         U_amount,
     )
-    from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
+    from mtg_utils._card_ir.mirror.generated.g04_attacker import (
         S_bracket_signals,
         S_card_type,
         S_casting_options,
@@ -47,15 +47,16 @@ if TYPE_CHECKING:
         U_data,
         U_deck_copy_limit,
     )
-    from mtg_utils._card_ir.mirror.generated.g08_dynamic_count import (
+    from mtg_utils._card_ir.mirror.generated.g08_duplicate_of import (
         U_effect,
     )
     from mtg_utils._card_ir.mirror.generated.g09_else_ability import (
         S_extra_cost,
+        U_entrant_filter,
         U_filter,
         U_filters,
     )
-    from mtg_utils._card_ir.mirror.generated.g10_inner import (
+    from mtg_utils._card_ir.mirror.generated.g10_host import (
         S_legalities,
         S_metadata,
         S_modal,
@@ -70,7 +71,7 @@ if TYPE_CHECKING:
         U_pace,
         U_parse_warnings,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_player import (
+    from mtg_utils._card_ir.mirror.generated.g12_permission import (
         U_power,
         U_pregame_color_choice,
     )
@@ -87,7 +88,7 @@ if TYPE_CHECKING:
         S_rulings,
         U_sacrifice_filter,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_selection_constraint import (
+    from mtg_utils._card_ir.mirror.generated.g16_segment import (
         S_static_abilities,
         U_solve_condition,
         U_source_filter,
@@ -329,8 +330,8 @@ class S_Emerge(TypedMirrorNode):
 
 @dataclass(frozen=True)
 class S_EntersBattlefield(TypedMirrorNode):
-    core_types: list[object]
     entrant: str
+    entrant_filter: U_entrant_filter
 
 
 @dataclass(frozen=True)
@@ -727,6 +728,11 @@ class T_Equip__Cost(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_Equip__SelfManaCost(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "SelfManaCost"
+
+
+@dataclass(frozen=True)
 class T_Equip__SelfManaValue(TypedMirrorNode):
     _tag: ClassVar[str | None] = "SelfManaValue"
 
@@ -953,7 +959,7 @@ type U_Enchant = (
 type U_Encore = T_Encore__Cost | T_Encore__SelfManaCost | T_Encore__SelfManaValue
 type U_Entwine = T_Entwine__Mana | T_Entwine__NonMana
 type U_EqualTo = T_EqualTo__Fixed | T_EqualTo__Ref
-type U_Equip = T_Equip__Cost | T_Equip__SelfManaValue
+type U_Equip = T_Equip__Cost | T_Equip__SelfManaCost | T_Equip__SelfManaValue
 type U_Escalate = T_Escalate__Discard | T_Escalate__Mana | T_Escalate__TapCreatures
 type U_Escape = T_Escape__NonMana
 type U_Eternalize = T_Eternalize__Mana | T_Eternalize__NonMana

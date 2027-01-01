@@ -46,29 +46,21 @@ def test_a_cost_line_and_an_unlocking_step_are_on_the_no_value_list(name, keywor
 
 
 @pytest.mark.parametrize(
-    "name", ["Ka-Zar of the Savage Land", "Elven Chorus", "Sphinx of Jwar Isle"]
+    "name",
+    [
+        "Ka-Zar of the Savage Land",
+        "Elven Chorus",
+        "Sphinx of Jwar Isle",
+        # "… and you may play lands from the top of your library": an ability of its own
+        # to phase since v0.155.0
+        "Radha, Heart of Keld",
+        # "… and at face-down creatures you don't control": another look, as little
+        "Lens of Clarity",
+    ],
 )
 def test_looking_at_your_top_card_is_information_alone(name):
     subs = [a.sub for a in _abilities(name)]
     assert subs.count("N18 information alone") == 1
-
-
-@pytest.mark.parametrize("name", ["Radha, Heart of Keld", "Lens of Clarity"])
-def test_a_look_whose_sentence_says_more_is_not_filed(name):
-    got = _abilities(name)
-    assert not [a for a in got if a.sub.startswith("N18")]
-    assert [a.sub for a in got if a.cls == cv.D] == ["D1 parked clause"]
-
-
-# invariant: phase's parse as it is; a failure means the parked clause can retire
-@pytest.mark.retirement_canary
-def test_phase_still_types_only_the_look_where_the_sentence_also_lets_you_play():
-    (face,) = testkit.test_phase_records("Radha, Heart of Keld")
-    statics = face["static_abilities"]
-    # a mode that says whose library (since phase v0.148.0) is a one-key record
-    modes = [m if isinstance(m := s["mode"], str) else next(iter(m)) for s in statics]
-    assert "MayLookAtTopOfLibrary" in modes
-    assert "TopOfLibraryCastPermission" not in modes
 
 
 HAND = {

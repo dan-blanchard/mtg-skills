@@ -40,23 +40,9 @@ from mtg_utils._card_ir.trees import _face_names, _text_only_trees
 from mtg_utils.testkit import test_card, test_phase_records, test_signals
 
 # ADR-0039 W7: the pins whose face has NO phase record at all (the missing_face
-# kind), each mapped to that face — the Aftermath back halves (Insult // Injury's,
-# Driven // Despair's, Spring // Mind's …) and the Tomb of Annihilation dungeon
-# phase never parses.
-_MISSING_FACE_PINS = {
-    "Insult // Injury": "Injury",
-    "Driven // Despair": "Despair",
-    "Appeal // Authority": "Authority",
-    "Tomb of Annihilation": "Tomb of Annihilation",
-    "Onward // Victory": "Victory",
-    "Spring // Mind": "Mind",
-    "Farm // Market": "Market",
-    "Leave // Chance": "Chance",
-    "Mouth // Feed": "Feed",
-    "Commit // Memory": "Memory",
-    "Prepare // Fight": "Fight",
-    "Start // Finish": "Finish",
-}
+# kind), each mapped to that face — the Tomb of Annihilation dungeon phase never
+# parses.
+_MISSING_FACE_PINS = {"Tomb of Annihilation": "Tomb of Annihilation"}
 # Pins whose row reads a back face phase does record: the face to build.
 _BACK_FACE_PINS = {
     "Invasion of New Capenna // Holy Frazzle-Cannon": "Holy Frazzle-Cannon",
@@ -131,6 +117,7 @@ def test_bridge_ids_are_unique():
     assert len(ids) == len(set(ids)), sorted(i for i in set(ids) if ids.count(i) > 1)
 
 
+# invariant: its helper or its table changed with phase v0.155.0, not what it asks
 def test_ledger_hygiene():
     """Every row is complete: a named retirement path, an authored census,
     at least one pin that resolves to a real card face, a known kind, and an id key that
@@ -551,6 +538,7 @@ _RESIDUE_KEYED = [
 ]
 
 
+# invariant: its helper or its table changed with phase v0.155.0, not what it asks
 @pytest.mark.parametrize(
     ("bridge", "pin"),
     _RESIDUE_KEYED,

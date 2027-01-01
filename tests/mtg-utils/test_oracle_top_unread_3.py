@@ -13,7 +13,6 @@ from mtg_utils._card_ir.crosswalk.reads import filter_predicates, iter_typed_nod
 from mtg_utils._card_ir.oracle import read_own_words
 from mtg_utils._card_ir.oracle.context import SELF, TRIGGERING, Named, ParseContext
 from mtg_utils._card_ir.oracle.oracle_condition import condition, lower
-from mtg_utils._card_ir.oracle.oracle_dispatch import read_line
 from mtg_utils._card_ir.oracle.oracle_effect.sequence import sentence
 from mtg_utils._card_ir.oracle.oracle_nom import whole
 from mtg_utils._card_ir.oracle.oracle_target import most_among
@@ -45,74 +44,29 @@ def _one(many: int = 1) -> dict:
 # ── What a Case has once it is solved (CR 702.169b, 702.169c) ────────────────
 
 
-# invariant: what solves a Case is typed beside it, and its static line is as before
+# invariant: phase says it since v0.155.0, and our part for it is gone
 @pytest.mark.parametrize(
-    ("name", "field", "at"),
+    ("name", "field", "waits"),
     [
-        ("Case of the Gateway Express", "static_abilities", 0),
-        ("Case of the Locked Hothouse", "static_abilities", 1),
-        ("Case of the Lost Witness", "static_abilities", 0),
+        ("Case of the Gateway Express", "static_abilities", [True]),
+        ("Case of the Gorgon's Kiss", "static_abilities", [True]),
+        ("Case of the Locked Hothouse", "static_abilities", [False, True, True]),
+        ("Case of the Lost Witness", "static_abilities", [True, True]),
+        ("Case of the Pilfered Proof", "replacements", [True]),
+        ("Case of the Ransacked Lab", "triggers", [True, False]),
+        ("Case of the Shifting Visage", "triggers", [False, True, False]),
     ],
 )
-def test_a_static_of_a_case_waits_until_it_is_solved(name, field, at):
+def test_phase_says_itself_that_a_case_must_be_solved(name, field, waits):
+    """Each node of the "Solved" line, and none of another line."""
     before, after = _records(name)
-    asked = [node["condition"] for node in after[field]]
-    assert asked[at] == SOLVED
-    assert [n for n, one in enumerate(asked) if one] == [at]
-    rest = [_but(_but(rec, "condition"), "solve_condition") for rec in (before, after)]
-    assert rest[0] == rest[1]
-
-
-def test_a_replacement_of_a_case_waits_until_it_is_solved():
-    before, after = _records("Case of the Pilfered Proof")
-    (gated,) = after["replacements"]
-    assert gated["condition"] == {"type": "OnlyIfStatic", "condition": SOLVED}
-    assert _but(after, "condition") == _but(before, "condition")
-
-
-def test_a_static_phase_took_for_an_instruction_is_one_again():
-    """Case of the Gorgon's Kiss is a 4/4 once solved: phase has it as an ability that
-    costs nothing."""
-    before, after = _records("Case of the Gorgon's Kiss")
-    ((taken,), (static,)) = before["abilities"], after["static_abilities"]
-    assert after["abilities"] == []
-    (held,) = taken["effect"]["static_abilities"]
-    assert static["modifications"] == held["modifications"]
-    assert (static["affected"], static["condition"]) == (SELF, SOLVED)
-
-
-def test_the_lines_above_the_solved_one_are_there_at_once():
-    _before, after = _records("Case of the Ransacked Lab")
-    (cheaper,) = after["static_abilities"]
-    assert cheaper["condition"] is None
-    draws, solves = after["triggers"]
-    assert draws["condition"] == SOLVED
-    assert solves["condition"] == {"type": "SolveConditionMet"}
-
-
-# invariant: phase gates these itself; the rule leaves them
-@pytest.mark.parametrize(
-    "name",
-    [
-        "Case of the Burning Masks",
-        "Case of the Filched Falcon",
-        "Case of the Stashed Skeleton",
-        "Case of the Uneaten Feast",
-    ],
-)
-def test_an_activated_ability_of_a_case_is_phases_own(name):
-    """CR 702.169d: phase limits who activates it, and we write nothing beside it."""
-    before, after = _records(name)
-    limits = [a.get("activation_restrictions") or [] for a in after["abilities"]]
-    assert {"type": "IsSolved"} in [limit for held in limits for limit in held]
-    assert after == before
-
-
-# invariant: refused before too, on a Case whose "To solve" phase reads
-@pytest.mark.parametrize("now", ["", "Landfall — ", "Solved: "])
-def test_another_word_in_front_waits_for_nothing(now):
-    assert _changed("Case of the Lost Witness", "Solved — ", "Solved — ")
-    assert not _changed("Case of the Lost Witness", "Solved — ", now)
+    assert _but(after, "solve_condition") == _but(before, "solve_condition")
+    asks = {
+        "static_abilities": SOLVED,
+        "replacements": {"type": "OnlyIfStatic", "condition": SOLVED},
+        "triggers": {"type": "EventTime", "condition": SOLVED},
+    }[field]
+    assert [node["condition"] == asks for node in after[field]] == waits
 
 
 # ── What solves a Case (CR 720.3a) ───────────────────────────────────────────
@@ -316,47 +270,14 @@ def _by_its_target(rec: dict) -> dict:
     return found
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 def test_the_spells_that_target_the_enchanted_player_cost_less():
-    before, after = _records("Infectious Curse")
-    was, now = (_by_its_target(rec)["mode"]["ModifyCost"] for rec in (before, after))
-    assert was["spell_filter"] is None
+    """Every spell was cheaper in phase's reading before v0.155.0."""
+    rec, same = _records("Infectious Curse")
     aims = {"type": "Targets", "filter": {"type": "AttachedTo"}}
-    assert now == {**was, "spell_filter": _of(["Card"], aims)}
-
-
-def test_the_spells_that_target_the_card_itself_are_as_phase_has_them():
-    """Accursed Witch, the other face of the very card."""
-    before, after = _records("Accursed Witch")
-    assert after == before
-    phases = _by_its_target(before)
-    ((_field, ours),) = read_line(
-        "Spells your opponents cast that target ~ cost {1} less to cast."
-    )
-    assert ours["mode"] == phases["mode"]
-    assert ours["affected"] == phases["affected"]
-
-
-@pytest.mark.parametrize(
-    "words",
-    [
-        "Spells you cast that target enchanted opponent cost {1} less to cast.",
-        "Spells you cast that target enchanted player cost {R} less to cast.",
-        "Spells you cast that target one or more creatures cost {1} less to cast.",
-        "Creature spells you cast that target enchanted player cost {1} less to cast.",
-    ],
-)
-def test_a_cost_told_otherwise_is_left(words):
-    assert read_line("Spells you cast that target ~ cost {1} less to cast.")
-    assert read_line(words) is None
-
-
-@pytest.mark.parametrize(
-    ("joint", "read"),
-    [("creature or planeswalker", True), ("creature and land", False)],
-)
-def test_a_spell_that_targets_one_of_two_kinds(joint, read):
-    words = f"Spells you cast that target a {joint} cost {{1}} less to cast."
-    assert (read_line(words) is not None) == read
+    less = _by_its_target(rec)["mode"]["ModifyCost"]
+    assert less["spell_filter"] == _of(["Card"], aims)
+    assert same == rec
 
 
 # ── Doors, gifts and counters: a deed or a thing that is counted ─────────────
@@ -601,20 +522,12 @@ def _times(rec: dict) -> tuple[dict | None, list[str]]:
     return given.get("constraint"), ["parked"] * parked
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 def test_the_trigger_it_hands_out_works_twice_each_turn():
-    before, after = _records("Nadu, Winged Wisdom")
-    assert _times(before)[0] is None
-    assert _times(before)[1]
-    assert _times(after) == ({"type": "MaxTimesPerTurn", "max": 2}, [])
-
-
-@pytest.mark.parametrize(
-    "now", ["only twice each game", "only twice", "only on your turn"]
-)
-def test_another_limit_is_left(now):
-    was = "only twice each turn"
-    assert _changed("Nadu, Winged Wisdom", was, was)
-    assert not _changed("Nadu, Winged Wisdom", was, now)
+    """The limit was words behind what it does before v0.155.0."""
+    rec, same = _records("Nadu, Winged Wisdom")
+    assert _times(rec) == ({"type": "MaxTimesPerTurn", "max": 2}, [])
+    assert same == rec
 
 
 # invariant: refused: the limit is there
@@ -693,54 +606,38 @@ def test_what_else_went_to_a_graveyard_since_was_not_destroyed(kind, still):
 # ── What each opponent chooses and sacrifices ────────────────────────────────
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 def test_each_opponent_sacrifices_the_one_they_chose():
-    """Fatal Grudge: the chooser is who sacrifices, as phase says it on both parts of
-    Global Ruin, and the card is yours to draw."""
-    before, after = _records("Fatal Grudge")
-    was = _bodies(before)
-    chooses, sacrifices, draws = _bodies(after)
-    assert chooses["effect"] == was[0]["effect"]
-    assert sacrifices["effect"] == {
-        "type": "Sacrifice",
-        "target": PARENT,
-        "count": _one(),
-    }
-    scopes = [b.get("player_scope") for b in (chooses, sacrifices, draws)]
-    assert scopes == [{"type": "Opponent"}, {"type": "Opponent"}, None]
-    both = _bodies(_records("Global Ruin")[0])[:2]
-    assert [b["player_scope"] for b in both] == [{"type": "All"}] * 2
-
-
-@pytest.mark.parametrize(
-    "now", ["and exiles it", "and sacrifices them", "and sacrifices another"]
-)
-def test_what_else_is_done_with_it_is_left(now):
-    was = "and sacrifices it"
-    assert _changed("Fatal Grudge", was, was)
-    assert not _changed("Fatal Grudge", was, now)
-
-
-@pytest.mark.parametrize(
-    ("whose", "read"), [("a creature they control", True), ("a creature", False)]
-)
-def test_the_one_each_chooses_is_their_own(whose, read):
-    words = f"each opponent chooses {whose} and sacrifices it"
-    assert (sentence(ParseContext(), words) is not None) == read
+    """Fatal Grudge: each opponent sacrifices, by their own choice (CR 701.21a), one
+    that shares a type with what you sacrificed, and the card is yours to draw (phase's
+    own since v0.155.0)."""
+    rec, same = _records("Fatal Grudge")
+    assert same == rec
+    sacrifices, draws = _bodies(rec)
+    (shares,) = sacrifices["effect"]["target"]["properties"]
+    assert sacrifices["effect"]["type"] == "Sacrifice"
+    assert shares["type"] == "SharesQuality"
+    assert (shares["quality"], shares["reference"]) == (
+        "CardType",
+        {"type": "CostPaidObject"},
+    )
+    assert [b.get("player_scope") for b in (sacrifices, draws)] == [
+        {"type": "Opponent"},
+        None,
+    ]
 
 
 # ── Phase's own reading of these cards, as it stands ─────────────────────────
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.retirement_canary
 @pytest.mark.parametrize(
     "name",
     [
-        "Fatal Grudge",
         "Freelance Muscle",
         "Hide in Plain Sight",
-        "Infectious Curse",
         "Koya, Death from Above",
-        "Nadu, Winged Wisdom",
         "Necromantic Selection",
         "Sorin, Lord of Innistrad",
         "Zero Point Ballad",
@@ -751,23 +648,3 @@ def test_phase_still_reads_it_otherwise_canary(name):
     ``our-parser-rules.tsv`` says so."""
     before, after = _records(name)
     assert after != before, f"RETIRE-READY — {name}"
-
-
-# invariant: a canary: it fails once phase gates them
-@pytest.mark.retirement_canary
-@pytest.mark.parametrize(
-    "name",
-    [
-        "Case of the Gateway Express",
-        "Case of the Gorgon's Kiss",
-        "Case of the Locked Hothouse",
-        "Case of the Lost Witness",
-        "Case of the Pilfered Proof",
-    ],
-)
-def test_phase_still_drops_the_solved_of_a_static_canary(name):
-    """RETIRE-READY when it fails: phase's main has the form since 2026-12-26 (#12853),
-    and the pin that brings it retires our part for statics and replacements."""
-    (before,) = (rec for rec in test_phase_records(name) if rec["name"] == name)
-    said = json.dumps([before["static_abilities"], before["replacements"]])
-    assert '"SourceIsSolved"' not in said, f"RETIRE-READY — {name}"

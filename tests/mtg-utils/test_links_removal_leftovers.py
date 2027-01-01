@@ -234,12 +234,13 @@ def test_a_creature_hand_back_on_leaving_is_an_exile_until_it_leaves():
 @pytest.mark.retirement_canary
 def test_energy_paid_damage_canary():
     """ "Choose target creature. You get {E}{E}{E}, then you may pay any amount of
-    {E}. It deals that much damage": phase reads the amount as a trigger's event
-    and the victim as its source. The stage makes it three damage to the target."""
+    {E}. It deals that much damage": phase reads the amount as a trigger's event (and
+    the victim as its source, before v0.155.0). The stage makes it three damage to the
+    target."""
     for name in ("Galvanic Discharge", "Harnessed Lightning"):
         (rec,) = test_phase_records(name)
         body = rec["abilities"][0]["sub_ability"]["sub_ability"]["sub_ability"]
-        assert body["effect"]["target"]["type"] == "TriggeringSource", (
+        assert body["effect"]["amount"]["qty"]["type"] == "EventContextAmount", (
             "misparsed_shapes energy-paid damage: RETIRE-READY — delete its row "
             "and this canary."
         )

@@ -139,8 +139,8 @@ def test_a_fixed_loss_stands():
         ("Condemn", "theirs", LIMITED, -1.84),
         ("Condemn", "theirs", BRAWL, -1.66),
         # what a cost gave up: a nonland card's mana value, 3.01
-        ("Blast of Genius", "theirs", LIMITED, 1.88),
-        ("Blast of Genius", "theirs", BRAWL, 1.24),
+        ("Blast of Genius", "aimed", LIMITED, 1.88),
+        ("Blast of Genius", "aimed", BRAWL, 1.24),
         # no Brawl count of Shrines: itself, two life, on each upkeep it is out
         ("Honden of Cleansing Fire", "yours", BRAWL, 2.64),
         # two life for each creature of yours

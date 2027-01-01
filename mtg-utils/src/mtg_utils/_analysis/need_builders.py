@@ -1059,7 +1059,7 @@ def _event_need(
         return None
     if event == "life_lost" and scope == "you":
         return None  # a self-life-loss watcher is fed by its own costs; not a need
-    if event == "life_lost" and trigger_turn_constraint(node) in _OPPONENT_TURN_GATES:
+    if event == "life_lost" and _on_their_turns(node):
         # "Whenever an opponent loses life for the first time during each of
         # their turns" (Valgavoth, Harrower of Souls): the makers that fire on
         # an OPPONENT'S turn — a trigger watching what opponents do (Rug of
@@ -1076,8 +1076,17 @@ def _event_need(
     return Need("event", label, desc, keys=keys)
 
 
-#: A trigger's turn gates that fire on opponents' turns (phase's ``constraint``).
-_OPPONENT_TURN_GATES = frozenset({"OncePerOpponentPerTurn", "OnlyDuringOpponentsTurn"})
+def _on_their_turns(node: TypedMirrorNode) -> bool:
+    """Whether the trigger ``node`` watches what an opponent does on their own turn:
+    phase's ``constraint``, or beside a first time each turn its ``condition``, the turn
+    of the player the event is about (since phase v0.155.0)."""
+    if trigger_turn_constraint(node) == "OnlyDuringOpponentsTurn":
+        return True
+    asked = getattr(node, "condition", None)
+    return (
+        tag_of(asked) == "DuringPlayersTurn"
+        and tag_of(getattr(asked, "player", None)) == "TriggeringPlayer"
+    )
 
 
 def _own_damage_grant_need(desc: str) -> Need:

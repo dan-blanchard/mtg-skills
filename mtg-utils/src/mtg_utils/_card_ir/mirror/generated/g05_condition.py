@@ -24,9 +24,9 @@ from mtg_utils._card_ir.mirror.runtime import (
 if TYPE_CHECKING:
     from mtg_utils._card_ir.mirror.generated.g03_activation_restricti import (
         U_additional_filter,
-        U_attacker,
     )
-    from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
+    from mtg_utils._card_ir.mirror.generated.g04_attacker import (
+        U_attacker,
         U_color,
         U_colors,
     )
@@ -42,7 +42,7 @@ if TYPE_CHECKING:
         S_filter,
         U_filter,
     )
-    from mtg_utils._card_ir.mirror.generated.g10_inner import (
+    from mtg_utils._card_ir.mirror.generated.g10_host import (
         U_inner,
         U_lhs,
     )
@@ -50,7 +50,7 @@ if TYPE_CHECKING:
         S_or_trigger,
         U_origin_constraint,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_player import (
+    from mtg_utils._card_ir.mirror.generated.g12_permission import (
         U_player,
     )
     from mtg_utils._card_ir.mirror.generated.g15_recipient import (
@@ -59,7 +59,7 @@ if TYPE_CHECKING:
         U_scaling,
         U_scope,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_selection_constraint import (
+    from mtg_utils._card_ir.mirror.generated.g16_segment import (
         U_source,
         U_step_owner,
         U_subject,
@@ -915,6 +915,11 @@ class T_condition__Static(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_condition__TappedByAttackDeclaration(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "TappedByAttackDeclaration"
+
+
+@dataclass(frozen=True)
 class T_condition__TargetHasKeywordInstead(TypedMirrorNode):
     _tag: ClassVar[str | None] = "TargetHasKeywordInstead"
     keyword: str | MirrorVariant
@@ -1291,6 +1296,7 @@ type U_condition = (
     | T_condition__SpeedGE
     | T_condition__SpellTargetsFilter
     | T_condition__Static
+    | T_condition__TappedByAttackDeclaration
     | T_condition__TargetHasKeywordInstead
     | T_condition__TargetMatchesFilter
     | T_condition__TargetSharesNameWithOtherExiledThisWay

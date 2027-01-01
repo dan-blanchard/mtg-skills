@@ -271,20 +271,14 @@ def test_an_up_to_is_the_controllers_option(name, verb):
     assert all(k.optional for k in links)
 
 
-def test_known_wrong_inscribed_tablets_put_reads_optional():
-    """KNOWN WRONG (the backlog, beside G69's Cavalier of Thorns and Hit It!):
-    "{1}, {T}, Sacrifice this artifact: Reveal the top five cards of your
-    library. Put a land card from among them into your hand and the rest on
-    the bottom of your library in a random order. If you didn't put a card
-    into your hand this way, draw a card." has no "may", "up to" or "any
-    number", but phase types the put as the "up to" of "You may reveal a land
-    card from among them", so with L10 deleted the link reads ``optional``.
-    No number moves (an activated one-shot: card draw reads ``optional`` as
-    unconditional either way). Fails once a ``misparsed_shapes`` row tells
-    the two forms apart."""
+# invariant: phase says it since v0.155.0, and the base has that pin
+def test_a_put_from_among_them_is_no_option():
+    """ "Put a land card from among them into your hand" (Inscribed Tablet) has no "may",
+    "up to" or "any number": phase types no "up to" since v0.155.0, where it had the
+    put as the one of "You may reveal a land card from among them"."""
     links = [k for k in _links("Inscribed Tablet", legacy.DRAW) if k.verb == "Dig"]
     assert links
-    assert all(k.optional for k in links)
+    assert not any(k.optional for k in links)
 
 
 def test_a_triggers_may_is_held_where_the_record_writes_it():

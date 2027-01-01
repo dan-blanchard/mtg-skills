@@ -69,15 +69,6 @@ if TYPE_CHECKING:
     from mtg_utils._analysis.links.deaths import DeathLink
     from mtg_utils._card_ir.crosswalk import AbilityUnit, ConceptTree
 
-#: Removal whose condition phase drops whole, leaving no condition node and no
-#: filter predicate (v0.104.0): Winnow destroys its target only "if another
-#: permanent with the same name is on the battlefield", so it reads as the
-#: conditional answer it is. Gated on the drop — a unit that carries a condition
-#: reads it itself — and retired by ``test_winnow_condition_dropped_canary`` once
-#: phase types the clause. The only commander-legal card of its shape (census
-#: 2026-10-24: "with the same name" over every card the read scores).
-_CONDITION_DROPPED = frozenset({"Winnow"})
-
 
 @dataclass(frozen=True)
 class _Answer:
@@ -302,9 +293,7 @@ def _delivery_kind(link: DeathLink, units: Sequence[AbilityUnit]) -> str:
     return "static"
 
 
-def _answer(
-    card: dict, trees: Sequence[ConceptTree], links: list[DeathLink]
-) -> _Answer:
+def _answer(trees: Sequence[ConceptTree], links: list[DeathLink]) -> _Answer:
     """One answer off the links of one instruction (:func:`_answer_links`)."""
     link = links[0]
     tree = next((t for t in trees if t.name == link.card), None)
@@ -323,8 +312,7 @@ def _answer(
         conditional=link.conditional
         or link.cast_elsewhere
         or _needs_your_creature(link)
-        or any(_names_a_condition(t) for t in link.narrowed)
-        or card.get("name") in _CONDITION_DROPPED,
+        or any(_names_a_condition(t) for t in link.narrowed),
         amount=link.amount,
         kind=kind,
         instant=instant,
@@ -343,7 +331,7 @@ def _answers(card: dict) -> list[_Answer]:
     """The card's answers: its removal on the links (:func:`_answer_links`),
     and, hand-written, the spells it counters (:func:`_counter_answers`)."""
     trees = trees_for(card, bulk=card)
-    out = [_answer(card, trees, links) for links in _answer_links(card, trees)]
+    out = [_answer(trees, links) for links in _answer_links(card, trees)]
     out.extend(_counter_answers(signal_trees_for(card, bulk=card)))
     return out
 

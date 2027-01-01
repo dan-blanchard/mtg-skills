@@ -74,6 +74,7 @@ from mtg_utils._analysis.links.token_counts import (
 )
 from mtg_utils._card_ir.crosswalk.reads import (
     PROTECTIVE_KEYWORDS,
+    adds_creature_type,
     amount_factor,
     earthbend_effects,
     effect_is_delayed,
@@ -1595,14 +1596,12 @@ def _counted_by(put: object, field: str = "count") -> tuple[str, int]:
     return (key, times) if key else ("", 1)
 
 
-def _set_size(mods: Sequence[object]) -> int | None:
+def _set_size(static: object) -> int | None:
     """The power plus toughness a static sets on what it makes a creature, ``None``
     where it makes none or sets no fixed one."""
-    if not any(
-        tag_of(mod) == "AddType" and getattr(mod, "core_type", None) == "Creature"
-        for mod in mods
-    ):
+    if not adds_creature_type(static):
         return None
+    mods = list_field(static, "modifications")
     sides = {tag_of(mod): getattr(mod, "value", None) for mod in mods}
     power, toughness = sides.get("SetPower"), sides.get("SetToughness")
     if not isinstance(power, int) or not isinstance(toughness, int):
@@ -1735,7 +1734,7 @@ def _animated_bodies(
     out: list[MadeBodyLink] = []
     for node, static, lasts, target in found:
         mods = list_field(static, "modifications")
-        size = _set_size(mods)
+        size = _set_size(static)
         by_x = size is None and bool(itself) and _sized_by_x(mods)
         by_count = "" if size is not None or by_x else _sized_by_a_count(mods)
         if size is None and not (by_x or by_count):

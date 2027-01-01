@@ -1126,7 +1126,7 @@ def _recipient(read: _Read, node: TypedMirrorNode) -> object:
     of a second instruction is the any target the spell or ability has already taken
     (Arrow Storm's raid, Brimstone Volley's morbid)."""
     recipient = damage_recipient(node)
-    if tag_of(recipient) != "ParentTarget":
+    if tag_of(recipient) not in ("ParentTarget", "ParentTargetSlot"):
         return recipient
     for effect in read.unit.effects:
         if effect.node is node:
@@ -1213,11 +1213,17 @@ def _pays_life(cost: object) -> TypedMirrorNode | None:
     )
 
 
-def _board_count(count: object) -> str:
-    """What a counted amount counts where a board carries it, the read the
-    mana and removal links take (``mana._counts``)."""
+def _board_count(count: object, whose: str) -> str:
+    """What a counted amount counts where a board carries it, the read the mana and
+    removal links take (``mana._counts``), or the cards in the hand of the opponent
+    whose life it is (Stormbreath Dragon: ``HandSize`` of the ``ScopedPlayer`` since
+    phase v0.155.0)."""
     from mtg_utils._analysis.links.mana import _counts
 
+    hand = getattr(count, "qty", None) if tag_of(count) == "Ref" else None
+    of_theirs = tag_of(getattr(hand, "player", None)) == "ScopedPlayer"
+    if whose == "theirs" and tag_of(hand) == "HandSize" and of_theirs:
+        return "their_hand"
     return _counts(count)
 
 
@@ -1308,7 +1314,7 @@ def _link(
     each = base[0] if base[1] == "fixed" and amount is None else None
     repeat = effect_wrapper_field(read.root, step.node, "repeat_for")
     counted = repeat if each is not None else count
-    board_count = _board_count(counted) if amount is None else ""
+    board_count = _board_count(counted, whose) if amount is None else ""
     if kind == "counted" and (not board_count or verb in LIFE_TOKENS):
         more.update(_counted_amount(read, step, counted))
     node = step.node

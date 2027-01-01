@@ -175,9 +175,9 @@ def _counters(q: Any, said: _Said) -> bool:  # noqa: ANN401
     asked = cast("Any", getattr(said.unit.node, "condition", None))
     if tag_of(asked) in ("HadCounters", "HasCounters"):
         return getattr(asked, "counter_type", None) == kind
-    own = tag_of(q.scope) == "Source"
+    own, its = tag_of(q.scope) == "Source", tag_of(q.scope) == "EventSource"
     watched = getattr(said.unit.node, "valid_card", None)
-    if own and not _names_itself(watched) and "Counters" in _asks(watched):
+    if (own or its) and not _names_itself(watched) and "Counters" in _asks(watched):
         return True
     if own and _enters_with(said.tree, kind):
         return True

@@ -4,7 +4,7 @@ Codegen'd from ``tests/fixtures/phase_mirror_schema.json`` by
 ``mtg_utils._card_ir.mirror.codegen`` (run via ``build-card-ir-substrate``).
 
 Part of the generated typed-mirror package (see this directory's
-``__init__.py``). This module holds content keys ``player`` .. ``prop`` (14
+``__init__.py``). This module holds content keys ``permission`` .. ``prop`` (16
 keys).
 
 Class naming: ``S_<ckey>`` for a struct shape, ``T_<ckey>__<tag>`` for a tagged
@@ -23,11 +23,20 @@ from mtg_utils._card_ir.mirror.runtime import (
 )
 
 if TYPE_CHECKING:
-    from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
+    from mtg_utils._card_ir.mirror.generated.g03_activation_restricti import (
+        U_alt_ability_cost,
+    )
+    from mtg_utils._card_ir.mirror.generated.g04_attacker import (
+        S_cast_cost_modifier,
         U_attr,
+        U_card_filter,
         U_colors,
     )
+    from mtg_utils._card_ir.mirror.generated.g06_conditional_enter_wi import (
+        U_cost,
+    )
     from mtg_utils._card_ir.mirror.generated.g07_costs import (
+        S_data,
         U_count,
         U_depth,
     )
@@ -35,8 +44,11 @@ if TYPE_CHECKING:
         U_exclude,
         U_filter,
         U_filters,
+        U_graveyard_replacement,
     )
-    from mtg_utils._card_ir.mirror.generated.g10_inner import (
+    from mtg_utils._card_ir.mirror.generated.g10_host import (
+        U_inner,
+        U_invalidation,
         U_land_filter,
     )
     from mtg_utils._card_ir.mirror.generated.g11_modifications import (
@@ -53,7 +65,7 @@ if TYPE_CHECKING:
         U_relation,
         U_scope,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_selection_constraint import (
+    from mtg_utils._card_ir.mirror.generated.g16_segment import (
         U_source,
     )
     from mtg_utils._card_ir.mirror.generated.g17_target import (
@@ -82,6 +94,61 @@ class S_profile(TypedMirrorNode):
 
 
 # --- tagged shapes (discriminated enum nodes) ---
+
+
+@dataclass(frozen=True)
+class T_permission__ExileWithAltCost(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "ExileWithAltCost"
+    cost: U_cost
+
+
+@dataclass(frozen=True)
+class T_permission__Foretold(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Foretold"
+    cost: U_cost
+    turn_foretold: int
+
+
+@dataclass(frozen=True)
+class T_permission__PlayFromExile(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "PlayFromExile"
+    duration: str | MirrorVariant
+    granted_to: int
+    alt_ability_cost: U_alt_ability_cost = MISSING
+    card_filter: U_card_filter = MISSING
+    cast_cost_modifier: S_cast_cost_modifier = MISSING
+    frequency: str = MISSING
+    graveyard_replacement: U_graveyard_replacement = MISSING
+    invalidation: U_invalidation = MISSING
+    land_enter_tapped: str = MISSING
+    mana_spend_permission: str = MISSING
+    mode: str = MISSING
+    play_window: MirrorVariant = MISSING
+    provenance: str = MISSING
+    single_use: bool = MISSING
+    without_paying_mana_cost: bool = MISSING
+
+
+@dataclass(frozen=True)
+class T_permission__Plotted(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Plotted"
+    turn_plotted: int
+
+
+@dataclass(frozen=True)
+class T_pile_source__Battlefield(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Battlefield"
+
+
+@dataclass(frozen=True)
+class T_pile_source__ExiledThisWay(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "ExiledThisWay"
+
+
+@dataclass(frozen=True)
+class T_pile_source__RevealedFromLibraryTop(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "RevealedFromLibraryTop"
+    data: S_data | MirrorVariant
 
 
 @dataclass(frozen=True)
@@ -136,6 +203,11 @@ class T_player__DeclaredPlayer(TypedMirrorNode):
 class T_player__DefendingPlayer(TypedMirrorNode):
     _tag: ClassVar[str | None] = "DefendingPlayer"
     reading: str = MISSING
+
+
+@dataclass(frozen=True)
+class T_player__EventTargetController(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "EventTargetController"
 
 
 @dataclass(frozen=True)
@@ -479,6 +551,13 @@ class T_position__Top(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_power__ClampMin(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "ClampMin"
+    inner: U_inner
+    minimum: int
+
+
+@dataclass(frozen=True)
 class T_power__Fixed(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Fixed"
     value: int
@@ -626,9 +705,32 @@ class T_prop__AttackedThisTurn(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_prop__Attacking(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Attacking"
+
+
+@dataclass(frozen=True)
+class T_prop__Blocking(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Blocking"
+
+
+@dataclass(frozen=True)
 class T_prop__CastFromZone(TypedMirrorNode):
     _tag: ClassVar[str | None] = "CastFromZone"
     zone: str
+
+
+@dataclass(frozen=True)
+class T_prop__ColorCount(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "ColorCount"
+    comparator: str
+    count: int
+
+
+@dataclass(frozen=True)
+class T_prop__ControllerMatches(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "ControllerMatches"
+    player: U_player
 
 
 @dataclass(frozen=True)
@@ -718,6 +820,17 @@ class T_prop__ZoneChangedThisTurn(TypedMirrorNode):
 
 # --- discriminated-union aliases (one per tagged content_key) ---
 
+type U_permission = (
+    T_permission__ExileWithAltCost
+    | T_permission__Foretold
+    | T_permission__PlayFromExile
+    | T_permission__Plotted
+)
+type U_pile_source = (
+    T_pile_source__Battlefield
+    | T_pile_source__ExiledThisWay
+    | T_pile_source__RevealedFromLibraryTop
+)
 type U_player = (
     T_player__All
     | T_player__AllExcept
@@ -728,6 +841,7 @@ type U_player = (
     | T_player__ControlsCount
     | T_player__DeclaredPlayer
     | T_player__DefendingPlayer
+    | T_player__EventTargetController
     | T_player__GrantingObjectCaster
     | T_player__InstallTarget
     | T_player__Opponent
@@ -790,7 +904,13 @@ type U_position = (
     | T_position__NthFromTop
     | T_position__Top
 )
-type U_power = T_power__Fixed | T_power__Quantity | T_power__Ref | T_power__Variable
+type U_power = (
+    T_power__ClampMin
+    | T_power__Fixed
+    | T_power__Quantity
+    | T_power__Ref
+    | T_power__Variable
+)
 type U_pregame_color_choice = T_pregame_color_choice__Colors
 type U_printed = T_printed__Cost
 type U_produced = (
@@ -813,7 +933,11 @@ type U_produced = (
 type U_prop = (
     T_prop__Another
     | T_prop__AttackedThisTurn
+    | T_prop__Attacking
+    | T_prop__Blocking
     | T_prop__CastFromZone
+    | T_prop__ColorCount
+    | T_prop__ControllerMatches
     | T_prop__EnchantedBy
     | T_prop__EnteredThisTurn
     | T_prop__FaceDown

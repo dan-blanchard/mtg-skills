@@ -16,6 +16,7 @@ from mtg_utils._card_ir.oracle import (
     walk,
     write_over_phase,
 )
+from mtg_utils._card_ir.shape_compat import restore_renamed_shapes
 from mtg_utils.testkit import test_phase_records
 
 pytestmark = pytest.mark.usefixtures("no_trees")
@@ -174,20 +175,28 @@ def _written(name: str) -> tuple[dict, dict]:
     return rec, read_own_words(rec)
 
 
-@pytest.mark.parametrize(
-    ("name", "mode", "affected"),
-    [
-        ("Hobble", "CantBlock", ENCHANTED),
-        ("Kirtar's Desire", "CantBlock", ENCHANTED),
-        ("Void Winnower", "CantBlock", _typed(["Creature"], "Opponent", EVEN)),
-    ],
-)
-def test_a_static_of_others_is_not_the_cards_own(name, mode, affected):
+@pytest.mark.parametrize("name", ["Hobble", "Kirtar's Desire"])
+def test_a_static_of_others_on_two_cards_is_left(name):
+    """ "Enchanted creature can't block if it's black", which phase has of the card
+    itself: two cards are no pattern for a line of ``assembly.WRITES_OVER`` (the third,
+    Void Winnower, is phase's own since v0.155.0), and the line is told."""
     was, now = _written(name)
-    pairs = zip(was["static_abilities"], now["static_abilities"], strict=True)
-    ((before, after),) = [(a, b) for a, b in pairs if a != b]
-    assert (before["mode"], before["affected"]) == (mode, SELF)
-    assert after == {**before, "affected": affected}
+    assert was["static_abilities"] == now["static_abilities"]
+    (line,) = (held for held in was["static_abilities"] if held["mode"] == "CantBlock")
+    assert line["affected"] == SELF
+    assert [read.words for read in beside_phase(was) if read.differ] == [
+        line["description"]
+    ]
+
+
+# invariant: phase says it since v0.155.0, and the base has that pin
+def test_phase_says_which_creatures_cannot_block():
+    """Void Winnower: "Your opponents can't block with creatures with even mana
+    values", the card's own line in phase's reading before v0.155.0."""
+    was, now = _written("Void Winnower")
+    (line,) = [held for held in was["static_abilities"] if held["mode"] == "CantBlock"]
+    assert line["affected"] == _typed(["Creature"], "Opponent", EVEN)
+    assert line in now["static_abilities"]
 
 
 def test_whose_damage_is_doubled():
@@ -197,58 +206,63 @@ def test_whose_damage_is_doubled():
     assert after == {**before, "damage_source_filter": _typed([], "You", ODD)}
 
 
-def _of_hobble(**held) -> dict:
-    (rec,) = copy.deepcopy(test_phase_records("Hobble"))
-    rec["static_abilities"][1].update(held)
+def _of_obosh(**held) -> dict:
+    (rec,) = copy.deepcopy(test_phase_records("Obosh, the Preypiercer"))
+    rec["replacements"][0].update(held)
     return rec
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     "held",
     [
-        {"mode": "CantAttack"},
-        {"condition": None},
-        {"characteristic_defining": True},
-        {"modifications": [{"type": "AddKeyword", "keyword": "Flying"}]},
+        {"event": "DealtDamage"},
+        {"damage_modification": {"type": "Triple"}},
+        {"combat_scope": "CombatOnly"},
     ],
     ids=lambda held: next(iter(held)),
 )
 def test_a_second_field_of_a_line_stops_the_write(held):
-    """Hobble with one field more spoiled: nothing is written, and the line is told."""
-    rec = _of_hobble(**held)
+    """Obosh with one field more spoiled: nothing is written, and the line is told."""
+    rec = _of_obosh(**held)
     was = copy.deepcopy(rec)
     assert not write_over_phase(rec)
     assert rec == was
     assert [read.words for read in beside_phase(rec) if read.in_more] == [
-        "Enchanted creature can't block if it's black."
+        rec["oracle_text"].split("\n")[-1]
     ]
-    assert write_over_phase(_of_hobble())
+    assert write_over_phase(_of_obosh())
 
 
-def test_a_static_of_another_group_than_was_read_is_left():
-    rec = _of_hobble(affected=_typed(["Creature"], "You"))
+# invariant: held before, asked of another card now
+def test_a_line_of_another_group_than_was_read_is_left():
+    rec = _of_obosh(damage_source_filter=_typed(["Creature"], "You"))
     assert not write_over_phase(rec)
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 def test_a_line_of_more_nodes_than_were_read_is_left():
-    rec = _of_hobble()
-    rec["static_abilities"].append(copy.deepcopy(rec["static_abilities"][1]))
+    rec = _of_obosh()
+    rec["replacements"].append(copy.deepcopy(rec["replacements"][0]))
     assert not write_over_phase(rec)
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 def test_a_line_printed_twice_is_left():
     """Which node is of which line is not told then."""
-    rec = _of_hobble()
-    rec["oracle_text"] += "\nEnchanted creature can't block if it's black."
+    rec = _of_obosh()
+    rec["oracle_text"] += "\n" + rec["oracle_text"].split("\n")[-1]
     assert not write_over_phase(rec)
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 def test_a_line_that_is_not_printed_is_left():
-    rec = _of_hobble()
-    rec["oracle_text"] += " This is no line of Hobble's."
+    rec = _of_obosh()
+    rec["oracle_text"] += " This is no line of Obosh's."
     assert not write_over_phase(rec)
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 def test_two_nodes_of_one_line_are_both_compared():
     """Stasis Cocoon's two nodes hold the card itself in three places, one of them in
     the mode's own filter: no line of the table names both fields."""
@@ -259,7 +273,6 @@ def test_two_nodes_of_one_line_are_both_compared():
             "affected",
             "source_filter",
         ]
-        assert read.in_more
         assert not write_over_phase(copy.deepcopy(rec))
 
 
@@ -416,7 +429,7 @@ DIES = {"mode": "ChangesZone", "origin": "Battlefield", "destination": "Graveyar
     ],
 )
 def test_an_event_of_one_object_is_read_as_phase_has_it(name):
-    (rec,) = test_phase_records(name)
+    rec = restore_renamed_shapes(test_phase_records(name)[0])
     read = [(oracle_trigger.event_of(t["description"]), t) for t in rec["triggers"]]
     said = [(event, trig) for event, trig in read if event is not None]
     assert said
@@ -450,6 +463,7 @@ def test_an_event_with_a_word_left_has_no_fields(words, left):
     assert oracle_trigger.event_of(left) is None
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     ("name", "fields"),
     [
@@ -459,14 +473,6 @@ def test_an_event_with_a_word_left_has_no_fields(words, left):
                 **DIES,
                 "valid_card": FLIER,
                 "condition": {"type": "DealtDamageBySourceThisTurn"},
-            },
-        ),
-        (
-            "Unscythe, Killer of Kings",
-            {
-                **DIES,
-                "valid_card": _typed(["Creature"]),
-                "condition": {"type": "DealtDamageThisTurnBySource", "source": HOST},
             },
         ),
         ("Darksteel Garrison", {"mode": "Taps", "valid_card": HOST}),
@@ -485,6 +491,17 @@ def test_an_event_phase_left_as_words(name, fields):
     assert {k: v for k, v in now.items() if k != "triggers"} == {
         k: v for k, v in was.items() if k != "triggers"
     }
+
+
+def test_phase_reads_who_dealt_the_damage():
+    """Unscythe, Killer of Kings: "a creature dealt damage by equipped creature this
+    turn dies", an event phase left as words before v0.155.0."""
+    rec = restore_renamed_shapes(test_phase_records("Unscythe, Killer of Kings")[0])
+    (trig,) = rec["triggers"]
+    held = {"type": "DealtDamageThisTurnBySource", "source": HOST}
+    assert {field: trig[field] for field in DIES} == DIES
+    assert trig["valid_card"] == _typed(["Creature"])
+    assert trig["condition"] == held
 
 
 @pytest.mark.parametrize(
@@ -547,6 +564,7 @@ def test_a_trigger_wrong_in_more_than_its_event_is_left(spoil):
     assert rec == was
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     ("name", "fields"),
     [
@@ -554,7 +572,6 @@ def test_a_trigger_wrong_in_more_than_its_event_is_left(spoil):
         ("Trophy Hunter", {"valid_card": _typed(["Creature"])}),  # no "with flying"
         ("Trophy Hunter", {"origin": "Hand"}),
         ("Trophy Hunter", {"destination": "Exile"}),
-        ("Unscythe, Killer of Kings", {"valid_card": SELF}),
         ("Darksteel Garrison", {"valid_card": SELF}),
     ],
 )
@@ -610,7 +627,7 @@ ON_A_HEAD = assembly.WriteOver(
 
 
 def _sengir(**wrong: object) -> tuple[dict, dict]:
-    (rec,) = copy.deepcopy(test_phase_records("Sengir Vampire"))
+    rec = restore_renamed_shapes(test_phase_records("Sengir Vampire")[0])
     (trig,) = rec["triggers"]
     trig.update(wrong)
     return rec, trig
@@ -757,16 +774,6 @@ def test_a_rule_writes_in_a_deeper_body_too(name, words, line, second):
 
 
 @pytest.mark.retirement_canary
-@pytest.mark.parametrize("name", ["Hobble", "Kirtar's Desire", "Void Winnower"])
-def test_a_static_of_others_canary(name):
-    (rec,) = test_phase_records(name)
-    assert SELF in [node["affected"] for node in rec["static_abilities"]], (
-        f"phase types whom {name}'s line is about: close the note to phase, and take the "
-        "line of `assembly.WRITES_OVER` out where no card needs it"
-    )
-
-
-@pytest.mark.retirement_canary
 def test_whose_damage_is_doubled_canary():
     (rec,) = test_phase_records("Obosh, the Preypiercer")
     assert "damage_source_filter" not in rec["replacements"][0], (
@@ -775,12 +782,12 @@ def test_whose_damage_is_doubled_canary():
     )
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.retirement_canary
 @pytest.mark.parametrize(
     "name",
     [
         "Trophy Hunter",
-        "Unscythe, Killer of Kings",
         "Darksteel Garrison",
     ],
 )

@@ -1938,6 +1938,10 @@ def _host_token(prop: object) -> str | None:
 _HOSTS = ("Creature", "Permanent")
 
 
+#: The states in combat a "non" in front of them asks the other way round.
+_IN_THE_FIGHT = frozenset({"Attacking", "Blocking"})
+
+
 def _narrowing_token(prop: object) -> str:
     """One filter predicate as a token: its tag, with the colour, keyword or
     supertype it names, or the comparison it makes; a counter comparison with
@@ -1955,6 +1959,9 @@ def _narrowing_token(prop: object) -> str:
         # "Choose up to one creature. Destroy the rest." (Duneblast): all but
         # the one its player chose (phase's ``Not{InTrackedSet}``)
         return "Not:chosen"
+    if tag == "Not" and (state := tag_of(getattr(prop, "prop", None))) in _IN_THE_FIGHT:
+        # "target nonattacking creature" (Alarum), its state now and no kind it is
+        return f"Non:{state}"
     if _all_but_its_host(prop):
         return ALL_BUT_ITS_HOST
     if (

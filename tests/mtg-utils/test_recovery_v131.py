@@ -337,16 +337,29 @@ def _raw_effects(name: str, tag: str) -> list[dict]:
     return out
 
 
+# invariant: phase says it since v0.155.0, and the base has that pin
+@pytest.mark.parametrize(
+    ("name", "tag"),
+    [
+        # "Regenerate each creature you control"
+        ("Wrap in Vigor", "Regenerate"),
+        # "All permanents you control phase out"
+        ("Teferi's Protection", "PhaseOut"),
+    ],
+)
+def test_phase_scopes_a_mass_effect_to_all(name, tag):
+    """``scope: All`` since v0.155.0, where the effect was typed as a targeted one."""
+    assert [(e.get("scope") or {}).get("type") for e in _raw_effects(name, tag)] == [
+        "All"
+    ]
+    assert ("own_target_spell", "you", "") not in _idents(name)
+
+
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.retirement_canary
 @pytest.mark.parametrize(
     ("name", "tag"),
     [
-        # "Regenerate each creature you control", typed as Loxodon Hierarch
-        # Avatar's "Regenerate target creature you control" is
-        ("Wrap in Vigor", "Regenerate"),
-        # "All permanents you control phase out", typed as Haystack's "Target
-        # creature you control phases out" is
-        ("Teferi's Protection", "PhaseOut"),
         # "Put a counter of that kind on each other creature you control"
         ("Contractual Safeguard", "PutChosenCounter"),
     ],
@@ -561,22 +574,16 @@ def _unread(name: str) -> set[str]:
     }
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        # "If that card has the chosen name, ~ deals 2 damage to any target"
-        ("Cursed Scroll", "a condition"),
-        ("Magus of the Scroll", "a condition"),
         # "Choose target opponent who has at least two fewer creature cards …"
         ("Keeper of the Dead", "a condition"),
         # "Destroy target creature if it shares a color with the most common …"
         ("Tsabo's Assassin", "a condition"),
-        # "… if its power is less than ~'s power"
-        ("Sage-Eye Avengers", "a condition"),
         # "destroy each creature that blocked or was blocked this turn"
         ("Heat Stroke", "a combat state"),
-        # "target creature it's blocking"
-        ("Goblin Snowman", "a combat relation"),
         # "target permanent of the chosen color"
         ("Pentarch Paladin", "a chosen quality"),
         # "If the number is odd, … red creatures get +1/+1 …"
@@ -687,13 +694,12 @@ def _wrapper_of(rec: dict, tag: str) -> list[dict]:
     return out
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.retirement_canary
 @pytest.mark.parametrize(
     ("name", "tag"),
     [
-        ("Cursed Scroll", "DealDamage"),
         ("Tsabo's Assassin", "Destroy"),
-        ("Sage-Eye Avengers", "Bounce"),
     ],
 )
 def test_dropped_condition_canary(name, tag):
@@ -711,12 +717,11 @@ def test_dropped_condition_canary(name, tag):
     )
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.retirement_canary
 @pytest.mark.parametrize(
     ("name", "tag"),
     [
-        # "target creature it's blocking"
-        ("Goblin Snowman", "DealDamage"),
         # "each creature that blocked or was blocked this turn"
         ("Heat Stroke", "DestroyAll"),
         # "target permanent of the chosen color"

@@ -30,6 +30,7 @@ from mtg_utils._analysis.signal_keys import TOKEN_MAKER
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk.reads import (
     _present,
+    adds_creature_type,
     blight_placements,
     counter_kind_any,
     damage_to_player_trigger_kind,
@@ -713,25 +714,20 @@ def grants_all_creature_types(card: Mapping) -> bool:
 
 def _animates_attackers(node: object) -> bool:
     """Whether a static's ``modifications`` make the affected permanents
-    creatures (``AddType`` Creature) and send them into combat: a granted
+    creatures (:func:`adds_creature_type`) and send them into combat: a granted
     trigger on combat damage (``GrantTrigger`` with ``DamageDone``) or haste
     (``AddKeyword``)."""
     mods = getattr(node, "modifications", None) or ()
-    becomes_creature = False
     attacks = False
     for mod in mods:
         tag = tag_of(mod)
-        if tag == "AddType" and getattr(mod, "core_type", None) == "Creature":
-            becomes_creature = True
-        elif (
-            tag == "AddKeyword" and str(getattr(mod, "keyword", "")).lower() == "haste"
-        ):
+        if tag == "AddKeyword" and str(getattr(mod, "keyword", "")).lower() == "haste":
             attacks = True
         elif tag == "GrantTrigger":
             trig = getattr(mod, "trigger", None)
             if getattr(trig, "mode", None) == "DamageDone":
                 attacks = True
-    return becomes_creature and attacks
+    return attacks and adds_creature_type(node)
 
 
 def _puts_minus_counters(card: dict) -> bool:

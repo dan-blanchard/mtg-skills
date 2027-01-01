@@ -358,6 +358,14 @@ def _name(unit: AbilityUnit, node: object) -> str:
         return f"{tag}/another"  # "you may turn a creature you control face up"
     if tag == "RevealHand" and target == "Controller":
         return f"{tag}/yours"  # a card of your own hand shown: no effect
+    if (
+        tag == "ChooseFromZone"
+        and getattr(node, "zone", None) == "Hand"
+        and getattr(node, "zone_owner", None) == "Controller"
+    ):
+        # the same since phase v0.155.0, which picks the card and then shows it: what
+        # is done with the card picked is a step of its own
+        return "RevealHand/yours"
     if tag == "GrantCastingPermission" and (
         tag_of(getattr(node, "grantee", None)) == "ObjectOwner"
     ):

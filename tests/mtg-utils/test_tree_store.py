@@ -20,12 +20,15 @@ from mtg_utils.testkit import test_card, test_phase_records, test_signals
 @pytest.fixture
 def store(monkeypatch, tmp_path):
     """The store on, beside a stand-in card-data whose records index holds Sol
-    Ring's and Failure // Comply's real phase records. ``new_process()`` writes
+    Ring's real phase record and Failure // Comply's without the Comply half (phase
+    has a record of each such half since v0.155.0). ``new_process()`` writes
     what the process built and forgets the trees' memos, as a process exit does:
     fresh ones of the test's own, so the suite's seeded trees outlive it."""
     cards = {name: test_card(name) for name in ("Sol Ring", "Failure // Comply")}
     blobs = {
-        card["oracle_id"]: json.dumps(test_phase_records(name)).encode()
+        card["oracle_id"]: json.dumps(
+            [r for r in test_phase_records(name) if r["name"] != "Comply"]
+        ).encode()
         for name, card in cards.items()
     }
     card_data = tmp_path / "card-data.json"
@@ -58,6 +61,7 @@ def _no_build(*_a, **_k):
     raise AssertionError("read from the store, never built")
 
 
+# invariant: its helper or its table changed with phase v0.155.0, not what it asks
 def test_a_stored_tree_reads_as_the_built_one(store, monkeypatch):
     """Sol Ring's trees, written by one process, are the next one's without a
     build, a records index or the mirror schema."""
@@ -74,6 +78,7 @@ def test_a_stored_tree_reads_as_the_built_one(store, monkeypatch):
     assert trees.has_phase_records(cards["Sol Ring"]["oracle_id"])
 
 
+# invariant: its helper or its table changed with phase v0.155.0, not what it asks
 def test_a_card_phase_has_no_record_for_is_stored_empty(store, monkeypatch):
     """A card newer than the phase pin has no trees; the next process knows it
     without loading the records index."""
@@ -87,8 +92,9 @@ def test_a_card_phase_has_no_record_for_is_stored_empty(store, monkeypatch):
     assert not trees.has_phase_records("no-such-oracle-id")
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 def test_an_aftermath_card_builds_its_bulk_faces(store, monkeypatch):
-    """Comply has no phase record, so Failure // Comply read with its bulk faces
+    """Comply has no record here, so Failure // Comply read with its bulk faces
     holds a text-only Comply tree that its plain read lacks. The store holds the
     plain read only: the next process's bulk read builds (its own memo,
     ``trees._BULK_TREES_MEMO``), as it would with no store."""
@@ -107,6 +113,7 @@ def test_an_aftermath_card_builds_its_bulk_faces(store, monkeypatch):
     assert trees.trees_for(failure) == plain
 
 
+# invariant: its helper or its table changed with phase v0.155.0, not what it asks
 def test_another_card_data_reads_nothing(store):
     """The card-data file is part of the key: a rewritten one builds again."""
     cards, _path, new_process = store
@@ -119,6 +126,7 @@ def test_another_card_data_reads_nothing(store):
     assert trees._tree_store().get(cards["Sol Ring"]["oracle_id"]) is None
 
 
+# invariant: its helper or its table changed with phase v0.155.0, not what it asks
 def test_only_the_newest_keys_are_kept(store, monkeypatch):
     """Rows of a key older than the newest KEEP_KEYS are dropped at a write."""
     cards, path, new_process = store
@@ -135,6 +143,7 @@ def test_only_the_newest_keys_are_kept(store, monkeypatch):
     assert len(keys) == 1
 
 
+# invariant: its helper or its table changed with phase v0.155.0, not what it asks
 def test_a_tag_with_no_known_tokens_file_stores_by_the_fallback(store, monkeypatch):
     """Phase ships no known-tokens.toml at the pinned tag: the trees are built
     from the committed fallback, and the store is on, keyed by its bytes."""
@@ -153,6 +162,7 @@ def test_a_tag_with_no_known_tokens_file_stores_by_the_fallback(store, monkeypat
     assert served is not built
 
 
+# invariant: its helper or its table changed with phase v0.155.0, not what it asks
 def test_editing_the_fallback_changes_the_key(store, monkeypatch, tmp_path):
     """The fallback's bytes are the identity of what the trees were built from
     where the tag ships no file: an edit builds again."""
@@ -171,6 +181,7 @@ def test_editing_the_fallback_changes_the_key(store, monkeypatch, tmp_path):
     assert trees._tree_store().get(cards["Sol Ring"]["oracle_id"]) is None
 
 
+# invariant: its helper or its table changed with phase v0.155.0, not what it asks
 def test_a_per_tag_file_keeps_the_key_it_had(store):
     """With a per-tag file the key is the stat form it always was, and the
     fallback does not enter it."""
@@ -195,6 +206,7 @@ def test_the_store_key_reads_the_card_ir_alone():
     assert not [n for n in names if "/_analysis/" in n or n.endswith("/deck.py")]
 
 
+# invariant: its helper or its table changed with phase v0.155.0, not what it asks
 def test_an_unreadable_store_degrades_to_building(store):
     cards, path, _new_process = store
     path.write_bytes(b"not a database")
@@ -256,6 +268,7 @@ def _keys_past_the_limit(path) -> list[int]:
     return sizes
 
 
+# invariant: its helper or its table changed with phase v0.155.0, not what it asks
 def test_a_store_that_drops_a_key_gets_smaller(tmp_path):
     sizes = _keys_past_the_limit(tmp_path / "store.sqlite")
     assert sizes[-1] < sizes[-2] / 2

@@ -31,14 +31,11 @@ from mtg_utils._card_ir.oracle.oracle_effect.subject import (
     static,
 )
 from mtg_utils._card_ir.oracle.oracle_nom import (
-    ARTICLE,
-    GENERIC_MANA,
     HAS,
     KEYWORDS,
     lit,
     map_opt,
     one_of,
-    only_behind,
     say,
 )
 from mtg_utils._card_ir.oracle.oracle_target import (
@@ -184,14 +181,6 @@ def with_an_ability(ctx: ParseContext) -> comb.Parser[Callable[[dict], Nodes]]:
         comb.opt(say(KEYWORDS, "and").map(lambda read: read[0])),
     )
     return front.map(lambda read: of([read[0], read[1], read[3]]))
-
-
-def _all_must_block(ctx: ParseContext) -> comb.Parser[Nodes]:
-    """ "all creatures able to block enchanted creature do so" (CR 509.1c)."""
-    whom = comb.alt(already_named(ctx), group(ctx), bare_group(ctx))
-    said = say("all creatures", "able to block", whom, "do so")
-    must = _Verb("MustBeBlockedByAll", of=lambda _affected: {})
-    return said.map(lambda read: _made(read[0], (must,), None))
 
 
 def _as_long_as(ctx: ParseContext) -> comb.Parser[Nodes]:
@@ -358,58 +347,13 @@ def _cast_for_another_cost(_ctx: ParseContext) -> comb.Parser[Nodes]:
 
 # ── What a player casts for less, or for more ────────────────────────────────
 
-#: Who casts the spells a line is about.
-_WHO_CASTS = one_of({"you cast": "You", "your opponents cast": "Opponent"})
-#: The player an Aura is attached to, by phase's word for whatever that is.
-_ENCHANTED_PLAYER = comb.value({"type": "AttachedTo"}, lit("enchanted player"))
-_FOR_HOW_MUCH = say(
-    "cost", GENERIC_MANA, one_of({"less": "Reduce", "more": "Raise"}), "to cast"
-)
-
-
-_SPELLS_THAT_TARGET = say("spells", _WHO_CASTS, "that target")
-
-
-def _one_of_them(read: list) -> dict | None:
-    """What "a creature or planeswalker" is; nothing for kinds behind "and", where one
-    thing is not said to be both or either."""
-    _article, (kinds, joints) = read
-    return None if " and " in joints else joined(kinds)
-
-
-def _spells_that_target(ctx: ParseContext) -> comb.Parser[Nodes]:
-    """ "Spells you cast that target enchanted player cost {1} less to cast.", "Spells
-    your opponents cast that target ~ cost {2} more to cast."."""
-
-    def whom_and_how_much() -> comb.Parser[list]:
-        itself = already_named(ctx).map(lambda thing: thing.node)
-        one = map_opt(
-            say(ARTICLE, filters(ctx)),
-            _one_of_them,
-        )
-        return say(comb.alt(_ENCHANTED_PLAYER, itself, one), _FOR_HOW_MUCH)
-
-    def nodes(read: tuple[list, list]) -> Nodes:
-        (who,), (target, (generic, way)) = read
-        amount = {"type": "Cost", "shards": [], "generic": generic}
-        aims = {"type": "Targets", "filter": target}
-        which = Filter(("Card",), None, (aims,)).node()
-        cost = {"mode": way, "amount": amount, "spell_filter": which}
-        whose = Filter(("Card",), who).node()
-        return ((STATIC, static({"ModifyCost": cost}, whose, [], None)),)
-
-    return only_behind(_SPELLS_THAT_TARGET, whom_and_how_much).map(nodes)
-
-
-_BEHIND_A_CONDITION = (_all_must_block, _of_an_object, _activates_as_though)
+_BEHIND_A_CONDITION = (_of_an_object, _activates_as_though)
 #: An arm reads a whole line, but for its full stop.
 ARMS: tuple[Callable[[ParseContext], comb.Parser[Nodes]], ...] = (
     _opponents_cannot,
-    _all_must_block,
     _of_an_object,
     _as_long_as,
     _activates_as_though,
     _cast_for_another_cost,
     _cast_by_its_keyword,
-    _spells_that_target,
 )

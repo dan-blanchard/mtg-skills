@@ -16,7 +16,6 @@ from mtg_utils._card_ir.oracle.context import (
 from mtg_utils._card_ir.oracle.oracle_condition import condition
 from mtg_utils._card_ir.oracle.oracle_dispatch import of_an_ability, read_line
 from mtg_utils._card_ir.oracle.oracle_effect.imperative import (
-    add_mana_later,
     copy_it,
     for_each_kind,
 )
@@ -398,44 +397,6 @@ def test_two_objects_near_them_are_left(words, read):
     assert (said is not None and said[1] == "") == read
 
 
-# ── Mana at the main phase behind an attack ──────────────────────────────────
-
-
-@pytest.mark.parametrize(
-    ("name", "made"),
-    [
-        ("Conduit of Storms", {"type": "Fixed", "colors": ["Red"]}),
-        ("Conduit of Emrakul", {"type": "Colorless", "count": _one(2)}),
-    ],
-)
-def test_the_mana_comes_after_combat(name, made):
-    """The main phase that follows an attack is a postcombat main phase (CR 505.1a)."""
-    before, after = _records(name)
-    assert _of_trigger(before)[0]["type"] == "Unimplemented"
-    (waits,) = _of_trigger(after)
-    (drain,) = test_phase_records("Mana Drain")
-    theirs = _effects(drain)[1]["condition"]
-    assert waits["condition"] == {**theirs, "phase": "PostCombatMain"}
-    assert waits["effect"]["effect"] == {"type": "Mana", "produced": made}
-
-
-LATER = "add {R} at the beginning of your next main phase"
-
-
-@pytest.mark.parametrize(
-    ("ctx", "words", "read"),
-    [
-        (ParseContext(attacks=True), f"{LATER} this turn", True),
-        # of any other event the next main phase may be the first of a turn
-        (ParseContext(), f"{LATER} this turn", False),
-        (ParseContext(attacks=True), LATER, False),
-        (ParseContext(attacks=True), f"{LATER} each turn", False),
-    ],
-)
-def test_the_main_phase_of_another_turn_is_left(ctx, words, read):
-    assert (add_mana_later(ctx).run(words) is not None) == read
-
-
 # ── How big what was named before is ─────────────────────────────────────────
 
 
@@ -473,34 +434,22 @@ def test_a_size_is_asked_of_what_was_named(ctx, words, read):
 # ── A part of an event ───────────────────────────────────────────────────────
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 def test_the_spell_shares_its_name_with_a_card_in_their_graveyard():
-    before, after = _records("Dragonlord Kolaghan")
-    (was,), (now,) = before["triggers"], after["triggers"]
-    types, name = now["valid_card"]["filters"]
-    assert types == was["valid_card"]
-    assert _but(now, "valid_card") == _but(was, "valid_card")
+    """Phase lost the name in Dragonlord Kolaghan's event before v0.155.0."""
+    rec, same = _records("Dragonlord Kolaghan")
+    assert same == rec
+    (now,) = rec["triggers"]
+    _types, name = now["valid_card"]["filters"]
     (ascension,) = test_phase_records("Pyromancer Ascension")
     theirs = ascension["triggers"][0]["valid_card"]["filters"][1]
-    assert _but(name, "controller") == _but(theirs, "controller")
-    lies = name["properties"][0]["reference"]["properties"]
-    assert lies[1] == {"type": "Owned", "controller": "TriggeringPlayer"}
-
-
-NAMESAKE = "with the same name as a card in their graveyard"
-
-
-@pytest.mark.parametrize(
-    "words",
-    [
-        f"Whenever an opponent casts a creature spell {NAMESAKE} or hand, draw a card.",
-        f"Whenever an opponent casts a creature card {NAMESAKE}, draw a card.",
-        f"Whenever an opponent reveals a creature spell {NAMESAKE}, draw a card.",
-    ],
-)
-def test_a_name_shared_otherwise_is_no_event_of_ours(words):
-    assert event_of(words) is None
-    twin = f"Whenever an opponent casts a creature spell {NAMESAKE}, draw a card."
-    assert event_of(twin)["mode"] == "SpellCast"
+    (mine,), (ours,) = name["properties"], theirs["properties"]
+    assert (mine["type"], mine["quality"]) == (ours["type"], ours["quality"])
+    yard = {"type": "InZone", "zone": "Graveyard"}
+    assert yard in mine["reference"]["properties"]
+    assert yard in ours["reference"]["properties"]
+    lies = {"type": "Owned", "controller": "TriggeringPlayer"}
+    assert lies in mine["reference"]["properties"]
 
 
 def test_a_part_is_added_to_what_phase_has_and_to_nothing_else():
@@ -798,13 +747,13 @@ def test_a_word_on_the_copy_stands_with_the_copy():
 # ── Phase reads it itself ────────────────────────────────────────────────────
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.retirement_canary
 @pytest.mark.parametrize(
     "name",
     [
         "Ballroom Brawlers",
         "Brokkos, Apex of Forever",
-        "Conduit of Storms",
         "Exotic Pets",
         "Heartseeker",
         "Hold for Ransom",
@@ -822,13 +771,13 @@ def test_phase_still_parks_the_sentence_canary(name):
     assert "Unimplemented" not in str(after)
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.retirement_canary
 @pytest.mark.parametrize(
     "name",
     [
         "Codecracker Hound",
         "Deadly Dancer",
-        "Dragonlord Kolaghan",
         "Faerie Snoop",
         "Fated Clash",
         "Mage's Attendant",

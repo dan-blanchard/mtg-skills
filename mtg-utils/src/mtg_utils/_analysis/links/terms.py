@@ -536,6 +536,8 @@ CONDITION_GROUPS: Mapping[str, str] = {
             # whose instruction puts the counters the replaced event would put:
             # "If a modular triggered ability would put (...)" (Zabaz)
             "PlacementByTaggedAbility",
+            # "if it isn't being declared as an attacker" (Rhoda, Geist Avenger)
+            "TappedByAttackDeclaration",
         ),
         "target_or_event",
     ),
@@ -550,6 +552,7 @@ CONDITION_GROUPS: Mapping[str, str] = {
             "SourceIsAttackingOrBlocking",
             "SourceIsBlocked",
             "SourceIsBlocking",
+            "SourceBlockedThisCombat",
             "SourceIsColor",
             "SourceIsEnchanted",
             "SourceIsEquipped",
@@ -724,7 +727,7 @@ DIES_LATER = "the named creature dies"
 #: follows a trigger condition") and no terms, by tag, each with why and a
 #: card. Anywhere else these tags are read by :data:`CONDITION_GROUPS`. A
 #: station tier phase writes in the same ``EventTime`` is a state, not the
-#: event (:func:`_station_tier`).
+#: event (:func:`_station_tier`), and so is a solved Case (:func:`_of_its_line`).
 TRIGGER_EVENT_CONDITIONS: Mapping[str, str] = {
     "EventTime": (
         "phase's mark of a condition checked only as the event happens, part"
@@ -772,6 +775,8 @@ UNPLACED_CONDITIONS: Mapping[str, str] = {
 #: The quantity a ``QuantityComparison`` / ``QuantityCheck`` compares, by what
 #: it asks (its left side's ``qty`` tag).
 QUANTITY_GROUPS: Mapping[str, str] = {
+    "CoinFlipCount": "random_or_revealed",
+    "DieResultCount": "random_or_revealed",
     **dict.fromkeys(
         (
             "CostXPaid",
@@ -853,6 +858,8 @@ QUANTITY_GROUPS: Mapping[str, str] = {
             "EnteredThisTurn",
             "SpellsCastBeforeTriggeringSpell",
             "CommanderCastFromCommandZoneCount",
+            # "each creature that crewed it this turn" (Luxurious Locomotive)
+            "CrewHistoryCount",
         ),
         "action_this_turn",
     ),
@@ -863,6 +870,8 @@ QUANTITY_GROUPS: Mapping[str, str] = {
             "Toughness",
             "BasePower",
             "TargetControllerCounter",
+            # a corrupted spell's "its controller has three or more poison counters"
+            "SinglePlayerCounter",
             "EventContextAmount",
             # "that much" of a prevention: the damage it prevents (CR 615.5)
             "PreventionDamageAmount",
@@ -1331,6 +1340,8 @@ TRIGGER_FIELDS: Mapping[str, str] = {
             "attack_declaration_ordinal",
             "attack_target_filter",
             "batched",
+            # the first such zone change of each turn (Crawling Sensation)
+            "zone_change_occurrence",
             "blocker_count",
             "clash_result",
             "coin_flip_result",
@@ -1746,11 +1757,20 @@ def card_key(tree: ConceptTree) -> TermsKey:
 # ── condition reads ────────────────────────────────────────────────────────────
 
 
+def _of_its_line(cond: object) -> object:
+    """``cond``, or what stands inside it where phase's ``EventTime`` says what the
+    trigger's LINE waits for and not its event: "Solved" in front of a triggered
+    ability, which "triggers only if this Case is solved" (CR 702.169c)."""
+    state = getattr(cond, "condition", None) if tag_of(cond) == "EventTime" else None
+    return state if tag_of(state) == "SourceIsSolved" else cond
+
+
 def condition_leaf(cond: object) -> str:
     """A condition's signature: its tag, opened through ``Not`` / ``And`` /
     ``Or`` / ``ConditionInstead``, a quantity by its left side's quantity."""
     if isinstance(cond, MirrorVariant):
         return condition_leaf(cond.inner)
+    cond = _of_its_line(cond)
     tag = tag_of(cond) or type(cond).__name__
     if tag == "Not":
         return f"Not({condition_leaf(getattr(cond, 'condition', None))})"
@@ -1783,6 +1803,7 @@ def condition_leaves(cond: object) -> Iterator[object]:
     if isinstance(cond, MirrorVariant):
         yield from condition_leaves(cond.inner)
         return
+    cond = _of_its_line(cond)
     tag = tag_of(cond)
     if tag == "Not":
         yield from condition_leaves(getattr(cond, "condition", None))
@@ -1973,7 +1994,7 @@ def trigger_event(cond: object) -> bool:
     (:data:`TRIGGER_EVENT_CONDITIONS`, or the ``Not`` of one)."""
     if tag_of(cond) == "Not":
         cond = getattr(cond, "condition", None)
-    return tag_of(cond) in TRIGGER_EVENT_CONDITIONS
+    return tag_of(_of_its_line(cond)) in TRIGGER_EVENT_CONDITIONS
 
 
 def _station_tier(tree: ConceptTree, cond: object) -> object | None:
@@ -3207,7 +3228,7 @@ class _Builder:
             keyword, what = KEYWORD_ACTION_EVENTS[str(event)]
             decides.append(_dec("you", "may", "taken", "keyword"))
             gives.extend(self._keyword_payment(keyword, what, "resolution", "optional"))
-        cond = getattr(root, "condition", MISSING)
+        cond = _of_its_line(getattr(root, "condition", MISSING))
         placed: Placed | None = None
         if is_trigger:
             placed = "intervening"

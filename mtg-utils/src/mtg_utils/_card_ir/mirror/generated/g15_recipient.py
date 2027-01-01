@@ -4,8 +4,8 @@ Codegen'd from ``tests/fixtures/phase_mirror_schema.json`` by
 ``mtg_utils._card_ir.mirror.codegen`` (run via ``build-card-ir-substrate``).
 
 Part of the generated typed-mirror package (see this directory's
-``__init__.py``). This module holds content keys ``recipient`` .. ``selection``
-(34 keys).
+``__init__.py``). This module holds content keys ``recipient`` ..
+``second_keep`` (32 keys).
 
 Class naming: ``S_<ckey>`` for a struct shape, ``T_<ckey>__<tag>`` for a tagged
 shape, ``U_<ckey>`` for the union of all tagged shapes at one content_key.
@@ -28,7 +28,7 @@ if TYPE_CHECKING:
         U_activity,
         U_affected_players,
     )
-    from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
+    from mtg_utils._card_ir.mirror.generated.g04_attacker import (
         U_attr,
         U_bounds,
         U_cast_filter,
@@ -46,7 +46,7 @@ if TYPE_CHECKING:
         U_die_ignore_rule,
         U_direction,
     )
-    from mtg_utils._card_ir.mirror.generated.g08_dynamic_count import (
+    from mtg_utils._card_ir.mirror.generated.g08_duplicate_of import (
         S_effect,
         U_effect,
     )
@@ -58,7 +58,7 @@ if TYPE_CHECKING:
         U_filter,
         U_filters,
     )
-    from mtg_utils._card_ir.mirror.generated.g10_inner import (
+    from mtg_utils._card_ir.mirror.generated.g10_host import (
         U_inner,
         U_left,
         U_mana_modification,
@@ -68,7 +68,7 @@ if TYPE_CHECKING:
     from mtg_utils._card_ir.mirror.generated.g11_modifications import (
         U_modifications,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_player import (
+    from mtg_utils._card_ir.mirror.generated.g12_permission import (
         U_player,
         U_player_scope,
     )
@@ -245,6 +245,11 @@ class T_recipient__EachController(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_recipient__Exchange(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Exchange"
+
+
+@dataclass(frozen=True)
 class T_recipient__Itself(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Itself"
 
@@ -258,6 +263,11 @@ class T_recipient__Neighbor(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_recipient__NoPlayer(TypedMirrorNode):
     _tag: ClassVar[str | None] = "NoPlayer"
+
+
+@dataclass(frozen=True)
+class T_recipient__Opponent(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Opponent"
 
 
 @dataclass(frozen=True)
@@ -659,6 +669,12 @@ class T_retarget__RetargetEachCopyToIterationMember(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_retarget__Specified(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Specified"
+    data: MirrorVariant
+
+
+@dataclass(frozen=True)
 class T_retention__Accumulate(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Accumulate"
 
@@ -708,6 +724,13 @@ class T_sacrifice_filter__Typed(TypedMirrorNode):
     controller: None
     properties: list[U_properties]
     type_filters: list[MirrorVariant]
+
+
+@dataclass(frozen=True)
+class T_scale__Difference(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Difference"
+    left: U_left
+    right: U_right
 
 
 @dataclass(frozen=True)
@@ -795,6 +818,11 @@ class T_scope__GrantingObject(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_scope__OneOf(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "OneOf"
+
+
+@dataclass(frozen=True)
 class T_scope__OtherRevealedCard(TypedMirrorNode):
     _tag: ClassVar[str | None] = "OtherRevealedCard"
 
@@ -846,34 +874,6 @@ class T_scope__Target(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Target"
 
 
-@dataclass(frozen=True)
-class T_segment__CreatedPhase(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "CreatedPhase"
-    data: str
-
-
-@dataclass(frozen=True)
-class T_segment__Phase(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Phase"
-    data: str
-
-
-@dataclass(frozen=True)
-class T_segment__Step(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Step"
-    data: str
-
-
-@dataclass(frozen=True)
-class T_selection__Chosen(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Chosen"
-
-
-@dataclass(frozen=True)
-class T_selection__Random(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Random"
-
-
 # --- discriminated-union aliases (one per tagged content_key) ---
 
 type U_recipient = (
@@ -881,9 +881,11 @@ type U_recipient = (
     | T_recipient__ChoiceAssignment
     | T_recipient__Controller
     | T_recipient__EachController
+    | T_recipient__Exchange
     | T_recipient__Itself
     | T_recipient__Neighbor
     | T_recipient__NoPlayer
+    | T_recipient__Opponent
     | T_recipient__OtherBatchSource
     | T_recipient__ParentTarget
     | T_recipient__ParentTargetController
@@ -966,12 +968,13 @@ type U_retarget = (
     T_retarget__KeepOriginalTargets
     | T_retarget__MayChooseNewTargets
     | T_retarget__RetargetEachCopyToIterationMember
+    | T_retarget__Specified
 )
 type U_retention = T_retention__Accumulate
 type U_rhs = T_rhs__DivideRounded | T_rhs__Fixed | T_rhs__Offset | T_rhs__Ref
 type U_right = T_right__Fixed | T_right__Ref
 type U_sacrifice_filter = T_sacrifice_filter__Typed
-type U_scale = T_scale__Ref
+type U_scale = T_scale__Difference | T_scale__Ref
 type U_scaling = (
     T_scaling__PerAffectedAndQuantityRef
     | T_scaling__PerAffectedCreature
@@ -990,6 +993,7 @@ type U_scope = (
     | T_scope__EventSource
     | T_scope__EventTarget
     | T_scope__GrantingObject
+    | T_scope__OneOf
     | T_scope__OtherRevealedCard
     | T_scope__OwnedLinkedExileCard
     | T_scope__OwnedSameName
@@ -1001,5 +1005,3 @@ type U_scope = (
     | T_scope__SpecificSource
     | T_scope__Target
 )
-type U_segment = T_segment__CreatedPhase | T_segment__Phase | T_segment__Step
-type U_selection = T_selection__Chosen | T_selection__Random

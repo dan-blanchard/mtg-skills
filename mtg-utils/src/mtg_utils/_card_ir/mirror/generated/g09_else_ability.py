@@ -4,8 +4,8 @@ Codegen'd from ``tests/fixtures/phase_mirror_schema.json`` by
 ``mtg_utils._card_ir.mirror.codegen`` (run via ``build-card-ir-substrate``).
 
 Part of the generated typed-mirror package (see this directory's
-``__init__.py``). This module holds content keys ``else_ability`` ..
-``illegal_targets_disposition`` (36 keys).
+``__init__.py``). This module holds content keys ``else_ability`` .. ``holder``
+(34 keys).
 
 Class naming: ``S_<ckey>`` for a struct shape, ``T_<ckey>__<tag>`` for a tagged
 shape, ``U_<ckey>`` for the union of all tagged shapes at one content_key.
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from mtg_utils._card_ir.mirror.generated.g02_keyword import (
         U_ability_tag,
     )
-    from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
+    from mtg_utils._card_ir.mirror.generated.g04_attacker import (
         S_characteristics,
         U_attr,
         U_cast_filter,
@@ -42,12 +42,13 @@ if TYPE_CHECKING:
         U_count,
         U_distribute,
     )
-    from mtg_utils._card_ir.mirror.generated.g08_dynamic_count import (
+    from mtg_utils._card_ir.mirror.generated.g08_duplicate_of import (
         U_effect,
     )
-    from mtg_utils._card_ir.mirror.generated.g10_inner import (
+    from mtg_utils._card_ir.mirror.generated.g10_host import (
         S_modal,
         S_mode_abilities,
+        U_illegal_targets_disposition,
         U_inner,
     )
     from mtg_utils._card_ir.mirror.generated.g11_modifications import (
@@ -55,7 +56,7 @@ if TYPE_CHECKING:
         U_modifications,
         U_optional_player,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_player import (
+    from mtg_utils._card_ir.mirror.generated.g12_permission import (
         S_printed_clause,
         U_player,
         U_player_scope,
@@ -71,7 +72,7 @@ if TYPE_CHECKING:
         U_repeat_for,
         U_repeat_until,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_selection_constraint import (
+    from mtg_utils._card_ir.mirror.generated.g16_segment import (
         S_static_abilities,
         S_sub_ability,
         U_source,
@@ -104,6 +105,7 @@ class S_else_ability(TypedMirrorNode):
     optional_targeting: bool
     sub_ability: S_sub_ability | None
     target_prompt: None
+    is_mana_ability: bool = MISSING
     multi_target: S_multi_target = MISSING
     optional_player: U_optional_player = MISSING
     player_scope: U_player_scope = MISSING
@@ -287,6 +289,14 @@ class T_enters_modified_if__Typed(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_entrant_filter__Typed(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Typed"
+    controller: str | None
+    properties: list[U_properties]
+    type_filters: list[MirrorVariant]
+
+
+@dataclass(frozen=True)
 class T_entry__Normal(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Normal"
 
@@ -414,6 +424,12 @@ class T_extra_source__Typed(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_filter__All(TypedMirrorNode):
     _tag: ClassVar[str | None] = "All"
+
+
+@dataclass(frozen=True)
+class T_filter__AllOf(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "AllOf"
+    filters: list[U_filters]
 
 
 @dataclass(frozen=True)
@@ -613,6 +629,11 @@ class T_filters__AttachedTo(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_filters__BeingAttacked(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "BeingAttacked"
+
+
+@dataclass(frozen=True)
 class T_filters__ChosenCard(TypedMirrorNode):
     _tag: ClassVar[str | None] = "ChosenCard"
 
@@ -646,6 +667,11 @@ class T_filters__LastCreated(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_filters__LastRevealed(TypedMirrorNode):
     _tag: ClassVar[str | None] = "LastRevealed"
+
+
+@dataclass(frozen=True)
+class T_filters__LastZoneChanged(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "LastZoneChanged"
 
 
 @dataclass(frozen=True)
@@ -691,6 +717,15 @@ class T_filters__ParentTargetSlot(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_filters__Player(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Player"
+
+
+@dataclass(frozen=True)
+class T_filters__PlayerAttribute(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "PlayerAttribute"
+    attr: U_attr
+    comparator: str
+    relation: U_relation
+    value: U_value
 
 
 @dataclass(frozen=True)
@@ -754,6 +789,7 @@ class T_flipper__TriggeringPlayer(TypedMirrorNode):
 class T_flips__Exactly(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Exactly"
     count: U_count
+    call: str = MISSING
 
 
 @dataclass(frozen=True)
@@ -857,32 +893,6 @@ class T_holder__PlayerMatching(TypedMirrorNode):
     player: U_player
 
 
-@dataclass(frozen=True)
-class T_host__TriggeringSource(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "TriggeringSource"
-
-
-@dataclass(frozen=True)
-class T_host__Typed(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Typed"
-    controller: str | None
-    properties: list[U_properties]
-    type_filters: list[MirrorVariant]
-
-
-@dataclass(frozen=True)
-class T_host_restriction__Typed(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Typed"
-    controller: None
-    properties: list[U_properties]
-    type_filters: list[MirrorVariant]
-
-
-@dataclass(frozen=True)
-class T_illegal_targets_disposition__StillResolves(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "StillResolves"
-
-
 # --- discriminated-union aliases (one per tagged content_key) ---
 
 type U_enchant_filter = T_enchant_filter__Typed
@@ -898,6 +908,7 @@ type U_enters_blocking = (
     | T_enters_blocking__Typed
 )
 type U_enters_modified_if = T_enters_modified_if__Typed
+type U_entrant_filter = T_entrant_filter__Typed
 type U_entry = T_entry__Normal | T_entry__TappedAndAttacking
 type U_entry_payment_max = T_entry_payment_max__Sum
 type U_entwine_cost = T_entwine_cost__Mana | T_entwine_cost__Sacrifice
@@ -920,6 +931,7 @@ type U_exprs = T_exprs__Fixed | T_exprs__Multiply | T_exprs__Ref
 type U_extra_source = T_extra_source__Typed
 type U_filter = (
     T_filter__All
+    | T_filter__AllOf
     | T_filter__And
     | T_filter__Any
     | T_filter__AttachedTo
@@ -955,6 +967,7 @@ type U_filter = (
 type U_filters = (
     T_filters__And
     | T_filters__AttachedTo
+    | T_filters__BeingAttacked
     | T_filters__ChosenCard
     | T_filters__ChosenPlayer
     | T_filters__Controller
@@ -962,6 +975,7 @@ type U_filters = (
     | T_filters__HasChosenName
     | T_filters__LastCreated
     | T_filters__LastRevealed
+    | T_filters__LastZoneChanged
     | T_filters__Not
     | T_filters__Opponent
     | T_filters__OpponentAttacked
@@ -970,6 +984,7 @@ type U_filters = (
     | T_filters__ParentTarget
     | T_filters__ParentTargetSlot
     | T_filters__Player
+    | T_filters__PlayerAttribute
     | T_filters__PlayerMatching
     | T_filters__SelfRef
     | T_filters__StackAbility
@@ -1002,6 +1017,3 @@ type U_grants = (
 )
 type U_graveyard_replacement = T_graveyard_replacement__Exile
 type U_holder = T_holder__Player | T_holder__PlayerMatching
-type U_host = T_host__TriggeringSource | T_host__Typed
-type U_host_restriction = T_host_restriction__Typed
-type U_illegal_targets_disposition = T_illegal_targets_disposition__StillResolves

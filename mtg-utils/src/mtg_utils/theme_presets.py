@@ -4188,13 +4188,6 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
             "Sundial of the Infinite",
         ),
     ),
-    # Illusionist's Gambit fix (task #85, phase v0.23.0): the ``extra_combats``
-    # signal now reads the ``illusionists_gambit_additional_combat_swallowed``
-    # ledgered bridge (`_analysis.bridge_ledger`) — the ``Condition_If``
-    # SwallowedClause parse-warning on "After this phase, there is an
-    # additional combat phase" was STILL unstructured at v0.23.0 (unchanged
-    # since v0.20.0), so this stays a bridge (an upstream_parse_failure,
-    # not a forced arm) rather than a real typed node.
     Preset(
         name="extra-combats",
         description=(

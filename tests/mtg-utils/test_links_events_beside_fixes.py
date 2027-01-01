@@ -24,13 +24,8 @@ def _verbs(name: str) -> set[str]:
     return {link.verb for link in fm.effect_event_links(test_card(name))}
 
 
-@pytest.mark.parametrize(
-    "name",
-    [
-        "Central Elevator // Promising Stairs",
-        "Howlpack Piper // Wildsong Howler",
-    ],
-)
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
+@pytest.mark.parametrize("name", ["Central Elevator // Promising Stairs"])
 def test_an_event_whose_condition_the_parser_dropped_is_never_certain(name):
     got = events(test_card(name), LIMITED)
     assert not got.parts

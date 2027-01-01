@@ -75,7 +75,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_nested_granted_bodies,
     iter_static_defs,
     iter_typed_nodes,
-    keyword_cost,
     keyword_curve_cost,
     mana_value_paying_life,
     residue_is,
@@ -1393,16 +1392,11 @@ _PERMANENT_TYPE_WORDS: frozenset[str] = frozenset(
 def _splice_quality(inner: object) -> tuple[str, ...]:
     """The type words of a splice's "onto [quality]" (CR 702.47a), which phase
     writes in the keyword's ``subtype`` field: ``("Arcane",)`` (Glacial Ray),
-    ``("Instant", "Sorcery")`` for "instant or sorcery" (Splicer's Skill). Phase
-    folds a splice cost that isn't mana into the field ("Arcane—return a blue
-    creature you control to its owner's hand" — Veil of Secrecy;
-    ``test_splice_cost_in_quality_canary``), so the quality is the text before
-    the dash."""
+    ``("Instant", "Sorcery")`` for "instant or sorcery" (Splicer's Skill)."""
     quality = getattr(inner, "subtype", None)
     if not isinstance(quality, str):
         return ()
-    head = quality.split("\u2014", 1)[0]
-    return tuple(w.strip().capitalize() for w in head.split(" or ") if w.strip())
+    return tuple(w.strip().capitalize() for w in quality.split(" or ") if w.strip())
 
 
 def _additional_cost_leaves(ac: TypedMirrorNode) -> Iterator[TypedMirrorNode]:
@@ -1827,27 +1821,6 @@ def _printed_part(part: str) -> tuple[str, int | None]:
     return "other", None
 
 
-#: Phase v0.94.0 also misreads two keyword shapes, corrected here. "Suspend X—{X}…"
-#: (Detritivore, Aeon Chronicler, Benalish Commander, Fungal Behemoth, Roiling
-#: Horror) parses as count 0 with an empty {0} cost, so it is read off the card's
-#: line instead (CR 702.62a's "Suspend N—[cost]", N here X). Warbringer's "Dash costs
-#: you pay cost {2} less" (its ruling: the ability reduces dash costs) parses as a
-#: second ``Dash`` with an empty cost, dropped beside the real one; Memory Crystal's
-#: "Buyback costs cost {2} less" (its rulings: it changes buyback costs) as a lone
-#: ``Buyback`` with an empty cost — a buyback always has one (CR 702.27a). Guarded by
-#: ``test_misread_keyword_canary``.
-def _misread_keyword(kw: object, keys: list[str]) -> bool:
-    if not isinstance(kw, MirrorVariant):
-        return False
-    if kw.key == "Suspend" and getattr(kw.inner, "count", None) == 0:
-        return True
-    cost = keyword_cost(kw)
-    empty = tag_of(cost) == "Cost" and not getattr(cost, "shards", None)
-    if not empty or getattr(cost, "generic", 0):
-        return False
-    return keys.count(kw.key) > 1 or kw.key == "Buyback"
-
-
 def _dropped_keyword_costs(
     root: TypedMirrorNode, present: set[str]
 ) -> tuple[list[AltCost], list[int]]:
@@ -2110,10 +2083,7 @@ def build_concept_tree(
     card_keyword_quantities: list[tuple[str, object]] = []
     card_protections: list[tuple[str, object]] = []
     kw_list = kws_root if isinstance(kws_root, list) else []
-    kw_keys = [kw.key for kw in kw_list if isinstance(kw, MirrorVariant)]
     for kw in kw_list:
-        if _misread_keyword(kw, kw_keys):
-            continue
         if (cost := keyword_curve_cost(kw)) is not None:
             card_curve_costs.append(cost)
         card_alt_costs.extend(keyword_alt_costs(kw))

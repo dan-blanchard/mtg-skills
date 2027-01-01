@@ -176,9 +176,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     watches_its_bearer_leave,
     watches_itself,
 )
-from mtg_utils._card_ir.dropped_conditions import dropped_of_the_spell
 from mtg_utils._card_ir.mirror.runtime import MISSING
-from mtg_utils._card_ir.oracle.oracle_trigger import CHOSEN_COLOUR
 from mtg_utils._card_ir.paid_costs import ANY_NUMBER
 from mtg_utils._card_ir.trees import trees_for
 
@@ -3495,7 +3493,12 @@ def event_read(tree: ConceptTree, unit: AbilityUnit) -> tuple[dict[str, Any], bo
         #: what the row is read from; the rest of the spell's words narrow it
         known = [*wait.narrowed, *(f"Subtype:{one}" for one in wait.subtypes)]
         known += ["Non:Creature"] if noncreature else []
-        if not kinds and len(tokens) == 1 and (colours := _colour_count(tokens[0])):
+        # "a spell of the chosen color" (Diamond Mare) is one colour as a named one is
+        one_colour = len(tokens) == 1 and (
+            _colour_count(tokens[0]) or int(tokens[0] == "IsChosenColor")
+        )
+        if not kinds and one_colour:
+            colours = one_colour
             row, narrowed = f"{_CAST_ROWS[wait.whose]}:all", False
             known += tokens
         legendary = next((t for t in wait.narrowed if t in _LEGENDARY), "")
@@ -3555,12 +3558,8 @@ def event_read(tree: ConceptTree, unit: AbilityUnit) -> tuple[dict[str, Any], bo
             (wait.origin or wait.owner) and not _gives_a_cast(tree)
         ):
             row = UNCOUNTED
-        if row.endswith(":all") and (asked := dropped_of_the_spell(trig)):
-            # a quality phase dropped ("with {H} in its mana cost"): never any spell
-            if asked == CHOSEN_COLOUR:
-                colours = 1
-            else:
-                row = NO_ROW
+        if _of_both_colours(unit):
+            row, narrowed = NO_ROW, False
     elif event == "drawn" and limit.startswith("Nth"):
         who = how_often.whose_event(trig)
         so_many = how_often.nth_draw(nth) if nth > _SECOND else ""
@@ -3703,6 +3702,12 @@ def _gives_a_cast(tree: ConceptTree) -> bool:
 
 #: "Whenever you fully unlock a Room" (CR 709.5i): the event's row of its own.
 _FULLY_UNLOCK, UNLOCKS = "fullyunlock", "unlocks"
+
+
+def _of_both_colours(unit: AbilityUnit) -> bool:
+    """Whether a cast trigger asks a spell of two named colours at once ("that's both
+    white and black": Nightsky Mimic), which no file counts."""
+    return sum(one.startswith("HasColor:") for one in _watch_narrowed(unit)) >= _SECOND
 
 
 def _colour_count(token: str) -> int:
@@ -4143,16 +4148,12 @@ def _tree_read(tree: ConceptTree) -> tuple[tuple[BoostLink, ...], tuple[LeftOut,
         # run their own link classes through the walk above
         if got and unit.origin == "trigger":
             event = _event_facts(tree, unit)
-            if (
-                (
-                    str(event["event_row"]).endswith(":all")
-                    or (
-                        unit.trigger_event in _CAST_EVENTS
-                        and dropped_of_the_spell(unit.node)
-                    )
-                )
+            unnamed = (
+                str(event["event_row"]).endswith(":all")
                 and getattr(unit.node, "valid_card", None) is None
-                and any(link.base_set for link in got)
+            )
+            if (unnamed or _of_both_colours(unit)) and any(
+                link.base_set for link in got
             ):
                 event = {**event, "event_row": UNNAMED}
             got = [replace(link, **event) for link in got]

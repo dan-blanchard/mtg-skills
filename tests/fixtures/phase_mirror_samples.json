@@ -1,5 +1,5 @@
 {
-  "phase_tag": "v0.148.0",
+  "phase_tag": "v0.155.0",
   "schema_version": 1,
   "cards": {
     "\"Ach! Hans, Run!\"": {
@@ -707,7 +707,10 @@
       "keywords": [
         {
           "Suspend": {
-            "count": 17,
+            "count": {
+              "type": "Fixed",
+              "data": 17
+            },
             "cost": {
               "type": "Cost",
               "shards": [],

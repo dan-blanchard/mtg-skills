@@ -27,6 +27,7 @@ def _figure(name: str, family: str, part: str, board: str = "limited") -> float:
     )
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     ("unit", "mark"),
     [
@@ -40,8 +41,10 @@ def _figure(name: str, family: str, part: str, board: str = "limited") -> float:
         ("Dalkovan Packbeasts|0", oc.OWN),
         # an opponent is attacked: by you
         ("Party Dude|4", oc.OWN),
+        # your taps of their creatures, which other cards of the deck make (phase
+        # types the event since v0.155.0)
+        ("Sharae of Numbing Depths|1", oc.PRINTED_ONLY),
         # an event nobody has read yet: nothing says other cards bring it
-        ("Sharae of Numbing Depths|1", oc.OWN),
         ("Rigo, Streetwise Mentor|0", oc.OWN),
         # three attackers, a creature of power 4 or greater, a Bat, a Mount or Vehicle
         ("Seasoned Consultant|0", oc.CEILING),

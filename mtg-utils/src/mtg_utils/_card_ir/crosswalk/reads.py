@@ -1433,6 +1433,19 @@ def unit_copied_ability_kind(unit: AbilityUnit, node: object) -> str | None:
     return "Activated" if named and watched_activation(unit) is not None else None
 
 
+def _entrant_core_types(cause: MirrorVariant) -> tuple[str, ...]:
+    """The card types of the entering object that ``cause`` (``EntersBattlefield``)
+    doubles triggers for; ``()`` for any permanent. Phase's ``entrant_filter``
+    (``core_types`` before v0.155.0), which says more than the types: a subtype
+    beside them (Traveling Chocobo's "a land or Bird you control") is left out."""
+    entrant = _variant_field(cause.inner, "entrant_filter")
+    named: list[object] = []
+    for part in getattr(entrant, "type_filters", None) or ():
+        either = part.key == "AnyOf" if isinstance(part, MirrorVariant) else False
+        named.extend(part.inner if either else (part,))
+    return tuple(t for t in named if isinstance(t, str) and t != "Permanent")
+
+
 def double_triggers_cause(node: object) -> tuple[str, tuple[str, ...]] | None:
     """The cause a ``DoubleTriggers`` static scopes its doubling to, or ``None``.
 
@@ -1447,6 +1460,8 @@ def double_triggers_cause(node: object) -> tuple[str, tuple[str, ...]] | None:
     if isinstance(cause, str):
         return cause, ()
     if isinstance(cause, MirrorVariant):
+        if cause.key == "EntersBattlefield":
+            return cause.key, _entrant_core_types(cause)
         inner = cause.inner
         types = inner.inner if isinstance(inner, MirrorVariant) else inner
         if not isinstance(types, (list, tuple)):
@@ -1728,6 +1743,15 @@ def _damage_target_reaches(
         # in the docstring. Resolved via sibling context when available; conservative
         # (no reach) otherwise.
         return root is not None and _unit_has_target(root, recipient)
+    if tt == "ParentTargetSlot":
+        # "that permanent or player" (Blast of Genius): the n-th target its ability
+        # names, told here where it names one alone
+        named = [
+            there
+            for n in _iter_typed_nodes(root)
+            if tag_of(there := getattr(n, "target", None)) in _CHOSEN_AS_TARGETS
+        ]
+        return len(named) == 1 and _damage_target_reaches(named[0], root, recipient)
     if not player:
         return False
     sc = _scope_from_player_node(tgt)  # a direct player node
@@ -1750,6 +1774,9 @@ def _damageable_word(word: str) -> bool:
     to the player" phase binds back to the Islands, deals no damage to a land."""
     return word in DAMAGE_PERMANENT_TYPES or word.lower() in _DAMAGEABLE_SUBTYPES
 
+
+#: The tags of what an ability may choose as its target among permanents and players.
+_CHOSEN_AS_TARGETS: frozenset[str] = frozenset({"Any", "Or", "Player", "Typed"})
 
 # Player-reference target tags that name a specific chosen / triggering player —
 # a valid direct-damage recipient (CR 120.1) though not a fixed-scope node.
@@ -2476,9 +2503,10 @@ def _by_its_arms(filt: object, test: Callable[[object], bool]) -> bool:
 #: its source ("all creatures blocking or blocked by it" — Abu Ja'far), its
 #: target ("all creatures blocking or blocked by target creature" — Trial //
 #: Error) and the target an earlier instruction chose ("all creatures that
-#: were blocked by that creature this turn" — Glyph of Doom).
+#: were blocked by that creature this turn" — Glyph of Doom), or the creature that
+#: became blocked (Trailblazer's Torch, typed since v0.155.0).
 _ONE_COMBAT_SUBJECTS: frozenset[str] = frozenset(
-    {"Source", "ParentTarget", "AnaphoricTarget"}
+    {"Source", "ParentTarget", "AnaphoricTarget", "EventParentTarget"}
 )
 
 
@@ -5449,23 +5477,17 @@ def is_own_drawback(
     )
 
 
-#: The back-references a flip outcome's "it" can bind to the creature its other
-#: outcome targets: ``ParentTarget``, and the ``SelfRef`` phase stamps on it
-#: (Orcish Captain; ``retirement_canary``:
-#: ``test_flip_outcome_anaphor_stamped_selfref_canary``).
-_FLIP_ANAPHOR_TAGS = frozenset({"ParentTarget", "SelfRef"})
-
-
 def _shrinks_the_pumped_target(ability_like: object, flip: object) -> bool:
     """Whether a flip outcome is a ``Pump`` shrink (:func:`pump_is_negative`) of
-    "it" (:data:`_FLIP_ANAPHOR_TAGS`) while the flip's other outcome pumps a
-    creature it targets up — the one creature the ability chose."""
+    "it" (``ParentTarget``) while the flip's other outcome pumps up a creature it
+    targets, or the same "it" of an ability that targeted in front of the flip — the
+    one creature the ability chose."""
     eff = getattr(ability_like, "effect", None)
     if not isinstance(eff, TypedMirrorNode) or tag_of(eff) != "Pump":
         return False
     if not pump_is_negative(eff):
         return False
-    if tag_of(getattr(eff, "target", None)) not in _FLIP_ANAPHOR_TAGS:
+    if tag_of(getattr(eff, "target", None)) != "ParentTarget":
         return False
     for field in FLIP_OUTCOME_FIELDS:
         other = getattr(flip, field, None)
@@ -5476,7 +5498,8 @@ def _shrinks_the_pumped_target(ability_like: object, flip: object) -> bool:
             isinstance(buff, TypedMirrorNode)
             and tag_of(buff) == "Pump"
             and not pump_is_negative(buff)
-            and tag_of(getattr(buff, "target", None)) in OBJECT_FILTER_TAGS
+            and tag_of(getattr(buff, "target", None))
+            in {*OBJECT_FILTER_TAGS, "ParentTarget"}
         ):
             return True
     return False
@@ -6208,8 +6231,8 @@ def double_triggers_cause_core_types(
 
     phase models "an [artifact or creature / permanent] entering … causes a
     triggered ability … to trigger an additional time" as a static whose ``mode``
-    is ``{DoubleTriggers: {cause: {EntersBattlefield: {core_types: […]}}}}``
-    (Panharmonicon — ``["Artifact", "Creature"]``; Yarok / Elesh Norn — ``[]``,
+    is ``{DoubleTriggers: {cause: {EntersBattlefield: {entrant_filter: …}}}}``
+    (Panharmonicon — ``("Artifact", "Creature")``; Yarok / Elesh Norn — ``()``,
     the any-PERMANENT form, which subsumes creatures). A non-ETB cause (``Any`` —
     Strionic Resonator; ``CreatureDying`` — Teysa Karlov) and any other static
     return ``None`` — those still open ``trigger_doubling`` via
@@ -6222,10 +6245,7 @@ def double_triggers_cause_core_types(
     cause = _variant_field(mode.inner, "cause")
     if not (isinstance(cause, MirrorVariant) and cause.key == "EntersBattlefield"):
         return None
-    cores = _variant_field(cause.inner, "core_types")
-    if isinstance(cores, (list, tuple)):
-        return tuple(c for c in cores if isinstance(c, str))
-    return ()
+    return _entrant_core_types(cause)
 
 
 def is_static_def(node: object) -> bool:
@@ -16810,7 +16830,7 @@ def damage_drains_opponent(unit: AbilityUnit, node: TypedMirrorNode) -> bool:
         if actor is not None and actor not in ("Controller", "You", "SelfRef"):
             return True
         return scoped_player_scope(unit) is not None
-    if t == "ParentTarget":
+    if t in ("ParentTarget", "ParentTargetSlot"):
         return not effect_reaches_permanent(node, unit.node)
     if t == "DeclaredPlayer":  # "that player" — a player, never a permanent
         return True
@@ -19888,20 +19908,10 @@ def free_own_target_activations(tree: ConceptTree) -> bool:
     Greaves; CR 702.6a: "Attach to target creature you control"), and equip {0}
     granted to your Equipment (Puresteel Paladin's metalcraft) or to a token
     (Nahiri, the Lithomancer's Stoneforged Blade). A cost with any other part
-    (tapping, sacrificing) or an {X} is not free. Equip is an ability of
-    Equipment (CR 702.6a), so an equip ability on the card itself counts only
-    when the card is an Equipment: phase writes Auriok Steelshaper's "Equip
-    costs you pay cost {1} less" as an equip {0} of its own."""
-    equipment = "Equipment" in tree.card_subtypes
+    (tapping, sacrificing) or an {X} is not free."""
     for unit in tree.units:
         for node in unit.iter_typed():
             if getattr(node, "kind", None) != "Activated":
-                continue
-            if (
-                node is unit.node
-                and not equipment
-                and tag_of(getattr(node, "ability_tag", None)) == "Equip"
-            ):
                 continue
             if not _zero_mana_cost(getattr(node, "cost", None)):
                 continue

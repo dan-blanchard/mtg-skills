@@ -148,7 +148,8 @@ def test_flayer_of_the_hatebound_sees_its_own_return(
 @pytest.mark.parametrize(
     ("name", "row", "colours"),
     [
-        ("Rage Extractor", "none", 0),
+        # "a spell with {H} in its mana cost": phase leaves the event as words
+        ("Rage Extractor", "other", 0),
         ("Nightsky Mimic", "none", 0),
         ("Diamond Mare", "cast:all", 1),
     ],
@@ -164,9 +165,11 @@ def test_a_plain_cast_is_still_any_spell() -> None:
         assert any(row.endswith(":all") for row, _narrowed in rows(name)), name
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 def test_rage_extractor_on_a_deck_without_phyrexian_mana() -> None:
-    """A tenth of a trigger a turn, over the turns a six-drop is out."""
-    assert 0.05 <= figure("Rage Extractor", "removal", "theirs", LIMITED) <= 0.2
+    """Phase leaves its event as words since v0.155.0 (any spell before it): what
+    nobody reads takes nothing, and the page says so."""
+    assert figure("Rage Extractor", "removal", "theirs", LIMITED) < 0.001
 
 
 # WHAT NEITHER A ROW NOR A NARROWING HOLDS narrows the event.

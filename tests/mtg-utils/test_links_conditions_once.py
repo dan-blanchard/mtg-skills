@@ -152,11 +152,14 @@ def test_a_copy_beside_max_speed_keeps_the_speeds_share():
 
 def test_a_line_that_sends_its_card_away_goes_off_once():
     """Fblthp draws two cards as an opponent is dealt combat damage on your turn and is
-    shuffled away: one copy draws two at most, on .83 of seen copies 1.66 (2.38 if the
-    line came again, 1.16 with a general .7 for "during your turn"). Tellah, Great Sage
+    shuffled away: one copy draws two at most, the first time that damage comes while it
+    is out. Seen copies are cast .29 on turn 2 and about .09 a turn after that; a hit
+    comes on .39 of turns 3, .58 of turns 4, .69 to .75 later; a 1/1 that is taken .2 a
+    turn and a game that ends leave .08, .09, .08, .06 of the copies drawing on turns 3
+    to 6 and .12 after: .42 of them, .83 cards (1.66 if each cast drew). Tellah, Great Sage
     draws two at four mana and is sacrificed at eight: that draw comes again, .695
     noncreature spells at .37 to .42 with four mana spent (its own set's): .55."""
     fblthp = test_card("Fblthp, Impossibly Lost")
-    assert 1.5 < _figure(fblthp, "card draw", "yours") < 1.85
+    assert 0.75 < _figure(fblthp, "card draw", "yours") < 0.95
     tellah = test_card("Tellah, Great Sage")
     assert 0.48 < _figure(tellah, "card draw", "yours") < 0.62

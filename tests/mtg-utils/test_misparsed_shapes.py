@@ -819,33 +819,6 @@ def test_player_target_pump_canary():
 
 
 @pytest.mark.retirement_canary
-def test_die_result_counters_canary():
-    """Attempted Murder's "For each even result, put two -1/-1 counters on that
-    creature", after a roll phase types with no results: the stage writes the
-    counters on the targeted creature, counted by the dice's own count (the
-    coordinator's G141: a count of no fixed size); the token half stays
-    parked."""
-    (rec,) = test_phase_records("Attempted Murder")
-    chain = _chain_effects(rec["abilities"][0])
-    roll, parked = chain[1], chain[2]
-    assert roll["type"] == "RollDie"
-    assert not roll["results"]
-    assert parked.get("name") == "unparsed_quantity", (
-        "misparsed_shapes die-result counters: RETIRE-READY — phase types "
-        "Attempted Murder's counters. Once no residue reads as one, delete "
-        "_die_result_counters, clause_grammar.die_result_counters and this canary."
-    )
-    fixed = _chain_effects(correct_misparsed_shapes(rec)["abilities"][0])
-    assert fixed[2] == {
-        "type": "PutCounter",
-        "count": roll["count"],
-        "counter_type": "M1M1",
-        "target": {"type": "ParentTarget"},
-    }
-    assert fixed[3]["type"] == "Unimplemented"
-
-
-@pytest.mark.retirement_canary
 @pytest.mark.parametrize(
     ("name", "at", "typed"),
     [
@@ -875,23 +848,6 @@ def test_parked_typed_add_canary(name, at, typed):
     )
     fixed = correct_misparsed_shapes(rec)["abilities"][at]["effect"]
     assert fixed == typed
-
-
-@pytest.mark.parametrize(
-    ("line", "kind"),
-    [
-        ("For each even result, put two -1/-1 counters on that creature", "M1M1"),
-        ("For each odd result, put a +1/+1 counter on that creature.", "P1P1"),
-        # synthetic lines: another object, another instruction
-        ("For each even result, put a +1/+1 counter on ~", None),
-        ("For each odd result, put a +1/+1 counter on a creature of your choice", None),
-        ("For each odd result, create a 1/2 blue Bird creature token", None),
-    ],
-)
-def test_die_result_counters_grammar(line, kind):
-    from mtg_utils._card_ir.clause_grammar import die_result_counters
-
-    assert die_result_counters(line) == kind
 
 
 @pytest.mark.parametrize(
@@ -1079,6 +1035,7 @@ def test_parked_perpetual_pump_canary(name, path, pumps, residue_at):
     assert test_signals(name), f"{name} builds no tree after the rewrite"
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 def test_a_targeted_perpetual_pump_keeps_its_grant_and_up_to():
     """ "Up to one target Soldier perpetually gets +1/+1 and gains flying" (By
     Elspeth's Command's first mode): phase's change carries the keywords beside
@@ -1094,11 +1051,14 @@ def test_a_targeted_perpetual_pump_keeps_its_grant_and_up_to():
         "modification": _plus(1, 1, ["Flying"]),
     }
     assert body["multi_target"] == _UP_TO_ONE
-    # the second mode's "It" is a card chosen from your hand: no pump
-    second = (*_TRIGGER, "mode_abilities", 1, "sub_ability")
-    assert _at(correct_misparsed_shapes(rec), second)["effect"]["type"] == (
-        "Unimplemented"
-    )
+    # the second mode's "It", a card chosen from your hand, is phase's own since
+    # v0.155.0
+    second = _at(rec, (*_TRIGGER, "mode_abilities", 1, "sub_ability"))
+    assert second["effect"] == {
+        "type": "ApplyPerpetual",
+        "target": {"type": "ParentTarget"},
+        "modification": _plus(1, 1, ["Vigilance"]),
+    }
 
 
 @pytest.mark.retirement_canary
@@ -1549,21 +1509,6 @@ def test_paid_then_it_canary():
     assert ("self_boost", "you", "counters") in {
         (s.key, s.scope, s.subject) for s in test_signals("Thriving Rhino")
     }
-
-
-@pytest.mark.retirement_canary
-def test_heroic_it_canary():
-    """Heroic's "Whenever you cast a spell that targets ~, put a +1/+1 counter on
-    it" (Fabled Hero): phase writes the counter on ``TriggeringSource``, the
-    spell; the spell targets the card, and a counter goes on a permanent."""
-    (rec,) = test_phase_records("Fabled Hero")
-    (trig,) = rec["triggers"]
-    assert trig["execute"]["effect"]["target"] == {"type": "TriggeringSource"}, (
-        "misparsed_shapes heroic it: RETIRE-READY — phase binds Fabled Hero's "
-        "'it'. Delete _heroic_it_effects and this canary."
-    )
-    (fixed,) = correct_misparsed_shapes(rec)["triggers"]
-    assert fixed["execute"]["effect"]["target"] == {"type": "SelfRef"}
 
 
 @pytest.mark.retirement_canary
@@ -2104,6 +2049,7 @@ def _bodies_of(rec: dict, tag: str) -> list[dict]:
     return out
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.retirement_canary
 @pytest.mark.parametrize(
     ("name", "face", "tag"),
@@ -2116,12 +2062,9 @@ def _bodies_of(rec: dict, tag: str) -> list[dict]:
         ),
         # "Incubate 2, then transform an Incubator token you control"
         ("Sunder the Gateway", "Sunder the Gateway", "Transform"),
-        # "You may turn a creature you control face up"
-        ("Hustle // Bustle", "Bustle", "TurnFaceUp"),
         # "That player … may choose a creature they control"
         ("Flaming Gambit", "Flaming Gambit", "TargetOnly"),
         ("Calix, Guided by Fate", "Calix, Guided by Fate", "CopyTokenOf"),
-        ("Ugin's Mastery", "Ugin's Mastery", "TurnFaceUp"),
     ],
 )
 def test_untargeted_object_canary(name, face, tag):
@@ -2132,7 +2075,8 @@ def test_untargeted_object_canary(name, face, tag):
     v0.133.0 is 12 faces, all such choices by their text (Awaken the
     Maelstrom, Bustle, Calix, Crashing Boars, Crush Underfoot, Flaming Gambit,
     Guard Dogs, Myra the Magnificent, Sunder the Gateway, The Bean, Ugin's
-    Mastery, Wormfang Crab); a phrase whose object says "target" anywhere is
+    Mastery, Wormfang Crab; phase marks Bustle's and Ugin's Mastery's itself since
+    v0.155.0); a phrase whose object says "target" anywhere is
     left (Dathon, His Heart Open's "Choose a counter on target enchantment")."""
     rec = next(r for r in test_phase_records(name) if r["name"] == face)
     bodies = [
@@ -2165,25 +2109,6 @@ def test_untargeted_object_grammar(text, tags):
     from mtg_utils._card_ir.clause_grammar import untargeted_object_effects
 
     assert untargeted_object_effects(text) == tags
-
-
-@pytest.mark.retirement_canary
-def test_parked_per_opponent_head_canary():
-    """Windgrace's Judgment's "For any number of opponents, destroy target
-    nonland permanent that player controls": phase parks the head and types the
-    destroy ``controller: You``. The stage writes Juvenile Mist Dragon's form,
-    one target per opponent on a ``TargetPlayer`` filter (the only such head at
-    v0.133.0)."""
-    (rec,) = test_phase_records("Windgrace's Judgment")
-    head = rec["abilities"][0]
-    assert head["effect"]["type"] == "Unimplemented", (
-        "misparsed_shapes per-opponent head: RETIRE-READY — phase types "
-        "Windgrace's Judgment's head. Delete the row and this canary."
-    )
-    fixed = correct_misparsed_shapes(rec)["abilities"][0]
-    assert fixed["effect"]["type"] == "Destroy"
-    assert fixed["effect"]["target"]["controller"] == "TargetPlayer"
-    assert fixed["multi_target"]["max"]["qty"]["filter"] == {"type": "Opponent"}
 
 
 @pytest.mark.retirement_canary
@@ -2793,39 +2718,6 @@ def test_self_exile_transformed_canary():
     # nonland card from it. Exile that card." (Tidehollow Sculler)
     (sculler,) = test_phase_records("Tidehollow Sculler")
     assert correct_misparsed_shapes(sculler) is sculler
-
-
-@pytest.mark.retirement_canary
-def test_parked_copies_exiled_canary():
-    """Hate Mirage's "For each of those creatures, create a token that's a copy
-    of that creature. Those tokens gain haste. Exile them at the beginning of
-    the next end step.": phase parks the copies (``unparsed_quantity``) and
-    types the haste and the delayed exile on ``ParentTarget``, the chosen
-    creatures. The stage writes Twinflame's copy (a ``CopyTokenOf`` of
-    ``ParentTarget`` owned by the ``Controller``) and Saheeli, the Gifted's
-    grant on ``LastCreated`` and delayed exile of the ``TrackedSet``; Twinflame,
-    which phase types so, is left alone."""
-    (rec,) = test_phase_records("Hate Mirage")
-    (ability,) = rec["abilities"]
-    copies = ability["sub_ability"]
-    assert copies["effect"]["type"] == "Unimplemented", (
-        "misparsed_shapes parked copies exiled: RETIRE-READY — phase types "
-        "Hate Mirage's copies. Delete the row and this canary."
-    )
-    (fixed,) = correct_misparsed_shapes(rec)["abilities"]
-    copies = fixed["sub_ability"]
-    assert copies["effect"]["type"] == "CopyTokenOf"
-    assert copies["effect"]["target"] == {"type": "ParentTarget"}
-    assert copies["effect"]["owner"] == {"type": "Controller"}
-    grant = copies["sub_ability"]["effect"]
-    assert grant["type"] == "GenericEffect"
-    assert grant["static_abilities"][0]["affected"] == {"type": "LastCreated"}
-    delayed = copies["sub_ability"]["sub_ability"]["effect"]
-    assert delayed["uses_tracked_set"] is True
-    assert delayed["effect"]["effect"]["target"]["type"] == "TrackedSet"
-    assert rec["abilities"][0]["sub_ability"]["effect"]["type"] == "Unimplemented"
-    (twinflame,) = test_phase_records("Twinflame")
-    assert correct_misparsed_shapes(twinflame) is twinflame
 
 
 @pytest.mark.retirement_canary

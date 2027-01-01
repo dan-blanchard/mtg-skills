@@ -84,7 +84,6 @@ from mtg_utils._card_ir.oracle.oracle_static import asked_of_its_cast
 from mtg_utils._card_ir.oracle.oracle_trigger import (
     AT_THE_NEXT,
     EVENT_WORD,
-    TIMES_A_TURN,
     WHEN_YOU_NEXT,
     event_end,
     named_by,
@@ -1085,15 +1084,6 @@ WRITES_OVER: tuple[WriteOver, ...] = (
     ),
     # 7 cards of the pool (2026-12-24)
     WriteOver(("enchanted",), "Typed", "properties", _HOLDS, ("EnchantedBy",)),
-    # An object this sentence names ("target creature", "enchanted creature"), where
-    # phase has the word for one named before it: 4 cards of the pool (2026-12-24)
-    WriteOver(
-        ("enchanted", "target"),
-        "effect",
-        "target",
-        "Typed",
-        ("ParentTarget", "SelfRef"),
-    ),
     # "When that creature leaves the battlefield this turn, sacrifice ~", "When that
     # creature dies this turn, destroy ~": typed as the creature, not the card: 4 cards
     # of the pool (2026-12-25)
@@ -1151,26 +1141,6 @@ WRITES_OVER: tuple[WriteOver, ...] = (
     # (2026-12-25)
     WriteOver(
         (("with", "different"),), "Typed", "properties", "SharesQuality", (DROPPED,)
-    ),
-    # A static of a group, or of what an Aura is attached to, that phase has of the card
-    # itself: "enchanted creature can't block if it's black", "your opponents can't
-    # block with creatures ...": 3 cards of the pool (2026-12-26)
-    WriteOver(
-        ("enchanted", "opponents"),
-        "static_abilities",
-        "affected",
-        "Typed",
-        ("SelfRef",),
-    ),
-    # "Instant and sorcery spells you cast this turn cost {1} less to cast": which
-    # spells, dropped, so that every one of yours is cheaper: 7 cards of the pool
-    # (2026-12-26)
-    WriteOver(
-        (("spells", "you", "cast"),),
-        "ModifyCost",
-        "spell_filter",
-        ANYTHING,
-        (DROPPED,),
     ),
     # "If a source you control with an odd mana value would deal damage": whose damage,
     # dropped, which phase has of "a red source you control": 1 card of the pool
@@ -1753,39 +1723,6 @@ def limit_the_activation(place: Place) -> bool:
     held = place.head.get("activation_restrictions") or []
     place.head["activation_restrictions"] = [*held, asked]
     front[-1]["sub_ability"] = None
-    return True
-
-
-def _says_the_limit(body: dict, words: str) -> bool:
-    """Whether ``body`` is parked with the whole sentence ``words``."""
-    said = parked(body)
-    return said is not None and doc.standing_at(said, words) == (0, len(words))
-
-
-def _without_the_limit(head: dict | None, limit: str) -> int:
-    """How many bodies parked with the sentence ``limit`` alone were taken from behind
-    ``head``, and behind each "Otherwise" of it."""
-    taken = 0
-    for body in links(head):
-        then = body.get("sub_ability")
-        if then is not None and _says_the_limit(then, limit):
-            body["sub_ability"] = then.get("sub_ability")
-            taken += 1
-        taken += _without_the_limit(body.get("else_ability"), limit)
-    return taken
-
-
-def limit_the_trigger(place: Place) -> bool:
-    """ "This ability triggers only twice each turn.": a limit on the trigger,
-    which phase parked as the last instruction of each branch."""
-    trig = place.trig
-    if trig is None or not place.own or place.behind or trig.get("constraint"):
-        return False
-    last = place.words[slice(*doc.sentences(place.words)[-1])]
-    limit = whole(TIMES_A_TURN, last.removesuffix("."))
-    if limit is None or not _without_the_limit(place.head, last.removesuffix(".")):
-        return False
-    trig["constraint"] = limit
     return True
 
 

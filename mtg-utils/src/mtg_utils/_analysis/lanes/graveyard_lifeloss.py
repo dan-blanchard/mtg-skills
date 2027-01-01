@@ -112,7 +112,6 @@ from mtg_utils._card_ir.recovery import (
     OTHER_PLAYER,
     PLAYER,
     SELF,
-    TARGET_OBJECT,
     TARGETED,
     is_theirs,
     is_yours,
@@ -2331,23 +2330,6 @@ def _land_sacrifice_makers(tree: ConceptTree) -> list[Signal]:
     ]
 
 
-def _recovered_minus_counter_on_target(unit: AbilityUnit, c: ConceptNode) -> bool:
-    """A -1/-1 counter placement phase v0.104.0 parks as a residue (the
-    ``place_counter`` token) put on a creature the ability targets: its own
-    object is a target, or "that creature" after the unit's ``TargetOnly`` choice
-    of a creature not restricted to yours (Attempted Murder's "Choose target
-    creature. … put two -1/-1 counters on that creature"). One put on your own
-    creature or on the card itself (Matopi Golem's "put a -1/-1 counter on it")
-    is a drawback, ``minus_counters_matter``'s."""
-    if c.recovered_by != "place_counter" or "-1/-1 counter" not in c.reading:
-        return False
-    if is_yours(c):
-        return False
-    return TARGET_OBJECT in c.reading or any(
-        tag_of(s.node) == "TargetOnly" and s.scope != "you" for s in unit.effects
-    )
-
-
 def _counters_an_attacker_of_yours(unit: AbilityUnit, c: ConceptNode) -> bool:
     """Whether a counter placement names "that creature" of a trigger watching
     creatures attack you (``TriggeringSource`` under
@@ -2475,12 +2457,9 @@ def _debuff_sites(tree: ConceptTree) -> list[tuple[str, str]]:
                 fire("any", c.raw)
         # phase v0.104.0 residues: a -X/-X shrink its parsers failed on (Death's
         # Approach's static, Sewer Plague's perpetual one — the ``debuff``
-        # token), never one on your own creatures, and a -1/-1 counter put on a
-        # targeted creature (Attempted Murder).
+        # token), never one on your own creatures.
         for c in unit.effects:
-            if (
-                c.recovered_by == "debuff" and not is_yours(c)
-            ) or _recovered_minus_counter_on_target(unit, c):
+            if c.recovered_by == "debuff" and not is_yours(c):
                 fire("any", c.raw)
         # Blight puts -1/-1 counters on a creature its player controls (CR
         # 701.68a); "each opponent blights 1" (High Perfect Morcant) shrinks

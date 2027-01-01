@@ -4,8 +4,8 @@ Codegen'd from ``tests/fixtures/phase_mirror_schema.json`` by
 ``mtg_utils._card_ir.mirror.codegen`` (run via ``build-card-ir-substrate``).
 
 Part of the generated typed-mirror package (see this directory's
-``__init__.py``). This module holds content keys ``dynamic_count`` ..
-``effect`` (3 keys).
+``__init__.py``). This module holds content keys ``duplicate_of`` .. ``effect``
+(4 keys).
 
 Class naming: ``S_<ckey>`` for a struct shape, ``T_<ckey>__<tag>`` for a tagged
 shape, ``U_<ckey>`` for the union of all tagged shapes at one content_key.
@@ -27,6 +27,7 @@ if TYPE_CHECKING:
         U_action,
     )
     from mtg_utils._card_ir.mirror.generated.g03_activation_restricti import (
+        S_attack_requirement,
         U_additional_cost,
         U_additional_members,
         U_additional_modifications,
@@ -38,13 +39,13 @@ if TYPE_CHECKING:
         U_attach_to,
         U_attachment,
         U_attack_destination,
-        U_attacker,
     )
-    from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
+    from mtg_utils._card_ir.mirror.generated.g04_attacker import (
         S_branches,
         S_cards,
         S_cast_cost_modifier,
         S_chosen_pile_effect,
+        U_attacker,
         U_attacker_restriction,
         U_basis,
         U_card_filter,
@@ -83,6 +84,7 @@ if TYPE_CHECKING:
         U_excess,
         U_extra_source,
         U_filter,
+        U_filters,
         U_flipper,
         U_flips,
         U_followed_by,
@@ -91,16 +93,16 @@ if TYPE_CHECKING:
         U_grants,
         U_graveyard_replacement,
         U_holder,
-        U_host,
-        U_host_restriction,
     )
-    from mtg_utils._card_ir.mirror.generated.g10_inner import (
+    from mtg_utils._card_ir.mirror.generated.g10_host import (
         S_keeper_counter,
         S_lose_effect,
         S_mana_spend_concession,
         S_modal,
         S_mode_abilities,
         S_modification,
+        U_host,
+        U_host_restriction,
         U_keep_count_expr,
         U_keep_on_top,
         U_keeper_constraint,
@@ -110,6 +112,7 @@ if TYPE_CHECKING:
         U_library_position,
         U_library_shuffle,
         U_life_payment,
+        U_lifetime,
         U_mana_value_limit,
         U_matched_disposition,
         U_max_ticket_cost,
@@ -118,6 +121,7 @@ if TYPE_CHECKING:
     from mtg_utils._card_ir.mirror.generated.g11_modifications import (
         S_multi_target,
         S_on_decline,
+        S_opponent_choice,
         S_per_choice_effect,
         U_modifier,
         U_object_filter,
@@ -128,11 +132,11 @@ if TYPE_CHECKING:
         U_partition_subject,
         U_partner_filter,
         U_payer,
+    )
+    from mtg_utils._card_ir.mirror.generated.g12_permission import (
+        S_profile,
         U_permission,
         U_pile_source,
-    )
-    from mtg_utils._card_ir.mirror.generated.g12_player import (
-        S_profile,
         U_player,
         U_player_a,
         U_player_b,
@@ -142,6 +146,9 @@ if TYPE_CHECKING:
         U_position,
         U_power,
         U_produced,
+    )
+    from mtg_utils._card_ir.mirror.generated.g13_properties import (
+        U_properties,
     )
     from mtg_utils._card_ir.mirror.generated.g14_qty import (
         U_qty,
@@ -170,14 +177,14 @@ if TYPE_CHECKING:
         U_sacrifice_filter,
         U_scale,
         U_scope,
-        U_segment,
-        U_selection,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_selection_constraint import (
+    from mtg_utils._card_ir.mirror.generated.g16_segment import (
         S_split,
         S_static_abilities,
         S_statics,
         S_sub_ability,
+        U_segment,
+        U_selection,
         U_selection_constraint,
         U_separator,
         U_source,
@@ -214,6 +221,7 @@ if TYPE_CHECKING:
         U_value,
         U_visibility,
         U_voter_scope,
+        U_zone_selection,
     )
 
 
@@ -249,6 +257,30 @@ class S_effect(TypedMirrorNode):
 
 
 # --- tagged shapes (discriminated enum nodes) ---
+
+
+@dataclass(frozen=True)
+class T_duplicate_of__And(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "And"
+    filters: list[U_filters]
+
+
+@dataclass(frozen=True)
+class T_duplicate_of__ParentTarget(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "ParentTarget"
+
+
+@dataclass(frozen=True)
+class T_duplicate_of__StackSpell(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "StackSpell"
+
+
+@dataclass(frozen=True)
+class T_duplicate_of__Typed(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Typed"
+    controller: None
+    properties: list[U_properties]
+    type_filters: list[MirrorVariant]
 
 
 @dataclass(frozen=True)
@@ -329,8 +361,8 @@ class T_dynamic_count__EnergyPaidOrLostThisTurn(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_dynamic_count__FilteredTrackedSetSize(TypedMirrorNode):
     _tag: ClassVar[str | None] = "FilteredTrackedSetSize"
+    caused_by: str
     filter: U_filter
-    caused_by: str = MISSING
 
 
 @dataclass(frozen=True)
@@ -392,6 +424,13 @@ class T_dynamic_count__PropertyAggregate(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_dynamic_count__SacrificedThisTurn(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "SacrificedThisTurn"
+    filter: U_filter
+    player: U_player
+
+
+@dataclass(frozen=True)
 class T_dynamic_count__SharedCardTypes(TypedMirrorNode):
     _tag: ClassVar[str | None] = "SharedCardTypes"
     source: U_source
@@ -408,11 +447,6 @@ class T_dynamic_count__SpellsCast(TypedMirrorNode):
     _tag: ClassVar[str | None] = "SpellsCast"
     scope: str
     filter: U_filter = MISSING
-
-
-@dataclass(frozen=True)
-class T_dynamic_count__TrackedSetSize(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "TrackedSetSize"
 
 
 @dataclass(frozen=True)
@@ -622,6 +656,7 @@ class T_effect__CastCopyOfCard(TypedMirrorNode):
     cost: U_cost
     count: U_count | None
     target: U_target
+    constraint: U_constraint = MISSING
 
 
 @dataclass(frozen=True)
@@ -939,6 +974,7 @@ class T_effect__CreateEmblem(TypedMirrorNode):
     _tag: ClassVar[str | None] = "CreateEmblem"
     statics: list[S_statics]
     triggers: list[S_triggers]
+    kind: str = MISSING
 
 
 @dataclass(frozen=True)
@@ -1586,6 +1622,7 @@ class T_effect__PhaseIn(TypedMirrorNode):
 class T_effect__PhaseOut(TypedMirrorNode):
     _tag: ClassVar[str | None] = "PhaseOut"
     target: U_target
+    scope: U_scope = MISSING
 
 
 @dataclass(frozen=True)
@@ -1614,6 +1651,7 @@ class T_effect__PreventDamage(TypedMirrorNode):
     target: U_target
     amount_dynamic: U_amount_dynamic = MISSING
     damage_source_filter: U_damage_source_filter = MISSING
+    lifetime: U_lifetime = MISSING
     prevention_duration: str = MISSING
 
 
@@ -1718,6 +1756,7 @@ class T_effect__ReduceNextSpellCost(TypedMirrorNode):
 class T_effect__Regenerate(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Regenerate"
     target: U_target
+    scope: U_scope = MISSING
 
 
 @dataclass(frozen=True)
@@ -1752,6 +1791,7 @@ class T_effect__RemoveCounter(TypedMirrorNode):
 class T_effect__RemoveFromCombat(TypedMirrorNode):
     _tag: ClassVar[str | None] = "RemoveFromCombat"
     target: U_target
+    scope: U_scope = MISSING
 
 
 @dataclass(frozen=True)
@@ -1891,6 +1931,7 @@ class T_effect__SearchLibrary(TypedMirrorNode):
     source_zones: list[object] = MISSING
     split: S_split = MISSING
     target_player: U_target_player = MISSING
+    zone_selection: U_zone_selection = MISSING
 
 
 @dataclass(frozen=True)
@@ -1900,6 +1941,8 @@ class T_effect__SearchOutsideGame(TypedMirrorNode):
     destination: str
     filter: U_filter
     reveal: bool
+    opponent_choice: S_opponent_choice = MISSING
+    selection_constraint: U_selection_constraint = MISSING
     source_pool: U_source_pool = MISSING
 
 
@@ -2064,6 +2107,7 @@ class T_effect__Token(TypedMirrorNode):
     additional_members: list[U_additional_members] = MISSING
     attach_to: U_attach_to = MISSING
     attack_destination: U_attack_destination = MISSING
+    attack_requirement: S_attack_requirement = MISSING
     enter_with_counters: list[U_enter_with_counters] = MISSING
     enters_blocking: U_enters_blocking = MISSING
     static_abilities: list[S_static_abilities] = MISSING
@@ -2142,6 +2186,12 @@ class T_effect__WinTheGame(TypedMirrorNode):
 
 # --- discriminated-union aliases (one per tagged content_key) ---
 
+type U_duplicate_of = (
+    T_duplicate_of__And
+    | T_duplicate_of__ParentTarget
+    | T_duplicate_of__StackSpell
+    | T_duplicate_of__Typed
+)
 type U_dynamic_count = (
     T_dynamic_count__AttackedThisTurn
     | T_dynamic_count__BasicLandTypeCount
@@ -2165,10 +2215,10 @@ type U_dynamic_count = (
     | T_dynamic_count__PlayerCounter
     | T_dynamic_count__Power
     | T_dynamic_count__PropertyAggregate
+    | T_dynamic_count__SacrificedThisTurn
     | T_dynamic_count__SharedCardTypes
     | T_dynamic_count__Speed
     | T_dynamic_count__SpellsCast
-    | T_dynamic_count__TrackedSetSize
     | T_dynamic_count__ZoneCardCount
     | T_dynamic_count__ZoneChangeCountThisTurn
 )

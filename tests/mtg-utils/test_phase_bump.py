@@ -500,6 +500,7 @@ def test_graduation_rows_reads_a_retirement_canary_name():
     assert graduation_rows(out) == ("_grants_only_to_self",)
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 def test_the_canary_marker_selects_a_retirement_canary():
     """The marker the graduation step selects by is registered and applied — a
     renamed marker would silently select nothing and hide every canary."""
@@ -522,7 +523,7 @@ def test_the_canary_marker_selects_a_retirement_canary():
         text=True,
         check=False,
     )
-    assert "test_misread_keyword_canary" in proc.stdout, proc.stdout
+    assert "test_narrowed_permanent_sweeps_canary" in proc.stdout, proc.stdout
 
 
 # ── the orchestration, dry-run over a fake repo ────────────────────────────────

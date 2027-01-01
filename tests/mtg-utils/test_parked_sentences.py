@@ -123,10 +123,9 @@ def test_a_sentence_no_row_reads_stays_parked():
     assert correct_parked_sentences(rec) is rec
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.retirement_canary
-@pytest.mark.parametrize(
-    ("name", "controller"), [("Dog Umbra", "Opponent"), ("Bonds of Faith", None)]
-)
+@pytest.mark.parametrize(("name", "controller"), [("Dog Umbra", "Opponent")])
 def test_two_armed_aura_static_canary(name, controller):
     (rec,) = test_phase_records(name)
     assert len(rec["static_abilities"]) == 1, _retire(name, "two-armed static")
@@ -135,19 +134,9 @@ def test_two_armed_aura_static_canary(name, controller):
     kept, *locks = after
     for static in locks:
         assert static["affected"] == _typed(["Creature"], [ENCHANTED], controller)
-    if name == "Dog Umbra":  # umbra armor, the Aura's own, is your creature's arm
-        assert kept["condition"]["type"] == "Not"
-        assert [s["condition"] for s in locks] == [None, None]
-    else:  # phase's form for "as long as it's a Vampire. Otherwise" (Gift of Fangs)
-        human = {
-            "type": "RecipientMatchesFilter",
-            "filter": _typed([{"Subtype": "Human"}], []),
-        }
-        assert kept["affected"] == _typed(["Creature"], [ENCHANTED])
-        assert kept["condition"] == human
-        assert [s["condition"] for s in locks] == [
-            {"type": "Not", "condition": human}
-        ] * 2
+    # umbra armor, the Aura's own, is your creature's arm
+    assert kept["condition"]["type"] == "Not"
+    assert [s["condition"] for s in locks] == [None, None]
 
 
 # invariant: its lock is Pacifism's, whoever types the line
@@ -186,19 +175,12 @@ def test_parked_reflexive_return_canary(name, target):
     assert body["effect"]["target"] == target
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.retirement_canary
 @pytest.mark.parametrize(
     ("name", "effects", "aimed"),
     [
         ("Tangled Skyline", ["GainLife", "Incubate"], {}),
-        (
-            "Krydle of Baldur's Gate",
-            ["LoseLife", "Mill", "GainLife", "Scry"],
-            {
-                "LoseLife": {"type": "TriggeringPlayer"},
-                "Mill": {"type": "TriggeringPlayer"},
-            },
-        ),
         (
             "Absolving Lammasu",
             ["GainLife", "Suspect"],

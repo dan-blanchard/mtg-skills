@@ -4,8 +4,8 @@ Codegen'd from ``tests/fixtures/phase_mirror_schema.json`` by
 ``mtg_utils._card_ir.mirror.codegen`` (run via ``build-card-ir-substrate``).
 
 Part of the generated typed-mirror package (see this directory's
-``__init__.py``). This module holds content keys ``costs`` .. ``duplicate_of``
-(25 keys).
+``__init__.py``). This module holds content keys ``costs`` .. ``domain`` (25
+keys).
 
 Class naming: ``S_<ckey>`` for a struct shape, ``T_<ckey>__<tag>`` for a tagged
 shape, ``U_<ckey>`` for the union of all tagged shapes at one content_key.
@@ -31,7 +31,7 @@ if TYPE_CHECKING:
         U_affected,
         U_amount,
     )
-    from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
+    from mtg_utils._card_ir.mirror.generated.g04_attacker import (
         U_candidate_filter,
     )
     from mtg_utils._card_ir.mirror.generated.g05_condition import (
@@ -41,7 +41,7 @@ if TYPE_CHECKING:
         S_cost_reduction,
         U_cost,
     )
-    from mtg_utils._card_ir.mirror.generated.g08_dynamic_count import (
+    from mtg_utils._card_ir.mirror.generated.g08_duplicate_of import (
         U_effect,
     )
     from mtg_utils._card_ir.mirror.generated.g09_else_ability import (
@@ -50,7 +50,7 @@ if TYPE_CHECKING:
         U_filter,
         U_filters,
     )
-    from mtg_utils._card_ir.mirror.generated.g10_inner import (
+    from mtg_utils._card_ir.mirror.generated.g10_host import (
         U_inner,
         U_left,
         U_materials,
@@ -63,7 +63,7 @@ if TYPE_CHECKING:
         U_modifications,
         U_pace,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_player import (
+    from mtg_utils._card_ir.mirror.generated.g12_permission import (
         U_player_scope,
         U_position,
         U_printed,
@@ -79,7 +79,7 @@ if TYPE_CHECKING:
         S_requirement,
         U_right,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_selection_constraint import (
+    from mtg_utils._card_ir.mirror.generated.g16_segment import (
         S_sub_ability,
         U_tap_display,
     )
@@ -418,7 +418,8 @@ class T_count__Exactly(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_count__Fixed(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Fixed"
-    value: int
+    data: int = MISSING
+    value: int = MISSING
 
 
 @dataclass(frozen=True)
@@ -464,6 +465,12 @@ class T_count__Sum(TypedMirrorNode):
 class T_count__UpTo(TypedMirrorNode):
     _tag: ClassVar[str | None] = "UpTo"
     max: U_max
+
+
+@dataclass(frozen=True)
+class T_count__X(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "X"
+    data: MirrorVariant
 
 
 @dataclass(frozen=True)
@@ -741,10 +748,15 @@ class T_data__SelfManaCost(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_data__SelfRef(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "SelfRef"
+
+
+@dataclass(frozen=True)
 class T_data__TapCreatures(TypedMirrorNode):
     _tag: ClassVar[str | None] = "TapCreatures"
     filter: U_filter
-    requirement: S_requirement
+    requirement: S_requirement | MirrorVariant
     tap_display: U_tap_display = MISSING
 
 
@@ -793,6 +805,11 @@ class T_defender__Controller(TypedMirrorNode):
 class T_defender__Matching(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Matching"
     filter: U_filter
+
+
+@dataclass(frozen=True)
+class T_defenders__Opponent(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Opponent"
 
 
 @dataclass(frozen=True)
@@ -859,6 +876,11 @@ class T_distribute__EvenSplitDamage(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_distribute__Prevention(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Prevention"
+
+
+@dataclass(frozen=True)
 class T_domain__OnTarget(TypedMirrorNode):
     _tag: ClassVar[str | None] = "OnTarget"
 
@@ -868,30 +890,6 @@ class T_domain__Printed(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Printed"
     excluding_kinds_on_target: bool
     kinds: list[object]
-
-
-@dataclass(frozen=True)
-class T_duplicate_of__And(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "And"
-    filters: list[U_filters]
-
-
-@dataclass(frozen=True)
-class T_duplicate_of__ParentTarget(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "ParentTarget"
-
-
-@dataclass(frozen=True)
-class T_duplicate_of__StackSpell(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "StackSpell"
-
-
-@dataclass(frozen=True)
-class T_duplicate_of__Typed(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Typed"
-    controller: None
-    properties: list[U_properties]
-    type_filters: list[MirrorVariant]
 
 
 # --- discriminated-union aliases (one per tagged content_key) ---
@@ -941,6 +939,7 @@ type U_count = (
     | T_count__Ref
     | T_count__Sum
     | T_count__UpTo
+    | T_count__X
 )
 type U_count_source = T_count_source__Typed
 type U_counter_match = T_counter_match__OfType
@@ -991,6 +990,7 @@ type U_data = (
     | T_data__Reveal
     | T_data__Sacrifice
     | T_data__SelfManaCost
+    | T_data__SelfRef
     | T_data__TapCreatures
     | T_data__TriggeringSource
     | T_data__Typed
@@ -999,6 +999,7 @@ type U_data = (
 )
 type U_deck_copy_limit = T_deck_copy_limit__Unlimited | T_deck_copy_limit__UpTo
 type U_defender = T_defender__Controller | T_defender__Matching
+type U_defenders = T_defenders__Opponent
 type U_depth = T_depth__Ref
 type U_designation = T_designation__Monarch
 type U_destination = T_destination__AnyDefender
@@ -1008,12 +1009,9 @@ type U_direction = (
     T_direction__Decrease | T_direction__Left | T_direction__Right | T_direction__Untap
 )
 type U_distribute = (
-    T_distribute__Counters | T_distribute__Damage | T_distribute__EvenSplitDamage
+    T_distribute__Counters
+    | T_distribute__Damage
+    | T_distribute__EvenSplitDamage
+    | T_distribute__Prevention
 )
 type U_domain = T_domain__OnTarget | T_domain__Printed
-type U_duplicate_of = (
-    T_duplicate_of__And
-    | T_duplicate_of__ParentTarget
-    | T_duplicate_of__StackSpell
-    | T_duplicate_of__Typed
-)

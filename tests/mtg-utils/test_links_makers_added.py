@@ -104,11 +104,13 @@ def _gains(name: str) -> int:
     return len({link.ability for link in links if link.route == "gain"})
 
 
-def test_two_events_of_others_are_two_and_of_the_card_itself_one() -> None:
-    """Syr Vondam: "whenever another creature you control dies or is put into exile"
-    comes for each creature that goes either way; "when Syr Vondam dies or is put into
-    exile" comes once."""
-    assert _gains("Syr Vondam, Sunstar Exemplar") == 2
+# invariant: phase says it since v0.155.0, and the base has that pin
+def test_an_uncounted_way_out_is_one_with_the_counted_one() -> None:
+    """Syr Vondam: "whenever another creature you control dies or is put into exile":
+    no file counts your creatures exiled from the battlefield (where phase says the
+    second trigger comes from, since v0.155.0), so the count of the deaths answers
+    both; "when Syr Vondam dies or is put into exile" comes once."""
+    assert _gains("Syr Vondam, Sunstar Exemplar") == 1
     kills = card_leave_links(test_card("Syr Vondam, Sunstar Exemplar"))
     assert len({link.ability for link in kills}) == 1
 

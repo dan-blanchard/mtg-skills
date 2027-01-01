@@ -15,8 +15,9 @@ from pathlib import Path
 import pytest
 
 from mtg_utils._card_ir import oracle
-from mtg_utils._card_ir.oracle import assembly, doc, oracle_trigger, read_own_words
+from mtg_utils._card_ir.oracle import assembly, doc, read_own_words
 from mtg_utils._card_ir.oracle.walk import links, parked, places
+from mtg_utils._card_ir.shape_compat import restore_renamed_shapes
 from mtg_utils.testkit import snapshot_records, test_phase_records
 
 SELF = {"type": "SelfRef"}
@@ -68,8 +69,9 @@ def _said(place) -> dict:
 
 
 def _records(letters: str) -> list[dict]:
-    """Each phase record of the snapshot whose name begins with one of ``letters``;
-    anything else beside a letter goes with the last part."""
+    """Each phase record of the snapshot whose name begins with one of ``letters``, in
+    the forms our parser meets (``shape_compat``); anything else beside a letter goes
+    with the last part."""
     seen: set[str] = set()
     out = []
     for card in snapshot_records():
@@ -84,7 +86,7 @@ def _records(letters: str) -> list[dict]:
                 key = json.dumps(record, sort_keys=True)
                 if first != "_" and part in letters and key not in seen:
                     seen.add(key)
-                    out.append(record)
+                    out.append(restore_renamed_shapes(record))
     return out
 
 
@@ -156,7 +158,7 @@ def _outcomes(record: dict) -> str:
                 continue
             new = _parked_record(record, at, group, words)
             read = oracle.type_parked_sentences(new)
-            made = list(places(new))[at]
+            made = list(places(restore_renamed_shapes(new)))[at]
             if not read or any(map(parked, links(made.head))):  # another of its lines
                 out.append(REFUSED)
                 continue
@@ -299,20 +301,6 @@ def test_a_neighbour_typed_as_another_instruction_than_its_words_is_not_read_ove
     assert _read(record) is None
     head["effect"] = {"type": "Scry"}
     assert _read(record) is not None
-
-
-@pytest.mark.parametrize(
-    ("limit", "held"),
-    [
-        ({"type": "OnlyDuringYourTurn"}, None),
-        (None, {"type": "DuringPlayersTurn", "player": {"type": "Controller"}}),
-    ],
-    ids=["as its limit", "as its condition"],
-)
-def test_a_turn_an_event_holds_already_is_not_laid_on_it_again(limit, held):
-    words = "Whenever you draw a card during your turn, draw a card."
-    trig = {**DRAWN, "description": words, "constraint": limit, "condition": held}
-    assert not oracle_trigger.type_whose_turn({"triggers": [trig]})
 
 
 def test_a_trailing_if_is_laid_on_the_last_instruction():

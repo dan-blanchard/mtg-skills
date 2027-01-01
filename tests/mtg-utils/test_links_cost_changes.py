@@ -314,9 +314,10 @@ def test_a_card_name_choice_and_an_aura_on_a_player_are_link_facts(name, names, 
     assert link.on_a_player is player
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     ("name", "spell"),
-    [("Kaervek's Torch", True), ("Sparks Ablaze", True), ("Ruby Medallion", False)],
+    [("Sparks Ablaze", True), ("Ruby Medallion", False)],
 )
 def test_a_line_of_an_instant_or_sorcery_says_so(name, spell):
     # an instant's or sorcery's abilities usually function only while it is on

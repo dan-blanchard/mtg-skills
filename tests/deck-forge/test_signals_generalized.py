@@ -301,12 +301,10 @@ def test_keyword_grant_target_reads_recovered_single_target_grant():
     assert ("keyword_grant_target", "you") in _ks_real("Ferocification")
 
 
-def test_keyword_grant_target_split_back_half_is_upstream_residue():
-    # The split/aftermath BACK-HALF grant (Claim//Fame's "Fame") is a GENUINE UPSTREAM
-    # phase gap: phase emits NO record for a split back face, so the supplement's
-    # phase-records recovery never sees it (no single_target_grant in the IR). A narrow
-    # layout-gated residue in signals keeps it firing. Real oracle.
-    assert "single_target_grant" not in _ir_effect_cats("Claim // Fame")
+def test_keyword_grant_target_reads_the_second_half_of_an_aftermath_card():
+    # Claim // Fame's "Fame" ("Target creature gets +2/+0 and gains haste until end of
+    # turn") has a record of its own since phase v0.155.0.
+    assert "single_target_grant" in _ir_effect_cats("Claim // Fame")
     assert ("keyword_grant_target", "you") in _ks_real("Claim // Fame")
 
 

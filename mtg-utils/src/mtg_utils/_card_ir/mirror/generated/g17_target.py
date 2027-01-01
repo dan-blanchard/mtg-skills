@@ -5,7 +5,7 @@ Codegen'd from ``tests/fixtures/phase_mirror_schema.json`` by
 
 Part of the generated typed-mirror package (see this directory's
 ``__init__.py``). This module holds content keys ``target`` ..
-``zone_change_clauses`` (35 keys).
+``zone_selection`` (36 keys).
 
 Class naming: ``S_<ckey>`` for a struct shape, ``T_<ckey>__<tag>`` for a tagged
 shape, ``U_<ckey>`` for the union of all tagged shapes at one content_key.
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from mtg_utils._card_ir.mirror.generated.g03_activation_restricti import (
         U_attack_cost_condition,
     )
-    from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
+    from mtg_utils._card_ir.mirror.generated.g04_attacker import (
         S_blocker_count,
     )
     from mtg_utils._card_ir.mirror.generated.g05_condition import (
@@ -43,7 +43,7 @@ if TYPE_CHECKING:
         U_count_source,
         U_destination_constraint,
     )
-    from mtg_utils._card_ir.mirror.generated.g08_dynamic_count import (
+    from mtg_utils._card_ir.mirror.generated.g08_duplicate_of import (
         U_effect,
     )
     from mtg_utils._card_ir.mirror.generated.g09_else_ability import (
@@ -53,7 +53,7 @@ if TYPE_CHECKING:
         U_filters,
         U_gotcha_condition,
     )
-    from mtg_utils._card_ir.mirror.generated.g10_inner import (
+    from mtg_utils._card_ir.mirror.generated.g10_host import (
         U_inner,
         U_mana_ability_produced,
     )
@@ -61,7 +61,7 @@ if TYPE_CHECKING:
         U_origin,
         U_payer,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_player import (
+    from mtg_utils._card_ir.mirror.generated.g12_permission import (
         U_player,
     )
     from mtg_utils._card_ir.mirror.generated.g13_properties import (
@@ -74,7 +74,7 @@ if TYPE_CHECKING:
         U_recipient,
         U_rhs,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_selection_constraint import (
+    from mtg_utils._card_ir.mirror.generated.g16_segment import (
         S_sub_ability,
         U_spell_cast_origin,
         U_tag,
@@ -170,6 +170,7 @@ class S_triggers(TypedMirrorNode):
     unless_pay: S_unless_pay = MISSING
     valid_subject_player: U_valid_subject_player = MISSING
     zone_change_clauses: list[S_zone_change_clauses] = MISSING
+    zone_change_occurrence: str = MISSING
 
 
 @dataclass(frozen=True)
@@ -225,6 +226,7 @@ class S_win_effect(TypedMirrorNode):
     target_prompt: None
     declares_chosen_group: int = MISSING
     is_mana_ability: bool = MISSING
+    reads_chosen_group: int = MISSING
     sub_link: str = MISSING
 
 
@@ -438,6 +440,11 @@ class T_target__PostReplacementSourceController(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_target__PriorDamageRecipients(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "PriorDamageRecipients"
+
+
+@dataclass(frozen=True)
 class T_target__ScopedPlayer(TypedMirrorNode):
     _tag: ClassVar[str | None] = "ScopedPlayer"
 
@@ -568,6 +575,12 @@ class T_target_chooser__ParentTargetController(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_target_chooser__ScopedPlayer(TypedMirrorNode):
     _tag: ClassVar[str | None] = "ScopedPlayer"
+
+
+@dataclass(frozen=True)
+class T_target_constraints__DistinctCardTypes(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "DistinctCardTypes"
+    categories: list[object]
 
 
 @dataclass(frozen=True)
@@ -723,6 +736,13 @@ class T_total_power_cap__Fixed(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_toughness__ClampMin(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "ClampMin"
+    inner: U_inner
+    minimum: int
+
+
+@dataclass(frozen=True)
 class T_toughness__Fixed(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Fixed"
     value: int
@@ -802,6 +822,11 @@ class T_valid_card__AttachedTo(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_valid_card__ChosenCard(TypedMirrorNode):
     _tag: ClassVar[str | None] = "ChosenCard"
+
+
+@dataclass(frozen=True)
+class T_valid_card__HasChosenName(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "HasChosenName"
 
 
 @dataclass(frozen=True)
@@ -930,6 +955,11 @@ class T_valid_target__Or(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_valid_target__ParentTarget(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "ParentTarget"
+
+
+@dataclass(frozen=True)
 class T_valid_target__ParentTargetController(TypedMirrorNode):
     _tag: ClassVar[str | None] = "ParentTargetController"
 
@@ -1046,6 +1076,11 @@ class T_voter_scope__EachOpponent(TypedMirrorNode):
     _tag: ClassVar[str | None] = "EachOpponent"
 
 
+@dataclass(frozen=True)
+class T_zone_selection__AnyListed(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "AnyListed"
+
+
 # --- discriminated-union aliases (one per tagged content_key) ---
 
 type U_target = (
@@ -1084,6 +1119,7 @@ type U_target = (
     | T_target__PostReplacementDamageSource
     | T_target__PostReplacementDamageTarget
     | T_target__PostReplacementSourceController
+    | T_target__PriorDamageRecipients
     | T_target__ScopedPlayer
     | T_target__SelfRef
     | T_target__SourceChosenPlayer
@@ -1108,7 +1144,8 @@ type U_target_chooser = (
     | T_target_chooser__ScopedPlayer
 )
 type U_target_constraints = (
-    T_target_constraints__ObjectControllers
+    T_target_constraints__DistinctCardTypes
+    | T_target_constraints__ObjectControllers
     | T_target_constraints__SameZoneOwner
     | T_target_constraints__Total
 )
@@ -1134,7 +1171,8 @@ type U_to = (
 type U_top_position = T_top_position__NthFromTop
 type U_total_power_cap = T_total_power_cap__Fixed
 type U_toughness = (
-    T_toughness__Fixed
+    T_toughness__ClampMin
+    | T_toughness__Fixed
     | T_toughness__Quantity
     | T_toughness__Ref
     | T_toughness__Variable
@@ -1147,6 +1185,7 @@ type U_valid_card = (
     | T_valid_card__Any
     | T_valid_card__AttachedTo
     | T_valid_card__ChosenCard
+    | T_valid_card__HasChosenName
     | T_valid_card__Or
     | T_valid_card__ParentTarget
     | T_valid_card__ParentTargetSlot
@@ -1174,6 +1213,7 @@ type U_valid_target = (
     | T_valid_target__Controller
     | T_valid_target__Opponent
     | T_valid_target__Or
+    | T_valid_target__ParentTarget
     | T_valid_target__ParentTargetController
     | T_valid_target__Player
     | T_valid_target__PlayerMatching
@@ -1198,3 +1238,4 @@ type U_voter_scope = (
     | T_voter_scope__ControllerLabels
     | T_voter_scope__EachOpponent
 )
+type U_zone_selection = T_zone_selection__AnyListed

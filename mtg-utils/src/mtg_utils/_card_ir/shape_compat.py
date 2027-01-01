@@ -40,7 +40,8 @@ walk can cover, the record also carries the old form every read already knows.
   the amount itself (about 530 sites in the corpus), so the wrapper is removed.
   A floor over an expression (an ``Offset``'s "X minus 2", a ``Difference``)
   stays: phase wrote the ``Offset`` one before, and the slot takes no bare
-  expression. ``test_zero_floor_canary`` fails once phase stops wrapping the count.
+  expression; so does a perpetual +X/+X's (Rothga, Bonded Engulfer), since v0.155.0.
+  ``test_zero_floor_canary`` fails once phase stops wrapping the count.
 * **Hexproof spelled out.** "Enchanted creature can't be the target of spells
   or abilities your opponents control" (Canopy Cover, Shielding Plax) and the
   same words granted for a turn (Vines of Vastwood, Veilstone Amulet) are what
@@ -133,6 +134,38 @@ walk can cover, the record also carries the old form every read already knows.
   did. Another player's library (Xanathar, Guild Kingpin) and an explore that
   revealed a land (Nicanzil, Current Conductor) keep the new form.
   ``test_bare_names_canary`` fails once phase writes the bare name again.
+* **Who pays, who chose, what rule is off.** "Sacrifice it unless you tap an
+  untapped permanent you control" (Command Bridge): phase v0.155.0 names the payer
+  ``OriginalController``, you whoever controls the instruction by then, where it wrote
+  ``Controller``. "The chosen number" of your own choice (Expel the Interlopers) is a
+  ``PlayerChosenNumber{player: Controller}`` where it wrote ``ChosenNumber``, and "you
+  don't lose the game for having 0 or less life" (Phyrexian Unlife) a
+  ``RuleModExemption{ZeroLife}`` where it wrote ``CantLoseTheGame``. "Its controller
+  sacrifices it" (Killing Wave) is the ``ParentTarget`` and a permanent its controller
+  controls, which CR 701.21a says of every sacrifice, where it wrote the first alone.
+  "Choose any target" (Comet Storm) is what CR 115.4 lists, spelled out, where it wrote
+  ``Any``, as it still does of damage dealt to any target.
+  The cost, board, life and removal reads key the old names, so each is written back.
+  ``test_renamed_node_canary`` fails once phase writes them again.
+* **A turn or a first time that is a part of the event.** "Whenever you gain life
+  during your turn" (Vampire Scrivener): phase v0.155.0 writes the turn as an
+  ``EventTime`` over ``DuringPlayersTurn``, asked as the event happens and not again as
+  the ability resolves (CR 603.4 is about an "if"), where it wrote the trigger's
+  ``constraint``; "for the first time each turn" of a card that changes zones
+  (Crawling Sensation) is a ``zone_change_occurrence`` where it wrote ``OncePerTurn``.
+  The trigger reads take the limit off the constraint, and a turn beside another limit
+  off a plain condition, so both are written there.
+  "A creature dealt damage by this creature this turn dies" (Sengir Vampire) is an
+  ``EventTime`` too, where the damage stood as the condition itself.
+  ``test_turn_of_the_event_canary``, ``test_first_time_each_turn_canary`` and
+  ``test_dealt_damage_of_the_event_canary`` fail once phase writes them so again.
+* **A cast offered for its own price.** "You may cast that card" (Chandra, Torch of
+  Defiance): phase v0.155.0 writes a ``CastFromZone`` with the driver
+  ``DuringResolution`` and no ``optional``, where it marked the clause optional. The
+  reads tell an offer by that mark, and a card cast for its mana cost as an ability
+  resolves is never forced on its caster here, so it is written back. A cast without
+  paying keeps the mark phase gives it. ``test_paid_offer_canary`` fails once phase
+  marks it again.
 
 A tag phase no longer writes at all cannot be written back: the strict load
 refuses it (``mirror.loader``). Those the reads learn (``docs/phase-pin-bump.md``,
@@ -379,6 +412,45 @@ _FIXED_FORMS: tuple[tuple[dict, object], ...] = (
         {"type": "LifeGained", "basis": "TriggeringEvent"},
         {"type": "EventContextAmount"},
     ),
+    # "You don't lose the game for having 0 or less life" (Phyrexian Unlife)
+    ({"RuleModExemption": {"action": "ZeroLife"}}, "CantLoseTheGame"),
+    # "its controller sacrifices it" (Killing Wave)
+    (
+        {
+            "type": "And",
+            "filters": [
+                {"type": "ParentTarget"},
+                {
+                    "type": "Typed",
+                    "type_filters": ["Permanent"],
+                    "controller": "ParentTargetController",
+                    "properties": [],
+                },
+            ],
+        },
+        {"type": "ParentTarget"},
+    ),
+    # "Choose any target" (Comet Storm)
+    (
+        {
+            "type": "Or",
+            "filters": [
+                {"type": "Player"},
+                {
+                    "type": "Typed",
+                    "type_filters": [{"AnyOf": ["Creature", "Planeswalker", "Battle"]}],
+                    "controller": None,
+                    "properties": [],
+                },
+            ],
+        },
+        {"type": "Any"},
+    ),
+    # "Choose a number", your own choice (Expel the Interlopers)
+    (
+        {"type": "PlayerChosenNumber", "player": {"type": "Controller"}},
+        {"type": "ChosenNumber"},
+    ),
     # 2**32 - 1: phase's count for X in every other cost.
     ({"requirement": "announced_x"}, {"requirement": "count", "count": 4294967295}),
 )
@@ -450,11 +522,80 @@ def _token_chain(node: dict) -> dict | None:
     return {**node, "effect": first, "sub_ability": rest}
 
 
+#: Who pays for "unless you pay", and who it was written as.
+_YOU_PAY, _YOU = {"type": "OriginalController"}, {"type": "Controller"}
+
+#: The limit a trigger has for the player in whose turn its event is.
+_TURN_LIMITS = {
+    "Controller": "OnlyDuringYourTurn",
+    "Opponent": "OnlyDuringOpponentsTurn",
+}
+
+
+#: What a dying creature was dealt this turn, a part of the event too.
+_BY_DAMAGE = frozenset({"DealtDamageBySourceThisTurn", "DealtDamageThisTurnBySource"})
+
+
+def _turn_of_the_event(cond: object) -> dict | None:
+    """ "... during your turn", a part of the event, as the condition it holds."""
+    if not isinstance(cond, dict) or cond.get("type") != "EventTime":
+        return None
+    asked = cond["condition"]
+    return asked if asked["type"] == "DuringPlayersTurn" else None
+
+
+def _limited_event(trig: dict) -> dict | None:
+    """The trigger ``trig`` with what limits its event in the fields it had: a turn as
+    its ``constraint``, the first time each turn as ``OncePerTurn``, and the turn beside
+    another constraint as its condition (Interface Ace), but for a step's: "your second
+    main phase" is the event itself (Acrobatic Cheerleader). ``None`` with no such
+    limit."""
+    asked = trig.get("condition") or {}
+    parts = asked["conditions"] if asked.get("type") == "And" else [asked]
+    turns = [turn for part in parts if (turn := _turn_of_the_event(part))]
+    first = trig.get("zone_change_occurrence") == "FirstEachTurn"
+    if not turns and not first:
+        return None
+    rest = [part for part in parts if part and _turn_of_the_event(part) is None]
+    limit = (trig.get("constraint") or {}).get("type")
+    if first:
+        whose = [who for who, said in _TURN_LIMITS.items() if said == limit]
+        turns += [{"type": "DuringPlayersTurn", "player": {"type": w}} for w in whose]
+        limit = "OncePerTurn"
+    for turn in turns:
+        said = _TURN_LIMITS.get(turn["player"]["type"])
+        limit = limit or said
+        if (said is None or limit != said) and trig.get("mode") != "Phase":
+            rest.append(turn)
+    out = {k: v for k, v in trig.items() if k != "zone_change_occurrence"}
+    both = {"type": "And", "conditions": rest}
+    out["condition"] = both if len(rest) > 1 else next(iter(rest), None)
+    if limit != (trig.get("constraint") or {}).get("type"):
+        out["constraint"] = {"type": limit}
+    return out
+
+
+def _is_a_paid_offer(node: dict) -> bool:
+    """Whether ``node`` is a clause that offers a cast as it resolves for the card's
+    own mana cost, with no word that it is an offer."""
+    effect = node.get("effect")
+    return (
+        isinstance(effect, dict)
+        and effect.get("type") == "CastFromZone"
+        and effect.get("driver") == "DuringResolution"
+        and effect.get("without_paying_mana_cost") is False
+        and not effect.get("alt_ability_cost")
+        and node.get("optional") is False
+    )
+
+
 def _node_form(node: dict) -> object:
     """The old form of one renamed node, or ``None`` when it is none of them: a
     zero floor's count, the card itself owned by you, a node with one fixed old
     form (:data:`_FIXED_FORMS`), a named creature's death, one instruction's
-    several tokens, a spelled-out hexproof's keyword (the modification, or the
+    several tokens, a trigger whose event is limited (:func:`_limited_event`) or is
+    the death of what was dealt damage, who
+    pays for an "unless", a spelled-out hexproof's keyword (the modification, or the
     static whose own mode it is)."""
     if _is_zero_floor(node):
         return node["inner"]
@@ -473,6 +614,14 @@ def _node_form(node: dict) -> object:
     chain = _token_chain(node)
     if chain is not None:
         return chain
+    if _is_a_paid_offer(node):
+        return {**node, "optional": True}
+    if node.get("type") == "EventTime" and node["condition"]["type"] in _BY_DAMAGE:
+        return node["condition"]
+    if node.get("payer") == _YOU_PAY:
+        return {**node, "payer": dict(_YOU)}
+    if "execute" in node and (limited := _limited_event(node)) is not None:
+        return limited
     asks = node.get("properties")
     if isinstance(asks, list) and _NOT_OWNED_BY_YOU in asks:
         return {
@@ -503,7 +652,10 @@ def _with_node_forms(node: object) -> object:
         if form is not None:
             return _with_node_forms(form)
         out = None
+        perpetual = node.get("kind") == "ModifyPowerToughness"
         for key, value in node.items():
+            if perpetual and _is_zero_floor(value):
+                continue  # phase has the slot with no bare count (Rothga)
             new = _with_node_forms(value)
             if new is not value:
                 if out is None:

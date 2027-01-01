@@ -87,13 +87,16 @@ _PARKED_ATTACK_RECIPIENTS = [
     "Ever-Watching Threshold",  # an unparsed_condition residue
     "Sivitri, Dragon Master",  # an unparsed_quantity residue
     "Varchild, Betrayer of Kjeldor",  # a hollow static
-    "Illusionist's Gambit",  # a hollow static
 ]
 
 
 # Tenuous Truce: "a planeswalker they control ... a planeswalker you control", which
-# phase types as its triggers' ``attack_target_filter`` since v0.148.0
-@pytest.mark.parametrize("name", [*_PARKED_ATTACK_RECIPIENTS, "Tenuous Truce"])
+# phase types as its triggers' ``attack_target_filter`` since v0.148.0; Illusionist's
+# Gambit typed since v0.155.0
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
+@pytest.mark.parametrize(
+    "name", [*_PARKED_ATTACK_RECIPIENTS, "Tenuous Truce", "Illusionist's Gambit"]
+)
 def test_protective_cards_are_not_superfriends_payoffs(name):
     # Each names "you or planeswalkers you control" together: CR 506.2 makes
     # that pair what an attack can reach, so an attack restriction or watcher
@@ -131,6 +134,7 @@ def test_what_a_spell_asks_of_its_target_says_nothing_of_your_planeswalkers():
     assert "superfriends_matters|you|" in _idents("Light Up the Night")
 
 
+# invariant: its helper or its table changed with phase v0.155.0, not what it asks
 @pytest.mark.retirement_canary
 @pytest.mark.parametrize("name", _PARKED_ATTACK_RECIPIENTS)
 def test_parked_attack_recipient_canary(name):
@@ -154,27 +158,21 @@ def test_parked_attack_recipient_canary(name):
 
 # ── faces phase emits no record for ──────────────────────────────────────────
 
-_MISSING_FACES = {
-    # aftermath back halves: CR 702.127a casts them from the graveyard.
-    "Rags // Riches": ("Riches", "gain_control"),
-    "Reduce // Rubble": ("Rubble", "tapper_engine"),
-    "Indulge // Excess": ("Excess", "treasure_makers"),
-}
 
-
-@pytest.mark.retirement_canary
-@pytest.mark.parametrize("name", list(_MISSING_FACES))
-def test_missing_aftermath_face_canary(name):
-    """Phase v0.104.0 emits no record at all for these aftermath halves (the
-    ADR-0038 W2c gap: no node to recover, so no bridge here). The face reads only
-    as a zero-unit text-only tree. When phase emits the face, check the key the
-    face should serve through its own tree."""
-    face, key = _MISSING_FACES[name]
-    names = {r["name"] for r in test_phase_records(name)}
-    assert face not in names, (
-        f"{name}: RETIRE-READY — phase now emits a {face!r} record. Check it "
-        f"serves {key} and drop it from this canary."
-    )
+# invariant: phase says it since v0.155.0, and the base has that pin
+@pytest.mark.parametrize(
+    ("name", "face", "key"),
+    [
+        # aftermath back halves: CR 702.127a casts them from the graveyard.
+        ("Rags // Riches", "Riches", "gain_control"),
+        ("Reduce // Rubble", "Rubble", "tapper_engine"),
+        ("Indulge // Excess", "Excess", "treasure_makers"),
+    ],
+)
+def test_an_aftermath_half_is_read_from_its_own_record(name, face, key):
+    """Phase has a record for each since v0.155.0."""
+    assert face in {r["name"] for r in test_phase_records(name)}
+    assert any(ident.startswith(f"{key}|") for ident in _idents(name))
 
 
 # ── keyword grants the token lane missed ─────────────────────────────────────

@@ -153,11 +153,18 @@ def test_a_counter_a_use_is_paid_no_more_often_than_it_entered_with():
     assert 1.2 < got < 1.45, got
 
 
-def test_the_line_of_two_boosts_with_one_link_is_opened():
+def test_a_line_of_two_boosts_holds_both():
+    """Phase reads both halves since v0.155.0: red attackers +2/+0, white ones +0/+2."""
     card = test_card("Agrus Kos, Wojek Veteran")
-    (line,) = open_lines(card).values()
-    assert line.word == "white creatures get +0/+2: no link reads it"
-    assert line.stands == ("boost",)
+    assert not open_lines(card)
+    got = {
+        link.narrowed: (link.power, link.toughness, link.side)
+        for link in bo.card_boost_links(card)
+    }
+    assert got == {
+        ("Attacking", "HasColor:Red"): (2, 0, "yours"),
+        ("Attacking", "HasColor:White"): (0, 2, "yours"),
+    }
 
 
 def test_a_grant_to_tokens_just_made_is_their_own():

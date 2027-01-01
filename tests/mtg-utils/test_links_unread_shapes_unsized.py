@@ -77,8 +77,9 @@ def figure(name: str, family: str, part: str) -> float:
         ("Asmodeus the Archfiend", "card draw", "yours", 1.7, 1.95),
         # "you may pay X life ... If you do": 2.21 uses x .47 life x .95, asked once
         ("Tymna the Weaver", "life", "yours", -1.1, -0.9),
-        # .72 casts x 3.3 cards more than the hand exiled, x .95 (each opponent too)
-        ("Wheel of Potential", "card draw", "yours", 1.7, 1.95),
+        # "draw a number of cards equal to the amount of {E} paid this way": phase's own
+        # words for "that many" since v0.155.0 (it was X), which nobody here reads as X
+        ("Wheel of Potential", "card draw", "yours", 0, 0),
         # "Then if your life total is ...": on .195 of 1.67 uses a copy
         (
             "Cecil, Dark Knight // Cecil, Redeemed Paladin",

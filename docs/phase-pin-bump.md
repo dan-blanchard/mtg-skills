@@ -361,3 +361,28 @@ Each has a comment at the read that learned it.
   Hand's Powerstone). One card a read in `test_phase_v0148_reads.py` and
   `test_phase_v0148_signals.py`. New residues: `dig_rest_split_unsupported_shape`,
   `dig_from_among_filter`, `chosen_recipient_gain_control`.
+- **v0.155.0:** (from v0.148.0.) Written back on the raw records by `shape_compat`,
+  each with its canary: who pays an "unless you" (`OriginalController`), a number you
+  chose (`PlayerChosenNumber{Controller}`), a life total of 0 that loses no game
+  (`RuleModExemption{ZeroLife}`), "its controller sacrifices it" (an `And` of
+  `ParentTarget` and a permanent of its controller), "choose any target" spelled out as
+  what CR 115.4 lists, a turn, a first time and a damaged creature as parts of the event
+  (`EventTime`, `zone_change_occurrence`), and a cast offered for its own price (no
+  `optional`). `OncePerOpponentPerTurn` is gone from the mirror, so nothing writes it
+  back: `need_builders._on_their_turns` reads the event's turn instead (Valgavoth,
+  Harrower of Souls). Learned by a shared read: a permanent that becomes a creature is
+  `SetCardTypes` (was `AddType`); who enters in a doubler's cause is an `entrant_filter`
+  on `EntersBattlefield` (`reads._entrant_core_types`); a target told by its number is
+  `ParentTargetSlot` (`reads._damage_target_reaches`, `life._recipient`); creatures
+  tapped as a cost are counted as `FilteredTrackedSetSize{caused_by: Tapped}`; "put it
+  from your hand" shown first is a `ChooseFromZone` of your hand, then a `Reveal`
+  (`answers`); `Not{Attacking | Blocking}` and the "can't be countered" of a class are
+  plain filters. Typed since this version, so a workaround went: a solved Case
+  (`SourceIsSolved`, which was a slot of ours), the record of an aftermath half (it had
+  none, so sixteen ledger rows stood in for it), a cast event's qualities (colors, name,
+  price, place, time), what a die's result or a splice price says, a second verb behind
+  "that player", Exile's life gain. Worse here, and nobody reads it: the events of about
+  45 cards that are words again (`Unknown`: Sapphire Collector), a splice price said in
+  words that is no keyword any more (Horobi's Whisper), a tax asked only of a spell on
+  the stack (Kaervek's Torch), flips counted after they were won (Yusri, Fortune's
+  Flame). One card a read in `test_phase_v0155_reads.py`.

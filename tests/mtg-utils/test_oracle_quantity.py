@@ -427,7 +427,6 @@ def test_the_word_for_what_the_cost_took(cost, word):
         "Foul Renewal",
         "General Tazri",
         "Impelled Giant",
-        "Lich Lord of Unx",
         "Morgue Burst",
         "Niv-Mizzet, Guildpact",
         "Notorious Throng",

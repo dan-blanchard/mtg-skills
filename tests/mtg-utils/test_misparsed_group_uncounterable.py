@@ -29,8 +29,24 @@ def _static(rec: dict) -> dict:
     return line
 
 
+# invariant: phase says it since v0.155.0, and the base has that pin
+@pytest.mark.parametrize("name", ["Thryx, the Sudden Storm", "Cunning Nightbonder"])
+def test_phase_says_whose_spells_cannot_be_countered(name):
+    """Each was typed as the card's own line before v0.155.0."""
+    (rec,) = test_phase_records(name)
+    controller, props = _GROUP[name]
+    line = _static(rec)
+    spell, *asked = line["affected"]["filters"]
+    assert spell == {"type": "StackSpell"}
+    said = [p for part in asked for p in part["properties"]]
+    assert {"type": "CastThisTurn", "caster": controller} in said
+    assert {p["type"] for p in said} == {"CastThisTurn", *(p["type"] for p in props)}
+    assert _static(correct_misparsed_shapes(rec)) == line
+
+
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.retirement_canary
-@pytest.mark.parametrize("name", list(_GROUP))
+@pytest.mark.parametrize("name", ["Spider-Punk"])
 def test_a_group_line_typed_as_the_cards_own_canary(name):
     """phase v0.133.0 types "Spells you cast ... can't be countered" as the card's
     own (``affected: SelfRef``); the stage writes the group's filter."""

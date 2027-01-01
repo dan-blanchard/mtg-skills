@@ -23,7 +23,7 @@ from mtg_utils._card_ir.mirror.runtime import (
 )
 
 if TYPE_CHECKING:
-    from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
+    from mtg_utils._card_ir.mirror.generated.g04_attacker import (
         U_basis,
         U_colors,
     )
@@ -35,7 +35,7 @@ if TYPE_CHECKING:
         U_exprs,
         U_filter,
     )
-    from mtg_utils._card_ir.mirror.generated.g10_inner import (
+    from mtg_utils._card_ir.mirror.generated.g10_host import (
         U_inner,
         U_letters,
         U_metric,
@@ -43,14 +43,14 @@ if TYPE_CHECKING:
     from mtg_utils._card_ir.mirror.generated.g11_modifications import (
         U_noun,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_player import (
+    from mtg_utils._card_ir.mirror.generated.g12_permission import (
         U_player,
     )
     from mtg_utils._card_ir.mirror.generated.g15_recipient import (
         U_relation,
         U_scope,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_selection_constraint import (
+    from mtg_utils._card_ir.mirror.generated.g16_segment import (
         U_source,
         U_stickers,
         U_tag,
@@ -163,6 +163,12 @@ class T_qty__ChosenNumber(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_qty__CoinFlipCount(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "CoinFlipCount"
+    filter: MirrorVariant
+
+
+@dataclass(frozen=True)
 class T_qty__ColorsInCommandersColorIdentity(TypedMirrorNode):
     _tag: ClassVar[str | None] = "ColorsInCommandersColorIdentity"
 
@@ -220,6 +226,12 @@ class T_qty__CountersOnObjects(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_qty__CrewHistoryCount(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "CrewHistoryCount"
+    relation: str
+
+
+@dataclass(frozen=True)
 class T_qty__CrimesCommittedThisTurn(TypedMirrorNode):
     _tag: ClassVar[str | None] = "CrimesCommittedThisTurn"
 
@@ -251,6 +263,13 @@ class T_qty__Devotion(TypedMirrorNode):
 class T_qty__DevouredCount(TypedMirrorNode):
     _tag: ClassVar[str | None] = "DevouredCount"
     filter: U_filter = MISSING
+
+
+@dataclass(frozen=True)
+class T_qty__DieResultCount(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "DieResultCount"
+    filter: MirrorVariant = MISSING
+    tally: str = MISSING
 
 
 @dataclass(frozen=True)
@@ -389,6 +408,7 @@ class T_qty__LifeTotal(TypedMirrorNode):
 class T_qty__LoyaltyAbilitiesActivatedThisTurn(TypedMirrorNode):
     _tag: ClassVar[str | None] = "LoyaltyAbilitiesActivatedThisTurn"
     player: U_player
+    source: U_source = MISSING
 
 
 @dataclass(frozen=True)
@@ -551,6 +571,13 @@ class T_qty__SelfManaValue(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_qty__SinglePlayerCounter(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "SinglePlayerCounter"
+    kind: str
+    player: U_player
+
+
+@dataclass(frozen=True)
 class T_qty__Speed(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Speed"
     player: U_player
@@ -587,12 +614,6 @@ class T_qty__StartingDeckSize(TypedMirrorNode):
 class T_qty__StartingLifeTotal(TypedMirrorNode):
     _tag: ClassVar[str | None] = "StartingLifeTotal"
     player: U_player = MISSING
-
-
-@dataclass(frozen=True)
-class T_qty__TargetControllerCounter(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "TargetControllerCounter"
-    kind: str
 
 
 @dataclass(frozen=True)
@@ -798,6 +819,7 @@ type U_qty = (
     | T_qty__CardsDrawnThisTurn
     | T_qty__CardsExiledBySource
     | T_qty__ChosenNumber
+    | T_qty__CoinFlipCount
     | T_qty__ColorsInCommandersColorIdentity
     | T_qty__CommanderCastFromCommandZoneCount
     | T_qty__CommanderManaValue
@@ -807,11 +829,13 @@ type U_qty = (
     | T_qty__CounterAddedThisTurn
     | T_qty__CountersOn
     | T_qty__CountersOnObjects
+    | T_qty__CrewHistoryCount
     | T_qty__CrimesCommittedThisTurn
     | T_qty__DamageDealtThisTurn
     | T_qty__DescendedThisTurn
     | T_qty__Devotion
     | T_qty__DevouredCount
+    | T_qty__DieResultCount
     | T_qty__DistinctCardTypes
     | T_qty__DistinctColorsAmong
     | T_qty__DistinctCounterKindsAmong
@@ -860,13 +884,13 @@ type U_qty = (
     | T_qty__RingTemptCount
     | T_qty__SacrificedThisTurn
     | T_qty__SelfManaValue
+    | T_qty__SinglePlayerCounter
     | T_qty__Speed
     | T_qty__SpellsCast
     | T_qty__SpellsCastBeforeTriggeringSpell
     | T_qty__SpellsCastThisGame
     | T_qty__StartingDeckSize
     | T_qty__StartingLifeTotal
-    | T_qty__TargetControllerCounter
     | T_qty__TargetObjectManaValue
     | T_qty__TargetZoneCardCount
     | T_qty__TimesCostPaidThisResolution

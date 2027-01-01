@@ -480,12 +480,12 @@ def test_chosen_token_type_canary():
     assert "token_maker|you|Goblin" in _idents("Sarpadian Empires, Vol. VII")
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     ("name", "words"),
     [
         ("Glacial Ray", ("Arcane",)),  # Arcane is a spell type (CR 205.3k)
         ("Splicer's Skill", ("Instant", "Sorcery")),
-        ("Veil of Secrecy", ("Arcane",)),  # its splice cost phase folds in
     ],
 )
 def test_splice_names_the_spells_it_splices_onto(name, words):
@@ -497,20 +497,6 @@ def test_splice_names_the_spells_it_splices_onto(name, words):
 
 def test_a_splice_onto_arcane_card_is_on_the_arcane_page():
     assert "subtype_ref|you|Arcane" in _idents("Glacial Ray")
-
-
-@pytest.mark.retirement_canary
-def test_splice_cost_in_quality_canary():
-    """Retirement canary for ``crosswalk.core._splice_quality``'s dash split: phase
-    v0.118.0 folds Veil of Secrecy's non-mana splice cost into the keyword's
-    quality ("Arcane—return a blue creature you control to its owner's hand")."""
-    (rec,) = test_phase_records("Veil of Secrecy")
-    (kw,) = [k for k in rec["keywords"] if isinstance(k, dict) and "Splice" in k]
-    assert "\u2014" in kw["Splice"]["subtype"], (
-        "Veil of Secrecy: RETIRE-READY — phase keeps the splice quality apart from "
-        "its cost. Drop the dash split in crosswalk.core._splice_quality and this "
-        "canary."
-    )
 
 
 def test_a_shared_type_sweeper_is_no_tribe_payoff():

@@ -288,19 +288,19 @@ def test_a_card_its_filter_leaves_out_is_not_its_own_victim(name, yours, any_):
         )
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 def test_a_card_its_filter_names_is_its_own_victim():
     """Woebringer Demon's "that player sacrifices a creature of their
     choice" names the Demon itself: on your upkeep you always have a creature
-    to give up, as before (Commander "yours" 1.7197, the any side's hand value
-    2.2259)."""
+    to give up, 1.32 over the upkeeps it stays for on Commander, and the Demon itself
+    at the upkeep of a player with none, .31 at the one condition value (phase names
+    that "if" since v0.155.0); each opponent's upkeep takes as many, 3.97."""
     card = test_card("Woebringer Demon")
     assert impact.impact(card, impact.COMMANDER, "yours")[0] == pytest.approx(
-        1.1650,
-        abs=2e-3,  # repinned: hold's level (slice H)
+        1.6335, abs=2e-3
     )
     assert impact.impact(card, impact.COMMANDER, "any")[0] == pytest.approx(
-        1.5080,
-        abs=2e-3,  # repinned: hold's level (slice H)
+        5.6048, abs=2e-3
     )
 
 

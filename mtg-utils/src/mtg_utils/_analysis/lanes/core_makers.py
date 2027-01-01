@@ -1951,6 +1951,22 @@ _DFE_MISPARSE_RX = re.compile(
 )
 
 
+def _tapped_for_it(unit: AbilityUnit, node: object) -> bool:
+    """Whether the damage ``node`` counts creatures tapped as the card's cost, which are
+    its controller's ("three times the number of creatures tapped this way", Burn at the
+    Stake), and not those an effect of its own taps (Angel's Trumpet)."""
+    if any(tag_of(c.node) == "SetTapState" for c in unit.effects):
+        return False
+    amount = getattr(node, "amount", None)
+    count = getattr(amount, "inner", amount)
+    qty = getattr(count, "qty", None)
+    return (
+        tag_of(qty) == "FilteredTrackedSetSize"
+        and getattr(qty, "caused_by", None) == "Tapped"
+        and "Creature" in filter_core_types(getattr(qty, "filter", None))
+    )
+
+
 def _damage_for_each(tree: ConceptTree) -> list[Signal]:
     """damage_for_each — one-shot damage that scales with YOUR board (task
     B-2, 2026-07-16 study: the go-wide deck's reach/finisher read).
@@ -1998,6 +2014,11 @@ def _damage_for_each(tree: ConceptTree) -> list[Signal]:
                     push(scope, "", raw)
                 continue
             filt = ref_count_filter(c.node, "amount")
+            if filt is None and _tapped_for_it(unit, c.node):
+                scope = (
+                    "opponents" if effect_reaches_player(c.node, unit.node) else "any"
+                )
+                push(scope, "", raw)
             if filt is None:
                 continue
             if filter_controller(filt) != "You":

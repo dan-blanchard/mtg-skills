@@ -527,6 +527,7 @@ def nodes(node: object):
         yield from nodes(one)
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     ("name", "effect", "payer", "cost"),
     [
@@ -564,8 +565,9 @@ def nodes(node: object):
 )
 def test_what_a_player_may_do_against_it_stands_with_who_may(name, effect, payer, cost):
     (rec,) = test_phase_records(name)
-    assert paid(rec) == []
-    assert paid(read_own_words(rec)) == [(effect, {"cost": cost, "payer": payer})]
+    said = [(effect, {"cost": cost, "payer": payer})]
+    assert paid(rec) == (said if name == "Combustion Man" else [])  # since v0.155.0
+    assert paid(read_own_words(rec)) == said
 
 
 @pytest.mark.parametrize(
@@ -697,7 +699,6 @@ def test_a_payment_phase_kept_beside_other_words_is_left():
 @pytest.mark.parametrize(
     "name",
     [
-        "Combustion Man",
         "Katara, Seeking Revenge",
         "Repulsive Mutation",
         "Timeline Inquiry",

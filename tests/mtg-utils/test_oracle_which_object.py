@@ -59,13 +59,15 @@ def _but(node: object, field: str) -> object:
         ("Ray of Frost", "Tap", SELF),
     ],
 )
-def test_what_the_condition_said_of_the_enchanted_creature(name, state, was):
+def test_the_enchanted_creature_of_two_cards_stays_as_phase_has_it(name, state, was):
+    """ "If enchanted creature is red, tap it": phase has the wrong object, and two cards
+    are no pattern for a line of ``assembly.WRITES_OVER`` over a back-reference (there
+    were four before phase v0.155.0)."""
     before, after = _records(name)
-    ((old,), (new,)) = _chain(before), _chain(after)
-    assert old["effect"]["target"] == was
-    assert new["effect"]["target"] == ENCHANTED
-    assert new["effect"]["state"] == {"type": state}
-    assert _but(before, "target") == _but(after, "target")
+    (held,) = _chain(before)
+    assert held["effect"]["target"] == was
+    assert held["effect"]["state"] == {"type": state}
+    assert _chain(after)[0]["effect"]["target"] == was
 
 
 def test_a_parked_condition_on_the_enchanted_permanent_is_the_triggers():
@@ -199,19 +201,20 @@ def test_a_near_sentence_of_the_one_that_leaves_is_left(now):
 # ── A target of its own ──────────────────────────────────────────────────────
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize("name", ["Snaremaster Sprite", "Stunning Shot"])
 def test_a_new_target_is_not_the_one_before(name):
-    before, after = _records(name)
-    old, new = _chain(before)[1], _chain(after)[1]
-    assert old["effect"]["target"] == PARENT
+    """Phase had the new one as the one before through v0.148.0."""
+    rec, same = _records(name)
+    new = _chain(rec)[1]
+    assert same == rec
     assert new["effect"]["target"] == {
         "type": "Typed",
         "type_filters": ["Creature"],
         "controller": "Opponent",
         "properties": [],
     }
-    assert _but(before, "target") == _but(after, "target")
-    assert _chain(after)[2]["effect"]["target"] == PARENT  # "it" is that new target
+    assert _chain(rec)[2]["effect"]["target"] == PARENT  # "it" is that new target
 
 
 @pytest.mark.parametrize(
@@ -257,11 +260,11 @@ def test_when_you_do_is_a_trigger_of_its_own():
     assert sacrifices["effect"]["target"]["type_filters"] == ["Creature"]
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.retirement_canary
 @pytest.mark.parametrize(
     "names",
     [
-        ("Howl of the Hunt", "Ray of Frost", "Snaremaster Sprite", "Stunning Shot"),
         ("Kjeldoran Elite Guard", "Heart Wolf", "Runesword", "Sandals of Abdallah"),
     ],
 )

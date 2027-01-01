@@ -301,24 +301,6 @@ pub enum TapCause {
 - **Looked for** on 2026-12-27 in `FilterProp`, `AttackDefenderMatch`, `AbilityCondition`, by `attacking`, `battle`, `defender`, at
   v0.148.0 and at main of that day.
 
-## TriggerCondition::SourceIsSolved
-
-- **Says**: "Solved" in front of a triggered ability (Case of the Crimson Pulse: "Solved — At the beginning of your upkeep, discard
-  your hand, then draw two cards.").
-- **Declared** in `types/ability.rs`, `TriggerCondition`, beside `SourceIsHarnessed`:
-
-```rust
-    /// CR 702.169c: this Case is solved, so that the ability behind "Solved" triggers.
-    SourceIsSolved,
-```
-
-- **Without it**: nothing changes, it is one more value.
-- **Today**: the trigger stands without the word, and works from the moment the Case enters. Of an activated ability phase has it,
-  `ActivationRestriction::IsSolved`; of a static ability and of a replacement its main has `StaticCondition::SourceIsSolved` since
-  2026-12-26 (#12853), which v0.148.0 has not: our parser writes that form for them, and a trigger of phase's main is as before.
-- **Looked for** on 2026-12-27 in `TriggerCondition`, `TriggerConstraint`, `StaticCondition`, `ActivationRestriction`, by `solved`,
-  `case`, at v0.148.0 and at main of that day.
-
 ## TriggerCondition::FirstTimeObjectCountersAddedThisTurn.counters
 
 - **Says**: "the first time +1/+1 counters have been put on that permanent this turn" (Botanical Brawler).

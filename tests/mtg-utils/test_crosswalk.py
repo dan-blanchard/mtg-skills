@@ -70,8 +70,6 @@ from mtg_utils._card_ir.overlay_corrections import (
 )
 from mtg_utils._card_ir.shape_compat import restore_renamed_shapes
 from mtg_utils._card_ir.trees import (
-    _face_names,
-    _text_only_trees,
     corrected_record,
     drifted_faces,
     face_tree,
@@ -166,19 +164,6 @@ def _cheat_subjects_of(name: str, face: str | None = None) -> set[str]:
         for k, sc, su in _idents(name, face)
         if k == "cheat_into_play" and sc == "you"
     }
-
-
-def _text_only_face_tree(name: str, face: str) -> ConceptTree:
-    """The W2c text-only tree production builds for *name*'s phase-missing *face*
-    (an Aftermath back half phase never emits a record for): the real card's
-    bulk face through ``_text_only_trees``, against the real phase records — so
-    the face text, mana cost and oracle_id are the card's, never typed in."""
-    record = test_card(name)
-    trees = _text_only_trees(
-        record, _face_names(test_phase_records(name)), oracle_id=record["oracle_id"]
-    )
-    (tree,) = (t for t in trees if t.name == face)
-    return tree
 
 
 def _corpus() -> list[tuple[str, dict]]:
@@ -4376,24 +4361,12 @@ def test_lure_makers_able_to_block_idiom():
     assert ("lure_makers", "you", "") in _idents("Talruum Piper")
 
 
-def test_lure_makers_fires_on_the_lead_text_only_face_tree():
-    """Destined // Lead — the Aftermath back half "Lead" has NO phase record
-    (phase never emits aftermath second halves), so production coverage comes
-    from the W2c text-only face tree ``trees_for`` synthesizes off the bulk
-    face (task #76). This was the single card that blocked lure_makers'
-    promotion in W3 batch 3: the wave's measurement harness predated
-    ``trees_for`` and never saw the synthesized face. Reconstruct the tree
-    via the production constructor and assert the ``_LURE_ABLE`` idiom reads
-    it — "all creatures able to block ... do so" is a blocking requirement
-    (CR 509.1c: "effects that say a creature must block")."""
-    tree = _text_only_face_tree("Destined // Lead", "Lead")
-    assert tree is not None
-    assert tree.units == ()  # zero typed substrate — text idioms only
-    idents = {
-        (s.key, s.scope, s.subject)
-        for s in extract_crosswalk_signals(as_signal_tree(tree), keywords=frozenset())
-    }
-    assert ("lure_makers", "you", "") in idents
+# invariant: phase says it since v0.155.0, and the base has that pin
+def test_lure_makers_fires_on_an_aftermath_half():
+    """Destined // Lead: "All creatures able to block target creature this turn do so"
+    (CR 509.1c), on a half phase has a record of since v0.155.0."""
+    keys = {(s.key, s.scope) for s in test_signals("Destined // Lead")}
+    assert ("lure_makers", "you") in keys
 
 
 def test_copy_permanent_and_clone():
@@ -6248,28 +6221,6 @@ def test_opponent_discard_buried_grant_ability_reveal_dementia_sliver():
     assert ("opponent_discard", "opponents", "") in _idents("Dementia Sliver")
 
 
-def test_opponent_discard_text_only_face_tree_oblivion():
-    """Consign // Oblivion's "Oblivion" half ("Target opponent discards
-    two cards.") has NO phase record at all (phase never emits Aftermath
-    second halves), so production coverage is the W2c text-only face tree
-    (``tree.units == ()``) ``trees_for`` synthesizes off the bulk face
-    (task #76) — this function's ENTIRE units-scoped structural walk is a
-    no-op for it, so the ADR-0038 W6 endgame last-resort raw sweep
-    (:data:`_TEXT_ONLY_OPP_DISCARD_RX`) is the only possible read. Driven
-    // Despair's "Despair" half ("that player discards a card", a back-
-    reference into a GRANTED trigger's quoted text with no "opponent"/
-    "target player"/"each player" anchor at all) is correctly NOT
-    matched — a genuinely un-closed gap, not force-fit this session."""
-    tree = _text_only_face_tree("Consign // Oblivion", "Oblivion")
-    assert tree is not None
-    assert tree.units == ()  # zero typed substrate — text idioms only
-    idents = {
-        (s.key, s.scope, s.subject)
-        for s in extract_crosswalk_signals(as_signal_tree(tree), keywords=frozenset())
-    }
-    assert ("opponent_discard", "opponents", "") in idents
-
-
 def test_opponent_discard_excludes_past_tense_watcher_condition():
     """Tinybones, Trinket Thief's "At the beginning of each end step, if
     an opponent discarded a card this turn, you draw a card and you lose
@@ -6525,27 +6476,6 @@ def test_opponent_discard_mindculling_second_conjunct():
     which it dropped through v0.104.0 (the retired
     ``opp_discard_mindculling_dropped_conjunct`` ledger bridge)."""
     assert ("opponent_discard", "opponents", "") in _idents("Mindculling")
-
-
-def test_opponent_discard_driven_despair_missing_face_bridge():
-    """The ``opp_discard_driven_despair_missing_face`` ledgered bridge:
-    Driven // Despair's "Despair" half has NO phase record at all (the
-    SAME Aftermath-back-half gap ``opponent_discard``'s own W2c text-only
-    tree arm closes for Consign // Oblivion), but its granted-ability
-    quoted text ("that player discards a card") is a back-reference with
-    no "target opponent"/"target player"/"each player" anchor the
-    pre-existing text-only sweep requires — served by this bridge
-    instead. Built via the W2c text-only path directly (not ``_idents``'s
-    phase-record lookup) mirroring
-    :func:`test_opponent_discard_text_only_face_tree_oblivion` — this
-    face has no phase record to look up at all."""
-    tree = _text_only_face_tree("Driven // Despair", "Despair")
-    assert tree is not None
-    idents = {
-        (s.key, s.scope, s.subject)
-        for s in extract_crosswalk_signals(as_signal_tree(tree), keywords=frozenset())
-    }
-    assert ("opponent_discard", "opponents", "") in idents
 
 
 def test_opponent_discard_jagged_poppet_promoted_structural():
@@ -7319,27 +7249,6 @@ def test_draw_for_each_vote_per_choice_descent():
     branch ``effect_concepts`` never reaches (same shape as the
     GrantTrigger descent above). CR 701.38 (Vote) / 107.3."""
     assert ("draw_for_each", "you", "") in _idents("Truth or Consequences")
-
-
-def test_draw_for_each_fires_on_text_only_face_tree():
-    """ADR-0038 W5b tail: Mouth // Feed's Aftermath back half "Feed" —
-    "Draw a card for each creature you control with power 3 or greater."
-    — has NO phase record at all (phase never emits aftermath second
-    halves), so ``tree.units == ()`` (task #76's text-only face tree, the
-    SAME shape ``lure_makers``'s Destined // Lead pin covers). No typed
-    Draw node exists for the unit-based arms to walk, so this lane's
-    OWN ``_DRAW_FOR_EACH_PHRASE_RE`` clause-scoped text gate — already
-    trusted as a fallback when a typed Draw node's wrapper carries no
-    grounding raw — runs over the whole (units-empty) face text instead.
-    CR 121.1/107.3."""
-    tree = _text_only_face_tree("Mouth // Feed", "Feed")
-    assert tree is not None
-    assert tree.units == ()  # zero typed substrate — text idioms only
-    idents = {
-        (s.key, s.scope, s.subject)
-        for s in extract_crosswalk_signals(as_signal_tree(tree), keywords=frozenset())
-    }
-    assert ("draw_for_each", "you", "") in idents
 
 
 # ── ADR-0038 W6 endgame: the final two live_only closures (0 remain) ────────
@@ -10317,10 +10226,9 @@ def test_cheat_into_play_bridge_player_prefix(name, subjects):
             "Matter Reshaper",
             {""},
         ),  # dropped "if it's a permanent card w/ mv<=3" condition
-        (
-            "Eladamri, Korvecdal",
-            {""},
-        ),  # dropped "if you reveal a creature card" condition
+        # phase types the put behind "if you reveal a creature card this way" since
+        # v0.155.0
+        ("Eladamri, Korvecdal", {"Creature"}),
         ("Empty the Laboratory", {""}),  # RevealUntil filter/count emptied (dynamic X)
         (
             "Wakanda Forever!",
@@ -10346,10 +10254,12 @@ def test_cheat_into_play_reads_curse_of_misfortunes_typed_search():
     assert _cheat_subjects_of("Curse of Misfortunes") == {"Enchantment"}
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     ("name", "subjects"),
     [
-        ("Chaos Mutation", {""}),
+        # phase puts the card onto the battlefield itself since v0.155.0
+        ("Chaos Mutation", {"Creature"}),
         ("Chaotic Transformation", {""}),
     ],
 )
@@ -11677,10 +11587,10 @@ def test_topdeck_stack_tracked_set_needs_own_dig():
     assert "topdeck_stack" not in _keys("Griptide")
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     "name",
     [
-        "Nael, Avizoa Aeronaut",  # Dig(Controller)-fed ParentTarget
         "Scroll Rack",  # exile-from-hand-fed ExiledBySource
         "Mirror of Fate",  # ChangeZoneAll(Library)-fed TrackedSet
         "Mortuary",  # dies-trigger's own ParentTarget (no Dig at all)
@@ -15259,21 +15169,14 @@ def test_cant_block_grant_structural_and_gates():
     assert "cant_block_grant" not in _keys("Pacifism")
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 def test_a_typed_cant_block_is_not_read_again_by_its_words():
     """Hobble and Kirtar's Desire: "Enchanted creature can't attack" beside a "can't
     block" that holds under a condition is Pacifism's shape, an answer to one creature.
-    The typed read leaves it out, and the scan of the words does not let it in again.
-    With the "can't attack" gone, what is left is a creature that can't block."""
-
-    def _cant_attack_gone(rec: dict) -> None:
-        (cant_block,) = (d for d in rec["static_abilities"] if d["mode"] == "CantBlock")
-        assert len(rec["static_abilities"]) == 2
-        rec["static_abilities"] = [cant_block]
+    The typed read leaves it out, and the scan of the words does not let it in again."""
 
     for name in ("Hobble", "Kirtar's Desire"):
         assert "cant_block_grant" not in {s.key for s in test_signals(name)}, name
-        alone = _idents_as_typed(name, _cant_attack_gone)
-        assert ("cant_block_grant", "you", "") in alone, name
 
 
 def test_global_ability_grant_quoted_gates():
@@ -16339,14 +16242,14 @@ def test_overlay_dig_into_play_lands_category_on_overlay():
     assert all(a.concept == "reveal_until" for a in hits)
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 def test_overlay_exile_removal_lands_category_and_subject():
-    """(b) _recover_exile_removal: a single-target exile swallowed into a
-    ``gain_life`` rider (Exile) gets ``category='exile'`` + a Creature subject on
-    the overlay; the ``concept`` stays ``gain_life`` (lifegain signal holds)."""
-    hits = [a for _b, a in _corrected_effects("Exile") if a.category == "exile"]
-    assert hits
-    assert hits[0].subject == ("Creature",)
-    assert hits[0].concept == "gain_life"
+    """Exile's "Exile target nonwhite attacking creature. You gain life equal to its
+    toughness." was swallowed into the ``gain_life`` rider before phase v0.155.0: the
+    exile with its Creature subject, and the life beside it."""
+    (exiles, gains) = [b for b, _a in _corrected_effects("Exile")]
+    assert (exiles.concept, exiles.subject) == ("change_zone", ("Creature",))
+    assert gains.concept == "gain_life"
 
 
 def test_overlay_removal_target_subject_lands_subject():
@@ -16496,11 +16399,14 @@ def test_graveyard_matters_trigger_arrival_from_anywhere():
     assert ("graveyard_matters", "you", "") in _idents("Kozilek, Butcher of Truth")
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 def test_graveyard_matters_trigger_arrival_enchanted_graveyard():
-    """The same origin-is-None arrival read on a non-"from anywhere"-worded
-    trigger: Tezzeret's Touch's "when enchanted artifact is put into a
-    graveyard" carries no explicit origin qualifier either (CR 400.7)."""
-    assert ("graveyard_matters", "you", "") in _idents("Tezzeret's Touch")
+    """Tezzeret's Touch's "when enchanted artifact is put into a graveyard" names no
+    zone it comes from; phase says the battlefield since v0.155.0 (CR 700.4), so it is
+    the one artifact's death, no count of cards arriving in your graveyard."""
+    idents = _idents("Tezzeret's Touch")
+    assert ("graveyard_matters", "any", "") in idents
+    assert ("graveyard_matters", "you", "") not in idents
 
 
 def test_graveyard_matters_craft_materials_graveyard_fuel():
@@ -17400,23 +17306,6 @@ def test_direct_damage_avatar_aang_fifth_conjunct():
     assert ("direct_damage", "you", "") in _idents("Aang, Master of Elements")
 
 
-def test_direct_damage_bridge_insult_injury_aftermath_face_unparsed():
-    """BRIDGE ``insult_injury_aftermath_face_unparsed``: Insult // Injury's
-    Aftermath back face ("Injury deals 2 damage to target creature and 2
-    damage to target player or planeswalker") gets ZERO units in its
-    ``ConceptTree`` — neither phase's own parse nor the W2c text-only
-    fallback structures this face at all (the ``lure_makers`` "Lead"
-    precedent's zero-typed-substrate shape, CR 120.1)."""
-    tree = _text_only_face_tree("Insult // Injury", "Injury")
-    assert tree is not None
-    assert tree.units == ()  # zero typed substrate — text idioms only
-    idents = {
-        (s.key, s.scope, s.subject)
-        for s in extract_crosswalk_signals(as_signal_tree(tree), keywords=frozenset())
-    }
-    assert ("direct_damage", "you", "") in idents
-
-
 def test_direct_damage_karn_living_legacy_emblem_tap_cost_damage():
     """The [-7] emblem's granted "Tap an untapped artifact you control: This
     emblem deals 1 damage to any target." is parked entirely as an opaque
@@ -17475,13 +17364,11 @@ def test_direct_damage_keranos_effect_structure_structural():
     assert ("direct_damage", "you", "") in _idents("Keranos, God of Storms")
 
 
-def test_direct_damage_bridge_kaboom_trailing_clause_drop():
-    """BRIDGE ``kaboom_trailing_clause_drop``: the top-level
-    ``TargetOnly(target=Player())`` DOES structurally choose "target
-    players or planeswalkers," but the trailing "~ deals damage equal to
-    that card's mana value to that player or planeswalker" clause after the
-    ``RevealUntil`` sub-ability chain is dropped entirely — no node ties
-    the computed amount back to the established target (CR 120.1)."""
+# invariant: a ledger row served it while phase dropped the clause without a node
+def test_direct_damage_of_the_words_behind_a_reveal_until():
+    """Kaboom!: "~ deals damage equal to that card's mana value to that player or
+    planeswalker" stays words behind the ``RevealUntil``, which the recovery stage reads
+    as the damage they are (CR 120.1)."""
     assert ("direct_damage", "you", "") in _idents("Kaboom!")
 
 

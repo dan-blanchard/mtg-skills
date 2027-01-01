@@ -180,6 +180,7 @@ def test_x_targets_are_as_many_as_was_paid():
 # ── What an object is to another, and to its group ────────────────────────────
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     ("name", "on"),
     [
@@ -190,7 +191,8 @@ def test_x_targets_are_as_many_as_was_paid():
     ],
 )
 def test_an_aura_attached_to_a_kind_of_permanent(name, on):
-    held = _one(name, "Destroy")["target"]
+    """Phase's own since v0.155.0 ("Aura attached to a creature")."""
+    (held,) = [n["target"] for n in _nodes(test_phase_records(name)[0], "Destroy")]
     assert held["type_filters"] == [{"Subtype": "Aura"}]
     (prop,) = held["properties"]
     assert (prop["type"], prop["to"]["type"]) == ("AttachedTo", "Host")
@@ -222,13 +224,13 @@ def test_a_color_shared_with_the_target_or_with_the_events_object(node):
 # ── The modes of a modal spell ───────────────────────────────────────────────
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     ("name", "at", "effect"),
     [
         ("Timecrafting", 1, "PutCounter"),
         ("Dust of Moments", 0, "RemoveCounter"),
         ("Dust of Moments", 1, "PutCounterAll"),
-        ("Piety Charm", 0, "Destroy"),
     ],
 )
 def test_a_mode_of_a_modal_spell_is_read_from_the_cards_own_words(name, at, effect):
@@ -605,6 +607,7 @@ def test_what_one_kind_leaves_open_is_a_difference_unless_we_say_several():
 # ── What phase reads itself one day ──────────────────────────────────────────
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.retirement_canary
 @pytest.mark.parametrize(
     ("line", "names"),
@@ -615,7 +618,6 @@ def test_what_one_kind_leaves_open_is_a_difference_unless_we_say_several():
         ("parked", ("Sigarda's Vanguard", "Sigardian Zealot", "Running Is Useless")),
         ("dropped", ("Abyssal Harvester", "Soovril, Patient Antiquarian")),
         ("dropped", ("Behold the Sinister Six!", "Long Rest", "Drover of the Swine")),
-        ("parked", ("Devout Harpist", "Miracle Worker", "Piety Charm", "Savaen Elves")),
         ("parked", ("Dust of Moments", "Timecrafting")),
         ("parked", ("Rogues' Gallery", "All Suns' Dawn")),
         ("parked", ("Lord Skitter's Blessing", "Rayne, Academy Chancellor")),

@@ -17,7 +17,6 @@ K5	Burn Away	test_links_p3_shared.py::test_burn_away_takes_the_whole_graveyard
 K5	Burn Away	test_links_packet_effects_3.py::test_a_figure_is_the_hand_figure[Burn Away-graveyard-theirs-1.2-2.1]
 K5	Burn Away	test_links_packet_effects_3.py::test_the_line_is_read[Burn Away-0]
 OWN	Rogue Class	test_links_packet_effects_4.py::test_a_line_another_line_or_the_games_carry[Rogue Class-2-N10]
-Q1	Anzrag's Rampage	test_phase_gaps_resources.py::test_anzrags_rampage_exiles_the_top_cards
 Q1	Fall of Cair Andros	test_links_packet_bodies_1.py::test_what_a_counted_made_body_counts[Fall of Cair Andros--n:some]
 Q1	Officious Interrogation	test_phase_gaps_resources.py::test_officious_interrogation_investigates
 Q3	Flotsam // Jetsam	test_links_p2_cards_1.py::test_a_free_cast_spells_exile_is_a_step

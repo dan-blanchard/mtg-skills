@@ -881,14 +881,10 @@ def _recover_counter_removal(card: Card, oracle: str) -> Card:
 # mutating the overloaded ``amount`` of each (which cascades into effect_boost /
 # ramp that read ``amount.op``). All append-only / idempotent.
 
-# lands_matter — DEFERRED (mirror kept): phase's card-data.json omits the AFTERMATH
-# back face entirely (Road // Ruin projects only "Road"; "Ruin deals damage … equal
-# to the number of lands you control" is absent from the IR), so a supplement that
-# reads the records oracle cannot recover that real member — deleting the mirror
-# would silently drop it. The count operand also scatters across 12+ effect
+# lands_matter — DEFERRED (mirror kept): the count operand scatters across 12+ effect
 # categories (characteristic_pt P/T scalers, pump_target, make_token, tutor,
 # place_counter, cost_reduction) and a few cost/restriction bodies with no effect
-# raw, so a clean structural read awaits a phase aftermath-face fix. CR 305.
+# raw. CR 305.
 
 # devotion_matters — phase preserves Quantity.op=='devotion' on SOME effects (Gray
 # Merchant, the Theros gods) but COLLAPSES it to op=='variable' on a devotion-scaled
@@ -2403,11 +2399,8 @@ def _recover_hand_disruption(card: Card, oracle: str) -> Card:
 #     survives only in the raw oracle, so synth a single_target_grant Effect (the
 #     resolved Creature subject + the SingleTarget predicate, faithful controller +
 #     granted keyword in counter_kind) so the arm reads STRUCTURE. The detect pattern
-#     is the deleted KEYWORD_GRANT_TARGET mirror byte-for-byte. The split/aftermath
-#     BACK-HALF grants (Claim//Fame's "Fame", Onward//Victory's "Victory") are a
-#     GENUINE UPSTREAM phase gap — phase emits NO record for a split back face, so the
-#     phase-records oracle this recovery reads never carries them; a narrow layout-
-#     gated residue in signals keeps those two. CR 700.2 / 702.x.
+#     is the deleted KEYWORD_GRANT_TARGET mirror byte-for-byte. CR 700.2 /
+#     702.x.
 # #24e P3 parser-substrate: the single-target keyword grant reads STRUCTURE. The value
 # threads out (controller-flag, keyword) — controller "you" iff "you control" rode the
 # target, keyword folded to its no-space form ("double strike" → "doublestrike"). The
@@ -2466,8 +2459,7 @@ def _recover_keyword_grant_target(card: Card, oracle: str) -> Card:
     grants phase folded to a bare grant_keyword (modal / quoted-on-Aura-or-land /
     Saga-chapter) so the keyword_grant_target arm reads STRUCTURE. Append-only: a card
     already carrying a single_target_grant (phase's clean ParentTarget marker) is left
-    alone. The split/aftermath back-half grants are out of reach here (no phase record
-    for the back face — upstream gap); a signals layout residue keeps them. CR 700.2."""
+    alone. CR 700.2."""
     if not card.faces:
         return card
     if any(

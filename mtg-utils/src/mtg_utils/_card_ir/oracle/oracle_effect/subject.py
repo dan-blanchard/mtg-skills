@@ -165,28 +165,6 @@ def gets_or_gains(ctx: ParseContext) -> comb.Parser[Body]:
     return _for_a_while(_whom(ctx), what)
 
 
-def two_for_a_while(ctx: ParseContext) -> comb.Parser[Body]:
-    """ "~ gets +1/+0 and creatures you control gain trample until end of turn": two
-    subjects, each with its own change, and one "until end of turn" for both, behind or
-    in front."""
-
-    def two(s: str) -> tuple[tuple, str] | None:
-        first = say(_whom(ctx), _CHANGE, "and").run(s)
-        if first is None:
-            return None
-        (thing, change), rest = first
-        second = say(_whom(ctx.after(thing.named())), _CHANGE).run(rest[1:])
-        return second and (((thing, change), tuple(second[0])), second[1])
-
-    def bodies(both: tuple, lasts: str) -> Body:
-        one, other = (_boost(thing, *change, lasts) for thing, change in both)
-        return replace(one, also=other, acted_on=UNTOLD)
-
-    behind = say(comb.Parser(two), DURATION).map(lambda r: bodies(*r))
-    front = say(DURATION, ",", comb.Parser(two)).map(lambda r: bodies(r[1], r[0]))
-    return comb.alt(behind, front)
-
-
 # ── Two objects that get the same ────────────────────────────────────────────
 
 _BOTH = comb.alt(lit("both"), lit("each"))
@@ -292,7 +270,6 @@ def has_base_size(ctx: ParseContext) -> comb.Parser[Body]:
 
 #: The two before the one, which would leave the second without its "until end of turn".
 ARMS: tuple[Arm, ...] = (
-    two_for_a_while,
     both_for_a_while,
     gets_or_gains,
     has_base_size,

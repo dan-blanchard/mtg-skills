@@ -34,7 +34,7 @@ if TYPE_CHECKING:
     from mtg_utils._card_ir.mirror.generated.g11_modifications import (
         U_parity,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_player import (
+    from mtg_utils._card_ir.mirror.generated.g12_permission import (
         U_player,
         U_prop,
     )
@@ -137,6 +137,7 @@ class T_properties__CardTypeCount(TypedMirrorNode):
 class T_properties__CastFromZone(TypedMirrorNode):
     _tag: ClassVar[str | None] = "CastFromZone"
     zone: str
+    owner: str = MISSING
 
 
 @dataclass(frozen=True)
@@ -273,6 +274,11 @@ class T_properties__FoughtThisTurn(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_properties__Goaded(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Goaded"
+
+
+@dataclass(frozen=True)
+class T_properties__HadToAttackThisCombat(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "HadToAttackThisCombat"
 
 
 @dataclass(frozen=True)
@@ -585,6 +591,12 @@ class T_properties__Token(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_properties__TopmostInGraveyard(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "TopmostInGraveyard"
+    among: list[object]
+
+
+@dataclass(frozen=True)
 class T_properties__ToughnessGTPower(TypedMirrorNode):
     _tag: ClassVar[str | None] = "ToughnessGTPower"
 
@@ -728,6 +740,7 @@ type U_properties = (
     | T_properties__Foretold
     | T_properties__FoughtThisTurn
     | T_properties__Goaded
+    | T_properties__HadToAttackThisCombat
     | T_properties__HasAdventure
     | T_properties__HasAnyAttachmentOf
     | T_properties__HasAttachment
@@ -783,6 +796,7 @@ type U_properties = (
     | T_properties__Targets
     | T_properties__TargetsOnly
     | T_properties__Token
+    | T_properties__TopmostInGraveyard
     | T_properties__ToughnessGTPower
     | T_properties__Transformed
     | T_properties__Unpaired

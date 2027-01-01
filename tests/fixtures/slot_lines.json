@@ -82,7 +82,7 @@
   {
     "slot": "FilterProp::DoubleFaced",
     "card": "Nick Fury, Agent of S.H.I.E.L.D.",
-    "reading": "94acb44ca2b6049e50cc90b8a010d9d4d93809e6b946cb936f4c3fe600f7ce5f"
+    "reading": "152f17498056e5b7413fdf5c0e35c96809e54490fe1dbb2b1584fd314e991cce"
   },
   {
     "slot": "FilterProp::DoubleFaced",
@@ -188,36 +188,6 @@
     "slot": "FilterProp::Attacking.attacked",
     "card": "Rampaging Geoderm",
     "reading": "3ad1eb4bd884f5397c7e55d2b5ff74a8a25b4c7a65e65397ff1445c88054d703"
-  },
-  {
-    "slot": "TriggerCondition::SourceIsSolved",
-    "card": "Case of the Crimson Pulse",
-    "reading": "971089c12953e29d2fd8482ee262fd70d2599a6e42fcd1f2d4d70da8c3db334b"
-  },
-  {
-    "slot": "TriggerCondition::SourceIsSolved",
-    "card": "Case of the Market Melee",
-    "reading": "4538c8a54202103b44d12d214b61fbe621f648fd3b8193d0a4dcf176b137f215"
-  },
-  {
-    "slot": "TriggerCondition::SourceIsSolved",
-    "card": "Case of the Ransacked Lab",
-    "reading": "08721f0016c749a685e916bdf90fac5c90208dd5bf5fc1887942c32d9b8e4abd"
-  },
-  {
-    "slot": "TriggerCondition::SourceIsSolved",
-    "card": "Case of the Shattered Pact",
-    "reading": "080274d1b46dbb926b2e8a5c9b75018a001f5a11e9e3f850b0053fd43dec1354"
-  },
-  {
-    "slot": "TriggerCondition::SourceIsSolved",
-    "card": "Case of the Shifting Visage",
-    "reading": "141ac1c0df33c065a4758ea75a7360c2f4ec2f3d4c425a063d32b5ef4a3cd25b"
-  },
-  {
-    "slot": "TriggerCondition::SourceIsSolved",
-    "card": "Case of the Trampled Garden",
-    "reading": "2c9b865bdded65b6379eead078f9347c35c13eeb12a8b34ee8815ae0c0a98e9c"
   },
   {
     "slot": "TriggerCondition::FirstTimeObjectCountersAddedThisTurn.counters",

@@ -260,25 +260,12 @@ def test_tapping_your_own_creatures_is_no_tapper():
 # ── self_animation: "it becomes a 5/3" stamped TriggeringSource ───────────────
 
 
-@pytest.mark.retirement_canary
-def test_self_animation_canary():
-    """Moved from the animation lane's enters-only ``TriggeringSource`` gate,
-    which the correction retired."""
-    (record,) = test_phase_records("Hidden Guerrillas")
-    (trigger,) = record["triggers"]
-    (static,) = trigger["execute"]["effect"]["static_abilities"]
-    assert static["affected"]["type"] == "TriggeringSource", _retire(
-        "Hidden Guerrillas", "_arm_self_animation", "animated object"
-    )
-
-
+# invariant: a correction of ours said it before v0.155.0
 @pytest.mark.parametrize("name", ["Hidden Guerrillas", "Opal Archangel"])
 def test_an_enchantment_animating_itself_animates_nothing_else(name):
     # "if ~ is an enchantment, it becomes a … creature" — itself (Hidden
     # Guerrillas's ruling: "When it turns into a creature, it is no longer an
     # enchantment"), never the cast spell.
-    (fc,) = _corrections(name, "self_animation")
-    assert fc.value == "SelfRef"
     assert "animate_makers" not in _keys(name)
 
 

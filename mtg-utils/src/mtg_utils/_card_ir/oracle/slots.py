@@ -255,16 +255,6 @@ SLOTS: tuple[Slot, ...] = (
         ),
     ),
     Slot(
-        name="TriggerCondition::SourceIsSolved",
-        looks=(
-            Look(says="SourceIsSolved", at="condition", of="triggers"),
-            Look(says="SourceIsSolved", at="condition", of="trigger"),
-        ),
-        # the same node is phase's own on a static ability since its main of 2026-12-26
-        # (#12853); v0.148.0 has it nowhere, and the mirror learns both from this one
-        nodes=(Node(at="condition", node={"type": "SourceIsSolved"}),),
-    ),
-    Slot(
         name="TriggerCondition::FirstTimeObjectCountersAddedThisTurn.counters",
         looks=(Look(at="counters", of="FirstTimeObjectCountersAddedThisTurn"),),
         nodes=(

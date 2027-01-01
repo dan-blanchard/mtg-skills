@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from mtg_utils.testkit import test_phase_records, test_signals
+from mtg_utils.testkit import test_signals
 
 
 def _idents(name: str) -> set[tuple[str, str, str]]:
@@ -152,19 +152,6 @@ def test_granted_soulshift_is_a_graveyard_maker():
 
 
 # ── a coin flip's losing outcome that undoes the winning one ────────────────
-
-
-@pytest.mark.retirement_canary
-def test_flip_outcome_anaphor_stamped_selfref_canary():
-    """Orcish Captain's "If you lose the flip, it gets -0/-2": "it" is the Orc the
-    winning outcome targets, but phase stamps the losing ``Pump`` ``SelfRef``.
-    ``crosswalk.reads._FLIP_ANAPHOR_TAGS`` takes ``SelfRef`` for it."""
-    (rec,) = test_phase_records("Orcish Captain")
-    flip = rec["abilities"][0]["effect"]
-    assert flip["lose_effect"]["effect"]["target"] == {"type": "SelfRef"}, (
-        "Orcish Captain: RETIRE-READY — phase binds the losing flip's 'it' to the "
-        "target; drop SelfRef from crosswalk.reads._FLIP_ANAPHOR_TAGS."
-    )
 
 
 @pytest.mark.parametrize(

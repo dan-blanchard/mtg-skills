@@ -75,6 +75,7 @@ def test_a_parked_discard_count_is_a_number_the_clause_states_alone(clause, coun
     assert parked_discard_count(clause) == count
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     ("name", "discards", "when"),
     [
@@ -86,9 +87,6 @@ def test_a_parked_discard_count_is_a_number_the_clause_states_alone(clause, coun
         # "When enchanted creature dies, draw three cards, then discard one of
         # them."
         ("Casting of Bones", 1, "after"),
-        # "Draw four cards, then choose X cards in your hand and discard the
-        # rest.": no number the clause states
-        ("Breakthrough", 0, ""),
     ],
 )
 def test_the_links_discards(name, discards, when):
@@ -96,6 +94,15 @@ def test_the_links_discards(name, discards, when):
     link = max(links, key=lambda k: k.amount or 0)
     assert (link.discards, link.discard_when) == (discards, when)
     assert link.filters == discards
+
+
+# invariant: phase says it since v0.155.0, and the base has that pin
+def test_discard_the_rest_is_a_discard_of_no_printed_number():
+    """Breakthrough: "draw four cards, then choose X cards in your hand and discard the
+    rest": phase's count is the hand less X (words before v0.155.0), so the four drawn
+    are no four gained."""
+    (link,) = card_draw_links(test_card("Breakthrough"))
+    assert (link.amount, link.discards, link.discard_when) == (4, None, "after")
 
 
 def test_another_players_parked_discard_is_no_card_of_yours():

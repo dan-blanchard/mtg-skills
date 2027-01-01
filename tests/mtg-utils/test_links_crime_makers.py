@@ -204,15 +204,13 @@ def test_the_crimes_page_reads_the_key(name, on_the_page):
 # ── kept by a bridge-ledger row ────────────────────────────────────────────────
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     "name",
     [
         # the removal key's rows' twins: "destroy target nonland permanent an
         # opponent controls" parked in a reflexive trigger
         "Argentum Masticore",
-        # a fight row's twin: "Target creature you control fights target creature
-        # an opponent controls." on an aftermath face phase does not emit
-        "Prepare // Fight",
         # the crimes rows: "Destroy two target nonblack creatures unless ...",
         # parked; "If that creature is black or red, destroy it" after a target
         "Dead Ringers",

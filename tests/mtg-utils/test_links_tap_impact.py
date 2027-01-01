@@ -245,10 +245,10 @@ def test_a_narrowing_the_board_does_not_read_is_unsized():
     [
         # "When this Aura enters, tap enchanted creature.": every cast
         ("Claustrophobia", 1.0, 2.119),
-        # "When this Aura enters, if enchanted creature is red, tap it.": 2.334 steps
-        # were every creature tapped; .7 (the condition) + .3 x .636 (it is put on a
-        # tapped one) = .891 of them
-        ("Ray of Frost", 0.7, 2.080),
+        # "When this Aura enters, if enchanted creature is red, tap it.": phase taps the
+        # Aura, so the tap is unread: of 2.334 steps were every creature tapped, the
+        # .636 whose creature is tapped already
+        ("Ray of Frost", 0.0, 1.485),
     ],
 )
 # invariant: the kinds' reading, which no card's own count moves
@@ -272,15 +272,15 @@ def test_a_lock_and_its_tap_read_one_condition_at_one_chance():
     assert _between(got.kept, 1.66)
 
 
-def test_a_locks_tap_that_is_counted_is_read_at_its_count():
-    """Ray of Frost's tap went off .254 times a copy that was cast .735 times: a red
-    creature on .35 of its casts, so 1.29 steps where .7 held 1.50."""
+def test_a_locks_tap_nobody_reads_is_counted_nowhere():
+    """Ray of Frost's tap went off .254 times a copy that was cast .735 times, and its
+    line is unread: the lock holds the creatures that are tapped already, no more."""
     counted = dataclasses.replace(LIMITED, own_counts=True)
     card = test_card("Ray of Frost")
     (keeps,) = [k for k in tp.card_tap_links(card) if k.verb == tp.KEEPS_DOWN]
     by_count = ta.bearer_tapped(card, keeps, counted)
-    assert 0.7 < by_count < 0.8
-    assert by_count < 0.9 * ta.bearer_tapped(card, keeps, LIMITED)
+    assert by_count == ta.bearer_tapped(card, keeps, LIMITED)
+    assert _between(by_count, 0.636)
 
 
 # ── the registry and the readout ─────────────────────────────────────────────────

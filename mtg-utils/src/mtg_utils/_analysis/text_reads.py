@@ -907,10 +907,8 @@ _STAX_TAXES_RESIDUE_RE = re.compile(
     # game / search / block …", Archfiend of Despair, Platinum Angel, Stranglehold)
     # but no longer the structurally-load-bearing cast sub-case (Dromoka, Marisi,
     # Myrel, Tidal Barracuda, Conqueror's Flail, Narset Transcendent's emblem).
-    # The one residue kept is the genuinely-UNSTRUCTURABLE tail: a named cast-lock on
-    # a split/aftermath face phase emits NO record for (Failure // Comply — "your
-    # opponents can't cast spells with the chosen name"), where the build-time
-    # joined-oracle supplement can't see the dropped face.
+    # The one residue kept is a named cast-lock (Failure // Comply — "your opponents
+    # can't cast spells with the chosen name").
     r"|\bopponents? can't\b(?! cast)|opponents? can't cast spells with\b"
     r"|spells your opponents cast cost"
     # OVER-FIRE branch `creatures your opponents control` DROPPED here.

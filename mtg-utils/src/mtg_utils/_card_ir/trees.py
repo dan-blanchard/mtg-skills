@@ -261,8 +261,8 @@ def clear_caches() -> None:
 # (never even a drifted / Unimplemented one — a name lookup in phase's own
 # corpus comes back empty). The refined census (casefolded bulk-face-name ↔
 # phase-record-name join, over every bulk record whose oracle_id DOES have a
-# phase group) found this is corpus-wide for the ``aftermath`` layout (96/96
-# second halves — Failure // Comply's "Comply" face, etc.) plus exactly one
+# phase group) found this corpus-wide for the ``aftermath`` layout until phase
+# v0.155.0 gave each second half a record, and since then for exactly one
 # two-face ``split`` gap ("Furious", off "Fast // Furious" — legal in
 # commander/brawl/modern/legacy/vintage). adventure / transform / modal_dfc /
 # flip / prepare are FULLY covered by phase (0 missing faces each); the
@@ -1119,7 +1119,7 @@ def has_memoized_trees(oid: str) -> bool:
 def reads_bulk_faces(card: dict) -> bool:
     """Whether ``trees_for(card, bulk=card)`` holds a text-only tree that
     ``trees_for(card)`` doesn't: a two-face card with a face phase has no record
-    for (:func:`_text_only_trees`) — an aftermath card's second half. Its
+    for (:func:`_text_only_trees`) — Fast // Furious's second half. Its
     bulk-face trees have a memo of their own (``_BULK_TREES_MEMO``), never the
     trees store's."""
     faces = card.get("card_faces") or ()
@@ -1275,8 +1275,8 @@ def trees_for(
     default; only the production caller (``signals.py``, which already holds
     the bulk record) threads it. When given, a bulk face with no name-matched
     phase record among this oid's group gets one additional zero-unit
-    text-only ``ConceptTree`` carrying its bulk oracle text verbatim (the
-    aftermath-second-half gap; see the module comment above). Those trees are
+    text-only ``ConceptTree`` carrying its bulk oracle text verbatim (see
+    the module comment above). Those trees are
     memoized apart from the plain ones (``_BULK_TREES_MEMO``), so a card's two
     reads never depend on which a process runs first."""
     oid = card.get("oracle_id") or ""

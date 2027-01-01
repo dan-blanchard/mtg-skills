@@ -4,8 +4,8 @@ Codegen'd from ``tests/fixtures/phase_mirror_schema.json`` by
 ``mtg_utils._card_ir.mirror.codegen`` (run via ``build-card-ir-substrate``).
 
 Part of the generated typed-mirror package (see this directory's
-``__init__.py``). This module holds content keys ``attacker_restriction`` ..
-``colors`` (29 keys).
+``__init__.py``). This module holds content keys ``attacker`` .. ``colors`` (30
+keys).
 
 Class naming: ``S_<ckey>`` for a struct shape, ``T_<ckey>__<tag>`` for a tagged
 shape, ``U_<ckey>`` for the union of all tagged shapes at one content_key.
@@ -40,23 +40,23 @@ if TYPE_CHECKING:
         U_costs,
         U_count,
         U_direction,
-        U_duplicate_of,
     )
-    from mtg_utils._card_ir.mirror.generated.g08_dynamic_count import (
+    from mtg_utils._card_ir.mirror.generated.g08_duplicate_of import (
+        U_duplicate_of,
         U_effect,
     )
     from mtg_utils._card_ir.mirror.generated.g09_else_ability import (
         U_filter,
         U_filters,
     )
-    from mtg_utils._card_ir.mirror.generated.g10_inner import (
+    from mtg_utils._card_ir.mirror.generated.g10_host import (
         U_iteration_kind_binding,
     )
     from mtg_utils._card_ir.mirror.generated.g11_modifications import (
         U_optional_player,
         U_pace,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_player import (
+    from mtg_utils._card_ir.mirror.generated.g12_permission import (
         U_player,
         U_player_scope,
     )
@@ -71,7 +71,7 @@ if TYPE_CHECKING:
         S_replacements,
         U_relation,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_selection_constraint import (
+    from mtg_utils._card_ir.mirror.generated.g16_segment import (
         S_static_abilities,
         S_sub_ability,
     )
@@ -104,6 +104,7 @@ class S_bracket_signals(TypedMirrorNode):
     extra_turn: bool
     game_changer: bool
     mass_land_denial: bool
+    permanent_fast_mana: bool
 
 
 @dataclass(frozen=True)
@@ -190,6 +191,21 @@ class S_cleave_variant(TypedMirrorNode):
 
 
 # --- tagged shapes (discriminated enum nodes) ---
+
+
+@dataclass(frozen=True)
+class T_attacker__EventSource(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "EventSource"
+
+
+@dataclass(frozen=True)
+class T_attacker__Source(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Source"
+
+
+@dataclass(frozen=True)
+class T_attacker__Target(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Target"
 
 
 @dataclass(frozen=True)
@@ -581,6 +597,11 @@ class T_chooser__ParentObjectTargetOwner(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_chooser__Player(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Player"
+
+
+@dataclass(frozen=True)
 class T_chooser__PlayerAttribute(TypedMirrorNode):
     _tag: ClassVar[str | None] = "PlayerAttribute"
     attr: U_attr
@@ -618,6 +639,7 @@ class T_colors__Fixed(TypedMirrorNode):
 
 # --- discriminated-union aliases (one per tagged content_key) ---
 
+type U_attacker = T_attacker__EventSource | T_attacker__Source | T_attacker__Target
 type U_attacker_restriction = (
     T_attacker_restriction__ParentTarget | T_attacker_restriction__Typed
 )
@@ -690,6 +712,7 @@ type U_chooser = (
     | T_chooser__Opponent
     | T_chooser__ParentObjectTargetController
     | T_chooser__ParentObjectTargetOwner
+    | T_chooser__Player
     | T_chooser__PlayerAttribute
     | T_chooser__Random
     | T_chooser__TriggeringPlayer

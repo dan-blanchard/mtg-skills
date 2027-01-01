@@ -399,42 +399,14 @@ def test_dropped_keyword_costs_canary(name, key):
     )
 
 
-def test_misread_keywords_are_corrected():
+# invariant: held before, asked of another card now
+def test_a_keyword_another_cards_cost_names_is_none_of_its_own():
     # Warbringer's "Dash costs you pay cost {2} less" reduces dash costs (its
     # ruling); it is not a second dash.
     assert _alts("Warbringer") == [AltCost("dash", "{2}{R}", "alternative")]
     # Memory Crystal's "Buyback costs cost {2} less" changes buyback costs (its
     # rulings); it has no buyback of its own.
     assert _alts("Memory Crystal") == []
-
-
-@pytest.mark.retirement_canary
-def test_misread_keyword_canary():
-    """Retirement canary for ``crosswalk.core._misread_keyword``: phase v0.94.0
-    reads "Suspend X—{X}{3}{R}" as count 0 and Warbringer's dash reducer as a
-    second Dash."""
-
-    def keywords(name):
-        return [
-            kw
-            for rec in test_phase_records(name)
-            for kw in rec.get("keywords") or ()
-            if isinstance(kw, dict)
-        ]
-
-    suspend = [kw["Suspend"] for kw in keywords("Detritivore") if "Suspend" in kw]
-    dashes = [kw for kw in keywords("Warbringer") if "Dash" in kw]
-    assert suspend
-    assert suspend[0]["count"] == 0, (
-        "crosswalk.core._misread_keyword: RETIRE-READY — phase now reads suspend X."
-    )
-    assert len(dashes) == 2, (
-        "crosswalk.core._misread_keyword: RETIRE-READY — Warbringer has one Dash."
-    )
-    assert any("Buyback" in kw for kw in keywords("Memory Crystal")), (
-        "crosswalk.core._misread_keyword: RETIRE-READY — Memory Crystal has no "
-        "Buyback keyword."
-    )
 
 
 @pytest.mark.retirement_canary

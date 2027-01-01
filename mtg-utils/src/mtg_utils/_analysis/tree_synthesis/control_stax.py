@@ -571,8 +571,8 @@ def has_structural_symmetric_stax(tree: ConceptTree) -> bool:
 # ── arm: stax_taxes / symmetric_stax bucket-B (ADR-0036/0037 fold) ───────────
 # CR 101.2/604.1. The unstructurable residue tail phase drops WHOLLY (a
 # player-lock idiom Unimplemented -- Winter Orb's "players can't untap more
-# than one land", Static Orb; a split/aftermath dropped face -- Failure //
-# Comply's "your opponents can't cast spells with the chosen name") or
+# than one land", Static Orb; Failure // Comply's "your opponents can't
+# cast spells with the chosen name") or
 # structures with no typed field the census reads (Teferi's Moat's chosen-colour
 # attack lock, Stranglehold's opponent search-lock on a body phase drops
 # wholly). A typed game-outcome clause ("your opponents can't win the game") is

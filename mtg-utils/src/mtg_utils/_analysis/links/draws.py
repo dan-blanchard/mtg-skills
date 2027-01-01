@@ -396,12 +396,6 @@ UNREAD_DRAW_EFFECTS: dict[str, str] = {
 #: Shapes of read effects the parse does not let the read tell apart, each with
 #: the cards it was found on (the review of 2026-12-01). Gaps, not verdicts.
 UNREAD_SHAPES: dict[str, str] = {
-    "a reveal-until with nothing after it": (
-        "phase's RevealUntil defaults its kept card to a hand; with no later "
-        "instruction moving the card, the card that is cast or put elsewhere "
-        "(Kaboom!, Chaos Mutation, Chaotic Transformation) reads as the one "
-        "put into a hand (Hermit Druid): read as a move to hand"
-    ),
     "a chooser typed as the controller": (
         '"Defending player chooses" (The Celestial Toymaker) carries chooser '
         "Controller: read as typed"

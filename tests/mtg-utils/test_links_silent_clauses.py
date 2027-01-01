@@ -96,8 +96,11 @@ def test_a_slice_may_declare_the_silent_family():
     assert "silent" in family_names()
 
 
-def test_a_condition_the_parser_left_out_is_silent():
-    assert answers.NO_CONDITION in _silent(test_card("Long Rest"))
+# invariant: phase says it since v0.155.0, and the base has that pin
+def test_a_condition_phase_reads_is_not_silent():
+    """Long Rest's "if eight or more cards were returned to your hand this way", left
+    out before v0.155.0."""
+    assert answers.NO_CONDITION not in _silent(test_card("Long Rest"))
 
 
 def test_energy_no_ability_of_the_card_spends_is_learned():

@@ -390,11 +390,13 @@ HAND = [
         (0.2936, 0.1842, 0.3347),  # repinned: hold's level (slice H)  # from the code
     ),  # repinned: Brawl length 8.225 (slice L)
     # its reading at its rate (0.0456, 0.0446, 0.0666) x 0.70, under once:
-    # an Equipment's trigger on its creature reads the condition value (G73)
+    # an Equipment's trigger on its creature reads the condition value (G73); on
+    # limited and Brawl .87 and .88 of it, the share of the blockers 2 damage kills
+    # against an amount nobody had read before phase v0.155.0
     (
         "Trailblazer's Torch",
         "theirs",
-        (0.0319, 0.02131, 0.03605),  # repinned: hold's level (slice H)
+        (0.02782, 0.01884, 0.03605),
     ),  # repinned: Brawl length 8.225 (slice L)
     (
         "Dark Confidant",
@@ -411,6 +413,7 @@ def _public(name: str, number, board) -> float:
     return number(card, board)
 
 
+# invariant: its helper or its table changed with phase v0.155.0, not what it asks
 @pytest.mark.parametrize(("name", "number", "values"), HAND, ids=[c[0] for c in HAND])
 def test_the_hand_values_as_numbers(name, number, values):
     for board, value in zip(ALL, values, strict=True):

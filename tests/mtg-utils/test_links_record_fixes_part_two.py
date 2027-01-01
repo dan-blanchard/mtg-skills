@@ -457,17 +457,13 @@ def test_fix_6_an_it_no_target_names_stays_yours():
     assert all(k.certain for k in links)
 
 
+# invariant: phase says it since v0.155.0, and the base has that pin
 @pytest.mark.parametrize("name", ["Cavalier of Thorns", "Hit It!"])
-def test_fix_round_1_known_wrong_optional_on_two_cards_mana_l10_deleted(name):
-    """KNOWN WRONG, pinned (the owner's ruling G69; the backlog): "Put a land card
-    from among them onto the battlefield" (Cavalier of Thorns; Hit It! "... tapped",
-    whose ruling: "If there is at least one land card among the top five cards of
-    your library, you must put one onto the battlefield.") has no "may", but phase
-    types it as it types "You may put a land card from among them" (a ``Dig`` with
-    ``up_to``), so with MANA L10 deleted the record's ``optional`` is True on its mana
-    link. No number reads it: ``mana_impact.chooses`` floors a use at what declining
-    it leaves, nothing for a land put onto the battlefield. When a
-    ``misparsed_shapes`` row tells the two forms apart, this test fails: flip it."""
+def test_a_land_put_from_among_them_is_no_option(name):
+    """ "Put a land card from among them onto the battlefield" (Cavalier of Thorns; Hit
+    It! "... tapped", whose ruling: "If there is at least one land card among the top
+    five cards of your library, you must put one onto the battlefield.") has no "may",
+    and phase types no "up to" since v0.155.0."""
     puts = [k for k in card_mana_links(test_card(name)) if k.verb == "Dig"]
     assert puts
-    assert all(k.optional is True for k in puts)
+    assert not any(k.optional for k in puts)

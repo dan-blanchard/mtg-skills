@@ -570,10 +570,10 @@ def event_name(unit: AbilityUnit, node: object) -> str:
         return CREWLESS
     if tag == "SetTapState":
         state = settap_state(cast("Any", node))
-        if tag_of(getattr(node, "target", None)) == _SELF:
-            return f"{tag}/{state}"
         if state != UNTAP and _back_on_itself(unit, node):
             return TAPS_ITSELF
+        if tag_of(getattr(node, "target", None)) == _SELF:
+            return f"{tag}/{state}"
         return UNTAP if state == UNTAP else tag
     if tag == TARGET_REPLACEMENT and _damage_changed(node):
         return DAMAGE_CHANGED
@@ -829,10 +829,10 @@ def _done_to(tree: ConceptTree, unit: AbilityUnit, node: object) -> str:
 
 
 def _back_on_itself(unit: AbilityUnit, node: object) -> bool:
-    """Whether a "tap it" points back at the card itself: its parent is a static the
-    line hands to its own card, and no instruction of the line picks a target
-    ("This creature gains indestructible until end of turn. Tap it.")."""
-    if tag_of(getattr(node, "target", None)) != _PARENT:
+    """Whether a "tap it" points back at the card itself, to which the line hands
+    something first, and no instruction of the line picks a target ("This creature
+    gains indestructible until end of turn. Tap it.")."""
+    if tag_of(getattr(node, "target", None)) != _SELF:
         return False
     others = [c.node for c in unit.effects if c.node is not node]
     handed = [d for n in others if tag_of(n) == GENERIC for d in iter_static_defs(n)]

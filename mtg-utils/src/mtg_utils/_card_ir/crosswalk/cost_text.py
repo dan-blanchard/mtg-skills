@@ -326,7 +326,10 @@ def keyword_alt_costs(keyword: object) -> tuple[AltCost, ...]:
     if key in ("Suspend", "Impending"):
         # "Suspend N—[cost]" (702.62a), "Impending N—[cost]" (702.176a).
         count = getattr(inner, "count" if key == "Suspend" else "counters", None)
-        if isinstance(count, int):
+        if key == "Suspend" and count is not None:
+            # ``Fixed{data: N}`` or ``X`` (Suspend X) since phase v0.155.0
+            count = "X" if tag_of(count) == "X" else getattr(count, "data", None)
+        if count is not None:
             text = f"{count}—{text}"
     elif key == "Emerge":
         # "paying [cost] and sacrificing a creature" (702.119a).

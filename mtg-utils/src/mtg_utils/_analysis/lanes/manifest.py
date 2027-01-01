@@ -714,9 +714,9 @@ SERVED_SIGNAL_KEYS: frozenset[str] = frozenset(
 # vs a live corpus re-measure; the ForceBlock/created-token/self-combo
 # false-positive classes excluded, the beyond-legacy gains CR-grounded +
 # pinned). ``lure_makers``'s last apparent gap — Destined // Lead's
-# Aftermath back face ("Lead"), which phase never emits — is closed by
-# the W2c text-only face tree ``trees_for`` synthesizes off the bulk
-# face (task #76): the ``_LURE_ABLE`` idiom reads the synthesized
+# Aftermath back face ("Lead"), no record of phase's before v0.155.0 —
+# was closed by the W2c text-only face tree ``trees_for`` synthesized off
+# the bulk face (task #76): the ``_LURE_ABLE`` idiom read the synthesized
 # tree's oracle text, so production parity is exact (the wave's own
 # measurement harness predated ``trees_for`` and couldn't see it).
 #
@@ -764,7 +764,7 @@ SERVED_SIGNAL_KEYS: frozenset[str] = frozenset(
 # extended the threaded-target walk to trigger-origin units (Conquering
 # Manticore's "gain control ... It gains haste" idiom) and added a
 # kept-mirror fallback (the deleted SWEEP regex) for phase-parse-loss
-# residues and the split/aftermath back-half (Onward // Victory).
+# residues.
 # ``base_pt_set`` — see its own PROMOTED comment further down this
 # frozenset (ADR-0039 W7 endgame) for the final arm history; the
 # interim W3 batch 4/6 notes that used to sit here (21 corpus gaps,
@@ -1249,8 +1249,7 @@ SERVED_SIGNAL_KEYS: frozenset[str] = frozenset(
 # Sliver); a past-tense "discarded this turn" punisher condition
 # (Tinybones); a ``Choose(choice_type='Opponent')`` value pick
 # disconnected from the later Discard's mis-tagged ``Controller``
-# target (Fervent Mastery); two empty-text Aftermath DFC records
-# (Consign // Oblivion, Driven // Despair); plus Jagged Poppet/Hint
+# target (Fervent Mastery); plus Jagged Poppet/Hint
 # of Insanity/Tainted Specter/Yawgmoth Merfolk Soul/Remorseless
 # Punishment/Mindculling/Azula, each its own shape — banked, not
 # force-fit this session. Key stays residual.

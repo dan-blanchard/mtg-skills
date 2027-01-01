@@ -30,12 +30,6 @@ class Shape:
 
 SHAPES: tuple[Shape, ...] = (
     Shape(
-        at="subject",
-        node={"type": "EventTarget"},
-        phase="ObjectScope::EventTarget, crates/phase-ast/src/types/ability.rs",
-        card="Henry Wu, InGen Geneticist",
-    ),
-    Shape(
         at="conditions",
         node={
             "type": "HasCounters",

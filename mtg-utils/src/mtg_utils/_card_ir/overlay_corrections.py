@@ -167,15 +167,11 @@ def _arm_dig_into_play(cnode: ConceptNode) -> ConceptNode | None:
     return replace(cnode, category="cheat_play")
 
 
-# ── (b) arm 2 — exile_removal (category-flip + subject) ────────────────────────
-# _recover_exile_removal: a single-target permanent-exile phase swallowed into a
-# ``restriction`` / ``gain_life`` rider, or a bare exile left subjectless. The
-# structural StP-class exile (ChangeZone→Exile carrying its subject) is ALREADY
-# handled; only the swallow / dropped-subject residue needs the overlay, gated on
-# the whole-card oracle (the exile verb survives only in text). 9 cards fire
-# corpus-wide at the v0.9.0 pin: 8 take the bare-exile subject-add; exactly ONE
-# (the card *Exile*) takes the gain_life→exile category-flip, pinned by
-# test_overlay_exile_removal_lands_category_and_subject.
+# ── (b) arm 2 — exile_removal (subject) ────────────────────────────────────────
+# A single-target permanent-exile left subjectless, gated on the whole-card oracle.
+# The structural StP-class exile (ChangeZone→Exile carrying its subject) is ALREADY
+# handled. (An exile swallowed into a ``gain_life`` rider, the card *Exile*'s, is
+# phase's own since v0.155.0.)
 _EXILE_REMOVAL_RAW = re.compile(
     r"(exile|~) (?:up to (?:one|two|three|\w+|x) )?(?:other |another )?"
     r"target (?:[a-z]+ )*(creature|permanent|artifact|enchantment|planeswalker)",
@@ -207,22 +203,12 @@ def _is_mass(node: TypedMirrorNode) -> bool:
     return (tag_of(node) or "").endswith("All")
 
 
-def _arm_exile_removal(
-    tree: ConceptTree, cnode: ConceptNode, oracle: str
-) -> ConceptNode | None:
+def _arm_exile_removal(cnode: ConceptNode, oracle: str) -> ConceptNode | None:
     concept = cnode.concept
     dest = change_zone_dirs(cnode.node)[1]
-    bare_exile = concept == "change_zone" and dest == "Exile" and not cnode.subject
-    swallow = concept == "gain_life" or tag_of(cnode.node) == "AddRestriction"
-    if not bare_exile and not swallow:
+    if concept != "change_zone" or dest != "Exile" or cnode.subject:
         return None
     if _is_mass(cnode.node):  # the board-wipe sibling — mass_removal's lane
-        return None
-    # gain_life swallow only when there is NO real exile sibling (StP's lifegain
-    # is a genuine rider — its exile is already parsed). The OLD arm gated this on
-    # the Unimplemented "~" verb; structurally, an existing exile sibling is the
-    # same tell.
-    if concept == "gain_life" and _card_has_real_exile(tree):
         return None
     m = _EXILE_REMOVAL_RAW.search(oracle)
     if m is None:
@@ -235,16 +221,7 @@ def _arm_exile_removal(
     ):
         return None
     head = _EXILE_HEAD_TO_TYPE[m.group(2).lower()]
-    if bare_exile:  # already compat-exile via ChangeZone → add subject only
-        return replace(cnode, subject=(head,))
-    # COMPAT-only ``exile`` category override (the swallowed gain_life / restriction
-    # node). ``concept`` stays put so the ``lifegain`` signal the LIVE path still
-    # emits (it reads oracle "gain life", not the recovered category) holds parity.
-    return replace(cnode, category="exile", subject=(head,))
-
-
-def _card_has_real_exile(tree: ConceptTree) -> bool:
-    return any(change_zone_dirs(c.node)[1] == "Exile" for c in tree.iter_concepts())
+    return replace(cnode, subject=(head,))
 
 
 # ── (b) arm 3 — edict_scope (field: scope) ────────────────────────────────────
@@ -547,26 +524,6 @@ def _arm_opponent_chosen_target(
     return out
 
 
-# "When an opponent casts an artifact spell, if ~ is an enchantment, it becomes
-# a 5/3 Soldier creature" (Hidden Guerrillas and the Hidden / Opal / Veiled
-# cycles): "it" is the card (its ruling: "When it turns into a creature, it is
-# no longer an enchantment"), but phase stamps the animation ``affected:
-# TriggeringSource`` — the cast spell. The trigger's own "if ~ is …" condition
-# (``SourceMatchesFilter``) is the tell that "it" is the source.
-def _arm_self_animation(_tree: ConceptTree, unit: AbilityUnit) -> list[FieldCorrection]:
-    if unit.origin != "trigger":
-        return []
-    cond = getattr(unit.node, "condition", None)
-    if not any(tag_of(n) == "SourceMatchesFilter" for n in iter_typed_nodes(cond)):
-        return []
-    return [
-        FieldCorrection(sdef, "affected", "SelfRef", "self_animation")
-        for sdef in iter_static_defs(unit.node)
-        if tag_of(getattr(sdef, "affected", None)) == "TriggeringSource"
-        and adds_creature_type(sdef)
-    ]
-
-
 def _enchanted_filter(cond: object) -> object | None:
     """The ``EnchantedBy`` filter an Aura's static condition names ("as long as
     enchanted artifact isn't a creature") — never one under a ``Not``."""
@@ -661,7 +618,6 @@ _FIELD_ARMS = (
     _arm_cant_untap_object,
     _arm_tap_other_player,
     _arm_opponent_chosen_target,
-    _arm_self_animation,
     _arm_animated_object,
     _arm_player_counter_kind,
 )
@@ -809,7 +765,7 @@ def _correct_fields(tree: ConceptTree, unit: AbilityUnit) -> AbilityUnit:
 
 
 def _correct_unit(
-    tree: ConceptTree, unit: AbilityUnit, oracle: str, *, single_effect: bool
+    unit: AbilityUnit, oracle: str, *, single_effect: bool
 ) -> tuple[AbilityUnit, bool]:
     """Apply the (b) arms to one ability unit; return (unit, changed)."""
     effects = unit.effects
@@ -828,7 +784,7 @@ def _correct_unit(
         cur = c
         for corrected in (
             _arm_dig_into_play(cur),
-            _arm_exile_removal(tree, cur, oracle),
+            _arm_exile_removal(cur, oracle),
             _arm_edict_scope(cur, oracle),
             _arm_removal_target_subject(cur, oracle),
             _arm_graveyard_zones(cur, oracle, single_effect=single_effect),
@@ -857,7 +813,7 @@ def apply_overlay_corrections(tree: ConceptTree) -> ConceptTree:
     new_units: list[AbilityUnit] = []
     changed = False
     for unit in tree.units:
-        nu, uch = _correct_unit(tree, unit, oracle, single_effect=single_effect)
+        nu, uch = _correct_unit(unit, oracle, single_effect=single_effect)
         fixed = _correct_fields(tree, nu)
         changed = changed or uch or fixed is not nu
         new_units.append(fixed)

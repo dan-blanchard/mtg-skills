@@ -35,7 +35,12 @@ import math
 import pytest
 
 from mtg_utils._analysis.links import at_once, labels
-from mtg_utils._analysis.links.deaths import EXERTED, _refill_event, card_leave_links
+from mtg_utils._analysis.links.deaths import (
+    EXERTED,
+    _refill_event,
+    card_death_links,
+    card_leave_links,
+)
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.families import card_row
 from mtg_utils._analysis.links.impact import (
@@ -392,15 +397,18 @@ def test_item_3_mover_cadaverous_bloom():
     )  # repinned: hold's level (slice H)
 
 
-def test_item_3_zombie_assassin_is_held():
-    """ "{T}, Exile two cards from your graveyard and this creature: Destroy
-    target nonblack creature." phase writes "and this creature" as a third
-    graveyard card of no kind, which no supply prices: held at main's 0.452 on
-    Commander until a correction reads it as the card itself."""
+# invariant: phase says it since v0.155.0, and the base has that pin
+def test_item_3_zombie_assassin_exiles_itself():
+    """ "{T}, Exile two cards from your graveyard and this creature: Destroy target
+    nonblack creature." Since v0.155.0 phase writes "and this creature" as the card
+    itself, where it was a third graveyard card of no kind: two cards are asked of the
+    graveyard, and two are there more often than three (.3065 with three). One use of
+    a body cast .74 of games, there and ready a turn later about .6, with a nonblack
+    creature to take .915 and the two cards about .9: .37."""
     card = test_card("Zombie Assassin")
-    assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(
-        0.3065, abs=5e-4
-    )  # repinned: hold's level (slice H)
+    (link,) = card_death_links(card)
+    assert link.spends == (("graveyard", 2),)
+    assert 0.32 <= impact(card, COMMANDER, "theirs")[0] <= 0.42
 
 
 @pytest.mark.parametrize(

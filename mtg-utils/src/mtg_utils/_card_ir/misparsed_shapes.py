@@ -149,18 +149,6 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   as the body's ``multi_target``. The token clause stays dropped.
   ``test_player_target_pump_canary`` fails once phase types the target.
 
-* **Counters a die's results put, parked.** "Choose target creature. Roll X
-  six-sided dice. For each even result, put two -1/-1 counters on that
-  creature." (Attempted Murder) is typed as the ``TargetOnly``, a ``RollDie``
-  with no results and an ``Unimplemented`` ``unparsed_quantity`` residue for
-  the counters: phase has no quantity for a count of results over several
-  dice. A residue right after such a roll that the shared clause grammar reads
-  as counters on "that creature" for each even or odd result
-  (``clause_grammar.die_result_counters``) is written as a ``PutCounter`` of
-  that kind on the ``ParentTarget``, its count the dice's own count (a count
-  of no fixed size: the coordinator's G141). The token half stays parked.
-  ``test_die_result_counters_canary`` fails once phase types the counters.
-
 * **An add of mana phase parks in a form it types elsewhere.** "{T}: Add one
   mana of a chosen color" (Desert Cenote) is left as an ``Unimplemented``
   residue, where phase types "Add one mana of the chosen color" as a ``Mana``
@@ -265,22 +253,19 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   it carries no canary (``test_keyword_pump_duration_is_the_engine_default_
   written_out`` pins it).
 
-* **A trigger's "it" phase binds to the wrong object.** Four shapes, each
+* **A trigger's "it" phase binds to the wrong object.** Three shapes, each
   read off the structure alone. (1) "Whenever ~ attacks, you may pay {E}{E}.
   If you do, put a +1/+1 counter on it" (the Thriving cycle, Riparian Tiger,
   Voltaic Brawler; 16 cards): the pump, counter or grant after only a
   ``PayCost`` is written on ``ParentTarget``, which names no earlier object;
   in a trigger that watches only the card, the "it" is the card, phase's
-  ``SelfRef``. (2) Heroic's "Whenever you cast a spell that targets ~, put a
-  +1/+1 counter on it" (Fabled Hero; 4 cards) writes the counter on
-  ``TriggeringSource``, the spell; a counter goes on a permanent, and the spell
-  targets the card, so it is ``SelfRef``. (3) A noncreature Aura's "it gets
+  ``SelfRef``. (2) A noncreature Aura's "it gets
   +3/+3" (Paroxysm) is written on ``SelfRef``, but a noncreature permanent has
   no power or toughness (CR 208.3): it is the enchanted creature.
-  (4) A +1/+1 counter on "it" right after a move to a hand or to exile (First
+  (3) A +1/+1 counter on "it" right after a move to a hand or to exile (First
   Responder, Torrent Sculptor): a counter on a card off the battlefield grows
   nothing, and the text names the card, so it is ``SelfRef``.
-  ``test_paid_then_it_canary``, ``test_heroic_it_canary``,
+  ``test_paid_then_it_canary``,
   ``test_aura_self_pump_canary`` and ``test_moved_away_it_canary`` fail once
   phase binds them.
 * **A pump in a verb list whose subject phase dropped.** "Until end of turn,
@@ -324,11 +309,6 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   one such effect of its tag gets phase's resolution mark
   (``clause_grammar.untargeted_object_effects``). ``test_untargeted_object_
   canary`` fails once phase marks them.
-* **A parked "For any number of opponents" head.** Windgrace's Judgment's head
-  is an ``unrecognized_clause_head`` before a ``Destroy`` typed ``You``; it is
-  written as Juvenile Mist Dragon's one target per opponent
-  (``clause_grammar.per_opponent_head``). ``test_parked_per_opponent_head_
-  canary`` fails once phase types it.
 * **Two Alchemy "it"s and a draw trigger.** Territorial Strike's "If a
   Dragon creature was beheld, it perpetually gets +2/+2", written on the
   destroyed permanent, is written on phase's ``CostPaidObject`` (the beheld
@@ -559,31 +539,6 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   structure alone takes 63 faces, the grammar keeps
   Chandra's alone. ``test_self_exile_transformed_canary`` fails once phase
   types the card or the return.
-
-* **Token copies parked, their haste and delayed exile typed on the chosen
-  creatures.** "Choose up to two target creatures you don't control. For
-  each of those creatures, create a token that's a copy of that creature.
-  Those tokens gain haste. Exile them at the beginning of the next end
-  step." (Hate Mirage) is parsed as the ``TargetOnly``, the copies parked
-  (an ``Unimplemented`` ``unparsed_quantity``), then the haste grant and a
-  delayed ``ChangeZone`` to ``Exile`` both on ``ParentTarget``: the chosen
-  creatures, another player's. By the text the tokens are made and owned
-  by the spell's controller (CR 111.2) and they are what gains haste and is
-  exiled. The copies are written in the form phase types for "For each of
-  them, create a token that's a copy of that creature" (Twinflame: a
-  ``CopyTokenOf`` of ``ParentTarget``, one each, owned by the
-  ``Controller``), and the grant and the exile in the form it types for
-  "Those tokens gain haste. Exile those tokens at the beginning of the next
-  end step" (Saheeli, the Gifted's [-7]: the grant on ``LastCreated`` for
-  good, the delayed exile of the ``TrackedSet`` from the battlefield with
-  ``uses_tracked_set``). Gate: a chain headed by a ``TargetOnly`` holding an
-  ``Unimplemented`` whose clause the clause grammar reads as one token copy
-  of each chosen creature
-  (:func:`~mtg_utils._card_ir.clause_grammar.copies_each_chosen`) and,
-  after it, a delayed trigger exiling ``ParentTarget``. Census at v0.133.0
-  (``impact/exile-misparses/rowcensus.txt``): the structure alone takes
-  Hate Mirage alone; the grammar reads the parked clause the row writes.
-  ``test_parked_copies_exiled_canary`` fails once phase types the copies.
 
 * **"Tokens created with this creature" with the link dropped.** "At the
   beginning of your upkeep, you may exile any number of tokens created with
@@ -853,8 +808,6 @@ from mtg_utils._card_ir.clause_grammar import (
     casts_one_from_among,
     chooses_without_target,
     conjures_a_duplicate_to_hand,
-    copies_each_chosen,
-    die_result_counters,
     drawn_card_subtype,
     enchanted_trigger_type,
     escape_trigger,
@@ -864,7 +817,6 @@ from mtg_utils._card_ir.clause_grammar import (
     parked_mana,
     parked_perpetual_change,
     parked_pump,
-    per_opponent_head,
     power_damage_target,
     pumped_subject,
     rest_destroyed,
@@ -1329,50 +1281,6 @@ def _player_target_pumps(rec: dict) -> list[tuple[dict, PumpSubject]]:
         who = pumped_subject(str(body.get("description") or description or ""))
         if who is not None and who.recipient == "target":
             out.append((body, who))
-    return out
-
-
-def _die_result_counters(rec: dict) -> list[tuple[dict, dict]]:
-    """Each ``unparsed_quantity`` residue right after a ``RollDie`` phase
-    typed with no results, in a chain that names a creature before it, whose
-    clause the shared clause grammar reads as counters put on that creature
-    for each even or odd result
-    (:func:`~mtg_utils._card_ir.clause_grammar.die_result_counters`: "Choose
-    target creature. Roll X six-sided dice. For each even result, put two
-    -1/-1 counters on that creature." — Attempted Murder), with the
-    ``PutCounter`` written in its place: phase's form for counters on the
-    creature an earlier ``TargetOnly`` names (``ParentTarget``), the count
-    the dice's own count, as rolled (CR 706.1), its share of results and the
-    counters a result puts unread: phase has no quantity for a count of
-    results over several dice (no ``RollDie`` in its v0.133.0 card-data has
-    results with a count other than one). The only such residue there
-    (census 2026-12-14)."""
-    out: list[tuple[dict, dict]] = []
-    for body, _description, _trig, earlier in _described_bodies(rec):
-        effect = body.get("effect") or {}
-        roll = earlier.last or {}
-        if (
-            effect.get("type") != "Unimplemented"
-            or effect.get("name") != "unparsed_quantity"
-            or roll.get("type") != "RollDie"
-            or roll.get("results")
-            or not earlier.object
-        ):
-            continue
-        kind = die_result_counters(str(effect.get("description") or ""))
-        if kind is None:
-            continue
-        out.append(
-            (
-                body,
-                {
-                    "type": "PutCounter",
-                    "count": copy.deepcopy(roll.get("count")),
-                    "counter_type": kind,
-                    "target": {"type": "ParentTarget"},
-                },
-            )
-        )
     return out
 
 
@@ -1983,37 +1891,6 @@ def _paid_then_it_bodies(rec: dict) -> list[dict]:
     return out
 
 
-def _targets_the_card(filt: object) -> bool:
-    """A cast trigger's ``valid_card`` that is "a spell that targets ~"."""
-    return isinstance(filt, dict) and any(
-        isinstance(p, dict)
-        and p.get("type") == "Targets"
-        and (p.get("filter") or {}).get("type") == "SelfRef"
-        for p in filt.get("properties") or ()
-    )
-
-
-def _heroic_it_effects(rec: dict) -> list[dict]:
-    """The effects of "Whenever you cast a spell that targets ~, put a +1/+1
-    counter on it" (Fabled Hero, Lagonna-Band Trailblazer, Bloodcrazed Hoplite,
-    Sage of Hours: the 4 at v0.131.0) that phase writes on ``TriggeringSource``,
-    the spell: a counter goes on a permanent, and the spell targets the card."""
-    out: list[dict] = []
-    for trig in rec.get("triggers") or ():
-        if not isinstance(trig, dict) or trig.get("mode") != "SpellCast":
-            continue
-        if not _targets_the_card(trig.get("valid_card")):
-            continue
-        for body in _chain(trig.get("execute")):
-            effect = body.get("effect") or {}
-            if (
-                effect.get("type") in _ANAPHOR_EFFECTS
-                and (effect.get("target") or {}).get("type") == "TriggeringSource"
-            ):
-                out.append(effect)
-    return out
-
-
 #: The moves that take an object off the battlefield, after which a +1/+1
 #: counter on "it" can't be that object's.
 _MOVES_AWAY = frozenset({"Hand", "Exile"})
@@ -2543,47 +2420,10 @@ def _untargeted_objects(rec: dict) -> list[dict]:
     return out
 
 
-#: Phase's count for one target per opponent ("for each opponent, tap up to one
-#: target creature that player controls" — Juvenile Mist Dragon).
-_UP_TO_ONE_PER_OPPONENT = {
-    "min": 0,
-    "max": {
-        "type": "Ref",
-        "qty": {"type": "PlayerCount", "filter": {"type": "Opponent"}},
-    },
-}
-
-
 def _as_dict(value: object) -> dict:
     """``value`` where it is a mapping of the raw records, else an empty one
     (phase writes some fields a bare string: an ``actor`` of ``"Controller"``)."""
     return value if isinstance(value, dict) else {}
-
-
-def _parked_per_opponent_heads(rec: dict) -> list[dict]:
-    """The heading bodies phase parks as an ``unrecognized_clause_head`` "For any
-    number of opponents" (:func:`~mtg_utils._card_ir.clause_grammar.
-    per_opponent_head`) ahead of a targeted effect it types ``controller: You``:
-    "For any number of opponents, destroy target nonland permanent that player
-    controls" (Windgrace's Judgment; the only such head at v0.133.0). Choosing
-    any number of opponents and one target each is up to one target per
-    opponent, which phase types as Juvenile Mist Dragon's "for each opponent,
-    tap up to one target creature that player controls": the effect on a
-    ``TargetPlayer`` filter with ``multi_target`` up to the opponent count."""
-    out: list[dict] = []
-    for body in rec.get("abilities") or ():
-        effect = (body or {}).get("effect") or {}
-        sub = (body or {}).get("sub_ability") or {}
-        target = (sub.get("effect") or {}).get("target") or {}
-        if (
-            effect.get("type") == "Unimplemented"
-            and effect.get("name") == "unrecognized_clause_head"
-            and per_opponent_head(str(effect.get("description") or ""))
-            and target.get("type") == "Typed"
-            and target.get("controller") == "You"
-        ):
-            out.append(body)
-    return out
 
 
 def _is_behold(cost: object) -> bool:
@@ -3036,95 +2876,6 @@ def _swallowed_self_transforms(rec: dict) -> list[tuple[dict, SelfTransform]]:
     return out
 
 
-class _ParkedCopies(NamedTuple):
-    """A parked token copy of each chosen creature, the grants between it and
-    the delayed exile that names the tokens, and that delayed exile."""
-
-    copies: dict
-    grants: tuple[dict, ...]
-    exile: dict
-
-
-def _exiles_parent_later(body: dict) -> bool:
-    """A delayed trigger (``CreateDelayedTrigger``) whose body exiles its
-    ``ParentTarget`` (:func:`_exiles_parent`)."""
-    effect = body.get("effect") or {}
-    return effect.get("type") == "CreateDelayedTrigger" and _exiles_parent(
-        (effect.get("effect") or {}).get("effect") or {}
-    )
-
-
-def _affects_parent(static: dict) -> bool:
-    """A static whose ``affected`` is ``ParentTarget``."""
-    return (static.get("affected") or {}).get("type") == "ParentTarget"
-
-
-def _parked_copies_exiled(rec: dict) -> list[_ParkedCopies]:
-    """Each chain headed by a ``TargetOnly`` holding an ``Unimplemented`` whose
-    clause the clause grammar reads as one token copy of each chosen creature
-    (:func:`~mtg_utils._card_ir.clause_grammar.copies_each_chosen`) and, after
-    it, a delayed exile of ``ParentTarget``, with the ``GenericEffect`` grants
-    between the two that name ``ParentTarget``: 1 card at v0.133.0 (Hate
-    Mirage)."""
-    out: list[_ParkedCopies] = []
-    for head in _head_bodies(rec):
-        if (head.get("effect") or {}).get("type") != "TargetOnly":
-            continue
-        chain = list(_chain(head))
-        for at, body in enumerate(chain):
-            effect = body.get("effect") or {}
-            if effect.get("type") != "Unimplemented":
-                continue
-            later = chain[at + 1 :]
-            found = next(
-                ((i, b) for i, b in enumerate(later) if _exiles_parent_later(b)), None
-            )
-            if found is None or not copies_each_chosen(
-                str(effect.get("description") or "")
-            ):
-                continue
-            grants = tuple(
-                b
-                for b in later[: found[0]]
-                if (b.get("effect") or {}).get("type") == "GenericEffect"
-                and any(map(_affects_parent, b["effect"].get("static_abilities") or ()))
-            )
-            out.append(_ParkedCopies(body, grants, found[1]))
-    return out
-
-
-#: "create a token that's a copy of that creature" for each chosen creature, as
-#: phase types it after a ``TargetOnly`` (Twinflame).
-_COPY_TOKEN_OF_EACH_TARGET = {
-    "type": "CopyTokenOf",
-    "target": {"type": "ParentTarget"},
-    "owner": {"type": "Controller"},
-    "enters_attacking": False,
-    "tapped": False,
-    "count": {"type": "Fixed", "value": 1},
-    "extra_keywords": [],
-}
-
-
-def _write_parked_copies(copies: dict, grants: Iterable[dict], exile: dict) -> None:
-    """Write the copies, the grants on them and their delayed exile in phase's
-    forms (Twinflame's copy; Saheeli, the Gifted's grant and exile), in place
-    on the record's copy."""
-    copies["effect"] = copy.deepcopy(_COPY_TOKEN_OF_EACH_TARGET)
-    for grant in grants:
-        effect = grant["effect"]
-        for static in effect.get("static_abilities") or ():
-            if _affects_parent(static):
-                static["affected"] = {"type": "LastCreated"}
-        effect["target"] = {"type": "LastCreated"}
-        effect["duration"] = "Permanent"
-    delayed = exile["effect"]
-    moved = delayed["effect"]["effect"]
-    moved["origin"] = "Battlefield"
-    moved["target"] = {"type": "TrackedSet", "id": 0}
-    delayed["uses_tracked_set"] = True
-
-
 #: The token instructions: a token a card makes is its controller's where phase
 #: writes no other ``owner`` and no player scope (CR 111.2).
 _TOKEN_MAKERS = frozenset({"Token", "CopyTokenOf"})
@@ -3459,8 +3210,9 @@ def _energy_paid_damage(rec: dict) -> list[tuple[dict, int]]:
     """Each ``DealDamage`` of "that much damage" at the end of "choose target X. You
     get ``n`` energy, then you may pay any amount" (a ``TargetOnly``, a fixed
     ``GainEnergy``, an optional ``PayCost`` of ``PayEnergy``), with ``n``: phase reads
-    the amount as the trigger's event and the victim as its source, on a spell that
-    has neither. 2 cards at v0.133.0 (Galvanic Discharge, Harnessed Lightning)."""
+    the amount as the trigger's event, on a spell that has none, and the victim as its
+    source or, since v0.155.0, as the chosen target (``ParentTargetSlot{0}``). 2 cards
+    at v0.155.0 (Galvanic Discharge, Harnessed Lightning)."""
     found = []
     for body in _ability_bodies(rec):
         chain = [body]
@@ -3482,7 +3234,8 @@ def _energy_paid_damage(rec: dict) -> list[tuple[dict, int]]:
             and (pay.get("cost") or {}).get("type") == "PayEnergy"
             and (damage.get("amount") or {}).get("qty", {}).get("type")
             == "EventContextAmount"
-            and (damage.get("target") or {}).get("type") == "TriggeringSource"
+            and damage.get("target")
+            in ({"type": "TriggeringSource"}, {"type": "ParentTargetSlot", "index": 0})
         ):
             found.append((damage, amount["value"]))
     return found
@@ -3603,7 +3356,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     ]
     keyword_pumps = _keyword_pump_bodies(rec)
     paid_its = _paid_then_it_bodies(rec)
-    heroic_its = _heroic_it_effects(rec)
     aura_pumps = _aura_self_pumps(rec)
     aura_removals = _aura_revealed_removals(rec)
     moved_its = _moved_away_its(rec)
@@ -3613,9 +3365,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     draw_triggers = _parked_draw_triggers(rec)
     untargeted = _untargeted_choices(rec) + _untargeted_objects(rec)
     player_pumps = _player_target_pumps(rec)
-    die_counters = _die_result_counters(rec)
     typed_adds = _parked_typed_adds(rec)
-    per_opponent = _parked_per_opponent_heads(rec)
     starting_taps = _starting_player_taps(rec)
     double_teams = _double_team_bodies(rec)
     aims = _uncontrolled_aims(rec)
@@ -3630,7 +3380,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     escapes = _parked_escape_triggers(rec)
     to_an_opponent = _self_exiles_returned_to_an_opponent(rec)
     self_transforms = _swallowed_self_transforms(rec)
-    parked_copies = _parked_copies_exiled(rec)
     made_with_it = _tokens_made_with_it(rec)
     dug_exiles = _dug_card_exiles(rec)
     die_targets = _die_results_on_the_target(rec)
@@ -3662,7 +3411,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         die_targets,
         energy_damage,
         made_with_it,
-        parked_copies,
         self_transforms,
         to_an_opponent,
         escapes,
@@ -3683,7 +3431,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         splits,
         keyword_pumps,
         paid_its,
-        heroic_its,
         aura_pumps,
         aura_removals,
         moved_its,
@@ -3692,13 +3439,11 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         two_zone_choices,
         draw_triggers,
         untargeted,
-        per_opponent,
         starting_taps,
         double_teams,
         aims,
         conjures,
         player_pumps,
-        die_counters,
         typed_adds,
     )
     if not any(found):
@@ -3803,13 +3548,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(effect)]
         assert isinstance(target, dict)
         target["target"]["controller"] = "You"
-    for read in parked_copies:
-        copies, exile, *on_copies = (
-            memo[id(b)] for b in (read.copies, read.exile, *read.grants)
-        )
-        assert isinstance(copies, dict)
-        assert isinstance(exile, dict)
-        _write_parked_copies(copies, cast("list[dict]", on_copies), exile)
     for sub in keyword_ifs:
         target = memo[id(sub)]
         assert isinstance(target, dict)
@@ -3878,7 +3616,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(sub)]
         assert isinstance(target, dict)
         target["origin"] = None
-    for body, typed in (*die_counters, *typed_adds):
+    for body, typed in typed_adds:
         target = memo[id(body)]
         assert isinstance(target, dict)
         target["effect"] = typed
@@ -3899,7 +3637,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(body)]
         assert isinstance(target, dict)
         target["duration"] = "UntilEndOfTurn"
-    for effect in (*paid_its, *heroic_its, *moved_its):
+    for effect in (*paid_its, *moved_its):
         target = memo[id(effect)]
         assert isinstance(target, dict)
         target["target"] = {"type": "SelfRef"}
@@ -3927,14 +3665,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(body)]
         assert isinstance(target, dict)
         target["target_choice_timing"] = "Resolution"
-    for body in per_opponent:
-        target = memo[id(body)]
-        assert isinstance(target, dict)
-        sub = target["sub_ability"]
-        target["effect"] = sub["effect"]
-        target["effect"]["target"]["controller"] = "TargetPlayer"
-        target["sub_ability"] = sub.get("sub_ability")
-        target["multi_target"] = copy.deepcopy(_UP_TO_ONE_PER_OPPONENT)
     for effect in beheld:
         target = memo[id(effect)]
         assert isinstance(target, dict)

@@ -193,6 +193,8 @@ NO_COST_STATIC_MODES: frozenset[str] = frozenset(
         "RestrictLibrarySearchToTop",
         "RevealHand",
         "RevealTopOfLibrary",
+        # "You don't lose the game for having 0 or less life" (Phyrexian Unlife)
+        "RuleModExemption",
         "SkipStep",
         "StepEndUnspentMana",
         "SuppressTriggers",
@@ -533,6 +535,8 @@ NO_COST_KEYWORDS: frozenset[str] = frozenset(
         "Absorb",
         "Afflict",
         "Afterlife",
+        # the half's own cost, cast from the graveyard (CR 702.127a)
+        "Aftermath",
         "Amplify",
         "Annihilator",
         "Ascend",

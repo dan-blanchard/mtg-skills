@@ -247,6 +247,14 @@ def _residue_decoration(name: str, residue: str) -> tuple[str, ...] | None:
     return None
 
 
+# invariant: the recovery stage read both off phase's parked words before v0.155.0
+@pytest.mark.parametrize("name", ["By Elspeth's Command", "Dina, Flesh Sower"])
+def test_a_card_boost_phase_types_itself(name):
+    """ "It perpetually gets +1/+1 and gains vigilance", of a card chosen in hand."""
+    assert _card_boosts(name) == {"hand"}
+
+
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.retirement_canary
 @pytest.mark.parametrize(
     ("name", "residue", "subjects"),
@@ -424,21 +432,11 @@ def _residue_decoration(name: str, residue: str) -> tuple[str, ...] | None:
         ),
         # an "it" or "that card" after "choose a creature card in your hand"
         (
-            "By Elspeth's Command",
-            "It perpetually gets +1/+1 and gains vigilance",
-            {"hand"},
-        ),
-        (
             "Garruk, Wrath of the Wilds",
             (
                 'It perpetually gets +1/+1 and gains "This spell costs {1} less to '
                 'cast."'
             ),
-            {"hand"},
-        ),
-        (
-            "Dina, Flesh Sower",
-            "It perpetually gains trample and gets +X/+X, where X is ~'s power",
             {"hand"},
         ),
         (

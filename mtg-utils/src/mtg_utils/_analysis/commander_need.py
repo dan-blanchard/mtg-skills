@@ -97,7 +97,6 @@ from mtg_utils._analysis.need_builders import (  # noqa: F401 — re-exported: t
     _GRAVEYARD_LEAVE_KEYS,
     _LAND_SUBTYPE_WORDS,
     _MAKER_PREDICATES,
-    _OPPONENT_TURN_GATES,
     _PAYOFF_REDUNDANCY_KEYS,
     _PERMANENT_TYPES,
     _SIZE_TAGS,

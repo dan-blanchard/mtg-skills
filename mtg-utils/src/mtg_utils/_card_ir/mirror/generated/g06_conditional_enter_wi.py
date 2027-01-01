@@ -27,7 +27,7 @@ if TYPE_CHECKING:
         U_additional_filter,
         U_amount,
     )
-    from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
+    from mtg_utils._card_ir.mirror.generated.g04_attacker import (
         U_base,
         U_color,
         U_colors,
@@ -42,20 +42,21 @@ if TYPE_CHECKING:
         U_counter_type,
         U_counters,
     )
-    from mtg_utils._card_ir.mirror.generated.g08_dynamic_count import (
+    from mtg_utils._card_ir.mirror.generated.g08_duplicate_of import (
         U_effect,
     )
     from mtg_utils._card_ir.mirror.generated.g09_else_ability import (
         U_filter,
+        U_filters,
     )
-    from mtg_utils._card_ir.mirror.generated.g10_inner import (
+    from mtg_utils._card_ir.mirror.generated.g10_host import (
         U_lhs,
         U_mana_cost,
     )
     from mtg_utils._card_ir.mirror.generated.g11_modifications import (
         U_pace,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_player import (
+    from mtg_utils._card_ir.mirror.generated.g12_permission import (
         U_player,
     )
     from mtg_utils._card_ir.mirror.generated.g13_properties import (
@@ -70,9 +71,9 @@ if TYPE_CHECKING:
         U_reference,
         U_rhs,
         U_scaling,
-        U_selection,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_selection_constraint import (
+    from mtg_utils._card_ir.mirror.generated.g16_segment import (
+        U_selection,
         U_subject,
         U_tap_display,
     )
@@ -347,6 +348,11 @@ class T_conditions__SourceAttackedThisCombat(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_conditions__SourceBlockedThisCombat(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "SourceBlockedThisCombat"
+
+
+@dataclass(frozen=True)
 class T_conditions__SourceEnteredThisTurn(TypedMirrorNode):
     _tag: ClassVar[str | None] = "SourceEnteredThisTurn"
 
@@ -492,6 +498,12 @@ class T_constraint__ManaValue(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_constraint__MatchEachFilter(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "MatchEachFilter"
+    filters: list[U_filters]
+
+
+@dataclass(frozen=True)
 class T_constraint__MaxTimesPerTurn(TypedMirrorNode):
     _tag: ClassVar[str | None] = "MaxTimesPerTurn"
     max: int
@@ -515,11 +527,6 @@ class T_constraint__NthSpellThisTurn(TypedMirrorNode):
 @dataclass(frozen=True)
 class T_constraint__OncePerGame(TypedMirrorNode):
     _tag: ClassVar[str | None] = "OncePerGame"
-
-
-@dataclass(frozen=True)
-class T_constraint__OncePerOpponentPerTurn(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "OncePerOpponentPerTurn"
 
 
 @dataclass(frozen=True)
@@ -896,6 +903,7 @@ type U_conditions = (
     | T_conditions__RevealedHasCardType
     | T_conditions__ScopedPlayerMatches
     | T_conditions__SourceAttackedThisCombat
+    | T_conditions__SourceBlockedThisCombat
     | T_conditions__SourceEnteredThisTurn
     | T_conditions__SourceInZone
     | T_conditions__SourceIsAttacking
@@ -922,11 +930,11 @@ type U_constraint = (
     | T_constraint__DistinctCardTypes
     | T_constraint__EventSourceControlledBy
     | T_constraint__ManaValue
+    | T_constraint__MatchEachFilter
     | T_constraint__MaxTimesPerTurn
     | T_constraint__NthDrawThisTurn
     | T_constraint__NthSpellThisTurn
     | T_constraint__OncePerGame
-    | T_constraint__OncePerOpponentPerTurn
     | T_constraint__OncePerTurn
     | T_constraint__OnlyDuringOpponentsTurn
     | T_constraint__OnlyDuringYourMainPhase

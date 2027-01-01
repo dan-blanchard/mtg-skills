@@ -8,7 +8,6 @@ import pytest
 
 from mtg_utils import testkit
 from mtg_utils._analysis.links import boost_impact, errs
-from mtg_utils._analysis.links import effect_events_impact as events_impact
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.bodies import card_body_links, card_made_body_links
 from mtg_utils._analysis.links.boost_impact import BASE_ROW, CREWED_INSTEAD, boosted
@@ -69,16 +68,19 @@ def test_that_many_cards_are_one_search_and_a_creature_taken_is_one():
     assert searched == pytest.approx(exiled, rel=0.15)
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 def test_the_rows_of_a_die_stand_by_their_chances():
-    # one copy and one cast a use, whichever of the three rows comes: .89 uses
-    figures = _figures("Wizard's Spellbook", "effect events")
-    assert 0.75 <= figures[COPY] <= 1.05
-    assert 0.75 <= figures["CastFromZone: yours"] <= 1.05
-    # its first row alone (1 to 9 of twenty): .45 of them, .40
-    card = testkit.test_card("Wizard's Spellbook")
-    first = card_effect_event_links(card)[0]
-    ((_key, copies),) = events_impact.events(card, COUNTED, [first]).parts
-    assert 0.34 <= copies <= 0.47
+    """Comet, Stellar Pup's "[0]: Roll a six-sided die. 1 or 2: [+2] … 6: [+1], and you
+    may activate Comet's loyalty ability two more times": his own counters go on with
+    three faces of six, the further activations with one, over the same 1.9 uses."""
+    figures = _figures("Comet, Stellar Pup", "effect events")
+    placed = figures["PutCounter/loyalty: yours"]
+    again = figures["GrantExtraLoyaltyActivations: yours"]
+    assert placed == pytest.approx(3 * again)
+    assert 1.5 <= 6 * again <= 2.4
+    # a free copy of a card has no number yet (since phase v0.155.0 each row of
+    # Wizard's Spellbook is one): it says so
+    assert COPY not in _figures("Wizard's Spellbook", "effect events")
 
 
 def test_a_delayed_copy_is_made_as_often_as_its_wait_is_set_up():

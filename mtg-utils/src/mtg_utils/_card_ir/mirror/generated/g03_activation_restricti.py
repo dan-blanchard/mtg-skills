@@ -5,7 +5,7 @@ Codegen'd from ``tests/fixtures/phase_mirror_schema.json`` by
 
 Part of the generated typed-mirror package (see this directory's
 ``__init__.py``). This module holds content keys ``activation_restrictions`` ..
-``attacker`` (25 keys).
+``attack_requirement`` (25 keys).
 
 Class naming: ``S_<ckey>`` for a struct shape, ``T_<ckey>__<tag>`` for a tagged
 shape, ``U_<ckey>`` for the union of all tagged shapes at one content_key.
@@ -23,7 +23,7 @@ from mtg_utils._card_ir.mirror.runtime import (
 )
 
 if TYPE_CHECKING:
-    from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
+    from mtg_utils._card_ir.mirror.generated.g04_attacker import (
         S_characteristics,
         U_colors,
     )
@@ -35,6 +35,7 @@ if TYPE_CHECKING:
         S_definition,
         U_count,
         U_data,
+        U_defenders,
     )
     from mtg_utils._card_ir.mirror.generated.g09_else_ability import (
         U_enter_with_counters,
@@ -42,7 +43,7 @@ if TYPE_CHECKING:
         U_filter,
         U_filters,
     )
-    from mtg_utils._card_ir.mirror.generated.g10_inner import (
+    from mtg_utils._card_ir.mirror.generated.g10_host import (
         U_inner,
         U_land_filter,
         U_left,
@@ -51,7 +52,7 @@ if TYPE_CHECKING:
         U_only_tag,
         U_owner,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_player import (
+    from mtg_utils._card_ir.mirror.generated.g12_permission import (
         U_power,
     )
     from mtg_utils._card_ir.mirror.generated.g13_properties import (
@@ -65,7 +66,7 @@ if TYPE_CHECKING:
         U_reference,
         U_right,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_selection_constraint import (
+    from mtg_utils._card_ir.mirror.generated.g16_segment import (
         S_static_abilities,
         U_spell_filter,
     )
@@ -96,6 +97,12 @@ class S_additional_token_spec(TypedMirrorNode):
 @dataclass(frozen=True)
 class S_at_resolution(TypedMirrorNode):
     pass
+
+
+@dataclass(frozen=True)
+class S_attack_requirement(TypedMirrorNode):
+    defenders: U_defenders
+    duration: str
 
 
 # --- tagged shapes (discriminated enum nodes) ---
@@ -510,6 +517,12 @@ class T_affected__Controller(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_affected__DeclaredPlayer(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "DeclaredPlayer"
+    group: int
+
+
+@dataclass(frozen=True)
 class T_affected__EventTarget(TypedMirrorNode):
     _tag: ClassVar[str | None] = "EventTarget"
 
@@ -860,21 +873,6 @@ class T_attack_destination__Player(TypedMirrorNode):
     data: S_data
 
 
-@dataclass(frozen=True)
-class T_attacker__EventSource(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "EventSource"
-
-
-@dataclass(frozen=True)
-class T_attacker__Source(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Source"
-
-
-@dataclass(frozen=True)
-class T_attacker__Target(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Target"
-
-
 # --- discriminated-union aliases (one per tagged content_key) ---
 
 type U_activation_restrictions = (
@@ -955,6 +953,7 @@ type U_affected = (
     | T_affected__Any
     | T_affected__AttachedTo
     | T_affected__Controller
+    | T_affected__DeclaredPlayer
     | T_affected__EventTarget
     | T_affected__HasChosenName
     | T_affected__LastCreated
@@ -1021,4 +1020,3 @@ type U_attack_cost_condition = T_attack_cost_condition__Not
 type U_attack_destination = (
     T_attack_destination__EachPlayer | T_attack_destination__Player
 )
-type U_attacker = T_attacker__EventSource | T_attacker__Source | T_attacker__Target

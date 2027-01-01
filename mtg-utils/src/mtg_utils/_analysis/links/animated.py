@@ -62,6 +62,7 @@ from mtg_utils._analysis.links.impact import printed_value, stays_as
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
+    adds_creature_type,
     iter_typed_nodes,
     list_field,
     normalised_keyword_name,
@@ -173,10 +174,7 @@ def _mods(static: object) -> list[object]:
 
 
 def _makes_creature(static: object) -> bool:
-    return _self(getattr(static, "affected", None)) and any(
-        tag_of(mod) == "AddType" and getattr(mod, "core_type", None) == "Creature"
-        for mod in _mods(static)
-    )
+    return _self(getattr(static, "affected", None)) and adds_creature_type(static)
 
 
 def _cost(unit: AbilityUnit) -> tuple[int, int] | None:
@@ -248,6 +246,7 @@ def _awake(
             keywords.add(normalised_keyword_name(str(getattr(word, "key", word))))
         elif tag not in (
             "AddType",
+            "SetCardTypes",
             "AddAllCreatureTypes",
             "AddSubtype",
             "RemoveAllSubtypes",

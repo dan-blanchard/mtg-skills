@@ -4,8 +4,8 @@ Codegen'd from ``tests/fixtures/phase_mirror_schema.json`` by
 ``mtg_utils._card_ir.mirror.codegen`` (run via ``build-card-ir-substrate``).
 
 Part of the generated typed-mirror package (see this directory's
-``__init__.py``). This module holds content keys ``inner`` .. ``modification``
-(42 keys).
+``__init__.py``). This module holds content keys ``host`` .. ``modification``
+(46 keys).
 
 Class naming: ``S_<ckey>`` for a struct shape, ``T_<ckey>__<tag>`` for a tagged
 shape, ``U_<ckey>`` for the union of all tagged shapes at one content_key.
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from mtg_utils._card_ir.mirror.generated.g03_activation_restricti import (
         U_amount,
     )
-    from mtg_utils._card_ir.mirror.generated.g04_attacker_restriction import (
+    from mtg_utils._card_ir.mirror.generated.g04_attacker import (
         U_chooser,
     )
     from mtg_utils._card_ir.mirror.generated.g05_condition import (
@@ -41,7 +41,7 @@ if TYPE_CHECKING:
         S_decline,
         U_count,
     )
-    from mtg_utils._card_ir.mirror.generated.g08_dynamic_count import (
+    from mtg_utils._card_ir.mirror.generated.g08_duplicate_of import (
         U_dynamic_max_choices,
         U_effect,
     )
@@ -58,7 +58,7 @@ if TYPE_CHECKING:
         U_modifications,
         U_n,
     )
-    from mtg_utils._card_ir.mirror.generated.g12_player import (
+    from mtg_utils._card_ir.mirror.generated.g12_permission import (
         U_player_scope,
         U_power,
     )
@@ -72,10 +72,10 @@ if TYPE_CHECKING:
         U_repeat_for,
         U_rhs,
         U_right,
-        U_selection,
     )
-    from mtg_utils._card_ir.mirror.generated.g16_selection_constraint import (
+    from mtg_utils._card_ir.mirror.generated.g16_segment import (
         S_sub_ability,
+        U_selection,
         U_source_filter,
         U_subtype_filter,
     )
@@ -118,7 +118,7 @@ class S_legalities(TypedMirrorNode):
 class S_lose_effect(TypedMirrorNode):
     condition: None
     cost: None
-    description: None
+    description: str | None
     duration: str | None
     effect: U_effect
     forward_result: bool
@@ -128,6 +128,7 @@ class S_lose_effect(TypedMirrorNode):
     sub_ability: S_sub_ability | None
     target_prompt: None
     player_scope: U_player_scope = MISSING
+    reads_chosen_group: int = MISSING
     unless_pay: S_unless_pay = MISSING
 
 
@@ -200,6 +201,32 @@ class S_modification(TypedMirrorNode):
 
 
 # --- tagged shapes (discriminated enum nodes) ---
+
+
+@dataclass(frozen=True)
+class T_host__TriggeringSource(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "TriggeringSource"
+
+
+@dataclass(frozen=True)
+class T_host__Typed(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Typed"
+    controller: str | None
+    properties: list[U_properties]
+    type_filters: list[MirrorVariant]
+
+
+@dataclass(frozen=True)
+class T_host_restriction__Typed(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Typed"
+    controller: None
+    properties: list[U_properties]
+    type_filters: list[MirrorVariant]
+
+
+@dataclass(frozen=True)
+class T_illegal_targets_disposition__StillResolves(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "StillResolves"
 
 
 @dataclass(frozen=True)
@@ -571,6 +598,11 @@ class T_life_payment__Fixed(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_lifetime__OneOpportunity(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "OneOpportunity"
+
+
+@dataclass(frozen=True)
 class T_mana_ability_produced__SourceChosenColor(TypedMirrorNode):
     _tag: ClassVar[str | None] = "SourceChosenColor"
 
@@ -712,6 +744,13 @@ class T_metric__Total(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_min__Offset(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "Offset"
+    inner: U_inner
+    offset: int
+
+
+@dataclass(frozen=True)
 class T_min__Ref(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Ref"
     qty: U_qty
@@ -755,6 +794,9 @@ class T_modification__Times(TypedMirrorNode):
 
 # --- discriminated-union aliases (one per tagged content_key) ---
 
+type U_host = T_host__TriggeringSource | T_host__Typed
+type U_host_restriction = T_host_restriction__Typed
+type U_illegal_targets_disposition = T_illegal_targets_disposition__StillResolves
 type U_inner = (
     T_inner__AbilityUseCountThisTurn
     | T_inner__AdditionalCostPaid
@@ -819,6 +861,7 @@ type U_library_position = (
 )
 type U_library_shuffle = T_library_shuffle__TerminalShuffle
 type U_life_payment = T_life_payment__Fixed
+type U_lifetime = T_lifetime__OneOpportunity
 type U_mana_ability_produced = T_mana_ability_produced__SourceChosenColor
 type U_mana_cost = T_mana_cost__Cost | T_mana_cost__NoCost
 type U_mana_modification = (
@@ -841,7 +884,7 @@ type U_metric = (
     | T_metric__OfColor
     | T_metric__Total
 )
-type U_min = T_min__Ref
+type U_min = T_min__Offset | T_min__Ref
 type U_mode = T_mode__Mandatory | T_mode__MayCost | T_mode__Optional
 type U_mode_costs = T_mode_costs__Cost
 type U_modification = T_modification__Double | T_modification__Times

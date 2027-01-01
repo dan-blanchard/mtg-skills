@@ -191,7 +191,6 @@ def test_an_equip_reads_its_statics_never_its_own_copy_of_them():
         ("Stasis Field", "SHRINK_WORD"),
         ("Skullclamp", "LOWERS"),
         ("Sigarda's Aid", "MOVES_ANOTHER"),
-        ("Mjölnir, Hammer of Thor", "NOTHING_HELD"),
         ("Rabbit Battery", "CREATURE_OR_ATTACHED"),
         ("Radiant Grace", "PLAYER_BEARER"),  # its back face enchants a player
         ("Mithril Coat", "PROTECTION_WORD"),

@@ -1142,7 +1142,7 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         ),
         # "Exile the top eight cards of your library. You may put a land card
         # from among them onto the battlefield.": optional
-        ("MANA", "L57", "Aminatou's Augury", "ChangeZoneAll", {}, "optional", True),
+        ("MANA", "L57", "Aminatou's Augury", "ChangeZone", {}, "optional", True),
         # "You may cast it. If you don't, create a Treasure token.": the
         # Treasure is no option of its own
         ("MANA", "L58", "Vaan, Street Thief", "Treasure", {}, "optional", False),

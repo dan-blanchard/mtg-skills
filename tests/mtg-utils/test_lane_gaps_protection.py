@@ -24,7 +24,7 @@ from mtg_utils._card_ir.crosswalk import (
     static_mode_tag,
 )
 from mtg_utils._card_ir.trees import trees_for
-from mtg_utils.testkit import test_card, test_phase_records, test_signals
+from mtg_utils.testkit import test_card, test_signals
 
 
 def _idents(name: str) -> set[tuple[str, str, str]]:
@@ -186,24 +186,6 @@ def test_not_free_own_target_activations(name):
 
 def test_becomes_target_payoff_keeps_the_bare_ident():
     assert _of("Monk Gyatso", "target_own_payoff") == {("you", "")}
-
-
-@pytest.mark.retirement_canary
-def test_auriok_steelshaper_equip_reducer_misparse_canary():
-    """Retirement canary for ``free_own_target_activations``' equip-on-a-non-
-    Equipment skip: phase v0.104.0 writes Auriok Steelshaper's "Equip costs you
-    pay cost {1} less" as an equip {0} ability of its own."""
-    equips = [
-        ability.get("cost")
-        for record in test_phase_records("Auriok Steelshaper")
-        for ability in record.get("abilities") or ()
-        if (ability.get("ability_tag") or {}).get("type") == "Equip"
-    ]
-    assert equips, (
-        "Auriok Steelshaper: RETIRE-READY — phase no longer gives it an equip "
-        "ability. The non-Equipment equip skip in "
-        "crosswalk.reads.free_own_target_activations (and this canary) can go."
-    )
 
 
 # ── cipher: the encoded creature's combat-damage trigger ────────────────────

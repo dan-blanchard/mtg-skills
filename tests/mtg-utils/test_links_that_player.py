@@ -99,5 +99,9 @@ def test_the_player_an_equipments_bearer_hits_is_an_opponent():
 # invariant: nobody names the player, before or after
 def test_a_player_nobody_names_keeps_the_word():
     # "unsized" stays where no instruction and no event says whose life it is
-    rite = card_life_links(test_card("Hidetsugu's Second Rite"))
-    assert [li.link_status(link) for link in rite] == [li.NO_SIDE]
+    vise = card_life_links(test_card("Black Vise"))
+    assert [li.link_status(link) for link in vise] == [li.NO_SIDE]
+    # "if target player has exactly 10 life, ~ deals 10 damage to that player": the
+    # player phase has as the target since v0.155.0
+    (rite,) = card_life_links(test_card("Hidetsugu's Second Rite"))
+    assert (rite.whose, li.link_status(rite)) == ("chosen", "")

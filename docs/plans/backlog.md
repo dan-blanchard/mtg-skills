@@ -570,13 +570,6 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Fall from Favor, Tangle Kelp, Venarian Gold) is unsized (`CONDITIONAL_LOCK`) until an input says
   how often such a condition holds; the lock branch of `tap_impact.zero_word` never reads which side
   the bearer is on (Cocoon, an Aura for your own creature, reads 0 only by the condition's word).
-- **The play permission phase drops beside the look at your top card** (2026-12-22, batch B10).
-  Phase types "you may look at the top card of your library any time, and you may play ... from
-  the top of your library" as the look alone (Radha, Heart of Keld; Case of the Lost Witness; Case
-  of the Locked Hothouse), and Lens of Clarity's "and at face-down creatures you don't control"
-  likewise. Their unit carries a parked clause (`unit_text.parked_clauses`, `LOOK_DROPPED`) and
-  stays uncovered. The fix is a `misparsed_shapes` row writing `TopOfLibraryCastPermission`
-  (it changes what the lanes see, so it is scored).
 - **The flash line where a number already moves with it (G229.1)** (2026-12-18, the flash ambush).
   Noncreature removal at instant speed and the counter as a flash creature enters (limited): at most
   about 37 cards; a slice of its own (a census with `_at_instant_speed`'s flash arm and
@@ -6605,9 +6598,8 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   - Alternative costs, each corrected where the tree is built with a canary: keyword
     lines with a non-mana cost parked as residues (morph "Reveal a blue card", warp
     / madness with life, Escape Velocity's escape; blitz parses since v0.104.0 —
-    `core._dropped_keyword_costs`, `test_dropped_keyword_costs_canary`); suspend X
-    read as count 0 and Warbringer's / Catalyst Stone's cost changers read as empty
-    keywords (`core._misread_keyword`, `test_misread_keyword_canary`).
+    `core._dropped_keyword_costs`, `test_dropped_keyword_costs_canary`). Suspend X and
+    Warbringer's and Memory Crystal's cost changers read right since v0.155.0.
   - Mass land denial, each with a canary or a ledger row: Eye of Singularity and
     Herald of Vengeance lose their narrowing clause and read as "all permanents"
     (vetoed by `reads.NARROWED_PERMANENT_SWEEPS`; End Hostilities is an

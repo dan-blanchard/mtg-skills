@@ -737,12 +737,13 @@ def test_an_opponents_draw_of_the_hand_they_lost_is_theirs():
     assert gain_links(test_card("Elder Brain")) == ()
 
 
-def test_an_aftermath_half_has_no_tree():
-    """phase carries no tree for an aftermath card's second half (Commit //
-    Memory's "Each player shuffles their hand and graveyard into their
-    library, then draws seven cards"): no link, a gap in the backlog. This
-    fails once phase types the half, so the read can be checked."""
-    assert _links("Commit // Memory") == ()
+# invariant: phase says it since v0.155.0, and the base has that pin
+def test_an_aftermath_half_is_read():
+    """Commit // Memory's "Each player shuffles their hand and graveyard into their
+    library, then draws seven cards", on a half phase has a record of since v0.155.0."""
+    (link,) = _links("Commit // Memory")
+    assert (link.card, link.whose, link.amount) == ("Memory", "each", 7)
+    assert link.hand == "library"
 
 
 @pytest.mark.parametrize("name", ["Underworld Connections", "Ocular Halo"])
@@ -1097,32 +1098,12 @@ def test_reveal_until_three_keeps_three():
 
 #: ``UNREAD_SHAPES`` row -> the test that pins its reading on its named cards.
 _PINNED_SHAPES = {
-    "a reveal-until with nothing after it": "test_unread_reveal_until_default_pin",
     "a chooser typed as the controller": "test_unread_chooser_pin",
 }
 
 
 def test_every_unread_shape_is_pinned():
     assert set(_PINNED_SHAPES) == set(UNREAD_SHAPES)
-
-
-@pytest.mark.retirement_canary
-@pytest.mark.parametrize(
-    "name", ["Kaboom!", "Chaos Mutation", "Chaotic Transformation"]
-)
-def test_unread_reveal_until_default_pin(name):
-    """A reveal-until with nothing after it reads as a card to hand (phase's
-    default ``kept_destination``), though these cards cast it or put it onto
-    the battlefield."""
-    moves = [
-        link
-        for link in _links(name)
-        if link.route == "to_hand" and link.verb == "RevealUntil"
-    ]
-    assert moves, (
-        f"UNREAD_SHAPES reveal-until default: RETIRE-READY — {name} no longer "
-        "reads a move to hand; check the read and update or delete the row."
-    )
 
 
 @pytest.mark.retirement_canary
@@ -1244,16 +1225,14 @@ def test_a_search_takes_the_outcome_of_the_put_that_decides_it():
     }
 
 
-def test_several_coin_flips_are_a_half_each_flip():
-    """Yusri, Fortune's Flame: "choose a number between 1 and 5. Flip that
-    many coins. For each flip you win, draw a card": the win's arm at a half
-    (CR 705.1), drawn as many times as the most it can choose (the owner's
-    ruling G12 of 2026-12-02: a count the player chooses reads the best for
-    the thing counted, five flips)."""
+# invariant: phase says it since v0.155.0, and the base has that pin
+def test_the_flips_won_are_a_count_of_their_own():
+    """Yusri, Fortune's Flame: "choose a number between 1 and 5. Flip that many coins.
+    Draw a card for each flip you won": since v0.155.0 phase draws after the flips, as
+    many as were won, and no longer one behind each win."""
     (link,) = _links("Yusri, Fortune's Flame")
-    assert _arms(link) == (("flip", "win_effect", 0.5),)
-    assert link.branch[0].times == 5
-    assert not link.conditional
+    assert _arms(link) == ()
+    assert (link.amount, link.counts) == (None, "CoinFlipCount")
 
 
 def test_a_single_coin_flip_is_a_half_not_a_condition():

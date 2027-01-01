@@ -12,8 +12,6 @@ from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.impact import LIMITED
 from mtg_utils._analysis.links.takes import card_take_links
 from mtg_utils._analysis.links.takes_impact import creatures_taken
-from mtg_utils._card_ir import unit_text
-from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
 
@@ -68,19 +66,6 @@ def test_the_hand_figures(name, family, part, low, high):
 def test_no_line_of_the_card_is_open(name):
     left = [a for a in _classes(name).values() if a.cls in (ac.D, ac.E) or a.silent]
     assert left == []
-
-
-def test_a_look_whose_rest_nobody_types_stays_parked():
-    """The play beside the look (Case of the Locked Hothouse) or the sentence's other
-    look (Lens of Clarity) is in no tree: the line says so."""
-    for name in ("Case of the Locked Hothouse", "Lens of Clarity"):
-        marks = [
-            clause[0]
-            for tree in trees_for(test_card(name))
-            for unit in tree.units
-            for clause in unit_text.parked_clauses(unit)
-        ]
-        assert marks == [unit_text.LOOK_DROPPED], name
 
 
 def test_a_take_told_against_the_cards_own_power():

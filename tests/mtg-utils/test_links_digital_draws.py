@@ -248,13 +248,14 @@ def test_a_card_put_elsewhere_is_no_card_gained(name):
         assert cards_gained(card, board) == 0.0
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
 @pytest.mark.parametrize(
     ("name", "hand"),
     [
-        # "This ability triggers only once": one conjure a game, not the broad
-        # cast-trigger rate (1.331 on limited); D x cast(3, creature) = 0.7954
-        ("Sapphire Collector", lambda b: DELIVERED * _cast(3, b, "creature")),
+        # "When you cast your second noncreature spell in a turn, conjure …": words to
+        # phase since v0.155.0, so nobody reads it (it was D x cast(3, creature))
+        ("Sapphire Collector", lambda _b: 0.0),
         # double team conjures one duplicate (DD10.1: then both lose double
         # team): once, on the first attack the turn after the cast
         ("Tiefling Outcasts", lambda b: _attack_once(1, b)),

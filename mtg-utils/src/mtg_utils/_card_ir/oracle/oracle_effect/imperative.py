@@ -32,10 +32,8 @@ from mtg_utils._card_ir.oracle.oracle_effect.body import (
     Body,
     on,
 )
-from mtg_utils._card_ir.oracle.oracle_effect.subject import static
 from mtg_utils._card_ir.oracle.oracle_nom import (
     AMOUNT,
-    ARTICLE,
     CARDS,
     COUNT,
     COUNTER_NOUN,
@@ -50,7 +48,6 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     lit,
     map_opt,
     one_of,
-    only_behind,
     say,
     symbols,
 )
@@ -58,13 +55,11 @@ from mtg_utils._card_ir.oracle.oracle_quantity import OF_THE_SOURCE, amount
 from mtg_utils._card_ir.oracle.oracle_target import (
     CALLED,
     FACE_DOWN,
-    KINDS_OF_SPELLS,
     Filter,
     Thing,
     already_named,
     any_number_apart,
     bare_group,
-    filters,
     group,
     of_the_most,
     one_kind,
@@ -406,29 +401,6 @@ def add_mana(_ctx: ParseContext) -> comb.Parser[Body]:
     return map_opt(say("add", PIPS), body)
 
 
-#: The next main phase behind an attack: every one of a turn but its first is a
-#: postcombat main phase (CR 505.1a).
-_BEHIND_COMBAT = {
-    "type": "AtNextPhaseForPlayer",
-    "phase": "PostCombatMain",
-    "player": 0,
-}
-
-
-def add_mana_later(ctx: ParseContext) -> comb.Parser[Body]:
-    """ "add {R} at the beginning of your next main phase this turn", of an attack."""
-    if not ctx.attacks:
-        return comb.alt()
-
-    def body(read: list) -> Body:
-        mana, *_when = read
-        does = {**AT_REST, "effect": mana.effect, "sub_ability": None}
-        return Body(later(_BEHIND_COMBAT, does), acted_on=UNTOLD)
-
-    when = "at", "the beginning of", "your next", "main phase", "this turn"
-    return say(add_mana(ctx), *when).map(body)
-
-
 #: "{C}" is colorless (CR 107.4c).
 PIPS = comb.many(
     symbols({sign: color for color, sign in MANA_SIGNS.items()} | {"C": None})
@@ -590,31 +562,6 @@ def endure(ctx: ParseContext) -> comb.Parser[Body]:
         return on(thing, effect)
 
     return say(already_named(ctx), "endures", comb.alt(NUMBER, _X)).map(body)
-
-
-_EACH_CHOOSES = say(one_of(_EACH), "chooses", ARTICLE)
-
-
-def choose_and_sacrifice(ctx: ParseContext) -> comb.Parser[Body]:
-    """ "each opponent chooses a permanent they control that shares a card type with the
-    sacrificed permanent and sacrifices it": two instructions of one verb's player."""
-
-    def body(read: tuple[list, list]) -> Body | None:
-        (who, _a), (kind,) = read
-        if kind.controller is None:
-            return None
-        effect = {"type": "TargetOnly", "target": kind.node()}
-        gives = Body(_sacrificed(PARENT, 1), player_scope=who.scope, acted_on=UNTOLD)
-        return Body(
-            effect, player_scope=who.scope, declares=ctx.at, also=gives, resolves=True
-        )
-
-    def of_theirs() -> comb.Parser[list]:
-        theirs = replace(ctx, they="ScopedPlayer")
-        one = map_opt(filters(theirs), lambda read: None if read[1] else read[0][0])
-        return say(one, "and sacrifices it")
-
-    return map_opt(only_behind(_EACH_CHOOSES, of_theirs), body)
 
 
 # ── Damage ───────────────────────────────────────────────────────────────────
@@ -1041,27 +988,6 @@ def no_prevention(ctx: ParseContext) -> comb.Parser[Body]:
     return comb.alt(any_damage, dealt).map(lambda read: read[0])
 
 
-def spells_cost_less(_ctx: ParseContext) -> comb.Parser[Body]:
-    """ "instant and sorcery spells you cast this turn cost {1} less to cast": the line
-    of a card that says so for good, granted to this one for the turn (CR 611.2a)."""
-
-    def body(read: list) -> Body:
-        kinds, less = read
-        amount = {"type": "Cost", "shards": [], "generic": less}
-        cost = {"mode": "Reduce", "amount": amount, "spell_filter": kinds}
-        yours = Filter(("Card",), "You").node()
-        line = static({"ModifyCost": cost}, yours, [], None)
-        given = {"type": "GrantStaticAbility", "definition": line}
-        line["origin"] = "Resolution"
-        held = {"static_abilities": [static("Continuous", SELF, [given], None)]}
-        lasts = "UntilEndOfTurn"
-        effect = {"type": "GenericEffect", **held, "duration": lasts, "target": SELF}
-        return Body(effect, duration=lasts)
-
-    cost = say("spells you cast", "this turn", "cost", GENERIC_MANA, "less to cast")
-    return say(KINDS_OF_SPELLS, cost).map(lambda read: body([read[0], *read[1]]))
-
-
 def replaces_for_a_while(ctx: ParseContext) -> comb.Parser[Body]:
     """ "until end of turn, if you would put one or more +1/+1 counters on a creature
     you control, put that many plus one +1/+1 counters on it instead": a line that
@@ -1084,14 +1010,12 @@ ARMS: tuple[Arm, ...] = (
     put_counters_on_one,
     for_each_kind,
     remove_counters,
-    add_mana_later,
     add_mana,
     counter,
     given_control,
     tap_or_untap,
     destroy,
     choose,
-    choose_and_sacrifice,
     look_at,
     copy_it,
     sacrifice,
@@ -1100,5 +1024,4 @@ ARMS: tuple[Arm, ...] = (
     damage,
     no_prevention,
     replaces_for_a_while,
-    spells_cost_less,
 )

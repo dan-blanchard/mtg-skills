@@ -102,6 +102,7 @@ def test_the_rider_reads_the_token_share_on_brawl():
     )
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 @pytest.mark.parametrize(
     ("name", "low", "high"),
     [
@@ -110,7 +111,9 @@ def test_the_rider_reads_the_token_share_on_brawl():
         # before and after (Alpha Brawl read 1.9386 until its sweep counted
         # one player's creatures: "a same-name rider that takes one player's
         # permanents counts one player")
-        ("Alpha Brawl", 0.507, 0.589),  # repinned: hold's level (slice H)
+        # phase types the chosen creature's own fight back since v0.155.0: the sweep
+        # of .54 and the target itself, .55
+        ("Alpha Brawl", 1.0, 1.2),
         ("Mutiny", 0.592, 0.618),  # repinned: hold's level (slice H)
     ],
 )

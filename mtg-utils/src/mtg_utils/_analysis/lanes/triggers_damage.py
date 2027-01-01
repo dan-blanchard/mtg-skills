@@ -495,8 +495,7 @@ _TEAM_EVASION_GRANT_RX = re.compile(
 )
 # The deleted SWEEP detector's exact single-target keyword-grant regex
 # (``KEYWORD_GRANT_TARGET_REGEX``, since retired), reused verbatim
-# (ADR-0038 W3 batch 4) as the split/aftermath back-half text-only-tree
-# residue read below — single source, zero drift.
+# (ADR-0038 W3 batch 4) as the residue read below — single source, zero drift.
 _KEYWORD_GRANT_TARGET_KEPT_RX = re.compile(
     r"target creature (?:you control )?(?:gains?|gets [+\-][0-9x]/[+\-][0-9x] "
     r"and gains?) (?:deathtouch|trample|flying|menace|vigilance|double strike"
@@ -1550,22 +1549,11 @@ def _keyword_grant_lanes(tree: ConceptTree) -> list[Signal]:
                     fire_kw("team_boost_or_grant", "you", mod, _site_raw(sdef))
     if _TEAM_EVASION_GRANT_RX.search(_kept(tree)):
         fire("team_evasion_grant", "you", "")
-    # ADR-0038 W3 batch 4 — the split/aftermath BACK-HALF grant residue: phase
-    # emits no record for a split/aftermath back face at all (Onward //
-    # Victory's "Victory" — "Target creature gains double strike until end
-    # of turn" — Claim // Fame's "Fame"), so this card's ONLY tree for that
-    # face is the ADR-0038 W2c text-only tree (originally ``units=()`` — no
-    # node to structurally walk — every arm above sees nothing; NOTE:
-    # ``extract_crosswalk_signals`` runs ``apply_tree_synthesis`` on every
-    # tree BEFORE any lane sees it, which appends a synthetic bucket-B unit
-    # even to a text-only tree, so gating on ``not tree.units`` is WRONG by
-    # the time this lane runs — gate on "not fired yet" via ``seen`` instead,
-    # keyed to THIS key specifically (a sibling grant like team_evasion_grant
-    # firing first must never suppress it)). Read it off the tree's own
-    # ``oracle`` (verbatim bulk face text) via the deleted SWEEP detector's
-    # exact regex, the legacy's own residue path for this identical gap
-    # (``_KGT_SPLIT_RESIDUE_RE`` in the deleted ``_signals_ir``). CR 613.1f (layer 6,
-    # ability-adding effects).
+    # A grant no node holds, read off the tree's own ``oracle`` by the deleted SWEEP
+    # detector's regex: two Attractions since phase v0.155.0 (Balloon Stand, Item
+    # Crate), and every aftermath card's second half before it, which had no record.
+    # Not "no units": ``apply_tree_synthesis`` adds one to a text-only tree before any
+    # lane sees it; a sibling grant that fired first must not suppress it. CR 613.1f.
     if "keyword_grant_target" not in seen and _KEYWORD_GRANT_TARGET_KEPT_RX.search(
         _kept(tree)
     ):
@@ -1577,8 +1565,7 @@ def _keyword_grant_lanes(tree: ConceptTree) -> list[Signal]:
     # 702.21a) is the suit-up protective grant this lane's structural
     # branch fires ``protection_grant`` for on a real Aura (Shield of the
     # Oversoul), but a zero-unit text-only tree has no AddKeyword mod site
-    # to walk — read the marker instead (the split/aftermath residue-read
-    # precedent directly above; same "not fired yet" gate).
+    # to walk — read the marker instead, where nothing fired yet.
     if "protection_grant" not in seen:
         for c in tree.iter_concepts():
             if c.concept == "synth_protection_grant_suit_up":

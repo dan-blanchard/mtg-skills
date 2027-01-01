@@ -408,13 +408,14 @@ def test_a_search_each_player_makes_is_everyones():
     assert makes_mana(link)
 
 
+# invariant: asked as phase v0.155.0 says it, and the base has that pin
 def test_a_land_put_from_a_die_rolls_result_is_read():
     """Journey to the Lost City's 1-9 row: "put a land card from among those
     cards onto the battlefield" — among the cards it exiled."""
     (link,) = [
         link for link in _links("Journey to the Lost City") if link.kind == "land"
     ]
-    assert link.verb == "ChangeZoneAll"
+    assert link.verb == "ChangeZone"
 
 
 @pytest.mark.parametrize("name", ["Skirge Familiar", "Bog Witch"])

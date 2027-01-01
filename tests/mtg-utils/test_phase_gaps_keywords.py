@@ -79,13 +79,12 @@ _STATIC_DROPS = [
     ("Tek", "flying"),  # an Unrecognized condition holds "has flying as long as …"
     ("Tek", "trample"),
     ("Tribal Golem", "haste"),  # "has trample as long as …, haste as long as …"
-    ("Harmonious Emergence", "vigilance"),  # "a 4/5 … creature with vigilance"
     ("Argivian Avenger", "flying"),  # "your choice of flying, vigilance, …"
-    ("Guardian Zendikon", "defender"),  # "is a 2/6 white Wall creature with defender"
     ("Jodah's Avenger", "shadow"),  # "double strike, protection from red, …, shadow"
 ]
 
 
+# invariant: its helper or its table changed with phase v0.155.0, not what it asks
 @pytest.mark.retirement_canary
 @pytest.mark.parametrize(("name", "kw"), _STATIC_DROPS)
 def test_static_grant_dropped_canary(name, kw):
@@ -100,6 +99,7 @@ def test_static_grant_dropped_canary(name, kw):
 _ACTIVATED_SELF_GRANTS = {"Argivian Avenger", "Jodah's Avenger"}
 
 
+# invariant: its helper or its table changed with phase v0.155.0, not what it asks
 @pytest.mark.parametrize(
     ("name", "kw"),
     [(n, kw) for n, kw in _STATIC_DROPS if n not in _ACTIVATED_SELF_GRANTS],
@@ -108,6 +108,7 @@ def test_static_grant_restored(name, kw):
     assert f"keyword_bodies|you|{kw}" in _idents(name)
 
 
+# invariant: its helper or its table changed with phase v0.155.0, not what it asks
 @pytest.mark.parametrize(
     ("name", "kw"), [(n, kw) for n, kw in _STATIC_DROPS if n in _ACTIVATED_SELF_GRANTS]
 )
