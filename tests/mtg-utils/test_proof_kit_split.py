@@ -228,6 +228,9 @@ def test_only_the_two_long_steps_are_given_the_jobs(tmp_path, monkeypatch, env, 
         return 0
 
     monkeypatch.setattr(kit_dump, "run_worker", fake)
+    # one track after the other: the fake writes every dump file, so two at once would
+    # take each other's
+    monkeypatch.setattr(kit_dump, "_side_by_side", lambda *calls: [c() for c in calls])
     assert kit_dump.dump(source, out, tmp_path / "cache") == 0
     assert kit_coverage.add_rows(source, out, tmp_path / "cache") == 0
     assert calls.pop("values.py") == args
