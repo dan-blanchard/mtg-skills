@@ -111,10 +111,12 @@ def _lines(card: dict, family: str) -> dict[tuple[str, ...], tuple]:
 def test_one_option_of_a_choice_says_so_and_its_life_is_on_its_own_line():
     """Ezrim, Agency Chief gains ONE of vigilance, lifelink and hexproof: the life, 2.0,
     is at most, and stands on the lifelink's line alone; vigilance's holds the points
-    that keyword is worth, .11 (ruling G808)."""
+    that keyword is worth, .11 (ruling G808). Voltstorm Angel's is one of two modes."""
     ezrim = testkit.test_card("Ezrim, Agency Chief")
     (life,) = _figures(ezrim, LIFE)
     assert any("one of 3 options" in one and "at most" in one for one in life.words)
+    (mode,) = _figures(testkit.test_card("Voltstorm Angel"), LIFE)
+    assert any("one of 2 options" in one for one in mode.words)
     lines = _lines(ezrim, "boost")
     assert lines[("lifelink",)] == (("", LIFE_POINTS, life.value),)
     ((_side, unit, points),) = lines[("vigilance",)]
