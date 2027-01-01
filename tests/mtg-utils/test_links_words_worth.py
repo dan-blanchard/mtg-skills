@@ -56,6 +56,7 @@ def test_an_attacks_count_of_creatures_with_counters() -> None:
     assert got.theirs == pytest.approx(got.yours)
 
 
+# invariant: two mana nobody waited for are at the ritual's share, as before this round
 def test_mana_an_entering_creature_adds_under_a_condition() -> None:
     # Flamecache Gecko's {B}{R}: a two-drop's two mana at the ritual's share, 1.635
     # (q5b/hand.py), on the turns an opponent lost life: counted by turn (.35 over a
