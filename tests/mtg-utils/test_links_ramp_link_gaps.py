@@ -17,6 +17,7 @@ from mtg_utils._analysis.links.impact import (
 )
 from mtg_utils._analysis.links.mana import _holder_whose, card_mana_links
 from mtg_utils._analysis.links.mana_impact import counted_links, link_mana, mana_made
+from mtg_utils._analysis.links.turn_events import at_least
 from mtg_utils._card_ir.crosswalk.reads import (
     control_of_its_target,
     iter_static_defs,
@@ -58,9 +59,9 @@ def test_a_treasure_a_stolen_creature_makes_is_yours(board):
     create a Treasure token.'" The creature is yours for as long as its
     granted trigger lasts, so the Treasure is yours (it read ``either``: the
     target's side). A granted trigger counts once (``unpriced``: "an ability
-    on another permanent or a token"), as the spell is cast: one Treasure,
-    one mana (CR 111.10a), in the share of games each seen copy is cast:
-    0.8568 (before the hold's level; repinned after slice H) on Commander. It read 0."""
+    on another permanent or a token"), as the spell is cast, where a creature of
+    yours hits a player that turn: one Treasure, one mana (CR 111.10a), .6816 casts
+    a seen copy on Commander and .43 of those turns. It read 0, then every cast."""
     card = test_card("Furnace Reins")
     (link,) = card_mana_links(card)
     assert (link.kind, link.whose, link.verb, link.repeatable) == (
@@ -70,11 +71,13 @@ def test_a_treasure_a_stolen_creature_makes_is_yours(board):
         False,
     )
     assert link.unpriced == ("an ability on another permanent or a token",)
-    hand = 1 * _cast_once(3, board, "spell")
+    casts = board.arrival.turns(3, board.reaches, arrival_class("spell"))
+    hand = sum(
+        share * board.reaches[turn] * at_least("hits_player", 1, turn)
+        for turn, share in casts
+    )
     if board is COMMANDER:
-        assert hand == pytest.approx(
-            0.6816, rel=WITHIN
-        )  # repinned: hold's level (slice H)
+        assert hand == pytest.approx(0.2911, rel=WITHIN)
     assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
 
 

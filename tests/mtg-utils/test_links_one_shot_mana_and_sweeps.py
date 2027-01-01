@@ -233,6 +233,8 @@ def test_nothing_the_tuner_reads_reads_mana_that_had_a_use():
     assert readers <= {
         "_analysis/links/families.py",
         "_analysis/links/ability_classes.py",
+        # the turns on which a Vehicle taps for its own mana: it is not crewed then
+        "_analysis/links/body_presence.py",
         "_analysis/links/cost_impact.py",
         # the learned lines' amounts (the refit's export alone calls it)
         "_analysis/links/learned.py",

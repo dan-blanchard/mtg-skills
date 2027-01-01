@@ -47,8 +47,9 @@ def _figure(name: str, family: str, part: str = "yours", board=COUNTED) -> float
         ("The Cloning of Shredder", "tokens", "yours", 1.15, 1.50),
         # chapter IV comes on .55 to .60 of the copies, a Treasure spent on a fifth
         ("The Misty Mountains Cold", "tokens", "yours", 0.33, 0.52),
-        # as big as the 2.5 cards its own uses exiled in a game, .8 a round, not 2
-        ("Unlicensed Hearse", "creature body", "yours", 5.0, 8.0),
+        # as big as the 2.5 cards its own uses exiled in a game, .8 a round, not 2; and
+        # crewed on no turn it is tapped for them: .84 of 2.84 crewed turns left, at 2.1
+        ("Unlicensed Hearse", "creature body", "yours", 1.2, 2.3),
         # .55 attacks, .3 of them let off for his 4 power
         ("Combustion Man", "life", "theirs", 0.5, 0.8),
         # .28 uses, each its own 2/3 exiled for a card

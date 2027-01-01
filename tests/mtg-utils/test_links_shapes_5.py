@@ -76,8 +76,9 @@ def figure(name: str, family: str, part: str) -> float:
         # A CREATURE WITH A DEATH TRIGGER leaves more often than its cost's others: a
         # one-drop's .184 x 1.145 (counted: .657 against .574 a cast)
         ("Shambling Ghast", "removal", "theirs", 0.20, 0.24),
-        # and the stock of them as it is used up, from the turn Smaug has died
-        ("There and Back Again", "mana", "had a use", 0.9, 1.1),
+        # of fourteen that come at once on turn 8 to 10, .6 to 1.8 find a use: .30 dead
+        # Smaugs at about 1, and the land's .28
+        ("There and Back Again", "mana", "had a use", 0.48, 0.70),
     ],
 )
 def test_reads_the_hand_figure(

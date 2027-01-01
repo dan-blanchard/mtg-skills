@@ -207,7 +207,7 @@ def test_a_figure_and_a_zero_answer_answer():
 
 # invariant: other cards for the two that have a figure now (a Role; an own return)
 def test_the_meter_names_what_is_silent_by_its_word():
-    cards = [test_card("Nahiri, the Harbinger"), test_card("Rise of the Deathbringer")]
+    cards = [test_card("Riders of the Mark"), test_card("Rise of the Deathbringer")]
     rows = {c["name"]: card_row(c, BOARDS["limited"]) for c in cards}
     pool = {name: coverage.PoolCard(weight=1.0, land=False) for name in rows}
     lines = coverage.headline(coverage.Census.of(rows, pool))

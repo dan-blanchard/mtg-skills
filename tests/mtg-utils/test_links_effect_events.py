@@ -246,6 +246,8 @@ def test_nothing_reads_the_number():
     # learned.py: the uses alone of an ability whose parked clause the ledger reads
     # cost_impact.py: how often a hideaway's card is played, no figure of this number
     assert readers("effect_events_impact") == [
+        # the uses alone of an ability that taps its own card, which then is not crewed
+        "_analysis/links/body_presence.py",
         "_analysis/links/cost_impact.py",
         # the uses alone of an ability whose named creature has to hit
         "_analysis/links/draw_impact.py",

@@ -54,13 +54,12 @@ from mtg_utils.testkit import test_card
             "B1.2",
         ),  # the curve by size, 2026-12-24
         # a 4/2 with crew 2, less a small creature (gross it would read above 10)
-        (
-            "Veloheart Bike",
-            "limited",
-            4.838092,
-            "B1.3",
-        ),  # the curve by size, 2026-12-24
-        ("Veloheart Bike", "brawl", 3.132696, "B1.3"),  # the curve by size, 2026-12-24
+        # crewed on no turn it is tapped for its own mana (CR 107.5, 508.1f): out 2.88
+        # turns, crewed on .91 of the later ones, its mana used on .53 of them falling
+        # to .1; 4.84 points less the .25 of its crewed turns
+        ("Veloheart Bike", "limited", 3.614504, "B1.3"),
+        # crewed on .46 to .73: most of its taps fall on turns nobody crews it
+        ("Veloheart Bike", "brawl", 2.991496, "B1.3"),
         # 3+: a 6/5 flier once charged, less the creature tapped
         (
             "Galvanizing Sawship",
