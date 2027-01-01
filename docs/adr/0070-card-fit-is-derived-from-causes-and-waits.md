@@ -557,6 +557,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-31: [what a card eats of its own, and effects read on no more than they reach](0070/2026-12-31-what-a-card-eats-of-its-own.md)
 - 2026-12-31: [what your own sweep takes of yours, three lines counted anew, and an Adventure's halves](0070/2026-12-31-what-your-own-sweep-takes.md)
 - 2027-01-01: [the last mends of round 3 before the blind check](0070/2026-12-31-the-last-mends-of-round-3.md)
+- 2027-01-01: [phase v0.155.0: what it says itself now, and what reads worse](0070/2027-01-01-phase-v0-155-0.md)
 
 ## Consequences
 
