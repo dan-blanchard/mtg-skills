@@ -546,6 +546,12 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-28: [what the review of the second full reading's mends asked](0070/2026-12-28-what-the-review-of-reading-b-asked.md)
 - 2026-12-28: [a line your attack sets off is read by its own count](0070/2026-12-28-a-line-your-attack-sets-off-is-read-by-its-own-count.md)
 - 2026-12-28: [who kept the card, costs in words, and six more patterns](0070/2026-12-28-who-kept-the-card-and-costs-in-words.md)
+- 2026-12-28: [the heaviest open rows whose number is wrong, limited alone](0070/2026-12-28-open-top-numbers.md)
+- 2026-12-31: [what a boost's life is paid with, and which way the sheet's stated figures err](0070/2026-12-31-what-a-boosts-life-is-paid-with.md)
+- 2026-12-31: [what a boost finds: its own tokens, tapped attackers, a turn's lifelink, toughness alone](0070/2026-12-31-open-top-2a.md)
+- 2026-12-31: [what the logs say of the heaviest open rows, limited alone](0070/2026-12-31-open-top-counts.md)
+- 2026-12-31: [the third packet of the heaviest open rows: how lines add up, bodies, sweeps, halves](0070/2026-12-31-the-third-packet-of-the-heaviest-open-rows.md)
+- 2026-12-31: [what a card's own lines bring each other, and mana nobody waited for](0070/2026-12-31-what-a-cards-own-lines-bring-each-other.md)
 
 ## Consequences
 
