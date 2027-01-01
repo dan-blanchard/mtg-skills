@@ -3,7 +3,10 @@ reads that learned one of its new shapes (``docs/adr/0070/2027-01-01-phase-v0-15
 
 import pytest
 
+from mtg_utils._analysis.links.impact import BOARDS
 from mtg_utils._analysis.links.life import card_life_links
+from mtg_utils._analysis.links.mana_use import ABILITIES
+from mtg_utils._analysis.value_readout import card_readout
 from mtg_utils._card_ir.crosswalk.reads import adds_creature_type
 from mtg_utils._card_ir.trees import _committed_schema, face_tree
 from mtg_utils.testkit import test_card, test_phase_records, test_signals
@@ -84,3 +87,18 @@ def test_how_many_time_counters_a_card_is_suspended_with(name, counters):
     """``Fixed{4}`` and ``X`` (CR 702.62a), a bare number before v0.155.0."""
     costs = [c for t in _trees(name) for c in t.card_alt_costs if c.kind == "suspend"]
     assert [c.cost.startswith(f"{counters}—") for c in costs] == [True]
+
+
+def _left(name: str, family: str) -> set[str]:
+    readout = card_readout(test_card(name), BOARDS["limited"])
+    return {str(word) for f in readout.families if f.family == family for word in f.left}
+
+
+# invariant: main said it too, when phase wrote one restriction there
+@pytest.mark.parametrize("name", ["Steelswarm Operator", "Shang-Chi, Master of Kung Fu"])
+def test_mana_for_abilities_of_a_type_is_for_abilities(name):
+    """ "Spend this mana only to activate abilities of artifact (creature) sources":
+    phase writes ``ActivateOnly`` beside ``SpellTypeOrAbilityActivation``, and what
+    both allow is an ability (CR 106.6)."""
+    assert ABILITIES in _left(name, "mana")
+

@@ -775,12 +775,17 @@ def mana_spend_alternatives(node: TypedMirrorNode) -> tuple[str, ...]:
     artifact spell"), and any other restriction as its own key
     (``ChosenCreatureType``, ``XCostOnly``, ``SpellWithManaValue`` …). Of more
     than one restriction together (each must hold) every one's key, none an
-    alternative. Empty when unrestricted."""
+    alternative, but for ``ActivateOnly`` beside
+    ``SpellTypeOrAbilityActivation``: what both allow is activating an ability
+    (Steelswarm Operator). Empty when unrestricted."""
     rs = getattr(node, "restrictions", MISSING)
     if not (_present(rs) and isinstance(rs, (list, tuple)) and rs):
         return ()
     if len(rs) > 1:
-        return tuple(_restriction_key(r) for r in rs)
+        keys = tuple(_restriction_key(r) for r in rs)
+        if sorted(keys) == ["ActivateOnly", "SpellTypeOrAbilityActivation"]:
+            return (SPEND_ABILITY,)
+        return keys
     return _spend_alternatives(rs[0])
 
 
