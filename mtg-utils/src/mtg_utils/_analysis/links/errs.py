@@ -407,7 +407,7 @@ GROSS = Err(
 
 
 #: Three mana or more that a permanent adds once. Of Iridescent Tiger's five 3.74 were
-#: spent beyond the lands on the turn it came (12,941 turns), 3.2 a copy for the 1.6 read.
+#: spent beyond the lands on the turn it came (12,941 turns): 3.2 a copy, 1.6 read.
 MANA_AT_ONCE = Err(
     "Q5.4",
     LOW,
@@ -571,7 +571,7 @@ def _of_what_it_does(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     kind of creature as it blocks and is blocked, a text backup hands
     on, a body sized by the card's own counters, a counter given to an opponent, a token
     another line may give up, or whose use asks as much mana as it gives, tokens that
-    gain you life as they come, more mana at once than its share was measured on."""
+    gain you life as they come, more mana at once than was measured."""
     from mtg_utils._analysis.links.boost_impact import drinks_at_once
     from mtg_utils._analysis.links.boosts import BoostLink
 

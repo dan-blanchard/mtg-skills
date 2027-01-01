@@ -830,8 +830,8 @@ def reads_as_a_ritual(link: ManaLink) -> bool:
 
 
 def is_past_its_share(link: ManaLink, board: Board) -> bool:
-    """Whether one-shot mana a permanent adds (:func:`reads_as_a_ritual`) nets more than
-    the net its share was measured on (:data:`RITUAL_BEYOND`): the rest counts nothing."""
+    """Whether one-shot mana a permanent adds (:func:`reads_as_a_ritual`) nets more
+    than its share was measured on (:data:`RITUAL_BEYOND`): the rest counts nothing."""
     return reads_as_a_ritual(link) and (link.net or 0) > _RitualShares(board).read_to
 
 
@@ -866,10 +866,10 @@ def _as_a_ritual(
     begins, whether you want the mana or not (CR 505.4): the share of any extra mana of
     that turn, not a ritual's, cast when it is wanted. So does the ONE mana a permanent
     adds as it enters and asks nothing for ("When this creature enters, add one mana of
-    any color"): it is cast for itself. One that adds more is cast for its mana, and one
-    that asks something first ("if you attacked this turn"; a bargain) is held until that
-    is so, and for a use of its mana with it: the ritual's share. ``(0, ONE_SHOT)`` where
-    :func:`reads_as_a_ritual` refuses it or it makes no net mana."""
+    any color"): it is cast for itself. One that adds more is cast for its mana, and
+    one that asks something first ("if you attacked this turn"; a bargain) is held until
+    that is so, and for a use of its mana with it: the ritual's share. ``(0, ONE_SHOT)``
+    where :func:`reads_as_a_ritual` refuses it or it makes no net mana."""
     if not reads_as_a_ritual(link):
         return 0.0, ONE_SHOT
     forced = (link.chapter or 0) > 1 or _comes_unasked(link, card)

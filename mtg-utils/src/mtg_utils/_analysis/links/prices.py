@@ -330,6 +330,7 @@ def _bought(card: dict, asked: pa.Asked, board: Board) -> tuple[Turns, bool]:
         return (), False
     uses = total if buys.uses is None else buys.uses * buys.chance
     points = _all_points(card, asked.unit, set(buys.what))
+    points = points and not _gains_life(card, asked.unit, board)
     return tuple((turn, n * uses / total) for turn, n in own), points
 
 
@@ -351,6 +352,18 @@ def _all_points(card: dict, unit: str, bought: set[str]) -> bool:
         if verbs and verbs <= _LOOKS:
             over.add(draw.label or draw.name)
     return bought <= over
+
+
+def _gains_life(card: dict, unit: str, board: Board) -> bool:
+    """Whether a boost of the line gains you life beside its points (CR 702.15b): the
+    lifelink it gives for the turn is no point a price could be held under."""
+    from mtg_utils._analysis.links import ability_boost_impact as ab
+
+    return any(
+        ab.link_ability_boost(link, card, board).drained > 0
+        for link in card_boost_links(card)
+        if link.unit == unit and ab.ability_link(link, card)
+    )
 
 
 def _points(card: dict, unit: str, board: Board) -> float:
