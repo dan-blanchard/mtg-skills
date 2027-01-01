@@ -5582,7 +5582,7 @@ def _granted_links(
                     lent_waits=waits,
                 )
                 link, discards = _cost_discard(link, discards, random=random)  # noqa: PLW2901
-                if body_kind == "trigger":
+                if waits:
                     link = _amount_handed(link, body, root, container)  # noqa: PLW2901
                 yield _as_holder(link, holder)
 
@@ -5590,10 +5590,11 @@ def _granted_links(
 def _amount_handed(
     link: DrawLink, trigger: TypedMirrorNode, root: TypedMirrorNode, container: object
 ) -> DrawLink:
-    """``link`` of a trigger handed to a creature, with :attr:`DrawLink.amount_at`, what
-    its own instruction counts ("whenever this creature deals combat damage to a player,
-    draw cards equal to its toughness"): that creature's, never the card's, with what
-    the same static adds to it ("gets +3/+3 and gains ...")."""
+    """``link`` of a trigger handed to a creature for one turn, with
+    :attr:`DrawLink.amount_at`, what its own instruction counts ("whenever this creature
+    deals combat damage to a player, draw cards equal to its toughness"): that
+    creature's, never the card's, with what the same static adds to it ("gets +3/+3 and
+    gains ..."). One it has for as long as the card stands keeps its reading."""
     from mtg_utils._analysis.links import having, how_many
     from mtg_utils._analysis.links.boosts import _pt_of_mods
 

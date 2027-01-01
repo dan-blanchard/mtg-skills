@@ -246,7 +246,10 @@ def test_every_link_of_an_option_carries_it() -> None:
                     held = units[unit]
                     spell = held._replace(option=held.printed - 1)
                     either = {held} | ({spell} & set(ch.card_options(card)))
-                    assert link.option in either, (name, fam.name, ability)
+                    # "you may tap or untap target creature" as it is turned face up
+                    # (Granite Witness): one of two inside one way to cast it
+                    inside = getattr(link.option, "choice", "") == f"{unit}|either"
+                    assert inside or link.option in either, (name, fam.name, ability)
                     seen.add(fam.name)
                 elif not unit and keys.get(ability) == {True}:
                     assert link.option in units.values(), (name, fam.name, ability)

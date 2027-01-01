@@ -9456,8 +9456,9 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **A creature of seven mana that nothing makes cheaper** was cast on .577 of the copies seen (60 cards; the eight that cycle, on .39, are
   cycled instead), and the arrival table's last row says .619, for it holds the cards whose cost is cut: HIGH by 7%. A row for seven would
   move every such body by that. Brawl's and Commander's tables end at seven too, with no counts of their own.
-- **"That much" granted by an effect**: the Treasures and the life lost (Kain, Traitorous Dragoon) read one and none, not the power that hits:
-  LOW. The cards of the same words read it (`draws._amount_handed`).
+- **"That much" granted for as long as a card stands** (Kosei, Penitent Warlord to itself) reads one card, not the power that hits, and Doom
+  Weaver's "cards equal to its power" none: LOW. The Treasures and the life lost of the same words (Kain, Traitorous Dragoon) read one and
+  none. Cards drawn by a trigger handed out for one turn read it (`draws._amount_handed`).
 - **A Role's own scry** (Unassuming Sage, Living Lectern, Splashy Spellcaster, Spellbook Vendor: the Sorcerer Role) is a token's text, which no link
   reads. LOW; row B4.3 says so.
 - **A card that returns itself and boosts as it enters** (Grafted Butcher): the second time is counted for every number but the boosts', which

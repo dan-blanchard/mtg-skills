@@ -179,8 +179,10 @@ def test_fix_1_movers_enter_the_removal_row(name, board):
         (
             "Commando Raid",
             # its damage is the bearer's power, a mean creature's, no longer a kill of
-            # any size (p2-effects-2: Burning Anger's reading)
-            (0.4361, 0.2480, 0.5397),
+            # any size (p2-effects-2: Burning Anger's reading): 0.4361, 0.2480, 0.5397;
+            # and it comes on the turns a creature of yours hits alone, for the trigger is
+            # handed out for one turn (x .44 on each board: mend-next-93)
+            (0.4361 * 0.44, 0.2480 * 0.44, 0.5397 * 0.44),
         ),
     ],
 )
