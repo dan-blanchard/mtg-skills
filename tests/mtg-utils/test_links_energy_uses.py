@@ -185,7 +185,9 @@ def test_a_choice_of_two_reads_the_better_never_the_sum():
     got = ab.ability_boosts(card, LIMITED)
     # vigilance and lifelink on an attacker of 4 power, over +1/+1 on each other one
     assert got.yours == pytest.approx(min(options))
-    assert got.drained == pytest.approx(0.42 * 0.42 * 0.7 * 4, abs=0.02)
+    # picked as it attacks: of .42 payments .23 on a later turn of its own, .19 on the
+    # turn it comes, and where it is still there a turn later (.57) kept until then
+    assert got.drained == pytest.approx((0.23 + 0.19 * 0.57) * 0.7 * 4, abs=0.03)
 
 
 # invariant: the count's and the boosts' figures, a made token's points apart

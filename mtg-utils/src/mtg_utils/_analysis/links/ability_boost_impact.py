@@ -1407,17 +1407,43 @@ def _gives_lifelink(link: BoostLink, card: dict, board: Board) -> bool:
 def _deals(link: BoostLink, board: Board, turn: int) -> float:
     """How many creatures a use on own turn ``turn`` gives lifelink deal their damage
     that turn, by the share a trick's do (``trick_impact.LIFE_ROW``): all where the use
-    waits for the attack or for the damage (an attack trigger, an ability held for it),
-    else those of a turn with an attack, and the card itself as often as one of yours
-    attacks; of a group, each attacker."""
+    waits for the attack or for the damage (an attack trigger, an ability held for it,
+    a price paid at the beginning of combat for a creature that will attack), else those
+    of a turn with an attack, and the card itself as often as one of yours attacks; of a
+    group, each attacker."""
     share = qp.factor(qp.row(tr.LIFE_ROW))
     if link.who == _GROUP:
         share *= turn_events.attackers(turn, board, together=True)
     held = link.delivery == _ACTIVATED and not link.sorcery_speed
-    if held or link.delivery == _ATTACKS:
+    if held or link.delivery == _ATTACKS or _bought_as_it_attacks(link):
         return share
     here = board.attack_rate if link.who == _SELF else having.any_attacks(turn)
     return share * here
+
+
+def _bought_as_it_attacks(link: BoostLink) -> bool:
+    """Whether the card's own boost is paid for, or picked among modes, as your combat
+    begins, before attackers are declared (CR 506.1): on the turns it attacks."""
+    chosen = link.optional or link.option is not None or bool(link.price)
+    return link.step == _COMBAT_STEP and link.who == _SELF and chosen
+
+
+def _in_a_combat_of_its_own(link: BoostLink, card: dict, board: Board) -> float:
+    """Of the energy paid at the beginning of combat for the card's own boost, the share
+    paid on a turn it can attack: what the curve has paid on the turn it comes (CR
+    302.6) is kept for your next combat, as often as the card is still there. 1 for any
+    other boost: its arrival turn's use counts none (:func:`_buys_nothing_as_it_comes`).
+    """
+    if not (link.energy and _buys_nothing_as_it_comes(link, card, link)):
+        return 1.0
+    paid = able = 0.0
+    for came, turns_on in arrival_profiles(printed_value(card), board, stays_as(card)):
+        there = dict(turns_on)
+        for turn, out in turns_on:
+            uses = energy.uses_on(link.energy, turn - came)
+            paid += out * uses
+            able += uses * (there.get(turn + 1, 0.0) if turn == came else out)
+    return able / paid if paid else 1.0
 
 
 def _in_points(part: bi.Part, board: Board) -> float:
@@ -1451,6 +1477,7 @@ def _with_its_life(
     seen = sum(q for _turn, q in came)
     deals = sum(q * _deals(link, board, round(turn)) for turn, q in came)
     life = got.uses * _of_the_kind(drinks, card)
+    life *= _in_a_combat_of_its_own(link, card, board)
     life *= (power or 0) + _power_given(drinks, card, board)
     no_part_of_it = not chosen and got.value <= rest.value  # a rider's own word
     if no_part_of_it or not (seen and power and life and deals):
