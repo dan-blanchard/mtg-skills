@@ -9582,6 +9582,17 @@ def effect_owner_otherwise(root: object, effect_node: object) -> object:
     return None if found is MISSING else found
 
 
+def done_either_way(root: object, effect_node: object) -> bool:
+    """Whether the "otherwise" beside ``effect_node`` begins with the same instruction,
+    whole ("Return it to the battlefield if it's an artifact creature card. Otherwise,
+    return it to the battlefield and it's a 3/3 Robot artifact creature with flying":
+    Brilliance Unleashed): it happens whatever the condition says, which only what
+    follows it waits on. Another zone, amount or player is another instruction (Bortuk
+    Bonerattle, Flow State, Check for Traps)."""
+    other = getattr(effect_owner_otherwise(root, effect_node), "effect", None)
+    return isinstance(other, TypedMirrorNode) and other == effect_node
+
+
 def effect_owner_raw(root: object, effect_node: object) -> str:
     """The ``description`` grounding clause on the wrapper that DIRECTLY owns
     ``effect_node`` (mirrors :func:`effect_owner_duration`'s walk, but reads

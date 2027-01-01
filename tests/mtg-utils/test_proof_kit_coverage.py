@@ -116,7 +116,7 @@ def test_a_one_shot_reanimation_is_sized_on_brawl():
 
 def test_a_noncreature_put_reads_the_quick_pass():
     """Argivian Restoration's put (an artifact card): no measured supply of its
-    type; the quick pass's row Q4.8 reads the noncreature cards' own mean, so it
+    type; the quick pass reads the artifact cards a deck holds (R2N.G4.c1), so it
     is sized at quick pass, counted apart."""
     row = _row("Argivian Restoration")
     (link,) = [

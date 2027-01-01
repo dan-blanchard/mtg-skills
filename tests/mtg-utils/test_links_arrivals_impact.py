@@ -168,13 +168,12 @@ def test_each_player_puts_counts_theirs_as_events_only():
         assert got.theirs_creature.status == "stated"
 
 
-def test_a_noncreature_put_reads_the_noncreature_supply_quick():
+# invariant: its kind's share stands near the old row's mean on the pooled decks
+def test_a_noncreature_put_reads_its_own_kinds_share_quick():
     """Argivian Restoration ("Return target artifact card from your graveyard
     to the battlefield"): never the file's nonland-permanent supply, which is
-    mostly creature cards (0.641 cards on limited before fix round 2); the quick
-    pass's row Q4.8 reads the noncreature cards' own mean (the nonland-permanent
-    mean less the creature mean), events only, marked QUICK PASS (its hand
-    values: ``test_links_arrivals_quick_pass.py``)."""
+    mostly creature cards (0.641 cards on limited before fix round 2), but the
+    artifact cards of a deck (the row R2N.G4.c1), events only, marked QUICK PASS."""
     card = test_card("Argivian Restoration")
     assert {link_word(link) for link in card_enter_links(card)} == {NONCREATURE_PUT}
     for board in (LIMITED, COMMANDER):

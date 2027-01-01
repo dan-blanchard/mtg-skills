@@ -74,7 +74,7 @@ its card's arrival, cards a move took to exile first, a repeating return of
 the card its trigger watched.
 
 THE QUICK PASS (batch Q4; ADR-0070's amendment "the quick pass: the
-arrivals"; the owner's decisions 74, 75 and 88): eight of those words are read
+arrivals"; the owner's decisions 74, 75 and 88): seven of those words are read
 by a row of ``data/quick_pass.json`` (family :data:`ENTERS`, :func:`
 quick_reading`), each a reading chosen on purpose for its kind, marked QUICK
 PASS (the worst status), counted apart and upgradable: a put from your library
@@ -82,11 +82,11 @@ or hand, a card returning itself, the card a trigger watched (:data:`USES`:
 its uses by the shared machinery, a find or hold share 1, events only); a
 one-shot reanimation at another moment (:data:`TIMED_BY_USES`: slice A2's
 path); "all" from every graveyard (:data:`EVERY_GRAVEYARD`); a leyline
-(:data:`OPENING_HAND`); a noncreature put (:data:`NONCREATURE_SUPPLY`). A link
-a row's formula does not read keeps its word; a card's own exile and a put in
-no view keep theirs, but for a creature card that comes back for ONE TURN: one
-the card's own line exiled out of a graveyard, or one the same line has just
-killed (:func:`one_turn_return`).
+(:data:`OPENING_HAND`). A put of a card of a noncreature type reads the cards of that
+type a deck holds (:func:`_of_a_kind`). A link a row's formula does not read keeps its
+word; a card's own exile and a put in no view keep theirs, but for a creature card that
+comes back for ONE TURN: one the card's own line exiled out of a graveyard, or one the
+same line has just killed (:func:`one_turn_return`).
 
 WHAT THIS NUMBER DOES NOT COUNT (the design's B5): a card's own body (the body
 presence's: only stays that begin with a put are here); a token (CR 111.7: no
@@ -322,12 +322,11 @@ UNTIMED = "the supply at the cast turn alone (stated, read low: no wait for a ta
 # arrivals"; the rows in ``data/quick_pass.json``, family "enters") ─────────────
 #: Each row's formula: a put's events by the shared use machinery; a one-shot
 #: reanimation timed by it (slice A2's path); one-shot "all from every
-#: graveyard"; a leyline's opening hand; a noncreature put's own supply.
+#: graveyard"; a leyline's opening hand.
 USES = "uses"
 TIMED_BY_USES = "timed by uses"
 EVERY_GRAVEYARD = "every graveyard"
 OPENING_HAND = "opening hand"
-NONCREATURE_SUPPLY = "noncreature supply"
 #: One card under the narrowing the supply can read of a wider one.
 ONE_CARD = "one card"
 #: The registry's name of the family the rows read (``families.FAMILIES``).
@@ -1284,6 +1283,17 @@ def its_own_discard(link: EnterLink) -> bool:
     return link.itself and link.from_zone == "hand" and link.delivery == "replacement"
 
 
+def _noncreature_decline(link: EnterLink) -> str:
+    """Why no kind a deck's cards are counted by answers a one-shot put of a noncreature
+    permanent card out of your own graveyard (:func:`_of_a_kind`), ``""`` for none."""
+    if link.repeatable or link.zone_whose != _YOURS:
+        return ""
+    unread = next((t for t in link.narrowed if t not in _NO_NARROWING), "")
+    if unread:
+        return f"{NARROWING_UNREAD}: {unread}"
+    return "" if link.types else UNTYPED_PUT
+
+
 def left_word(link: EnterLink) -> str:
     """The word a link the number leaves at 0 carries: :func:`link_word`, and
     where a quick-pass row for that word declines the link, the reason it
@@ -1292,6 +1302,8 @@ def left_word(link: EnterLink) -> str:
     word = link_word(link)
     if word and (nobody := _counted_by_nobody(link)):
         return nobody
+    if word == NONCREATURE_PUT:
+        return _noncreature_decline(link) or word
     row = qp.row_for(ENTERS, word) if word else None
     if row is None:
         return word
@@ -1305,12 +1317,6 @@ def left_word(link: EnterLink) -> str:
     elif formula == EVERY_GRAVEYARD and not link.repeatable:
         why = _supply_word(link, every=True)
         why = why or ("" if link.types else UNTYPED_PUT)
-    elif formula == NONCREATURE_SUPPLY and not _noncreature_reads(link):
-        unread = next((t for t in link.narrowed if t not in _NO_NARROWING), "")
-        if not link.repeatable and link.zone_whose == _YOURS and unread:
-            why = f"{NARROWING_UNREAD}: {unread}"
-        elif not link.repeatable and link.zone_whose == _YOURS and not link.types:
-            why = UNTYPED_PUT
     return why or word
 
 
@@ -1504,8 +1510,8 @@ def _opening_hand(link: EnterLink, board: Board) -> LinkArrived:
 
 
 def _noncreature(link: EnterLink, card: dict, board: Board) -> LinkArrived:
-    """The :data:`NONCREATURE_SUPPLY` formula: a one-shot put of a noncreature
-    permanent card from your graveyard as its card arrives takes, on its cast
+    """A one-shot put of a noncreature, nonland permanent card of ANY type from your
+    graveyard as its card arrives (:func:`_one_card`) takes, on its cast
     turn, the mean noncreature nonland permanent cards your graveyard holds
     (the supply's ``nonland_permanent`` mean less its creature cards' mean, at
     the START of that own turn), at most the count it names; per seen copy
@@ -1579,20 +1585,6 @@ def _asked_otherwise(
             part if total is None else total._replace(events=total.events + part.events)
         )
     return (total, row) if total else None
-
-
-def _noncreature_reads(link: EnterLink) -> bool:
-    """Whether :data:`NONCREATURE_SUPPLY` reads ``link``: a one-shot from your
-    own graveyard of named noncreature permanent types only (a land, an
-    unnamed type and any narrowing the supply does not read stay unsized)."""
-    types = set(link.types)
-    return (
-        not link.repeatable
-        and link.zone_whose == _YOURS
-        and bool(types)
-        and types <= _NONCREATURE_TYPES
-        and not set(link.narrowed) - _NO_NARROWING
-    )
 
 
 # ── a creature card back for one turn (rows W8.1, W8.2) ───────────────────────
@@ -1725,8 +1717,14 @@ def quick_reading(link: EnterLink, card: dict, board: Board) -> LinkArrived | No
         # ("with X additional counters": Vision Quest, on no tree), and stays unread
         x = any(t.endswith(f":{_X}") for t in link.narrowed)
         word, row = LIBRARY, None if x else qp.row_for(ENTERS, LIBRARY)
-    elif word == OTHER_ZONE or (word == NO_VIEW and link.zone_whose == _THEIRS):
-        row = qp.row(KIND_ROW)  # your hand or graveyard; an opponent's library
+    elif (
+        word == OTHER_ZONE  # your hand or graveyard
+        or (word == NO_VIEW and link.zone_whose == _THEIRS)  # an opponent's library
+        # an artifact card may be a creature's too, and is no enchantment: its own
+        # type's share of the graveyard, never the noncreature permanents of every type
+        or (word == NONCREATURE_PUT and not narrow)
+    ):
+        row = qp.row(KIND_ROW)
     if row is None:
         return None
     formula = row["formula"]
@@ -1752,8 +1750,6 @@ def quick_reading(link: EnterLink, card: dict, board: Board) -> LinkArrived | No
         got = _sized(link, card, board, sides=sides)
     elif formula == OPENING_HAND:
         got = _opening_hand(link, board)
-    elif formula == NONCREATURE_SUPPLY and _noncreature_reads(link):
-        got = _noncreature(link, card, board)
     if (
         got is None
         and formula == ONE_CARD

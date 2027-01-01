@@ -86,6 +86,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     chapter_number,
     combat_damage_hits_opponent,
     counts_every_player,
+    done_either_way,
     effect_doer_player,
     effect_owner_condition,
     effect_owner_player_scope,
@@ -680,25 +681,31 @@ class EnterLink:
 # ── the record facts ───────────────────────────────────────────────────────────
 
 
-def _record_facts(tree: ConceptTree, node: object) -> dict[str, Any]:
+def _record_facts(tree: ConceptTree, root: object, node: object) -> dict[str, Any]:
     """An instruction's record facts (``links.terms``' views, as they are), on the
-    controller's share. A link with no record raises, as every family's does."""
+    controller's share. A link with no record raises, as every family's does. An
+    instruction both arms of its condition give (``reads.done_either_way``) waits on no
+    such condition and sits in no such branch."""
     found = terms.site(tree, node)
     if found is None:
         msg = f"{tree.name}: an enter link with no terms record"
         raise LookupError(msg)
     rec = terms.resolved(found.record, "you")
     site = found if rec is found.record else dataclasses.replace(found, record=rec)
+    branch = legacy.branches(site)
+    waits, own = terms.conditional(site), terms.own_condition(site)
+    if done_either_way(root, node) and len(terms.open_conditions(site)) == 1:
+        waits, own, branch = terms.after_is_condition(site), False, branch[:-1]
     return {
-        "conditional": terms.conditional(site),
-        "own_condition": terms.own_condition(site),
+        "conditional": waits,
+        "own_condition": own,
+        "branch": branch,
         "cast_elsewhere": terms.cast_elsewhere(site),
         "optional": terms.optional(site),
         "opponent_decides": terms.decided(site),
         "sacrifices": terms.creatures_given(site),
         "spends": terms.supplies_given(site),
         "counter_uses": terms.counters_given(site),
-        "branch": legacy.branches(site),
     }
 
 
@@ -1699,7 +1706,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         repeatable=repeatable,
         mode=step.mode if step.mode is not None else read.mode,
         option=offered(read.tree, node),
-        **_record_facts(read.tree, node),
+        **_record_facts(read.tree, read.root, node),
     )
 
 

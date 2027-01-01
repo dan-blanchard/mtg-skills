@@ -294,20 +294,6 @@
    "mark": "quick pass Q4.7: begins in play when in the opening hand (opening hand / cards seen, stated)"
   },
   {
-   "id": "Q4.8",
-   "word": "arrivals_impact.NONCREATURE_PUT",
-   "family": "enters",
-   "formula": "noncreature supply",
-   "lift": null,
-   "factor": null,
-   "status": "quick pass",
-   "direction": "high",
-   "why": "a one-shot put of a named noncreature permanent type (artifact, enchantment, planeswalker, battle) from your graveyard as its card arrives: the mean noncreature nonland permanent cards your graveyard holds then (graveyard_supply.json nonland_permanent's mean less its creature cards' mean: the measured cells of the noncreature kind, every such type pooled, so a ceiling for one type), at most the count named; untimed; its body: AB.7",
-   "decision": "74, 75, 88; G258",
-   "example": "Argivian Restoration",
-   "mark": "quick pass Q4.8: the noncreature permanents' mean, pooled types (stated, reads high)"
-  },
-  {
    "id": "Q2.1",
    "word": "ability_boost_impact.EVENT",
    "family": "boost",

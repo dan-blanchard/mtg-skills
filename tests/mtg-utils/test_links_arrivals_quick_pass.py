@@ -36,7 +36,6 @@ EXAMPLES = {
     "Q4.5": ("The Eldest Reborn", ar.NOT_AT_ARRIVAL, "yours_creature"),
     "Q4.6": ("Rise of the Dark Realms", ar.ALL_GRAVEYARDS, "yours_creature"),
     "Q4.7": ("Leyline of Sanctity", ar.BEGINS, "yours_noncreature"),
-    "Q4.8": ("Argivian Restoration", ar.NONCREATURE_PUT, "yours_noncreature"),
 }
 #: (row, board) -> (the event part's hand value, the presence's) from hand.txt
 HAND = {
@@ -61,16 +60,12 @@ HAND = {
     ("Q4.7", "limited"): (0.395833, 0.0),
     ("Q4.7", "brawl"): (0.451612, 0.0),
     ("Q4.7", "commander"): (0.353723, 0.0),
-    ("Q4.8", "limited"): (0.106035, 0.0),
-    ("Q4.8", "brawl"): (0.064078, 0.0),
-    ("Q4.8", "commander"): (0.095946, 0.0),
 }
 FORMULAS = {
     ar.USES,
     ar.TIMED_BY_USES,
     ar.EVERY_GRAVEYARD,
     ar.OPENING_HAND,
-    ar.NONCREATURE_SUPPLY,
 }
 
 
