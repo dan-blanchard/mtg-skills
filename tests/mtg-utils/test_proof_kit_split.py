@@ -152,6 +152,7 @@ def test_more_processes_write_the_same_file_in_card_order(kit, script):
 
 @pytest.mark.parametrize("script", WORKERS)
 @pytest.mark.parametrize("n", [0, 1, 2])
+# invariant: any N ends well; the base, which reads no --jobs, writes every card too
 def test_more_processes_than_cards(kit, script, n):
     names = [f"Card {i}" for i in range(n)]
     rc, out, log, _ = kit(script, names, "--jobs=8")
