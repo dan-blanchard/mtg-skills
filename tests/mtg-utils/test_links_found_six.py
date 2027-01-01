@@ -7,6 +7,7 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils import testkit
+from mtg_utils._analysis.links import arrivals_impact as ai
 from mtg_utils._analysis.links import errs
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.enters import card_enter_links
@@ -273,3 +274,49 @@ def test_fourteen_treasures_come_on_one_turn():
     with the card leaves fourteen Treasures, of which two or so find a use: .5."""
     there = testkit.test_card("There and Back Again")
     assert 0.6 < _figure(there, "mana", "had a use") < 1.0
+
+
+# ── M6: a land beside the creature a line puts there ───────────────────────────
+
+
+def _lands(name: str) -> list[tuple[int | None, str]]:
+    links = card_mana_links(testkit.test_card(name))
+    return [(link.amount, link.verb) for link in links if link.kind == "land"]
+
+
+@pytest.mark.parametrize(
+    ("name", "lands"),
+    [
+        ("Ojer Kaslem, Deepest Growth", [(1, "Dig")]),  # one of each
+        ("Xenagos, the Reveler", [(1, "ChangeZone")]),  # any number of either
+        ("Bramble Familiar", []),  # one card: a creature, an enchantment or a land
+        ("Michelangelo, Improviser", []),  # one of each, which phase reads as "or"
+    ],
+)
+def test_a_land_is_put_beside_the_creature(name, lands):
+    assert _lands(name) == lands
+
+
+def test_the_land_has_its_mana():
+    """Ojer Kaslem hits .42 times a copy, half a mana that has a use for each land."""
+    ojer = testkit.test_card("Ojer Kaslem, Deepest Growth")
+    assert 0.14 < _figure(ojer, "mana", "had a use") < 0.28
+
+
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        ("Michelangelo, Improviser", ai.A_LAND_LEFT_OUT),
+        ("Eerie Ultimatum", ai.LANDS_LEFT_OUT),
+        ("Genesis Wave", ai.LANDS_LEFT_OUT),
+        ("Ojer Kaslem, Deepest Growth", ""),  # its land has a link
+        ("Shepherd of the Clouds", ""),  # one permanent card: seldom a land
+    ],
+)
+def test_a_land_no_number_holds_is_said(name, word):
+    card = testkit.test_card(name)
+    (put,) = (x for x in ai.links_on(card, LIMITED) if x.route == "put")
+    marks = ai.link_arrivals(put, card, LIMITED).marks
+    assert [m for m in marks if m in (ai.LANDS_LEFT_OUT, ai.A_LAND_LEFT_OUT)] == (
+        [word] if word else []
+    )

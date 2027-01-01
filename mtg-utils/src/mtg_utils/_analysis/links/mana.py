@@ -2104,6 +2104,8 @@ def _land_put(
         )
     if tag == "ChangeZone" and tag_of(filt) == "LastZoneChanged" and not searched:
         return _discarded_land(tree, node, way, root=root)
+    beside = _land_beside(root, node, filt)
+    filt = beside or filt
     if set(filter_core_types(filt)) != {"Land"}:
         return None
     origin = "Library" if tag == "Dig" else getattr(node, "origin", None)
@@ -2114,6 +2116,8 @@ def _land_put(
     elif tag == "Dig":
         keep = getattr(node, "keep_count", None)
         amount = keep if isinstance(keep, int) else None
+        if tag_of(getattr(node, "constraint", None)) == _ONE_OF_EACH:
+            amount = 1
     else:
         amount = None  # every land card the zone holds
     every = tag == "ChangeZoneAll" and origin == "Graveyard"
@@ -2133,6 +2137,31 @@ def _land_put(
     if every and link.whose == "yours" and not extra:
         link = replace(link, counts=YOUR_BURIED_LANDS)
     return replace(link, dug=_dug(unit, node)) if origin == "Graveyard" else link
+
+
+#: A look that keeps one card for each of its filters ("a creature card and/or a land
+#: card from among them").
+_ONE_OF_EACH = "MatchEachFilter"
+
+
+def _land_beside(root: object, node: object, filt: object) -> object | None:
+    """The land arm of what a put names beside cards of other types, where it can take
+    both: one of each (Ojer Kaslem, Deepest Growth), or any number of them (Xenagos, the
+    Reveler). A put of one card takes the better of the two, and no land beside it."""
+    if tag_of(filt) != "Or":
+        return None
+    if tag_of(node) == "Dig":
+        keep = getattr(node, "keep_count", None)
+        both = isinstance(keep, int) and keep > 1
+    else:
+        bound = effect_wrapper_field(root, node, "multi_target")
+        both = bound is not None and getattr(bound, "max", None) in (None, MISSING)
+    lands = (
+        arm
+        for arm in list_field(filt, "filters")
+        if set(filter_core_types(arm)) == {"Land"}
+    )
+    return next(lands, None) if both else None
 
 
 #: "All land cards from your graveyard": a key of ``how_many``.

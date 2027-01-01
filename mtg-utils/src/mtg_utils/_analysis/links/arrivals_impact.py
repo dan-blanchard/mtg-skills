@@ -164,6 +164,7 @@ from mtg_utils._analysis.links.life_impact import (
     reading,
     uses,
 )
+from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -315,6 +316,9 @@ SNEAKED_IN = (
 EVENTS_ONLY = "events only: the put card's worth unread"
 #: "Any number of permanent cards from among them": the lands are put as well.
 LANDS_LEFT_OUT = "the land cards it puts onto the battlefield are on no figure"
+#: "A creature or land card": one card, or, where the text says "and/or" and phase reads
+#: "or", one of each (Michelangelo, Improviser).
+A_LAND_LEFT_OUT = "a land card it may put onto the battlefield is on no figure"
 ONE_A_USE = "a count the text does not fix read as one card a use (stated)"
 UNTIMED = "the supply at the cast turn alone (stated, read low: no wait for a target)"
 
@@ -1085,7 +1089,27 @@ def link_arrivals(
         got = quick_reading(link, card, board) or LinkArrived(Events())
     else:
         got = _sized(link, card, board, timed=timed, repeat=repeat)
+    if (lands := _lands_left_out(link, card)) and any(got.events):
+        got = got._replace(marks=(*got.marks, lands))
     return _as_creatures(got) if link.animated else got
+
+
+def _lands_left_out(link: EnterLink, card: dict) -> str:
+    """What a put says that can bring a land beside what this number counts, where no
+    land link of the card does (``mana.ManaLink``, kind ``land``): one that names lands
+    beside another type, or several permanent cards of any. ``""`` for any other, and
+    for ONE permanent card: the best there is seldom a land."""
+    one = link.count == _COUNT_ONE or (link.count == _COUNT_UP_TO and link.amount == 1)
+    named = _LAND in link.types and len(link.types) > 1
+    several = link.types == (PERMANENT,) and (not one or _looks(link))
+    if not (named or several) or f"{_NON}:{_LAND}" in link.narrowed:
+        return ""
+    if any(
+        made.kind == "land" and made.from_zone.lower() in ("", link.from_zone)
+        for made in card_mana_links(card)
+    ):
+        return ""
+    return A_LAND_LEFT_OUT if named and one else LANDS_LEFT_OUT
 
 
 def _as_creatures(got: LinkArrived) -> LinkArrived:
@@ -2052,11 +2076,7 @@ def _of_a_kind(link: EnterLink, card: dict, board: Board) -> LinkArrived | None:
         cards *= board.conditional
     if _ENERGY in link.unpriced and any(_X in term for term in link.narrowed):
         cards *= board.conditional  # a mana value its few energy counters hold to
-    lands = (
-        _looks(link) and link.types == (PERMANENT,) and "Non:Land" not in link.narrowed
-    )
-    beside = (LANDS_LEFT_OUT,) if lands else ()
-    marks = (EVENTS_ONLY, *((ONCE,) if plan.once else ()), *beside)
+    marks = (EVENTS_ONLY, *((ONCE,) if plan.once else ()))
     return LinkArrived(
         _put(link, cards), "", "", marks, _chance_inputs(link, board, used)
     )
