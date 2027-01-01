@@ -131,6 +131,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_nested_granted_bodies,
     iter_static_defs,
     iter_typed_nodes,
+    its_own_event,
+    lent_for_a_turn,
     linked_exile_uses,
     list_field,
     memo_on,
@@ -790,6 +792,12 @@ class DrawLink:
     #: combat damage to a player this turn ("Whenever that creature deals combat damage
     #: to a player this turn, you draw a card").
     its_hit: bool = False
+    #: What the trigger it comes by waits for, where an effect hands that trigger to a
+    #: creature for one turn (``reads.its_own_event``: "Until end of turn, target
+    #: creature gains 'Whenever this creature deals combat damage to a player, draw two
+    #: cards'" — Trash the Town); ``""`` for any other
+    #: (``mana_impact.comes_that_turn``).
+    lent_waits: str = ""
     #: The creature types ("Subtype:Kraken|Merfolk") whose attacks a delayed trigger of
     #: the use waits for that turn, each attack another gain ("until end of turn,
     #: whenever a Kraken, Leviathan, ... attacks, draw a card"); ``""`` for any other.
@@ -5452,6 +5460,7 @@ def _granted_links(
         for sdef in iter_static_defs(unit.node)
         for affected in (getattr(sdef, "affected", None),)
     )
+    lent = lent_for_a_turn(unit.node)
     for container, holder, kind, given_to in holders:
         for body_kind, body in iter_nested_granted_bodies(container):
             if id(body) in seen:
@@ -5511,9 +5520,12 @@ def _granted_links(
                 ends=ends,
                 theirs=holder == "theirs",
             )
+            waits = its_own_event(body) if id(container) in lent else ""
             for _at, link in _body_links(read):
                 if link.to_granter:
-                    yield replace(link, own_death=ends, given_event=event)
+                    yield replace(
+                        link, own_death=ends, given_event=event, lent_waits=waits
+                    )
                     continue
                 link = replace(  # noqa: PLW2901
                     link,
@@ -5524,6 +5536,7 @@ def _granted_links(
                     life_paid=life,
                     own_death=ends or link.own_death,
                     given_event=event,
+                    lent_waits=waits,
                 )
                 link, discards = _cost_discard(link, discards, random=random)  # noqa: PLW2901
                 yield _as_holder(link, holder)

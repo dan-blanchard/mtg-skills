@@ -10950,6 +10950,41 @@ def is_its_own_end(trigger: object, holder: object) -> bool:
     )
 
 
+#: What :func:`its_own_event` names.
+ITS_END, ITS_HIT = "its end", "its hit"
+#: An effect's duration that is over with the turn.
+_THIS_TURN = "UntilEndOfTurn"
+
+
+def its_own_event(trigger: object) -> str:
+    """What an ability a card hands to a creature waits for of that creature itself: to
+    leave the battlefield (:data:`ITS_END`), or to deal combat damage to a player
+    (:data:`ITS_HIT`); ``""`` for any other event."""
+    if not isinstance(trigger, TypedMirrorNode):
+        return ""
+    watched, source = (getattr(trigger, f"valid_{x}", None) for x in ("card", "source"))
+    if tag_of(watched) == "SelfRef" and trigger_def_event(trigger) in SELF_LEAVE_EVENTS:
+        return ITS_END
+    hits = damage_to_player_trigger_kind(trigger) == "CombatOnly"
+    return ITS_HIT if hits and tag_of(source) == "SelfRef" else ""
+
+
+def lent_for_a_turn(root: object) -> frozenset[int]:
+    """The ``id()`` of each static definition under ``root`` that an effect hands to ONE
+    object it names, for one turn ("Until end of turn, target creature gains 'When this
+    creature dies, draw a card'"): not one on every permanent of a kind, and not one the
+    card gives itself."""
+    return frozenset(
+        id(sdef)
+        for node in iter_typed_nodes(root)
+        if tag_of(node) == "GenericEffect"
+        and getattr(node, "duration", None) == _THIS_TURN
+        for sdef in list_field(node, "static_abilities")
+        if tag_of(getattr(sdef, "affected", None))
+        not in ("Typed", "Or", "And", "SelfRef")
+    )
+
+
 def chapter_number(node: object) -> int:
     """The chapter a Saga's ability goes off at (CR 715.2b), 0 for any other
     ability. phase's MISSING mark is truthy: only an int is a chapter's number."""

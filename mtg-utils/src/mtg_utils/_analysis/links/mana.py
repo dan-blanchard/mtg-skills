@@ -124,7 +124,9 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_search_landings,
     iter_static_defs,
     iter_typed_nodes,
+    its_own_event,
     land_search_colors,
+    lent_for_a_turn,
     life_to_enter_untapped,
     list_field,
     mana_recipient_side,
@@ -999,10 +1001,12 @@ class ManaLink:
     #: (Dan's decision, 2026-11-30: "where the card's controller chooses the
     #: object a benefit lands on, it is their own").
     chosen: bool = False
-    #: Whether it is handed for one turn to a creature and comes only if that creature
-    #: dies that turn ("Until end of turn, target creature gains 'When this creature
-    #: dies, … you create a Treasure token'" — Fake Your Own Death).
-    host_dies: bool = False
+    #: What the trigger it comes by waits for, where an effect hands that trigger to a
+    #: creature for one turn (``reads.its_own_event``): its end ("Until end of turn,
+    #: target creature gains 'When this creature dies, … you create a Treasure token'" —
+    #: Fake Your Own Death) or its combat damage to a player (Furnace Reins); ``""`` for
+    #: any other (``mana_impact.comes_that_turn``).
+    lent_waits: str = ""
     #: What a trigger's rate is read from where the rules give it, for the
     #: number (``links.mana_impact``): ``draws:opponents`` / ``draws:each`` /
     #: ``draws:you`` for a trigger on a player drawing a card (CR 504.1: the
@@ -2667,6 +2671,7 @@ def _unit_links(
         if tag_of(node) == "GenericEffect"
         for sdef in list_field(node, "static_abilities")
     }
+    lent = lent_for_a_turn(root)
 
     # Mana abilities handed out to other objects: a static's (Cryptolith Rite,
     # Chromatic Lantern's lands), one handed out for a while (a
@@ -2702,6 +2707,7 @@ def _unit_links(
             condition=getattr(sdef, "condition", None) is not None,
             made=made,
             aimed=aimed,
+            lent=id(sdef) in lent,
         )
         if _land_play_modes(sdef):
             yield _Built(_land_play_link(tree, sdef, way), sdef, root)
@@ -3041,6 +3047,7 @@ def _grant_links(
     condition: bool,
     made: TypedMirrorNode | None = None,
     aimed: bool = False,
+    lent: bool = False,
 ) -> Iterator[_Built]:
     """The mana links of the abilities ``granting`` (a static def, an Aura's
     returned grants) hands to ``holder``: "Creatures you control have '{T}: Add
@@ -3051,7 +3058,8 @@ def _grant_links(
     unit just made (``LastCreated``: Grave Birthing's Eldrazi Scion "has
     'Sacrifice this token: Add {C}'") makes the link that token's (``made``). A holder
     the effect targets (``aimed``: "target land gains …" — Rakish Revelers) is the one
-    you choose, not every such permanent's (CR 115.1)."""
+    you choose, not every such permanent's (CR 115.1). ``lent``: the grant is to one
+    object, for one turn (``reads.lent_for_a_turn``)."""
     holder_whose = _holder_whose(tree, unit, holder, lasting=lasting)
     aimed = aimed and holder_whose == "each"
     if aimed:
@@ -3069,6 +3077,7 @@ def _grant_links(
             ends=body_way.own_death,
             theirs=holder_whose == "theirs",
         )
+        waits = its_own_event(trigger) if lent else ""
         inner = [n for n in iter_typed_nodes(body) if tag_of(n) == "Token"]
         below = _under(inner)
         for token in inner:
@@ -3090,13 +3099,11 @@ def _grant_links(
                 if built.link.whose == "either" and (aimed or _enchanted(tree, holder)):
                     # the creature you enchant or target makes it
                     built = built._replace(  # noqa: PLW2901
-                        link=replace(
-                            built.link,
-                            chosen=True,
-                            host_dies=body_way.own_death and not lasting,
-                        )
+                        link=replace(built.link, chosen=True)
                     )
-                yield built._replace(link=replace(built.link, given_event=event))
+                yield built._replace(
+                    link=replace(built.link, given_event=event, lent_waits=waits)
+                )
         for node in iter_typed_nodes(body):
             if not _produces(tree, node) or id(node) in claimed:
                 continue
@@ -3121,6 +3128,7 @@ def _grant_links(
                 else recipient_chosen,
                 rated_by="enchanted" if enchanted else "",
                 given_event=event,
+                lent_waits=waits,
             )
             if last:
                 link = _as_token(tree, link, made, way)

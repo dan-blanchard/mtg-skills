@@ -8,10 +8,17 @@ import pytest
 
 from mtg_utils import testkit
 from mtg_utils._analysis.links import errs
+from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.enters import card_enter_links
 from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._analysis.value_readout import card_readout
-from mtg_utils._card_ir.crosswalk.reads import done_either_way, iter_typed_nodes
+from mtg_utils._card_ir.crosswalk.reads import (
+    ITS_END,
+    ITS_HIT,
+    done_either_way,
+    iter_typed_nodes,
+)
 from mtg_utils._card_ir.trees import trees_for
 
 LIMITED = BOARDS["limited"]
@@ -140,7 +147,81 @@ def test_a_creature_with_a_tap_of_its_own_keeps_its_figure_and_says_so():
     assert "HIGH (CR 107.5)" in _body_words("Raft Security Officer")
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Strix Lookout",  # {1}{U}, {T}
+        "Ainok Bond-Kin",  # outlast
+        "Bullseye, Death Dealer",  # a cost with a choice
+    ],
+)
+def test_the_word_stands_for_a_tap_inside_a_longer_cost(name):
+    assert errs.of_its_taps(testkit.test_card(name)) == (errs.ITS_TAPS,)
+
+
 # invariant: what gives itself up is tapped for no later turn, and no {T} says nothing
-@pytest.mark.parametrize("name", ["Gingerbrute", "Grizzly Bears"])
+@pytest.mark.parametrize(
+    "name",
+    # the last one hands its {T} to a land
+    ["Gingerbrute", "Grizzly Bears", "Spara's Adjudicators"],
+)
 def test_no_word_where_no_turn_is_lost_to_a_tap(name):
     assert errs.ITS_TAPS.why not in _body_words(name)
+
+
+# ── M4: a trigger handed to one creature for one turn ──────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "family", "part", "low", "high"),
+    [
+        # .78 casts; a creature of yours hits on .41 of those turns; two cards: .64
+        ("Trash the Town", "card draw", "yours", 0.55, 0.90),
+        # .77 casts x .445 as it was x .44: .2
+        ("Furnace Reins", "mana", "had a use", 0.17, 0.25),
+        # its log: 1.09 uses a copy, x .44 of those turns: .48
+        ("Herd Heirloom", "card draw", "yours", 0.38, 0.58),
+        # chapter III .55 a copy by its log, x .75 that die, two cards: .83; scry .38
+        ("Fall of Gil-galad", "card draw", "yours", 1.0, 1.4),
+        # .78 casts x .75 x a card, .95 of it drawn: .55
+        ("Rabid Attack", "card draw", "yours", 0.40, 0.58),
+    ],
+)
+def test_a_trigger_lent_for_a_turn_comes_where_its_event_does(
+    name, family, part, low, high
+):
+    assert low < _figure(testkit.test_card(name), family, part) < high
+
+
+# invariant: the death's share was read before, and a lasting grant has its own count
+@pytest.mark.parametrize(
+    ("name", "family", "part", "low", "high"),
+    [
+        ("Fake Your Own Death", "mana", "had a use", 0.29, 0.35),
+        ("Thief's Knife", "card draw", "yours", 0.65, 0.72),
+    ],
+)
+def test_what_else_a_handed_trigger_waits_for_stays(name, family, part, low, high):
+    assert low < _figure(testkit.test_card(name), family, part) < high
+
+
+def _lent(name: str) -> set[str]:
+    card = testkit.test_card(name)
+    return {
+        link.lent_waits for link in (*card_draw_links(card), *card_mana_links(card))
+    } - {""}
+
+
+@pytest.mark.parametrize(
+    ("name", "waits"),
+    [
+        ("Trash the Town", {ITS_HIT}),
+        ("Furnace Reins", {ITS_HIT}),
+        ("Rabid Attack", {ITS_END}),
+        ("Fake Your Own Death", {ITS_END}),
+        ("Thief's Knife", set()),  # worn: every combat it stays
+        ("Hangar Scrounger", set()),  # backup: whenever it becomes tapped
+    ],
+)
+def test_what_a_lent_trigger_waits_for(name, waits):
+    assert _lent(name) == waits

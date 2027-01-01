@@ -73,7 +73,6 @@ from mtg_utils._analysis.links import (
     rare_conditions,
     shares,
     taken_together,
-    turn_events,
     ways_inputs,
 )
 from mtg_utils._analysis.links import body_presence as bp
@@ -152,7 +151,11 @@ from mtg_utils._analysis.links.impact import (
 )
 from mtg_utils._analysis.links.labels import gains_cards, selects_cards
 from mtg_utils._analysis.links.life_impact import counted_uses, reading
-from mtg_utils._analysis.links.mana_impact import UNCOUNTED, rules_rate
+from mtg_utils._analysis.links.mana_impact import (
+    UNCOUNTED,
+    comes_that_turn,
+    rules_rate,
+)
 from mtg_utils._analysis.links.outcomes import (
     CONDITIONED,
     add,
@@ -161,7 +164,12 @@ from mtg_utils._analysis.links.outcomes import (
     turned_down,
     weighed,
 )
-from mtg_utils._card_ir.crosswalk.reads import WAITS_NTH, chapter_number, tag_of
+from mtg_utils._card_ir.crosswalk.reads import (
+    ITS_HIT,
+    WAITS_NTH,
+    chapter_number,
+    tag_of,
+)
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import is_land
 
@@ -2150,23 +2158,23 @@ def _by_attacks(
     )
 
 
-def _by_its_hit(
+def _for_that_turn(
     link: DrawLink, card: dict, board: Board
 ) -> tuple[tuple[int, float], ...]:
-    """The uses of a delayed trigger on the hit of the creature its ability names
-    (:attr:`DrawLink.its_hit`): as often as that ability itself goes off, each time in
-    the share its log shows followed by the hit (``own_counts.followed_up``), else that
-    of the turns a creature of yours hits a player (``turn_events.json``)."""
+    """The uses of a trigger that lasts the turn its line is used and waits for a
+    creature that line names: a delayed one on its hit (:attr:`DrawLink.its_hit`), or
+    one handed to it (:attr:`DrawLink.lent_waits`). As often as that line itself goes
+    off, each time in the share its log shows followed by the hit
+    (``own_counts.followed_up``), else in what such a creature does that turn
+    (``mana_impact.comes_that_turn``)."""
     from mtg_utils._analysis.links.effect_events_impact import unit_use_turns
 
     face, _, index = link.unit.rpartition("|")
     own = own_counts.followed_up(card, link, board)
-
-    def hits(turn: int) -> float:
-        return turn_events.at_least(how_often.HITS, 1, turn) if own is None else own
+    waits = link.lent_waits or ITS_HIT
 
     return tuple(
-        (turn, count * hits(turn))
+        (turn, count * (comes_that_turn(waits, turn) if own is None else own))
         for turn, count in unit_use_turns(card, face, int(index), board)
     )
 
@@ -2185,8 +2193,8 @@ def _use_profile(
                 met = count * _met(maker, card, board, turn, None)
                 made[turn] = made.get(turn, 0.0) + met
         return tuple(sorted(made.items()))
-    if link.its_hit:
-        return _by_its_hit(link, card, board)
+    if link.its_hit or (link.lent_waits and link.own_use is None):
+        return _for_that_turn(link, card, board)
     if link.attack_of:
         return _by_attacks(link, card, board, note)
     board = as_it_ends(card, link, board)

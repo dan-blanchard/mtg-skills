@@ -51,6 +51,7 @@ from mtg_utils._analysis.links.mana import ManaLink, card_mana_links
 from mtg_utils._analysis.links.supplies import COST_WORDS
 from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
+    ITS_HIT,
     effect_targets_optional,
     effect_wrapper_field,
     iter_typed_nodes,
@@ -200,6 +201,15 @@ A_TAP_TAKEN_OFF = Err(
     LOW,
     "not crewed on any turn its own ability tapped it, though the attack was at times"
     " the better use",
+)
+
+
+#: A trigger handed for one turn to the creature you pick, on its combat damage.
+A_HIT_YOU_PICK = Err(
+    "turn_events.hits_player",
+    LOW,
+    "its creature hits as often as any of yours does on such a turn, though you pick"
+    " it, at times once the blocks are known",
 )
 
 
@@ -959,6 +969,8 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     found += [AN_EXILE_THERE] if _copies_another_exile(link, card) else []
     found += _of_its_line(link, card, board)
     found += [THE_COUNTERS_BEFORE] if _reads_its_power_grown(link, card) else []
+    hit = getattr(link, "lent_waits", "") == ITS_HIT
+    found += [A_HIT_YOU_PICK] if hit else []
     if getattr(link, "hosted", None) is not None:
         found += [A_WEARER_THAT_DIES] if getattr(link, "uncounted_event", ()) else []
     found += [SMALLEST_FIRST] if _smallest_takes_first(link) else []
