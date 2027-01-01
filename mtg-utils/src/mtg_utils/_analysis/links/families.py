@@ -2033,6 +2033,27 @@ def _tap_value(
     return value * ta.row_chance(link, ta.card_tap_links(card), board)
 
 
+#: The unit of each part of the count of taps (:class:`tap_impact.Tapped`).
+_TAP_UNITS = {
+    "tapped": TAPPED,
+    "kept": KEPT_DOWN,
+    "entered": ENTERED_TAPPED,
+    "own": YOURS_TAPPED,
+}
+
+
+def _tap_parts(
+    card: dict, link: TapLink, side: str | None, board: Board
+) -> tuple[LinkPart, ...]:
+    """A tap link's own figure and the untap steps its riders add beside it
+    (``tap_impact.link_parts``), each in its own unit, at its row's share of a die."""
+    chance = ta.row_chance(link, ta.card_tap_links(card), board)
+    return tuple(
+        (side or "", _TAP_UNITS[part], value * chance)
+        for part, value in ta.link_parts(card, link, board)
+    )
+
+
 def _tap_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
@@ -3046,6 +3067,7 @@ FAMILIES: tuple[Family, ...] = (
         # link read 0 with its word (``tap_impact.zero_word``)
         counted=lambda card, _side: tp.card_tap_links(card),
         value=_tap_value,
+        parts=_tap_parts,
         status=lambda name, _link, _board: name,
         why=ta.zero_word,
         unit=_own_unit,
@@ -4072,6 +4094,8 @@ def _link_rows(
                             row["learned"] = _learned_parts(
                                 fam, card, counted[i], side, board, value
                             )
+                            if option := getattr(link, "option", None):
+                                row["option"] = option
                         if parts:
                             row["parts"] = (
                                 fam.parts(card, counted[i], side, board)

@@ -17,8 +17,8 @@ from mtg_utils.testkit import test_card
 LIMITED = BOARDS["limited"]
 
 HAND = [
-    # one untap a cast, one mana: .7812 / .6484
-    ("Shore Up", ("Untap", "yours"), 0.7812, 0.6484),
+    # one untap a cast, one mana: .7812 / .6484, the trick's target tapped on .42 of them
+    ("Shore Up", ("Untap", "yours"), 0.3281, 0.2723),
     # the Ring once a cast, three mana: .7633 / .5950
     ("Dreadful as the Storm", ("RingTemptsYou", "yours"), 0.7633, 0.5950),
 ]
@@ -49,7 +49,7 @@ def test_it_answers_for_its_effect_and_is_learned():
     assert (line.cls, line.kinds, line.worth) == (ac.A, ("Untap",), False)
     (learned,) = learned_lines(test_card("Shore Up"), LIMITED)
     assert (learned.kind, learned.group, learned.side) == ("Untap", "spend", "benefit")
-    assert 0.77 < learned.amount < 0.79
+    assert 0.32 < learned.amount < 0.34
 
 
 def test_the_line_rests_on_a_quick_pass_reading():

@@ -299,7 +299,7 @@ def zero_word(card: dict, link: TapLink, board: Board) -> str:
             return STOLEN
         # an Aura that enchants no creature and taps nothing: the tapped share is
         # of creatures alone
-        if not link.creature and not _bearer_taps(card):
+        if not link.creature and not bearer_taps(card):
             return UNTAPPED_UNREAD
         if legacy.A_CONDITION in link.unpriced:
             return CONDITIONAL_LOCK
@@ -342,7 +342,7 @@ def _lands_in_your_turn(link: TapLink) -> bool:
     return link.types == ("Land",) and (bool(link.chapter) or hits)
 
 
-def _bearer_taps(card: dict) -> list[TapLink]:
+def bearer_taps(card: dict) -> list[TapLink]:
     """The card's taps of the creature it is attached to (an Aura lock's tap)."""
     return [
         link
@@ -368,7 +368,7 @@ def _its_own_tap(card: dict, board: Board) -> float:
         counted = gates.share(link, card, board)
         return board.conditional if counted is None else counted
 
-    return max(map(tapped, _bearer_taps(card)), default=0.0)
+    return max(map(tapped, bearer_taps(card)), default=0.0)
 
 
 def bearer_tapped(card: dict, link: TapLink, board: Board) -> float:
@@ -785,14 +785,31 @@ def _artifacts_counted(link: TapLink, board: Board) -> bool:
 
 def link_value(card: dict, link: TapLink, board: Board) -> tuple[float, str]:
     """One link's number for the coverage row, with its status: a tap's TAPPED,
-    a replacement's ENTERED TAPPED, a lock's KEPT DOWN (a tap's kept-down steps
-    are a multiple of its TAPPED, never a second figure of the link), a price's
-    creatures of yours."""
+    a replacement's ENTERED TAPPED, a lock's KEPT DOWN, a price's creatures of yours. A
+    tap's kept-down steps stand beside it (:func:`link_parts`)."""
     got = link_tapped(card, link, board)
-    part = {TAP: "tapped", KEEPS_DOWN: "kept", ENTERS_TAPPED: "entered"}[link.verb]
-    part = "own" if got.own and not got.entered else part
+    part = _main_part(link, got)
     value = getattr(got, part)
     return value, (link_status(link, board, part) if value else "")
+
+
+def _main_part(link: TapLink, got: LinkTapped) -> str:
+    """The part of :class:`Tapped` a link's own number stands in."""
+    part = {TAP: "tapped", KEEPS_DOWN: "kept", ENTERS_TAPPED: "entered"}[link.verb]
+    return "own" if got.own and not got.entered else part
+
+
+def link_parts(
+    card: dict, link: TapLink, board: Board
+) -> tuple[tuple[str, float], ...]:
+    """(the part of :class:`Tapped`, its events) of one link: its own number, and beside
+    a tap's the untap steps its riders keep the permanent down ("put a stun counter on
+    it", "it doesn't untap during its controller's next untap step"), a second effect
+    that stands nowhere else."""
+    got = link_tapped(card, link, board)
+    main = _main_part(link, got)
+    kept = (("kept", got.kept),) if main == "tapped" and got.kept else ()
+    return ((main, getattr(got, main)), *kept)
 
 
 __all__ = [
@@ -825,7 +842,9 @@ __all__ = [
     "X_TARGETS",
     "LinkTapped",
     "Tapped",
+    "bearer_taps",
     "is_own_price",
+    "link_parts",
     "link_status",
     "link_tapped",
     "link_value",

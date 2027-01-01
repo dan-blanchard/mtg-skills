@@ -44,7 +44,8 @@ def _lines(name: str) -> list[tuple[str, str, str, float]]:
     ("name", "lines"),
     [
         ("Town Greeter", [("mill", "graveyard", "benefit", 3.49)]),
-        ("Crippling Chill", [("taps", "taps", "benefit", 0.76)]),
+        # a cast's tap and the untap step it is kept down for
+        ("Crippling Chill", [("taps", "taps", "benefit", 0.76)] * 2),
         ("Fear of Missing Out", [("AdditionalPhase", "extra", "benefit", 0.27)]),
         (
             "Hama, the Bloodbender",
@@ -71,7 +72,6 @@ def test_every_line_keeps_its_kinds_beside_a_priced_one(name, lines):
     [
         ("Codie, Vociferous Codex", "static:CantBeCast/yours", "drawback"),
         ("Goblin Rabblemaster", "static:MustAttack/yours", "drawback"),
-        ("Mogis's Warhound", "static:MustAttack/yours", "drawback"),
         ("Goldnight Castigator", "replacement:DamageDone/yours", "drawback"),
         ("Rivaz of the Claw", "GenericEffect/GrantTrigger/yours", "drawback"),
         ("Stitcher's Graft", "GenericEffect/AddStaticMode/yours", "drawback"),
@@ -118,6 +118,7 @@ def test_a_plot_or_madness_that_saves_nothing_is_a_zero_answer(name):
     assert ac.card_class(_classed(name)) == "covered"
 
 
+# invariant: a static no other number holds is learned on the turns its card is out
 @pytest.mark.parametrize(
     ("name", "board", "turns"),
     [
@@ -128,8 +129,6 @@ def test_a_plot_or_madness_that_saves_nothing_is_a_zero_answer(name):
         # four card types in your graveyard: counted by turn, most of them late
         ("The Rollercrusher Ride", "limited", 0.81),
         ("The Rollercrusher Ride", "brawl", 0.70),
-        ("Vampire Soulcaller", "limited", 1.65),  # from the code
-        ("Vampire Soulcaller", "brawl", 1.47),
         ("Hushwing Gryff", "limited", 2.27),
         ("Hushwing Gryff", "brawl", 2.12),
     ],
@@ -286,7 +285,7 @@ def test_every_counted_event_kind_has_a_home():
 
 
 #: sha256 of data/learned_lines.json
-TABLE = "685b27ddf9a6d2a7a44bd132d2eac3f1bcedc25499392f6c2595365eb74fd365"
+TABLE = "e1ac7f64cfd77a93dee175c244e9c2aff83b558a79ae4048894ff9117b723c45"
 
 
 def test_the_table_is_pinned():

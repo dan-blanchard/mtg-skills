@@ -1852,8 +1852,10 @@ DRAW: tuple[Departure, ...] = (
         # it), the condition DRAW L12b gave it as a Ring-bearer chosen; 39
         # since phase v0.148.0 types Jiang Yanggu, Alone's lone attacker so, and
         # Boros Strike-Captain's exiled card is a permission with no condition
-        # beside its battalion
-        36,  # 39 before phase v0.155.0
+        # beside its battalion; 37 since a card put onto the battlefield and
+        # returned to your hand is a draw (Arthur, Marigold Knight attacks
+        # beside another creature)
+        37,  # 39 before phase v0.155.0, then 36
         lambda d: _event_condition(d) is not MISSING,
         reads=_event_as_intervening,
         # was deleted with L27, which undid it on four Station cards (H.M.S.

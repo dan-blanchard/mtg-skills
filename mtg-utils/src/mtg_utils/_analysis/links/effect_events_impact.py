@@ -53,7 +53,7 @@ from mtg_utils._analysis.links import (
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.answers import NO_CONDITION
 from mtg_utils._analysis.links.boost_impact import before_its_other_arm, holding
-from mtg_utils._analysis.links.boosts import PAID_THEN, BoostLink
+from mtg_utils._analysis.links.boosts import PAID_THEN, BoostLink, card_boost_links
 from mtg_utils._analysis.links.cost_impact import own_casts
 from mtg_utils._analysis.links.deaths import _narrowing, card_leave_links
 from mtg_utils._analysis.links.draw_impact import (
@@ -73,6 +73,8 @@ from mtg_utils._analysis.links.effect_events import (
     OF_A_KIND,
     OTHERS,
     STORM,
+    UNTAP,
+    WITH_COUNTER,
     X_AMOUNT,
     EffectEventLink,
     card_effect_event_links,
@@ -146,7 +148,17 @@ PAID_FIRST = "stated: nothing on the turns its own energy pays for (LOW: other c
 
 
 PICKED = "a target of yours of a kind, at the counted chance you have one, else .7"
+#: An untap of the creature the same instructions make bigger (:func:`_a_tricks_own`).
+TRICKS_TARGET = (
+    "stated: a trick's own target is tapped as often as any creature of yours (LOW: its"
+    " caster picks the moment)"
+)
 PICKED_FROM = "counted: a card of the kind in your graveyard, by own turn"
+#: Counters taken off a permanent of theirs (:data:`WITH_COUNTER`).
+COUNTER_THERE = (
+    "stated: a creature of theirs with a counter to take, at the board's share of one"
+    " (LOW in a set of counters; a planeswalker's or a Saga's are uncounted)"
+)
 COUNTERPART = (
     "stated: needs the other card of its meld pair, as seldom seen as a second copy"
 )
@@ -157,6 +169,8 @@ WORDS: tuple[str, ...] = (
     NEXT_SPELL,
     WON_ALREADY,
     PICKY,
+    COUNTER_THERE,
+    TRICKS_TARGET,
     UNREAD_SIDE,
     OPPONENT_DECIDES,
     X_COUNT,
@@ -182,6 +196,8 @@ _THEIRS: frozenset[str] = frozenset({THEIRS, "each", "target_player"})
 _STATIC = "static"
 #: A survival trigger's condition and moment (``terms.condition_leaf``).
 _TAPPED, _AT_A_STEP = "SourceIsTapped", "triggered:phase"
+#: The narrowing of a creature that is tapped (``deaths._narrowing``).
+_ONE_TAPPED = "Tapped"
 
 
 _A_STEP = "triggered:phase"
@@ -200,8 +216,9 @@ class LinkEvents:
 
 
 #: An effect that does nothing but where its condition holds ("if it's suspected, it's
-#: no longer suspected"), and how often: a suspected creature there, uncounted (HIGH
-#: where nothing of the set suspects one).
+#: no longer suspected"; "all suspected creatures are no longer suspected"), stated or
+#: not, and how often: a suspected creature there, uncounted (HIGH where nothing of the
+#: set suspects one).
 _ITS_OWN_CONDITION = {"Unsuspect": "seldom"}
 
 
@@ -212,8 +229,8 @@ def _of_its_own(link: EffectEventLink) -> str:
     casts in ten: LOW in a deck of energy for Reiterating Bolt, HIGH in any other."""
     if link.how_many == EACH_PAYMENT:
         return "sometimes"
-    its_own = link.conditional and link.acts_on != "itself"
-    return _ITS_OWN_CONDITION.get(link.verb, "") if its_own else ""
+    itself = link.acts_on == "itself"
+    return "" if itself else _ITS_OWN_CONDITION.get(link.verb, "")
 
 
 def _admitted(link: EffectEventLink) -> bool:
@@ -344,7 +361,8 @@ def link_words(link: EffectEventLink, board: Board) -> frozenset[str]:
     if link.picked_from:
         out.add(PICKED_FROM)
     elif link.picky:
-        out.add(PICKED if link.picks else PICKY)
+        counter = link.picks == WITH_COUNTER
+        out.add(COUNTER_THERE if counter else PICKED if link.picks else PICKY)
     if link.verb == MELD:
         out.add(COUNTERPART)
     if link.count is None:
@@ -472,7 +490,8 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
     got = uses(life, printed_value(card), ends, stays_as(card))
     if link.paid_first is not None:
         got = _once_unpaid(card, link.paid_first, board)
-    held = _held_chance(link, card, board) if link.conditional else None
+    asks = link.conditional or link.verb in _ITS_OWN_CONDITION
+    held = _held_chance(link, card, board) if asks else None
     first = _at_first(link, got, held, card, board, once=not life.repeatable)
     if first is not None:
         # those uses are net of the condition, which is not asked again below
@@ -489,6 +508,23 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
         most = cast_by(printed_value(card), board, stays_as(card))
         got = tuple((t, n * min(1, most / times)) for t, n in got) if times else got
     return tuple((turn, count * _all_of(shares, turn)) for turn, count in got)
+
+
+#: When a trick is cast, or the Aura that is one comes: its player's own moment.
+_A_TRICKS_MOMENT = frozenset({"spell", "triggered:enters"})
+
+
+def _a_tricks_own(card: dict, link: EffectEventLink) -> bool:
+    """Whether ``link`` untaps the one creature a trick's own boost is on ("target
+    creature gets +2/+2 ... Untap it"): cast for the boost, it finds its target tapped
+    or not. An untap of several counts the tapped ones already (:func:`_each`)."""
+    several = link.group is not None or (link.fewer and link.of_creatures)
+    return (
+        link.verb == UNTAP
+        and not several
+        and link.delivery in _A_TRICKS_MOMENT
+        and any(one.unit == link.unit for one in card_boost_links(card))
+    )
 
 
 def _all_of(shares: Sequence[_Share], turn: int) -> float:
@@ -576,6 +612,10 @@ def _waits_for(
             out.append(_Share(board.conditional, aimed))
     elif link.picky:
         out.append(_Share(board.conditional, aimed))
+    if _a_tricks_own(card, link):
+        # only a tapped permanent can be untapped (CR 701.26b): the share a "target
+        # tapped creature" is read by; the line's own log has counted its untaps
+        out.append(_Share(board.names((_ONE_TAPPED,)), counted is not None))
     if later is not None:
         out.append(_Share(later, counted=True))
     if link.variant == LOSES:
@@ -648,6 +688,9 @@ def _held(link: EffectEventLink, card: dict, board: Board, turn: int) -> float |
     out = "Creature" in str(card.get("type_line") or "")
     if link.verb in OF_A_KIND:
         return _one_of(link.picks, board, turn)
+    if link.picks == WITH_COUNTER:
+        named = board.with_counter
+        return 1 - board.none_named(THEIRS, named, board.opponents, turn=turn)
     there = having.chance(link.picks, 1, board, turn, out=out, itself=False)
     if there is None or link.repeatable or link.delivery != "activated":
         return there
@@ -814,6 +857,8 @@ def link_events(card: dict, link: EffectEventLink, board: Board) -> LinkEvents:
     words = link_words(link, board)
     if own_counts.followed_up(card, link, board) is not None:
         words -= {NEXT_SPELL}  # counted, on the card's own uses
+    if own_counts.on(card, link, board).own_use is None and _a_tricks_own(card, link):
+        words |= {TRICKS_TARGET}
     return LinkEvents(
         yours=each if link.side in _YOURS else 0.0,
         theirs=each * players if link.side in _THEIRS else 0.0,

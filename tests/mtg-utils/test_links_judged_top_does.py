@@ -256,10 +256,15 @@ def test_prowess_printed_twice_triggers_twice():
 
 def test_the_rows_of_a_die_are_shares_of_one_roll():
     """Scion of Stygia, "1-9 | Tap that creature. 10-20 | Tap that creature. It doesn't
-    untap ...": .87 arrivals tap one creature each, .45 and .55 of them by row."""
-    lines = learned.learned_lines(testkit.test_card("Scion of Stygia"), LIMITED)
+    untap ...": .87 arrivals tap one creature each, .45 and .55 of them by row, and the
+    second row alone keeps it down a step."""
+    events, steps = (
+        one.amount
+        for one in learned.learned_lines(testkit.test_card("Scion of Stygia"), LIMITED)
+    )
     tapped = value("Scion of Stygia", "taps", "theirs: tapped")
-    assert sum(one.amount for one in lines) == pytest.approx(tapped, abs=0.001)
+    assert events == pytest.approx(tapped, abs=0.001)
+    assert steps == pytest.approx(0.55 * tapped, abs=0.001)
 
 
 @pytest.mark.parametrize(

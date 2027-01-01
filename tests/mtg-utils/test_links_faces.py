@@ -152,10 +152,11 @@ def test_no_protection_stops_a_turn_over(board, yours):
     assert got["yours|points of win chance"] == pytest.approx(yours, abs=0.002)
 
 
-@pytest.mark.parametrize(("board", "events"), [(im.LIMITED, 0.122), (im.BRAWL, 0.117)])
+@pytest.mark.parametrize(("board", "events"), [(im.LIMITED, 0.052), (im.BRAWL, 0.031)])
 def test_a_back_arrives_as_its_front_was_cast(board, events):
     """Marchesa comes from a Siege, cast as another permanent, not as a creature: her
-    attacks by hand, the turns up after the turn it turns (0.290, 0.279) x 0.42."""
+    attacks by hand, the turns up after the turn it turns (0.290, 0.279) x 0.42, and a
+    permanent with a counter to take on .42 and .26 of them (``board.with_counter``)."""
     fam = next(f for f in fm.FAMILIES if f.label == "effect events")
     got = fm.read_by_face(fam, snapshot_card(FIORA), board, None)
     assert [f.value for f in got if f.value] == [pytest.approx(events, abs=0.002)]

@@ -477,6 +477,10 @@ class BoostLink:
     #: boosts are copied onto this link from the card's own statics), ``another``
     #: (another Aura or Equipment, whose boosts are not this card's) or :data:`WORN`.
     moves: str = ""
+    #: The kind of it (a key of ``having.PERMANENTS``) where that is one you must have
+    #: ("target Equipment you control"); ``""`` for one the line puts in or its event
+    #: names.
+    moves_kind: str = ""
     #: An ``Attach`` onto a player ("attached to target opponent": a Curse, CR 303.4).
     onto_player: bool = False
     #: A static's condition, or a wrapper's ("as long as", an intervening if).
@@ -2638,6 +2642,7 @@ def _attach_link(
             verb="Attach",
             held=ATTACHED,
             moves="itself" if itself else _moved(node),
+            moves_kind="" if itself else _moved_kind(node),
             onto_player=names_a_targeted_player(target),
             first_bearer=_made_bearer(unit, node, target) if itself else None,
             bearer_chance=_die_share(unit, node) if itself else 1.0,
@@ -2656,6 +2661,15 @@ def _moved(node: object) -> str:
     was attached to Zack Fair"), ``another`` for one of any other attachment."""
     held = filter_predicates(getattr(node, "attachment", None))
     return WORN if "AttachedToSource" in held else "another"
+
+
+def _moved_kind(node: object) -> str:
+    """:attr:`BoostLink.moves_kind` of an ``Attach``."""
+    moved = getattr(node, "attachment", None)
+    if tag_of(moved) != "Typed" or getattr(moved, "controller", None) != "You":
+        return ""
+    kinds = _narrowing(moved)
+    return kinds[0] if len(kinds) == 1 and kinds[0] in having.PERMANENTS else ""
 
 
 def _onto_a_newcomer(tree: ConceptTree, unit: AbilityUnit, target: object) -> bool:

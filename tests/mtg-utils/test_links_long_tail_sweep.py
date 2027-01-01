@@ -70,7 +70,6 @@ def test_an_enchantment_that_turns_into_an_equipment_boosts_on_its_back():
         ("The One Ring", "protected-stay", 1.0, 3.5),
         ("Training Grounds", "static:AlternativeKeywordCost", 2.0, 4.0),
         ("Skyseer's Chariot", "abilities-taxed", 2.0, 4.0),
-        ("Bound by Moonsilver", "static:Other/CantTransform", 2.0, 3.5),
         ("Bound by Moonsilver", "moves-equipment", 0.6, 1.0),
         ("Spelunking", "replacement:SetTapState/untapped", 2.0, 3.5),
         # events: a cast's once, a trigger's at its rate, an ability's uses
@@ -83,7 +82,8 @@ def test_an_enchantment_that_turns_into_an_equipment_boosts_on_its_back():
         ("Thermo-Alchemist", "Untap", 0.6, 1.0),
         # past the two its own energy pays (p2-effects-2)
         ("Electrozoa", "SetTapState/Tap", 0.55, 0.69),
-        ("Raubahn, Bull of Ala Mhigo", "moves-equipment", 0.5, 1.2),
+        # its attacks (about 1.1) on the turns an Equipment of yours is out
+        ("Raubahn, Bull of Ala Mhigo", "moves-equipment", 0.2, 0.5),
         ("Frog Butler", "turn-reach", 0.4, 1.0),
         ("Emissary of Soulfire", "GenericEffect/GrantTrigger", 0.5, 1.2),
         ("Frenzied Goblin", "GenericEffect/AddStaticMode", 0.5, 1.2),

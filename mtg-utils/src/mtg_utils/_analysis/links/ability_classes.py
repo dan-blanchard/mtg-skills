@@ -423,8 +423,10 @@ class LearnedKind:
     reads: tuple[str, ...] = ()
     #: the kind is a text handed out: it answers that text's one effect
     hands_out: bool = False
-    #: the share of its turns it holds where it is laid on ONE creature (an Aura's)
+    #: the share of its turns it holds where it is laid on ONE creature (an Aura's),
+    #: and why it is not all of them
     on_its_host: float = 1.0
+    host_why: str = ""
 
 
 MISSING_COST = "the extra cost"
@@ -530,6 +532,7 @@ LEARNED: dict[str, LearnedKind] = {
         tuple(row.get("reads", ())),
         bool(row.get("hands_out")),
         row.get("on_its_host", 1.0),
+        row.get("host_why", ""),
     )
     for key, row in learned_table()["kinds"].items()
 }
@@ -1429,6 +1432,8 @@ def _body_keyword(
 #: card row's key and the families field of the keyword row it answers.
 AMBUSH = "ambush"
 _FLASH = "flash"
+#: phase's property of the creature an Aura enchants.
+HOST = "EnchantedBy"
 
 
 def _into_library(u: dict) -> bool:
@@ -2567,7 +2572,8 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
         learned = _learned_static(u) if rules.owner_list else ""
         if rules.owner_list and _own_flash(u):
             learned = _FLASH
-        if learned == "static:CantBeBlocked" and any(
+        on_the_host = learned and HOST in u["deep"]
+        if (learned == "static:CantBeBlocked" or on_the_host) and any(
             lk["why"] == bi.BESTOWED_NO_MORE for o in face_units for lk in o["links"]
         ):
             # the bestowed casting's line: its other half's zero answer is its own

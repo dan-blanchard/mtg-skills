@@ -9275,7 +9275,6 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **Eleven kinds too thin in their own set** (under 2,000 entries: FIN's Ninja, PIO's Dragon, DMU's enchantment creature) read the joined count, and
   so does what is in play for AFR's cards: its turns were never counted (Temple of the Dragon Queen: HIGH, AFR's Dragons are few).
   All eleven read HIGH, often by far (Ninjas in FIN on .0002 of turns, read as .16 to .26).
-- **"Can't block" beside a body** (`N1`): the body lowers its blocks by it (`_blocks_lost`) and the learned drawback stands beside it.
 - **Orcish Bowmasters' own ping** reads the one condition value beside the counted chance that they draw a second card; **Luke
   Cage, Power Man's** protection loses "attacks alone"; **Reflecting Pool** gives what your other lands give, and none alone (CR 106.7).
 - **Emberwilde Captain** deals its damage to the opponent that attacked; the life number reads it as yours (`whose=yours`, -1.6 on limited).
@@ -9795,3 +9794,14 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   Hunter's Prowess .29 for about 1.5; Subterfuge .32 for about .9.
 - **"Each creature card milled this way" onto the battlefield** reads every creature card in the graveyard (Random Encounter: 2.1 a cast
   for 1.7).
+## Left by `mend-learned-rows` (2027-01-01; a row a card in `~/mtg/tuner-work/cause-graph/impact/mend-learned-rows/left.tsv`)
+
+- **Counters moved as a creature dies count the deaths without one too** (Enduring Bondwarden, Hei Bai, Essence Channeler): HIGH, no file
+  says how often the dying creature had a counter.
+- **Proliferate asks for no counter to add to** (7 cards, .05% of play), and "equip costs less" for no Equipment (18 lines, .14%).
+- **An untap of the creature an Aura comes onto, with no boost in the same line** (Silken Strength) is still read on every cast.
+- **"Tap it" of a card's own arrival is read as another permanent's tap** (Dragon Turtle: 1.59 taps and 1.59 steps for .80 and .80):
+  `taps.py` takes phase's `TriggeringSource` for any permanent.
+- **A learned line holds one option**: "tap or untap" on a line that is itself one of two ways to play the card (Granite Witness)
+  stands at the way's.
+- **The read-back says "held in the number for this card's own body" of every learned line left out**: a lock's taps are in the lock.

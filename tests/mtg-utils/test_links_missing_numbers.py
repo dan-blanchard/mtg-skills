@@ -174,10 +174,12 @@ def _learned(name: str, kind: str) -> float:
     [
         # kicked on a part of its casts: four cards on those alone, the sheet's 1.65
         ("Monstrous War-Leech", "mill", 1.5, 1.8),
-        # two taps on its casts, kicked or not, not twice over (2.6)
-        ("Stall for Time", "taps", 1.2, 1.4),
-        # a tap a cast (.8) and its 1/1 copy's own on the casts that make one (.38)
-        ("Splash Lasher", "taps", 1.05, 1.3),
+        # two taps on its casts, kicked or not, not twice over (2.6): 1.3, and beside them
+        # a stun counter each on the .59 of its casts logged with the kicker: .76
+        ("Stall for Time", "taps", 1.9, 2.2),
+        # a tap a cast (.8) and its 1/1 copy's own on the casts that make one (.3), each
+        # with its stun counter
+        ("Splash Lasher", "taps", 2.0, 2.4),
     ],
 )
 def test_a_paid_way_is_read_on_the_casts_that_pay(
@@ -187,8 +189,9 @@ def test_a_paid_way_is_read_on_the_casts_that_pay(
 
 
 def test_an_own_return_it_may_decline_is_a_gift() -> None:
-    # "return up to one other target artifact you control": .55 to .85 uses
-    assert 0.55 <= _learned("Nobody", "own-return") <= 0.9
+    # "return up to one other target artifact you control": .55 to .85 uses, another
+    # artifact of yours out on .55 to .7 of them
+    assert 0.35 <= _learned("Nobody", "own-return") <= 0.6
     # "return a land you control" is the price of the line
     assert _learned("Zell Dincht", "own-return") == 0
 

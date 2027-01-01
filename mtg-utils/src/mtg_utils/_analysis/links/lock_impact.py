@@ -269,6 +269,23 @@ def _keeps_down(card: dict, board: Board) -> float:
     )
 
 
+def share_reads(card: dict, unit: str, board: Board) -> bool:
+    """Whether each tap of the ability ``unit`` (``<face>|<index>``) is one the share of
+    :func:`body_locked` is made of: the static that keeps the creature it is attached
+    to tapped, and the card's own tap of that creature. Such a tap stands in the lock's
+    points already. An Aura that locks by other words alone (Honest Work's 1/1 without
+    abilities) reads no tap."""
+    if not _keeps_down(card, board):
+        return False
+    taps = [link for link in card_tap_links(card) if link.unit == unit]
+    its_own = ta.bearer_taps(card)
+    return bool(taps) and all(
+        link in its_own
+        or (link.verb == KEEPS_DOWN and link.kept_by == KEPT_BY_ATTACHED)
+        for link in taps
+    )
+
+
 @dataclass(frozen=True)
 class BodyLocked:
     """What a card's Aura takes from the opposing body it locks, per seen copy:

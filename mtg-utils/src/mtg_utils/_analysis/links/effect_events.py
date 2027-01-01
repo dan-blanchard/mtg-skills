@@ -1461,6 +1461,11 @@ OF_A_KIND = frozenset(
 #: One given to an opponent, of a kind the board holds as it holds any creature of one.
 _GIVEN = "GiveControl"
 _PICKS = frozenset({"CopySpell", ABILITY_COPIED, UNTAP, _GIVEN}) | OF_A_KIND
+#: A permanent of yours taken back to your hand, and the counters taken off a permanent
+#: that is not yours: each waits for one of its kind (:func:`_picks`).
+_TAKEN_BACK, COUNTERS_OFF = "Bounce/yours", "RemoveCounter/theirs"
+#: :attr:`EffectEventLink.picks` of an opponent's creature with a counter on it.
+WITH_COUNTER = "theirs:with a counter"
 _ON_THE_STACK = frozenset({"StackSpell", "StackAbility"})
 _ANY_KIND = frozenset({"Non:Land", "Another"})
 #: Between the subtypes one target may be of (:func:`_picks`).
@@ -1488,6 +1493,9 @@ def _picky(unit: AbilityUnit, node: object, name: str) -> bool:
             target = bound[0] if len(bound) == 1 else None
     elif name == "ChangeTargets":
         return "HasSingleTarget" in _narrowing(target)
+    elif name in (_TAKEN_BACK, COUNTERS_OFF):
+        aims = effect_targets_object(unit.node, node, unit, target)
+        return aims and bool(_picks(node, name))
     elif name not in _PICKS:
         return False
     if any(tag_of(arm) in _ON_THE_STACK for arm in iter_typed_nodes(target)):
@@ -1511,11 +1519,18 @@ def _made_here(tree: ConceptTree, node: object, name: str) -> bool:
 def _picks(node: object, name: str) -> str:
     """The subtypes of the one permanent of yours the effect names, or the key of the
     creature of one size a "can't be blocked" for a turn asks for
-    (:attr:`EffectEventLink.picks`); ``""`` for any other target (a kind the card may
-    be itself: Walking Bulwark's defender)."""
+    (:attr:`EffectEventLink.picks`), the one noncreature kind a return to your hand
+    names, or a creature with a counter to take; ``""`` for any other target (a kind the
+    card may be itself: Walking Bulwark's defender)."""
     target = getattr(node, "target", None)
     if name == LOYALTY:
         return _WALKER
+    if name == COUNTERS_OFF:
+        return WITH_COUNTER
+    if name == _TAKEN_BACK:
+        types = filter_core_types(target)
+        kind = f"Type:{types[0]}" if len(types) == 1 else ""
+        return kind if kind in having.PERMANENTS else ""
     if name in OF_A_KIND or name == _GIVEN:
         arms = list_field(target, "filters") or (target,)
         kinds = [k for arm in arms for k in _narrowing(arm)]

@@ -30,7 +30,8 @@ def _classed(name: str) -> list[ac.Ability]:
         ("Security Bypass", "static:CantBeBlocked", 1.8, 2.5),
         # once a copy at most: below the copies seen that are cast and die
         ("Brokers Veteran", "PutCounter/shield", 0.3, 0.7),
-        ("Heartless Act", "RemoveCounter/theirs", 0.6, 0.95),
+        # the same casts, where a creature of theirs has a counter: about .3 of them
+        ("Heartless Act", "RemoveCounter/theirs", 0.15, 0.35),
         ("Pugnacious Hammerskull", "PutCounter/stun", 0.4, 0.8),
         # each creature of yours that hits a player: 1.10 on its later turns out
         ("Kaito, Cunning Infiltrator", "PutCounter/loyalty", 1.0, 1.2),

@@ -10,7 +10,7 @@ events.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, NamedTuple, cast
 
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import body_presence as bp
@@ -21,6 +21,7 @@ from mtg_utils._analysis.links import (
     face_down,
     gates,
     having,
+    lock_impact,
     own_counts,
     token_learned,
 )
@@ -34,9 +35,10 @@ from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.boosts import WORN, _unit_asks
 from mtg_utils._analysis.links.choices import option_of
 from mtg_utils._analysis.links.creature_body import body_of
-from mtg_utils._analysis.links.deaths import _narrowing
+from mtg_utils._analysis.links.deaths import _narrowing, card_meets_narrowing
 from mtg_utils._analysis.links.impact import (
     Board,
+    _face_colours,
     printed_value,
     stays_as,
 )
@@ -46,8 +48,11 @@ from mtg_utils._analysis.links.token_counts import gives_kind
 from mtg_utils._analysis.links.ways import as_cast, at_its_casts, counted_ask
 from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
+    double_triggers_cause,
+    filter_core_types,
     filter_predicates,
     iter_cost_leaves,
+    iter_typed_nodes,
     static_affected,
     static_mode_tag,
 )
@@ -63,17 +68,30 @@ if TYPE_CHECKING:
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 
-#: phase's property of the creature an Aura enchants.
-_HOST = "EnchantedBy"
 #: The statics that say something of creatures already out, and a creature type's
 #: prefix in a narrowing (:func:`_one_of_its_kind`).
 _SAID_OF_CREATURES = frozenset({"CantBeBlockedByMoreThan", "DoubleTriggers"})
-_KIND = "Subtype:"
+_KIND, _COUNTERS = "Subtype:", "Counters:"
+#: phase's cause of a doubled trigger that is a dungeon's room.
+_A_ROOM = "RoomEntered"
+#: The words of a share a line's amount takes for something that must be there.
+COUNTED_KIND = (
+    "stated: what it speaks of is there as often as in the average deck (LOW in a deck"
+    " built for it)"
+)
+UNCOUNTED_KIND = (
+    "stated: nobody counts what it speaks of: there at the one condition value (HIGH)"
+)
 BACK_NO_CREATURE = "back-no-creature"
 #: "You have no maximum hand size", of the card itself or of an emblem.
 NO_MAXIMUM = "N15"
-#: The kind of a restriction on the card itself.
-_OWN_BAR = "N1"
+#: The kinds of a restriction on the card itself, and the modes that take its blocks.
+_OWN_BARS = frozenset({"N1", "static:BlockRestriction/self"})
+_NO_BLOCKS = frozenset({"CantBlock", "BlockRestriction"})
+#: phase's instruction that gives energy.
+_ENERGY_GIVEN = "GainEnergy"
+#: The kind of an opposing permanent tapped or kept tapped.
+_TAPS = "taps"
 
 
 @dataclass(frozen=True)
@@ -84,51 +102,96 @@ class LearnedLine:
     measure: str
     amount: float
     #: The option of a choice the whole line is ("choose Mardu or Jeskai": Windcrag
-    #: Siege), at its full amount beside the other's (decision 122); ``None`` for a
-    #: line that holds whatever is chosen.
+    #: Siege), or the one its event stands in ("tap or untap target permanent"), at its
+    #: full amount beside the other's (decision 122); ``None`` for a line that holds
+    #: whatever is chosen.
     option: Option | None = None
+    #: The stated share its amount takes, and which way that errs; ``""`` for none.
+    word: str = ""
 
 
-def _whole_line_is(card: dict, a: ac.Ability) -> Option | None:
-    """:attr:`LearnedLine.option` of an ability of ``card``."""
+class _Amount(NamedTuple):
+    """One amount of a line, with its :attr:`LearnedLine.option` and ``word``."""
+
+    amount: float
+    option: Option | None = None
+    word: str = ""
+
+
+def _unit_of(card: dict, a: ac.Ability) -> tuple[ConceptTree, AbilityUnit] | None:
+    """The ability's unit and the tree of its face, ``None`` where it has none."""
     tree = next((t for t in trees_for(dict(card)) if t.name == a.face), None)
     if tree is None or not 0 <= a.unit < len(tree.units):
         return None
-    return option_of(tree, tree.units[a.unit])
+    return tree, tree.units[a.unit]
 
 
-def _asked_once(
-    card: dict, board: Board, link: BoostLink, held: float
-) -> tuple[float, float]:
+def _whole_line_is(card: dict, a: ac.Ability) -> Option | None:
+    """:attr:`LearnedLine.option` of an ability of ``card`` that is one as a whole."""
+    found = _unit_of(card, a)
+    return option_of(*found) if found else None
+
+
+def _gives_energy_in(card: dict, a: ac.Ability) -> Option | None:
+    """:attr:`LearnedLine.option` of the energy an ability gives: the mode it stands in,
+    ``None`` where more than one gives some."""
+    found = _unit_of(card, a)
+    if found is None:
+        return None
+    _tree, unit = found
+    given = [c.node for c in unit.effects if tag_of(c.node) == _ENERGY_GIVEN]
+    modes = {option_of(*found, node=node) for node in given}
+    return modes.pop() if len(modes) == 1 else None
+
+
+def _asked_once(card: dict, board: Board, link: BoostLink, held: float) -> _Amount:
     """The uses over a game of one boost link, by its line's own count where it has one
-    (G769), and the share of them its condition still takes: none where that count holds
+    (G769), at the share of them its condition still takes: none where that count holds
     it, else ``held``, the one condition value, of every use the line would have without
     it, so that it is taken off once. An Equipment the card itself wears is there
-    ``seldom``."""
+    ``seldom``; one of yours it moves (``BoostLink.moves_kind``) as often as the average
+    deck has one, but where that count holds it as its target or the card makes it."""
     link, met = own_counts.on(card, link, board), 1.0
     if link.conditional:  # (a count in the uses' place has lifted it)
         link, met = qp.lifted(link), held
     read = reading(cast("LifeLink", link), card, board)
     each = uses(read, printed_value(card), board, stays_as(card))
     each = own_counts.level(link, each, lambda _turn: met)
-    there = qp.step("seldom") if link.moves == WORN else 1.0
-    return sum(count for _turn, count in each), met * there
+    if link.moves == WORN:
+        met *= qp.step("seldom")
+    kind, word = link.moves_kind, ""
+    if kind and not (
+        own_counts.aimed(card, link) or gives_kind(card, kind.removeprefix(_KIND))
+    ):
+        out = "Creature" in str(card.get("type_line"))
+        there = [
+            having.chance(kind, 1, board, turn, out=out, itself=False)
+            for turn, _count in each
+        ]
+        shares = [share for share in there if share is not None]
+        if len(shares) == len(each):
+            each = tuple((t, n * s) for (t, n), s in zip(each, shares, strict=True))
+            word = COUNTED_KIND
+    return _Amount(met * sum(count for _turn, count in each), link.option, word)
 
 
 def _boost_uses(
     card: dict, board: Board, a: ac.Ability, kind: str, held: float
-) -> float:
-    """The uses over a game of the ability's boost links whose word files ``kind``."""
+) -> tuple[_Amount, ...]:
+    """The uses over a game of the ability's boost links whose word files ``kind``, the
+    most of each option they stand in."""
     boosts = next(f for f in fm.FAMILIES if f.name == "boost")
-    total = 0.0
+    most: dict[Option | None, _Amount] = {}
     for link, got in fm.link_rows(boosts, card, board):
         if link.unit != f"{a.face}|{a.unit}":
             continue
         if ac.NO_VALUE_LINKS.get(got["why"]) != kind:
             continue
-        used, share = _asked_once(card, board, link, held)
-        total = max(total, share * used)
-    return total
+        one = _asked_once(card, board, link, held)
+        known = most.get(one.option)
+        if one.amount and (known is None or one.amount > known.amount):
+            most[one.option] = one
+    return tuple(most.values())
 
 
 def _mana_uses(link: ManaLink, card: dict, board: Board) -> float:
@@ -140,15 +203,16 @@ def _mana_uses(link: ManaLink, card: dict, board: Board) -> float:
 
 def _events(
     card: dict, board: Board, row: dict, a: ac.Ability, kind: str
-) -> tuple[float, ...]:
-    """The amounts of one events kind of an ability, one a unit of measure."""
+) -> tuple[_Amount, ...]:
+    """The amounts of one events kind of an ability, one a unit of measure and option
+    of a choice (two modes of one line are never added), each with that option."""
     if kind == "N9":  # the uses of the card's combat-only mana: its attacks
         attacks = sum(
             _mana_uses(link, card, board)
             for link in mi.card_mana_links(card)
             if link.lasts == "combat"
         )
-        return (attacks * (row["condition"] if a.conditional else 1.0),)
+        return (_Amount(attacks * (row["condition"] if a.conditional else 1.0)),)
     if kind == "narrow-mana":  # the uses of the ability's own mana: one {T} a turn
         mine = {
             u["ability"]
@@ -164,7 +228,7 @@ def _events(
             ),
             default=0.0,
         )
-        return (made * (row["condition"] if a.conditional else 1.0),)
+        return (_Amount(made * (row["condition"] if a.conditional else 1.0)),)
     rows = [
         lk
         for u in row["units" if a.unit >= 0 else "keywords"]
@@ -173,26 +237,28 @@ def _events(
         for lk in u["links"]
     ]
     events = ac.learned_table()["events"]
-    apart: dict[str, float] = {}
+    apart: dict[tuple[str, Option | None], float] = {}
     for lk in rows:
         if lk.get("worth") is not False:
             continue
         for name, unit, amount in lk["learned"]:
             if events.get(name) != kind:
                 continue
-            held = apart.get(unit, 0.0)
+            at = unit, lk.get("option")
+            held = apart.get(at, 0.0)
             # what one effect confers is one event, however many links say it ("lose
             # first strike and double strike"), as the family counts it
             conferred = str(lk["verb"]).startswith(ei.CONFERS)
-            apart[unit] = max(held, amount) if conferred else held + amount
+            apart[at] = max(held, amount) if conferred else held + amount
     if not apart:
         # filed by a boost link's word: its uses (beside a figure too)
         used = _boost_uses(card, board, a, kind, float(row["condition"]))
         # no more often than another event of the same line
         most = [n for lk in rows for _one, _unit, n in lk.get("learned") or ()]
-        used = min(used, *most) if used and most else used
-        return (used,) if used or a.cls == ac.W else ()
-    return tuple(apart.values())
+        capped = (one._replace(amount=min(one.amount, *most)) for one in used)
+        used = tuple(capped) if most else used
+        return used or ((_Amount(0.0),) if a.cls == ac.W else ())
+    return tuple(_Amount(amount, option) for (_unit, option), amount in apart.items())
 
 
 def _open_price(unit: AbilityUnit) -> bool:
@@ -290,60 +356,91 @@ def _condition_met(card: dict, board: Board, row: dict, a: ac.Ability) -> float:
     return sum(weight * there(turn) for turn, weight in turns) / out
 
 
-def _one_of_its_kind(card: dict, board: Board, a: ac.Ability) -> float:
-    """The share of the card's turns with a creature there that a static of
-    :data:`_SAID_OF_CREATURES` speaks of, where it speaks of one creature type of yours
-    ("Boars you control can't be blocked by ..."): 1 where the card is of that type and
-    speaks of itself too, or makes them, and for any other line."""
-    tree = next((t for t in trees_for(card) if t.name == a.face), None)
-    if tree is None or not 0 <= a.unit < len(tree.units):
-        return 1.0
-    unit = tree.units[a.unit]
+def _one_of_its_kind(card: dict, board: Board, a: ac.Ability) -> tuple[float, str]:
+    """The share of the card's turns with something there that a static of
+    :data:`_SAID_OF_CREATURES` speaks of, where it speaks of one narrowing of your
+    permanents ("Boars you control can't be blocked by ...", "a triggered ability of a
+    legendary creature you control"), and the word of a stated one: 1 where the card is
+    one itself and speaks of itself too, or makes them, and for any other line. What no
+    file counts is there at the board's one condition value."""
+    found = _unit_of(card, a)
+    if found is None:
+        return 1.0, ""
+    tree, unit = found
     if unit.origin != "static" or static_mode_tag(unit.node) not in _SAID_OF_CREATURES:
-        return 1.0
+        return 1.0, ""
+    cause = double_triggers_cause(unit.node)
+    if cause is not None and cause[0] == _A_ROOM:
+        return board.conditional, UNCOUNTED_KIND
     asked = static_affected(unit.node, unit)
-    if tag_of(asked) != "Typed" or getattr(asked, "controller", None) != "You":
-        return 1.0
+    arms = [n for n in iter_typed_nodes(asked) if tag_of(n) == "Typed"]
+    if not arms or any(getattr(n, "controller", None) != "You" for n in arms):
+        return 1.0, ""
     kinds = _narrowing(asked)
-    if len(kinds) != 1 or not having.is_creature_type(kinds[0]):
-        return 1.0
-    kind = kinds[0].removeprefix(_KIND)
-    itself = "Another" not in filter_predicates(asked) and kind in tree.card_subtypes
-    if itself or gives_kind(card, kind):
-        return 1.0
+    if len(kinds) != 1:
+        return 1.0, ""
+    kind, types = kinds[0], filter_core_types(asked)
+    colours = _face_colours(card, tree.name)
+    itself = (
+        "Another" not in filter_predicates(asked)
+        # ("an Ally you control" names no card type)
+        and (not types or any(t == "Permanent" or tree.is_type(t) for t in types))
+        and card_meets_narrowing(tree, kinds, colours, types=True)
+    )
+    if itself or gives_kind(card, kind.removeprefix(_KIND)):
+        return 1.0, ""
+    out = tree.is_type("Creature")
+    marked = kind.startswith(_COUNTERS)
+    if types == ("Creature",) and not having.is_creature_type(kind):
+        kind = f"{having.CREATURE}{having.AND}{kind}"
     total = there = 0.0
     for turn, weight in bp.weights(card, board):
-        known = having.chance(
-            kinds[0], 1, board, turn, out=tree.is_type("Creature"), itself=False
+        known = (
+            1 - board.none_named("yours", board.with_counter, out=out, turn=turn)
+            if marked
+            else having.chance(kind, 1, board, turn, out=out, itself=False)
         )
         if known is None:
-            return 1.0
+            return board.conditional, UNCOUNTED_KIND
         total += weight
         there += weight * known
-    return there / total if total else 1.0
+    return (there / total, COUNTED_KIND) if total else (1.0, "")
 
 
 def _on_its_host(row: dict, a: ac.Ability) -> bool:
     """Whether the line speaks of the one creature the card is laid on."""
     return any(
-        _HOST in unit["deep"]
+        ac.HOST in unit["deep"]
         for unit in row["units"]
         if (unit["face"], unit["unit"]) == (a.face, a.unit)
     )
 
 
 def _weighed_by_the_body(card: dict, row: dict, a: ac.Ability, key: str) -> bool:
-    """Whether the line is the bar on the card's own attack ("can't attack unless ...",
-    ``creature_body.Unless``) that the body's number, where it has one, weighs each
-    turn by: one bar is counted once, there."""
+    """Whether the line is a bar on the card's own attack or blocks that the body's
+    number, where it has one, weighs already ("can't attack unless ...",
+    ``creature_body.Unless``; "can't block", ``CreatureBody.cant_block``, with or
+    without a condition): one bar is counted once, there."""
     body = row.get("body") or {}
-    if key != _OWN_BAR or a.unit < 0 or not body.get("value"):
+    if key not in _OWN_BARS or a.unit < 0 or not body.get("value"):
         return False
     if body["face"] != a.face:
         return False
     tree = next(t for t in trees_for(dict(card)) if t.name == a.face)
-    bar = body_of(card, tree).unless
-    return bar is not None and static_mode_tag(tree.units[a.unit].node) == bar.mode
+    read, mode = body_of(card, tree), static_mode_tag(tree.units[a.unit].node)
+    if mode in _NO_BLOCKS:
+        return read.cant_block
+    return read.unless is not None and mode == read.unless.mode
+
+
+def _held_by_the_lock(card: dict, board: Board, a: ac.Ability, key: str) -> bool:
+    """Whether the line's taps are what an Aura's priced lock reads its share from
+    (``lock_impact.share_reads``): the body it takes is counted whole, there."""
+    return (
+        key == _TAPS
+        and lock_impact.share_reads(card, f"{a.face}|{a.unit}", board)
+        and lock_impact.body_locked(card, board).value > 0
+    )
 
 
 def _permission_said_twice(
@@ -405,34 +502,46 @@ def _lines_of(card: dict, board: Board) -> tuple[LearnedLine, ...]:
                 continue
             if _weighed_by_the_body(its_card, row, a, key):
                 continue
+            if _held_by_the_lock(its_card, its_board, a, key):
+                continue
             kind = ac.LEARNED[key]
             if key == ac.ENERGY_LEFT:
-                amounts = (energy_left(its_card, its_board, a.face, a.unit),)
+                left = energy_left(its_card, its_board, a.face, a.unit)
+                amounts = (_Amount(left, _gives_energy_in(its_card, a)),)
             elif key in token_learned.kinds_at(its_card, a.unit):
-                amounts = (token_learned.amount(its_card, its_board, a.unit, key),)
+                made = token_learned.amount(its_card, its_board, a.unit, key)
+                amounts = (_Amount(made),)
             elif kind.measure == "turns":
                 stood = _condition_met(its_card, its_board, row, a)
-                stood *= _one_of_its_kind(its_card, its_board, a)
+                there, word = _one_of_its_kind(its_card, its_board, a)
                 if key == NO_MAXIMUM and not in_force:
                     # a spell is never out itself: the emblem it leaves stands from its
                     # cast to the end of the game (CR 114.1)
                     in_force = im.turns_out(printed_value(its_card), its_board)
-                amounts = (in_force * stood,)
                 if kind.on_its_host != 1 and _on_its_host(row, a):
-                    amounts = tuple(n * kind.on_its_host for n in amounts)
+                    there, word = there * kind.on_its_host, kind.host_why
+                amounts = (_Amount(in_force * stood * there, word=word),)
             elif key == BACK_NO_CREATURE:
                 # it comes back once it has died, and is a creature the first time
                 gone = im.leave_turns(
                     printed_value(its_card), its_board, stays_as(its_card)
                 )
-                amounts = (sum(share for _turn, share in gone),)
+                amounts = (_Amount(sum(share for _turn, share in gone)),)
             elif kind.measure == "a card":
                 held = _as_it_is_cast(its_card, its_board, a) if a.conditional else 1.0
-                amounts = (row["condition"] if held is None else held,)
+                amounts = (_Amount(row["condition"] if held is None else held),)
             else:
                 amounts = _events(its_card, its_board, row, a, key)
             out += [
-                LearnedLine(key, kind.group, kind.side, kind.measure, amount, option)
-                for amount in amounts
+                LearnedLine(
+                    key,
+                    kind.group,
+                    kind.side,
+                    kind.measure,
+                    one.amount,
+                    option or one.option,
+                    one.word,
+                )
+                for one in amounts
             ]
     return tuple(out)

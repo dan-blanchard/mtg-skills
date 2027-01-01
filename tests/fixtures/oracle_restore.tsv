@@ -39,6 +39,7 @@ Abraded Bluffs	rsr
 Abrupt Decay	s
 Absolving Lammasu	r
 Absorb	ss
+Absorb Essence	s
 Absorb Identity	sr
 Absorbing Man	r
 Abstract Paintmage	u
@@ -194,6 +195,7 @@ Agrus Kos, Wojek Veteran	r
 Ahn-Crop Crasher	u
 Aim High	ss
 Aim for the Head	sr
+Ainok Bond-Kin	u
 Ainok Strike Leader	sr
 Ainok Wayfarer	u
 Airbender Ascension	rss
@@ -408,6 +410,7 @@ Aphetto Alchemist	s
 Aphetto Dredging	r
 Apocalypse	sr
 Apocalypse Hydra	r
+Apocalypse Runner	r
 Apostle's Blessing	rrr
 Appa, Loyal Sky Bison	sr
 Appa, Steadfast Guardian	rs
@@ -890,6 +893,7 @@ Bereavement	r
 Berserk	sr
 Berta, Wise Extrapolator	srr
 Beseech the Mirror	u
+Bespoke Battlewagon	rssr
 Bess, Soul Nourisher	sr
 Bestial Fury	rr
 Bestial Menace	r
@@ -1415,6 +1419,7 @@ Careful Cultivation	sss
 Careful Study	s
 Caress of Phyrexia	r
 Caretaker's Talent	rrs
+Cargo Ship	u
 Carnage Interpreter	r
 Carnifex Demon	sr
 Carnival Carnivore	r
@@ -1803,6 +1808,7 @@ Consider	ss
 Consign	s
 Consign to Memory	rr
 Conspiracy	r
+Conspiracy Theorist	rsrr
 Constricting Sliver	s
 Construction Arsonist	r
 Consulate Crackdown	s
@@ -2473,6 +2479,7 @@ Double Cleave	s
 Double Down	s
 Double Jump	ss
 Double Major	r
+Double Stroke	r
 Doubling Cube	r
 Dour Port-Mage	ss
 Dovin, Grand Arbiter	rssu
@@ -2544,6 +2551,7 @@ Dreadmaw's Ire	rs
 Dreadmobile	s
 Dream Devourer	s
 Dream Fighter	r
+Dream Trawler	srss
 Dreamcatcher	ss
 Dreamdew Entrancer	sr
 Dreamdrinker Vampire	rs
@@ -2666,6 +2674,7 @@ Edric, Spymaster of Trest	r
 Edward Kenway	srr
 Eerie Interlude	sr
 Eerie Procession	r
+Eerie Ultimatum	r
 Efflorescence	sr
 Effortless Master	r
 Efreet Weaponmaster	ss
@@ -2886,6 +2895,7 @@ Etali, Primal Conqueror	srr
 Etali, Primal Sickness	r
 Etali, Primal Storm	r
 Etched Host Doombringer	s
+Etched Slith	sr
 Etching of Kumano	r
 Eternal Dominion	rrr
 Eternal Thirst	s
@@ -3748,6 +3758,7 @@ Gond Gate	srr
 Gonti, Canny Acquisitor	rr
 Gonti, Lord of Luxury	rr
 Gonti, Night Minister	ru
+Goramou the Coral-Taken	srr
 Gorbag of Minas Morgul	ss
 Gore Vassal	sr
 Goreclaw, Terror of Qal Sisma	s
@@ -3983,6 +3994,7 @@ Harvester of Souls	r
 Harvestrite Host	sr
 Hashaton, Scarab's Fist	rr
 Hatchery Sliver	r
+Hatchery Spider	u
 Hate Mirage	srrr
 Hateflayer	s
 Hateful Eidolon	r
@@ -4271,6 +4283,7 @@ Ice Magic	rrr
 Ice Out	s
 Iceberg Titan	rrr
 Icebind Pillar	s
+Icehide Troll	sr
 Ichor Aberration	rr
 Ichor Drinker	r
 Ichor Explosion	r
@@ -4289,6 +4302,7 @@ Idol of Oblivion	ss
 Idyllic Tutor	r
 Igneous Elemental	s
 Ignoble Hierarch	rr
+Ilharg, the Raze-Boar	rrrr
 Ill-Timed Explosion	srr
 Illicit Masquerade	ssr
 Illicit Shipment	rr
@@ -4383,6 +4397,7 @@ Insidious Mist	rr
 Insidious Roots	sr
 Insolent Neonate	s
 Inspiration	s
+Inspired Inventor	rss
 Inspired Skypainter	rr
 Inspired Sphinx	sr
 Inspiring Call	sr
@@ -4621,6 +4636,7 @@ Kaervek's Torch	s
 Kaervek, the Punisher	rrs
 Kagemaro, First to Suffer	s
 Kagha, Shadow Archdruid	ss
+Kai Winn, Faithless Leader	rrr
 Kaijin of the Vanishing Touch	r
 Kaima, the Fractured Calm	rr
 Kain, Traitorous Dragoon	sr
@@ -5405,6 +5421,7 @@ Metropolis Angel	s
 Metzali, Tower of Triumph	rs
 Miasma Demon	rr
 Mica, Reader of Ruins	sr
+Michelangelo, Improviser	r
 Michelangelo, Mutant BFF	r
 Michelangelo, Weirdness to 11	r
 Michelangelo, the Heart	s
@@ -6494,6 +6511,7 @@ Pure Reflection	sr
 Purelace	r
 Puresteel Paladin	r
 Purestrain Genestealer	srr
+Purging Stormbrood	r
 Purphoros, Bronze-Blooded	rru
 Purphoros, God of the Forge	ss
 Push	s
@@ -7087,6 +7105,7 @@ Salt Vampire	u
 Salvage Titan	r
 Salvager of Ruin	sr
 Salvation Colossus	r
+Salvation Engine	s
 Salvation Swan	sr
 Sam, Loyal Attendant	sr
 Sami's Curiosity	sr
@@ -7359,6 +7378,7 @@ Shamanic Revelation	sd
 Shambling Ghast	ss
 Shameless Charlatan	r
 Shang-Chi and the Ten Rings	ss
+Shang-Chi, Master of Kung Fu	u
 Shanid, Sleepers' Scourge	ss
 Shantotto, Tactician Magician	rr
 Shape Stealer	r
@@ -7481,6 +7501,7 @@ Silver Scrutiny	rs
 Silver-Fur Master	u
 Silverblade Paladin	rr
 Silverquill Pledgemage	rrr
+Silverquill Silencer	rr
 Simian Sling	uur
 Simian Spirit Guide	s
 Simic Growth Chamber	srr
@@ -7881,6 +7902,7 @@ Steel Overseer	s
 Steel Seraph	rrrr
 Steeling Stance	ss
 Steelshaper's Gift	r
+Steelswarm Operator	uu
 Stella Lee, Wild Card	rsr
 Stensia Masquerade	rrr
 Stensia Uprising	srs
@@ -7889,6 +7911,7 @@ Sterling Grove	r
 Steward of Solidarity	s
 Steward of the Harvest	s
 Sticky Fingers	ss
+Stickytongue Sentinel	s
 Stifle	r
 Stigma Lasher	r
 Stillness in Motion	sr
@@ -7955,6 +7978,7 @@ Strife Scholar	r
 Striking Palette	s
 Strionic Resonator	r
 Strip Mine	ss
+Strix Lookout	s
 Stroke of Genius	s
 Stroke of Luck	rrrr
 Stroke of Midnight	ss
@@ -8762,6 +8786,7 @@ Transmutation Font	rsssr
 Transwarp Hub	ru
 Trap Essence	ss
 Trapfinder's Trick	r
+Trash the Town	ssrs
 Traumatic Critique	ss
 Traumatic Revelation	u
 Travel Preparations	s
