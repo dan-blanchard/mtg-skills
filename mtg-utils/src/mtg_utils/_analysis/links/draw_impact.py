@@ -2233,12 +2233,16 @@ def _makes_what_it_replaces(link: DrawLink, card: dict) -> list[DrawLink]:
     ]
 
 
-def _delivered(link: DrawLink, board: Board, *, note: Note = None) -> float:
+def _delivered(link: DrawLink, card: dict, board: Board, *, note: Note = None) -> float:
     """The share of a use's cards one reading delivers: a second copy's
     chance where it discards one (its own count holds that), times
-    :func:`delivered_share`."""
+    :func:`delivered_share`. A spell's return whose cards are counted takes no
+    share: the count is of the cards that reached the hand over all its casts,
+    those that never resolved among them."""
     counted = link.own_use is not None and link.own_use.holds
     chance = board.second_copy() if link.needs_copy and not counted else 1.0
+    if own_counts.return_is_counted(card, link, board):
+        return chance
     return chance * delivered_share(link, note=note)
 
 
@@ -2247,7 +2251,7 @@ def _uses_over_a_game(link: DrawLink, card: dict, board: Board) -> float:
     game: what :func:`_over_a_game` multiplies a use's cards by."""
     profile = _use_profile(link, card, board)
     met = sum(count * _met(link, card, board, turn, None) for turn, count in profile)
-    return met * _delivered(link, board)
+    return met * _delivered(link, card, board)
 
 
 def _as_it_counters(link: DrawLink, card: dict, board: Board, note: Note) -> float:
@@ -2355,7 +2359,7 @@ def _over_a_game(
             total += got._replace(gained=got.gained * found).times(count)
         else:
             total += got.times(count * found)
-    return total.times(_delivered(link, board, note=note))
+    return total.times(_delivered(link, card, board, note=note))
 
 
 def _stock(

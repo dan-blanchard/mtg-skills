@@ -3,9 +3,9 @@ title: A card's own counts in limited: its casts, the uses of its abilities, its
 files:
   - mtg-utils/src/mtg_utils/data/own_counts.json
 kind: measured
-script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast), then add_still.py (impact/own-shares/: `still`), then write_hands.py and write_mantle.py (impact/mend-judged-top-price/: `drawn`, `hand_given`, Lunarch Mantle's `handed`), then counts.py and write_shares.py (impact/mend-judged-top-often/), then hands.py and write_hands.py (impact/known-top-a/: `hand_given`, `cards`, `exchanged`, Narset's `drawn`), then amounts.py and write_sizes.py (impact/unread-shapes-unsized/: `sizes`, `met`) with impact/mend-unread-shapes-unsized/met.py, then asks.py, count.py, scale.py and write_scale.py (impact/ceilings/: `average`), then count.py and write_met.py (impact/mend-next-86/: `met` of three lines), then ransom.py and write_ransom.py (impact/mend-unread-top-parser-2/: Hold for Ransom's `handed`), then p1_uses.py and write_p1.py (impact/mend-next-88/: the sacrifice lines of five creatures, under ids the map holds as unmatched or shared), then p2_treasures.py and write_p2.py (the same folder: `treasures_spent`), then p3_bomb2.py and write_p3.py (`kills`), then p4_breaker.py and write_p4.py (`no_creature`), then p6_powerups.py and write_p6.py (`as_it_came` of two), then p7_station.py and write_p7.py (`station_taps`), then write_scale.py (impact/ceilings/) again and write.py (impact/own-scale-1/), last of all
+script: listed.py, given.py, count.py and attach.py, kept with the measurements outside the repo (impact/count-own/, impact/mend-own-data-2/, impact/counts-file-3/by-deck/), then mend-granted-lines/count.py and mend-granted-lines/attach.py, then write_down.py and write_done.py (impact/mend-popular-gaps/), then lost_casts.py (impact/mend-last-look-b/), then taken.py, their_turn.py and write_taken.py (impact/mend-last-cards/), then count.py, warp.py and build.py (impact/own-casts-2/), then count.py and build.py again (impact/mend-own-casts-2/: `casts` of the cards with a second cast), then add_still.py (impact/own-shares/: `still`), then write_hands.py and write_mantle.py (impact/mend-judged-top-price/: `drawn`, `hand_given`, Lunarch Mantle's `handed`), then counts.py and write_shares.py (impact/mend-judged-top-often/), then hands.py and write_hands.py (impact/known-top-a/: `hand_given`, `cards`, `exchanged`, Narset's `drawn`), then amounts.py and write_sizes.py (impact/unread-shapes-unsized/: `sizes`, `met`) with impact/mend-unread-shapes-unsized/met.py, then asks.py, count.py, scale.py and write_scale.py (impact/ceilings/: `average`), then count.py and write_met.py (impact/mend-next-86/: `met` of three lines), then ransom.py and write_ransom.py (impact/mend-unread-top-parser-2/: Hold for Ransom's `handed`), then p1_uses.py and write_p1.py (impact/mend-next-88/: the sacrifice lines of five creatures, under ids the map holds as unmatched or shared), then p2_treasures.py and write_p2.py (the same folder: `treasures_spent`), then p3_bomb2.py and write_p3.py (`kills`), then p4_breaker.py and write_p4.py (`no_creature`), then p6_powerups.py and write_p6.py (`as_it_came` of two), then p7_station.py and write_p7.py (`station_taps`), then write_scale.py (impact/ceilings/) again and write.py (impact/own-scale-1/), then returns.py and write.py (impact/mend-returns-90/: `returned`), last of all
 sha256:
-  - 560bf46676918de8149a1f254ebed34c214ea65b62bd47dca87316d473eca387
+  - bf65f96ae0ee999e4c79b395e49fe9cc1c88c58bfbd78f0d62ad89735fc43daf
 ---
 
 ## WHAT IT DOES
@@ -323,11 +323,14 @@ that drew past the regular draw, over the same of a use that always draws. `let_
 asked over what the holders' decks have, on turns without the card out; a graveyard of seven is told by creatures that died, instants
 and sorceries cast and discards (no mill), a face-down permanent by the spells and abilities that make one: both low on both sides.
 
-**The cards a return spell brought back** (`impact/open-top-2d/returns.py`, `write.py`): `returned`, beside a card's `casts`. Over the
-own turn of one cast: what the hand holds at its end and what was cast, played, discarded or foretold, less what it held before and
-what was drawn or tutored, by card id, the spell itself left out; less the same on the same games' own turns without the cast, by turn
-number. Sam's Desperate Rescue, which returns exactly one, reads .971 of 89,687 casts; Claim the Precious, a removal spell, -.037. Casts
-on the other player's turn are left out: draws there are not listed.
+**The cards a return spell brought back** (`impact/mend-returns-90/returns.py`, `write.py`): `returned`, beside a card's `casts`. Over the
+own turn of one cast: what the hand holds at its end and what was cast, played, discarded or foretold, less what it held before and what
+was drawn or tutored, by card id, a spell half's id taken as its card's (Adventure, Omen), the spell's own copies left out. Each cast
+counts up to the most its spell can bring (read off its text; of a spell of X, what the turn's mana pays for: Divergent Equation) and no
+further: like turns are not taken off, for the turn's mana went into the spell. The reading is a little HIGH: what else came back on a
+cast that brought fewer than the most stays in, at most about what a plain kill spell's turn shows (Claim the Precious .034 of 134,600
+casts). Casts on the other player's turn are left out: draws there are not listed. Sam's Desperate Rescue, which returns exactly one,
+reads .977 of 89,687 casts.
 
 **A life total above its start with the card out** (`impact/open-top-2d/elenda.py`, `write.py`): `life_above`, by how far above 20 a
 line asks, the share of the own turns with the card out: the mean of those that began so (31,262 for Elenda, Saint of Dusk) and those

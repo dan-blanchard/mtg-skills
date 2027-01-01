@@ -513,8 +513,7 @@ def _its_part(card: dict, link: object) -> float | None:
     (:data:`RETURNED`), ``None`` where nobody counted them: the returns made at every
     cast share them alike ("up to one target creature card, up to one target Vehicle
     card"); one under a condition reads none (a kicked cast is read as a card of its
-    own, both returns made at each). (LOW by a twentieth: the share of uses that are
-    delivered, which the count holds, is taken of every draw.)"""
+    own, both returns made at each)."""
     from mtg_utils._analysis.links.draws import card_draw_links
 
     entry, seen = _entry(card) or {}, cast("Any", link)
@@ -528,6 +527,12 @@ def _its_part(card: dict, link: object) -> float | None:
         if _brings_back(one) and one.unit == seen.unit and not one.conditional
     ]
     return entry[RETURNED] / len(always) if always else None
+
+
+def return_is_counted(card: dict, link: object, board: Board) -> bool:
+    """Whether ``link`` is a spell's return whose cards a cast are counted
+    (:data:`RETURNED`): what was delivered is in the count."""
+    return _brings_back(link) and is_sized(card, link, board)
 
 
 def met(card: dict, link: object, board: Board) -> float | None:

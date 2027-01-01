@@ -68,14 +68,14 @@ def test_a_discard_is_made_as_often_as_counted(name, least, most):
 @pytest.mark.parametrize(
     ("name", "least", "most"),
     [
-        # .545 casts, 2.24 cards each, four "up to one" lines together
-        ("Rise from the Wreck", 1.05, 1.25),
-        # .638 casts, 1.52 each: the kicked card is in the count, not beside it
-        ("Urborg Repossession", 0.85, 1.0),
+        # .545 casts, 2.30 cards each, four "up to one" lines together
+        ("Rise from the Wreck", 1.22, 1.27),
+        # .638 casts, 1.61 each: the kicked card is in the count, not beside it
+        ("Urborg Repossession", 1.0, 1.06),
         # .55 casts, 1.84 each, less the card discarded
         ("Macabre Waltz", 0.52, 0.63),
-        # .562 casts, .90 each: bargained, the other goes to the battlefield
-        ("Back for Seconds", 0.44, 0.55),
+        # .562 casts, 1.17 each to the hand
+        ("Back for Seconds", 0.62, 0.70),
     ],
 )
 def test_a_return_brings_back_as_many_as_counted(name, least, most):
@@ -96,7 +96,7 @@ def test_only_a_return_made_at_every_cast_reads_the_count():
         link.conditional: own_counts.size_of_a_use(card, link, board, own_counts.CARDS)
         for link in card_draw_links(card)
     }
-    assert sizes == {False: pytest.approx(1.5153), True: None}
+    assert sizes == {False: pytest.approx(1.6135), True: None}
 
 
 def test_a_life_total_above_its_start_is_the_cards_own_turns():
