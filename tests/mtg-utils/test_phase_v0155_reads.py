@@ -3,6 +3,7 @@ reads that learned one of its new shapes (``docs/adr/0070/2027-01-01-phase-v0-15
 
 import pytest
 
+from mtg_utils._analysis.links.ability_boost_impact import ANIMATION
 from mtg_utils._analysis.links.impact import BOARDS
 from mtg_utils._analysis.links.life import card_life_links
 from mtg_utils._analysis.links.mana_use import ABILITIES
@@ -102,3 +103,11 @@ def test_mana_for_abilities_of_a_type_is_for_abilities(name):
     both allow is an ability (CR 106.6)."""
     assert ABILITIES in _left(name, "mana")
 
+
+
+# invariant: main said it too, when phase wrote no ``SetCardTypes`` there
+def test_becoming_a_dragon_creature_is_an_animation():
+    """Sarkhan, the Dragonspeaker's +1: "becomes a legendary 4/4 red Dragon creature"
+    (CR 205.1a), not a save of a creature there already."""
+    words = _left("Sarkhan, the Dragonspeaker", "boosts")
+    assert words == {ANIMATION}

@@ -1434,7 +1434,15 @@ def _base_of_mods(
     for name, own in zip(("SetPower", "SetToughness"), printed, strict=True):
         if own is not None and got.keys() & {"SetPower", "SetToughness"}:
             got.setdefault(name, (own, "fixed"))
-    makes = any(getattr(m, "core_type", None) == "Creature" for m in mods)
+    makes = any(
+        getattr(m, "core_type", None) == "Creature"
+        # "becomes a 4/4 Dragon creature" replaces the card types (CR 205.1a)
+        or (
+            tag_of(m) == "SetCardTypes"
+            and "Creature" in (getattr(m, "core_types", None) or ())
+        )
+        for m in mods
+    )
     if makes and not creature:
         return None
     power, how_p = got.get("SetPower", (None, ""))
