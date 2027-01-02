@@ -13,5 +13,8 @@ picked because the figure it gave looked right. The set's own count settles it w
   a land that makes a colour without a basic type is not in the count.
 - **A card of a set with no such count** keeps the stated step and says so (`errs.TWO_COLOURS_STATED`, HIGH: three sets of two-colour
   decks count .07 to .14 on turn 5). No figure of a card asks it today: Wastescape Battlemage's two lines ask one kicker each.
-- Moved on limited, and nothing else: Archangel of Wrath (removal .337 to .379, life aimed .944 to 1.061), Temporal Firestorm (creatures
-  kept .100 to .106, points .566 to .596).
+
+## BEFORE ANYTHING READS THESE NUMBERS
+
+2 of limited's 7,226 cards (`impact/mend-next-94/moved.tsv`, each worked by hand), none on Brawl or Commander: Archangel of Wrath (removal
+.337 to .379, life aimed .944 to 1.061) and Temporal Firestorm (creatures kept .100 to .106, points .566 to .596).

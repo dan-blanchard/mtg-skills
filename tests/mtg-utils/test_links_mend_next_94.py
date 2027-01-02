@@ -89,17 +89,17 @@ def test_the_stated_step_says_that_it_is_stated(monkeypatch):
 @pytest.mark.parametrize(
     ("name", "links", "word"),
     [
-        ("The Bath Song", card_graveyard_links, errs.ALL_THAT_LIE_THERE),
-        ("Quintorius Kand", card_graveyard_links, errs.ALL_THAT_LIE_THERE),
-        ("Curator of Sun's Creation", card_cost_links, errs.NO_BOUND_TAKEN),
-        ("Bloodthirsty Conqueror", card_life_links, errs.HITS_ALONE),
-        ("Kefka, Court Mage // Kefka, Ruler of Ruin", card_draw_links, errs.HITS_ALONE),
+        ("The Bath Song", card_graveyard_links, "ALL_THAT_LIE_THERE"),
+        ("Quintorius Kand", card_graveyard_links, "ALL_THAT_LIE_THERE"),
+        ("Curator of Sun's Creation", card_cost_links, "NO_BOUND_TAKEN"),
+        ("Bloodthirsty Conqueror", card_life_links, "HITS_ALONE"),
+        ("Kefka, Court Mage // Kefka, Ruler of Ruin", card_draw_links, "HITS_ALONE"),
     ],
 )
 def test_a_number_taken_at_its_most_or_short_says_so(name, links, word):
     card = testkit.test_card(name)
     said = [errs.of_link(link, card, COUNTED) for link in links(card)]
-    assert [word in one for one in said].count(True) == 1
+    assert [getattr(errs, word) in one for one in said].count(True) == 1
 
 
 # invariant: a printed number, a printed bound and a counted loss carry none of them

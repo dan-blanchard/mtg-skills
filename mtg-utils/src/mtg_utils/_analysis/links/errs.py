@@ -181,8 +181,8 @@ HITS_ALONE = Err(
     "CR 120.3a",
     LOW,
     "of an opponent's losses on your turn your creatures' hits alone are counted: what"
-    " they pay then and what you drain is left out, and the card's own hits come as"
-    " often as an average creature's, whatever keeps blockers off it",
+    " they pay then and what you drain is left out, and where the card is a creature"
+    " its own hits come as often as an average one's, whatever keeps blockers off it",
 )
 
 #: An event asked of a colour the card itself is: the file counts the colour among
