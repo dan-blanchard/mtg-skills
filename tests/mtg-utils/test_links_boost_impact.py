@@ -265,6 +265,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/how_often.py",
         # how long a made token stays (``token_stay``): its own trigger's turns
         "_analysis/links/impact.py",
+        # the turns a Case is solved on, for a line of it that is no boost: no figure
+        "_analysis/links/learned.py",
         # the locked body is read on the same mix of a board's creatures (batch B3)
         # an enduring story counted for a line learned by its turns
         "_analysis/links/lock_impact.py",

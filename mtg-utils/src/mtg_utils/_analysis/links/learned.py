@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, NamedTuple, cast
 
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import (
     copy_again,
     deaths,
@@ -32,7 +33,7 @@ from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import quick_pass as qp
-from mtg_utils._analysis.links.boosts import WORN, _unit_asks
+from mtg_utils._analysis.links.boosts import WORN, _unit_asks, of_a_solved_case
 from mtg_utils._analysis.links.choices import option_of
 from mtg_utils._analysis.links.creature_body import body_of
 from mtg_utils._analysis.links.deaths import _narrowing, card_meets_narrowing
@@ -375,21 +376,27 @@ def _as_it_is_cast(card: dict, board: Board, a: ac.Ability) -> float | None:
     )
 
 
-def _condition_met(card: dict, board: Board, row: dict, a: ac.Ability) -> float:
+def _condition_met(
+    card: dict, board: Board, row: dict, a: ac.Ability
+) -> tuple[float, str]:
     """The share of a line's turns on which its condition holds: an enduring story, a
     state of the board, a Class's level or your speed by turn
-    (``gates.while_it_stands``), any other the row's one value."""
+    (``gates.while_it_stands``), a Case's being solved (``boost_impact.case_solved``),
+    any other the row's one value; and the word of a stated one."""
     if not a.conditional:
-        return 1.0
+        return 1.0, ""
     tree = next((t for t in trees_for(card) if t.name == a.face), None)
     if tree is None or not 0 <= a.unit < len(tree.units):
-        return float(row["condition"])
-    unit = tree.units[a.unit]
-    there = gates.while_it_stands(card, tree, unit, board)
+        return float(row["condition"]), ""
+    unit, word = tree.units[a.unit], ""
+    if of_a_solved_case(unit):
+        there, word = bi.case_solved(card, board, tree)
+    else:
+        there = gates.while_it_stands(card, tree, unit, board)
     turns = bp.weights(card, board)
     if there is None or not (out := sum(weight for _turn, weight in turns)):
-        return float(row["condition"])
-    return sum(weight * there(turn) for turn, weight in turns) / out
+        return float(row["condition"]), ""
+    return sum(weight * there(turn) for turn, weight in turns) / out, word
 
 
 def _one_of_its_kind(card: dict, board: Board, a: ac.Ability) -> tuple[float, str]:
@@ -548,8 +555,9 @@ def _lines_of(card: dict, board: Board) -> tuple[LearnedLine, ...]:
                 made = token_learned.amount(its_card, its_board, a.unit, key)
                 amounts = (_Amount(made),)
             elif kind.measure == "turns":
-                stood = _condition_met(its_card, its_board, row, a)
+                stood, said = _condition_met(its_card, its_board, row, a)
                 there, word = _one_of_its_kind(its_card, its_board, a)
+                word = word or said
                 if key == NO_MAXIMUM and not in_force:
                     # a spell is never out itself: the emblem it leaves stands from its
                     # cast to the end of the game (CR 114.1)

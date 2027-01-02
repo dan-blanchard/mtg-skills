@@ -106,9 +106,10 @@ def test_a_state_asked_of_the_target_takes_nothing_off():
 def test_what_is_asked_of_the_target_as_it_resolves_is_still_asked():
     """Turtle Van, 1.169 a copy: a counter on the creature that crewed it, "then if that
     creature is a Mutant, Ninja, or Turtle, double the number of +1/+1 counters on it":
-    fewer than one more each time (CR 608.2c)."""
+    fewer than were it always one (CR 608.2c): by hand 2.35 a use, with what the
+    attacks before left on it; 2.9 were it always."""
     each = _uses("Turtle Van", 0) * 0.95
-    assert 1.5 * each < _parts("Turtle Van")[PLACED] < 1.95 * each
+    assert 2.0 * each < _parts("Turtle Van")[PLACED] < 2.6 * each
 
 
 # invariant: cards put into exile are counted nowhere: the line stays a cap

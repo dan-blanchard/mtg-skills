@@ -53,11 +53,15 @@ def test_an_attachment_its_own_ability_sacrifices_rents_nothing(name):
 
 
 @pytest.mark.parametrize("board", [LIMITED, BRAWL])
-def test_a_doubling_reads_one_more_counter_a_use(board):
+def test_a_doubling_reads_as_many_more_as_are_there(board):
+    """Mossborn Hydra comes with one and doubles at each landfall: 1, 2, 4, never one
+    more each time (CR 701.10e)."""
     (link,) = (lk for lk in _links("Mossborn Hydra") if lk.amount == bo.MULTIPLIED)
     one = replace(link, amount="fixed", count=1, power=1, toughness=1)
     read = _part(link, "Mossborn Hydra", board)
-    assert read.value == _part(one, "Mossborn Hydra", board).value > 0
+    each = _part(one, "Mossborn Hydra", board)
+    assert read.value > 1.5 * each.value > 0
+    assert read.events > 1.5 * each.events
     assert bi.DOUBLED_ROW in _rows(read)
 
 

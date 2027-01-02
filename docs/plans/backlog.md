@@ -9815,3 +9815,18 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **How often an untap's target was tapped, where the log counts the line's uses** is the share of any creature of yours, .42: LOW for a card
   you put down to untap an attacker (Little Bear).
 - **A card found among as many as a count says** (Anzrag's Rampage) is found on every cast: HIGH, about twice.
+
+## Left by `open-top-4c` (2027-01-01; a row a card in `~/mtg/tuner-work/cause-graph/impact/open-top-4c/left.tsv`)
+
+- **A pump that forces a block** (Compelled Duel: +3/+3 and "must be blocked this turn if able") is read as a plain trick: .70 life and .10
+  removed for about .15 and .4 by hand. It wants the fight of a body of its grown size (`trick_impact`), and is the one card of its
+  shape on limited.
+- **What an arrival's target was where it may be a creature or a spell** (Aang, Swift Savior) is counted nowhere: with the count of a
+  trigger's modes, the spell arm would be held by its own share and not read at every arrival.
+- **+1/-1 for mana on a creature that can be blocked** (Ingenious Skaab, Flowstone Kavu, Ravenous Bloodseeker, Hermitic Nautilus) stays 0 with
+  its word: the share of unblocked attacks with the mana left wants a count (ruling G814 (2)).
+- **A cast for impending with the lands for the full cost** is counted nowhere and read as the full one: the Overlords' bodies are HIGH by it.
+- **What a solved Case's line draws** (Case of the Locked Hothouse) still takes the old .70 of its stay, where its other figures count the
+  turns after the one it came on (`draw_impact`): two readings of one condition.
+- **Zimone, Paradox Sculptor** doubles the counters there are, but phase types it so that no counter is read: named here, not mended.
+- **Depthshaker Titan** goes the wrong way outside limited (.84 to .60) by the share of an artifact sent on.

@@ -139,7 +139,13 @@ from mtg_utils._analysis.links.impact import (
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._analysis.links.trick_impact import _of_the_kind, _power_given
 from mtg_utils._card_ir.crosswalk.core import tag_of
-from mtg_utils._card_ir.crosswalk.reads import PROTECTIVE_KEYWORDS, list_field
+from mtg_utils._card_ir.crosswalk.reads import (
+    PROTECTIVE_KEYWORDS,
+    iter_static_defs,
+    list_field,
+    static_mode_tag,
+)
+from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Iterable, Mapping
@@ -186,6 +192,11 @@ LOWERS = "a one-turn change that lowers: read by nothing yet"
 #: "{1}: this creature gets +1/-1": the bands read power and toughness TOGETHER, and the
 #: two together stay (the number's own answer).
 KEEPS_ITS_SIZE = "0: power for toughness, its size the two together as before"
+#: The input of such a change on a card that makes itself unblockable.
+UNBLOCKED_SHARE = (
+    "the share of its attacks it made itself unblockable for (its own logged uses over"
+    " the board's attack rate)"
+)
 #: A price that may be left out buys nothing but this boost (``paid.at_a_loss``).
 ABOVE_ITS_WORTH = "0: one turn of it is worth less than its price, so it is not used"
 OPPONENTS = "an opponent's or both sides' creatures: read by nothing yet"
@@ -467,6 +478,9 @@ class AbilityBoosts:
     life: float = 0.0
     #: The life the lifelink they give for the turn gains you (:func:`_with_its_life`).
     drained: float = 0.0
+    #: The damage of a power nobody can block beside a size that stays as it was
+    #: (:func:`_while_unblockable`), never added to the points.
+    damage: float = 0.0
     #: The life points of haste that the better option of its choice left out, at its
     #: own full number: said beside the figure (:data:`OR_ITS_HASTE`), never added.
     or_haste: float = 0.0
@@ -1540,12 +1554,60 @@ def link_ability_boost(
     if lifted or level is not None or when is not None:
         return got
     read = own_counts.on(card, link, board)
+    if got.word == KEEPS_ITS_SIZE:
+        return _while_unblockable(read, card, board) or got
     if read.own_use is not None:
         # (its price is paid as often: a use is chosen where it pays)
         return _at_its_count(got, read, card, board, alone=alone)
     if got.value and _not_worth_it(link, card, board, got):
         return bi.Part(ABILITY, link.unit, link.ability, word=ABOVE_ITS_WORTH)
     return got
+
+
+def _makes_itself_unblockable(card: dict, face: str) -> str:
+    """The unit of an activated ability of ``face`` that makes the card unblockable for
+    the turn ("{U}: This creature can't be blocked this turn"), else ``""``."""
+    for tree in trees_for(card):
+        for index, unit in enumerate(tree.units if tree.name == face else ()):
+            if unit.origin == "ability" and any(
+                tag_of(getattr(static, "affected", None)) == "SelfRef"
+                and static_mode_tag(static) == "CantBeBlocked"
+                for static in iter_static_defs(unit.node)
+            ):
+                return f"{tree.name}|{index}"
+    return ""
+
+
+def _while_unblockable(link: BoostLink, card: dict, board: Board) -> bi.Part | None:
+    """Power for toughness ("{1}: This creature gets +1/-1 until end of turn") on a card
+    with a line that makes it unblockable: its size the two together stays as it was,
+    and each use is that much more damage nobody stops (CR 510.1b) on the share of its
+    attacks that line was used for, both lines by their own logged uses (G814 (2)). LOW:
+    its player would rather pay on those attacks than on the others. ``None`` for any
+    other card, and where either line is not counted."""
+    unit = _makes_itself_unblockable(card, link.card)
+    free = own_counts.use(card, unit) if unit else None
+    counted, more = link.own_use, link.power or 0
+    if more <= 0 or free is None or counted is None or not counted.holds:
+        return None
+    out = dict(bp.weights(card, board))
+    used = dealt = asked = 0.0
+    for turn, n in own_counts.level(link, ()):
+        attacks = out.get(turn, 0.0) * board.attack_rate
+        open_to = math.fsum(free.uses[turn - 1 : turn])
+        used += n
+        dealt += n * more * (min(1.0, open_to / attacks) if attacks else 0.0)
+        asked += n * (link.mana_in or 0) * tapped_price_on(turn, "use")
+    return bi.Part(
+        ABILITY,
+        link.unit,
+        link.ability,
+        status=STATED,
+        inputs=((UNBLOCKED_SHARE, STATED),),
+        uses=used,
+        asked=asked,
+        damage=dealt,
+    )
 
 
 def _uses_for_nothing(
@@ -2605,6 +2667,7 @@ def _added(first: bi.Part, other: bi.Part) -> bi.Part:
         value=first.value + other.value,
         life=first.life + other.life,
         drained=first.drained + other.drained,
+        damage=first.damage + other.damage,
     )
 
 
@@ -2638,7 +2701,8 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
         # haste is asked for on the turn the card comes, a choice's other keywords on
         # the turns after it (Shifting Ceratops): each a use of its own
         key = (lk.unit, not p.value)
-        if not (p.value or p.life or p.drained) or tr.RIDER_MARK in p.marks:
+        worth = p.value or p.life or p.drained or p.damage
+        if not worth or tr.RIDER_MARK in p.marks:
             continue
         _take(arms.setdefault(key, {}), p, lk)
     or_haste = 0.0
@@ -2691,6 +2755,7 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
         asked=sum(p.asked for p, _lk in once.values()),
         life=sum(p.life for p, _lk in once.values()),
         drained=sum(p.drained for p, _lk in once.values()),
+        damage=sum(p.damage for p, _lk in once.values()),
         one_of=max(
             (_out_of(lk, card) for p, lk in once.values() if p.drained), default=0
         ),

@@ -506,12 +506,26 @@ def _blanks_a_round(unit: AbilityUnit, node: object) -> bool:
     target = getattr(node, "target", None)
     return (
         "UntilNextTurnOf" in (tag_of(lasts), getattr(lasts, "key", None))
-        and getattr(target, "controller", None) == "Opponent"
+        and filter_controller(target) == "Opponent"
         and any(
             tag_of(mod) == _BLANKS
             for sdef in list_field(node, "static_abilities")
             for mod in list_field(sdef, "modifications")
         )
+    )
+
+
+def _size_of_the_blanked(unit: AbilityUnit, node: object) -> bool:
+    """Whether the effect gives its size to what the same line has just taken the
+    abilities of until your next turn ("if it's a creature, it also has base power and
+    toughness 2/2"): :data:`BLANKED_A_ROUND` is both."""
+    changes = {tag_of(change) for change in _changes(node)}
+    before = (c.node for c in unit.effects if c.node is not node)
+    return (
+        bool(changes)
+        and changes <= boosts.SETS_BASE
+        and tag_of(getattr(node, "target", None)) == "ParentTarget"
+        and any(_blanks_a_round(unit, one) for one in before)
     )
 
 
@@ -547,6 +561,8 @@ def event_name(unit: AbilityUnit, node: object) -> str:
     E group names it; an untap of the card itself is ``SetTapState`` (not read)."""
     tag = tag_of(node) or ""
     if tag == GENERIC:
+        if _blanks_a_round(unit, node):
+            return BLANKED_A_ROUND
         own = own_changes(unit)
         statics = [c.node for c in unit.statics if id(c.node) not in own]
         return change_name(unit, statics[0]) if statics and tag_of(statics[0]) else tag
@@ -1012,6 +1028,8 @@ def _step(unit: AbilityUnit, node: object) -> bool:
         return True
     if any(plotted_from_hand(unit, c.node) is node for c in unit.effects):
         return True
+    if _size_of_the_blanked(unit, node):
+        return True
     if _owner_may_cast_it(node):
         # the leave to cast it again of a spell sent back to its owner
         return any(_returns_a_spell(unit, c.node) for c in unit.effects)
@@ -1215,6 +1233,19 @@ def _hits_a_player(trigger: object) -> bool:
     )
 
 
+def _forbids(node: object) -> str:
+    """What a restriction for a while keeps players from, where it is not casting
+    spells: ``attack`` ("that player can't attack you or planeswalkers you control":
+    Sandswirl Wanderglyph), ``activate`` where it binds every player, you too ("during
+    that turn, power-up abilities can't be activated": Kang the Conqueror), else
+    ``""``."""
+    activity = tag_of(getattr(getattr(node, "restriction", None), "activity", None))
+    if activity == "Attack":
+        return "attack"
+    everyone = restriction_player_reach(node) == "each"
+    return "activate" if activity == "ActivateAbilities" and everyone else ""
+
+
 def _variant(tree: ConceptTree, node: object, side: str) -> str:
     """Whom a handed-out static or trigger, a player counter or a blight binds."""
     tag = tag_of(node)
@@ -1226,6 +1257,8 @@ def _variant(tree: ConceptTree, node: object, side: str) -> str:
         return "fuel" if side == "yours" and kind == "Experience" else ""
     if unpreventable(node):
         return "prevent"
+    if tag == "AddRestriction":
+        return _forbids(node)
     if tag != "GenericEffect":
         return ""
     for static in getattr(node, "static_abilities", None) or ():

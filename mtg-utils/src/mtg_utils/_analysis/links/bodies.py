@@ -108,7 +108,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     waits_for_a_nth_counter,
     waits_on_the_named_death,
 )
-from mtg_utils._card_ir.mirror.runtime import MISSING
+from mtg_utils._card_ir.mirror.runtime import MISSING, TypedMirrorNode
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -116,7 +116,6 @@ if TYPE_CHECKING:
     from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._analysis.links.supplies import Uses
     from mtg_utils._card_ir.crosswalk import AbilityUnit, ConceptTree
-    from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
 
 
 class PricedEvent(NamedTuple):
@@ -1161,6 +1160,10 @@ class MadeBodyLink:
     #: each one of it is; ``""`` where N is printed or nothing names the count.
     counts: str = ""
     count_times: int = 1
+    #: The counters it gets beside its N where the spell that set the line off is of a
+    #: kind ("if that spell is a Lesson, put an additional +1/+1 counter on that land"):
+    #: (how many, the kind).
+    more: tuple[int, str] = (0, "")
     #: What a counted number of bodies counts (:attr:`count` is ``None``): the ``{X}``
     #: paid (``how_many.PAID_X``), ``""`` where nothing names it.
     number_by: str = ""
@@ -1253,6 +1256,29 @@ class MadeBodyLink:
     own_use: Use | None = None
 
 
+def _more_for_a_kind(unit: AbilityUnit, put: object) -> tuple[int, str]:
+    """:attr:`MadeBodyLink.more`: the printed +1/+1 counters another placement on the
+    body ``put`` lays them on, under no condition but what the spell that set the line
+    off is."""
+    for one in iter_typed_nodes(unit.node):
+        node, asked = getattr(one, "effect", None), getattr(one, "condition", None)
+        if (
+            not isinstance(node, TypedMirrorNode)
+            or tag_of(node) != "PutCounter"
+            or node is put
+            or getattr(node, "counter_type", None) != "P1P1"
+            or tag_of(getattr(node, "target", None)) != "ParentTarget"
+            or tag_of(asked) != "TargetMatchesFilter"
+            or tag_of(getattr(asked, "subject", None)) != "EventSource"
+            or not has_fixed_count(node, "count")
+        ):
+            continue
+        kinds = filter_subtypes(getattr(asked, "filter", None))
+        if len(kinds) == 1:
+            return amount_factor(node, "count"), kinds[0]
+    return 0, ""
+
+
 def card_made_body_links(card: dict) -> tuple[MadeBodyLink, ...]:
     """Every body the card's text makes that is no token
     (:class:`MadeBodyLink`)."""
@@ -1322,7 +1348,9 @@ def made_body_links(
                     int(getattr(getattr(node, side, None), "value", 0) or 0)
                     for side in ("power", "toughness")
                 )
+                more = _more_for_a_kind(unit, put)
             else:
+                more = (0, "")
                 kind, counters, base = FACE_DOWN, 0, 0
                 # manifest dread manifests one card (CR 701.62a); phase writes
                 # it with no count
@@ -1358,6 +1386,7 @@ def made_body_links(
                     option=option_of(tree, unit, node=node),
                     counts=counts,
                     count_times=times,
+                    more=more,
                     number_by=how_many.PAID_X if by_x else "",
                     kind=kind,
                     count=count,

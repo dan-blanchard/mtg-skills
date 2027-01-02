@@ -41,8 +41,9 @@ def _figure(name: str, family: str, part: str = "yours", board=COUNTED) -> float
         # 1.1 arrivals, each a body of the 2.0 to 2.4 counters on it by then: 6.0 points
         # at one each, 9.2 at two
         ("Warden of the Grove", "bodies made (no token)", "yours", 8.0, 11.0),
-        # 2.39 combats at 2.2 points, another artifact beside it on .64 of them
-        ("Synthesizer Labship", "bodies made (no token)", "yours", 2.9, 3.8),
+        # 2.53 combats at 2.2 points, another artifact beside it on .62 of them, sent
+        # on .3 where any creature attacks on .42 (one that was none: .22 of .71)
+        ("Synthesizer Labship", "bodies made (no token)", "yours", 2.1, 2.9),
         # .59 of chapter I and the .74 the log has for II and III, of the card I exiled
         ("The Cloning of Shredder", "tokens", "yours", 1.15, 1.50),
         # chapter IV comes on .55 to .60 of the copies, a Treasure spent on a fifth

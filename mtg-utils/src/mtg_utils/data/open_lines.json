@@ -695,13 +695,6 @@
    "word": "the card goes from the graveyard to the hand; held as a bounce of a permanent"
   },
   {
-   "card": "Azure Beastbinder",
-   "field": "triggers",
-   "said": "Whenever ~ attacks, up to one target artifact, creature, or planeswalker an opponent controls loses all abilities until your next turn. If it's a creature, it also has base power and toughness 2/2 until your next turn.",
-   "read": "1dd2423ab19fb53abb16bcc8921a80ea17d27d558c451936d26a5bca04c198a0",
-   "word": "the 2/2 is under \"if it's a creature\"; dropped"
-  },
-  {
    "card": "Bane of Bala Ged",
    "field": "triggers",
    "said": "Whenever ~ attacks, defending player exiles two permanents they control.",
@@ -902,16 +895,6 @@
     "AlternativeCost"
    ],
    "only": "Security Rhox"
-  },
-  {
-   "card": "Toph, Hardheaded Teacher",
-   "field": "triggers",
-   "said": "Whenever you cast a spell, earthbend 1. If that spell is a Lesson, put an additional +1/+1 counter on that land.",
-   "read": "9c7fcfc23926c5dc9d5bb53f50b020153ed72eb71c01f504cc272e9d1852ac1e",
-   "word": "an extra counter for a kind of spell unread",
-   "stands": [
-    "*"
-   ]
   },
   {
    "card": "Estrid's Invocation",

@@ -70,6 +70,7 @@ from mtg_utils._analysis.links.draw_impact import (
 )
 from mtg_utils._analysis.links.effect_events import (
     ANY_OF,
+    BLANKED_A_ROUND,
     DEFENSE,
     DOOR_LOCK,
     EACH_PAYMENT,
@@ -85,6 +86,7 @@ from mtg_utils._analysis.links.effect_events import (
     card_effect_event_links,
     plain_use,
 )
+from mtg_utils._analysis.links.graveyard_moves import card_graveyard_links
 from mtg_utils._analysis.links.how_many import PERMANENT, answered, board_counts, levels
 from mtg_utils._analysis.links.impact import (
     arrival_profiles,
@@ -642,6 +644,10 @@ def _waits_for(
             out.append(_Share(board.conditional, aimed))
     elif link.picky:
         out.append(_Share(board.conditional, aimed))
+    if link.verb == BLANKED_A_ROUND:
+        # "up to one target" of theirs: the line triggers, and is counted, with none of
+        # them there (CR 115.6)
+        out.append(_Share(lambda t: board.at_least("theirs", 1, t), aimed))
     if _a_tricks_own(card, link):
         # only a tapped permanent can be untapped (CR 701.26b): the share a "target
         # tapped creature" is read by; the line's own log counts its uses, never what
@@ -870,6 +876,46 @@ def taken_before(card: dict, link: EffectEventLink, board: Board) -> float | Non
     )
 
 
+def _exiled_first(card: dict, link: EffectEventLink, board: Board) -> float:
+    """The share of the uses of a line that lets you cast the one card it has just
+    exiled from a graveyard ("exile up to one noncreature, nonland card from that
+    player's graveyard. ... you may cast the exiled card") that found a card to exile:
+    the graveyard number's own figure of that exile; 1 for a card from anywhere else."""
+    from mtg_utils._analysis.links import graveyard_impact as gi
+
+    for one in card_graveyard_links(card):
+        if (
+            one.unit == link.unit
+            and one.to == "exile"
+            and one.reach != "all"
+            and link.verb in one.then
+        ):
+            moved = gi.link_moved(one, card, board)
+            uses = math.fsum(q for _turn, q in _uses(link, card, board))
+            return min(1.0, max(moved.yours, moved.theirs) / uses) if uses else 0.0
+    return 1.0
+
+
+def _host_stays(card: dict, link: EffectEventLink, board: Board) -> float:
+    """The share of the copies still there in your next main phase, for a card you may
+    cast as long as you control the permanent (``permitted``'s ``host``): its price is
+    paid on a later turn than the permanent's own. Half of what is gone by the end of
+    that turn is gone by then (stated: their turn and your attack take as much each);
+    that the game lasts till then is the permission's own share. 1 for any other
+    window."""
+    if link.permitted != "host":
+        return 1.0
+    now = gone = 0.0
+    for came, rows in arrival_profiles(printed_value(card), board, stays_as(card)):
+        out = dict(rows)
+        if came + 1 not in out or not board.reaches[came + 1]:
+            continue
+        now += out[came]
+        later = out[came + 1] * board.reaches[came] / board.reaches[came + 1]
+        gone += out[came] - later
+    return 1 - gone / (now + now) if now else 0.0
+
+
 def link_events(card: dict, link: EffectEventLink, board: Board) -> LinkEvents:
     """``link``'s events over a game on ``board``, per seen copy, each side (the
     module docstring): 0 with its word where the number leaves it unsized
@@ -884,6 +930,8 @@ def link_events(card: dict, link: EffectEventLink, board: Board) -> LinkEvents:
         each = sum(
             q * _each(card, link, board, turn) for turn, q in _uses(link, card, board)
         )
+        if link.permitted:
+            each *= _exiled_first(card, link, board) * _host_stays(card, link, board)
     players = 1 if link.one_player else board.opponents
     words = link_words(link, board)
     if own_counts.followed_up(card, link, board) is not None:

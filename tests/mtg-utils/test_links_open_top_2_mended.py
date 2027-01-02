@@ -155,19 +155,13 @@ def test_an_ability_handed_to_a_kind_is_stated_and_low():
     assert errs.HANDED_TO_ITS_KIND not in found
 
 
+# invariant: Synthesizer Labship's row went with its word; the rest say it as before
 def test_figures_read_at_an_average_say_which_way_they_err():
-    """Roxanne's second mana (.61 spent a copy, .90 read), Labship's artifact that is no
-    creature (1.6 to 2.4 by hand, 3.5 read), a spell that waits for a large attack
+    """Roxanne's second mana (.61 spent a copy, .90 read), a spell that waits for a large attack
     (1.1 to 1.2 by hand for Settle the Wreckage, .80 read), and a copy of a card that
     was perhaps never exiled (Mardu Siegebreaker)."""
     for name, part, family, err in (
         ("Roxanne, Starfall Savant", "had a use", "mana", errs.TAPPED_FOR_MORE),
-        (
-            "Synthesizer Labship",
-            "yours",
-            "bodies made (no token)",
-            errs.NO_CREATURE_YET,
-        ),
         ("Settle the Wreckage", "theirs", "removal", errs.WAITS_FOR_MORE),
         ("Aetherize", "theirs", "removal", errs.WAITS_FOR_MORE),
         ("Mardu Siegebreaker", "yours", "tokens", errs.NOTHING_EXILED),

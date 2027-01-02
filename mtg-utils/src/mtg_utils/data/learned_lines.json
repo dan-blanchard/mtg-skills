@@ -837,6 +837,18 @@
    "side": "benefit",
    "measure": "events"
   },
+  "AddRestriction/attack": {
+   "name": "a player can't attack you for a turn",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "AddRestriction/activate": {
+   "name": "abilities of a kind can't be used for a turn, yours neither",
+   "group": "drawback",
+   "side": "drawback",
+   "measure": "events"
+  },
   "static:Other/CantTransform": {
    "name": "the creature it enchants can't transform",
    "group": "limits",
@@ -1342,6 +1354,8 @@
   "graveyard all": "graveyard all",
   "Detain": "Detain",
   "AddRestriction/prevent": "AddRestriction/prevent",
+  "AddRestriction/attack": "AddRestriction/attack",
+  "AddRestriction/activate": "AddRestriction/activate",
   "SetTapState/Tap": "SetTapState/Tap",
   "SetTapState/Untap": "Untap",
   "opponents taxed": "opponents-taxed",

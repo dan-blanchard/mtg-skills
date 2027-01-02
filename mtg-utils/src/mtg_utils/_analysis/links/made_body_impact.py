@@ -55,6 +55,7 @@ from typing import TYPE_CHECKING, Any, cast
 from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import (
     fed,
     gates,
@@ -109,6 +110,11 @@ if TYPE_CHECKING:
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
 
+#: How often a permanent of another kind that an ability makes a creature for the turn
+#: is sent to attack (Synthesizer Labship: one that was no creature on .22 of its
+#: triggers, where one was there on .71), a step of the ladder in the place of what any
+#: creature does (``Board.attack_rate``), which its rent holds.
+SENT = "sometimes"
 #: What a condition on your artifacts asks (``having``' key).
 ARTIFACTS = "Type:Artifact"
 
@@ -275,7 +281,12 @@ def made_on(
         )
     many = link.count or 0
     if whole:
-        return ((many, whole, 1.0),)
+        more, kind = link.more
+        share = (
+            (ck.spell_share(kind, str(card.get("name") or "")) or 0.0) if kind else 0
+        )
+        rows = (many, whole, 1.0 - share), (many, whole + more + more, share)
+        return tuple(row for row in rows if row[-1])
     base = link.base or 0
     return tuple(
         (many, base + n + n, share) for n, share in levels(card, link, board, turn)
@@ -718,6 +729,8 @@ def _bodies_worth(card: dict, link: MadeBodyLink, board: Board) -> float:
         # until end of turn half a round (it attacks, or it blocks), else a whole one
         turn_row = ITSELF_ROW if link.itself else TURN_ROW
         held = qp.factor(_row(turn_row)) if link.lasts == bl.FOR_A_TURN else 1
+        if link.asks and link.lasts == bl.FOR_A_TURN:
+            held *= qp.step(SENT) / board.attack_rate
         if link.grows:
             return held * _chance(card, link, board) * _grown(card, link, board)
         fly = fly_of(link)

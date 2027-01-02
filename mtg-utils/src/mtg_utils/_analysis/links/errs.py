@@ -649,14 +649,6 @@ TAPPED_FOR_MORE = Err(
     "one mana more at the tap of a token the card makes, each of the two read at a lone"
     " mana's use: the logs of the one card counted spend two thirds of that",
 )
-#: Another artifact made a creature at each combat (Synthesizer Labship): there is one
-#: on .71 of its turns, and one that was no creature attacked on .22.
-NO_CREATURE_YET = Err(
-    "CR 508.1a",
-    HIGH,
-    "what it makes a creature for the turn is read as attacking as often as any"
-    " creature does: one that is no creature already is sent less",
-)
 #: "All attacking creatures", by a spell: 2.6 of them at the casts of Settle the
 #: Wreckage and 3.0 at Aetherize's, where the average attack is 1.7.
 WAITS_FOR_MORE = Err(
@@ -861,7 +853,7 @@ def _of_what_it_does(link: object, card: dict, board: Board) -> tuple[Err, ...]:
 
 def _read_by_the_average(link: object, card: dict) -> Err | None:
     """The row of a line read at what the average card, attack or turn has of it."""
-    from mtg_utils._analysis.links.bodies import BodyLink, MadeBodyLink
+    from mtg_utils._analysis.links.bodies import BodyLink
     from mtg_utils._analysis.links.impact import adds_to_a_tap
 
     if isinstance(link, ManaLink):
@@ -869,9 +861,6 @@ def _read_by_the_average(link: object, card: dict) -> Err | None:
             return HANDED_TO_ITS_KIND
         own = any(one.kind == "token" for one in card_mana_links(card))
         return TAPPED_FOR_MORE if own and adds_to_a_tap(link) else None
-    if isinstance(link, MadeBodyLink):
-        each_turn = link.asks and link.lasts and link.delivery == "triggered:phase"
-        return NO_CREATURE_YET if each_turn else None
     if isinstance(link, DeathLink):
         sweeps = (link.delivery, link.reach) == ("spell", "all")
         return WAITS_FOR_MORE if sweeps and "Attacking" in link.narrowed else None

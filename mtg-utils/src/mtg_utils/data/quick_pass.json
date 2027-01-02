@@ -3176,15 +3176,15 @@
    "id": "R1.2",
    "word": "boost_impact.DOUBLING",
    "family": "boost",
-   "formula": "one more counter",
+   "formula": "as many more as are there, by turn",
    "lift": null,
    "factor": {
     "value": 1,
-    "what": "one counter a use: what the card itself has put or brings"
+    "what": "the counters there (boost_impact.counters_there): what the same use lays first, what the card's other lines laid before, what it came with, each doubling before it"
    },
    "status": "quick pass",
-   "direction": "low",
-   "why": "the number of +1/+1 counters on a creature is doubled (CR 701.10e): as many again as are there. The cards that print it put or bring one themselves, so a use is read as ONE more counter. LOW once the creature has grown past one; on a card whose doubling no rate or best link reaches, it adds nothing to the card's points",
+   "direction": "either",
+   "why": "the number of +1/+1 counters on a creature is doubled (CR 701.10e): as many again as are there on that own turn. Every counter the card's own lines laid is taken to be on the one creature that is doubled, which stays as others do (HIGH); counters other cards laid are unread (LOW); never under one",
    "decision": "29, 30, 74, 75, 79, 88; slice road-boost-conditions",
    "example": "Ornery Tumblewagg"
   },

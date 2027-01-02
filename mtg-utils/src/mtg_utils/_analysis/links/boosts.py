@@ -463,6 +463,9 @@ class BoostLink:
     #: A replacement "enters with" counters (CR 614.1c): on the card itself, its
     #: OWN body's size (the body family's printed size never holds it).
     enters_with: bool = False
+    #: For a doubling (:data:`MULTIPLIED`): the +1/+1 counters what it doubles came
+    #: with, where the card itself makes that thing (an Incubator token, CR 701.53a).
+    came_with: int = 0
     #: An ability the card hands out does it (Sunbond's "Enchanted creature has
     #: 'Whenever you gain life, put that many +1/+1 counters on this creature'").
     granted: bool = False
@@ -2469,6 +2472,33 @@ def _group_before(unit: AbilityUnit, node: object) -> object | None:
     return before
 
 
+def _turned_before(unit: AbilityUnit, node: object) -> object | None:
+    """The filter of the target the effect just before ``node`` transforms, ``None``
+    where it transforms the card itself or does something else."""
+    before = None
+    for c in unit.effects:
+        if c.node is node:
+            break
+        target = getattr(c.node, "target", None)
+        turned = tag_of(c.node) == "Transform" and tag_of(target) != "SelfRef"
+        before = target if turned and tag_of(target) in OBJECT_FILTER_TAGS else None
+    return before
+
+
+def _incubated(tree: ConceptTree) -> int:
+    """The +1/+1 counters on the Incubator token the card's own line makes (CR 701.53a);
+    0 where none of its lines states a number."""
+    return max(
+        (
+            _quantity(getattr(c.node, "count", None))[0] or 0
+            for unit in tree.units
+            for c in unit.effects
+            if tag_of(c.node) == "Incubate"
+        ),
+        default=0,
+    )
+
+
 def _chosen_kind(unit: AbilityUnit) -> object | None:
     """The filter of the choice heading ``unit``'s chain (phase's ``TargetOnly``)
     where it narrows the creature: "target Mouse you control gains your choice of
@@ -3001,6 +3031,16 @@ def _double_link(
         if before is not None:
             obj, group, recipient = before, True, "group"
     whom = _whom(tree, unit, node, obj, recipient, group=group)
+    if recipient == "self" and (turned := _turned_before(unit, node)) is not None:
+        # "transform target Incubator token you control. Double the number of +1/+1
+        # counters on it": that token, a creature now (CR 701.53a), not the card, which
+        # phase types (``test_a_transformed_target_canary``)
+        whom = {
+            "who": "one",
+            "side": _side_of(turned, group=False),
+            "targeted": True,
+            "came_with": _incubated(tree),
+        }
     if whom is None:
         gone.append(LeftOut(base.card, base.unit, tag, NO_CREATURE))
         return
@@ -3907,10 +3947,14 @@ def _with_use_facts(
 
 def of_a_solved_case(unit: AbilityUnit) -> bool:
     """Whether ``unit`` is what a Case has once it is solved, a static ability as a
-    trigger: its line asks that, alone or beside another thing (CR 702.169b,
-    702.169c)."""
+    trigger or a replacement: its line asks that, alone or beside another thing (CR
+    702.169b, 702.169c)."""
     asked = terms.condition_leaves(getattr(unit.node, "condition", None))
-    return any(tag_of(leaf) == holds.IS_SOLVED for leaf in asked)
+    # (a replacement's stands inside "only if", ``OnlyIfStatic``)
+    return any(
+        holds.IS_SOLVED in (tag_of(leaf), tag_of(getattr(leaf, "condition", None)))
+        for leaf in asked
+    )
 
 
 def solves(tree: ConceptTree) -> tuple[str, int] | tuple[()]:

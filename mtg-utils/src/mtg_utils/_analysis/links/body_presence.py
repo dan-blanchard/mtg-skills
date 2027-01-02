@@ -231,6 +231,8 @@ TAPPED_ROW = "B5.2"
 #: A creature cast at its sneak cost (``ConceptTree.card_alt_costs``' kind, the counts'
 #: name), and the row of that arrival.
 _SNEAK, SNEAK, SNEAK_ROW = "sneak", "Sneak", "B5.6"
+#: The same of a creature cast at its impending cost.
+_IMPENDING = "impending"
 SNEAKED = (
     "sneaked in tapped, attacking and unblocked: its power, with what its own statics"
     " give it, less the counted power of the attacker given back, at the counted share"
@@ -1645,6 +1647,43 @@ def weights(card: dict, board: Board) -> tuple[tuple[int, float], ...]:
     return tuple(sorted(out.items()))
 
 
+def _time_counters(card: dict) -> int:
+    """The N of a front face with impending ("Impending N—[cost]", CR 702.176a), else
+    0."""
+    tree = _front_tree(card)
+    for alt in tree.card_alt_costs if tree is not None else ():
+        count = str(alt.cost).partition("\u2014")[0].strip()
+        if alt.kind == _IMPENDING and count.isdigit():
+            return int(count)
+    return 0
+
+
+def creature_weights(card: dict, board: Board) -> tuple[tuple[int, float], ...]:
+    """:func:`weights` of the turns the copy is a CREATURE on: all of them, but for a
+    card with impending (CR 702.176a). A cast your lands do not pay the mana cost for
+    was made at the impending cost: no creature till the last of its N time counters
+    goes, one at the end step of each of your turns from that one on, so its body is an
+    arrival's ``N - 1`` turns later (it blocks from then, and attacks on your next
+    turn). HIGH: a cast for the low cost with the lands for the other, to cast something
+    beside it, is counted nowhere and read as the full one; what takes an enchantment in
+    between is not read."""
+    late = _time_counters(card) - 1
+    if late < 1:
+        return weights(card, board)
+    reaches = read_on(board).reaches
+    out: dict[int, float] = {}
+    for cast, profile in profiles(card, board):
+        paid = sum(
+            q for lands, q in having.lands_out(cast) if lands >= printed_value(card)
+        )
+        for turn, weight in profile:
+            out[turn] = out.get(turn, 0.0) + paid * weight
+            if (then := turn + late) < len(reaches) and reaches[turn]:
+                lasts = weight * reaches[then] / reaches[turn]
+                out[then] = out.get(then, 0.0) + (1 - paid) * lasts
+    return tuple(sorted(out.items()))
+
+
 def _held_back(body: CreatureBody, board: Board) -> tuple[float, float]:
     """(the share of the time defender's rent holds, the share the body is worth
     anything). A printed defender: all of it, none where its own text lets it
@@ -2089,7 +2128,7 @@ def presence(
         rows = [
             (source, part, points * share * able * weight)
             for turn, weight in (
-                weights(card, board) if turns_out is None else turns_out
+                creature_weights(card, board) if turns_out is None else turns_out
             )
             for held_back, able in (held(turn),)
             for at, share in bodies_on(body, board, turn)

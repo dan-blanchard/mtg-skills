@@ -134,7 +134,9 @@ def test_the_rule_tokens_file_is_pinned():
         ),  # a Monster Role: +1/+1 and trample; the step on the same creature, 2026-12-25
         (
             "Faunsbane Troll",
-            1.81,
+            # until its own line gives the Role up, by that line's logged uses
+            # (1.81 for the whole stay; on Brawl nobody counted them)
+            0.424,
             1.39,  # the step on the same creature, 2026-12-25
         ),  # nothing without the trample; the step on the same creature, 2026-12-25
         (

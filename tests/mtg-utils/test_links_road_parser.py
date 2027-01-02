@@ -178,7 +178,7 @@ def test_the_open_lines_are_the_ones_pinned():
     """The table's digest here as in its own module: whoever changes a row changes both
     (``tools/box/merge_open_lines.py`` writes the module's alone)."""
     raw = files("mtg_utils").joinpath("data/open_lines.json").read_bytes()
-    pinned = "efb0bec8d4c83dbae3f75f077f742aa3d709fb00a395dbe4adae4c2b09e6fb06"
+    pinned = "16f8fe77832dc4035d9817471e1b35df2d4f12d5921f719226d832f3892a760f"
     assert hashlib.sha256(raw).hexdigest() == pinned == OPEN_SHA256
 
 

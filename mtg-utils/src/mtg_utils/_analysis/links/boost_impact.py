@@ -172,6 +172,7 @@ from mtg_utils._analysis.links.boosts import (
     card_boost_links,
     folded_keywords,
     link_word,
+    solves,
 )
 from mtg_utils._analysis.links.cast_turn import _cost_value
 from mtg_utils._analysis.links.choices import (
@@ -226,6 +227,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     chapter_number,
     filter_core_types,
     iter_typed_nodes,
+    works_only_from_graveyard,
 )
 from mtg_utils._card_ir.paid_costs import split_id
 from mtg_utils._card_ir.trees import phase_records_for, trees_for
@@ -238,6 +240,7 @@ if TYPE_CHECKING:
     from mtg_utils._analysis.links.life import LifeLink
     from mtg_utils._analysis.links.own_casts import OwnCasts
     from mtg_utils._analysis.links.token_bodies import TokenBodyLink
+    from mtg_utils._card_ir.crosswalk.core import ConceptTree
 
 #: The unit (``families.WIN_POINTS``).
 UNIT = "points of win chance"
@@ -437,6 +440,11 @@ NARROWED_PICK = "a narrowed pick: the mix has no board-weighted cell for it"
 ENERGY_ASKED = "energy asked for each use: how often you have it unread"
 SUSPECTED_WORD = "a suspected creature: an average deck has none"
 SOLVED_WORD = "a solved Case's ability: the tree does not carry that it must be solved"
+#: The word of :func:`case_solved` where nobody counted what solves the Case.
+SOLVED_STATED = (
+    "stated: how often its Case is solved nobody counted: a step of the ladder on each"
+    " turn after the one it came on (HIGH for the first of them)"
+)
 NO_CELL = "a narrowing the mix has no cell for"
 THIN = "a narrowed group: thin"
 UNREAD_GROUP = (
@@ -897,6 +905,9 @@ class Part:
     life: float = 0.0
     #: The life a lifelink an ability gives for the turn gains you, never added.
     drained: float = 0.0
+    #: The damage an opponent takes more from a power nobody can block, in life points,
+    #: beside a size that stays as it was; never added.
+    damage: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -1488,9 +1499,14 @@ def _solved_cases() -> Mapping[str, Any]:
 def _how_often_solved(link: BoostLink) -> Mapping[str, list[float]]:
     """By the own turn the Case was cast on, the share of your attackers on each own
     turn after it for which it was solved; empty where nobody counted what solves it."""
-    if not link.solved_by:
+    return _solved_rows(link.solved_by)
+
+
+def _solved_rows(solved_by: tuple | None) -> Mapping[str, list[float]]:
+    """:func:`_how_often_solved` of what solves the Case (``boosts.solves``)."""
+    if not solved_by:
         return {}
-    what, least = link.solved_by
+    what, least = solved_by
     return _solved_cases()["solved"].get(what, {}).get(str(least), {})
 
 
@@ -1508,6 +1524,12 @@ def once_solved(card: dict, board: Board, link: BoostLink) -> When:
     one: it is solved at an end step (CR 720.3a), so never on the turn it comes. Where
     what solves it is counted, times how often it was solved by then."""
     rows = _how_often_solved(link)
+    return _solved_turns(card, board, lambda came, on: _solved_by_then(rows, came, on))
+
+
+def _solved_turns(card: dict, board: Board, by: Callable[[int, int], float]) -> When:
+    """The share of the turns a Case is out, by own turn, on which it is solved: ``by``
+    (the turn it came on, the turn) on each turn after the one it came on."""
     out: dict[int, float] = {}
     later: dict[int, float] = {}
     for arrived, weights in arrival_profiles(
@@ -1516,9 +1538,31 @@ def once_solved(card: dict, board: Board, link: BoostLink) -> When:
         for turn, weight in weights:
             out[turn] = out.get(turn, 0.0) + weight
             if turn > arrived:
-                share = _solved_by_then(rows, arrived, turn)
-                later[turn] = later.get(turn, 0.0) + weight * share
+                later[turn] = later.get(turn, 0.0) + weight * by(arrived, turn)
     return lambda turn: later.get(turn, 0.0) / out[turn] if out.get(turn) else 0.0
+
+
+def case_solved(card: dict, board: Board, tree: ConceptTree) -> tuple[When, str]:
+    """:func:`once_solved` for what a solved Case says that is no boost (a static, a
+    replacement), and its word: as often as what solves it was counted; your lands,
+    which every deck plays alike, as they stood a turn before; anything else, which its
+    deck is built for and nobody counted, a step of the ladder (``sometimes``, beside
+    the .35 of the one Case that was counted)."""
+    if rows := _solved_rows(solves(tree)):
+        by = functools.partial(_solved_by_then, rows)
+        return _solved_turns(card, board, by), ""
+    kind, least, _others = holds.turn_asks(
+        getattr(tree.solve_condition, "condition", None)
+    ) or ("", 0, False)
+    if kind == having.LANDS:
+
+        def lands(_came: int, turn: int) -> float:
+            there = having.chance(kind, least, board, turn - 1, out=False, itself=False)
+            return there or 0.0
+
+        return _solved_turns(card, board, lands), ""
+    often = qp.step("sometimes")
+    return _solved_turns(card, board, lambda _came, _turn: often), SOLVED_STATED
 
 
 def if_solved(read: Part, link: BoostLink) -> Part:
@@ -1919,8 +1963,13 @@ def _profile(
 def uses_read(link: BoostLink, card: dict, board: Board) -> float:
     """How often a game the number reads ``link``'s line, all its turns together: laid
     beside the line's own count for the sheet (``own_counts.read_low``)."""
+    return math.fsum(_uses_on(link, card, board).values())
+
+
+def _uses_on(link: BoostLink, card: dict, board: Board) -> dict[int, float]:
+    """:func:`uses_read` by own turn."""
     link = at_its_count(fed.on(gates.beside(link, card), card, board), card, board)
-    return math.fsum(n for _turn, n in _profile(link, card, board, [])[0])
+    return dict(_profile(link, card, board, [])[0])
 
 
 def stock_gain(
@@ -1954,7 +2003,9 @@ def grown_body(
     )
 
 
-type Many = Callable[[int], tuple[tuple[int, float], ...]]
+#: How many one use places on own turn ``turn`` on a body that has ``on`` of them
+#: already (``None``: on average), as (number, share).
+type Many = Callable[[int, int | None], tuple[tuple[int, float], ...]]
 
 
 def _itself(
@@ -1979,7 +2030,7 @@ def _itself(
         return sum(q * _own_step(body, t, d, link, stock=True) for t, q in profile)
     if once:
         # (how many ``d`` one use places, its share): one, unless ``many`` says
-        lots = {t: ((1, 1.0),) if many is None else many(t) for t, _q in profile}
+        lots = {t: ((1, 1.0),) if many is None else many(t, 0) for t, _q in profile}
         return sum(
             q * p * stock_gain(body, t, 0, n, d) for t, q in profile for n, p in lots[t]
         )
@@ -2005,11 +2056,11 @@ def _walk(
     """(worth, placements, uses by own turn) of a repeating placement of ``d`` = (power,
     toughness) on the card's own body: from each arrival, turn by turn, the uses
     already on it kept as a distribution; ``rate(arrived, turn, uses on it)`` new ones a
-    turn, its whole part and one more at its fraction. ``many(turn)``: how many ``d``
-    one use places there, as (number, share) (a counted amount), in the ONE walk: a
-    level walked alone would start again from the printed body. ``early``: the share of
-    a turn's uses that comes before you attack (on a turn after it arrived: half the
-    round before, :func:`_before_you_attack`)."""
+    turn, its whole part and one more at its fraction. ``many(turn, on it)``: how many
+    ``d`` one use places there, as (number, share) (a counted amount, a doubling), in
+    the ONE walk: a level walked alone would start again from the printed body.
+    ``early``: the share of a turn's uses that comes before you attack (on a turn after
+    it arrived: half the round before, :func:`_before_you_attack`)."""
     body = card_body(card)
     half = ability_boost_rates()["read"]["half_round"][TURN]["own"]
     total = uses_made = 0.0
@@ -2027,7 +2078,7 @@ def _walk(
                 placed = (
                     (uses_now * each, share_now * there)
                     for uses_now, share_now in ((whole, 1 - frac), (whole + 1, frac))
-                    for each, there in (((1, 1.0),) if many is None else many(turn))
+                    for each, there in (((1, 1.0),) if many is None else many(turn, j))
                 )
                 for k, pk in placed:
                     if pk and k:
@@ -3682,6 +3733,126 @@ def _used_before(link: BoostLink, card: dict, board: Board) -> When:
     return lambda turn: min(1.0, sum(q for t, q in uses if t < turn) / came)
 
 
+def _first_in_the_use(link: BoostLink, lk: BoostLink) -> bool:
+    """Whether ``lk``'s counters are laid by the very use that then doubles them."""
+    return (lk.unit, lk.ability) == (link.unit, link.ability)
+
+
+def _on_each(link: BoostLink) -> bool:
+    """Whether a doubling doubles "on each creature you control" (Bristly Bill)."""
+    chosen = link.targeted or link.narrowed or link.acts_on != link.instruction
+    return link.who == "one" and not chosen
+
+
+def _most_laid(board: Board) -> int:
+    """The most +1/+1 counters a doubling counts on one creature: as many as a player
+    has life at the start, since no hit takes more (CR 104.3b; our own decision, as
+    ``body_presence.step_at`` caps its power). Without it the sizes one body is walked
+    through double with every use, without end."""
+    return bp.starting_life(board.name)
+
+
+def counters_there(link: BoostLink, card: dict, board: Board) -> dict[int, float]:
+    """The +1/+1 counters on what ``link`` doubles (CR 701.10e) as it is used on each
+    own turn: what the same use lays first, what the card's other lines laid on it
+    before, what it came with (``BoostLink.came_with``; the card's own "enters with"),
+    each earlier doubling of the same permanent counted. STATED, and it errs both ways:
+    every counter the card's lines laid is taken to be on the ONE creature that is
+    doubled, which is there a turn later as a creature that came the turn before is
+    (HIGH), and what other cards laid is unread (LOW). At most :func:`_most_laid`."""
+    itself, each = link.who == "self", _on_each(link)
+    began = float(link.came_with)
+    if itself or each:
+        began = float(stated_amount(having.OWN_COUNTERS, card))
+    at = gates.unit_of(card, link)
+    buried = at is not None and works_only_from_graveyard(at[0].units[at[1]])
+    stays = "" if buried else stays_as(card)
+    copies = arrival_profiles(printed_value(card), board, stays)
+    if link.came_with:
+        # each use takes a fresh one, as it was made: no use before it touched it
+        return {turn: began for _came, rows in copies for turn, _w in rows}
+    first, laid = 0.0, {}
+    for lk in card_boost_links(card):
+        if (lk.held, lk.counter, lk.amount) != (COUNTER, "P1P1", "fixed"):
+            continue
+        if lk.enters_with or (not each and (lk.who == "self") != itself):
+            continue
+        if _first_in_the_use(link, lk):
+            first += cast("int", lk.count)
+            continue
+        for turn, n in _uses_on(lk, card, board).items():
+            laid[turn] = laid.get(turn, 0.0) + n * cast("int", lk.count)
+    # an ability paid for, or an attack, comes on a later turn than the card itself
+    waits = link.delivery in ("activated", _ON_ATTACK) and not buried
+    out: dict[int, float] = {}
+    able: dict[int, float] = {}
+    for came, rows in copies:
+        for turn, w in rows:
+            out[turn] = out.get(turn, 0.0) + w
+            if turn > came or not waits:
+                able[turn] = able.get(turn, 0.0) + w
+    uses, most = _uses_on(link, card, board), _most_laid(board)
+    met = _left_by_its_condition(link, card, board) if link.conditional else None
+    there: dict[int, float] = {}
+    for came, rows in copies:
+        held = began
+        for turn, w in rows:
+            if turn > came and not itself:
+                # the creature that holds them is there a turn later as others are
+                held *= _stays(turn - 1, board, "creature", None).get(turn, 0.0)
+            held += laid.get(turn, 0.0) / out[turn] if out[turn] else 0.0
+            if waits and turn == came:
+                continue
+            there[turn] = there.get(turn, 0.0) + w * (held + first)
+            # (a use that comes once a copy finds none of its own before it)
+            again = able[turn] if link.repeatable else 0.0
+            used = uses.get(turn, 0.0) / again if again else 0.0
+            more_each = (link.factor - 1) * (1.0 if met is None else met(turn))
+            for share in (*(1.0 for _ in range(math.floor(used))), used % 1):
+                held = min(most, held + share * (first + (held + first) * more_each))
+    # never under one: nobody doubles nothing; of each creature a second one's too,
+    # where the average board has one that holds a counter
+    least = 1.0
+    if each:
+        least += (creatures_reached(1 + 1, board) - 1.0) * board.with_counter
+    return {t: max(least, n / able[t]) for t, n in there.items() if able[t]}
+
+
+def _doubled(link: BoostLink, card: dict, board: Board, when: When | None) -> Part:
+    """What a doubling of +1/+1 counters adds: as many as are there on each own turn
+    (:func:`counters_there`), between the two whole numbers around them; on its own body
+    in the ONE walk of what it has already, up to :func:`_most_laid` (two uses in one
+    turn each add what was there before both: LOW)."""
+    by_turn = counters_there(link, card, board)
+    began, most = stated_amount(having.OWN_COUNTERS, card), _most_laid(board)
+
+    def many(turn: int, on: int | None) -> tuple[tuple[int, float], ...]:
+        n = max(1.0, by_turn.get(turn, 1.0) if on is None else float(began + on))
+        n *= link.factor - 1
+        if on is not None:
+            n = min(n, float(max(0, most - began - on)))
+        return (int(n), 1 - n % 1), (int(n) + 1, n % 1)
+
+    one = replace(link, amount="fixed", count=1, power=1, toughness=1)
+    if link.who == "self":
+        return link_boosted(one, card, board, when, many)
+    levels: dict[int, dict[int, float]] = {}
+    for turn in by_turn:
+        for n, share in many(turn, None):
+            if share:
+                levels.setdefault(n, {})[turn] = share
+    sized = [
+        link_boosted(
+            replace(one, count=n),
+            card,
+            board,
+            both(when, lambda turn, on=on: on.get(turn, 0.0)),
+        )
+        for n, on in sorted(levels.items())
+    ]
+    return levels_joined(link, _kind_of_link(link, card), sized)
+
+
 def before_its_other_arm(unit: str, card: dict, board: Board) -> When | None:
     """The share of the uses of the ability ``unit`` that are the first of its two arms,
     where the second is a placement the first opens (:func:`_after_the_other_arm`): what
@@ -5174,6 +5345,7 @@ def _token_part(link: BoostLink, card: dict, board: Board) -> Part:
         value = sum(
             q * _on_body(link, card_body(card), t, stocks=True) for t, q in profile
         )
+        value *= _till_given_up(card, board, profile)
         marks.append(TOKEN_REST)
     elif link.held == ATTACHED and link.who == GROUP:
         # one on each of a group of yours: as a counter on each (gone with its creature)
@@ -5218,6 +5390,41 @@ def _token_part(link: BoostLink, card: dict, board: Board) -> Part:
         asked=asked * share,
     )
     return qp.quick(part, row)
+
+
+def _till_given_up(
+    card: dict, board: Board, profile: Sequence[tuple[int, float]]
+) -> float:
+    """The share of its turns on the card itself a Role made on ``profile``'s turns has
+    before another line of the card gives it up ("Sacrifice an Aura attached to this
+    creature": Faunsbane Troll), at a sorcery's time, so before the attack (CR 602.5d):
+    of the Roles come by each own turn, those that line's own logged uses have not taken
+    by then. 1 where no line does, and where nobody counted it (HIGH)."""
+    price = next(
+        (
+            one
+            for one in card_leave_links(card)
+            if one.role == "cost"
+            and one.whose == "yours"
+            and one.rider == ATTACHED
+            and _WORN_AURA in one.narrowed
+        ),
+        None,
+    )
+    used = own_counts.on(card, price, board).own_use if price is not None else None
+    if used is None:
+        return 1.0
+    out: dict[int, float] = {}
+    for came, q in profile:
+        for turn, there in token_stay(came, board, one_turn=False):
+            out[turn] = out.get(turn, 0.0) + q * there
+    kept = made = gone = 0.0
+    come = dict(profile)
+    for turn in sorted(out):
+        made += come.get(turn, 0.0)
+        gone += math.fsum(used.uses[turn - 1 : turn])
+        kept += out[turn] * max(0.0, 1 - gone / made if made else 0.0)
+    return kept / math.fsum(out.values())
 
 
 def _made_small(link: BoostLink, card: dict, board: Board) -> Part:
@@ -6074,7 +6281,9 @@ def _counted_part(
                 card,
                 board,
                 when,
-                lambda turn: tuple((n, by.get(turn, 0.0)) for n, by in levels.items()),
+                lambda turn, _on: tuple(
+                    (n, by.get(turn, 0.0)) for n, by in levels.items()
+                ),
             )
             if grown.value:
                 return levels_joined(link, kind, [grown])
@@ -6510,7 +6719,7 @@ def _by_a_card(
         )
         one = replace(placed, count=1)
         if link.who == "self":
-            read = link_boosted(one, card, board, when, lambda _turn: odds)
+            read = link_boosted(one, card, board, when, lambda _turn, _on: odds)
         else:
             each = [
                 (p, link_boosted(replace(one, count=k), card, board, when))
@@ -6705,18 +6914,9 @@ def link_boosted(
             _kind_of_link(link, card), link.unit, link.ability, word=GRANTER_SPENT
         )
     if link.held == COUNTER and link.amount == MULTIPLIED and link.counter == "P1P1":
-        # as many again as are there: one, what the card itself has put or brings (LOW)
-        once = replace(link, amount="fixed", count=1, power=1, toughness=1)
-        read = link_boosted(once, card, board, when)
+        # as many again as are there, by turn: what this card itself has laid
+        read = _doubled(link, card, board, when)
         if read.value:
-            # (of a narrower group, "each Gamma creature", nobody counted a second)
-            on_each = link.who == "one" and not (link.targeted or link.narrowed)
-            if on_each and link.acts_on == link.instruction:
-                # "on each creature you control" (Bristly Bill): a second one, where it
-                # holds a counter too
-                second = creatures_reached(1 + 1, board) - 1.0
-                share = 1.0 + second * board.with_counter
-                read = replace(read, value=read.value * share)
             return qp.quick(read, qp.row(DOUBLED_ROW))
         return replace(read, word=DOUBLING)
     if link.on_its_return:
@@ -7071,7 +7271,7 @@ def link_boosted(
             if value and early_too and _before_you_attack(link, board):
                 noted.append(CAME_TURN)
             events = share * sum(
-                q * (count if many is None else sum(n * p for n, p in many(t)))
+                q * (count if many is None else sum(n * p for n, p in many(t, None)))
                 for t, q in profile
             )
             marks.append(GROSS)
