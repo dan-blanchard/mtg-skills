@@ -13,9 +13,20 @@ from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.graveyard_moves import card_graveyard_links
 from mtg_utils._analysis.links.impact import BOARDS
 from mtg_utils._analysis.links.life import card_life_links
+from mtg_utils._analysis.value_readout import card_readout
 
 COUNTED = BOARDS["limited"]
 ANGEL = "Archangel of Wrath"
+
+
+def _figure(name: str, family: str, part: str = "yours") -> float:
+    return sum(
+        one.value
+        for read in card_readout(testkit.test_card(name), COUNTED).families
+        if read.family == family
+        for one in read.figures
+        if one.part == part
+    )
 
 
 # ── Two kickers of two colours ───────────────────────────────────────────────
@@ -93,3 +104,14 @@ def test_what_is_printed_or_counted_needs_no_such_word(name, links):
     words = {errs.ALL_THAT_LIE_THERE, errs.NO_BOUND_TAKEN, errs.HITS_ALONE}
     assert links(card)
     assert not any(words & {*errs.of_link(one, card, COUNTED)} for one in links(card))
+
+
+# ── An opponent's loss on your turn ──────────────────────────────────────────
+
+
+def test_the_cards_a_loss_on_your_turn_draws():
+    """Kefka, Ruler of Ruin: .113 losses a copy in its own log, all after it turned
+    over, of 2.2 life (an average creature's hit) to 5 (its own): .30 cards. Our hits
+    bring .074 of them, and a log that other cards set off lifts no reading."""
+    name = "Kefka, Court Mage // Kefka, Ruler of Ruin"
+    assert 0.15 < _figure(name, "card draw", "turned over: yours") < 0.40
