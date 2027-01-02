@@ -130,6 +130,12 @@ def test_a_removal_handed_for_one_turn_waits_for_its_hit():
         for one in _figures("Dreadmaw's Ire", part)
     ]
     assert 0.40 <= sum(taken) <= 0.47
+    # the creature you did pick is in that count: the word of any creature's hit goes
+    card = testkit.test_card("Dreadmaw's Ire")
+    (link,) = card_leave_links(card)
+    said = {name: errs.of_link(link, card, board) for name, board in BOARDS.items()}
+    lows = {name for name, rows in said.items() if errs.A_HIT_YOU_PICK in rows}
+    assert lows == {"brawl", "commander"}
 
 
 @pytest.mark.parametrize("name", ["Make Mischief", "Devils' Playground"])
