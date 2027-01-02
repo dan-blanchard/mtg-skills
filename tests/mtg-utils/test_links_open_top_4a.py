@@ -189,6 +189,7 @@ def test_a_token_its_own_line_takes_away_is_no_creature_removed():
     assert _figure("Abyssal Harvester", REMOVAL) == 0
 
 
+# invariant: the words alone are new
 def test_a_rooms_other_door_makes_the_demon_this_one_asks_for():
     """Unholy Annex: 2.195 logged end steps, the Ritual Chamber's Demon (.81 a copy) out
     on .9 of those 2.2, a share of .41: 1.7 drained and as much gained, 2.5 lost on

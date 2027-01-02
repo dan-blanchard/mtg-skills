@@ -38,6 +38,7 @@ def _figure(card: dict, family: str, part: str) -> float:
     )
 
 
+# invariant: a row out of it (batch 4c reads Azure Beastbinder's line), the others stand
 @pytest.mark.parametrize(
     ("name", "family", "part", "low", "high"),
     [

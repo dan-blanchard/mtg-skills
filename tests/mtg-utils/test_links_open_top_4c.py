@@ -108,6 +108,7 @@ def _learned(name: str) -> dict[str, tuple[float, str]]:
     return {one.kind: (one.amount, one.word) for one in lines}
 
 
+# invariant: 4c's figure, in a narrower range
 def test_a_case_gives_nothing_before_it_is_solved():
     """Case of the Pilfered Proof, three Detectives: solved on .41 of its logged casts,
     turns later: about one turn in force, not .7 of the five it is out. Case of the

@@ -124,6 +124,7 @@ def test_two_events_one_row_counts_are_one() -> None:
     assert [one.value for one in life.figures] == [_near(0.254)] * 2
 
 
+# invariant: the figure stands; its product is the better maker's now
 def test_one_legendary_token_by_two_makers_is_worth_the_better_one() -> None:
     """Minsc & Boo, "when Minsc & Boo enters and at the beginning of your upkeep, you may
     create Boo, a legendary 1/1": .58 as they enter, .76 at the upkeeps, each Boo made.
