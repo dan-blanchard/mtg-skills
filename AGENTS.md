@@ -41,6 +41,7 @@ The tools of this repo's own development, NEVER in CI (they need card data CI ha
 | `proof-kit` | dumps of the whole card pool, `coverage`, the merge `gate`, `land` | `docs/proof-kit.md` |
 | `precon-score` | the tuner over the precon decks against a base run | `docs/proof-kit.md` |
 | `dev-guards` | the guards: `check`, `status`, `selftest`, a method's `verdict` | `docs/dev/guards.md` |
+| `xmage-kit` | another engine's reading of a card beside ours: `examples` of a class (before you write a parser rule), `draft` of a card, `compare` of two trees | `docs/xmage-kit.md` |
 | `bump-phase-pin <tag>` | moves the pin, writes one report to work through | `docs/phase-pin-bump.md` |
 | `build-card-snapshot` | the committed snapshot the tests read real cards from | `docs/dev/testing.md` |
 | `arena-crosscheck`, `arena-log-export` | Arena's game logs against phase's parse; the shared log corpus | ADR-0064, ADR-0067 |

@@ -385,6 +385,17 @@ WRITES_NODES = [
     "_card_ir/oracle/shapes.py",
     "_card_ir/oracle/slots.py",
 ]
+#: Where a developers' tool writes phase's form of another engine's SHARED classes, to
+#: compare and to draft (``xmage-kit``, ADR-0076): no record and no number comes from
+#: there (``test_xmage_compare.py::test_nothing_in_production_reads_xmage``), and no
+#: file of it has a row in ``IN_PYTHON``.
+DRAFTS_NODES = [
+    "_xmage/pieces/costs.py",
+    "_xmage/pieces/effects.py",
+    "_xmage/pieces/heads.py",
+    "_xmage/pieces/targets.py",
+    "_xmage/pieces/values.py",
+]
 
 CLAUSE = "a printed clause of four words or more"
 OTHERWISE = "a printed clause beside a second sentence or a node's names"
@@ -559,7 +570,8 @@ def _told_of(name: str, source: str, known: Known) -> Counter[str]:
     card_ir = name.startswith("_card_ir/")
     held = prose | (_said_by_a_rule(nodes, known) if "/oracle/" in name else set())
     told = Counter(t for n in nodes for t in _tells(n, held, known, card_ir=card_ir))
-    if name not in WRITES_NODES and any(_holds_a_node(_literal(n)) for n in nodes):
+    writes = name in WRITES_NODES or name in DRAFTS_NODES
+    if not writes and any(_holds_a_node(_literal(n)) for n in nodes):
         told[WRITES] += 1
     return told
 
@@ -615,6 +627,8 @@ TYPED = '{"type": "Destroy", "target": {"type": "Any"}}'
         ("_card_ir/misparsed_shapes.py", 'SAID = "Counter target noncreature spell."'),
         ("_analysis/links/x.py", f"NODE = {TYPED}"),
         ("_analysis/links/x.py", 'NODE = dict(type="Destroy", target=None)'),
+        ("_xmage/record.py", f"NODE = {TYPED}"),
+        ("_xmage/pieces/effects.py", f'ROWS = {{"Lightning Strike": {TYPED}}}'),
     ],
     ids=[
         "joined by +",
@@ -629,6 +643,8 @@ TYPED = '{"type": "Destroy", "target": {"type": "Any"}}'
         "a clause alone",
         "a node elsewhere",
         "a node by dict()",
+        "a node in a tool's walk",
+        "a card's name in a tool's piece",
     ],
 )
 def test_a_way_around_the_table_is_told(name, source, known):

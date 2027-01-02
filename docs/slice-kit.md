@@ -272,6 +272,11 @@ Everything else (tuner-read code changed, house-rule greps on added lines, docs)
 pointer the reviewer reads first. A check that could not run (no pool, no card data) says
 `NOT CHECKED` in the header; it is never a pass.
 
+Section 15, where a slice touches `_card_ir/` or the phase pin: what it newly reads otherwise than
+the XMage engine does (`xmage-kit compare <base> <head>`, [`xmage-kit.md`](xmage-kit.md)). Always a
+LOOK, never hard, for XMage is wrong about as often as we are; without XMage's text it is
+`NOT CHECKED`. It takes about fifteen seconds.
+
 ## What it never does
 
 No network and no download. No CI run on real data (nothing here runs in CI but its tests).

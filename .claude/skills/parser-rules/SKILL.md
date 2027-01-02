@@ -127,8 +127,8 @@ often written a second time:
    ```
    python3 $WORK/tools/box/oracle_run.py --tree <your tree> --echo --only <EFFECT>
    ```
-   `--echo` prints every sentence both read and where the two differ. A new arm is right when it writes what phase writes for the
-   sentences phase reads itself. Do this BEFORE you point the arm at a parked sentence, and explain every difference.
+   `--echo` prints every sentence both read, and where they differ. A new arm is right when it writes what phase writes where phase
+   reads. Do this BEFORE you point the arm at a parked sentence, and explain every difference. XMage's reading of a sentence, beside ours: `uv run xmage-kit examples <piece>`.
 2. **Write the test first**: the cards it must read, the near sentences it must refuse (section 6).
 3. **Write the arm** from the pieces of section 3.
 4. **Try sentences of your own**, the ones a next set could print:

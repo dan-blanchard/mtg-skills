@@ -9877,3 +9877,13 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **What a permanent loses when its ability is countered** (Tishana's Tidebinder) is in no figure: the line stays open ("abilities
   removed"). `effect_events` has a kind for a creature blanked while the card stays, at the part of abilities whose source is one.
 - **The library left asks the deck, the starting hand and the turn alone**: cards drawn and milled besides are left out (HIGH).
+
+## Left by `xmage-kit-1` (2027-01-01; ADR-0076)
+
+- **`xmage-kit`: XMage's classes that are not mapped yet**, grown at the Commander step. 162 are mapped; `xmage-kit compare ..` names
+  the twenty most often missing.
+- **Small things `xmage-kit` still lets go**: `declares_chosen_group` is compared nowhere (how phase joins a target to the next
+  sentence); a draft writes `kind=Spell` on every instruction, as phase does, though the list says it; a call nobody knows on a
+  mapped ability makes the whole ability a hole in a draft, where the rest of it is known.
+- **What stands on a card's record and on no ability** (additional costs, a cheaper way to cast) is in neither `compare` nor a draft.
+- **`xmage-kit`: split `_xmage/pieces/effects.py`** (1,200 lines: tokens, the library, lasting changes) before the next packet of pieces.

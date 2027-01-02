@@ -39,6 +39,10 @@ else stays a LOOK pointer the reviewer reads first:
 (k) a red test in a test file the slice changed, run whole on the head's own code ((a)
     asks them of the base's).
 
+Where the slice touches ``_card_ir/`` or phase's pin, a section of its own says which
+abilities are newly read otherwise than the XMage engine reads them (``xmage-kit compare``).
+It is SOFT: never a hard finding, and no XMage folder is a line under NOT CHECKED.
+
 (e) to (k) run on a checkout of the head in scratch (``headchecks``): what GitHub or the
 joining of two slices would find red.
 
@@ -72,6 +76,7 @@ from mtg_utils._guards import state as guards_state
 from mtg_utils._slice_kit import card as card_mod
 from mtg_utils._slice_kit import duckrun, gitutil, headchecks, isolation, roots, values
 from mtg_utils._slice_kit.roots import KitError
+from mtg_utils._xmage import compare as xmage
 
 SEND_BACK_CODE = 3
 NUMBER_MODS = re.compile(
@@ -79,6 +84,7 @@ NUMBER_MODS = re.compile(
 )
 LINKS = "mtg-utils/src/mtg_utils/_analysis/links/"
 CARD_IR = "mtg-utils/src/mtg_utils/_card_ir/"
+PHASE_PIN = "mtg-utils/src/mtg_utils/_phase.py"
 DATA = re.compile(r"mtg-utils/src/mtg_utils/data/.+")
 INVARIANT = "# invariant:"
 REPO = Path(".")
@@ -1088,6 +1094,28 @@ def sec7(base, head, files, out, wt):
     return L, "HARD", f"{len(miss)} untracked files"
 
 
+# ---------------------------------------------------------------- section 15
+def sec15(base, head, root):
+    """XMage's reading of the cards beside ours, before and after. SOFT: XMage is wrong as
+    often as we are, so a difference is the reviewer's to read and sends nothing back."""
+    L = [
+        "## 15. XMAGE'S READING (`xmage-kit compare`; soft, it sends nothing back)",
+        "",
+    ]
+    try:
+        found, lines = xmage.report(root, REPO, [base, head])
+    except Exception as e:  # soft: whatever goes wrong here is said and no more
+        NOT_CHECKED.append(f"XMage's reading: {e}")
+        return [*L, f"NOT LOOKED AT: {e}"], "NOT CHECKED", str(e)
+    L += lines
+    if not found:
+        return [*L, "", "PASS: nothing newly read otherwise than XMage"], "PASS", ""
+    said = (
+        f"{found} abilities newly read otherwise than XMage: the printed card decides"
+    )
+    return [*L, "", f"LOOK: {said}"], "LOOK", said
+
+
 # ---------------------------------------------------------------- the head's own checks
 def head_section(n, title, letter, ask):
     """What a check of ``headchecks`` found, as section ``n``; ``letter`` names its finding."""
@@ -1243,6 +1271,11 @@ def run(
             *(
                 [(14, lambda: head_section(14, "THE CHANGED TEST FILES", "k", own))]
                 if own
+                else []
+            ),
+            *(
+                [(15, lambda: sec15(base, head, root))]
+                if any(f.startswith(CARD_IR) or f == PHASE_PIN for f in files)
                 else []
             ),
             (3, lambda: sec3(base, head, files, OUTD, args)),
