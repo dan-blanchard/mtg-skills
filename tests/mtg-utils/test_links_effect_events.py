@@ -208,7 +208,7 @@ def test_the_table_names_each_kind_once_with_a_why():
 
 #: sha256 of data/effect_events.json (the review's T1: the table is pinned as the
 #: other inputs are; a change to a kind is a deliberate edit of this line)
-TABLE_SHA256 = "a3250cce938fd586fad23873866f371aa4ce4ad1dd8cc596cf2bb519957e7b43"
+TABLE_SHA256 = "f7a8a1ccf6f5225363e9fd884b14cacae874b610da2530f72d20348fe6b4f51b"
 
 
 def test_the_table_is_pinned():
@@ -246,6 +246,8 @@ def test_nothing_reads_the_number():
     # learned.py: the uses alone of an ability whose parked clause the ledger reads
     # cost_impact.py: how often a hideaway's card is played, no figure of this number
     assert readers("effect_events_impact") == [
+        # the word of a win that is won already, no figure
+        "_analysis/links/ability_classes.py",
         # the uses alone of an ability that taps its own card, which then is not crewed
         "_analysis/links/body_presence.py",
         "_analysis/links/cost_impact.py",

@@ -486,6 +486,28 @@ def _held_by_the_lock(card: dict, board: Board, a: ac.Ability, key: str) -> bool
     )
 
 
+def _lock_said_twice(
+    card: dict, read: Sequence[ac.Ability], a: ac.Ability, key: str
+) -> bool:
+    """Whether an earlier line of the face keeps the same creatures from attacking or
+    blocking, on the same condition: one lock ("can't attack you or block creatures you
+    control", which phase types as two statics)."""
+    if key != _LOCKS or a.unit < 0:
+        return False
+    said = lock_impact.kept_from(card, a.face, a.unit)
+    return said is not None and any(
+        one.face == a.face
+        and 0 <= one.unit < a.unit
+        and key in one.kinds
+        and lock_impact.kept_from(card, one.face, one.unit) == said
+        for one in read
+    )
+
+
+#: The learned kind of a lock.
+_LOCKS = "locks"
+
+
 def _permission_said_twice(
     row: dict, read: Sequence[ac.Ability], a: ac.Ability, key: str
 ) -> bool:
@@ -546,6 +568,8 @@ def _lines_of(card: dict, board: Board) -> tuple[LearnedLine, ...]:
             if _weighed_by_the_body(its_card, row, a, key):
                 continue
             if _held_by_the_lock(its_card, its_board, a, key):
+                continue
+            if _lock_said_twice(its_card, read, a, key):
                 continue
             kind = ac.LEARNED[key]
             if key == ac.ENERGY_LEFT:

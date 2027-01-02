@@ -51,6 +51,7 @@ from mtg_utils._analysis.links import cast_turn as ct
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import counter_impact as cn
 from mtg_utils._analysis.links import draw_impact as di
+from mtg_utils._analysis.links import effect_events_impact as ei
 from mtg_utils._analysis.links import fight_impact as fi
 from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import mana_use as mu
@@ -507,6 +508,15 @@ COUNTED_ELSEWHERE: dict[str, Elsewhere] = {
         "an ability that untaps the creature an Aura locks",
         "the lock, which falls on the turns they pay for it",
     ),
+    "N29": Elsewhere(
+        "an exhaust ability used once more",
+        "its own exhaust line, whose counted uses hold the second one (LOW: what it "
+        "gives the deck's other exhaust cards is in no figure)",
+    ),
+    "N30": Elsewhere(
+        "the leave to play the cards its own line marks",
+        "the cards that line exiles, counted as drawn (HIGH: one a turn is not asked)",
+    ),
 }
 #: The words of the lines left open by their typed shape (``families.unit_row``), one
 #: a shape: a payoff at the Nth counter, and a copy of a card that may be cast.
@@ -664,6 +674,7 @@ ZERO_ANSWERS = frozenset(
         bi.HANDED_ON,
         di.NEVER_DRAWN,
         di.LOOK_OF_A_CAST,
+        ei.WON_ALREADY,
         bi.PLAYER_BEARER,
         bi.HASTE_BY_ITS_BODY,
         bi.HASTE_AS_IT_DIED,
@@ -1532,6 +1543,39 @@ def _own_flash(u: dict) -> bool:
     )
 
 
+#: "You may activate exhaust abilities as though they haven't been activated".
+ONCE_MORE = "ActivateAsThoughUnactivated"
+
+
+#: "You may play a card from exile with a collection counter on it if it was exiled by
+#: an ability you controlled".
+PLAYS_ITS_MARKED = "LinkedCollectionCounterPlayPermission"
+MARKED = answers.MARKED
+
+
+def _plays_its_marked(u: dict, face_units: list[dict]) -> bool:
+    """Whether a permission to play the cards another line of the card exiles and marks
+    stands beside that line's figure, which counts those cards (CR 607.2a)."""
+    return u["mode"] == PLAYS_ITS_MARKED and any(
+        MARKED in o["typed"]
+        and any(lk["family"] == "draw" and lk["state"] == "sized" for lk in o["links"])
+        for o in face_units
+    )
+
+
+def _uses_its_own_again(u: dict, face_units: list[dict]) -> bool:
+    """Whether a permission to use exhaust abilities once more (CR 702.177a) stands on
+    a card whose own exhaust line has a figure by its own counted uses (G825 (1)): the
+    log counted the second use there. A card with the permission alone stays open."""
+    return u["mode"] == ONCE_MORE and any(
+        o["origin"] == "ability"
+        and "Exhaust" in o["deep"]
+        and o.get("counted")
+        and any(lk["state"] == "sized" for lk in o["links"])
+        for o in face_units
+    )
+
+
 #: The card itself cast again, from a graveyard or from exile.
 ITSELF_AGAIN = "static:GraveyardCastPermission/self"
 
@@ -1917,6 +1961,8 @@ def _turns_over(u: dict) -> bool:
     eff = {t for t in u["effects"] if t not in GLUE}
     # "transform this land, then untap it": it stands ready to attack
     readied = eff == {"Transform", "SetTapState"} and "SetTapState/Untap" in u["typed"]
+    # "remove an ice counter from it. Then if it has none, transform it": the step to it
+    readied = readied or eff == {"Transform", "RemoveCounter"}
     return (
         "Transform" in eff
         and (eff <= {"Transform"} | MOVE_WRAPPERS or readied)
@@ -1966,6 +2012,10 @@ def _no_value_kind(
         return ONE_INSTRUCTION_NO_VALUE[eff[0]]
     if _fuel(u, face_units):
         return "N10"
+    if _uses_its_own_again(u, face_units):
+        return "N29"
+    if _plays_its_marked(u, face_units):
+        return "N30"
     if eff == _CHOOSES_ONE and any("ChosenCard" in o["deep"] for o in face_units):
         return ONE_INSTRUCTION_NO_VALUE[CHOOSE]
     if (
@@ -2408,7 +2458,8 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     out += [
         Ability(face, -1, D, word, word) for face, word in card.get("open_faces") or ()
     ]
-    whole: set[tuple[str, int]] = set()  # the units the body reads, whole
+    # the units the body reads, whole, and the flash the ambush does
+    whole: set[tuple[str, int]] = set()
     for u in face_units:
         word = u.get("open")
         if word and not _rider_read(word, placed[(u["face"], u["unit"])]):
@@ -2459,6 +2510,13 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             continue
         if rules.owner_list and _keyword_rule(u, printed.get(u["face"], set())):
             out.append(Ability(u["face"], u["unit"], R, KEYWORD_RULE, KEYWORD_RULE))
+            continue
+        lent = u.get("variant") == am.ITS_OWN
+        ambush = _ambush_keyword(card, u["face"], _FLASH, rules) if lent else None
+        if ambush is not None:
+            # the flash a line gives its own card is what its ambush counts
+            out.append(replace(ambush, unit=u["unit"], keyword=""))
+            whole.add((u["face"], u["unit"]))
             continue
         own = [lk for lk in links if not lk.get("alongside")]
         a = _a_class(

@@ -1857,6 +1857,17 @@ def _two_ways(
     return out[0], out[1]
 
 
+def copy_share(card: dict) -> float:
+    """Of the uses a way of ``card`` is read on, the share that are a copy's: half on
+    the way that pays a price which copies the spell (casualty, CR 702.153a: the
+    original and its copy, :func:`_two_ways`), none on any other."""
+    own, way = split_id(str(card.get("oracle_id") or ""))
+    if way != PAID:
+        return 0.0
+    price = other_payment({**card, "oracle_id": own})
+    return 0.0 if price is None else 1 - 1 / (1 + int(price.copies))
+
+
 def _price_taken(card: dict, link: DeathLink) -> tuple[bool, float]:
     """``(is the price, share of the way's casts that make it)`` for ``link``."""
     own, way = split_id(str(card.get("oracle_id") or ""))
@@ -1978,6 +1989,7 @@ __all__ = [
     "card_cuts",
     "card_ways",
     "cast_on",
+    "copy_share",
     "count_spread",
     "extra_cost",
     "gift_kind",

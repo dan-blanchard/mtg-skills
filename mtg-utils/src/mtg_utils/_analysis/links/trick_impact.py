@@ -100,6 +100,7 @@ from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.colour_screw import cost_mana_value
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import (
     having,
     how_many,
@@ -151,7 +152,7 @@ from mtg_utils._card_ir.paid_costs import MODES, picks_of, split_id
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Iterable, Mapping, Sequence
+    from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 
     from mtg_utils._analysis.links.choices import Option
     from mtg_utils._analysis.links.impact import Board
@@ -337,6 +338,9 @@ SLOW_EVASION, SLOW_EVASION_ROW = (
 )
 _AVOIDS_BLOCKS = frozenset({"flying", "menace"})
 ALL_ONCE = "a pump of all your creatures: counted once a cast, its attackers in the row"
+#: Said on the figure of a pump of one creature type (:func:`_part_of_its_type`).
+TYPE_PART_LOW = "its type's part of your creatures is the average deck's, LOW"
+OF_ITS_TYPE = "a pump of one creature type: a pump of all, by their part of yours"
 #: A unit that takes the creature it pumps: no row reads a theft.
 _THEFT = "GainControl"
 TARGETS_ROW = "B6.2"
@@ -859,17 +863,46 @@ def _all_yours(held: list[BoostLink]) -> bool:
 def _for_all(link: BoostLink, card: dict) -> tuple[BoostLink, ...]:
     """The links of ``link``'s unit that raise EVERY creature of yours, or every
     attacking one, by a fixed amount of power for the turn or by their own power again
-    (:data:`_ITS_POWER_AGAIN`): a spell of the count of such pumps; none for a kind of
-    creature, one left out (but for one the same unit raises itself,
-    :func:`_with_the_one`), an X or counted amount, toughness alone."""
+    (:data:`_ITS_POWER_AGAIN`): a spell of the count of such pumps, and one that raises
+    a creature type alone (:func:`_of_a_type`, for its part of them); none for one left
+    out (but for one the same unit raises itself, :func:`_with_the_one`), an X or
+    counted amount, toughness alone."""
     pump = _wide_pump(link, card) if link_word(link) == ONE_TURN_WORD else ()
+    if not pump and _of_a_type(link):
+        pump = _wide_pump(link, card, reached=_of_a_type)
     counted = all(
         lk.who == _GROUP
-        and (lk.narrowed in ((), (_ATTACKING,)) or _with_the_one(lk, card))
+        and (
+            lk.narrowed in ((), (_ATTACKING,))
+            or _of_a_type(lk)
+            or _with_the_one(lk, card)
+        )
         and lk.amount in (_FIXED, "")
         for lk in pump
     )
     return pump if counted and (_raise_of_all(pump) or _again(pump)) else ()
+
+
+def _of_a_type(link: BoostLink) -> bool:
+    """Whether a pump-all raises the creatures of one creature type ("Vampire creatures
+    you control get +2/+0")."""
+    return (
+        link.who == _GROUP
+        and link.side == _YOURS
+        and len(link.narrowed) == 1
+        and having.is_creature_type(link.narrowed[0])
+    )
+
+
+def _part_of_its_type(link: BoostLink, card: dict, board: Board) -> float:
+    """The part of your creatures a pump of one creature type reaches: those of the
+    type among yours on the turns the card is cast, in the average deck of the sets
+    that play it (``having.hitter_share``). LOW: who plays it holds more of them."""
+    (kind,), home = link.narrowed, ck.at_home(card, board)
+    rows = bi.arrival_rows(card, board)
+    seen = sum(a for _turn, a in rows)
+    there = sum(a * (having.hitter_share(kind, t, home) or 0.0) for t, a in rows)
+    return there / seen if seen else 0.0
 
 
 def _with_the_one(link: BoostLink, card: dict) -> bool:
@@ -930,7 +963,8 @@ def _of_all(
     """The reading of a spell that pumps every creature of yours (:func:`_for_all`): the
     row counted on such spells, ONCE a cast whatever it reaches, your creatures kept by
     the toughness it gives; one mode of a modal spell whole, for it is counted where
-    the mode is the one read; a keyword alone, the parts it brings."""
+    the mode is the one read; a keyword alone, the parts it brings; a pump of one
+    creature type, the part of it its creatures are (:func:`_part_of_its_type`)."""
     row, *rows = _row_of_all(pump, face_types(card, link.card), board)
     got = _read(link, card, board, row, _given_by(pump))
     kept = got.kept
@@ -953,10 +987,19 @@ def _of_all(
         rows.append(ALL_POISON_ROW)
     if link.key_units > 1:
         rows.append(MODAL_ROW)
+    part = 1.0
+    if _of_a_type(pump[0]):  # a spell's pump is of one type, or of all
+        part = _part_of_its_type(pump[0], card, board)
+        got = replace(
+            got,
+            inputs=(*got.inputs, (OF_ITS_TYPE, STATED)),
+            marks=(*got.marks, TYPE_PART_LOW),
+        )
     got = replace(
         got,
-        kept=kept,
-        damage=0.0 if "infect" in kws else got.damage,
+        kills=got.kills * part,
+        kept=kept * part,
+        damage=0.0 if "infect" in kws else got.damage * part,
         marks=(*got.marks, ALL_ONCE),
     )
     for name in rows:
@@ -1845,12 +1888,15 @@ def _all_but(link: BoostLink) -> float | None:
     return having.creature_share(link.narrowed[0], 1) if left_out else None
 
 
-def _wide_pump(link: BoostLink, card: dict) -> tuple[BoostLink, ...]:
+def _wide_pump(
+    link: BoostLink, card: dict, *, reached: Callable[[BoostLink], bool] | None = None
+) -> tuple[BoostLink, ...]:
     """The links of ``link``'s unit that :func:`_wide` reads as its pump: a
     pump-all's where the unit has one (its riders on fewer creatures left out:
     reads low), else the ones on one creature; none where the unit is no instant's
     or sorcery's, shares its cast with a removal, or has only links outside the
-    reading (a condition, a type of creature, a parked one)."""
+    reading (a condition, a type of creature, a parked one). With ``reached``, the links
+    of that reach alone."""
     pop = trick_inputs()["population"]
     types = set(face_types(card, link.card))
     if (
@@ -1875,6 +1921,8 @@ def _wide_pump(link: BoostLink, card: dict) -> tuple[BoostLink, ...]:
     ones = tuple(
         lk for lk in held if lk.who == _ONE and lk.side in _SIDES and not lk.narrowed
     )
+    if reached is not None:
+        return tuple(lk for lk in held if reached(lk))
     # a second pick is another creature: never summed with the first
     return tuple(lk for lk in held if _reaches(lk)) or (
         tuple(lk for lk in ones if not lk.others) or ones
@@ -2276,6 +2324,7 @@ __all__ = [
     "KEPT_UNIT",
     "KILLS_UNIT",
     "LOWERED_UNIT",
+    "TYPE_PART_LOW",
     "Trick",
     "Tricks",
     "face_types",

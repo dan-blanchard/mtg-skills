@@ -70,6 +70,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     chosen_x_sign,
     effect_player_reach,
     effect_wrapper_field,
+    filter_core_types,
     fixed_count,
     granted_mills,
     iter_typed_nodes,
@@ -103,8 +104,12 @@ FIXED = "fixed"
 X_AMOUNT = "x"
 #: phase's X paid for the permanent's spell, which its enters ability reads.
 _X_PAID = "CostXPaid"
-#: Half a library (phase's ``DivideRounded``).
+#: Half a library (phase's ``DivideRounded``): :attr:`MillLink.parts`.
 HALF = "half"
+#: Every card a library shows until one of a kind, that one too
+#: (:attr:`MillLink.until`; phase's ``RevealUntil``, CR 701.20a).
+UNTIL = "RevealUntil"
+RULE_REVEAL = "CR 701.20a"
 #: Any other amount: a count of something, a multiple of another mill.
 COUNTED = "counted"
 
@@ -158,6 +163,12 @@ class MillLink:
     counts: str = ""
     #: :data:`FIXED`, :data:`X_AMOUNT`, :data:`HALF` or :data:`COUNTED`.
     how_many: str = FIXED
+    #: Of a :data:`HALF`: how many parts the library is cut into, and whether the one
+    #: milled is rounded up.
+    parts: int = 0
+    rounds_up: bool = False
+    #: Of an :data:`UNTIL`: the card types the reveal stops at.
+    until: tuple[str, ...] = ()
     #: For a look whose rest goes to your graveyard ("put the rest into your
     #: graveyard": a ``Dig``'s ``rest_destination``): the most cards it keeps and which
     #: they may be (``draws.take_arms``); 0 for a mill.
@@ -325,6 +336,56 @@ def _how_many(node: TypedMirrorNode) -> tuple[int | None, str]:
     return None, COUNTED
 
 
+def _a_part(node: TypedMirrorNode) -> dict[str, Any]:
+    """Into how many parts a mill cuts the library ("half their library, rounded
+    down"), and which way it rounds."""
+    count = getattr(node, "count", None)
+    of = getattr(getattr(count, "inner", None), "qty", None)
+    if tag_of(count) != "DivideRounded" or getattr(of, "zone", None) != "Library":
+        return {}
+    return {
+        "parts": getattr(count, "divisor", 0),
+        "rounds_up": getattr(count, "rounding", None) == "Up",
+    }
+
+
+def _all_to_the_graveyard(node: object) -> bool:
+    """Whether a reveal "until they reveal a land card" puts every card it showed, the
+    last one too, into the graveyard: a mill of a length the library decides."""
+    return tag_of(node) == UNTIL and {
+        getattr(node, "kept_destination", None),
+        getattr(node, "rest_destination", None),
+    } == {_GRAVEYARD}
+
+
+def _reveals(
+    tree: ConceptTree, unit: AbilityUnit, base: MillLink, nodes: list[Any]
+) -> list[MillLink]:
+    """The reveals of each opponent's library that end in that player's graveyard
+    (:func:`_all_to_the_graveyard`)."""
+    wrapper = getattr(unit.node, "execute", None) or unit.node
+    each = getattr(wrapper, "player_scope", None)
+    theirs = (each if isinstance(each, str) else tag_of(each)) == "Opponent"
+    return [
+        replace(
+            base,
+            verb=UNTIL,
+            rule=RULE_REVEAL,
+            option=option_of(tree, unit, node=node),
+            side="theirs" if theirs else "",
+            how_many=UNTIL,
+            until=filter_core_types(getattr(node, "filter", None)),
+            conditional=_stated_condition(tree, node),
+            **{
+                **_record_facts(tree, node),
+                "opponent_decides": _decided(tree, node),
+            },
+        )
+        for node in nodes
+        if _all_to_the_graveyard(node)
+    ]
+
+
 #: The card itself, the one creature a narrowed count is sure of (Coral Colony).
 ITSELF = "itself"
 #: The card's own printed power (Veteran Ice Climber).
@@ -457,6 +518,7 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[MillLi
                 event_player=event_player,
                 count=count,
                 how_many=how_many,
+                **_a_part(node),
                 counts=_counts_what(tree, node) if how_many == COUNTED else "",
                 granted=id(node) in granted,
                 replacement=unit.origin == "replacement",
@@ -517,6 +579,7 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[MillLi
             )
         )
     out += _piles(tree, unit, base, nodes)
+    out += _reveals(tree, unit, base, [n for n in nodes if id(n) not in paid])
     return [_as_it_enters(unit, link) for link in out]
 
 
@@ -635,6 +698,7 @@ __all__ = [
     "HALF",
     "MILL",
     "RULE_MILL",
+    "UNTIL",
     "X_AMOUNT",
     "MillLink",
     "card_mill_links",

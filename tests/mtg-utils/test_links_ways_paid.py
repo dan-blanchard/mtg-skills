@@ -10,6 +10,7 @@ from mtg_utils._analysis import value_readout as vr
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import mill_impact as mm
 from mtg_utils._analysis.links import save_impact, ways
 from mtg_utils._card_ir.trees import trees_for
 
@@ -166,8 +167,16 @@ def test_a_coverage_row_holds_both_ways_figures_added() -> None:
     assert im.impact(card, im.LIMITED, "theirs")[0] > value
 
 
-def test_a_bigger_way_with_no_number_never_lowers_the_plain_card() -> None:
-    """Half a library has no number: the kicked casts mill the plain eight."""
+def test_a_bigger_way_with_no_number_never_lowers_the_plain_card(monkeypatch) -> None:
+    """Were half a library no number, the kicked casts would mill the plain eight."""
+    unread = mm.zero_word
+    monkeypatch.setattr(
+        mm,
+        "zero_word",
+        lambda card, link, board: (
+            mm.HALF_LIBRARY if link.parts else unread(card, link, board)
+        ),
+    )
     card = _card("Maddening Cacophony")
     family = next(f for f in fm.FAMILIES if f.name == "mill")
     for board in (im.LIMITED, im.BRAWL):
@@ -176,8 +185,17 @@ def test_a_bigger_way_with_no_number_never_lowers_the_plain_card() -> None:
         alone = {f.part: f.value for f in family.read(plain, board, None)}
         read = {f.part: f.value for f in fm.figures_by_way(family, split, None)}
         assert read["theirs"] == pytest.approx(alone["theirs"])
-        assert _figure("Maddening Cacophony", "mill", "theirs", board) == read["theirs"]
         assert fm.floored(family, split)[1]
+
+
+def test_the_kicked_casts_mill_half_of_what_is_left() -> None:
+    """.78 casts of eight cards, and about one in six of them kicked, from turn 6 on:
+    half of 27 and fewer, rounded up, so some five cards more each."""
+    card = _card("Maddening Cacophony")
+    family = next(f for f in fm.FAMILIES if f.name == "mill")
+    split = ways.card_ways(card, im.LIMITED)
+    assert not fm.floored(family, split)[1]
+    assert 6.6 < _figure("Maddening Cacophony", "mill", "theirs", im.LIMITED) < 7.5
 
 
 # invariant: a kicker of {X} is nobody's to count

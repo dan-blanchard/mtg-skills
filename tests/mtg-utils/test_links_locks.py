@@ -87,7 +87,8 @@ def test_an_aura_lock_is_one_event_a_cast(name, board, attack, block, blanked, t
     ("name", "word"),
     [
         ("Ghostly Prison", lki.TAX),
-        ("Kulrath Knight", lki.GROUP_STATIC),
+        # whom it holds no share of the board counts
+        ("Eriette of the Charmed Apple", lki.GROUP_STATIC),
         ("Bedlam", lki.SYMMETRIC),
         ("Glacial Chasm", lki.OWN_LOCK),
         ("Onakke Oathkeeper", lki.CONDITION),
@@ -102,8 +103,6 @@ def test_an_aura_lock_is_one_event_a_cast(name, board, attack, block, blanked, t
         ("Sugar Coat", lki.ENDS_CREATURE),
         # the opponent may pay to destroy the Aura
         ("Detention Vortex", lki.OPPONENT_DECIDES),
-        # "can't attack you" binds the opponents' creatures alone: the group word
-        ("Sandwurm Convergence", lki.GROUP_STATIC),
         ("Nils, Discipline Enforcer", lki.TAX),
         ("Toxicrene", lki.LANDS_LOCKED),
     ],
@@ -135,6 +134,11 @@ def test_a_steal_by_designation_is_stolen():
 def test_a_cant_attack_you_group_static_binds_the_opponents_alone():
     (link,) = lk.card_lock_links(test_card("Sandwurm Convergence"))
     assert (link.held, link.side) == (lk.STATIC, "theirs")
+    # those that fly as it comes: .15 of theirs (1.4 to 3.6 by turn), .56 casts
+    board = _BOARDS["limited"]
+    got = lki.creatures_locked(test_card("Sandwurm Convergence"), board)
+    assert 0.1 < got.attack < 0.35
+    assert got.turns == got.block == 0
 
 
 def test_either_sides_lock_is_counted_on_theirs_and_yours_is_apart():

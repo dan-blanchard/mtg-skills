@@ -209,10 +209,8 @@ def test_a_life_link_of_its_own_reads_no_life_kept():
         ("Adanto Vanguard", si.GIVES_UP),
         # its own body for a turn is saved in that body's turns (p4-worth-1)
         ("Gideon, Ally of Zendikar", si.ITS_OWN_BODY),
-        ("Basri, Tomorrow's Champion", si.WHEN),
         ("Blizzard Brawl", si.NOT_INSTANT),
         ("Legolas's Quick Reflexes", si.WITH_LEAVE),
-        ("Fog", si.FOG),
         ("Crumb and Get It", si.CONDITIONAL),
     ],
 )

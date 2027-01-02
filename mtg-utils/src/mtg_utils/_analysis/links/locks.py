@@ -72,10 +72,12 @@ from mtg_utils._analysis.links.taps import (
 from mtg_utils._card_ir.crosswalk.protection import _taxes_attacks_on_you
 from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
+    filter_core_types,
     iter_static_defs,
     list_field,
     memo_on,
     or_arms,
+    static_mode_field,
     static_mode_tag,
     tag_of,
 )
@@ -271,12 +273,29 @@ class LockLink:
     own_use: Use | None = None
 
 
+def _spares_yours(static: object) -> bool:
+    """Whether a static lets its creatures block only creatures that aren't yours
+    ("Creatures with flying can't ... block creatures you control"): your opponents'
+    alone block yours (CR 509.1a), so those can't block at all."""
+    if static_mode_tag(static) != "BlockRestriction":
+        return False
+    blocked = static_mode_field(static, "filter")
+    yours = getattr(blocked, "filter", None) if tag_of(blocked) == "Not" else None
+    return (
+        filter_core_types(yours) == ("Creature",)
+        and getattr(yours, "controller", None) == "You"
+        and not list_field(yours, "properties")
+    )
+
+
 def _what(static: object) -> str:
     """What a static restricts: its combat mode, or every ability where it
     removes them; ``""`` for anything else."""
     mode = static_mode_tag(static) or ""
     if mode in _MODES:
         return _MODES[mode]
+    if _spares_yours(static):
+        return BLOCK
     mods = getattr(static, "modifications", None)
     if isinstance(mods, (list, tuple)) and any(tag_of(m) == _BLANK for m in mods):
         return ABILITIES
@@ -408,8 +427,9 @@ def _static_links(
             facts["side"] = "theirs"
             # one cast is this arm or the boost's, as an Aura's two uses are
             arm = whose_creature(tree, yours=False)
-        if facts["side"] == "each" and isinstance(
-            getattr(static, "attack_defended", None), str
+        if facts["side"] == "each" and (
+            isinstance(getattr(static, "attack_defended", None), str)
+            or _spares_yours(static)
         ):
             facts["side"] = "theirs"
         out.append(

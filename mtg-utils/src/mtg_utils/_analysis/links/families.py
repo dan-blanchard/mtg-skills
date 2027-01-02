@@ -317,6 +317,8 @@ ARRIVAL_ATTACK = "arrival attack (one opponent)"
 GRAVEYARD_CARDS = "cards moved from a graveyard"
 #: The counter number's unit (``counter_impact.spells_stopped``).
 SPELLS_STOPPED = "opposing spells stopped"
+#: The counter number's count beside it (``counter_impact.abilities_countered``).
+ABILITIES_COUNTERED = "opposing abilities countered"
 #: The arrivals number's unit (events; the arriving card's worth kept beside, never
 #: summed: the owner's decision 6). No family reads it yet.
 ARRIVALS = "arrivals"
@@ -428,6 +430,7 @@ UNITS: tuple[str, ...] = (
     LIFE_POINTS,
     GRAVEYARD_CARDS,
     SPELLS_STOPPED,
+    ABILITIES_COUNTERED,
     ARRIVALS,
     WIN_POINTS,
     ANSWERS_STOPPED,
@@ -947,7 +950,21 @@ def _counter_value(
         if inferred.value:
             note(COUNTER_INPUT[inferred.status])
             return inferred.value
+    abilities = cn.abilities_countered(card, link, board)
+    if abilities:
+        note(QUICK)
+        return abilities
     return got.value
+
+
+def _counter_parts(
+    card: dict, link: CounteringLink, side: str | None, board: Board
+) -> tuple[LinkPart, ...]:
+    """A counter's one part: the spells it stops, or the abilities it counters."""
+    if abilities := cn.abilities_countered(card, link, board):
+        return (("", ABILITIES_COUNTERED, abilities),)
+    value = _counter_value(card, link, side, board, lambda _name: None)
+    return (("", SPELLS_STOPPED, value),)
 
 
 def _phased(card: dict, side: str | None) -> tuple[DeathLink, ...]:
@@ -1821,6 +1838,9 @@ def _boost_read(
     )
     status = trick.status or None
     told = (fed.TALLIED, fed.TALLIED_LOW)
+    of_type = tuple(
+        dict.fromkeys(m for p in trick.parts for m in p.marks if m == tr.TYPE_PART_LOW)
+    )
     # a one-turn link's word is the trick number's (slice B4) or the ability
     # number's (slice B5), never the points' kind word
     words = tuple(
@@ -1853,13 +1873,20 @@ def _boost_read(
             ability.status if ability.asked else None,
             (ABILITIES_MANA_INFO,),
         ),
-        Figure("theirs, killed by a trick", trick.kills, CREATURES_REMOVED, status),
-        Figure("yours, kept by a trick", trick.kept, CREATURES_KEPT, status),
+        Figure(
+            "theirs, killed by a trick",
+            trick.kills,
+            CREATURES_REMOVED,
+            status,
+            of_type,
+        ),
+        Figure("yours, kept by a trick", trick.kept, CREATURES_KEPT, status, of_type),
         Figure(
             "theirs, a trick's damage",
             trick.damage + ability.damage,
             LIFE_POINTS,
             status or (ability.status if ability.damage else None),
+            of_type,
         ),
         Figure(
             "yours, a trick's lifelink",
@@ -1954,7 +1981,11 @@ def _protection_read(
             got.yours,
             WIN_POINTS,
             got.status or None,
-            (*got.words, *pi.tallied_words(card, board)),
+            (
+                *got.words,
+                *pi.tallied_words(card, board),
+                *(m for m in got.marks if m == sv.COUNTED_A_MOST),
+            ),
         ),
         Figure("split", got.split, WIN_POINTS, pi.STATED, (pi.SPLIT_INFO,)),
         Figure(
@@ -1993,7 +2024,7 @@ def _protection_read(
             got.kept,
             CREATURES_KEPT,
             got.kept_status if got.kept else None,
-            (SAVE_INFO,),
+            (SAVE_INFO, *(m for m in got.marks if m == sv.COUNTED_A_MOST)),
         ),
         Figure(
             "theirs, killed in the saved combat",
@@ -2614,6 +2645,17 @@ def _counter_read(
         for name, part, part_status in parts
         if part.lower_end is not None and part.lower_end != part.value
     ]
+    figures += [
+        Figure(
+            "abilities",
+            value,
+            ABILITIES_COUNTERED,
+            QUICK,
+            cn.ability_words(link),
+        )
+        for link in co.card_stack_links(card)
+        if (value := cn.abilities_countered(card, link, board))
+    ]
     return tuple(figures)
 
 
@@ -2912,7 +2954,7 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "countering",
-        units=(SPELLS_STOPPED,),
+        units=(SPELLS_STOPPED, ABILITIES_COUNTERED),
         label="counterspells",
         built=lambda card, _side: co.card_stack_links(card),
         # every link is counted, each read 0 with its word where the number does
@@ -2924,6 +2966,11 @@ FAMILIES: tuple[Family, ...] = (
         used=lambda card, link, _side, board: cn.held_stops(card, link, board),
         unit=_own_unit,
         read=_counter_read,
+        parts=_counter_parts,
+        worth=lambda card, link, _side, board: (
+            not cn.abilities_countered(card, link, board)
+        ),
+        learned=lambda _link, _part: "abilities countered",
     ),
     Family(
         "enters",
@@ -4380,7 +4427,17 @@ def _handed_keyword(node: object) -> str:
     return "vehicles" if kinds == ["Vehicle"] and not zones else ""
 
 
-def _static_variant(node: object, origin: str) -> str:
+def _cant_transform(node: object) -> bool:
+    """Whether a static says the card itself can't transform. Only a double-faced
+    permanent can (CR 701.27a), so on a card of one face it is about other creatures
+    ("Non-Human Werewolves you control can't transform"), whom the tree leaves out."""
+    return (
+        str(getattr(getattr(node, "mode", None), "inner", "")) == "CantTransform"
+        and tag_of(getattr(node, "affected", None)) == "SelfRef"
+    )
+
+
+def _static_variant(node: object, origin: str, *, two_faced: bool = False) -> str:
     """Whom a static or a replacement binds, where its class name says it wrong
     (``learned_lines.json``' ``<kind>/<variant>``), else ``""``."""
     mode = getattr(node, "mode", None)
@@ -4410,8 +4467,10 @@ def _static_variant(node: object, origin: str) -> str:
         return "yours" if bound == "You" else ""
     if key == "Other" and _on_the_enchanted(node):
         return str(getattr(mode, "inner", ""))
+    if key == "Other" and not two_faced and _cant_transform(node):
+        return "CantTransform/others"
     if mode == "Continuous" and origin == "static":
-        return _handed_keyword(node)
+        return am.ITS_OWN if am.gives_itself_flash(node) else _handed_keyword(node)
     if origin == "replacement":
         effect = getattr(getattr(node, "execute", None), "effect", None)
         state = (
@@ -4610,7 +4669,9 @@ def unit_row(
         "shield": unit.origin == "replacement"
         and replacement_shield_kind(node) is not None,
         "optional": bool(getattr(node, "optional", False)),
-        "variant": _static_variant(node, unit.origin),
+        "variant": _static_variant(
+            node, unit.origin, two_faced=len(phase_face_names(tree.oracle_id)) > 1
+        ),
         "yours_too": unit.origin == "static" and _binds_you_too(node),
         "animates": _animates(unit),
         "turns_itself": _turns_itself(unit),
@@ -5230,6 +5291,10 @@ def card_row(
         body_slots += _body_slots(made[ti])
         for idx, unit in enumerate(tree.units):
             units.append(unit_row(tree, ti, idx, unit, is_face=is_face))
+            # how often it is used is the log's own count of this very line
+            units[-1]["counted"] = own_counts.is_counted(
+                card, f"{tree.name}|{idx}", board
+            )
             if (ti, idx) in opened:
                 units[-1]["open"] = opened[ti, idx].word
         if is_face:

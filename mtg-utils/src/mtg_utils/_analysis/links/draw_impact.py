@@ -1031,9 +1031,10 @@ def _sought_unread(link: DrawLink, before: float, n: int) -> float:
     return got / asks * qp.factor(qp.row(NARROWED_ROW))
 
 
-def _library(board: Board, turn: int) -> int:
-    """The cards left in your library on own turn ``turn``: the deck less the starting
-    hand and a card a turn (CR 100.2b, 103.5, 903.5a: row SL.1's ``library``)."""
+def library_left(board: Board, turn: int) -> int:
+    """The cards of a library on own turn ``turn``, yours or an opponent's: the deck
+    less the starting hand and a card drawn each turn (CR 100.2b, 103.5, 903.5a: row
+    SL.1's ``library``). What was milled or drawn besides is left out: HIGH."""
     row = qp.row(SOUGHT_ROW)["library"]
     return max(0, int(row[board.name]) - int(row["hand"]) - turn)
 
@@ -1402,7 +1403,7 @@ def comes(link: DrawLink, board: Board, turn: int) -> float:
         return share * there
     if _seeks(link):
         size = _sought_unread if _sought_apart(link) else _sought
-        return share * (size(link, 0.0, _library(board, turn)) or 0.0)
+        return share * (size(link, 0.0, library_left(board, turn)) or 0.0)
     return share * (_on_top(link) if link.top_is else 1.0)
 
 
@@ -2346,7 +2347,7 @@ def _over_a_game(
                 found = _own_copies(link, before, card, board)
             else:
                 size = _sought_unread if apart else _sought
-                found = size(link, before, _library(board, turn)) or 0.0
+                found = size(link, before, library_left(board, turn)) or 0.0
             if again:
                 before += count
             part = got._replace(

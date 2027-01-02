@@ -857,6 +857,21 @@
    "on_its_host": 0,
    "host_why": "chosen: an Aura that says its creature can't transform (Bound by Moonsilver) is laid on the best creature they have, which hardly ever is one that transforms (errs low in a set of creatures that do)"
   },
+  "static:Other/CantTransform/others": {
+   "name": "keeps creatures from transforming while it stays",
+   "group": "rules",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "replacement:RemoveAllDamage": {
+   "name": "damage dealt to it heals the damage it took before",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "turns",
+   "reads": [
+    "RemoveAllDamage"
+   ]
+  },
   "moves-equipment": {
    "name": "moves an Equipment or Aura of yours to a creature without its equip cost",
    "group": "extra",
@@ -888,6 +903,12 @@
    "name": "taps itself, or other permanents of yours for what the line does next",
    "group": "drawback",
    "side": "drawback",
+   "measure": "events"
+  },
+  "abilities-countered": {
+   "name": "counters an opponent's ability",
+   "group": "limits",
+   "side": "benefit",
    "measure": "events"
   },
   "opponents-taxed": {
@@ -1256,6 +1277,8 @@
   "static:CantBeBlockedByMoreThan": "static:CantBeBlockedByMoreThan",
   "static:BlockRestriction/self": "static:BlockRestriction/self",
   "static:Other/CantTransform": "static:Other/CantTransform",
+  "static:Other/CantTransform/others": "static:Other/CantTransform/others",
+  "replacement:RemoveAllDamage": "replacement:RemoveAllDamage",
   "replacement:SetTapState/untapped": "replacement:SetTapState/untapped",
   "replacement:SetTapState/tapped": "replacement:SetTapState/tapped",
   "static:CantBeBlocked": "static:CantBeBlocked",
@@ -1359,6 +1382,7 @@
   "SetTapState/Tap": "SetTapState/Tap",
   "SetTapState/Untap": "Untap",
   "opponents taxed": "opponents-taxed",
+  "abilities countered": "abilities-countered",
   "power lowered": "power-lowered",
   "price": "",
   "PutCounter/stun": "PutCounter/stun",

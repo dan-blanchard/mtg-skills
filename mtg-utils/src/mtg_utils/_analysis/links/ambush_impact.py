@@ -64,7 +64,11 @@ from mtg_utils._analysis.links.impact import (
     stays_as,
 )
 from mtg_utils._analysis.links.trick_impact import other_families
-from mtg_utils._card_ir.crosswalk.reads import normalised_keyword_name
+from mtg_utils._card_ir.crosswalk.reads import (
+    granted_keyword_names,
+    normalised_keyword_name,
+    tag_of,
+)
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -134,7 +138,9 @@ _ASKED_ROW = "R2A.flash.s3"
 ASKED_FLASH = "flash where the card asks for something: the counted share of its casts"
 POOLED = "its band's cell is thin: the pooled row's events, the band's own share (M-F)"
 
-_FLASH = "flash"
+FLASH = "flash"
+#: How a unit row names the static that gives its own card flash.
+ITS_OWN = "its own flash"
 #: How a counter comes with the creature's own cast (a ward's is its keyword).
 _OWN_CAST = frozenset({"triggered:enters", "triggered:cast_spell"})
 _MAIN = "MAIN"
@@ -179,13 +185,28 @@ class Ambush:
         return max(self.kills, self.life)
 
 
+def gives_itself_flash(static: object) -> bool:
+    """Whether a static gives its own card flash ("This creature has flash as long as
+    you control a Desert"): it may be cast at instant speed while that holds."""
+    return tag_of(getattr(static, "affected", None)) == "SelfRef" and (
+        granted_keyword_names(static) == {FLASH}
+    )
+
+
 def asked_flash(card: dict) -> tuple[str, int] | None:
     """What the front face asks to be there to be cast as though it had flash (CR
-    702.8a; phase's casting option), ``None`` for none or one nobody counts."""
+    702.8a; phase's casting option), or for a line of its own to give it flash
+    (:func:`gives_itself_flash`), ``None`` for none or one nobody counts."""
     from mtg_utils._analysis.links.ways import ask
 
     front = _front_tree(card)
-    options = front.card_flash_options if front is not None else ()
+    if front is None:
+        return None
+    lent = (u.node for u in front.units if u.origin == "static")
+    options = (
+        *front.card_flash_options,
+        *(getattr(s, "condition", None) for s in lent if gives_itself_flash(s)),
+    )
     return ask(options[0]) if len(options) == 1 and options[0] is not None else None
 
 
@@ -199,7 +220,7 @@ def flash_face(card: dict) -> str:
         (
             t.name
             for t in trees
-            if _FLASH in {normalised_keyword_name(k) for k in t.card_keywords}
+            if FLASH in {normalised_keyword_name(k) for k in t.card_keywords}
         ),
         front.name if front is not None and asked_flash(card) else "",
     )
@@ -236,7 +257,7 @@ def ambush_row(card: dict) -> tuple[str, str, frozenset[str]]:
     the other families with a link on its face): M-F's population rules."""
     body = usual(card_body(card))
     front = _front_tree(card)
-    flash = _FLASH in body.keywords or asked_flash(card) is not None
+    flash = FLASH in body.keywords or asked_flash(card) is not None
     if front is None or not body.creature or not flash:
         return "", NONCREATURE, frozenset()
     face = front.name

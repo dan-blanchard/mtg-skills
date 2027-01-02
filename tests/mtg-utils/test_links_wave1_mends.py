@@ -168,8 +168,8 @@ def test_the_level_and_its_price_are_the_cards_own():
 
 
 def test_each_answer_is_its_own_effects():
-    """A +1/+1 counter's number does not answer for the keyword counter beside it, nor a
-    haste grant for the charge counters of the same line."""
+    """A +1/+1 counter's number does not answer for the keyword counter beside it. The
+    charge counters a taken Spacecraft holds until the turn ends are the take's."""
 
     def silent(card: dict, unit: int) -> tuple[str, ...]:
         row = next(u for u in fm.card_row(card, LIMITED)["units"] if u["unit"] == unit)
@@ -178,7 +178,7 @@ def test_each_answer_is_its_own_effects():
 
     marvel = testkit.test_card("Captain Marvel, Earth's Protector")
     assert silent(marvel, 0) == (answers.KEYWORD_PUT,)
-    assert "PutCounter/other" in silent(testkit.test_card("Systems Override"), 0)
+    assert not silent(testkit.test_card("Systems Override"), 0)
     # a keyword counter whose keyword a rent reads is answered
     assert not silent(testkit.test_card("Acrobatic Cheerleader"), 0)
 

@@ -501,6 +501,36 @@ def _own_casts(link: CounteringLink, board: Board) -> float | None:
     return own_casts.in_all(board) if link.delivery in _BY_ITS_CAST else None
 
 
+#: Said on the figure of a spell that counters abilities and names no target.
+ABILITY_SELDOM = (
+    "a spell with no target, cast for what else it does: "
+    "an ability is seldom there, HIGH"
+)
+
+
+def ability_words(link: CounteringLink) -> tuple[str, ...]:
+    """The words of :func:`abilities_countered`'s figure for ``link``."""
+    untargeted = link.delivery == _SPELL and not link.targeted
+    return (ABILITY_SELDOM,) if untargeted else ()
+
+
+def abilities_countered(card: dict, link: CounteringLink, board: Board) -> float:
+    """The opposing abilities a card that counters no spell (:data:`ABILITIES`) counters
+    over a game on ``board``, per seen copy: one a cast. A spell with a target waits for
+    its ability (CR 601.2c); one that names none may be cast where no ability is, so one
+    a cast is HIGH for it (:func:`ability_words`). A permanent that counters one as it
+    enters may come without (CR 603.3d): at the one condition value, stated, LOW for a
+    player who holds it back. What the ability's permanent loses beside is unread (LOW).
+    0 for any other delivery."""
+    word = link_word(link, _group_of(card, (link,)), board)
+    if word != ABILITIES or link.delivery not in _BY_ITS_CAST:
+        return 0.0
+    casts = _own_casts(link, board)
+    if casts is None:
+        casts = cast_by(printed_value(card), board, stays_as(card))
+    return casts if link.delivery == _SPELL else casts * board.conditional
+
+
 def _is_counted(link: CounteringLink) -> bool:
     """Whether the line's own count takes the place of our reading of its uses."""
     return link.own_use is not None and link.own_use.holds
@@ -1187,6 +1217,8 @@ __all__ = [
     "CounterStopped",
     "Curve",
     "Part",
+    "abilities_countered",
+    "ability_words",
     "arm_shares",
     "cell_supported",
     "counter_cost",

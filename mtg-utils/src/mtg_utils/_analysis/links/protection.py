@@ -689,8 +689,13 @@ def _save_links(tree: ConceptTree) -> list[ProtectionLink]:
         # a save's own ``target`` is a chosen target where it holds one
         # (``reads.effect_targets``: "Regenerate each creature you control" is
         # typed as "Regenerate target creature", told apart by its population mark)
-        chosen = site.filt is getattr(site.node, "target", None) and effect_targets(
-            site.unit.node, site.node, site.unit
+        # A shield says itself when it is for every one its filter names ("prevent all
+        # damage that would be dealt to creatures you control this turn").
+        every = tag_of(getattr(site.node, "recipient_scope", None)) == "All"
+        chosen = (
+            not every
+            and site.filt is getattr(site.node, "target", None)
+            and effect_targets(site.unit.node, site.node, site.unit)
         )
         protects = _protects(site.who, site.filt, chosen=chosen)
         facts = _base(tree, i, site.unit, site.node)

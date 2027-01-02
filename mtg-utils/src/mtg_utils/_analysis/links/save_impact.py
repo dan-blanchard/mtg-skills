@@ -54,6 +54,11 @@ READ AT THE ROW, NOT COUNTED IN IT (quick pass): a mode, a group, a face behind 
 front, a cast that gives something up (:func:`_alone_row`), and a save the card brings
 as it is cycled, by its cyclings (:func:`_cycled_cell`). WHAT STANDS BESIDE THE SAVE on
 the same creature for the turn is in the row (:func:`holds_beside`).
+
+A SAVE BY THE TURNS IT IS THERE (:func:`_its_turns`): one that lasts while its card
+stays, one given for good, one a chapter or a cycling brings for a turn, a turn's combat
+damage stopped and the fight a spell forces read the chance a creature of yours would
+have died in the rounds the save is there for, never the row's one cast.
 """
 
 from __future__ import annotations
@@ -74,6 +79,7 @@ from mtg_utils._analysis.links import (
     how_often,
     own_casts,
     own_counts,
+    turn_events,
 )
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
@@ -107,7 +113,13 @@ from mtg_utils._analysis.links.protection_impact import (
     kept_worth,
 )
 from mtg_utils._analysis.links.trick_impact import face_types, other_families
-from mtg_utils._card_ir.crosswalk.reads import COND_KEYWORD
+from mtg_utils._card_ir.crosswalk.reads import (
+    COND_KEYWORD,
+    iter_mod_sites,
+    iter_typed_nodes,
+    static_mode_tag,
+    tag_of,
+)
 from mtg_utils._card_ir.paid_costs import KICKS, picks_of, split_id
 
 if TYPE_CHECKING:
@@ -432,7 +444,9 @@ def save_row(
         return "", PARKED
     if link.back_face and not alone:
         return "", BACK_FACE
-    if any(b.key_units > 1 for b in boosts) and not (alone and link.option):
+    # (an instruction after the first is no mode: "that creature also gains ...")
+    modes = any(b.key_units > 1 and b.option is not None for b in boosts)
+    if modes and not (alone and link.option):
         return "", MODAL
     if _leaves(link, card, face, alone=alone):
         return "", WITH_LEAVE
@@ -443,7 +457,9 @@ def save_row(
             return "", FOG
         return "", PHASE if verbs & set(pop["phase_verbs"]) else NO_SAVE_VERB
     kinds = {*pop["save_verbs"], *(pop["phase_verbs"] if phased else ())}
-    if all(lk.conditional for lk in saves if lk.verb in kinds):
+    if all(lk.conditional for lk in saves if lk.verb in kinds) and not (
+        _asks_a_count(link, card)
+    ):
         return "", CONDITIONAL
     who = {lk.protects for lk in saves}
     if not who <= set(pop["protects"]) and not (alone and _GROUP in who):
@@ -539,9 +555,51 @@ def _alone_row(link: ProtectionLink, card: dict) -> Mapping[str, Any] | None:
     word = save_row(link, card)[1]
     if word not in _ALONE_ROWS or not save_row(link, card, alone=True)[0]:
         return None
-    if link.protects == _GROUP and _group_of_a_kind(link, card):
+    part = link.protects == _GROUP and _group_of_a_kind(link, card)
+    if part and not _kind_named(link, card):
         return None
     return qp.row_for(qp.PROTECTION, word, link)
+
+
+def _kind_named(link: ProtectionLink, card: dict) -> str:
+    """The one kind of creature a one-shot group save names, where a file counts it
+    ("Creatures you control with power 4 or greater gain hexproof"), else ``""``."""
+    named = {
+        token
+        for b in card_boost_links(card)
+        if (b.ability, b.option, b.who) == (link.ability, link.option, _GROUP)
+        for token in b.narrowed
+        if token not in _INERT
+    }
+    if len(named) != 1 or link.quality or link.protects != _GROUP:
+        return ""
+    (kind,) = named
+    return kind if having.share_counted(kind) else ""
+
+
+def _one_to_save(link: ProtectionLink, card: dict, board: Board) -> float:
+    """How often the spell, as it is cast, finds what its save asks for: one of yours of
+    the kind it names (:func:`_kind_named`), or its condition ("if you gained life this
+    turn") where that is counted; 1 for a save that asks nothing."""
+    kind, b = _kind_named(link, card), _beside(link, card)
+    if not kind and not _asks_a_count(link, card):
+        return 1.0
+    turns = cast_turns(printed_value(card), board, stays_as(card))
+    so = _is_so(link, b, card, board)
+    met = sum(
+        q * so(t)
+        if not kind
+        else q * (having.creatures(kind, 1, board, t, out=False, itself=False) or 0.0)
+        for t, q in turns
+    )
+    seen = sum(q for _t, q in turns)
+    return met / seen if seen else 0.0
+
+
+def _asks_a_count(link: ProtectionLink, card: dict) -> bool:
+    """Whether the save of a later instruction waits for something a file counts."""
+    b = _beside(link, card)
+    return b is not None and b.conditional and b.asks is not None
 
 
 def holds_beside(b: BoostLink, card: dict) -> bool:
@@ -645,15 +703,19 @@ def _beside(link: ProtectionLink, card: dict) -> BoostLink | None:
     )
 
 
-def _while_source(link: ProtectionLink, card: dict) -> bool:
-    """A boost of the save's own use hands its keyword to a creature of yours for as
-    long as its source stays: whom is read."""
-    return any(
-        b.unit == link.unit
-        and b.held == _STATIC
-        and b.side == _YOURS
-        and link.verb in folded_keywords(b)
-        for b in card_boost_links(card)
+def _while_there(link: ProtectionLink, card: dict) -> BoostLink | None:
+    """The boost of the save's own use that hands its keyword to a creature of yours for
+    as long as its source stays: whom is read."""
+    return next(
+        (
+            b
+            for b in card_boost_links(card)
+            if b.unit == link.unit
+            and b.held == _STATIC
+            and b.side == _YOURS
+            and link.verb in folded_keywords(b)
+        ),
+        None,
     )
 
 
@@ -690,7 +752,7 @@ def use_word(link: ProtectionLink, card: dict) -> str:
             return GIVES_UP  # life; a card of a kind, not on its link
         if b is not None and {kind for kind, _n in b.spends} == {_TAPPED}:
             return TAPS
-    if b is None and _while_source(link, card):
+    if b is None and _while_there(link, card) is not None:
         return HOW_LONG
     # a group is read off the save's own link: what is left is when it comes
     if b is None and link.protects == _GROUP and link.lasting == _ACTIVATED:
@@ -712,11 +774,200 @@ def use_word(link: ProtectionLink, card: dict) -> str:
 
 def save_word(link: ProtectionLink, card: dict) -> str:
     """Why a save for a turn reads 0 (``""``: M-P3's row or a use reads it)."""
-    if link.as_it_lands or from_its_sweep(link, card):
+    if link.as_it_lands or from_its_sweep(link, card) or _its_turns(link, card):
         return ""
     if link.lasting in (_ACTIVATED, _TRIGGERED):
         return use_word(link, card)
     return "" if _alone_row(link, card) else save_row(link, card)[1]
+
+
+def _its_turns(link: ProtectionLink, card: dict) -> str:
+    """How a save no other reading holds says on which turns it is there
+    (:func:`_turns_there`), ``""`` for none: as long as a source that turns no creature
+    stays (:data:`_WHILE`), for good on a creature that gives itself the line
+    (:data:`_FOR_GOOD`), for a turn on all of yours, by a chapter, by a cycling or by a
+    spell that stops a turn's combat damage (:data:`_A_TURN`, :data:`_CYCLED`,
+    :data:`_FOG_SPELL`), for the fight the same spell forces (:data:`_FOUGHT`)."""
+    b = _beside(link, card)
+    yours = link.protects == _GROUP and link.whose == _YOURS
+    if yours and link.delivery == _CYCLED and b is not None:
+        return _CYCLED
+    if link.protects == _GROUP and link.verb == _PREVENT and not link.parked:
+        if yours and link.lasting == _TRIGGERED:
+            return _A_TURN
+        spell = link.lasting == _ONE_SHOT and link.delivery == _SPELL
+        combat = link.stops == (pr.COMBAT,)  # not "all damage target spell would deal"
+        if spell and combat and link.whose == _EVERYONE and not link.conditional:
+            return _FOG_SPELL
+    if b is None and yours and link.lasting == _ACTIVATED and _for_good(link, card):
+        return _FOR_GOOD
+    if link.lasting == _ONE_SHOT and link.protects == _CHOSEN and _fights(link, card):
+        return _FOUGHT
+    first = link.lasting == _TRIGGERED and link.protects == _CHOSEN
+    if b is None and first and not card_body(card).creature:
+        held = _while_there(link, card)
+        return _WHILE if held is not None and held.chapter <= 1 else ""
+    return ""
+
+
+def _fights(link: ProtectionLink, card: dict) -> bool:
+    """Whether a sorcery saves from lethal damage the creature it has everything able
+    to block it block ("All creatures able to block target creature this turn do so ...
+    That creature gains indestructible"): its save is for that fight, no answer."""
+    at = gates.unit_of(card, link)
+    if at is None or link.verb != "indestructible":
+        return False
+    if save_inputs()["population"]["face"] in face_types(card, link.card):
+        return False
+    return any(
+        static_mode_tag(node) == "MustBeBlockedByAll"
+        for unit in at[0].units
+        for node in iter_typed_nodes(unit.node)
+    )
+
+
+def _out_of_its_fight(link: ProtectionLink, card: dict, board: Board) -> Save:
+    """The creature kept from the fight its own spell forces: on the turns the spell is
+    cast, as often as what the save asks is so and two or more of theirs are there to
+    block (one is an ordinary block: LOW), a creature of yours at its worth from the
+    next turn (your average one: LOW, its player names the best)."""
+    b = _beside(link, card)
+    so = _is_so(link, b, card, board)
+    whom = b if b is not None else _all_of_yours(link)
+    points = kept = 0.0
+    for t, q in cast_turns(printed_value(card), board, stays_as(card)):
+        both = sum(p for n, p in board.spread(_THEIRS, t) if n > 1)
+        there = min(1.0, bi.pick_reach(whom, card, board, t)[0])
+        saved = q * so(t) * both * there
+        kept += saved
+        points += saved * kept_worth(board, t)
+    here = MEASURED if _measured(board) else CARRIED
+    return Save(
+        _FOUGHT,
+        link.unit,
+        link.ability,
+        points=points,
+        kept=kept,
+        status=STATED,
+        inputs=((FORCED_FIGHT, STATED), (WORTH, STATED), (STOCKS, here)),
+        marks=(SELECTED,),
+    )
+
+
+def _for_good(link: ProtectionLink, card: dict) -> bool:
+    """Whether the ability gives its own creature, for good, the line that protects
+    ("it gains 'Other creatures you control have indestructible'")."""
+    at = gates.unit_of(card, link)
+    if at is None or not card_body(card).creature:
+        return False
+    node = at[0].units[at[1]].node
+    return getattr(node, "duration", None) == _PERMANENT and any(
+        tag_of(mod) == "GrantStaticAbility" for _s, mod in iter_mod_sites(node)
+    )
+
+
+def _all_of_yours(link: ProtectionLink) -> BoostLink:
+    """Whom a group save reaches that is no boost: all your creatures (the others)."""
+    return BoostLink(
+        card=link.card,
+        rule=link.rule,
+        verb=link.verb,
+        held=_STATIC,
+        who=_GROUP,
+        side=_YOURS,
+        others=link.protects == _GROUP and link.lasting == _ACTIVATED,
+        delivery="static",
+        repeatable=True,
+        unit=link.unit,
+    )
+
+
+def _turns_there(
+    link: ProtectionLink, card: dict, board: Board, how: str
+) -> Turns | None:
+    """The rounds, by own turn, a save of :func:`_its_turns` is there, ``None`` where
+    the board has no count of its uses. Of a source that stays, the rounds it is still
+    there after (a Saga's last chapter ends it before combat, CR 715.4); of a line given
+    for good, each use's rounds by a creature's stay from that turn; for a turn, half a
+    round: your own, or the opponent's for a spell cast there."""
+    half = abi.ability_boost_rates()["read"]["half_round"][_TURN]
+    if how == _WHILE:
+        came = dict(arrival_rows(card, board))
+        out = turn_weights(printed_value(card), board, stays_as(card))
+        return tuple((u - 1, max(w - came.get(u, 0.0), 0.0)) for u, w in out)
+    if how == _FOG_SPELL:
+        turns = cast_turns(printed_value(card), board, stays_as(card))
+        return tuple((t, q * half[_OPP]) for t, q in turns)
+    if how == _CYCLED:
+        return tuple((t, q * half[_OWN]) for t, q in _cycled_turns(link, card, board))
+    counted = own_counts.on(card, link, board).own_use
+    if counted is None:
+        return None
+    uses = tuple((t, q) for t, q in enumerate(counted.uses, start=1) if q)
+    if how == _A_TURN:
+        return tuple((t, q * half[_OWN]) for t, q in uses)
+    return tuple(
+        (u, q * there)
+        for t, q in uses
+        for u, there in bi.token_stay(t, board, one_turn=False)
+    )
+
+
+def _attack_met(card: dict, board: Board) -> float:
+    """The life a spell that stops a turn's combat damage keeps: on each turn it is
+    cast, what attacks you on such a turn (``turn_events``), at your opponents' mean
+    power, less those blocked. LOW: its player waits for the large attack."""
+    turns = cast_turns(printed_value(card), board, stays_as(card))
+    each = board.mean_power() * (1 - board.blocked)
+    return each * sum(
+        q * max(1.0, turn_events.per_turn(_ATTACKED, t, after=True) / there)
+        for t, q in turns
+        if (there := turn_events.at_least(_ATTACKED, 1, t, after=True))
+    )
+
+
+def _by_its_turns(link: ProtectionLink, card: dict, board: Board, how: str) -> Save:
+    """A save read by the rounds it is there (:func:`_turns_there`): on each, the
+    creatures of yours it reaches, by the part of what takes them it stops
+    (``protection_impact``'s first order, as :func:`_by_use` reads a use). Of a Fog the
+    life kept as well; what it keeps of theirs is left out (HIGH)."""
+    fog = how == _FOG_SPELL
+    there = None if fog and not _measured(board) else link
+    turns = _turns_there(link, card, board, how) if there is not None else None
+    if turns is None:
+        word = FOG if link.verb == _PREVENT else WHEN
+        return Save("", link.unit, link.ability, word=word)
+    unit = tuple(
+        lk
+        for lk in pr.card_protection_links(card)
+        if (lk.ability, lk.protects) == (link.ability, link.protects)
+        and _its_turns(lk, card) == how
+    )
+    held = _while_there(link, card) if how == _WHILE else _beside(link, card)
+    whom = held or _all_of_yours(link)
+    reach = bi.group_reach if whom.who == _GROUP else bi.pick_reach
+    rows = []
+    for u, x in turns:
+        if x > 0 and 0 < u < len(board.reaches):
+            n, cell = reach(whom, card, board, u)
+            rows.append((u, x * n * _goes_on(board, u), cell, 0.0))
+    points, _split, _turned, kept, _second = _first_order(unit, rows)
+    here = MEASURED if _measured(board) else CARRIED
+    marks = [REDIRECT_UNREAD, *([THEIRS_TOO] if fog else [])]
+    counted = own_counts.on(card, link, board).own_use
+    if counted is not None and counted.mark == own_counts.CEILING:
+        marks.append(COUNTED_A_MOST)
+    return Save(
+        how,
+        link.unit,
+        link.ability,
+        points=points,
+        kept=kept,
+        life=_attack_met(card, board) if fog else 0.0,
+        status=STATED,
+        inputs=((pi.SHARES, here), (ROUNDS_THERE, STATED), (STOCKS, here)),
+        marks=tuple(marks),
+    )
 
 
 def _of_the_answers(link: ProtectionLink) -> float | None:
@@ -808,6 +1059,20 @@ def _comes(b: BoostLink) -> tuple[float, float, int] | None:
         return 0.0, 1.0, 0
     return (0.0, -1.0, 0) if rule == abi.EVENT_RULE else None
 
+
+#: How a save says on which turns it is there (:func:`_its_turns`).
+_WHILE, _FOR_GOOD = "while its source stays", "given for good"
+_A_TURN, _FOG_SPELL = "a turn, on all of yours", "a turn's combat damage"
+_FOUGHT = "the fight its own spell forces"
+FORCED_FIGHT = "a creature two or more block dies but for the save"
+_PERMANENT, _PREVENT, _SPELL = "Permanent", "prevent_damage", "spell"
+_ATTACKED = "attacked_you"
+ROUNDS_THERE = (
+    "the rounds it is there: its uses, by its source's or its creature's stay"
+)
+#: Said on the figure of a save whose line's uses are a ceiling (``own_counts``).
+COUNTED_A_MOST = "its uses are counted as the most there can be, HIGH"
+THEIRS_TOO = "their creatures live through that combat too: unread, HIGH"
 
 #: The quick-pass row of a save for one kind of creature (:func:`_of_a_kind`).
 _KIND_ROW = "WW.8"
@@ -1108,6 +1373,10 @@ def link_save(link: ProtectionLink, card: dict, board: Board) -> Save:
     by its uses (:func:`_by_use`)."""
     if from_its_sweep(link, card):
         return _out_of_its_sweep(link, card, board)
+    if how := _its_turns(link, card):
+        if how == _FOUGHT:
+            return _out_of_its_fight(link, card, board)
+        return _by_its_turns(link, card, board, how)
     cycled = _cycled_cell(link, card)
     if link.lasting in (_ACTIVATED, _TRIGGERED) and not cycled:
         word = use_word(link, card)
@@ -1155,6 +1424,8 @@ def link_save(link: ProtectionLink, card: dict, board: Board) -> Save:
         (MIX, here),
         (STOCKS, here),
     ]
+    there = _one_to_save(link, card, board)
+    kept, kills, life, damage = (e * there for e in (kept, kills, life, damage))
     got = Save(
         cell,
         link.unit,
@@ -1217,6 +1488,7 @@ def saves(card: dict, board: Board) -> Saves:
 
 
 __all__ = [
+    "COUNTED_A_MOST",
     "KEPT_UNIT",
     "KILLS_UNIT",
     "LIFE_UNIT",

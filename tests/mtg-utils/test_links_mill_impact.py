@@ -67,8 +67,9 @@ def test_a_mill_of_your_library_counts_every_card_milled(name, hand):
     [
         # "each opponent mills two cards": x 3 on Commander
         ("Overwhelmed Apprentice", (1.8033, 1.6857, 5.1304)),
-        # the unkicked eight; the kicked half a library unsized
-        ("Maddening Cacophony", (6.2581, 4.9056, 16.4208)),
+        # .78 casts x (.3 x the unkicked eight + .7 x half of the 27 left of 40, or of
+        # the 87 left of 99)
+        ("Maddening Cacophony", (9.3830, 20.0868, 66.6893)),
         # a landfall trigger, each opponent
         ("Ruin Crab", (5.2952, 4.6639, 11.0559)),
     ],
@@ -216,9 +217,16 @@ def test_a_target_player_s_stated_word_is_printed_with_the_theirs_figure():
 
 
 # invariant: the kinds' reading, which no card's own count moves
-def test_the_kicked_half_a_library_is_left_with_its_word():
+def test_the_kicked_half_a_library_reads_what_is_left_of_it():
     got = _milled("Maddening Cacophony", LIMITED)
-    assert mm.HALF_LIBRARY in {w for w, _side in got.left}
+    assert mm.HALF_LIBRARY not in {w for w, _side in got.left}
+    (half,) = [
+        link
+        for link in ml.card_mill_links(test_card("Maddening Cacophony"))
+        if link.parts
+    ]
+    # 40 cards less seven and a card a turn, cut in two and rounded up
+    assert [mm._amount(half, {}, LIMITED, turn) for turn in (2, 7)] == [16, 13]
 
 
 def test_the_registry_reads_the_number():

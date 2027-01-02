@@ -9848,3 +9848,17 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **Life an opponent pays on your turn, or loses to what you drain, is no hit** (`how_often.LIFE_TAKEN`): LOW for Bloodthirsty Conqueror.
 - **"For each card exiled this way, that player loses 1 life and you gain 1 life"** (Suffer the Past): phase hands the "for each" to the loss
   alone, so the gain is 1 a use where the loss is 2.5.
+
+## Left by `unread-5u` (2027-01-01; a row a card in `~/mtg/tuner-work/cause-graph/impact/unread-5u/left.tsv`)
+
+- **A pump past a high threshold keeps its word where the card's own uses are counted** (Stampeding Elk Herd): `ability_boost_impact`
+  could read it lifted at its own count, about .18 points.
+- **A spell you gain control of is worth a spell to you** (Invert Polarity, Commandeer): only what it takes from its caster is counted,
+  and the line stays open ("the spell taken, now yours"). `effect_events` could say it as it says a copied spell.
+- **Every other spell exiled** (Summary Dismissal) is in no figure: one cast answers several spells only where several wait.
+- **A Fog's own part for its player** is in the save's life, and `protection_impact` still words it unread (Fog, Darkness, Moonmist).
+- **The leave to play marked cards "once each turn"** is read on all of them (Evelyn, the Covetous: HIGH by about .18).
+- **What a Fog keeps of theirs** is unread (HIGH).
+- **What a permanent loses when its ability is countered** (Tishana's Tidebinder) is in no figure: the line stays open ("abilities
+  removed"). `effect_events` has a kind for a creature blanked while the card stays, at the part of abilities whose source is one.
+- **The library left asks the deck, the starting hand and the turn alone**: cards drawn and milled besides are left out (HIGH).

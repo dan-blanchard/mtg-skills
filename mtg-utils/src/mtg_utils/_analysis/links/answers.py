@@ -39,10 +39,12 @@ from mtg_utils._analysis.links.effect_events import (
 )
 from mtg_utils._card_ir.crosswalk.core import iter_nested_granted_effect_concepts
 from mtg_utils._card_ir.crosswalk.reads import (
+    SAME_NAME_PREDICATE,
     counter_keyword,
     effect_wrapper_field,
     fixed_count,
     list_field,
+    stack_object_kinds,
     tag_of,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING
@@ -107,6 +109,10 @@ _SIZES = frozenset({"P1P1", "M1M1", "hone"})
 #: A keyword counter (CR 122.1b): the number that reads THAT keyword says so
 #: (``families.Family.folds``), never the +1/+1 counter put on beside it.
 KEYWORD_PUT = "PutCounter/keyword"
+#: The mark on cards the same line exiles, and counters on what it takes for a turn.
+MARKED = "PutCounter/mark"
+FOR_ITS_TURN = "PutCounter/for-its-turn"
+_LIBRARY_EXILES = frozenset({"ExileTop", "ExileFromTopUntil"})
 #: Cards an earlier step of the same line looked at, found or moved.
 _TRACKED = "TrackedSet"
 #: The hand-outs whose text types effects of its own: those answer for themselves.
@@ -136,6 +142,13 @@ COUNTER_HALF = "/counter"
 #: spell, it gains haste": what a line's mana gives the spell it pays for (phase's
 #: ``grants``), a second effect beside the mana itself.
 MANA_RIDER = "Mana/grants"
+#: "That permanent loses all abilities for as long as this creature remains": what a
+#: counter does besides, which phase types on the counter itself (``source_rider``)
+#: and no instruction, static or granted text names.
+BLANKS_BESIDE = "GenericEffect/RemoveAllAbilities"
+#: The half of a spell taken that gives it to you: its caster's loss is the
+#: counterspells' number, and what it does for you is nobody's.
+TAKEN_HALF = "/to-you"
 #: A creature that enters as a copy (CR 707.5): the leave family's own copies.
 COPY_AS_IT_ENTERS = "BecomeCopy/enters"
 
@@ -329,11 +342,17 @@ def _name(unit: AbilityUnit, node: object) -> str:
             return BESIDE_ITS_OWN
         if to == "Battlefield" and _turns_over(unit, node):
             return "Transform"
+        if to == "Exile" and "spell" in stack_object_kinds(
+            getattr(node, "target", None)
+        ):
+            return "ChangeZone/spell"  # "Exile all other spells": no card of a board
         if to == "Exile" and _ends_a_cast(unit, node):
             return CAST_ENDS
         own = target == _SELF and to != "Battlefield"
         own = own or (to == "Exile" and _own_card_that_died(unit, node))
         return "ChangeZone/self" if own else f"ChangeZone/{to}"
+    if tag == "GainControl" and _takes_a_spell(unit, node):
+        return "GainControl/spell"
     if tag in _COUNTERS:
         kind = str(getattr(node, "counter_type", None) or "")
         if kind in _SIZES:
@@ -345,6 +364,10 @@ def _name(unit: AbilityUnit, node: object) -> str:
             return f"PutCounter/{kind}"
         if counter_keyword(kind):
             return KEYWORD_PUT
+        if target.startswith(_TRACKED) and _exiles_cards(unit):
+            return MARKED
+        if _taken_off_again(unit, node):
+            return FOR_ITS_TURN
         return "PutCounter/own" if target == _SELF else "PutCounter/other"
     if tag == "BecomeCopy" and unit.origin == "replacement":
         # the body number reads a creature's copy that stays: one of an enchantment,
@@ -352,6 +375,10 @@ def _name(unit: AbilityUnit, node: object) -> str:
         for_good = getattr(node, "duration", MISSING) in (None, MISSING)
         if for_good and not _copies_no_creature(node):
             return COPY_AS_IT_ENTERS
+    if tag == "SearchLibrary" and SAME_NAME_PREDICATE in {
+        tag_of(one) for one in list_field(getattr(node, "filter", None), "properties")
+    }:
+        return f"{tag}/same-name"  # the other copies of the card the line takes
     if tag == "Sacrifice" and target in (_SELF, _HANDED_BY):
         return f"{tag}/self"  # what the line spends of its own card
     if tag == "TurnFaceUp" and target == "Typed":
@@ -377,6 +404,24 @@ def _name(unit: AbilityUnit, node: object) -> str:
     return event_name(unit, node)
 
 
+def _exiles_cards(unit: AbilityUnit) -> bool:
+    """Whether a line exiles cards from a library before it marks them with a counter
+    another line of the card asks for ("with a collection counter on it")."""
+    return any(tag_of(c.node) in _LIBRARY_EXILES for c in unit.effects)
+
+
+def _taken_off_again(unit: AbilityUnit, node: object) -> bool:
+    """Whether the counters ``node`` puts on what the line takes for the turn come off
+    it again as the turn ends ("remove ten charge counters from it at the beginning of
+    the next end step"): a Spacecraft awake for the attack it was taken for."""
+    put = [getattr(node, at, None) for at in ("counter_type", "count")]
+    return any(tag_of(c.node) == "GainControl" for c in unit.effects) and any(
+        tag_of(c.node) == "RemoveCounter"
+        and [getattr(c.node, at, None) for at in ("counter_type", "count")] == put
+        for c in unit.effects
+    )
+
+
 def _own_card_that_died(unit: AbilityUnit, node: object) -> bool:
     """Whether what an exile takes is the card itself, just died ("When this creature
     dies, exile it and create ...", "... you may exile it. If you do, return this card
@@ -387,6 +432,19 @@ def _own_card_that_died(unit: AbilityUnit, node: object) -> bool:
         and str(getattr(one, "destination", "")) == "Graveyard"
         for one in (unit.node,)
     )
+
+
+def _takes_a_spell(unit: AbilityUnit, node: object) -> bool:
+    """Whether what you gain control of is on the stack ("Choose target spell ... gain
+    control of that spell"): a spell its caster no longer has, as a counterspell stops
+    it (``countering`` counts the card's every use); what it does for you is unread,
+    LOW."""
+    chosen = [
+        getattr(c.node, "target", None)
+        for c in unit.effects
+        if c.node is node or tag_of(c.node) == "TargetOnly"
+    ]
+    return any("spell" in stack_object_kinds(one) for one in chosen)
 
 
 def _ends_a_cast(unit: AbilityUnit, node: object) -> bool:
@@ -518,8 +576,18 @@ def typed(unit: AbilityUnit) -> tuple[str, ...]:
     every = [name for name in (*out, *handed) if name]
     if any(tag_of(n) == "Mana" and list_field(n, "grants") for n in unit.iter_typed()):
         every.append(MANA_RIDER)
+    if any(
+        tag_of(getattr(c.node, "source_rider", None)) == "LosesAbilities"
+        for c in unit.effects
+    ):
+        every.append(BLANKS_BESIDE)
     rows = table()["answers"]
-    every += [half for name in every if (half := name + COUNTER_HALF) in rows]
+    every += [
+        half
+        for name in every
+        for suffix in (COUNTER_HALF, TAKEN_HALF)
+        if (half := name + suffix) in rows
+    ]
     return tuple(dict.fromkeys(every))
 
 

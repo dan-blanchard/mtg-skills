@@ -2090,7 +2090,7 @@ def _of_a_kind(link: EnterLink, card: dict, board: Board) -> LinkArrived | None:
             if own_counts.search_found(plan.read):
                 cards += count
                 continue
-            n = di._library(board, turn)  # noqa: SLF001
+            n = di.library_left(board, turn)
             left = having.tail(n, a_card, int(cards) + 1)
             cards += count * left
         elif link.from_zone == "hand":

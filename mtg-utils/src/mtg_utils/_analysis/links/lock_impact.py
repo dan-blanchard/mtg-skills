@@ -24,8 +24,13 @@ target (``impact.timed`` reads an Aura's effect on its creature as a one-shot it
 player times, as the taps family's Aura tap is read):
 ``impact.cast_by(mv) x Board.timed_takes((("theirs", P),), nm, 1)``; its TURNS are
 the Aura's own turns out after its cast, ``impact.turns_out(mv, wait=1)`` (the taps
-family's Aura lock, G231.2). A group's static, a tax and a condition are unsized with
-their words.
+family's Aura lock, G231.2). A tax and a condition are unsized with their words.
+
+A GROUP'S STATIC ("Creatures with flying can't attack you or block creatures you
+control") holds their creatures of the kind that are there as the card comes, for as
+long as it stays: ``sum_a arrivals(a) x P x theirs(a) x nm`` (``Board.spread``, the
+card's own casts). LOW: those that come later are held too. Where the board has no
+share for whom it names it keeps its word.
 
 THE LOCKED BODY, IN POINTS (:func:`body_locked`, batch B3, the row ``B3.5``; the
 coordinator's G434 (9)): what an Aura's lock takes from THEIR average body, on the turn
@@ -198,6 +203,12 @@ class LinkLocked:
     word: str = ""
 
 
+def _names_the_group(link: LockLink, board: Board) -> bool:
+    """Whether a lasting lock of a group says whom it holds by a share of their
+    creatures the board counts (those that fly, those of even mana value)."""
+    return link.what in _PARTS and bool(link.narrowed) and board.reads(link.narrowed)
+
+
 def zero_word(card: dict, link: LockLink, board: Board) -> str:
     """Why this number counts ``link`` 0 by its own facts, or ``""``."""
     if link.back_face:
@@ -228,7 +239,7 @@ def zero_word(card: dict, link: LockLink, board: Board) -> str:
         return TAX
     if link.condition:
         return CONDITION
-    if link.held == STATIC:
+    if link.held == STATIC and not _names_the_group(link, board):
         return GROUP_STATIC
     if link.held == ATTACHED and stays_as(card) == "creature":
         better = _better_bestowed(card, link, board)
@@ -461,12 +472,34 @@ def link_locked(card: dict, link: LockLink, board: Board) -> LinkLocked:
         return LinkLocked(word=word)
     mana_value, stays = printed_value(card), stays_as(card)
     players = 1 if link.one_player else board.opponents
+    if link.held == STATIC:
+        return LinkLocked(
+            events=board.names(link.narrowed)
+            * players
+            * sum(
+                share * sum(n * q for n, q in board.spread(_THEIRS, turn))
+                for turn, share in arrival_rows(card, board)
+            )
+        )
     held = board.timed_takes(((_THEIRS, players),), board.names(link.narrowed), 1)
     alone = not_removed(card, board) if link.held == ATTACHED else 1.0
     return LinkLocked(
         events=cast_by(mana_value, board, stays) * held * alone,
         turns=turns_out(mana_value, board, stays, 1) * alone,
     )
+
+
+def kept_from(card: dict, face: str, unit: int) -> tuple[object, object] | None:
+    """The creatures, and the condition, of a static that keeps others from attacking
+    or blocking and does nothing else to them; ``None`` for any other line."""
+    at = f"{face}|{unit}"
+    whats = {link.what for link in card_lock_links(card) if link.unit == at}
+    if not whats or not whats <= {ATTACK, BLOCK}:
+        return None
+    tree = next(t for t in trees_for(dict(card)) if t.name == face)
+    node = tree.units[unit].node
+    affected = getattr(node, "affected", None)
+    return None if affected is None else (affected, getattr(node, "condition", None))
 
 
 def link_status(board: Board) -> str:
@@ -577,6 +610,7 @@ __all__ = [
     "Locked",
     "body_locked",
     "creatures_locked",
+    "kept_from",
     "link_locked",
     "link_status",
     "link_value",

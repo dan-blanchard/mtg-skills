@@ -105,8 +105,6 @@ def test_a_ward_paid_otherwise_reads_a_mana_wards_share(name, mana):
     ("name", "word"),
     [
         ("Odric, Lunarch Marshal", si.ASKS_KEYWORD),
-        ("Old Fat Spider Can't See Me", si.HOW_LONG),
-        ("Tale of Tinúviel", si.HOW_LONG),
         ("Tenth District Hero", si.WHEN),
         ("Tyvar, the Pummeler", si.TAPS),
         ("King of the Oathbreakers", si.PHASE_GONE),

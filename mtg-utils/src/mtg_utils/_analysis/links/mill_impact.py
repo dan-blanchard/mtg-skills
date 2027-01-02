@@ -38,8 +38,9 @@ where the mill names one player):
 
 A mill whose cards a later instruction takes from (``MillLink.then_takes``)
 counts every card milled; the card taken is the draws or enters family's (G255
-(1)). Unsized, 0 with a word: X, a counted amount, half a library, a
-replacement, a side the reads cannot place, a mill another player decides, a
+(1)). Half a library is read off the library left (:func:`library_left`), a reveal that
+stops at a land off the lands a library holds. Unsized, 0 with a word: X, a counted
+amount, a replacement, a side the reads cannot place, a mill another player decides, a
 mill in an ability the card grants. A card's links are summed as the other
 numbers sum them (``impact.sum_by_ability``). Each part's status is the worst
 of its sized links': MEASURED on the limited board for a link with no stated
@@ -50,15 +51,21 @@ Brawl and Commander (as the counts of blinks and taps).
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
+from mtg_utils._analysis.links import card_kinds as ck
 from mtg_utils._analysis.links import how_many, own_counts, quick_pass
 from mtg_utils._analysis.links.body_presence import buried
 from mtg_utils._analysis.links.cost_impact import own_count
 from mtg_utils._analysis.links.counter_impact import share_that_counters
 from mtg_utils._analysis.links.creature_body import GRAVE
-from mtg_utils._analysis.links.draw_impact import _arm_share, counted_look
+from mtg_utils._analysis.links.draw_impact import (
+    _arm_share,
+    counted_look,
+    library_left,
+)
 from mtg_utils._analysis.links.having import tail
 from mtg_utils._analysis.links.impact import (
     LIMITED,
@@ -78,6 +85,7 @@ from mtg_utils._analysis.links.mill import (
     MillLink,
     card_mill_links,
 )
+from mtg_utils._analysis.links.ways import copy_share
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -92,7 +100,7 @@ X_COUNT = "unsized: X cards milled (the X chosen is not read)"
 #: A count of something, a multiple of another amount.
 COUNTED_AMOUNT = "unsized: a counted number of cards milled"
 #: Half a library, rounded (the library left is not read).
-HALF_LIBRARY = "unsized: half a library milled (the library left is not read)"
+HALF_LIBRARY = "unsized: a part milled of something that is no library"
 #: A replacement's mill (G255 (7)): how often the event it replaces comes is
 #: not read.
 REPLACEMENT = "unsized: a mill that replaces another event (no rate of that event)"
@@ -215,15 +223,31 @@ def _kept(link: MillLink, n: int) -> float:
     return sum(tail(n, share, j) for j in most)
 
 
+def _part_of(link: MillLink, cards: float) -> float:
+    """``link``'s part of a library of ``cards``, rounded as printed."""
+    part = cards / (link.parts or 1)
+    return float(math.ceil(part) if link.rounds_up else math.floor(part))
+
+
 def _amount(link: MillLink, card: dict, board: Board, turn: int) -> float:
-    """The cards one use on own turn ``turn`` mills: its printed number, or the count
-    it reads (row CM.1): itself one creature, its printed power, a graveyard's mean
-    cards that turn (the named player's: one opponent's), your lands or creatures."""
+    """The cards one use on own turn ``turn`` mills: its printed number, a part of the
+    library (:func:`library_left`), as many as come up to a card of the kind a reveal
+    stops at, or the count it reads (row CM.1): itself one creature, its printed power,
+    a graveyard's mean cards that turn (the named player's: one opponent's), your lands
+    or creatures."""
     if link.count is not None:
         return link.count - _kept(link, link.count)
     if link.looks_at:
         seen = counted_look(cast("DrawLink", link), card, board, turn) or ()
         return sum((n - _kept(link, n)) * share for n, share in seen)
+    if link.parts:
+        left = library_left(board, turn)
+        first = _part_of(link, left)
+        # a copy of the spell takes its part of what the spell left (CR 707.10)
+        return first - copy_share(card) * (first - _part_of(link, left - first))
+    if link.until:
+        # one card in so many of a library is the kind it stops at, the last one shown
+        return 1 / ck.off_the_top(link.until)
     row = quick_pass.row(COUNT_ROW)
     if link.counts == ITSELF:
         many = 1.0
@@ -258,8 +282,10 @@ def zero_word(card: dict, link: MillLink, board: Board) -> str:
         return ""
     if link.how_many == X_AMOUNT:
         return X_COUNT
-    if link.how_many == HALF:
+    if link.how_many == HALF and not link.parts:
         return HALF_LIBRARY
+    if link.parts or link.until:
+        return ""
     if link.count is None and (
         not link.counts or (link.counts == POWER and _printed_power(card, link) is None)
     ):

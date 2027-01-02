@@ -124,12 +124,12 @@ def test_a_protective_keyword_beside_it_keeps_no_creature_here():
     assert kept == 0
 
 
+# invariant: these three are read as they were (a pump of one creature type is not, now):
 # the test fails when a pump of fewer than all your creatures, or of everyone's, is let
 # into the rows of a pump of all
 @pytest.mark.parametrize(
     ("name", "by_hand"),
     [
-        ("Vampiric Fury", (0.0, 0.0, 0.0)),  # Vampires only: its word
         ("Magnify", (0.0, 0.0, 0.0)),  # all creatures, theirs too: its word
         # non-Human creatures, one mode of two at its full number: .73 of one creature's row
         ("Return of the Wildspeaker", (0.067, 0.161, 0.478)),
