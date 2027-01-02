@@ -1003,6 +1003,8 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     found += _of_its_line(link, card, board)
     found += [THE_COUNTERS_BEFORE] if _reads_its_power_grown(link, card) else []
     hit = getattr(link, "lent_waits", "") == ITS_HIT
+    # (counted on the card's own casts, it is the creature you did pick)
+    hit = hit and own_counts.followed_up(card, link, board) is None
     found += [A_HIT_YOU_PICK] if hit else []
     found += [A_DEATH_NOT_ANSWERED] if _handed_at_its_own_time(link, card) else []
     found += [A_LOSS_BEFORE_ITS_RETURN] if getattr(link, "put_from", "") else []

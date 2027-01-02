@@ -121,19 +121,29 @@ def test_a_handed_count_no_file_holds_stays_unsized():
 
 def test_a_removal_handed_for_one_turn_waits_for_its_hit():
     """Dreadmaw's Ire: "destroy target artifact that player controls" whenever its
-    creature deals combat damage to a player that turn: .18 on every cast x .44."""
+    creature deals combat damage to a player that turn. Cast where the hit is coming:
+    its own log has the trigger, its target there, after 17,904 of 32,115 casts (.557),
+    so .793 casts a copy x .557 = .44; at the .91 artifacts that went with each, .40."""
     taken = [
         one.value
         for part in ("theirs: artifact", "theirs: artifact creature")
         for one in _figures("Dreadmaw's Ire", part)
     ]
-    assert 0.06 <= sum(taken) <= 0.10
+    assert 0.40 <= sum(taken) <= 0.47
 
 
-# invariant: a trigger an Equipment hands for as long as it is worn is no one turn's
-def test_a_removal_handed_for_good_waits_for_no_one_turn():
-    links = card_leave_links(testkit.test_card("Sword of Sinew and Steel"))
-    assert {one.lent_waits for one in links} == {""}
+@pytest.mark.parametrize("name", ["Make Mischief", "Devils' Playground"])
+def test_a_removal_handed_for_good_waits_for_no_one_turn(name):
+    """ "When this token dies, it deals 1 damage to any target", handed to the Devils
+    made with it: for as long as they stand, so it comes at their death whenever that
+    is, and is not held to a death on the turn of the cast."""
+    handed = [
+        one
+        for one in card_leave_links(testkit.test_card(name))
+        if one.delivery == "granted:triggered" and one.creature
+    ]
+    assert [(one.verb, one.own_death) for one in handed] == [("DealDamage", True)]
+    assert {one.lent_waits for one in handed} == {""}
 
 
 def test_a_death_its_card_cannot_answer_is_said_to_read_high():

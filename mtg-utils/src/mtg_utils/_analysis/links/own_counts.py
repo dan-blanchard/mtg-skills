@@ -1617,9 +1617,17 @@ def second_share(link: object, turn: int) -> float:
 def followed_up(card: dict, link: object, board: Board) -> float | None:
     """How often the trigger ``link``'s line sets up for the turn goes off, a use of the
     line (:attr:`Use.followed`): the holders' own share whoever sets the line off, since
-    it is asked of the uses there are. ``None`` where nobody counted it."""
+    it is asked of the uses there are. Of a spell, whose own line the log gives no id,
+    the share of its casts that the trigger it hands to a creature for that turn
+    followed, listed only where it had its target (CR 603.3d): the file keeps it beside
+    the casts. ``None`` where nobody counted it."""
     counted: Use | None = getattr(on(card, link, board), "own_use", None)
-    return None if counted is None else counted.followed
+    if counted is not None:
+        return counted.followed
+    entry = _entry(card) if board.own_counts else None
+    if entry is None or not getattr(link, "lent_waits", "") or not _enough(entry):
+        return None
+    return entry.get("followed")
 
 
 def said(

@@ -378,13 +378,16 @@ def rules_rate(link: ManaLink | DrawLink | LifeLink, board: Board) -> float | No
     }.get(link.rated_by)
 
 
-def comes_that_turn(waits: str, turn: int) -> float:
-    """How often a trigger handed to a creature for own turn ``turn`` alone goes off, by
-    what it ``waits`` for (``reads.its_own_event``): on the counted share of such grants
-    whose creature died that turn (``data/returns.json``), or, for its combat damage to
-    a player, on the share of those turns on which a creature of yours deals any
-    (``turn_events``): you pick the creature (ruling G821). LOW for a spell cast once
-    the blocks are known and for a large trampler."""
+def comes_that_turn(waits: str, turn: int, followed: float | None = None) -> float:
+    """How often a trigger handed to a creature for own turn ``turn`` alone goes off:
+    the share its card's own log shows (``followed``: ``own_counts.followed_up``) where
+    somebody counted it. Else by what it ``waits`` for (``reads.its_own_event``): on the
+    counted share of such grants whose creature died that turn (``data/returns.json``),
+    or, for its combat damage to a player, on the share of those turns on which a
+    creature of yours deals any (``turn_events``): you pick the creature (ruling G821).
+    LOW for a spell cast once the blocks are known and for a large trampler."""
+    if followed is not None:
+        return followed
     if waits == ITS_END:
         return float(returns_input()["kinds"]["granted"]["share"])
     return turn_events.at_least(how_often.HITS, 1, turn)
@@ -1996,7 +1999,8 @@ def _route_reads(
             # a permanent hands it out on any turn it stands, not as it arrives
             often = replace(read, unpriced=()) if read.repeatable else read
             lent = used(often, card, board, when, stays)
-            comes = sum(n * comes_that_turn(read.lent_waits, t) for t, n in lent)
+            own = own_counts.followed_up(card, read, board)
+            comes = sum(n * comes_that_turn(read.lent_waits, t, own) for t, n in lent)
             chance *= comes / (sum(n for _t, n in lent) or 1)
         if share is not None and held is not None and holds_itself(read):
             # a token that spends itself: every use of a cast held as one stock

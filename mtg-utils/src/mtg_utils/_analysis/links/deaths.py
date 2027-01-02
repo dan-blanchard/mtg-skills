@@ -1456,6 +1456,10 @@ class DeathLink:
     #: creature gains 'Whenever this creature deals combat damage to a player, destroy
     #: target artifact that player controls'").
     lent_waits: str = ""
+    #: How often that trigger followed a use of its card, each time with its target
+    #: there, where somebody counted it (``own_counts.followed_up``): set by the
+    #: number's reading (``impact._with_its_count``).
+    lent_followed: float | None = None
     #: Whether every mode of the modal spell holding it sweeps (a tiered spell
     #: whose every tier deals damage to each creature — Fire Magic): no mode
     #: share applies.

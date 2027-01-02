@@ -2179,7 +2179,7 @@ def _for_that_turn(
     waits = link.lent_waits or ITS_HIT
 
     return tuple(
-        (turn, count * (comes_that_turn(waits, turn) if own is None else own))
+        (turn, count * comes_that_turn(waits, turn, own))
         for turn, count in unit_use_turns(card, face, int(index), board)
     )
 

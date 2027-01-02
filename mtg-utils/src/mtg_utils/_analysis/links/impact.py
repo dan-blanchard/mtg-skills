@@ -5930,14 +5930,19 @@ def uses_by_turn(
     """:func:`uses` and how they fall over your turns, ``(turn, uses)``: the turns
     its kind gives it (:func:`_kinds_uses`), at its line's own count where the link has
     one (``own_counts.level``): a kill is worth what it is on the turn it comes. Of a
-    trigger handed to a creature for one turn, as often as what it waits for comes that
-    turn (:attr:`DeathLink.lent_waits`)."""
+    trigger handed to a creature for one turn, as often as its card's own log shows it
+    (:attr:`DeathLink.lent_followed`), else as what it waits for comes that turn
+    (:attr:`DeathLink.lent_waits`)."""
     count, profile = _kinds_uses(link, mana_value, board, side, stays, made, cast_turn)
     if link.own_use is None and link.lent_waits:
         from mtg_utils._analysis.links.mana_impact import comes_that_turn
 
         came = tuple(
-            (turn, used * comes_that_turn(link.lent_waits, round(turn)))
+            (
+                turn,
+                used
+                * comes_that_turn(link.lent_waits, round(turn), link.lent_followed),
+            )
             for turn, used in profile
         )
         return math.fsum(used for _turn, used in came), came
@@ -7370,7 +7375,9 @@ def _with_its_count(card: dict, link: DeathLink, board: Board) -> DeathLink:
         return link
     link = own_counts.on(card, link, board)
     if (own := link.own_use) is None:
-        return link
+        if not link.lent_waits:
+            return link
+        return replace(link, lent_followed=own_counts.followed_up(card, link, board))
     there = own_counts.had_its_object(card, link)
     return replace(link, own_use=own._replace(there=there))
 
@@ -7382,11 +7389,15 @@ def is_counted(link: DeathLink) -> bool:
 
 def had_its_object(link: DeathLink, side: str | None) -> bool:
     """Whether each counted use of ``link`` had what it takes: of a line's own count
-    (``Use.there``), or of the casts of a spell (``DeathLink.cast_at``). A spell that
+    (``Use.there``), of the casts of a spell (``DeathLink.cast_at``), or of the trigger
+    a spell hands on, which leaves the stack unlogged without its target (CR 603.3d;
+    ``DeathLink.lent_followed``). A spell that
     may take anybody's was cast at an opponent's: what it takes of your own (``side``)
     has to be there still."""
     if link.cast_at:
         return side != "yours" or link.whose == "yours"
+    if link.lent_followed is not None:
+        return link.targeted
     return link.own_use is not None and link.own_use.holds and link.own_use.there
 
 
