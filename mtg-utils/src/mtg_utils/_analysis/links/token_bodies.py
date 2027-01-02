@@ -277,6 +277,21 @@ def _with_its_counters(unit: AbilityUnit) -> bool:
     )
 
 
+def _a_share_of_its_counters(node: TypedMirrorNode) -> int:
+    """How many counters of the card make one of its copy's, where the copy enters
+    with a part of them, rounded down ("with half that many +1/+1 counters on it");
+    else 0."""
+    for mod in list_field(node, "additional_modifications"):
+        count = getattr(mod, "count", None)
+        if (
+            tag_of(mod) == "AddCounterOnEnter"
+            and tag_of(count) == "DivideRounded"
+            and getattr(count, "rounding", None) == "Down"
+        ):
+            return int(getattr(count, "divisor", 0))
+    return 0
+
+
 def _arms(tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode) -> list[object]:
     """What a copy names, its ``Or``'s arms apart (``deaths.copied_object``)."""
     return list(or_arms(copied_object(tree, node, unit=unit)))
@@ -318,6 +333,8 @@ def _copied_body(
         # "a copy of target token you control": what a text that gives no size makes
         return PRINTED, CreatureBody(creature=True, power=1, toughness=1)
     body = body_of(card, tree) if itself else CreatureBody()
+    if (one_for := _a_share_of_its_counters(node)) and body.counted is not None:
+        body = replace(body, counted=replace(body.counted, one_for=one_for))
     sets = {
         _SETS[str(tag_of(mod))]: getattr(mod, "value", None)
         for mod in list_field(node, "additional_modifications")

@@ -17,6 +17,7 @@ from mtg_utils._card_ir.oracle.context import (
     ABOUT,
     ANY_PLAYER,
     SELF,
+    TRIGGERING,
     UNTOLD,
     Named,
     ParseContext,
@@ -46,6 +47,7 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
 )
 from mtg_utils._card_ir.oracle.oracle_target import (
     CALLED,
+    KINDS_OF_SPELLS,
     NOUN,
     SPELL,
     Filter,
@@ -234,6 +236,13 @@ def _deals(read: list) -> Said:
     return Said(of_an_object=True, on_a_player=whom is not None, fields=fields)
 
 
+#: "Whenever ~ is dealt combat damage": phase says beside it how several at once are
+#: counted, which this grammar does not tell.
+_IS_DEALT = comb.value(
+    Said(of_an_object=True), say("is dealt", comb.opt(DAMAGE_KIND), "damage")
+)
+
+
 #: "one or more +1/+1 counters are", "a +1/+1 counter is": what the event puts.
 _COUNTERS_ARE = comb.alt(
     say("one or more", ANY_COUNTER_NOUN, "are"), say(ARTICLE, ANY_COUNTER_NOUN, "is")
@@ -249,11 +258,17 @@ def _put_on(read: list) -> Said:
     return Said(of_an_object=True, fields=fields)
 
 
+#: "When ~ die": a card that is called by the names of several.
+_THEY_DIE = comb.value(
+    _happens([Thing(SELF, "named"), _DIES]), say(lit("~"), lit("die"))
+)
 _TO_AN_OBJECT = comb.alt(
+    _THEY_DIE,
     say(_COUNTERS_ARE, "put on", _OBJECT).map(_put_on),
     say(_OBJECT, _HAPPENS).map(_happens),
     say(_OBJECT, _DEALT, comb.value(_DIES, lit("dies"))).map(_dies_of_it),
     say(_OBJECT, _DEALS).map(_deals),
+    say(_OBJECT, _IS_DEALT).map(lambda read: read[1]),
 )
 #: "your upkeep", "each player's end step": whose step, and whether that names a player.
 _WHOSE_STEP = one_of(
@@ -314,7 +329,7 @@ _HOLDS_NOTHING = (
     "constraint",
     "condition",
 )
-_AT_REST: dict = {
+AT_REST: dict = {
     **dict.fromkeys((*ABOUT, *_HOLDS_NOTHING)),
     **dict.fromkeys(("optional", "secondary", "batched"), False),
     "trigger_zones": [],
@@ -378,20 +393,29 @@ WHEN_YOU_NEXT = say(
         ),
     ),
     "this turn,",
-).map(lambda read: (_waits_for({**_AT_REST, **read[0][0]}), read[0][1]))
+).map(lambda read: (_waits_for({**AT_REST, **read[0][0]}), read[0][1]))
 
 
 #: When what waits is done: phase's ``DelayedTriggerCondition``.
-_END_STEP = {"type": "AtNextPhase", "phase": "End"}
+THE_END_STEP = {"type": "AtNextPhase", "phase": "End"}
 _UPKEEP = {"type": "AtNextPhaseForPlayer", "phase": "Upkeep", "player": 0}
 AT_THE_NEXT = say(
     "at",
     "the beginning of",
     comb.alt(
-        comb.value(_END_STEP, say("the next", "end step")),
+        comb.value(THE_END_STEP, say("the next", "end step")),
         comb.value(_UPKEEP, say("your next", "upkeep")),
     ),
 ).map(lambda read: read[0])
+
+
+#: "Whenever equipped creature": what the words call the object phase names by no kind.
+_OF_ITS_HOST = comb.preceded(
+    comb.alt(comb.tag("whenever "), comb.tag("when ")), _ITS_HOST
+)
+
+
+_ARE_SEVERAL = comb.preceded(comb.tag("when "), _THEY_DIE)
 
 
 def named_by(trig: dict | None) -> ParseContext:
@@ -400,12 +424,25 @@ def named_by(trig: dict | None) -> ParseContext:
     told = of_trigger(trig)
     if trig is None:
         return told
-    read = _WHOLE.run(str(trig.get("description") or ""))
+    words = str(trig.get("description") or "")
+    read, host = _WHOLE.run(words), _OF_ITS_HOST.run(words)
+    if host is not None and told.event == Named(TRIGGERING, frozenset()):
+        told = replace(told, event=Named(TRIGGERING, host[0].kinds))
+    told = replace(told, they_are=_ARE_SEVERAL.run(words) is not None)
     said = read[0][0][0] if read else None
     if said is None or said.of_an_object != (told.event is not None):
         return ParseContext(event=UNTOLD, exploits=told.exploits)
     told = replace(told, second=said.second)
     return told if said.on_a_player else replace(told, player=None)
+
+
+def you_cast(words: str) -> dict | None:
+    """The fields of "Whenever you cast a noncreature spell, ...", for an ability that
+    names the spell nowhere behind."""
+    read = _YOU_CAST.run(words)
+    if read is None or event_end(words, (0, len(words))) != _behind(words, read[1]):
+        return None
+    return {"mode": "SpellCast", "valid_card": read[0][0], **_BY_YOU}
 
 
 def event_of(words: str) -> dict | None:
@@ -419,6 +456,11 @@ def event_of(words: str) -> dict | None:
         return first and first[0]
     (said, whose), _comma = read[0]
     return said.fields if whose is None else None
+
+
+_YOU_CAST = say("whenever you cast", ARTICLE, KINDS_OF_SPELLS, "spell", ",").map(
+    lambda read: read[1:]
+)
 
 
 def _behind(words: str, rest: str) -> int:

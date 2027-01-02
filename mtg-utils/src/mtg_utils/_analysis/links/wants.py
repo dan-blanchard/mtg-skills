@@ -58,6 +58,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     life_gained_by,
     list_field,
     mod_keyword_name,
+    replaces_what_a_player_gets,
     static_mode_tag,
     tag_of,
     token_profile_keywords,
@@ -114,6 +115,8 @@ DRAWN, DISCARDED, CRIME, ROLLED = "drawn", "discarded", "crime", "rolled"
 #: Mana spent on one spell ("if at least four mana was spent to cast it").
 SPENT = "mana spent"
 COUNTERS = "counter_added"
+#: Counters a player gets, {E} among them (CR 107.14): on no permanent.
+COUNTERS_YOU_GET = "counters you get"
 #: A card shown from the hand or chosen on your battlefield (CR 701.4a).
 BEHOLD = "behold"
 #: A token you create, or one made or copied as you make them; a mana spent over a
@@ -1839,6 +1842,8 @@ def _replaces(read: _Reader, node: TypedMirrorNode, at: _At) -> None:
     event = _get(node, "event")
     if event == "CreateToken" and _get(node, "token_owner_scope") != "Opponent":
         read.want(at, HELPS, TOKEN_MADE, thing=TOKEN, marks=(TOKEN,))
+    elif replaces_what_a_player_gets(node):
+        read.want(at, HELPS, COUNTERS_YOU_GET)
     elif event == "AddCounter" or (
         event in _REPLACED and "Opponent" not in _words(node)
     ):

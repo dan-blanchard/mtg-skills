@@ -1620,6 +1620,8 @@ def _learned_static(u: dict) -> str:
 TAPPED = "tapped"
 #: and for the card's own body exiled instead of going to a graveyard.
 EXILED = "exiled"
+#: and for counters you get yourself, {E} among them (CR 107.14), not a permanent's.
+YOU_GET = "you get"
 #: The other way to cast a face that gives it flash on a condition or at a price
 #: (phase's casting option).
 FLASH_OPTION = "AsThoughHadFlash"

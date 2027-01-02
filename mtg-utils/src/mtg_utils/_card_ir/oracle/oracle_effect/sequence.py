@@ -20,6 +20,7 @@ from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle import doc
 from mtg_utils._card_ir.oracle.context import (
     DEEDS,
+    MOVES,
     ON_A_TARGET,
     PARENT,
     TRIGGERING,
@@ -30,15 +31,17 @@ from mtg_utils._card_ir.oracle.context import (
 )
 from mtg_utils._card_ir.oracle.oracle_condition import (
     Condition,
+    WasA,
     YouDid,
     condition,
     denied,
+    had_of,
     lower,
     spoken_of,
     zone_asked,
 )
 from mtg_utils._card_ir.oracle.oracle_effect import instruction
-from mtg_utils._card_ir.oracle.oracle_effect.body import Body
+from mtg_utils._card_ir.oracle.oracle_effect.body import AT_REST, Body
 from mtg_utils._card_ir.oracle.oracle_effect.imperative import (
     OF_EACH,
     chooses_no_target,
@@ -47,9 +50,11 @@ from mtg_utils._card_ir.oracle.oracle_effect.imperative import (
     either_of,
     for_each,
     for_each_who_kept,
+    later,
     leaves_this_turn,
     unless_paid,
 )
+from mtg_utils._card_ir.oracle.oracle_effect.token import entering_with
 from mtg_utils._card_ir.oracle.oracle_nom import (
     ARTICLE,
     COLORS,
@@ -74,7 +79,7 @@ from mtg_utils._card_ir.oracle.oracle_target import (
     filters,
     joined,
 )
-from mtg_utils._card_ir.oracle.oracle_trigger import WHEN_YOU_NEXT
+from mtg_utils._card_ir.oracle.oracle_trigger import AT_THE_NEXT, WHEN_YOU_NEXT
 
 
 @dataclass(frozen=True)
@@ -431,6 +436,46 @@ def _again(ctx: ParseContext, words: str, *, told: bool) -> tuple[Body, str] | N
     return read if told or behind else None
 
 
+#: How many instructions one verb of two objects makes.
+NUMBER_OF_BOTH = 2
+
+
+def _later_both(when: dict, one: Body, other: Body) -> Body:
+    """Both done as one delayed trigger (CR 603.7a), which says the two one after the
+    other."""
+    then: dict | None = None
+    for body in (other, one):
+        then = {**AT_REST, "effect": body.effect, "sub_ability": then, **body.fields()}
+    return Body(later(when, then or {}), acted_on=UNTOLD)
+
+
+def _later_on(when: dict, bodies: list[Body], last: Body) -> Body | None:
+    """What is done "at the beginning of the next end step": the one instruction the
+    sentence has, or the two that one verb makes. Of two joined by "and", whether both
+    wait is not said. One card that goes somewhere later is left: phase tells which by
+    the set handed on or by what was named, and not alike for the same words."""
+    if last.also is not None and len(bodies) == NUMBER_OF_BOTH:
+        return _later_both(when, *bodies)
+    if len(bodies) != 1 or last.effect["type"] in MOVES:
+        return None
+    return delayed(when, last)
+
+
+def _each_in_its_words(done: Body, start: int, end: int, size: int) -> list[Clause]:
+    """The instruction at ``start``, and behind it what is ``also`` done: in the same
+    words, or in its own from where its object begins ("on that creature and each other
+    creature")."""
+    out, also = [Clause(start, end, done)], done.also
+    while also is not None:
+        begins = start
+        if also.left is not None:
+            begins = size - also.left
+            out[-1] = replace(out[-1], end=begins - len(" and "))
+        out.append(Clause(begins, end, also))
+        also = also.also
+    return out
+
+
 def sentence(ctx: ParseContext, words: str, at: int = 0) -> Sentence | None:
     """``words`` from ``at`` to its full stop, every word of them, or nothing."""
     size, ctx = len(words), replace(ctx, actor=None)
@@ -445,6 +490,8 @@ def sentence(ctx: ParseContext, words: str, at: int = 0) -> Sentence | None:
         (_if, guard, _comma), rest = guarded
         ctx = ctx.guarded(spoken_of(guard))
         ctx = replace(ctx, stands=zone_asked(guard) or ctx.stands)
+        ctx = replace(ctx, was=guard.kind if isinstance(guard, WasA) else None)
+        ctx = replace(ctx, had=had_of(guard, ctx))
     in_front = None if guarded is None else _INSTEAD_IN_FRONT.run(rest)
     rest = rest if in_front is None else in_front[1]
     head_at, each = size - len(rest), _PER_PLAYER.run(rest)
@@ -483,11 +530,7 @@ def sentence(ctx: ParseContext, words: str, at: int = 0) -> Sentence | None:
         headed = not clauses and any(head for head in (each, members, colors))
         at_words = (head_at if headed else size - len(rest), size - len(read[1]))
         done, rest = read
-        clauses.append(Clause(*at_words, done))
-        also = done.also
-        while also is not None:
-            clauses.append(Clause(*at_words, also))
-            also = also.also
+        clauses += _each_in_its_words(done, *at_words, size)
         beside = None if headed else _beside_the_target(ctx, done, rest)
         if beside is not None:
             done, rest = beside
@@ -503,6 +546,18 @@ def sentence(ctx: ParseContext, words: str, at: int = 0) -> Sentence | None:
         if joint is None:
             break
         joined, rest = joint, joint[1]
+    waits = comb.preceded(comb.tag(" "), AT_THE_NEXT).run(rest)
+    entered = entering_with(ctx, done).run(rest if waits is None else waits[1])
+    if entered is not None:
+        done, clauses[-1] = entered[0], replace(clauses[-1], body=entered[0])
+    if waits is not None:
+        one = _later_on(waits[0], [clause.body for clause in clauses], done)
+        if one is None:
+            return None
+        clauses = [Clause(clauses[0].start, 0, one)]
+    if waits is not None or entered is not None:
+        rest = (entered or waits or ("", rest))[1]
+        clauses[-1] = replace(clauses[-1], end=size - len(rest))
     last_word = None if in_front else _INSTEAD_BEHIND.run(rest)
     rest = rest if last_word is None else last_word[1]
     # what is done "instead if ..." was not done before that is asked
@@ -538,6 +593,10 @@ def sentence(ctx: ParseContext, words: str, at: int = 0) -> Sentence | None:
         return None
     clauses = told[0]
     instead = in_front is not None or last_word is not None
+    if ctx.replaces:
+        if last_word is None or guard is not None:
+            return None
+        instead, ctx = False, replace(ctx, replaces=False)
     if instead and not _has_one_condition(guard, clauses, headed=headed):
         return None
     return Sentence(guard, start, tuple(clauses), before, ctx, instead)

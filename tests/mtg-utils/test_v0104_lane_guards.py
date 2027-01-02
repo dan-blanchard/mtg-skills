@@ -402,18 +402,34 @@ def test_discard_cast_keywords_are_bare_keywords(name, key):
     assert key in keywords
 
 
+# invariant: the rows that stay in the ledger
 @pytest.mark.parametrize(
     ("name", "ident"),
     [
         # an Unknown trigger mode (ledger row exile_from_hand_trigger_unknown_mode)
         ("Hero of Bretagard", "exile_matters|you|"),
         ("Ranar the Ever-Watchful", "exile_matters|you|"),
-        # a hollow graveyard cast permission (hollow_graveyard_cast_permission_*)
-        ("Glimpse the Cosmos", "permanent_recast|you|"),
-        ("Glimpse the Cosmos", "self_recurring|you|"),
         # the cast permission's Human half (artifact_or_human_graveyard_cast_parked)
         ("Arcade Gannon", "type_matters|you|Human"),
     ],
 )
 def test_lost_reads_restored_by_ledger_rows(name, ident):
+    assert ident in _idents(name)
+
+
+# invariant: nothing is lost where a rule takes over from a ledger row
+@pytest.mark.parametrize(
+    ("name", "ident"),
+    [
+        # cast from the graveyard for another cost, while you control a Giant
+        ("Glimpse the Cosmos", "permanent_recast|you|"),
+        ("Glimpse the Cosmos", "self_recurring|you|"),
+        # double the damage, with no cards in hand
+        ("Anthem of Rakdos", "damage_doubling|you|"),
+        # the Ring tempts you, without a Ring-bearer
+        ("Dúnedain Rangers", "ring_tempters|you|"),
+    ],
+)
+def test_lost_reads_our_parser_has_back(name, ident):
+    """Each was a ledger row's until our parser read the line."""
     assert ident in _idents(name)

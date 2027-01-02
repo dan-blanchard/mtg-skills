@@ -1816,35 +1816,6 @@ def _modal_venture_gap(tree: ConceptTree) -> bool:
     return not tree.has_typed("VentureIntoDungeon", "TakeTheInitiative")
 
 
-# ── a hollow graveyard cast permission ──────────────────────────────────────
-# Glimpse the Cosmos's "As long as you control a Giant, you may cast this card
-# from your graveyard by paying {U} rather than paying its mana cost" →
-# permanent_recast and self_recurring. Through phase v0.94.0 a typed
-# ``GraveyardCastPermission`` static (Hogaak's still is); phase v0.104.0 builds
-# a hollow ``Continuous`` def, the permission only in its description.
-_HOLLOW_GRAVEYARD_CAST_RX = re.compile(
-    r"\byou may cast this card from your graveyard\b", re.IGNORECASE
-)
-
-
-def _hollow_graveyard_cast_gap(tree: ConceptTree) -> bool:
-    return not tree.has_static_mode("GraveyardCastPermission") and _says(
-        _HOLLOW_GRAVEYARD_CAST_RX, tree.hollow_statics()
-    )
-
-
-# ── unrecognized_clause_head ─────────────────────────────────────────────────
-# Dúnedain Rangers' "if you don't control a Ring-bearer, the Ring tempts you" →
-# ring_tempters.
-_RING_TEMPT_RX = re.compile(
-    r"\bif you don't control a ring-bearer, the ring tempts you\b", re.IGNORECASE
-)
-
-
-def _ring_tempt_gap(tree: ConceptTree) -> bool:
-    return _says(_RING_TEMPT_RX, tree.residues("unrecognized_clause_head"))
-
-
 # ── additional_phase / emblem_creation ───────────────────────────────────────
 # "…, and after this phase, there is an additional combat phase" (an added phase,
 # CR 500.8) → extra_combats: Lightning Runner's attack trigger (additional_phase)
@@ -3013,43 +2984,7 @@ BRIDGES: dict[str, Bridge] = {
             _oracle_match(_JOHAN_RX),
             hits=1,
         ),
-        # unrecognized_clause_head
-        _residue_row(
-            "dunedain_rangers_ring_tempt_parked",
-            "ring_tempters",
-            "unrecognized_clause_head",
-            "the conditional Ring temptation",
-            ("Dúnedain Rangers",),
-            _ring_tempt_gap,
-            _oracle_match(_RING_TEMPT_RX),
-            hits=1,
-        ),
         # additional_phase / emblem_creation
-        *(
-            Bridge(
-                bridge_id=f"hollow_graveyard_cast_permission_{suffix}",
-                key=key,
-                kind="upstream_parse_failure",
-                todo=(
-                    "upstream phase-rs report candidate (Dan posts): a conditional "
-                    "alternative-cost graveyard cast permission parses as a hollow "
-                    "Continuous static since v0.104.0 — retires on a phase bump that "
-                    "types it as a GraveyardCastPermission again"
-                ),
-                census=(
-                    "1 hit / the hollow statics saying 'you may cast this card from "
-                    "your graveyard' without a typed GraveyardCastPermission "
-                    "(Glimpse the Cosmos), phase v0.104.0, 2026-10-09"
-                ),
-                pins=("Glimpse the Cosmos",),
-                gap=_hollow_graveyard_cast_gap,
-                match=_oracle_match(_HOLLOW_GRAVEYARD_CAST_RX),
-            )
-            for suffix, key in (
-                ("recast", "permanent_recast"),
-                ("self_recurring", "self_recurring"),
-            )
-        ),
         Bridge(
             bridge_id="exile_from_hand_trigger_unknown_mode",
             key="exile_matters",
@@ -4345,15 +4280,6 @@ def _no_power_damage_node(tree: ConceptTree) -> bool:
     return not any(is_power_damage(n) for n in tree.iter_typed())
 
 
-# Anthem of Rakdos's hellbent "if a source you control would deal damage …, it
-# deals double that damage … instead" stays a hollow static.
-_HELLBENT_DOUBLE_RX = re.compile(r"\bit deals double that damage\b", re.IGNORECASE)
-
-
-def _hellbent_double_hollow(tree: ConceptTree) -> bool:
-    return _hollow_static_says(tree, _HELLBENT_DOUBLE_RX)
-
-
 # Double strike handed to creatures of yours in clauses phase parks or loses:
 # Sylvia Brightspear's "Dragons your team controls have double strike" (a
 # static_structure residue), Aradesh's "the creature that attacked gains double
@@ -4518,19 +4444,6 @@ BRIDGES.update(
                 pins=("Widespread Brutality",),
                 gap=_no_power_damage_node,
                 match=_oracle_match(_ARMY_POWER_BITE_RX),
-            ),
-            Bridge(
-                bridge_id="hellbent_damage_doubling_hollow",
-                key="damage_doubling",
-                kind="upstream_parse_failure",
-                todo=_upstream(
-                    "Anthem of Rakdos's hellbent damage doubler stays a hollow "
-                    "static. Retires on the bump that types the replacement"
-                ),
-                census=_item_o_census("Anthem of Rakdos"),
-                pins=("Anthem of Rakdos",),
-                gap=_hellbent_double_hollow,
-                match=_hellbent_double_hollow,
             ),
             Bridge(
                 bridge_id="team_double_strike_parked",
@@ -5296,24 +5209,6 @@ BRIDGES.update(
 )
 
 
-# ── Izzet Generatorium → energy_makers ───────────────────────────────────────
-# "If you would get one or more {E}, you get that many plus one {E} instead."
-# Phase v0.118.0 parks the whole line as a ``replacement_structure`` residue
-# ("Replacement pattern matched but line failed replacement parser"), so no
-# energy gain reaches the energy_makers read and the card is an energy payoff
-# only. A replacement that adds to the resource (CR 614.1a: "instead" marks a
-# replacement effect) is the strongest maker of it; Living Energy's guides add
-# it first, and the tuner's needs read ranked it behind Aether Swooper
-# (2026-11-01).
-_ENERGY_PLUS_ONE_RX = re.compile(
-    r"\byou get that many plus one \{E\} instead\b", re.IGNORECASE
-)
-
-
-def _energy_plus_one_parked(tree: ConceptTree) -> bool:
-    return _says(_ENERGY_PLUS_ONE_RX, tree.residues("replacement_structure"))
-
-
 # ── Phase v0.131.0's fail-closed lines the recovery stage can't read ──────────
 # Revivify's d20 row "15+ | Return those cards from your graveyard to the
 # battlefield": "those cards" are the creature cards the 1—14 row names, a row
@@ -5429,33 +5324,6 @@ BRIDGES.update(
                 pins=("Thrasta, Tempest's Roar",),
                 gap=_per_spell_self_discount_parked,
                 match=_per_spell_self_discount_parked,
-            ),
-        )
-    }
-)
-
-
-BRIDGES.update(
-    {
-        b.bridge_id: b
-        for b in (
-            Bridge(
-                bridge_id="energy_gain_replacement_parked",
-                key="energy_makers",
-                kind="upstream_parse_failure",
-                todo=_upstream(
-                    "Izzet Generatorium's 'If you would get one or more {E}, you "
-                    "get that many plus one {E} instead', an Unimplemented "
-                    "replacement_structure residue. Retires on the bump that "
-                    "types the energy-gain replacement"
-                ),
-                census=(
-                    "1 hit / the legal corpus (Izzet Generatorium; its oracle "
-                    "idiom is its own), phase v0.118.0 card-data, 2026-11-01"
-                ),
-                pins=("Izzet Generatorium",),
-                gap=_energy_plus_one_parked,
-                match=_energy_plus_one_parked,
             ),
         )
     }

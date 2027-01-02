@@ -383,6 +383,11 @@ class T_properties__IsCommander(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
+class T_properties__IsRingBearer(TypedMirrorNode):
+    _tag: ClassVar[str | None] = "IsRingBearer"
+
+
+@dataclass(frozen=True)
 class T_properties__IsSaddled(TypedMirrorNode):
     _tag: ClassVar[str | None] = "IsSaddled"
 
@@ -759,6 +764,7 @@ type U_properties = (
     | T_properties__IsChosenColor
     | T_properties__IsChosenCreatureType
     | T_properties__IsCommander
+    | T_properties__IsRingBearer
     | T_properties__IsSaddled
     | T_properties__ManaCostIn
     | T_properties__ManaSymbolCount

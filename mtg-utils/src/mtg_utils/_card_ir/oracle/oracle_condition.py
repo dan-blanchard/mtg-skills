@@ -175,6 +175,19 @@ class WentThisWay:
 
 
 @dataclass(frozen=True)
+class WasA:
+    """The event's own object was of the card type ``kind`` as it left."""
+
+    who: Named
+    kind: str
+
+
+@dataclass(frozen=True)
+class IsMonarch:
+    """You are the monarch (CR 726.1)."""
+
+
+@dataclass(frozen=True)
 class WasHit:
     """``who``, the target the card dealt damage to, was dealt some, and is a player, or
     an object of the kind ``filter`` says."""
@@ -250,6 +263,8 @@ class Denied:
 
 Condition = (
     CountersOn
+    | IsMonarch
+    | WasA
     | Compare
     | Holds
     | Is
@@ -520,6 +535,10 @@ def _lands_played(read: list) -> Compare | None:
     return Compare(qty, "EQ" if denied else "GE", 0 if denied else least)
 
 
+#: You attacked this turn, with whatever (phase counts your attacks).
+YOU_ATTACKED = Compare({"type": "AttackedThisTurn", "scope": "Controller"}, "GE", 1)
+
+
 def _attacked(ctx: ParseContext) -> comb.Parser[Condition]:
     """``you attacked this turn``, ``you attacked with <how many> <kind> this turn``. Of
     any creature phase names no kind. ``<how many> <kind> attacked this turn``: whoever
@@ -539,11 +558,10 @@ def _attacked(ctx: ParseContext) -> comb.Parser[Condition]:
 
     said = say(lit("you attacked with"), _HOW_MANY, one_kind(ctx), lit("this turn"))
     theirs_too = say(_HOW_MANY, one_kind(ctx), lit("attacked this turn"))
-    at_all = Compare({"type": "AttackedThisTurn", "scope": "Controller"}, "GE", 1)
     return comb.alt(
         said.map(so_many),
         theirs_too.map(whoevers),
-        comb.value(at_all, lit("you attacked this turn")),
+        comb.value(YOU_ATTACKED, lit("you attacked this turn")),
     )
 
 
@@ -1156,6 +1174,15 @@ _A_TYPE = one_of({kind.lower(): kind for kind in (*PERMANENT_TYPES, *SPELL_TYPES
 _FACES = comb.value({"type": "DoubleFaced"}, lit("double-faced"))
 
 
+def _was_a(ctx: ParseContext) -> comb.Parser[Condition]:
+    """ "it was a creature", "they were a creature", of the card that died."""
+    if ctx.it() != Named(SELF):
+        return comb.alt()
+    was = lit("they were") if ctx.they_are else lit("it was")
+    said = say(comb.value(None, was), ARTICLE, _A_TYPE)
+    return said.map(lambda read: WasA(Named(SELF), read[2]))
+
+
 def _shown(ctx: ParseContext) -> comb.Parser[Condition]:
     """ "it's a creature or land card", "it's a land or double-faced card", of the one
     card that was just revealed."""
@@ -1310,6 +1337,8 @@ KINDS: tuple[Callable[[ParseContext], comb.Parser[Any]], ...] = (
     _protected,
     _went_this_way,
     _was_hit,
+    _was_a,
+    lambda _ctx: comb.value(IsMonarch(), say("you're", "the monarch")),
     _shown,
     _is_and_has,
     _of_a_size,
@@ -1469,12 +1498,25 @@ def _on_the_card(read: CountersOn) -> dict | None:
 
 
 def _had(read: CountersOn, ctx: ParseContext) -> dict | None:
-    """Counters the event's own object had as it left (phase holds no NUMBER of them,
-    so "had two or more" is not said)."""
-    if read.who != ctx.event or (read.least, read.most) not in ((1, None), (0, 0)):
+    """Counters the event's own object had as it left: one at least, none, or a number
+    of them, which phase compares as it counts them."""
+    if read.who != ctx.event:
+        return None
+    if read.kind is not None and read.least > 1 and read.most is None:
+        its = {"type": "CountersOn", "scope": {"type": "EventSource"}}
+        counted = {"type": "Ref", "qty": {**its, "counter_type": read.kind}}
+        asked = {"type": "QuantityComparison", "lhs": counted, "comparator": "GE"}
+        return {**asked, "rhs": fixed(read.least)}
+    if (read.least, read.most) not in ((1, None), (0, 0)):
         return None
     had = {"type": "HadCounters", "counter_type": read.kind}
     return _not(had, denied=read.most == 0)
+
+
+def had_of(read: Condition | None, ctx: ParseContext) -> str | None:
+    """The kind of the counters a condition asks of the event's object that is gone."""
+    asked = isinstance(read, CountersOn) and read.left and read.who == ctx.event
+    return read.kind if asked else None
 
 
 def _by_an_instruction(read: CountersOn) -> dict | None:
@@ -1654,6 +1696,11 @@ def lower(read: Condition, layer: Layer, ctx: ParseContext) -> dict | None:
         case WentThisWay():
             went = {"type": "ZoneChangedThisWay", "filter": read.filter}
             return went if layer == "instruction" else None
+        case WasA(who=who, kind=kind):
+            asked = {"type": "WasType", "card_type": kind}
+            return asked if layer == "trigger" and who == ctx.event else None
+        case IsMonarch():
+            return {"type": "IsMonarch"}
         case WasHit():
             return _harmed(read) if layer == "instruction" else None
         case Shown():
@@ -1775,6 +1822,18 @@ def for_an_activation(read: Condition, ctx: ParseContext) -> dict | None:
     asked = lower(read, "instruction", ctx)
     limit = asked and _with_each(asked, _one_for_an_activation)
     return _requires(limit) if limit else None
+
+
+def for_a_replacement(read: Condition, ctx: ParseContext) -> dict | None:
+    """``read`` as a replacement asks it (phase: ``ReplacementCondition``), which has a
+    form for how many of something there are and one of its own for your attack this
+    turn; ``None`` for what it has none for."""
+    if read == YOU_ATTACKED:
+        return {"type": "YouAttackedThisTurn"}
+    asked = lower(read, "instruction", ctx)
+    if asked is None or asked["type"] != "QuantityCheck":
+        return None
+    return {**asked, "type": "OnlyIfQuantity", "active_player_req": None}
 
 
 def _requires(asked: dict) -> dict:

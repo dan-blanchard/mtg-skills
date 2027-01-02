@@ -33,9 +33,20 @@ def _ends_a_word(rest: str) -> bool:
     return not rest or not (rest[0].isalnum() or rest[0] in _INSIDE)
 
 
+#: Each parser ``lit`` made: every sentence asks for the same few, a rule's own words.
+_MADE: dict[str, comb.Parser[str]] = {}
+
+
 def lit(literal: str) -> comb.Parser[str]:
     """``literal``, ending where a printed word ends (phase: ``tag`` with
     ``word_boundary``)."""
+    if (made := _MADE.get(literal)) is not None:
+        return made
+    return _MADE.setdefault(literal, as_it_stands(literal))
+
+
+def as_it_stands(literal: str) -> comb.Parser[str]:
+    """``lit`` of words phase took from a card, which no other sentence asks for."""
     said = comb.tag(literal)
 
     def go(s: str) -> tuple[str, str] | None:

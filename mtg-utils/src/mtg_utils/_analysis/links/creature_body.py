@@ -183,6 +183,9 @@ class SizeCount:
     #: What counts beside the body whatever the board holds: the noncreature artifact
     #: that makes a token sized by artifacts too (Thousand Moons Smithy).
     beside: int = 0
+    #: How many of them make one: a copy that enters with half the counters its card
+    #: had, rounded down, has one for each two (Ochre Jelly).
+    one_for: int = 1
 
 
 @dataclass(frozen=True)

@@ -45,7 +45,8 @@ class Body:
     player does what is said behind its "unless" (CR 118.12a): who, and what.
     ``of_that_kind``: the counter it puts is of the kind its repeat is at, and not of
     the one that stands in its effect. ``offered_to``: the player who may do it, where
-    that is not you ("target opponent may ...")."""
+    that is not you ("target opponent may ..."). ``left``: of one that is ``also`` done,
+    how much of the words is left where its own object begins."""
 
     effect: dict
     duration: str | None = None
@@ -64,6 +65,7 @@ class Body:
     unless_pay: dict | None = None
     of_that_kind: bool = False
     offered_to: dict | None = None
+    left: int | None = None
 
     def fields(self) -> dict:
         """The fields it writes on phase's body, those at rest left out."""

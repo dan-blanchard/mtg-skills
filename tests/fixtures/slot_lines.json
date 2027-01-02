@@ -228,5 +228,15 @@
     "slot": "CostReduction.shards_per",
     "card": "Flying Drone",
     "reading": "5190eaf0e1e8b896ba444d97c7986adb6e8c91c4ded58594e16308c6a9d989a2"
+  },
+  {
+    "slot": "FilterProp::IsRingBearer",
+    "card": "Dúnedain Rangers",
+    "reading": "6cc9fb3950159cbc71e89ec6a982db99e3dc9f10d1b474097baf4d87ffeb2909"
+  },
+  {
+    "slot": "FilterProp::IsRingBearer",
+    "card": "Galadriel, Elven-Queen",
+    "reading": "1a8e054d4d398b4950901d65d5cf8d495aea03c07e7b989d39499dec4ffc4603"
   }
 ]

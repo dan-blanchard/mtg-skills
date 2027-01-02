@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import replace
 
 from mtg_utils._card_ir import _combinators as comb
-from mtg_utils._card_ir.oracle.context import PARENT, UNTOLD, ParseContext
+from mtg_utils._card_ir.oracle import doc
+from mtg_utils._card_ir.oracle.context import PARENT, SELF, UNTOLD, ParseContext
 from mtg_utils._card_ir.oracle.oracle_effect.body import (
     AT_REST,
     CONTROLLER,
@@ -14,21 +15,30 @@ from mtg_utils._card_ir.oracle.oracle_effect.body import (
     on,
 )
 from mtg_utils._card_ir.oracle.oracle_nom import (
+    ALL_OF,
+    ARTICLE,
+    COLOR,
     DURATION,
     HAS,
     KEYWORD,
     KEYWORDS,
+    PERMANENT_TYPES,
+    SUBTYPE,
     X,
     fixed,
     lit,
     map_opt,
+    one_of,
+    only_behind,
     say,
     separated,
 )
 from mtg_utils._card_ir.oracle.oracle_target import (
     Thing,
     bare_group,
+    filters,
     group,
+    joined,
     one_thing,
 )
 
@@ -269,8 +279,114 @@ def has_base_size(ctx: ParseContext) -> comb.Parser[Body]:
 
 
 #: The two before the one, which would leave the second without its "until end of turn".
+def is_of_one_type(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "It's an enchantment.", "They're an artifact.": of the card that died as a
+    creature and was just returned, which is that and no creature from the moment it is
+    there."""
+    if not ctx.back or ctx.was is None:
+        return comb.alt()
+    itself = lit("they're") if ctx.they_are else lit("it's")
+
+    def body(read: list) -> Body | None:
+        _itself, _an, kind = read
+        if kind == ctx.was:
+            return None
+        effect = {"type": "Animate", "types": [kind], "remove_types": [ctx.was]}
+        nobody = {"power": None, "toughness": None, "target": {"type": "None"}}
+        return Body({**effect, **nobody}, duration="Permanent", onset="WithEntry")
+
+    return map_opt(say(comb.value(None, itself), ARTICLE, _TYPE), body)
+
+
+_ALL_KINDS = lit("all creature types")
+_SIZES = comb.seq(comb.Parser(_digits), comb.tag("/"), comb.Parser(_digits))
+_COLORED = separated(COLOR, *ALL_OF).map(lambda read: read[0])
+#: "With flying and infect", "with vigilance and all creature types".
+_KEEPS = comb.preceded(
+    comb.tag("with "),
+    comb.alt(
+        say(KEYWORDS, comb.opt(comb.preceded(lit("and "), _ALL_KINDS))),
+        comb.value([[], True], _ALL_KINDS),
+    ),
+)
+
+
+_BECOMES = say(
+    comb.value(None, lit("~ becomes")),
+    ARTICLE,
+    _SIZES,
+    comb.opt(_COLORED),
+    comb.opt(say(SUBTYPE, comb.opt(SUBTYPE)).map(lambda read: [n for n in read if n])),
+    comb.opt(lit("artifact")),
+    comb.preceded(lit("creature"), comb.opt(comb.preceded(comb.tag(" "), _KEEPS))),
+    DURATION,
+)
+_AND_STILL = comb.preceded(comb.tag(". "), doc.STILL_A_LAND)
+
+
+def becomes_a_creature(_ctx: ParseContext) -> comb.Parser[Body]:
+    """ "~ becomes a 2/1 blue Faerie creature with flying until end of turn. It's still
+    a land.": its own size, colors and creature types, and the land beside them."""
+
+    def body(read: list) -> Body | None:
+        _it, _a, size, colors, names, artifact, held, lasts, _land = read
+        keywords, every = held or ([], None)
+        if bool(names) == bool(every):
+            return None
+        kinds = [*(["Artifact"] if artifact else []), "Creature"]
+        cleared = {"type": "RemoveAllSubtypes", "set": "Creature"}
+        named = [{"type": "AddSubtype", "subtype": name} for name in names or ()]
+        changes = [
+            {"type": "SetPower", "value": size[0]},
+            {"type": "SetToughness", "value": size[2]},
+            *([{"type": "SetColor", "colors": colors}] if colors else []),
+            *({"type": "AddKeyword", "keyword": keyword} for keyword in keywords),
+            *({"type": "AddType", "core_type": kind} for kind in kinds),
+            *([cleared, *named] if named else [{"type": "AddAllCreatureTypes"}]),
+            {"type": "AddType", "core_type": "Land"},
+        ]
+        return _lasting(Thing(SELF, "named"), changes, lasts)
+
+    def go(s: str) -> tuple[Body, str] | None:
+        becomes = _BECOMES.run(s)
+        and_still = becomes and _AND_STILL.run(becomes[1])
+        if becomes is None or and_still is None:
+            return None
+        made = body([*becomes[0], and_still[0]])
+        return None if made is None else (made, and_still[1])
+
+    return comb.Parser(go)
+
+
+_BUT_BY = comb.value(None, say("can't be blocked", "this turn", "except by"))
+
+
+def blocked_by_some_alone(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "~ can't be blocked this turn except by creatures with haste"."""
+
+    def body(read: tuple[list, tuple]) -> Body | None:
+        (thing, _cannot), (kinds, joints) = read
+        if " and " in joints or any(kind.controller for kind in kinds):
+            return None
+        mode = {"CantBeBlockedExceptBy": {"kind": {"Quality": joined(kinds)}}}
+        made = _lasting(thing, [{"type": "AddStaticMode", "mode": mode}], _THIS_TURN)
+        (one,) = made.effect["static_abilities"]
+        return replace(
+            made, effect={**made.effect, "static_abilities": [{**one, "mode": mode}]}
+        )
+
+    who = comb.alt(one_thing(ctx), bare_group(ctx))
+    return map_opt(only_behind(say(who, _BUT_BY), lambda: filters(ctx)), body)
+
+
+_THIS_TURN = "UntilEndOfTurn"
+_TYPE = one_of({kind.lower(): kind for kind in PERMANENT_TYPES})
+
 ARMS: tuple[Arm, ...] = (
+    is_of_one_type,
+    becomes_a_creature,
     both_for_a_while,
     gets_or_gains,
     has_base_size,
+    blocked_by_some_alone,
 )

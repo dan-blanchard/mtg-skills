@@ -179,6 +179,28 @@ def test_a_creature_that_brings_itself_back_is_not_used_from_the_graveyard():
     assert w.WORKS_THERE not in {x.thing for x in w.card_supply_links(wolf)}
 
 
+@pytest.mark.parametrize(
+    ("name", "on_yours", "you_get"),
+    [
+        ("Izzet Generatorium", False, True),
+        ("Aether Refinery", False, True),
+        ("Winding Constrictor", True, True),
+        ("Hardened Scales", True, False),
+    ],
+)
+def test_more_counters_for_you_want_no_counters_on_yours(name, on_yours, you_get):
+    """ "If you would get one or more {E}": a counter of a player, on no permanent (CR
+    107.14)."""
+    assert (("+1/+1 counters", "want") in {(k, r) for k, _, r in stands_in(name)}) == (
+        on_yours
+    )
+    bettered = {
+        x.event for x in w.card_want_links(test_card(name)) if x.form == w.HELPS
+    }
+    assert (w.COUNTERS_YOU_GET in bettered) == you_get
+    assert (w.COUNTERS in bettered) == on_yours
+
+
 def test_a_land_stands_in_no_list():
     assert not stands_in("Evolving Wilds")
 

@@ -200,9 +200,19 @@ def _noun(read: list) -> tuple[tuple, tuple, bool] | None:
     return held or bare, (_prop("Token"),) if token else (), bool(card)
 
 
-NOUN = map_opt(
-    say(*map(comb.opt, (_SUBTYPED, _TYPE, _TYPE, TOKENS, CARDS))),
-    _noun,
+#: A designation a permanent can have (CR 701.54b): a slot of ours, phase asks it of the
+#: source of an ability alone.
+RING_BEARER = _prop("IsRingBearer")
+_RING_BEARER = comb.value(
+    (("Permanent",), (RING_BEARER,), False),
+    comb.alt(lit("Ring-bearers"), lit("Ring-bearer")),
+)
+NOUN = comb.alt(
+    _RING_BEARER,
+    map_opt(
+        say(*map(comb.opt, (_SUBTYPED, _TYPE, _TYPE, TOKENS, CARDS))),
+        _noun,
+    ),
 )
 
 
@@ -923,8 +933,11 @@ def already_named(ctx: ParseContext) -> comb.Parser[Thing]:
         node = Filter((kind,), None, (_prop(held_by),)).node()
         return Thing(node, "named", frozenset({kind.lower()}))
 
+    several = ctx.they_are and ctx.it() == Named(SELF)
+    them = [comb.value(Thing(SELF, "named"), lit("them"))] if several else []
     return comb.alt(
         _ITSELF,
+        *them,
         map_opt(_PRONOUN, lambda _w: of(ctx.it())),
         map_opt(lit("that target"), lambda _w: of(ctx.that_target())),
         map_opt(say("that", _THAT), lambda read: of(ctx.that(read[0]))),
@@ -935,6 +948,31 @@ def already_named(ctx: ParseContext) -> comb.Parser[Thing]:
 def one_thing(ctx: ParseContext) -> comb.Parser[Thing]:
     """An object named before, or targets."""
     return comb.alt(already_named(ctx), _said(ctx, "target"))
+
+
+#: What an instruction before did to them: phase's ``ThisWayCause``.
+_DONE_TO_THEM = one_of(
+    {
+        "tapped": "Tapped",
+        "destroyed": "Destroyed",
+        "exiled": "Exiled",
+        "sacrificed": "Sacrificed",
+        "discarded": "Discarded",
+        "milled": "Milled",
+    }
+)
+
+
+def done_this_way(ctx: ParseContext) -> comb.Parser[dict]:
+    """ "creatures tapped this way", "a Gate sacrificed this way": those of a kind to
+    which an instruction of the same spell or ability did it."""
+
+    def those(read: list) -> dict:
+        kind, cause = read
+        kept = {"type": "TrackedSetFiltered", "id": 0, "filter": kind.node()}
+        return {**kept, "caused_by": cause}
+
+    return say(one_kind(ctx), _DONE_TO_THEM, "this way").map(those)
 
 
 def target_spells(s: str) -> tuple[Thing, str] | None:
@@ -957,6 +995,13 @@ SPELLS = comb.alt(lit("spells"), lit("spell"))
 _SPELL_OF_A_KIND = say(comb.opt(_KIND_OF_SPELL), SPELLS).map(lambda read: read[0])
 
 
+#: "Your Ring-bearer": one permanent of yours at most (CR 701.54a), and no target.
+YOUR_RING_BEARER = comb.value(
+    Thing(Filter(("Permanent",), "You", (RING_BEARER,)).node(), "named"),
+    say("your", _RING_BEARER),
+)
+
+
 def a_second_target(ctx: ParseContext) -> comb.Parser[Thing]:
     """ "Another target creature", "up to one target land" said right behind a first
     target, of the same verb: "other" is what phase says of any object there."""
@@ -968,6 +1013,39 @@ def _beside_it(others: Thing) -> bool:
     than = _prop("DistinctFrom", reference=PARENT)
     kinds = others.node.get("filters") or (others.node,)
     return all(than in kind["properties"] for kind in kinds)
+
+
+def _of_the_events(node: object) -> object:
+    """``node``, said of a target, as phase says it of the object of the event: other
+    than that one (its ``OtherThanTriggerObject``), and what it shares with it."""
+    if isinstance(node, list):
+        return [_of_the_events(held) for held in node]
+    if not isinstance(node, dict):
+        return node
+    if node == _prop("DistinctFrom", reference=PARENT):
+        return _prop("OtherThanTriggerObject")
+    if node == PARENT:
+        return TRIGGERING
+    return {name: _of_the_events(held) for name, held in node.items()}
+
+
+def named_with_a_group(ctx: ParseContext) -> comb.Parser[tuple[Thing, Thing, int]]:
+    """ "that creature and each other creature you control that shares a creature type
+    with it", of the object the event is of; and how much of the words is left where the
+    others begin."""
+
+    def go(s: str) -> tuple[tuple[Thing, Thing, int], str] | None:
+        named = already_named(ctx).run(s)
+        joint = named and comb.tag(" and ").run(named[1])
+        if named is None or joint is None or named[0].node != TRIGGERING:
+            return None
+        rest = group(ctx.after(Named(PARENT, named[0].kinds))).run(joint[1])
+        if rest is None or not _beside_it(rest[0]):
+            return None
+        others = replace(rest[0], node=_of_the_events(rest[0].node))
+        return (named[0], others, len(joint[1])), rest[1]
+
+    return comb.Parser(go)
 
 
 def with_a_group(ctx: ParseContext) -> comb.Parser[tuple[Thing, Thing]]:
@@ -1091,10 +1169,15 @@ _A_KIND_OF_SPELL = comb.alt(
     ),
     comb.value(Filter(("Card",), None, (_prop("Historic"),)), lit("historic")),
     comb.value(Filter(("Card",), None, (FACE_DOWN,)), lit("face-down")),
+    SUBTYPE.map(lambda name: Filter(({"Subtype": name},))),
+    one_of(_NON_TYPES).map(lambda kind: Filter((kind,))),
+    COLOR.map(lambda c: Filter(("Card",), None, (_prop("HasColor", color=c),))),
 )
-#: "instant and sorcery", "artifact, instant, and sorcery", "historic", "face-down": of
-#: any of which "spells" are.
-KINDS_OF_SPELLS = separated(_A_KIND_OF_SPELL, *ALL_OF).map(lambda read: joined(read[0]))
+#: "instant and sorcery", "artifact, instant, and sorcery", "Mutant, Ninja, or Turtle",
+#: "historic", "face-down": of any of which "spells" are.
+KINDS_OF_SPELLS = separated(_A_KIND_OF_SPELL, ", or ", *ALL_OF, *ANY_OF).map(
+    lambda read: joined(read[0])
+)
 
 #: The words behind "a" for a spell: "creature spell", "blue or black spell", "spell
 #: with mana value 3 or less", "spell from your hand".

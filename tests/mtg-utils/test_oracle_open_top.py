@@ -592,10 +592,11 @@ def test_a_ward_in_one_of_two_ways_is_unsized():
     assert not _not_read("Axebane Ferox")
 
 
-def test_the_permission_is_named_as_unread():
-    [word] = [str(n) for n in _not_read("Elvish Refueler")]
+def test_the_permission_is_named_as_unread_where_no_log_counts_its_uses():
+    """On limited the card's own exhaust uses hold the second ones."""
+    [word] = [str(n) for n in _not_read("Elvish Refueler", "brawl")]
     assert "ActivateAsThoughUnactivated" in word
 
 
-def _not_read(card: str) -> list:
-    return list(card_readout(test_card(card), BOARDS["limited"]).not_read)
+def _not_read(card: str, board: str = "limited") -> list:
+    return list(card_readout(test_card(card), BOARDS[board]).not_read)

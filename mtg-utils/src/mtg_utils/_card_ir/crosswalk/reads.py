@@ -7264,6 +7264,19 @@ def replacement_qty_mod(node: TypedMirrorNode) -> tuple[str, int] | None:
     return (t, n)
 
 
+def replaces_what_a_player_gets(node: TypedMirrorNode) -> bool:
+    """Whether an ``AddCounter`` replacement is of the counters a PLAYER gets ("If you
+    would get one or more {E}": Izzet Generatorium; Winding Constrictor's second line)
+    and not of those a player puts on permanents. Phase names the player in both, and
+    says in ``counter_replacement_subject`` when that player is the one who puts them
+    (``Actor``: Vorinclex). {E} is a counter a player has (CR 107.14)."""
+    return (
+        replacement_event_tag(node) == "AddCounter"
+        and _present(getattr(node, "valid_player", MISSING))
+        and getattr(node, "counter_replacement_subject", None) != "Actor"
+    )
+
+
 def replacement_damage_mod(node: TypedMirrorNode) -> str | None:
     """The tag of a replacement's ``damage_modification`` (``Double`` /
     ``Triple`` / ``Plus`` / ``Minus`` / ``LifeFloor`` …), or ``None`` when the

@@ -20693,19 +20693,6 @@
     },
     {
       "ckey": "power",
-      "tag": "Ref",
-      "count": 1,
-      "fields": {
-        "qty": {
-          "kinds": [
-            "tagged"
-          ],
-          "seen": 1
-        }
-      }
-    },
-    {
-      "ckey": "power",
       "tag": "Variable",
       "count": 320,
       "fields": {
@@ -21871,6 +21858,12 @@
       "ckey": "properties",
       "tag": "IsCommander",
       "count": 113,
+      "fields": {}
+    },
+    {
+      "ckey": "properties",
+      "tag": "IsRingBearer",
+      "count": 1,
       "fields": {}
     },
     {
@@ -23490,13 +23483,13 @@
     {
       "ckey": "qty",
       "tag": "Power",
-      "count": 841,
+      "count": 839,
       "fields": {
         "scope": {
           "kinds": [
             "tagged"
           ],
-          "seen": 841
+          "seen": 839
         },
         "target_slot": {
           "kinds": [
@@ -25240,7 +25233,7 @@
     {
       "ckey": "scope",
       "tag": "EventSource",
-      "count": 192,
+      "count": 190,
       "fields": {}
     },
     {
@@ -27335,19 +27328,6 @@
             "tagged"
           ],
           "seen": 359
-        }
-      }
-    },
-    {
-      "ckey": "toughness",
-      "tag": "Ref",
-      "count": 1,
-      "fields": {
-        "qty": {
-          "kinds": [
-            "tagged"
-          ],
-          "seen": 1
         }
       }
     },

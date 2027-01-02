@@ -186,6 +186,21 @@ def test_a_handed_trigger_that_adds_a_counter_is_the_replacements_kind():
     assert not any(lk.one_more for lk in card_boost_links(test_card("Security Bypass")))
 
 
+@pytest.mark.parametrize("name", ["Izzet Generatorium", "Aether Refinery"])
+def test_more_energy_is_learned_beside_energy_and_no_counter_on_a_permanent(name):
+    """{E} is a counter of a player (CR 107.14): one shared read tells it from the
+    counters a player puts on permanents (Hardened Scales)."""
+    assert "replacement:AddCounter" not in _learned(name)
+    assert _learned(name)["counters-you-get-more"] > 0
+    assert ac.LEARNED["counters-you-get-more"].group == "spend"
+    assert "counters-you-get-more" not in _learned("Hardened Scales")
+
+
+def test_a_line_each_for_what_is_put_on_yours_and_for_what_you_get():
+    both = _learned("Winding Constrictor")
+    assert both["replacement:AddCounter"] == both["counters-you-get-more"] > 0
+
+
 # ── counters its own ability takes off at a price ────────────────────────────────
 def test_a_creature_that_pays_with_its_counters_grows_and_pays():
     """Experiment One evolves as Cloudfin Raptor does, saves itself by two counters, and

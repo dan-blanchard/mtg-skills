@@ -231,12 +231,12 @@ def _attrs(obj: object, prefix: str, seen: set[int]) -> set[str]:
 
 
 # invariant: the store's own law; the card that shows it was changed
-@pytest.mark.parametrize("name", ["Osseous Sticktwister", "Requiem Monolith"])
+@pytest.mark.parametrize("name", ["Osseous Sticktwister", "Katilda, Dawnhart Prime"])
 def test_a_stored_tree_leaves_the_reads_memos_behind(name, monkeypatch):
     """A read's memo on a node is dropped from the stored copy (Osseous
     Sticktwister's owner index is keyed by the ids of the nodes it indexes, which
     a loaded copy doesn't share), while the recovery stage's granted bodies
-    (Requiem Monolith's, data outside the memo prefix) are kept: the loaded
+    (Katilda's, data outside the memo prefix) are kept: the loaded
     copy reads the same signals."""
     card = test_card(name)
     test_signals(name)
@@ -247,7 +247,7 @@ def test_a_stored_tree_leaves_the_reads_memos_behind(name, monkeypatch):
     assert not _attrs(loaded, MEMO_ATTR_PREFIX, set())
     granted = _attrs(built, GRANTED_RECOVERY_ATTR, set())
     assert granted == _attrs(loaded, GRANTED_RECOVERY_ATTR, set())
-    assert granted or name != "Requiem Monolith"
+    assert granted or name != "Katilda, Dawnhart Prime"
 
     monkeypatch.setitem(trees._TREES_MEMO, card["oracle_id"], loaded)
     assert sorted(map(repr, extract_signals(card))) == live

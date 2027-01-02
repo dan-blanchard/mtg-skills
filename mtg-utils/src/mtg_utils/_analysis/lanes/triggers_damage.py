@@ -112,6 +112,7 @@ from mtg_utils._card_ir.crosswalk import (
     replacement_qty_mod,
     replacement_token_owner_scope,
     replacement_token_types,
+    replaces_what_a_player_gets,
     spell_count_at_least,
     spell_velocity_static_two,
     static_mode_tag,
@@ -2734,13 +2735,15 @@ def _replacement_doubler_lanes(tree: ConceptTree) -> list[Signal]:
 
     def more_counters(node: TypedMirrorNode, raw: str) -> None:
         """Of an ``AddCounter`` replacement of the card's own, or of one an effect
-        sets up for a turn (Prairie Dog)."""
+        sets up for a turn (Prairie Dog). Counters a player gets are on no permanent:
+        they are ``energy_makers``'s."""
         qm = replacement_qty_mod(node)
         vc = getattr(node, "valid_card", None)
         if (
             qm is None
             or qm[0] not in _INCREASE_QTY_MODS
             or filter_controller(vc) not in (None, "You")
+            or replaces_what_a_player_gets(node)
         ):
             return
         fire("counter_doubling", raw)

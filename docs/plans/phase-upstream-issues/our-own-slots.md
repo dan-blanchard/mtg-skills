@@ -247,6 +247,23 @@ pub enum TapCause {
 - **Looked for** on 2026-12-27 in `TriggerDefinition`, `TriggerMode`, `TriggerCondition`, `TriggerConstraint`, `AdditionalCostOrigin`, by
   `tap`, `teamwork`, `cause`, at v0.148.0 and at main of that day.
 
+## FilterProp::IsRingBearer
+
+- **Says**: "a Ring-bearer", "your Ring-bearer" of any permanent (Dúnedain Rangers: "if you don't control a Ring-bearer").
+- **Declared** in `types/ability.rs`, `FilterProp`, beside `IsCommander`; the name is that of the two conditions on the source:
+
+```rust
+    /// CR 701.54b + CR 701.54e: a permanent with the Ring-bearer designation, under the player it was chosen by.
+    IsRingBearer,
+```
+
+- **Without it**: nothing changes, it is one more property.
+- **Today**: both lines are parked (`unrecognized_clause_head`, `put_counter_tail`). `StaticCondition::IsRingBearer` and
+  `AbilityCondition::IsRingBearer` ask it of the source alone, `TriggerCondition::ChoseRingBearer` of the choice just made, and
+  `ObjectScope::RingBearer` says whose power or toughness an amount is. An object holds the fact already (`ring_bearer_of`).
+- **Looked for** on 2027-01-01 in `FilterProp`, `TargetFilter`, `ObjectScope`, `QuantityRef`, by `ring`, `bearer`, `designation`, at
+  v0.155.0 and at main of that day.
+
 ## FilterProp::AttackedThisTurn.attacked
 
 - **Says**: "attacked a battle this turn" of an object (War Historian: "This creature has indestructible as long as it attacked a

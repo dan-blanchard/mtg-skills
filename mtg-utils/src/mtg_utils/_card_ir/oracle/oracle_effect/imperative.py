@@ -48,6 +48,7 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
     lit,
     map_opt,
     one_of,
+    only_behind,
     say,
     symbols,
 )
@@ -55,12 +56,15 @@ from mtg_utils._card_ir.oracle.oracle_quantity import OF_THE_SOURCE, amount
 from mtg_utils._card_ir.oracle.oracle_target import (
     CALLED,
     FACE_DOWN,
+    YOUR_RING_BEARER,
     Filter,
     Thing,
     already_named,
     any_number_apart,
     bare_group,
+    done_this_way,
     group,
+    named_with_a_group,
     of_the_most,
     one_kind,
     one_of_its_group,
@@ -201,13 +205,20 @@ def _said_of[T](
     return map_opt(comb.alt(*arms), lambda read: made(*read))
 
 
+_THAT_MUCH = comb.alt(lit("that much"), lit("that many"))
+
+
 def _much(ctx: ParseContext, noun: comb.Parser | None) -> comb.Parser:
-    """ "3 life", "X life", "life equal to its power"; a bare number of no noun."""
+    """ "3 life", "X life", "life equal to its power", "that much life" of the event's;
+    a bare number of no noun."""
     if noun is None:
         return NUMBER
     said = say(AMOUNT, noun).map(lambda read: read[0])
     equal = say(noun, "equal to", amount(ctx)).map(lambda read: read[1])
-    return comb.alt(said, equal)
+    if ctx.much is None:
+        return comb.alt(said, equal)
+    that = say(comb.value(ctx.much, _THAT_MUCH), noun).map(lambda read: read[0])
+    return comb.alt(said, that, equal)
 
 
 #: A player's verb: the noun of what it is said of and phase's effect for it.
@@ -276,21 +287,49 @@ def by_a_player(ctx: ParseContext) -> comb.Parser[Body]:
 # ── What is done to an object ────────────────────────────────────────────────
 
 
+#: An amount that is told behind the sentence, or was paid for {X}.
+_X = comb.value(X, lit("X"))
+_PUTS = (
+    comb.value(None, comb.alt(lit("put"), lit("you put"))),
+    comb.alt(COUNT, _X),
+    COUNTER_NOUN,
+    "on",
+)
+_PUT_ON_YOURS = say(*_PUTS, YOUR_RING_BEARER)
+
+
 def put_counters(ctx: ParseContext) -> comb.Parser[Body]:
     """ "put two +1/+1 counters on it", "on each of up to two target creatures"."""
 
     def body(read: list) -> Body | None:
-        count, kind, each_of, thing = read
+        _puts, count, kind, each_of, thing = read
         if (each_of is not None) != (thing.multi is not None and not thing.one):
             return None
         every = "PutCounterAll" if thing.said == "group" else "PutCounter"
         held = {"counter_type": kind, "count": fixed(count), "target": thing.node}
         return on(thing, {"type": every, **held})
 
+    def both(read: list) -> Body | None:
+        puts, count, kind, (one, others, *begins) = read
+        said = (puts, count, kind, None)
+        first, second = (body([*said, thing]) for thing in (one, others))
+        if first is None or second is None:
+            return None
+        return replace(first, also=replace(second, left=begins[0] if begins else None))
+
     where = comb.alt(one_thing(ctx), group(ctx))
-    many = comb.alt(COUNT, _X)
-    said = say("put", many, COUNTER_NOUN, "on", comb.opt(lit("each of")), where)
-    return map_opt(said, body)
+    beside = comb.alt(named_with_a_group(ctx), with_a_group(ctx))
+
+    def on_yours(read: list) -> Body | None:
+        puts, count, kind, bearer = read
+        done = body([puts, count, kind, None, bearer])
+        return None if done is None else replace(done, resolves=True)
+
+    return comb.alt(
+        map_opt(_PUT_ON_YOURS, on_yours),
+        map_opt(say(*_PUTS, beside), both),
+        map_opt(say(*_PUTS, comb.opt(lit("each of")), where), body),
+    )
 
 
 #: One of the permanents the instruction before chose as its targets.
@@ -398,7 +437,13 @@ def add_mana(_ctx: ParseContext) -> comb.Parser[Body]:
             made = {"type": "Colorless", "count": fixed(without)}
         return Body({"type": "Mana", "produced": made})
 
-    return map_opt(say("add", PIPS), body)
+    def of_one_color(read: list) -> Body:
+        any_one = {"type": "AnyOneColor", "count": fixed(read[0])}
+        made = {**any_one, "color_options": [*MANA_SIGNS]}
+        return Body({"type": "Mana", "produced": made})
+
+    of_any = say("add", NUMBER, "mana of any", "one color").map(of_one_color)
+    return comb.alt(map_opt(say("add", PIPS), body), of_any)
 
 
 #: "{C}" is colorless (CR 107.4c).
@@ -459,7 +504,8 @@ def choose(ctx: ParseContext) -> comb.Parser[Body]:
     creature with the least toughness among creatures your opponents control": the
     object and no more; what is done to it stands behind. Phase numbers the choice by
     its place among the instructions, and has "any number of creatures with different
-    powers" as a set of its own."""
+    powers" as a set of its own. "Choose up to that many creatures tapped this way": of
+    those the spell itself tapped, which were not tapped before."""
 
     def body(read: list) -> Body | None:
         thing = read[0]
@@ -477,8 +523,22 @@ def choose(ctx: ParseContext) -> comb.Parser[Body]:
         chosen = {"chooser": CONTROLLER, "filter": read[0], "min": 0, "max": None}
         return Body({"type": "ChooseObjectsIntoTrackedSet", **chosen}, acted_on=UNTOLD)
 
+    def of_those(read: tuple[list, dict]) -> Body | None:
+        (up_to, many), those = read
+        if not up_to and many != 1:
+            return None  # "choose that many": how few it may be is not said
+        if those["caused_by"] != "Tapped":
+            return None  # a card that lies elsewhere by now is another choice
+        effect = {"type": "TargetOnly", "target": those}
+        multi = {"min": 0, "max": fixed(many)} if up_to else None
+        return Body(effect, multi_target=multi, acted_on=UNTOLD, resolves=True)
+
     one = map_opt(so_many(ctx), lambda read: read[1] if read[0] == 1 else None)
+    so_much = [] if ctx.much is None else [comb.value(ctx.much, _THAT_MUCH)]
+    up_to = say("choose", comb.opt(lit("up to")), comb.alt(COUNT, *so_much))
+    tapped = only_behind(up_to, lambda: done_this_way(ctx))
     return comb.alt(
+        map_opt(tapped, of_those),
         map_opt(say("choose", comb.alt(one_thing(ctx), one)), body),
         say("choose", any_number_apart(ctx)).map(a_set),
     )
@@ -547,10 +607,6 @@ def transform(ctx: ParseContext) -> comb.Parser[Body]:
         return on(read[0], {"type": "Transform", **held})
 
     return say("transform", already_named(ctx)).map(body)
-
-
-#: An amount that is told behind the sentence, or was paid for {X}.
-_X = comb.value(X, lit("X"))
 
 
 def endure(ctx: ParseContext) -> comb.Parser[Body]:
@@ -1004,8 +1060,15 @@ def replaces_for_a_while(ctx: ParseContext) -> comb.Parser[Body]:
     return map_opt(say(DURATION, ",", line), body)
 
 
+def the_ring_tempts(_ctx: ParseContext) -> comb.Parser[Body]:
+    """ "The Ring tempts you" (CR 701.54a)."""
+    tempts = Body({"type": "RingTemptsYou"}, acted_on=UNTOLD)
+    return comb.value(tempts, say("the Ring", "tempts you"))
+
+
 ARMS: tuple[Arm, ...] = (
     by_a_player,
+    the_ring_tempts,
     put_counters,
     put_counters_on_one,
     for_each_kind,

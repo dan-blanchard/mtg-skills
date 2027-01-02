@@ -282,7 +282,7 @@ _WHOLE = {
         ("Emissary of Soulfire|0", oc.OWN),
         ("Roil Cartographer|0", oc.CEILING),
         ("Scurry of Gremlins|0", oc.CEILING),
-        ("Izzet Generatorium|1", oc.CEILING),
+        ("Izzet Generatorium|0", oc.CEILING),
         # an attack this turn; two attackers, a partner by its name, a kind of source
         ("Mardu Hordechief|0", oc.OWN),
         ("Minas Tirith|1", oc.CEILING),

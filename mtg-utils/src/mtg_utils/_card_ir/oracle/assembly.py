@@ -26,6 +26,7 @@ from mtg_utils._card_ir.oracle.context import (
     PARENT,
     SELF,
     UNTOLD,
+    Named,
     ParseContext,
     acted_on,
     chosen_player,
@@ -164,6 +165,9 @@ def _context(place: Place, chain: list[dict], until: int) -> ParseContext:
     took = None if place.behind else paid_as(place.cost)
     took = None if took == "sacrificed" and not paid else took
     told = replace(told, group=place.group, sacrificed=paid, paid=took)
+    asked = (place.trig or {}).get("condition") or {}
+    was = asked.get("card_type") if asked.get("type") == "WasType" else None
+    told = replace(told, printed=place.printed, was=was)
     tells = _tells_x(place)
     told = replace(told, paid_x=_pays_x(place) and not tells, tells_x=tells)
     for body in chain[:until]:
@@ -336,6 +340,16 @@ def chained(reads: list[_Read], then: dict | None = None) -> dict | None:
     return then
 
 
+def done_instead(words: str) -> dict | None:
+    """What ``words`` say is done to the card itself in place of its event: "remove a
+    +1/+1 counter from it instead. If you do, untap it."."""
+    place, its_own = Place({}, words, own=True), ParseContext(event=Named(SELF))
+    reads = _reads(place, replace(its_own, replaces=True), (0, len(words)))
+    if not reads or reads[0].clause.body.optional:
+        return None  # "you may ... instead" phase has by the replacement's own mode
+    return chained([replace(reads[0], opens=False), *reads[1:]])
+
+
 def instructions_of(place: Place) -> dict | None:
     """Every instruction ``place`` says, as phase chains them, where phase has none."""
     reads = _reads(place, _context(place, [], 0), (0, len(place.words)))
@@ -442,6 +456,9 @@ def _of_its_own_instruction(reads: list[_Read], n: int, at: doc.Span) -> doc.Spa
 def type_parked(place: Place, chain: list[dict], i: int) -> bool:
     """The parked body ``i`` of ``chain``, typed from its printed sentence."""
     stands = doc.standing_at(parked(chain[i]) or "", place.words)
+    if stands is None and chain[i].get("multi_target"):
+        told = parked(chain[i]) or ""
+        stands = doc.standing_around_its_number(told, place.words)
     if stands is None:
         return False
     stands = _past_its_word(place, stands) if i else stands
@@ -887,6 +904,40 @@ def bury_the_unplayed(place: Place, chain: list[dict], i: int) -> bool:
     return True
 
 
+def _waits(body: dict) -> dict:
+    """The body a delayed trigger does, of ``body``; nothing of any other."""
+    effect = body.get("effect") or {}
+    delayed = effect.get("type") == "CreateDelayedTrigger"
+    return effect.get("effect") or {} if delayed else {}
+
+
+def return_both_later(rec: dict, place: Place) -> bool:
+    """ "Return that card and the sacrificed card to the battlefield under your control
+    at the beginning of your next upkeep.": phase makes two delayed triggers of the one,
+    and parks what the second returns."""
+    chain = [*links(place.head)]
+    for i, (body, behind) in enumerate(itertools.pairwise(chain)):
+        told = parked(_waits(behind))
+        at = doc.standing_at(told, place.words) if told and _waits(body) else None
+        if at is None or parked(_waits(body)) is not None:
+            continue
+        spent = _sacrifices((rec.get("additional_cost") or {}).get("data"))
+        ctx = replace(_context(place, chain, i), sacrificed=spent)
+        reads = _reads(place, ctx, at)
+        if not reads or len(reads) != 1:
+            continue
+        said = reads[0].clause.body.effect
+        when = (said.get("condition"), body["effect"]["condition"])
+        if when[0] != when[1] or behind["effect"]["condition"] != when[1]:
+            continue
+        both = _waits({"effect": said})
+        if not _same({**both, "sub_ability": None}, _waits(body)):
+            continue
+        body["effect"], body["sub_ability"] = said, behind.get("sub_ability")
+        return True
+    return False
+
+
 def card_a_pair(place: Place, chain: list[dict], i: int) -> bool:
     """ "Reveal the top ten cards of your library. For each color pair, choose a card
     that's exactly those colors from among them. Put the chosen cards into your hand and
@@ -1035,7 +1086,8 @@ class WriteOver:
     them is not looked at. ``node``, ``field``, ``writes``,
     ``over``: its ONE field (``Field``). ``beside``: the other fields that say one thing
     together with it ("for each opponent": how many targets, and whose). The line writes
-    all of them or none."""
+    all of them or none. ``noted``: what it writes is told in a note in brackets behind
+    a token the card makes; a card without one is not looked at."""
 
     words: tuple[str | tuple[str, ...], ...]
     node: str
@@ -1043,6 +1095,7 @@ class WriteOver:
     writes: str
     over: tuple[str, ...] = ()
     beside: tuple[Field, ...] = ()
+    noted: bool = False
 
     @property
     def parts(self) -> tuple[Field, ...]:
@@ -1156,6 +1209,11 @@ WRITES_OVER: tuple[WriteOver, ...] = (
     # prevented this turn": an "if" of which phase kept nothing, so that it is always
     # done: 9 cards of the pool (2026-12-26)
     WriteOver(("if",), BODY, "condition", ANYTHING, (DROPPED,)),
+    # "Create a tapped Mutavault token." with the note that tells its abilities (CR
+    # 111.11), which phase dropped with the note: 3 cards of the pool (2027-01-01)
+    WriteOver(
+        ("token",), "effect", "static_abilities", ANYTHING, (DROPPED,), noted=True
+    ),
     # The ability a token has in quotes, and its "unless", which phase has of the event:
     # 1 card of the pool (2026-12-27)
     WriteOver(
@@ -1168,6 +1226,16 @@ WRITES_OVER: tuple[WriteOver, ...] = (
     ),
     # 5 cards of the pool (2026-12-28)
     WriteOver(("among",), BODY, "multi_target", ANYTHING, (DROPPED,)),
+    # "As long as a permanent left the battlefield under your control this turn, if a
+    # source you control would deal damage": when it is replaced, dropped, which phase
+    # has of a card that enters with counters: 1 card of the pool (2027-01-01)
+    WriteOver(
+        (("left", "the", "battlefield"),),
+        "replacements",
+        "condition",
+        "OnlyIfQuantity",
+        (DROPPED,),
+    ),
     # "equipped" and ``EquippedBy`` join it (Dáin Ironfoot, Item Shopkeep, Cloud,
     # Ex-SOLDIER) when the links' boosts have a number for a pick narrowed by
     # ``HasAttachment``: tried 2026-12-25, the first two lose theirs. "Equipped

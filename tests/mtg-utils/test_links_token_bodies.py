@@ -1,6 +1,8 @@
 """A made token has a size, and what it can do (rows TK.1 to TK.3): each figure through
 the public entry, inside a range round one worked by hand from the inputs' files."""
 
+from dataclasses import replace
+
 import pytest
 
 from mtg_utils._analysis.links import ability_classes as ac
@@ -58,6 +60,27 @@ def test_a_copy_of_a_chosen_permanent_is_an_average_creature():
     small = tb.token_bodies(test_card("Argivian Cavalier"), LIMITED).body
     assert got.rows == ("TK.2",)
     assert small * 0.8 < got.body < small * 1.5
+
+
+def test_a_copy_with_half_the_counters_is_half_as_large():
+    """Ochre Jelly, {X}{G} 0/0 trample with X +1/+1 counters: when it dies, a copy "with
+    half that many +1/+1 counters on it, rounded down". Worked by hand: cast for X = 4
+    on turn five it leaves a 2/2 trampler, worth a little more there than Greensleeves'
+    plain 2/2 Badger, and well under the 4/4 the card itself was."""
+    jelly, badger = test_card("Ochre Jelly"), test_card("Greensleeves")
+    (copy,), (plain,) = card_token_body_links(jelly), card_token_body_links(badger)
+    assert copy.source == "itself"
+    assert copy.body.counted is not None
+    assert copy.body.counted.one_for == 2
+    half, two = (
+        tb._body_price(card, link, LIMITED, 5)
+        for card, link in ((jelly, copy), (badger, plain))
+    )
+    full = replace(
+        copy, body=replace(copy.body, counted=replace(copy.body.counted, one_for=1))
+    )
+    assert 1 < half / two < 1.25
+    assert half < 0.7 * tb._body_price(jelly, full, LIMITED, 5)
 
 
 def test_a_treasure_is_no_body():

@@ -22,6 +22,7 @@ from mtg_utils._analysis.lanes._shared import (
 from mtg_utils._analysis.signal_base import Signal
 from mtg_utils._analysis.tree_synthesis import ETB_TRIGGER_EVENTS
 from mtg_utils._card_ir.crosswalk import (
+    INCREASE_QTY_MODS,
     TOKEN_YOURS_SIDES,
     AbilityUnit,
     ConceptTree,
@@ -76,6 +77,7 @@ from mtg_utils._card_ir.crosswalk import (
     replacement_qty_mod,
     replacement_token_owner_scope,
     replacement_token_types,
+    replaces_what_a_player_gets,
     requires_condition_inner,
     residue_is,
     role_tokens_attached,
@@ -1697,7 +1699,10 @@ def _energy_makers(tree: ConceptTree) -> list[Signal]:
     "you".
 
     Also fires on a ``GainEnergy`` inside an ability the card grants, read by
-    :func:`~mtg_utils._card_ir.crosswalk.keyword_resource_events`.
+    :func:`~mtg_utils._card_ir.crosswalk.keyword_resource_events`, and on a replacement
+    that gives you more of the counters you would get, {E} among them (CR 614.1a: Izzet
+    Generatorium, Winding Constrictor): a doubler of the resource is its strongest
+    maker.
     """
     for c in tree.effect_concepts("gain_energy"):
         return [Signal("energy_makers", "you", "", c.raw, tree.name, "high")]
@@ -1706,7 +1711,16 @@ def _energy_makers(tree: ConceptTree) -> list[Signal]:
         for e in keyword_resource_events(tree)
     ):
         return [Signal("energy_makers", "you", "", "", tree.name, "high")]
+    for unit in tree.units:
+        more = unit.origin == "replacement" and replacement_qty_mod(unit.node)
+        if more and more[0] in INCREASE_QTY_MODS and _you_get_it(unit.node):
+            return [Signal("energy_makers", "you", "", "", tree.name, "high")]
     return []
+
+
+def _you_get_it(node: TypedMirrorNode) -> bool:
+    you = getattr(node, "valid_player", None) == "You"
+    return you and replaces_what_a_player_gets(node)
 
 
 def _voltron_maker_unit_gear_attach(unit: AbilityUnit) -> bool:

@@ -30,6 +30,7 @@ from mtg_utils._card_ir.oracle import (
     oracle_cost,
     oracle_replacement,
     oracle_static,
+    oracle_trigger,
 )
 from mtg_utils._card_ir.oracle.assembly import (
     TRIGGER,
@@ -38,6 +39,7 @@ from mtg_utils._card_ir.oracle.assembly import (
     WriteOver,
     all_said,
     differences,
+    done_instead,
     instructions_of,
     of_words,
 )
@@ -52,7 +54,7 @@ from mtg_utils._card_ir.oracle.oracle_nom import (
 )
 from mtg_utils._card_ir.oracle.oracle_static import Nodes
 from mtg_utils._card_ir.oracle.oracle_trigger import event_end, event_of, triggers
-from mtg_utils._card_ir.oracle.walk import Place, links, parked
+from mtg_utils._card_ir.oracle.walk import FIELDS, Place, links, parked
 
 #: The lists of a card its lines stand in, but for the instructions and the triggers.
 LISTS = (oracle_static.STATIC, oracle_replacement.REPLACEMENT)
@@ -85,6 +87,21 @@ def _as_it_enters(_ctx: ParseContext) -> comb.Parser[Nodes]:
             destination_zone="Battlefield",
         )
         return ((oracle_replacement.REPLACEMENT, enters),), ""
+
+    return comb.Parser(go)
+
+
+def _would_untap(ctx: ParseContext) -> comb.Parser[Nodes]:
+    """ "If ~ would untap during your untap step, remove a +1/+1 counter from it
+    instead. If you do, untap it.": what is done in place of its untapping."""
+
+    def go(s: str) -> tuple[Nodes, str] | None:
+        read = oracle_replacement.would_untap(ctx).run(s)
+        does = read and done_instead(read[1].lstrip())
+        if not does:
+            return None
+        replaced = oracle_replacement.replacing("Untap", execute=does, **read[0])
+        return ((oracle_replacement.REPLACEMENT, replaced),), ""
 
     return comb.Parser(go)
 
@@ -123,6 +140,50 @@ def of_an_ability(words: str) -> dict | None:
     return {**ability, **({"activation_restrictions": limits} if limits else {})}
 
 
+def _of_its_own(event: dict, body: dict) -> bool:
+    """Whether phase's trigger holds what the ``event`` says and nothing more: it writes
+    a target player, a "you may", what is to be paid and a death into the trigger's head
+    too, and marks the one that makes mana."""
+    more = {"optional", "declares_chosen_group", "unless_pay"}
+    dies = event.get("destination") == "Graveyard"
+    mana = body["effect"]["type"] == "Mana"
+    return not (dies or mana or any(body.get(name) for name in more))
+
+
+def of_a_trigger(words: str) -> dict | None:
+    """The triggered ability ``words`` are, as phase has one an object hands out."""
+    event = event_of(words) or oracle_trigger.you_cast(words)
+    if event is None:
+        return None
+    here = {"trigger_zones": ["Battlefield"], **event, "description": words}
+    head = {**oracle_trigger.AT_REST, **here}
+    does = instructions_of(Place({}, words, head, own=True))
+    if does is None or not _of_its_own(event, does):
+        return None
+    return {**head, "execute": does}
+
+
+def held_by_a_token(quoted: list[str]) -> list[dict] | None:
+    """The static abilities phase gives a token for what stands ``quoted`` of it: an
+    activated or a triggered one it is granted, a static one as it is. Nothing where one
+    of them is not read whole."""
+    grants, statics = [], []
+    for words in quoted:
+        if (ability := of_an_ability(words)) is not None:
+            grants.append(oracle_static.grant("Ability", ability))
+        elif (trigger := of_a_trigger(words)) is not None:
+            grants.append(oracle_static.grant("Trigger", trigger))
+        elif (line := read_line(words)) and [name for name, _n in line] == [_STATICS]:
+            statics.append(line[0][1])
+        else:
+            return None
+    own = [oracle_static.static("Continuous", SELF, grants, None)] if grants else []
+    return own + statics
+
+
+_STATICS = "static_abilities"
+
+
 def _hands_out(ctx: ParseContext) -> comb.Parser[Nodes]:
     """ "Equipped creature gets +2/+1 and has "<cost>: <instructions>"": its last quote
     ends the line."""
@@ -152,6 +213,7 @@ _LINE = comb.preceded(
                 *oracle_replacement.ARMS,
                 oracle_cost.keyword_line,
                 _as_it_enters,
+                _would_untap,
             )
         )
     ),
@@ -411,21 +473,68 @@ def leaves_a_static(rec: dict) -> bool:
     return any(map(_asks_and_does_nothing, rec.get("static_abilities") or ()))
 
 
+def _asks_the_same(read: dict, held: dict) -> bool:
+    """Whether the conditions of two nodes ask the same: phase names one on a static
+    ability and on a replacement apart, and gives both the same fields."""
+    asks = [
+        {n: v for n, v in (one["condition"] or {}).items() if n != "type" and v}
+        for one in (read, held)
+    ]
+    return bool(asks[0]) and asks[0] == asks[1]
+
+
 def type_the_empty_statics(rec: dict) -> bool:
     """Every such static ability whose line is read whole: what was read in its place,
-    where it is one node and it asks what phase had it ask."""
+    where it is one node and it asks what phase had it ask; a replacement, in the list
+    of those."""
     done = False
-    for at, held in enumerate(rec.get("static_abilities") or ()):
+    for held in list(rec.get("static_abilities") or ()):
         words = held.get("description")
         if not isinstance(words, str) or not _asks_and_does_nothing(held):
             continue
-        read = read_line(words)
-        if read is None or len(read) != 1 or _of(rec, words) is None:
+        read, line = read_line(words), _of(rec, words)
+        if read is None or len(read) != 1 or line is None:
             continue
         ((where, node),) = read
-        if where != oracle_static.STATIC or node["condition"] != held["condition"]:
+        stands = rec["static_abilities"]
+        at = next(n for n, one in enumerate(stands) if one is held)
+        if where == oracle_static.STATIC and node["condition"] == held["condition"]:
+            stands[at] = {**node, "description": words}
+        elif where == oracle_replacement.REPLACEMENT and _asks_the_same(node, held):
+            del stands[at]
+            _put_in(rec, Line(line, words, []), where, node)
+        else:
             continue
-        rec["static_abilities"][at] = {**node, "description": words}
+        done = True
+    return done
+
+
+def _quoted(node: object) -> Iterator[tuple[list, int]]:
+    """Every ability an object is given in quotes, by its place in its list."""
+    if isinstance(node, list):
+        for at, held in enumerate(node):
+            if isinstance(held, dict) and held.get("type") == "GrantAbility":
+                yield node, at
+            yield from _quoted(held)
+    elif isinstance(node, dict):
+        for held in node.values():
+            yield from _quoted(held)
+
+
+def type_the_quoted_replacements(rec: dict) -> bool:
+    """ "Enchanted creature has "If this creature would ..., ... instead."": an ability
+    in quotes phase parked and that is read whole as a replacement, as phase gives one
+    (its ``GrantReplacement``)."""
+    done = False
+    for held, at in list(_quoted([rec.get(name) for name in FIELDS])):
+        ability = held[at].get("definition") or {}
+        words = ability.get("description")
+        if parked(ability) is None or not isinstance(words, str):
+            continue
+        read = read_line(words)
+        if read is None or [name for name, _node in read] != [LISTS[1]]:
+            continue
+        held[at] = oracle_static.grant("Replacement", read[0][1])
         done = True
     return done
 

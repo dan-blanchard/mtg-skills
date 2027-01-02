@@ -99,6 +99,16 @@ class ParseContext:
     ``they``: whose a permanent is that "they control", of each player who does it.
     ``destroyed``: an instruction before destroyed something, and none since moved a
     card, so that what went to a graveyard "this way" is what was destroyed.
+    ``much``: how much "that much" and "that many" are, the damage dealt or the life
+    the event is of, or the {E} paid of "any amount", as long as no instruction since
+    had a number of its own. ``they_are``: the card itself is several, and is "they" and
+    "them" ("When ~ die"). ``was``: the card type the event's object was of, as an "if"
+    in front asks. ``back``: the instruction before put the card itself onto the
+    battlefield. ``replaces``: the words stand behind an event they replace, so that
+    "instead" is said of it, and of no instruction before.
+    ``had``: the kind of the counters the event's object had, as an "if" in front asks.
+    ``printed``: all the card's words, whose notes in brackets say what a token is that
+    a card's name alone tells (``doc.notes_of_tokens``).
     ``moved_as`` outlasts an instruction that moves nothing, and is not told where two
     moved something."""
 
@@ -136,6 +146,13 @@ class ParseContext:
     dealt: Named | None = None
     milled: bool = False
     told: tuple[str, int] | None = None
+    much: dict | None = None
+    they_are: bool = False
+    was: str | None = None
+    back: bool = False
+    replaces: bool = False
+    had: str | None = None
+    printed: str = ""
 
     def it(self) -> Named | None:
         """What "it" stands for: the object of the instruction before, else the event's;
@@ -212,7 +229,7 @@ class ParseContext:
         """What the instruction ``body`` did, as "this way", "those" and "that player
         controls" speak of it."""
         went = self.moved_as
-        if (body.get("effect") or {}).get("type") in _MOVES:
+        if (body.get("effect") or {}).get("type") in MOVES:
             went = _moved_as(body) if went is None else None
         theirs = _whose_it_speaks_of(body) or self.theirs
         hit = self.hit if _hits_again(body) else _hit(body)
@@ -222,6 +239,11 @@ class ParseContext:
         still = None if _deals(body) or _chooses(body) else self.dealt
         done = replace(done, dealt=hit or still)
         done = replace(done, this_way=_this_way(body), removed=_removed(body))
+        done = replace(done, back=_puts_itself_there(body))
+        if self.much is not None and not _is_so_much(body, self.much):
+            done = replace(done, much=None)
+        if _pays_any_amount(body):
+            done = replace(done, much=SO_MUCH)
         shown = _reveals(body) and body["effect"].get("count") == 1
         done = replace(done, destroyed=_destroyed(body, before=self.destroyed))
         milled = (body.get("effect") or {}).get("type") == "Mill"
@@ -247,11 +269,15 @@ class ParseContext:
 class Event:
     """What an event of one mode names. ``holds``: the field of phase's trigger with its
     one object (``None``: it names no object). ``itself``: only where that is the card.
-    ``that_player``: phase's node for the player it falls on or whose step it is."""
+    ``that_player``: phase's node for the player it falls on or whose step it is.
+    ``so_much``: it is of so much damage or life. ``its_node``: phase's for the
+    object, which for what is dealt damage is no source of the event."""
 
     holds: str | None = None
     itself: bool = False
     that_player: str | None = None
+    so_much: bool = False
+    its_node: str = "TriggeringSource"
 
 
 _OF_ITS_OBJECT = Event("valid_card")
@@ -267,17 +293,20 @@ EVENTS: dict[str, Event] = {
     "Blocks": _OF_ITS_OBJECT,
     "ChangesZone": _OF_ITS_OBJECT,
     "CounterAdded": _OF_ITS_OBJECT,
+    "DamageReceived": Event("valid_card", so_much=True, its_node="EventTarget"),
     "EntersOrAttacks": _OF_ITS_OBJECT,
     "Sacrificed": _OF_ITS_OBJECT,
     "SpellCast": _OF_ITS_OBJECT,
     "Taps": _OF_ITS_OBJECT,
     "TurnFaceUp": _OF_ITS_OBJECT,
     "Untaps": _OF_ITS_OBJECT,
-    "DamageDone": Event("valid_source", itself=True, that_player="TriggeringPlayer"),
+    "DamageDone": Event(
+        "valid_source", itself=True, that_player="TriggeringPlayer", so_much=True
+    ),
     "Phase": Event(that_player="ScopedPlayer"),
     "Drawn": _OF_NO_OBJECT,
-    "LifeGained": _OF_NO_OBJECT,
-    "LifeLost": _OF_NO_OBJECT,
+    "LifeGained": replace(_OF_NO_OBJECT, so_much=True),
+    "LifeLost": replace(_OF_NO_OBJECT, so_much=True),
     "ManaExpend": _OF_NO_OBJECT,
     "PlayerPerformedAction": _OF_NO_OBJECT,
 }
@@ -312,8 +341,43 @@ def kinds_of(node: object) -> frozenset[str]:
     return frozenset(kinds)
 
 
+#: Phase's word for how much damage or life an event was of.
+SO_MUCH = {"type": "Ref", "qty": {"type": "EventContextAmount"}}
+
+
+def _is_so_much(body: dict, much: dict) -> bool:
+    """Whether the instruction ``body`` is done with ``much`` itself ("you draw that
+    many cards and lose that much life"). Behind any other, "that much" may be what it
+    did."""
+    effect = body.get("effect") or {}
+    counts = [effect[name] for name in ("count", "amount") if name in effect]
+    return counts == [much] and not any(body.get(name) for name in _SEVERAL)
+
+
+def _puts_itself_there(body: dict) -> bool:
+    effect = body.get("effect") or {}
+    to = (effect.get("type"), effect.get("destination"), effect.get("target"))
+    return to == ("ChangeZone", "Battlefield", SELF)
+
+
+def _pays_any_amount(body: dict) -> bool:
+    """ "You may pay any amount of {E}." """
+    cost = (body.get("effect") or {}).get("cost") or {}
+    much = (cost.get("amount") or {}).get("qty") or {}
+    return cost.get("type") == "PayEnergy" and much.get("type") == "Variable"
+
+
 def of_trigger(trig: dict | None) -> ParseContext:
-    """What the event of ``trig`` names by phase's own fields for it (``EVENTS``)."""
+    """What the event of ``trig`` names, and how much it is of."""
+    told = _named_by_the_event(trig)
+    if trig is None or trig.get("batched") or not isinstance(trig.get("mode"), str):
+        return told
+    event = EVENTS.get(trig["mode"], Event())
+    return replace(told, much=SO_MUCH) if event.so_much else told
+
+
+def _named_by_the_event(trig: dict | None) -> ParseContext:
+    """The objects and the player, by phase's own fields for them (``EVENTS``)."""
     if trig is None:
         return ParseContext()
     mode = trig.get("mode")
@@ -340,7 +404,7 @@ def of_trigger(trig: dict | None) -> ParseContext:
     kinds = _SPELL if mode == "SpellCast" else kinds_of(held)
     if zone == "Graveyard":
         kinds |= {"card"}  # what died is a card there (CR 400.7)
-    return replace(told, event=Named(TRIGGERING, kinds))
+    return replace(told, event=Named({"type": named.its_node}, kinds))
 
 
 def _an_opponent(node: object) -> bool:
@@ -547,7 +611,7 @@ def _hits_again(body: dict) -> bool:
 DAMAGE_TO_MANY = ("DamageAll", "DamageEachPlayer")
 #: What an instruction did to the card it moved, by the zone it went to.
 _MOVED_AS = {"Hand": "returned", "Exile": "exiled"}
-_MOVES = frozenset({"ChangeZone", "ChangeZoneAll", "Bounce", "BounceAll"})
+MOVES = frozenset({"ChangeZone", "ChangeZoneAll", "Bounce", "BounceAll"})
 
 
 def _moved_as(body: dict) -> str | None:
@@ -576,7 +640,7 @@ _SHOWS = frozenset({"RevealTop", "RevealUntil"})
 
 
 #: What puts cards into a graveyard and leaves phase the set of them.
-_BURIES = _MOVES | {"Mill"}
+_BURIES = MOVES | {"Mill"}
 
 
 def _destroyed(body: dict, *, before: bool) -> bool:
@@ -594,7 +658,7 @@ def _this_way(body: dict) -> str | None:
         return "removed"
     if effect.get("type") in _BURIES and effect.get("destination") == "Graveyard":
         return "put into a graveyard"
-    exiled = effect.get("type") in _MOVES and effect.get("destination") == "Exile"
+    exiled = effect.get("type") in MOVES and effect.get("destination") == "Exile"
     return "exiled" if exiled else None
 
 

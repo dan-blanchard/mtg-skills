@@ -1316,6 +1316,7 @@ OF_FEW: dict[object, OfFew] = {
     # ``test_oracle_top_unread_2.py``: the Wizard's own "Counter target noncreature
     # spell unless its controller pays {1}"
     ("with", assembly.ANYTHING): OfFew(changed=frozenset({"Mage's Attendant"})),
+    ("left", "the", "battlefield"): OfFew(changed=frozenset({"Aether Revolt"})),
     "opponent": OfFew(
         changed=frozenset({"Disorienting Choice", "Mega Flare", "Shellshock"}),
         # "tap up to one untapped creature you control", once for each opponent

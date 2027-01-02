@@ -57,9 +57,6 @@ if TYPE_CHECKING:
     from mtg_utils._card_ir.mirror.generated.g13_properties import (
         U_properties,
     )
-    from mtg_utils._card_ir.mirror.generated.g14_qty import (
-        U_qty,
-    )
     from mtg_utils._card_ir.mirror.generated.g15_recipient import (
         U_reference,
         U_relation,
@@ -570,12 +567,6 @@ class T_power__Quantity(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
-class T_power__Ref(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Ref"
-    qty: U_qty
-
-
-@dataclass(frozen=True)
 class T_power__Variable(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Variable"
     value: str
@@ -905,11 +896,7 @@ type U_position = (
     | T_position__Top
 )
 type U_power = (
-    T_power__ClampMin
-    | T_power__Fixed
-    | T_power__Quantity
-    | T_power__Ref
-    | T_power__Variable
+    T_power__ClampMin | T_power__Fixed | T_power__Quantity | T_power__Variable
 )
 type U_pregame_color_choice = T_pregame_color_choice__Colors
 type U_printed = T_printed__Cost

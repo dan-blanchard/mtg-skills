@@ -223,6 +223,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     list_field,
     names_attached_object,
     replacement_shield_kind,
+    replaces_what_a_player_gets,
     settap_state,
     taps_itself_entering,
     waits_for_a_nth_counter,
@@ -4494,6 +4495,8 @@ def _static_variant(node: object, origin: str, *, two_faced: bool = False) -> st
         held = {tag_of(p) for p in getattr(aff, "properties", None) or ()}
         yours = getattr(aff, "controller", None) == "You"
         return "yours" if yours or held & {"EnchantedBy", "EquippedBy"} else ""
+    if origin == "replacement" and replaces_what_a_player_gets(cast("Any", node)):
+        return ac.YOU_GET
     if origin == "replacement" and getattr(node, "event", None) == "DamageDone":
         # no source named and dealt to you or unfiltered: damage you take
         # raised damage only: a prevention is no modification

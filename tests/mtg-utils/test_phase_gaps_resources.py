@@ -337,18 +337,33 @@ def test_energy_paid_in_phases_own_nodes_is_energy_matters(name, typed):
     assert "energy_matters|you|" in _idents(name)
 
 
-def test_energy_replacement_is_a_maker_through_the_ledger_not_the_seam():
-    """Izzet Generatorium's "If you would get one or more {E}, you get that many
-    plus one {E} instead": the recovery seam refuses the replacement (no
-    ``gain_energy`` effect is recovered — a replacement is not an effect of its
-    own), so the card is energy_matters by its paid-{E} condition; the maker
-    ident it ALSO deserves — a doubler of the resource is its strongest maker,
-    and Living Energy's guides add it first — comes from the ledger row
-    ``energy_gain_replacement_parked`` (ADR-0048), which retires when phase types
-    the replacement (2026-11-01)."""
+@pytest.mark.parametrize(
+    "name", ["Izzet Generatorium", "Aether Refinery", "Winding Constrictor"]
+)
+def test_more_of_what_you_get_is_an_energy_maker_and_no_doubler_of_counters(name):
+    """ "If you would get one or more {E}, you get that many plus one {E} instead": the
+    replacement adds to the resource (CR 614.1a; {E} is a counter a player has, CR
+    107.14), so its card is a maker of it. Those counters are on a player, so a
+    planeswalker's loyalty is not among them. The recovery seam still makes no gain of
+    its own out of the line."""
     assert "gain_energy" not in _recovered("Izzet Generatorium")
-    assert "energy_matters|you|" in _idents("Izzet Generatorium")
-    assert "energy_makers|you|" in _idents("Izzet Generatorium")
+    assert "energy_makers|you|" in _idents(name)
+    assert "counter_doubling|you|loyalty" not in _idents(name)
+
+
+# invariant: an unread line says nothing wrong, and a read one may not either
+@pytest.mark.parametrize("name", ["Izzet Generatorium", "Aether Refinery"])
+def test_more_energy_multiplies_no_counters_on_permanents(name):
+    assert not {"counter_doubling|you|", "counter_replace_bonus|you|"} & _idents(name)
+
+
+# invariant: the other side of the read that tells a player's counters apart
+def test_who_puts_counters_is_not_who_gets_them():
+    """Vorinclex, Monstrous Raider: "If you would put one or more counters on a
+    permanent or player": phase names you there too, as the one who puts them."""
+    held = _idents("Vorinclex, Monstrous Raider")
+    assert "counter_doubling|you|loyalty" in held
+    assert "energy_makers|you|" not in held
 
 
 def test_energy_payment_names_energy():

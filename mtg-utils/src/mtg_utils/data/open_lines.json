@@ -800,13 +800,6 @@
    "word": "cast from the graveyard; held as an alternative cost of your cards on the battlefield"
   },
   {
-   "card": "Ral and the Implicit Maze",
-   "field": "triggers",
-   "said": "Chapter 3",
-   "read": "bcba252876e52995683abbe7fa049b09cec4f98b30bb82df9bdd647d6c10932e",
-   "word": "the token's trigger in quotes is dropped"
-  },
-  {
    "card": "Specter of Mortality",
    "field": "triggers",
    "said": "When ~ enters, you may exile one or more creature cards from your graveyard. When you do, each other creature gets -X/-X until end of turn, where X is the number of cards exiled this way.",

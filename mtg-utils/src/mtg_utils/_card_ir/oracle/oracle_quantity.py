@@ -597,3 +597,15 @@ def _amount(ctx: ParseContext, its: dict[str, str]) -> comb.Parser[dict]:
         lambda read: {"type": "Offset", "inner": read[1], "offset": read[0]}
     )
     return comb.alt(say(TIMES, one).map(lambda read: times(*read)), more, one)
+
+
+#: Which way a half is rounded, said at its sentence's end (CR 107.1a).
+ROUNDED = say(",", "rounded", one_of({"down": "Down", "up": "Up"})).map(
+    lambda read: read[0]
+)
+
+
+def half(amount: dict, rounding: str) -> dict:
+    """ "Half that many, rounded down" (CR 107.1a)."""
+    divided = {"type": "DivideRounded", "inner": amount, "divisor": 2}
+    return {**divided, "rounding": rounding}

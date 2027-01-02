@@ -288,6 +288,67 @@ def return_to_battlefield(ctx: ParseContext) -> comb.Parser[Body]:
     return map_opt(said, body)
 
 
+def _told_by_what_was_done(ctx: ParseContext) -> comb.Parser[Thing]:
+    """ "The sacrificed card", of the cost; "the exiled card", which an ability of the
+    card itself exiled before (CR 607.2a), where nothing else was named since."""
+    arms = []
+    if ctx.sacrificed:
+        arms.append(comb.value(Thing(_PAID, "named"), lit("the sacrificed card")))
+    if ctx.last is None and ctx.event is None:
+        arms.append(comb.value(Thing(_EXILED_BY_IT, "named"), lit("the exiled card")))
+    return comb.alt(*arms)
+
+
+_PAID, _EXILED_BY_IT = {"type": "CostPaidObject"}, {"type": "ExiledBySource"}
+_WHOSE = one_of({"your": "You", "their owner's": None, "their owners'": None})
+_THEIR_HANDS = one_of({"their owner's hand": "Hand", "their owners' hands": "Hand"})
+#: Where two objects go by one verb: the zone, and whose control they enter under.
+_BOTH_GO = comb.alt(
+    say("to the battlefield", "under", _WHOSE, "control").map(
+        lambda read: ("Battlefield", read[0])
+    ),
+    say("to", _THEIR_HANDS).map(lambda read: (read[0], None)),
+)
+
+
+def _goes(thing: Thing, to: str, under: str | None, ctx: ParseContext) -> dict:
+    """The one instruction that returns ``thing``, by phase's form for what it is: a
+    card in exile, one that was sacrificed, or a permanent that goes to a hand."""
+    entering = {"enters_under": under} if under else {}
+    if thing.node == _EXILED_BY_IT:
+        zones = {"origin": "Exile", "destination": to}
+        return {"type": "ChangeZoneAll", **zones, "target": thing.node, **entering}
+    if thing.node == _PAID:
+        return {**_moved(thing, to, ctx, **entering), "origin": None}
+    if to == "Hand":
+        return {"type": "Bounce", "target": thing.node, "destination": None}
+    return _moved(thing, to, ctx, **entering)
+
+
+def return_it_and_the_other(ctx: ParseContext) -> comb.Parser[Body]:
+    """ "Return that card and the sacrificed card to the battlefield under your
+    control", "return ~ and the exiled card to their owner's hand": two objects named
+    before, by what they are or by what was done to them, and one instruction for
+    each."""
+    named = comb.alt(_told_by_what_was_done(ctx), already_named(ctx))
+
+    def go(s: str) -> tuple[Body, str] | None:
+        first = comb.seq(comb.tag("return "), named, comb.tag(" and ")).run(s)
+        second = first and say(named, _BOTH_GO).run(first[1])
+        if first is None or second is None:
+            return None
+        (_return, one, _and), left = first
+        (other, (to, under)), rest = second
+        elsewhere = "card" in one.kinds or "card" in other.kinds
+        if one.node == other.node or (to == "Hand" and elsewhere):
+            return None  # a card that lies elsewhere goes to a hand by another form
+        does = [Body(_goes(it, to, under, ctx), acted_on=UNTOLD) for it in (one, other)]
+        behind = replace(does[1], left=len(left), listed=True)
+        return replace(does[0], also=behind), rest
+
+    return comb.Parser(go)
+
+
 #: "a creature card put into a graveyard this way", "each card ...": whether it is all
 #: of them, and of which kind.
 _BURIED_THIS_WAY = say(
@@ -475,6 +536,7 @@ def with_a_card_of_theirs(ctx: ParseContext) -> comb.Parser[Body]:
 
 
 ARMS: tuple[Arm, ...] = (
+    return_it_and_the_other,
     exile,
     with_a_card_of_theirs,
     exile_the_top,

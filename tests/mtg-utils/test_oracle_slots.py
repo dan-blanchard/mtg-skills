@@ -40,6 +40,7 @@ from mtg_utils._card_ir.mirror.loader import MirrorDriftError, fits, strict_load
 from mtg_utils._card_ir.mirror.schema import MirrorSchema
 from mtg_utils._card_ir.open_lines import reading
 from mtg_utils._card_ir.oracle import assembly
+from mtg_utils._card_ir.oracle.assembly import all_said
 from mtg_utils._card_ir.oracle.context import SELF, TRIGGERING, Named, ParseContext
 from mtg_utils._card_ir.oracle.oracle_condition import (
     CastFor,
@@ -436,6 +437,8 @@ def test_our_nodes_are_the_shapes_and_the_slots():
         "Elvish Refueler",
         "Kami of Jealous Thirst",
         "Flying Drone",
+        "Dúnedain Rangers",
+        "Galadriel, Elven-Queen",
     ],
 )
 def test_phase_reads_the_line_as_before_canary(card):
@@ -663,7 +666,8 @@ def test_phases_own_parser_reads_the_rest_of_a_static(line):
 
 
 #: The rest of these lines is held to phase's own records in ``test_oracle_open_top.py``:
-#: a cost to the same words behind another keyword, a condition to one phase has.
+#: a cost to the same words behind another keyword, a condition to one phase has. The
+#: last two are below: another kind of permanent in the Ring-bearer's stead.
 REST_ELSEWHERE = {
     "Titania, Rugged Rumbler",
     "Axebane Ferox",
@@ -671,7 +675,25 @@ REST_ELSEWHERE = {
     "Elvish Refueler",
     "Kami of Jealous Thirst",
     "Flying Drone",
+    "Dúnedain Rangers",
+    "Galadriel, Elven-Queen",
 }
+
+
+# invariant: what stands around our slot is phase's own, as it reads it elsewhere
+@pytest.mark.parametrize(
+    ("card", "begins"),
+    [
+        (
+            "Butterbur, Bree Innkeeper",
+            "At the beginning of your end step, if you don't",
+        ),
+        ("Additive Evolution", "At the beginning of combat on your turn, put"),
+    ],
+)
+def test_phase_reads_the_rest_of_a_line_with_a_ring_bearer(card, begins):
+    """The same "if" of a Food, and the same counter on another creature."""
+    assert all_said(_place(card, begins)) == []
 
 
 # invariant: it asks the two fixtures, not the code, whether each names the same cards

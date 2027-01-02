@@ -233,6 +233,11 @@ SLOTS: tuple[Slot, ...] = (
         ),
     ),
     Slot(
+        name="FilterProp::IsRingBearer",
+        looks=(Look(says="IsRingBearer", at="properties"),),
+        nodes=(Node(at="properties", node={"type": "IsRingBearer"}),),
+    ),
+    Slot(
         name="FilterProp::AttackedThisTurn.attacked",
         looks=(Look(at="attacked", of="AttackedThisTurn"),),
         nodes=(

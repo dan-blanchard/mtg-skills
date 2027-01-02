@@ -13,6 +13,8 @@ from mtg_utils._card_ir import _combinators as comb
 from mtg_utils._card_ir.oracle.oracle_nom import (
     GRANTER,
     JOINED,
+    NUMBER,
+    as_it_stands,
     lit,
     one_of,
     say,
@@ -51,16 +53,22 @@ def is_a_reminder(words: str) -> bool:
 
 #: What is said of a copy behind the instruction that makes it, and is part of that.
 OF_THE_COPY = say("You may choose", "new targets", "for the copy")
+#: The same of a land that becomes a creature.
+STILL_A_LAND = say("It's still", "a land")
+#: What a token just made enters with, the whole of which its maker reads.
+THE_TOKEN_ENTERS = say("the token enters", "with")
+_OF_IT = comb.alt(OF_THE_COPY, STILL_A_LAND)
 
 
 def sentences(words: str) -> list[Span]:
     """The span of each sentence of ``words``, its full stop in it. A full stop inside
     quotes ends the quoted sentence, and the one around it where the quote ends. What is
-    said of the copy just made stands with the sentence in front."""
+    said of the copy just made, or of the land, stands with the sentence in front."""
     out: list[Span] = []
     for span in _full_stops(words):
-        of_it = out and whole(OF_THE_COPY, words[slice(*span)]) is not None
-        out.append((out.pop()[0], span[1]) if of_it else span)
+        said = words[slice(*span)].lstrip()
+        of_it = whole(_OF_IT, said) is not None or THE_TOKEN_ENTERS.run(said)
+        out.append((out.pop()[0], span[1]) if out and of_it else span)
     return out
 
 
@@ -108,11 +116,38 @@ def standing_at(fragment: str, words: str) -> Span | None:
 
 
 def _one_place(said: str, words: str) -> Span | None:
-    here, found = lit(said), []
+    here, found = as_it_stands(said), []
     for i in range(len(words)):
         begins = i == 0 or not (words[i - 1].isalnum() or words[i - 1] in "'-")
         if begins and here.run(words[i:]) is not None:
             found.append((i, i + len(said)))
+    return found[0] if len(found) == 1 else None
+
+
+#: How many, which phase takes out from behind the verb of the words it parks and keeps
+#: beside them: "choose up to that many creatures" is parked as "choose creatures".
+_SO_MANY = comb.seq(
+    comb.opt(comb.tag("up to ")),
+    comb.alt(NUMBER, lit("that many"), lit("any number of")),
+    comb.tag(" "),
+)
+
+
+def standing_around_its_number(fragment: str, words: str) -> Span | None:
+    """The one place of ``words`` where ``fragment`` stands but for how many behind its
+    first word; ``None`` where it is not there, or there twice."""
+    said = _without_its_note(fragment.strip()).removesuffix(".")
+    begun = comb.seq(comb.word(), comb.tag(" ")).run(said)
+    if begun is None:
+        return None
+    (verb, _space), rest = begun
+    here = comb.seq(lit(verb), comb.tag(" "), _SO_MANY, as_it_stands(rest))
+    found = []
+    for i in range(len(words)):
+        begins = i == 0 or not (words[i - 1].isalnum() or words[i - 1] in "'-")
+        read = here.run(words[i:]) if begins else None
+        if read is not None:
+            found.append((i, len(words) - len(read[1])))
     return found[0] if len(found) == 1 else None
 
 
@@ -205,11 +240,59 @@ def otherwise(words: str) -> str | None:
     return behind[0] if len(behind) == 1 else None
 
 
+_TIED = comb.seq(comb.tag(" or the vote"), comb.tag(" is tied"))
+_OF_A_TOKEN = comb.alt(lit("token."), lit("tokens."))
+
+
+def notes_of_tokens(text: str) -> tuple[tuple[str, str], ...]:
+    """Each note in brackets of the printed ``text`` that stands behind "... token.",
+    with the line up to it."""
+    out: list[tuple[str, str]] = []
+    for span in lines(text):
+        line = text[slice(*span)]
+        for at in (i for i, c in enumerate(line) if c in _OPENS):
+            spaces = [i for i, c in enumerate(line[:at].rstrip()) if c == " "]
+            last = spaces[-1] if spaces else 0
+            if _OF_A_TOKEN.run(line[last:].lstrip()) is None:
+                continue
+            depths = _depths(line)
+            end = next((i for i in range(at, len(line)) if depths[i] == 0), None)
+            if end is not None and depths[at] == 1:
+                out.append((line[:last], line[at + 1 : end]))
+    return tuple(out)
+
+
+_MOST_VOTES = comb.seq(comb.tag(" gets more votes"), comb.opt(_TIED), comb.tag(", "))
+
+
+def voted_for(words: str, choices: list[str]) -> list[str | None]:
+    """What is done for each of ``choices`` where it "gets more votes", to the sentence
+    of the next or to the end; ``None`` for one that has no such sentence, or more."""
+    said: list[tuple[str, int, int]] = []
+    for at in sentences(words):
+        for choice in choices:
+            opens = comb.seq(comb.tag("If "), comb.tag(choice), _MOST_VOTES)
+            if (read := opens.run(words[slice(*at)])) is not None:
+                said.append((choice, at[0], at[1] - len(read[1])))
+    ends = [start for _choice, start, _begins in said[1:]] + [len(words)]
+    does = [
+        (choice, words[begins:end].rstrip())
+        for (choice, _start, begins), end in zip(said, ends, strict=False)
+    ]
+    held = [[done for of, done in does if of == choice] for choice in choices]
+    return [one[0] if len(one) == 1 else None for one in held]
+
+
 def _signed(line: str) -> str:
     """``line`` with "~" where it says "this Saga"."""
+    return of_itself(line, _THIS_SAGA)
+
+
+def of_itself(line: str, its_name: comb.Parser) -> str:
+    """``line`` with "~" wherever ``its_name`` is read."""
     out, rest = "", line
     while rest:
-        itself = _THIS_SAGA.run(rest)
+        itself = its_name.run(rest)
         out, rest = (f"{out}~", itself[1]) if itself else (out + rest[0], rest[1:])
     return out
 

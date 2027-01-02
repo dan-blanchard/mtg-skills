@@ -95,6 +95,7 @@ from mtg_utils._card_ir.crosswalk import (
     trigger_subject_scope,
     trigger_turn_constraint,
     trigger_zone_changes,
+    watches_itself,
     yours_cast_keywords,
 )
 from mtg_utils._card_ir.crosswalk.perpetual import card_boost_zones
@@ -2865,7 +2866,11 @@ def _copy_clone(tree: ConceptTree) -> list[Signal]:
             # no typed target: the seam marks the same self-copy (``SELF``).
             if (
                 c.concept == "copy_token"
-                and tag_of(tgt) == "SelfRef"
+                and (
+                    tag_of(tgt) == "SelfRef"
+                    # "When ~ dies, ... a copy of it" (Chronozoa, Ochre Jelly)
+                    or (tag_of(tgt) == "TriggeringSource" and watches_itself(unit.node))
+                )
                 and id(c.node) not in granted
             ) or (
                 c.recovered_by == "clone"

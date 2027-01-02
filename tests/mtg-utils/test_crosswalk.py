@@ -5063,10 +5063,21 @@ def test_had_counter_scaled_reward_np_counters():
 
 def test_had_counter_threshold_copy_counters():
     """The same pairing on Ochre Jelly's "had two or more +1/+1 counters"
-    form; phase leaves the clause unread, so this waits for our parser."""
+    form; phase leaves the clause unread, and our parser reads it."""
     assert ("plus_one_matters", "you", "") in {
         (sig.key, sig.scope, sig.subject) for sig in test_signals("Ochre Jelly")
     }
+
+
+@pytest.mark.parametrize("name", ["Ochre Jelly", "Vaultborn Tyrant"])
+def test_a_copy_of_what_the_cards_own_trigger_watched_is_a_self_copy(name):
+    """ "When this creature dies, ... create a token that's a copy of it": the triggering
+    source of a trigger that watches the card itself is the card, as ``SelfRef`` is, so
+    it is no engine that copies others."""
+    copies = {
+        sig.subject for sig in test_signals(name) if sig.key == "token_copy_makers"
+    }
+    assert copies == {"self"}
 
 
 def test_had_counter_scaled_reward_excludes_other_lookbacks_np_counters():

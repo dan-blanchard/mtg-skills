@@ -36,6 +36,7 @@ from dataclasses import replace
 
 from mtg_utils._card_ir.oracle import (
     assembly,
+    doc,
     oracle_condition,
     oracle_cost,
     oracle_dispatch,
@@ -92,6 +93,8 @@ def mend_the_chains(rec: dict) -> bool:
         assembly.limit_the_activation,
     )
     done = [mend(place) for place in list(places(rec)) for mend in mends]
+    if rec.get("additional_cost"):
+        done += [assembly.return_both_later(rec, place) for place in list(places(rec))]
     return any(done)
 
 
@@ -133,8 +136,12 @@ def _printed(rec: dict) -> str:
 
 def _over(rec: dict) -> tuple[assembly.WriteOver, ...]:
     """The rules that may write over phase in ``rec``: those of whose words it prints
-    one."""
-    return assembly.of_words(assembly.WRITES_OVER, _printed(rec))
+    one, and where a rule reads a token's note, those it has one for."""
+    words = _printed(rec)
+    rules = assembly.of_words(assembly.WRITES_OVER, words)
+    if any(rule.noted for rule in rules) and not doc.notes_of_tokens(words):
+        return tuple(rule for rule in rules if not rule.noted)
+    return rules
 
 
 #: Each rule types what it reads in the record it is given and says whether it did.
@@ -145,6 +152,7 @@ RULES: tuple[Callable[[dict], bool], ...] = (
     oracle_dispatch.lower_the_equip_cost,
     oracle_dispatch.lower_its_own_cost,
     oracle_dispatch.type_the_empty_statics,
+    oracle_dispatch.type_the_quoted_replacements,
     part_the_two,
     split_the_found,
     keep_of_the_looks,

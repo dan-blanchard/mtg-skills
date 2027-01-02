@@ -5,7 +5,7 @@ ability's or trigger's, a token's own."""
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from mtg_utils._card_ir.oracle import doc
 from mtg_utils._card_ir.oracle.context import FIRST_GROUP
@@ -22,7 +22,7 @@ class Place:
     or a spell's mana with its additional one. ``own``: whether ``words`` are this
     place's own. Phase writes cycling, unearth and other keywords' abilities without
     any, and what stands here then is the card's whole text, or that of the ability
-    around it."""
+    around it. ``printed``: all the card's words."""
 
     head: dict = field(repr=False)
     words: str
@@ -31,6 +31,7 @@ class Place:
     group: int = FIRST_GROUP
     cost: dict | None = None
     own: bool = False
+    printed: str = ""
 
 
 def links(head: object) -> Iterator[dict]:
@@ -87,9 +88,23 @@ def _under(node: object, words: str, cost: dict | None = None) -> Iterator[Place
         delayed = node.get("kind") != "Activated" and said is None
         paid = node.get("cost") or cost
         yield from _chain(node, words, None, behind=delayed, cost=paid, own=own)
+    elif node.get("type") == "Vote":
+        yield from _of_a_vote(node, words)
     else:
         for held in node.values():
             yield from _under(held, words)
+
+
+def _of_a_vote(node: dict, words: str) -> Iterator[Place]:
+    """What each choice of a vote does, in the words behind "If <choice> gets more
+    votes,", which phase says by the choice itself."""
+    does = node.get("per_choice_effect") or []
+    said = doc.voted_for(words, [str(name) for name in node.get("choices") or ()])
+    for body, its_own in zip(does, said, strict=False):
+        if its_own is None or not _is_body(body):
+            yield from _under(body, words)
+        else:
+            yield from _chain(body, its_own, None, behind=False, own=True)
 
 
 def _chain(
@@ -138,8 +153,13 @@ def _lines_behind(head: dict, words: str) -> Iterator[str]:
 
 
 def places(rec: dict) -> Iterator[Place]:
-    """Each place of ``rec``."""
+    """Each place of ``rec``, with all the card's words beside its own."""
     words = str(rec.get("oracle_text") or "")
+    for place in _places(rec, words):
+        yield replace(place, printed=words)
+
+
+def _places(rec: dict, words: str) -> Iterator[Place]:
     for name in FIELDS:
         for node in rec.get(name) or ():
             spell = name == "abilities" and node.get("kind") == "Spell"

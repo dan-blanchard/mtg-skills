@@ -272,11 +272,11 @@ def test_an_opponents_turn_drain_trigger_wants_makers_that_fire_on_their_turns()
         assert not satisfies(test_card(name), need), name
 
 
-def test_an_energy_doubler_is_an_energy_maker_through_the_ledger():
-    # Izzet Generatorium's "you get that many plus one {E} instead" is a phase
-    # replacement_structure residue; the ledger row
-    # ``energy_gain_replacement_parked`` (ADR-0048) serves energy_makers for it,
-    # so Saheeli's energy-makers need counts it beside Aether Refinery.
+# invariant: a ledger row held it before the line was read
+def test_an_energy_doubler_is_an_energy_maker():
+    # Izzet Generatorium's "you get that many plus one {E} instead" is a
+    # replacement of what you get (CR 614.1a), so Saheeli's energy-makers need
+    # counts it beside Aether Refinery.
     need = _need("Saheeli, Radiant Creator", "energy makers")
     assert satisfies(test_card("Izzet Generatorium"), need)
     assert satisfies(test_card("Aether Refinery"), need)

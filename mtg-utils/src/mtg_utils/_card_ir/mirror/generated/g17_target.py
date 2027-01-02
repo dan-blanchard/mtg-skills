@@ -755,12 +755,6 @@ class T_toughness__Quantity(TypedMirrorNode):
 
 
 @dataclass(frozen=True)
-class T_toughness__Ref(TypedMirrorNode):
-    _tag: ClassVar[str | None] = "Ref"
-    qty: U_qty
-
-
-@dataclass(frozen=True)
 class T_toughness__Variable(TypedMirrorNode):
     _tag: ClassVar[str | None] = "Variable"
     value: str
@@ -1174,7 +1168,6 @@ type U_toughness = (
     T_toughness__ClampMin
     | T_toughness__Fixed
     | T_toughness__Quantity
-    | T_toughness__Ref
     | T_toughness__Variable
 )
 type U_trigger_source_filter = T_trigger_source_filter__Typed

@@ -620,10 +620,11 @@ def _at(body: CreatureBody, level: int) -> CreatureBody:
     count = body.counted
     if count is None:
         return body
+    many = level // count.one_for
     return replace(
         body,
-        power=(body.power or 0) + count.power * level,
-        toughness=(body.toughness or 0) + count.toughness * level,
+        power=(body.power or 0) + count.power * many,
+        toughness=(body.toughness or 0) + count.toughness * many,
         counted=None,
     )
 

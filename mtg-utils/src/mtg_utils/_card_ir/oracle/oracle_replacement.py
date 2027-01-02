@@ -14,17 +14,25 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from mtg_utils._card_ir import _combinators as comb
-from mtg_utils._card_ir.oracle.context import Named, ParseContext
-from mtg_utils._card_ir.oracle.oracle_condition import DAMAGE_KIND
+from mtg_utils._card_ir.oracle.context import SELF, Named, ParseContext
+from mtg_utils._card_ir.oracle.oracle_condition import (
+    DAMAGE_KIND,
+    condition,
+    for_a_replacement,
+)
+from mtg_utils._card_ir.oracle.oracle_effect.body import AT_REST as AT_REST_OF_A_BODY
 from mtg_utils._card_ir.oracle.oracle_nom import (
     ANY_COUNTER_NOUN,
     ARTICLE,
     COLOR,
+    COUNT,
+    COUNTER_NOUN,
     NUMBER,
     fixed,
     lit,
     map_opt,
     one_of,
+    only_behind,
     say,
 )
 from mtg_utils._card_ir.oracle.oracle_target import (
@@ -174,6 +182,11 @@ _OF_EACH_KIND = say("of each of", "those kinds of counters")
 _OF_YOURS = {"valid_player": "You", "counter_replacement_subject": "Actor"}
 
 
+def _of_kind(kind: str | None) -> dict | None:
+    """Phase's ``counter_match``: which counters are replaced, none for any kind."""
+    return {"type": "OfType", "data": kind} if kind else None
+
+
 def _more_counters(ctx: ParseContext) -> comb.Parser[Nodes]:
     """ "If one or more +1/+1 counters would be put on a creature you control, that many
     plus one +1/+1 counters are put on it instead.", and the same of those you would
@@ -200,7 +213,7 @@ def _more_counters(ctx: ParseContext) -> comb.Parser[Nodes]:
             "AddCounter",
             valid_card=thing.node,
             quantity_modification=many,
-            counter_match={"type": "OfType", "data": kind} if kind else None,
+            counter_match=_of_kind(kind),
             **({} if put else _OF_YOURS),
         )
         return ((REPLACEMENT, node),), left
@@ -208,8 +221,111 @@ def _more_counters(ctx: ParseContext) -> comb.Parser[Nodes]:
     return comb.Parser(go)
 
 
-#: An arm reads a whole line, but for its full stop.
-ARMS: tuple[Callable[[ParseContext], comb.Parser[Nodes]], ...] = (
+#: {E} is one energy counter (CR 107.14): the kind in ``counter_match``, as phase's own
+#: ``parse_counter_type`` names it.
+_ENERGY = "energy"
+#: What a player gets more of: its kind, none for any, and how the words behind call it
+#: again. Phase leaves the space in front of a note it takes out: "{E} , you get".
+_GETS = comb.alt(
+    comb.value((_ENERGY, lit("{E}")), comb.seq(lit("{E}"), comb.opt(comb.tag(" ")))),
+    comb.value((None, _OF_EACH_KIND), lit("counters")),
+)
+
+
+def _you_get_more(s: str) -> tuple[Nodes, str] | None:
+    """ "If you would get one or more {E}, you get that many plus one {E} instead.",
+    "If you would get one or more counters, you get that many plus one of each of those
+    kinds of counters instead.". Which counters stands in ``counter_match``: {E} alone,
+    and nothing there for counters of any kind (CR 122.1)."""
+    get = say("if you would get", "one or more", _GETS, ",").run(s)
+    if get is None:
+        return None
+    (((kind, again),), rest) = get
+    more = comb.preceded(comb.tag(" "), say("you get", _SO_MANY, again, "instead"))
+    read = more.run(rest)
+    if read is None:
+        return None
+    (many, _again), left = read
+    node = replacing(
+        "AddCounter",
+        valid_player="You",
+        quantity_modification=many,
+        counter_match=_of_kind(kind),
+    )
+    return ((REPLACEMENT, node),), left
+
+
+#: Whose untap step it is, as what would untap says it: its controller's (CR 502.3).
+_IN_ITS_STEP = comb.alt(lit("your untap step"), lit("its controller's untap step"))
+
+
+def would_untap(ctx: ParseContext) -> comb.Parser[dict]:
+    """ "If ~ would untap during your untap step,": the card itself, and when (CR
+    614.1a). "If a creature you control would untap ..." is phase's."""
+
+    def asked(read: list) -> dict | None:
+        step = {"type": "RecipientController"}
+        during = {"type": "DuringUntapStep", "step_owner": step}
+        itself = read[0].node == SELF
+        return {"valid_card": SELF, "condition": during} if itself else None
+
+    said = say("if", already_named(ctx), "would untap during", _IN_ITS_STEP, ",")
+    return map_opt(said, asked)
+
+
+# ── Under a condition ────────────────────────────────────────────────────────
+
+
+def _as_long_as(ctx: ParseContext) -> comb.Parser[Nodes]:
+    """ "As long as a permanent left the battlefield under your control this turn, if a
+    source you control would deal noncombat damage ..., it deals ... instead.": the
+    event is replaced while that is so, and not at all times."""
+
+    def asks() -> comb.Parser[list]:
+        replaces = comb.alt(*(arm(ctx) for arm in _OF_AN_EVENT))
+        return comb.seq(condition(ctx), comb.tag(", "), replaces)
+
+    def under(read: tuple[str, list]) -> Nodes | None:
+        _as, (asked, _comma, nodes) = read
+        node = for_a_replacement(asked, ctx)
+        if node is None:
+            return None
+        return tuple((at, {**held, "condition": node}) for at, held in nodes)
+
+    return map_opt(only_behind(comb.tag("as long as"), asks), under)
+
+
+def _enters_with(ctx: ParseContext) -> comb.Parser[Nodes]:
+    """ "~ enters with two +1/+1 counters on it if a permanent left the battlefield
+    under your control this turn." (CR 614.1c)."""
+    counters = say("~", "enters with", COUNT, COUNTER_NOUN, "on it")
+
+    def node(read: tuple[list, list]) -> Nodes | None:
+        (many, kind), (_if, asked) = read
+        held = for_a_replacement(asked, ctx)
+        if held is None:
+            return None
+        put = {"type": "PutCounter", "counter_type": kind, "count": fixed(many)}
+        does = {**AT_REST_OF_A_BODY, "effect": {**put, "target": SELF}}
+        enters = {"valid_card": SELF, "condition": held}
+        enters["destination_zone"] = "Battlefield"
+        return ((REPLACEMENT, replacing("Moved", execute=does, **enters)),)
+
+    def asks() -> comb.Parser[list]:
+        return comb.seq(comb.tag("if "), condition(ctx))
+
+    return map_opt(only_behind(counters, asks), node)
+
+
+#: A line that says itself when it replaces: "if <event> would ..., ... instead".
+_OF_AN_EVENT: tuple[Callable[[ParseContext], comb.Parser[Nodes]], ...] = (
     lambda _ctx: comb.Parser(_more_damage),
     _more_counters,
+    lambda _ctx: comb.Parser(_you_get_more),
+)
+#: An arm reads a whole line, but for its full stop.
+ARMS: tuple[Callable[[ParseContext], comb.Parser[Nodes]], ...] = (
+    *_OF_AN_EVENT,
+    _as_long_as,
+    _enters_with,
 )
