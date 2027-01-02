@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils import testkit
-from mtg_utils._analysis.links import errs, how_many, ways
+from mtg_utils._analysis.links import errs, families, how_many, ways
 from mtg_utils._analysis.links.cost_changes import card_cost_links
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.draws import card_draw_links
@@ -135,6 +135,24 @@ def test_a_removal_as_large_as_your_gain_says_it_is_low():
     (theirs,) = _words("Gumdrop Poisoner // Tempt with Treats", "removal", "theirs")
     assert theirs.startswith("LOW")
     assert "its player waits for it" in theirs
+
+
+def test_a_removal_as_large_as_your_gain_is_no_kill_of_any_size(monkeypatch):
+    """Its figure asks the gain's own size and never the row of "a kill of any size",
+    which says HIGH."""
+    card = testkit.test_card("Gumdrop Poisoner // Tempt with Treats")
+    asked, row = [], families.qp.row
+
+    def noted(name):
+        asked.append(name)
+        return row(name)
+
+    monkeypatch.setattr(families.qp, "row", noted)
+    (link,) = card_leave_links(card)
+    leave = next(one for one in families.FAMILIES if one.name == "leave")
+    assert leave.value(card, link, "theirs", COUNTED, asked.append) > 0
+    assert families.QUICK in asked
+    assert families.ANY_SIZE_ROW not in asked
 
 
 def test_a_token_that_fights_beside_another_alone_says_it_is_high():
