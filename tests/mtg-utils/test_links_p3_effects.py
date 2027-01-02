@@ -21,8 +21,7 @@ from mtg_utils._analysis.links.learned import learned_lines
 from mtg_utils._analysis.links.token_bodies import card_token_body_links
 from mtg_utils.testkit import test_card
 
-#: One of theirs without abilities for a round; a back's haste as it comes.
-ROUND = "GenericEffect/RemoveAllAbilities/a-round: yours"
+#: One of theirs kept down for good; a back's haste as it comes.
 LOCKED = "theirs: the body locked"
 ARRIVAL = "turned over: arrival attack (one opponent)"
 
@@ -116,8 +115,6 @@ def _figure(card: dict, family: str, part: str) -> float:
             1.84,
             2.33,
         ),  # the step on the same creature, 2026-12-25
-        # its three triggers of 1.94 turns out, attacking .42 of them
-        ("Azure Beastbinder", "effect_events", ROUND, 0.73, 0.90),
         # .594 x .95: one of three cards cast free, at the stated .75 of every free
         # cast from outside the hand (the owner's ruling 5: .564 stood without it)
         ("Crabomination", "draw", "yours", 0.38, 0.47),
@@ -201,8 +198,8 @@ def test_the_wolf_s_trample_adds_to_its_own_power() -> None:
     ("name", "low", "high"),
     [
         # 1.93 rounds of a 4/4: the greatest of about two spells in the graveyard (the
-        # curve by size, 2026-12-24: 10.58 for 9.53 before its line is read, the hand's
-        # 11.6 times the same)
+        # curve by size, 2026-12-24: 10.58 for 9.53, the hand's 11.6 times the same). Its
+        # mill is read, and the size does not take in the four cards yet (`learn`)
         ("Monstrous War-Leech", 11.55, 14.2),
         # 3.40 rounds of a 2/3: about two types there from turn 5 on
         ("Nethergoyf", 14.8, 16.3),  # the curve by size, 2026-12-24

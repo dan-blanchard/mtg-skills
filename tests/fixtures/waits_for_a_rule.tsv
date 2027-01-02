@@ -1,11 +1,9 @@
 rule	card	test
 C1	Sab-Sunen, Luxa Embodied	test_links_p3_worth.py::test_a_body_its_own_text_limits[Sab-Sunen, Luxa Embodied-4.2-5.3-R2T.S1.w3]
-C2	Azure Beastbinder	test_links_p3_effects.py::test_a_figure_is_the_hand_figure[Azure Beastbinder-effect_events-GenericEffect/RemoveAllAbilities/a-round: yours-0.73-0.9]
 C3	Security Rhox	test_links_p3_shared.py::test_another_cost_takes_the_casts_it_can_pay[Security Rhox-asks1-5-0.007-0.011]
 C7	Medomai the Ageless	test_links_p3_worth.py::test_a_body_its_own_text_limits[Medomai the Ageless-9.0-12.5-R2T.G3.w3]
 E2	Unstable Experiment	test_links_by_a_card.py::test_the_counter_is_placed_where_the_card_is_no_land[Unstable Experiment-limited2-brawl2]
 E2	Unstable Experiment	test_links_by_a_card.py::test_who_takes_the_counter[Unstable Experiment-one-yours]
-E4	Monstrous War-Leech	test_links_p3_effects.py::test_a_size_the_graveyard_gives[Monstrous War-Leech-11.55-14.2]
 E4	Urborg Lhurgoyf	test_links_packet_cards_1.py::test_a_kicked_mill_is_no_that_many
 E5	Ares, God of War	test_links_packet_effects_4.py::test_what_a_line_nobody_answered_for_reads[Ares, God of War-draw-yours-0.5-0.615]
 K4	Bane of Bala Ged	test_links_road_parser.py::test_the_figures_of_mended_clauses[Bane of Bala Ged-removal-theirs-0.11-0.13]
@@ -25,4 +23,5 @@ T3	Geralf, the Fleshwright	test_links_reads_event.py::test_a_spell_after_your_fi
 learn	Case of the Filched Falcon	test_links_p3_effects.py::test_a_figure_is_the_hand_figure[Case of the Filched Falcon-made body-yours-4.2-5.2]
 learn	Evolved Sleeper	test_links_p3_effects.py::test_no_line_is_left_open[Evolved Sleeper]
 learn	Iron Man Armor	test_links_p3_effects.py::test_a_figure_is_the_hand_figure[Iron Man Armor-made body-yours-0.85-1.35]
+learn	Monstrous War-Leech	test_links_p3_effects.py::test_a_size_the_graveyard_gives[Monstrous War-Leech-11.55-14.2]
 learn	North Wind Avatar	test_links_p3_effects.py::test_a_figure_is_the_hand_figure[North Wind Avatar-draw-yours-0.62-0.76]

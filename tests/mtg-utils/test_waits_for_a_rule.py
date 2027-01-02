@@ -14,11 +14,12 @@ from conftest import waiting_rows
 
 from mtg_utils import testkit
 from mtg_utils._card_ir.open_lines import open_rows
+from mtg_utils._card_ir.trees import corrected_record
 
 HERE = Path(__file__).parent
 
 #: take a row out and lower this; never raise it
-MOST = 35
+MOST = 34
 
 #: phase drops these cards' words with no mark: the line waits while the record's
 #: field still does not say the word
@@ -28,11 +29,13 @@ DROPPED = {
 
 
 def _still_waits(card: str, marked: set[str]) -> bool:
+    """Whether a line of ``card`` is open, or unread once our own rules had theirs: a
+    line one of them reads waits at most for a number (``learn``)."""
     records = testkit.test_phase_records(card)
     if card in DROPPED:
         field, word = DROPPED[card]
         return all(word not in json.dumps(r.get(field)) for r in records)
-    text = json.dumps(records)
+    text = json.dumps([corrected_record(r) for r in records])
     return card in marked or '"Unimplemented"' in text or '"Unrecognized"' in text
 
 
