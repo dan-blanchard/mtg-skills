@@ -1165,7 +1165,8 @@ class MadeBodyLink:
     #: (how many, the kind).
     more: tuple[int, str] = (0, "")
     #: What a counted number of bodies counts (:attr:`count` is ``None``): the ``{X}``
-    #: paid (``how_many.PAID_X``), ``""`` where nothing names it.
+    #: paid (``how_many.PAID_X``) or as many as the use aimed at (:data:`AIMED_AT`),
+    #: ``""`` where nothing names it.
     number_by: str = ""
     #: Its trigger watches the card itself beside others narrower than it ("this
     #: creature or another creature you control with power 4 or greater dies"), or as
@@ -1422,6 +1423,10 @@ def made_body_links(
 #: Whose a made body is: yours, an opponent's, or another player's nobody reads.
 YOURS, THEIRS, ELSEWHERE = "yours", "theirs", "elsewhere"
 _REMOVED_ONES = frozenset({"ParentTargetController", "ParentTargetOwner"})
+#: :attr:`MadeBodyLink.number_by` of a token for EACH permanent the same use has just
+#: aimed at ("destroy up to three ... For each of those permanents, its controller
+#: creates a 3/3 ...").
+AIMED_AT = "n:aimed at"
 #: "Each player creates" (the token count reads your own of them).
 _EACH_PLAYER = "All"
 #: phase's count of what an earlier instruction moved ("returned ... this way").
@@ -1461,6 +1466,19 @@ def _keyword_whose(tree: ConceptTree, unit: AbilityUnit, node: object) -> str:
     if player in _REMOVED_ONES:
         return THEIRS  # the killed creature's controller: you aim at theirs
     return YOURS if player in (None, "Controller") else ELSEWHERE
+
+
+def _for_each_of_those(repeat: object, before: Sequence[object]) -> bool:
+    """Whether an instruction is done for each of the permanents the one just before it
+    was aimed at and removed (phase's ``TrackedSetSize``)."""
+    last = before[-1] if before else None
+    return tag_of(getattr(repeat, "qty", None)) == "TrackedSetSize" and (
+        tag_of(last) == "Destroy"
+        or (
+            tag_of(last) == "ChangeZone"
+            and getattr(last, "origin", "") == "Battlefield"
+        )
+    )
 
 
 def _sum_of_values(amount: object) -> bool:
@@ -2097,7 +2115,11 @@ def _counted_bodies(
             option=aimed,
             counts=counts,
             count_times=times,
-            number_by=how_many.PAID_X if _is_x(named) else "",
+            number_by=how_many.PAID_X
+            if _is_x(named)
+            else AIMED_AT
+            if token and whose == THEIRS and _for_each_of_those(repeat, nodes[:at])
+            else "",
             itself_too=_watches_itself(unit)
             and (use.delivery == ENTERS or bool(use.watched and use.rate_event)),
             kind=PLAYER_TOKEN if token else COUNTED_BODY_TAGS[tag],

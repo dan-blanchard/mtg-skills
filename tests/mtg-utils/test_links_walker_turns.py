@@ -73,8 +73,9 @@ def test_the_choice_is_read_from_the_tree(
 
 #: (card, the public entry, hand value on limited, on Brawl): hand.py's T times a use.
 HAND = [
-    # T(5) = 1.7960 / 1.1443: the +1's Soldier, whatever the 0 does
-    ("Elspeth, Storm Slayer", "bodies", 1.7960, 1.1443),
+    # 2 x T(5) = 2 x 1.7960 / 1.1443: the +1's Soldier, twice as she doubles your
+    # tokens (CR 614.1a), whatever the 0 does
+    ("Elspeth, Storm Slayer", "bodies", 3.5920, 2.2886),
     # T(7) = 1.3176 / 0.9423: +1 (a token copy); +2 (RRR)
     ("Chandra, Flameshaper", "bodies", 1.3413, 0.9423),  # from the code
     ("Chandra, Flameshaper", "mana_made", 4.0238, 2.8268),  # from the code

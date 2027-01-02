@@ -68,6 +68,7 @@ from mtg_utils._analysis.links import (
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows
 from mtg_utils._analysis.links.bodies import (
+    AIMED_AT,
     AMASS,
     ANIMATED,
     EARTHBEND,
@@ -87,8 +88,10 @@ from mtg_utils._analysis.links.boost_impact import (
 from mtg_utils._analysis.links.boosts import COUNTER, P1P1, card_boost_links
 from mtg_utils._analysis.links.counter_impact import share_that_counters
 from mtg_utils._analysis.links.creature_body import card_body
+from mtg_utils._analysis.links.deaths import card_death_links
 from mtg_utils._analysis.links.impact import (
     arrival_profiles,
+    card_per_use,
     leave_turns,
     printed_value,
     stays_as,
@@ -256,7 +259,11 @@ def x_on(
     card: dict, link: MadeBodyLink, board: Board, turn: int
 ) -> tuple[tuple[int, float], ...]:
     """The ``{X}`` paid on own turn ``turn`` (``how_many.x_paid``): an ability's own,
-    past the mana of a land that taps for it (CR 107.5), else the card's."""
+    past the mana of a land that taps for it (CR 107.5), else the card's; or as many as
+    the use has just aimed at: the creatures of theirs its removal takes (one for each
+    other permanent of theirs aimed at is left out, LOW)."""
+    if link.number_by == AIMED_AT:
+        return tuple(_aimed_at(card, link, board))
     used = _use_of(link)
     if link.delivery == "activated":
         symbols = used.x
@@ -265,6 +272,19 @@ def x_on(
     else:
         symbols, other = str(card.get("mana_cost") or "").count("{X}"), card["cmc"]
     return how_many.x_paid(other, symbols, board, turn) if symbols else ()
+
+
+def _aimed_at(
+    card: dict, link: MadeBodyLink, board: Board
+) -> Sequence[tuple[int, float]]:
+    """How many creatures of theirs the removal of the same line takes at a use."""
+    return bp.split_levels(
+        sum(
+            card_per_use(card, kill, board, "theirs")
+            for kill in card_death_links(card)
+            if kill.ability == _use_of(link).ability and kill.targeted
+        )
+    )
 
 
 def made_on(

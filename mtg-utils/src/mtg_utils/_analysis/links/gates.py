@@ -149,6 +149,8 @@ _FROM_THE_TOP = frozenset({"Dig", "ExileTop", "RevealTop"})
 _DECK_WORDS = {"Subtype": "kinds:", "Type": "types:"}
 #: The key a spell half's own card (``faces``) holds its permanent half under.
 OTHER_HALF = "other_half"
+#: The key a creature is read with the Adventure it came from, cast before it, under.
+SPELL_HALF = "spell_half"
 #: The key a door of a Room holds the other one under (``faces.OtherDoor``).
 OTHER_DOOR = "other_door"
 
@@ -1357,6 +1359,57 @@ def _of_its_other_arm(kind: str, least: int, card: dict, link: object) -> Gate |
     return replace(gate, own=1 - share if kind != named else share)
 
 
+def _of_its_other_door(kind: str, least: int, card: dict, link: object) -> Gate | None:
+    """The gate of "if you control a Demon" on a door of a Room whose OTHER door makes
+    one: of this line's logged uses (:attr:`Gate.own`), those on a turn such a token
+    stands. Made by that door's own count and staying as a made token does: where this
+    door was open first (``faces.OtherDoor.after``), from the turn it comes; where it
+    opened second (``before``), on the share of those of earlier turns still there.
+    "If you don't" has the rest of them. Another card's Demon is not in it (LOW).
+    ``None`` where the other door makes none."""
+    from mtg_utils._analysis.links import own_counts
+    from mtg_utils._analysis.links.boost_impact import token_stay
+    from mtg_utils._analysis.links.impact import body_use_turns
+    from mtg_utils._analysis.links.token_bodies import AVERAGE, card_token_body_links
+    from mtg_utils._analysis.links.token_counts import is_named as is_token_named
+
+    at, other = unit_of(card, link), cast("Any", card.get(OTHER_DOOR))
+    named = kind.removeprefix(holds.NOT)
+    tokens = tuple(t for t in named.split(having.AND) if t != having.CREATURE)
+    if at is None or other is None or least != 1 or not tokens:
+        return None
+    counted = own_counts.use(card, f"{at[0].name}|{at[1]}")
+    if counted is None or not counted.holds:
+        return None
+    makes = [
+        made
+        for made in card_token_body_links(other.card)
+        if made.source != AVERAGE
+        and not made.one_turn
+        and is_token_named(other.card, made, tokens)
+    ]
+    if not makes:
+        return None
+    reaches = other.board.reaches
+    there = dict.fromkeys(range(len(reaches)), 0.0)
+    left, came_before = dict(there), dict(there)
+    for made in makes:
+        for came, many in body_use_turns(other.card, made, other.board):
+            for turn, weight in token_stay(came, other.board, one_turn=False):
+                there[turn] += many * weight
+                if turn > came:
+                    left[turn] += many * weight
+                    came_before[turn] += many * reaches[turn] / reaches[came]
+    uses = [(turn, n) for turn, n in enumerate(counted.uses, start=1) if n]
+    found = 0.0
+    for turn, n in uses:
+        second = n * other.before
+        alive = left[turn] / came_before[turn] if came_before[turn] else 0.0
+        found += min(n - second, other.after * there[turn]) + second * alive
+    share = found / sum(n for _turn, n in uses)
+    return Gate(kind, least, own=share if kind == named else 1 - share)
+
+
 _ENTERS, _ONE_OF_YOURS = "triggered:enters", ("one", "yours")
 
 
@@ -1535,6 +1588,8 @@ def _gate(cond: object, card: dict, link: object) -> Gate | None:
     out = stays == "creature" and getattr(link, "delivery", "") != "spell" and not afar
     if brings_its_own(kind, card, link):
         return _of_its_other_arm(kind, least, card, link)
+    if (door := _of_its_other_door(kind, least, card, link)) is not None:
+        return door
     if (role := _in_its_own_role(kind, least, card)) is not None:
         return role
     static = getattr(link, "delivery", "") == "static"
@@ -2579,7 +2634,8 @@ def _otherwise[L](link: L, arm: Branch, found: tuple[Gate, ...]) -> L:
     one, (gate,) = cast("Any", link), found
     kind = gate.kind
     other = kind.removeprefix(holds.NOT) if kind.startswith(holds.NOT) else ""
-    left = replace(gate, kind=other or holds.NOT + kind)
+    own = None if gate.own is None else 1 - gate.own
+    left = replace(gate, kind=other or holds.NOT + kind, own=own)
     branch = tuple(b._replace(held=False) if b is arm else b for b in one.branch)
     return replace(one, waits_for=(left,), branch=branch)
 

@@ -142,10 +142,10 @@ def test_what_is_asked_as_it_resolves_is_asked_again():
 
 def test_a_gate_asked_as_it_resolves_is_asked_on_the_counts_turns():
     """Unholy Annex, "at the beginning of your end step, draw a card. If you control a
-    Demon, each opponent loses 2 life": 2.195 uses, a Demon beside few of them."""
-    name = "Unholy Annex // Ritual Chamber"
-    lost = _figures(name)["life", "theirs"]
-    assert _figures(name, LIMITED)["life", "theirs"] < lost < 0.1 * 2.195 * 2
+    Demon, each opponent loses 2 life": 2.195 uses, the Demon its other door makes (.81
+    a copy, mostly from turn 5 on) beside three to nine in twenty of them."""
+    lost = _figures("Unholy Annex // Ritual Chamber")["life", "theirs"]
+    assert 0.15 * 2.195 * 2 < lost < 0.45 * 2.195 * 2
 
 
 def test_a_line_that_counts_its_own_uses_grows_by_the_counted_ones():

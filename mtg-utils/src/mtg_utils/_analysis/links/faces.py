@@ -721,7 +721,10 @@ def _halves(card: dict, board: Board) -> tuple[FaceRead, ...]:
         as_spell_half(card, board),
     )
     if card.get("layout") == "adventure" and not _is_omen(card):
-        spell = {**spell, gates.OTHER_HALF: permanent}
+        permanent, spell = (
+            {**permanent, gates.SPELL_HALF: spell},
+            {**spell, gates.OTHER_HALF: permanent},
+        )
     return (
         FaceRead(
             permanent,
@@ -881,6 +884,8 @@ class OtherDoor(NamedTuple):
     board: Board
     #: Of the times it opens, those that find the door that asks open already.
     after: float
+    #: Of the times the door that asks opens, those that find this one open already.
+    before: float = 0.0
 
 
 def _doors(card: dict, board: Board) -> tuple[FaceRead, ...]:
@@ -913,6 +918,11 @@ def _doors(card: dict, board: Board) -> tuple[FaceRead, ...]:
         as_cast = cast * casts_of(door, on)
         after = max(0.0, 1 - as_cast / every) if every else 0.0
         others.append(OtherDoor(door, opens, after))
+    first, second = others
+    others = [
+        first._replace(before=second.after),
+        second._replace(before=first.after),
+    ]
     return tuple(
         FaceRead(
             {**door, gates.OTHER_DOOR: other},

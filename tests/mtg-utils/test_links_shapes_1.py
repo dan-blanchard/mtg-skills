@@ -33,9 +33,9 @@ def figure(name: str, family: str, part: str) -> float:
         # (stay.json), 1.2 times that with a death trigger (own_death_leaves.json); its
         # trigger kills .39 of what it may
         ("Front Porch Sentries", "removal", "theirs", 0.195, 0.237),
-        # -X/-X, X its power, a 1/1: .84 casts x .59 that leave, a creature of toughness 1
-        # there .4 of the time (LOW: the connive's counter comes before)
-        ("Raffine's Silencer", "removal", "theirs", 0.18, 0.22),
+        # -X/-X, X its power: .43 logged deaths, a 1/1 on .41 of them and a 2/2 by the
+        # connive's counter on .59: a creature that small is there .46 and .8 of the time
+        ("Raffine's Silencer", "removal", "theirs", 0.25, 0.32),
         # A TOKEN'S OWN DEATH: .43 Imps, about .35 of them die in time, 2 damage; MKM
         # casts .78 of the average deck's instants and sorceries
         (

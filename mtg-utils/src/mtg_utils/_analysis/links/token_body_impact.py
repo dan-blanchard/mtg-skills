@@ -58,8 +58,8 @@ from mtg_utils._analysis.links.token_bodies import (
     A_CARD,
     A_TOKEN,
     AVERAGE,
-    OWN_TOKEN,
     PRINTED,
+    TOKENS_COPIED,
     TokenBodyLink,
     card_token_body_links,
 )
@@ -117,6 +117,12 @@ MAKES_MORE = "the creature token a token's own ability makes"
 EACH_ALONE = (
     "HIGH: each copy priced as if it came alone; a copy of a land or an artifact priced"
     " as a creature"
+)
+#: What a line says beside its row that may make a copy of what its card is on instead
+#: (``TokenBodyLink.or_a_copy``): nobody counted how often.
+OR_A_COPY = (
+    "LOW: a copy of what it is on, where it makes one instead, is read as the token"
+    " made otherwise"
 )
 WATCHED = "a token made as a creature of yours of one kind dies: that kind's share"
 WATCHED_ROW = "R2T.G4.watched.b2"
@@ -220,6 +226,8 @@ def _body_price(card: dict, link: TokenBodyLink, board: Board, turn: int) -> flo
         )
 
     stay = token_stay(turn, board, one_turn=link.one_turn)
+    if alone := token_counts.left_alone(card, link, board, turn):
+        stay = tuple((at, weight * alone.get(at, 1.0)) for at, weight in stay)
     if link.raised:
         # printed at toughness 0, it dies as its maker leaves (CR 704.5f)
         maker = bi._stays(turn, board, im.stays_as(card), im.printed_value(card))  # noqa: SLF001
@@ -463,7 +471,7 @@ def link_value(card: dict, link: TokenBodyLink, board: Board) -> float:
 
 def _rows_of(link: TokenBodyLink) -> tuple[str, ...]:
     """The rows a link's body reads."""
-    if link.needs in (A_TOKEN, OWN_TOKEN):
+    if link.needs in TOKENS_COPIED:
         return (TOKEN_ROW,)
     own = COPY_ROW if link.source == AVERAGE else SIZE_ROW
     return (own, CARD_ROW) if link.needs == A_CARD else (own,)
@@ -570,6 +578,7 @@ def token_bodies(card: dict, board: Board) -> TokenBodies:
         rows += [GROWS_ROW] if any(map(reads_growth, own)) else []
     alone = any(link.each_of_x for link in links) and body
     said = (EACH_ALONE,) if alone else ()
+    said += (OR_A_COPY,) if body and any(link.or_a_copy for link in links) else ()
     return TokenBodies(
         body, boost, attack + hits, tuple(dict.fromkeys(rows)), left, said
     )

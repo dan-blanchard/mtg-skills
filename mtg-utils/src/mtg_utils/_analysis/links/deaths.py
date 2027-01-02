@@ -51,6 +51,7 @@ from mtg_utils._analysis.links import (
     terms,
 )
 from mtg_utils._analysis.links.choices import Option, option_of
+from mtg_utils._analysis.links.having import GAINED
 from mtg_utils._analysis.links.how_many import BASIC_TYPES, DEVOURED_KIND
 from mtg_utils._analysis.links.how_often import ENTERS_OR_ATTACKS
 from mtg_utils._analysis.links.outcomes import Branch, GroupKey, other_arm
@@ -170,6 +171,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     kept_by_its_controller,
     lent_for_a_turn,
     library_place,
+    life_gained_by,
     linked_return,
     list_field,
     looped_population,
@@ -1406,7 +1408,8 @@ class DeathLink:
     #: What a size with no key of :attr:`counts` counts (``how_many.amount_key``: the
     #: key, how many times it), ``None`` where no file answers: read by a REPEATING
     #: source at the count on the turn of the use, ONE where nothing answers
-    #: (``impact.with_count``); a kill made once stays one of any size (G727).
+    #: (``impact.with_count``); a kill made once stays one of any size (G727), but for
+    #: the life you gained this turn (``having.GAINED``), which is none on most.
     amount_at: tuple[str, int] | None = None
     #: The least such a size can be by the words, 0 where it can be none (:mod:`least`):
     #: ONE stands for no other.
@@ -2505,9 +2508,10 @@ def _itself(unit: AbilityUnit, node: object) -> object | None:
     """The card itself, where a trigger watches it, or asks about it, and nothing else
     an "it" could name: "When this creature deals combat damage to a player, return it
     to its owner's hand"; "if this creature didn't enter the battlefield this turn,
-    return it". The trigger names no other object (the creature it blocks), and
-    nothing but a payment, or the wait it is handed to, goes before ``node`` in its line
-    (a card put there, or chosen, is "that card")."""
+    return it"; "whenever Fortune attacks while saddled, ... exile it". The trigger
+    names no other object (the creature it blocks), and nothing but a payment, or the
+    wait it is handed to, goes before ``node`` in its line (a card put there, or chosen,
+    is "that card")."""
     trigger = unit.node
     before = itertools.takewhile(
         lambda one: one is not node, (c.node for c in unit.effects)
@@ -2521,6 +2525,8 @@ def _itself(unit: AbilityUnit, node: object) -> object | None:
     watched = [getattr(trigger, at, None) for at in ("valid_card", "valid_source")]
     asked = getattr(trigger, "condition", None)
     named = [one for one in watched if one not in (None, MISSING)]
+    if named and _watches_itself(unit):
+        named = [n for n in iter_typed_nodes(named[0]) if tag_of(n) == "SelfRef"]
     named = named or [n for n in iter_typed_nodes(asked) if tag_of(n) == "SelfRef"]
     return named[0] if named and tag_of(named[0]) == "SelfRef" else None
 
@@ -2667,7 +2673,15 @@ def _link(
         # "Target creature gets +2/+0 … deals 2 damage to that creature"
         # (Burning Cloak): the object the "it" names, where the chain says.
         target = named_object(unit, node) or target
-        if tag == "Bounce" and tag_of(target) in _IT:
+        # "... at end of combat, exile it ..., then return those cards" (Fortune): the
+        # exile the delayed trigger makes, never one before the wait (Towershell)
+        before = itertools.takewhile(
+            lambda one: one is not node, (c.node for c in unit.effects)
+        )
+        later = getattr(node, "destination", "") == "Exile" and any(
+            tag_of(one) == "CreateDelayedTrigger" for one in before
+        )
+        if (tag == "Bounce" or later) and tag_of(target) in _IT:
             target = _itself(unit, node) or target
     target = _the_permanent_or_player(unit, node, target)
     held = False
@@ -3184,7 +3198,9 @@ def _link(
         counted_amount=counted == "" and not floor,
         counts=counted or (f"floor:{floor}" if floor else ""),
         any_size=any_size,
-        by_own_power=amount is not None and granted is None and _its_own_power(node),
+        by_own_power=amount is not None
+        and granted is None
+        and (_its_own_power(node) or _shrinks_by_its_own_power(node)),
         amount_at=amount_at,
         amount_least=_size_least(size_at, tree, unit, node, delivery),
         # a target's alone: what a player picks to give up is read by its own arms
@@ -3880,6 +3896,17 @@ def _its_own_power(node: object) -> bool:
     return (tag_of(node), tag_of(qty), scope) == ("DealDamage", "Power", "Source")
 
 
+def _shrinks_by_its_own_power(node: object) -> bool:
+    """Whether an instruction gives -X/-X where X is the power of the permanent whose
+    ability it is ("Sacrifice this creature: target creature gets -X/-X ...")."""
+    qty = getattr(_counted_size(node), "qty", None)
+    return (tag_of(node), tag_of(qty), tag_of(getattr(qty, "scope", None))) == (
+        "Pump",
+        "Power",
+        "Source",
+    )
+
+
 def _counted_size(node: object) -> object:
     """An instruction's damage or -N/-N where its size is a count; ``None`` for a
     printed one, for an X its player chooses or pays, and for a bite, which keeps its
@@ -3907,6 +3934,9 @@ def _size_at(size: object, delivery: str, trigger: object) -> tuple[str, int] | 
 
     if size is None:
         return None
+    if tag_of(life_gained_by(getattr(size, "qty", None))) == "Controller":
+        # "where X is the amount of life you gained this turn": nothing on most turns
+        return (GAINED, 1)
     key, times = how_many.amount_key(size, (), delivery)
     key = how_many.of_its_own_hit(key, trigger)
     return (key, times or 1) if key else None

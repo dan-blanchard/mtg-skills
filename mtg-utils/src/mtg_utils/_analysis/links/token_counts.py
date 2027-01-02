@@ -46,9 +46,13 @@ from mtg_utils._card_ir.crosswalk.reads import (
     fixed_count,
     list_field,
     normalised_keyword_name,
+    replacement_event_tag,
+    replacement_qty_mod,
+    replacement_token_owner_scope,
     trigger_watched,
     unit_repeats,
 )
+from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -1056,9 +1060,32 @@ def _given_up(card: dict) -> tuple[_Given, ...]:
 
 def counted_with_the_tokens(card: dict, paid: DeathLink) -> bool:
     """Whether what a leave link of ``card`` gives up is off the tokens the card makes
-    already (:func:`given_to_another`), so no removal's loss (G770 (3), G777 (3): one
-    price, one family)."""
-    return any(_which(one.paid) == _which(paid) for one in _given_up(card))
+    already (:func:`given_to_another`, :func:`left_alone`), so no removal's loss (G770
+    (3), G777 (3): one price, one family)."""
+    from mtg_utils._analysis.links.token_bodies import card_token_body_links
+
+    if any(_which(one.paid) == _which(paid) for one in _given_up(card)):
+        return True
+    return sweeps_its_own(paid) and any(
+        made.swept_at == paid.chapter
+        if paid.chapter
+        else made.ends_the_last and made.ability == paid.ability
+        for made in card_token_body_links(card)
+    )
+
+
+def sweeps_its_own(link: DeathLink) -> bool:
+    """Whether a leave link takes away every creature of yours of a kind the card's own
+    lines make, as a repeating ability ("exile all other Nightmare tokens you control")
+    or as a Saga's chapter: the turns of the tokens the same ability or an earlier
+    chapter made end there (:func:`left_alone`)."""
+    return (
+        link.own_kind
+        and link.whose == "yours"
+        and link.reach == "all"
+        and link.role == "effect"
+        and bool(link.chapter or (link.repeatable and "Token" in link.narrowed))
+    )
 
 
 def _which(paid: DeathLink) -> tuple[object, ...]:
@@ -1630,9 +1657,84 @@ def own_tokens(
 
 def _of_one_use(card: dict, made: TokenBodyLink, board: Board, turn: int) -> float:
     """How many tokens one use on own turn ``turn`` makes."""
+    times = its_own_times(card, made)
     if made.count:
-        return float(made.count)
-    return sum(n * share for n, share in levels(card, made, board, turn))
+        return float(times * made.count)
+    return times * sum(n * share for n, share in levels(card, made, board, turn))
+
+
+def its_own_times(card: dict, made: BodyLink) -> int:
+    """How many times as many creature tokens a line makes for its own card's "if one or
+    more tokens would be created under your control, twice that many are created
+    instead" (CR 614.1a), 1 for a card without one. Not for a line that comes when the
+    card is no longer there, nor for a legendary token, one of which stays (CR
+    704.5j)."""
+    gone = made.own_death or made.cast_elsewhere or made.graveyard
+    if gone or getattr(made, "one_of_a_name", False):
+        return 1
+    times = 1
+    for tree in trees_for(card):
+        for unit in tree.units if tree.name == made.card else ():
+            node, changed = unit.node, replacement_qty_mod(unit.node)
+            if (
+                unit.origin == "replacement"
+                and replacement_event_tag(node) == "CreateToken"
+                and replacement_token_owner_scope(node) != "Opponent"
+                and changed is not None
+                and changed[0] == "Times"
+                and getattr(node, "condition", None) in (None, MISSING)
+            ):
+                times *= changed[1]
+    return times
+
+
+def one_at_a_time(made: TokenBodyLink) -> bool:
+    """Whether each token of a repeating line ends the one its last use made: a
+    legendary one of the same name (CR 704.5j), or one the ability itself takes away. A
+    line that makes one only where none is there ends none, and a walker that paid
+    loyalty for one has to earn it back first: its next is left out (HIGH)."""
+    asks_none = made.asks is not None and made.asks[0].startswith(NOT)
+    paid = made.loyalty is not None and made.loyalty < 0
+    named = bool(made.one_of_a_name) and not (asks_none or paid)
+    return made.repeatable and (named or made.ends_the_last)
+
+
+def left_alone(
+    card: dict, made: TokenBodyLink, board: Board, turn: int
+) -> Mapping[int, float]:
+    """For a token ``made`` makes on own turn ``turn``, the share of each later own turn
+    on which no line of its own card has taken it away. Where each ends the last
+    (:func:`one_at_a_time`), the next use does, made as often as the card still out then
+    makes one (its turns taken as independent: HIGH where some games use it far more);
+    a line the board reads as going off once (:func:`once_if_uncounted`) has no next.
+    The chapter that sweeps its kind (``TokenBodyLink.swept_at``) ends every one, for a
+    chapter is not scaled by its Saga's stay (``impact.at_chapter``; LOW where the Saga
+    was removed first). Empty: nothing does."""
+    from mtg_utils._analysis.links.impact import _body_as_used
+
+    reaches = board.reaches
+    if made.swept_at:
+        ends = turn + made.swept_at - made.chapter
+        return {at: float(at < ends) for at in range(turn + 1, len(reaches))}
+    if not one_at_a_time(made):
+        return {}
+    read, uses = _body_as_used(card, made, board, held=True)
+    if not read.repeatable:
+        return {}
+    copies, used = _copies(card, board), dict(uses)
+    came = [row for a, row in copies.rows.items() if a <= turn and row.get(turn)]
+    here = sum(row[turn] for row in came)
+    out: dict[int, float] = {}
+    alone = 1.0
+    for at in range(turn + 1, len(reaches)):
+        if not (here and reaches[at]):
+            break
+        stands = sum(row.get(at, 0.0) for row in came) / here
+        stands *= reaches[turn] / reaches[at]
+        then = copies.out(at)
+        alone *= 1 - stands * min(1.0, used.get(at, 0.0) / then if then else 0.0)
+        out[at] = alone
+    return out
 
 
 def alive_on(
@@ -1667,11 +1769,13 @@ def alive_on(
         if on > turn or (on == turn and not same) or (made.one_turn and on < turn):
             return 0.0
         alive = _stays(on, read_on(board), "creature", None).get(turn, 0.0)
+        alive *= left_alone(card, made, board, on).get(turn, 1.0)
         return alive * copies.share(on, turn, lag, again=made.repeatable)
 
     alive = body_worth(card, made, board, stands)
     # a line that comes once makes no more than its number
-    return min(alive, made.count) if made.count and not made.repeatable else alive
+    most = (made.count or 0) * its_own_times(card, made)
+    return min(alive, most) if most and not made.repeatable else alive
 
 
 def size_levels(card: dict, link: TokenBodyLink, board: Board, turn: int) -> Spread:

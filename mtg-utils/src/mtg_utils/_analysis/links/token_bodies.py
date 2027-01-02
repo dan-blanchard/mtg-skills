@@ -131,8 +131,9 @@ class TokenBodyLink(bl.BodyLink):
     #: casts alone (:attr:`sneaked`) or for its one turn.
     tapped: bool = False
     #: What must be there to copy: a token of yours the card does not make itself
-    #: (:data:`A_TOKEN`) or makes (:data:`OWN_TOKEN`), a card in your graveyard
-    #: (:data:`A_CARD`); ``""``: a creature on the battlefield, or the card.
+    #: (:data:`A_TOKEN`) or makes (:data:`OWN_TOKEN`), the token whose own event sets
+    #: the ability off (:data:`THE_EVENTS`: there whenever it goes off), a card in your
+    #: graveyard (:data:`A_CARD`); ``""``: a creature on the battlefield, or the card.
     needs: str = ""
     #: The next sentence gives a copy of the card the +1/+1 counters the card has ("Put
     #: a +1/+1 counter on that token for each +1/+1 counter on this creature"): the copy
@@ -146,11 +147,22 @@ class TokenBodyLink(bl.BodyLink):
     #: Read by another count of the card's as one of its tokens (``token_counts.
     #: own_tokens``): its own number then leaves the card's own tokens out (G756).
     followed: bool = False
+    #: The same ability then takes away what its last use made ("Then exile all other
+    #: Nightmare tokens you control"): one of them at a time.
+    ends_the_last: bool = False
+    #: The chapter of its own Saga that takes every token of its kind away ("III -
+    #: Sacrifice all Reflections you control"), 0 for none.
+    swept_at: int = 0
+    #: Where its offer is paid, its line makes a copy of the creature the card is on in
+    #: this token's place (Springheart Nantuko).
+    or_a_copy: bool = False
 
 
 #: The kinds of :attr:`TokenBodyLink.needs`.
 A_TOKEN, OWN_TOKEN, A_CARD = "a token", "a token of its own", "a card"
-_TOKENS_OF_YOURS = frozenset({A_TOKEN, OWN_TOKEN})
+THE_EVENTS = "the event's token"
+#: The kinds that copy a token: a 1/1, what a text that gives no size makes.
+TOKENS_COPIED = frozenset({A_TOKEN, OWN_TOKEN, THE_EVENTS})
 
 
 def _given_for_good(unit: AbilityUnit) -> tuple[str, ...]:
@@ -282,6 +294,9 @@ def _needs(tree: ConceptTree, unit: AbilityUnit, node: TypedMirrorNode) -> str:
         for arm in arms
     ):
         return ""
+    if tag_of(getattr(node, "target", None)) == "TriggeringSource":
+        # "whenever one or more tokens your opponents control enter, ... a copy of it"
+        return THE_EVENTS
     # a card that makes its own (Three Blind Mice's first chapter) brings it
     brought = any(
         tag_of(made) == "Token"
@@ -299,7 +314,7 @@ def _copied_body(
     itself = tag_of(getattr(node, "target", None)) == "SelfRef" or _of_itself(
         unit, node
     )
-    if _needs(tree, unit, node) in _TOKENS_OF_YOURS:
+    if _needs(tree, unit, node) in TOKENS_COPIED:
         # "a copy of target token you control": what a text that gives no size makes
         return PRINTED, CreatureBody(creature=True, power=1, toughness=1)
     body = body_of(card, tree) if itself else CreatureBody()
@@ -480,7 +495,7 @@ def _may_be_a_creature(
         return False
     if _of_itself(unit, node):
         return tree.is_type("Creature")
-    if _needs(tree, unit, node) in _TOKENS_OF_YOURS:
+    if _needs(tree, unit, node) in TOKENS_COPIED:
         return True
     return any(
         {"Creature", "Permanent"} & {str(t) for t in list_field(arm, "type_filters")}
@@ -524,11 +539,13 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
         if link.held == COUNTER and link.amount != "fixed"
     }
     grown = {link.unit for link in placed} - set(counted)
+    leaving = card_leave_links(card, "you")
     cleaned = {
         link.ability
-        for link in card_leave_links(card, "you")
+        for link in leaving
         if link.tokens_only and link.delivery == _DELAYED
     }
+    swept = [link for link in leaving if token_counts.sweeps_its_own(link)]
     for index, node, made in bl.links_of(tree, _token_nodes):
         unit = f"{tree.name}|{index}"
         boosts: tuple[BoostLink, ...] = ()
@@ -569,7 +586,8 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
         if _is_the_card(tree.units[index]):
             words = tuple(w for w in made.unpriced if w != "a condition")
             made = replace(made, conditional=False, gated=False, unpriced=words)  # noqa: PLW2901
-        gone = ability_key(tree, index, tree.units[index]) in cleaned
+        key_of = ability_key(tree, index, tree.units[index])
+        gone = key_of in cleaned
         sneaked = _sneaked(tree.units[index], node)
         at_once = getattr(node, "enters_attacking", False) is True
         out.append(
@@ -601,6 +619,17 @@ def token_links(card: dict, tree: ConceptTree) -> tuple[TokenBodyLink, ...]:
                 and not (at_once and (sneaked or gone)),
                 sneaked=sneaked,
                 attacking=at_once and not (sneaked or gone),
+                or_a_copy=any(
+                    tag_of(one) == _COPY
+                    and tag_of(getattr(one, "target", None)) == "AttachedTo"
+                    for _c, one in instructions(tree.units[index].effects)
+                ),
+                ends_the_last=made.repeatable
+                and any(link.ability == key_of for link in swept),
+                swept_at=max(
+                    (link.chapter for link in swept if link.chapter > made.chapter > 0),
+                    default=0,
+                ),
             )
         )
     return tuple(out)

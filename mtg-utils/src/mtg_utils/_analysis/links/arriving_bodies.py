@@ -36,7 +36,7 @@ from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import creature_body as cb
-from mtg_utils._analysis.links import having, own_counts
+from mtg_utils._analysis.links import gates, having, own_counts, rare_conditions
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import _HASTE, _bound, _mix
 from mtg_utils._analysis.links.boosts import P1P1
@@ -56,6 +56,7 @@ from mtg_utils._analysis.links.labels import returns_itself
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._analysis.links.protection_impact import kept_worth
 from mtg_utils._card_ir.crosswalk.boosts import counter_pt
+from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.crosswalk.reads import is_self_enters_trigger
 from mtg_utils._card_ir.paid_costs import split_id
 
@@ -337,7 +338,27 @@ def returns(
     ours = tuple(sorted(out.items()))
     if link is None:
         return ours
-    return own_counts.level(link, ours)
+    asked = _evidence_asked(link, card)
+    if not (asked and link.own_use is not None and link.own_use.holds):
+        return own_counts.level(link, ours)
+    # its log counts the deaths; the return is paid with evidence after each
+    return tuple(
+        (turn, n * rare_conditions.evidence(asked, turn))
+        for turn, n in own_counts.level(link, ours)
+    )
+
+
+def _evidence_asked(link: EnterLink, card: dict) -> int:
+    """The evidence a return collects as its own trigger resolves ("exile it and collect
+    evidence 4. If you do, return this card ..."), 0 where it asks none."""
+    at = gates.unit_of(card, link)
+    if at is None:
+        return 0
+    return sum(
+        int(getattr(one.node, "amount", 0))
+        for one in at[0].units[at[1]].effects
+        if tag_of(one.node) == "CollectEvidence"
+    )
 
 
 def arrives_with(link: EnterLink) -> tuple[int, int]:

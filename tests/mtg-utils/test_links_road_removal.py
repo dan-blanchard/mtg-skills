@@ -4,6 +4,8 @@ cards."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from mtg_utils._analysis.links import deaths, families
@@ -166,6 +168,10 @@ def test_a_card_that_shuffles_itself_away_with_its_target_is_given_up():
 
 
 @pytest.mark.parametrize("name", ["Gumdrop Poisoner", "Stalactite Stalker"])
-def test_a_count_that_is_mostly_nothing_is_left_open(name):
-    card = test_card(name)
-    assert impact(card, LIMITED, "theirs")[0] == 0
+def test_a_count_that_is_mostly_nothing_is_no_kill_of_any_size(name):
+    """Left open until the slice open-top-4a read its size (the life gained this turn,
+    its own power as it is given up): never what a kill of any size takes."""
+    card, link = test_card(name), _link(name)
+    any_size = replace(link, by_own_power=False, amount=None, amount_at=None)
+    most = card_link_impact(card, any_size, LIMITED, "theirs")
+    assert 0 < impact(card, LIMITED, "theirs")[0] < 0.9 * most

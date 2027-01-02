@@ -179,14 +179,6 @@
    "word": "half of a group read as all; half a group read as all of it"
   },
   {
-   "card": "Stalactite Stalker",
-   "field": "abilities",
-   "said": "{2}{B}, Sacrifice ~: Target creature gets -X/-X until end of turn, where X is ~'s power.",
-   "read": "41bef562a9d5297397dfce42bf0ef406b8888245f8f30f40375151c2c70d6bbd",
-   "word": "the number's size is coarse: a size that is mostly nothing, read as any size it is above a plain kill",
-   "mended": "phase's floor at zero around the counted size is taken off"
-  },
-  {
    "card": "The Speed Demon",
    "field": "triggers",
    "said": "At the beginning of your end step, you draw X cards and lose X life, where X is your speed.",
@@ -582,14 +574,6 @@
    "word": "a learned line under the wrong name; a damage-doubling drawback filed without its recipient"
   },
   {
-   "card": "Gumdrop Poisoner",
-   "field": "triggers",
-   "said": "When ~ enters, up to one target creature gets -X/-X until end of turn, where X is the amount of life you gained this turn.",
-   "read": "bfb82a2a007a920fe58f1a430defab364f002abac948e943fdb0e5ebf2588ac9",
-   "word": "the number's size is coarse: a size that is mostly nothing, read as any size it is above a plain kill",
-   "mended": "phase's floor at zero around the counted size is taken off"
-  },
-  {
    "card": "Dragonhawk, Fate's Tempest",
    "field": "triggers",
    "said": "Whenever ~ enters or attacks, exile the top X cards of your library, where X is the number of creatures you control with power 4 or greater. You may play those cards until your next end step. At the beginning of your next end step, ~ deals 2 damage to each opponent for each of those cards that are still exiled.",
@@ -821,14 +805,6 @@
    "said": "Chapter 3",
    "read": "bcba252876e52995683abbe7fa049b09cec4f98b30bb82df9bdd647d6c10932e",
    "word": "the token's trigger in quotes is dropped"
-  },
-  {
-   "card": "Soul of Emancipation",
-   "field": "triggers",
-   "said": "When ~ enters, destroy up to three other target nonland permanents. For each of those permanents, its controller creates a 3/3 white Angel creature token with flying.",
-   "read": "99b0a91d4928116dbcb21f19c831d9212b50feea8310a0c6600252ce9836a4e2",
-   "word": "one Angel counted for up to three permanents destroyed",
-   "mended": "the Angels' sentence is typed by our own parser"
   },
   {
    "card": "Specter of Mortality",

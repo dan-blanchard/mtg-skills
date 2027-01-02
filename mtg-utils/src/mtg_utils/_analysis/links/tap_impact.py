@@ -426,8 +426,11 @@ def _rider_on(
     steps: Any = rider.steps
     out = "Creature" in str(card.get("type_line"))
     if rider.while_out:
-        # the turns' own reach is in these weights, as in ``turns_out``'s
-        steps = sum(w for _at, w in from_turn(turn, board, stays_as(card), wait=1))
+        # of the games that reach the tap's own turn, whose reach its use holds already;
+        # the card's own stay, not a made token's (``turns_out``'s)
+        there, value = board.reaches[turn], printed_value(card)
+        kept = from_turn(turn, board, stays_as(card), wait=1, mana_value=value)
+        steps = sum(w for _at, w in kept) / there if there else 0.0
     elif rider.key and rider.key != how_many.SOME:
         there = board.reaches[turn]
         played = [w / there for _at, w in from_turn(turn, board, wait=1) if there]

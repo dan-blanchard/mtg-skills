@@ -128,11 +128,12 @@ def test_one_legendary_token_by_two_makers_is_worth_the_better_one() -> None:
     """Minsc & Boo, "when Minsc & Boo enters and at the beginning of your upkeep, you may
     create Boo, a legendary 1/1": .58 as they enter, .76 at the upkeeps, each Boo made.
     The second leaves while the first lives (CR 704.5j), so the worth is the upkeeps'
-    alone: .76 of a 1/1 with trample and haste, 5 points one."""
+    alone: .76 of a 1/1 with trample and haste, 5 points one, each until the next
+    upkeep makes its own (4.9)."""
     card = test_card("Minsc & Boo, Timeless Heroes")
     assert im.bodies(card, BRAWL) == _near(0.579 + 0.761)
     got = token_bodies(card, BRAWL)
-    assert got.body == _near(0.761 * 5.05)
+    assert got.body == _near(0.761 * 4.9)
     assert token_counts.ONE_AT_A_TIME in got.left
     # invariant: tokens of one name that are not legendary stand side by side
     assert token_counts.ONE_AT_A_TIME not in (

@@ -9670,7 +9670,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 ## Left by `own-scale-1` (2026-12-28; a row a line in `~/mtg/tuner-work/cause-graph/impact/own-scale-1/left.tsv`)
 
 - **What a card's own lines bring about others.** Its own sweep's or edict's victims, its own tokens' deaths (Spiteful Banditry, Zodiark, Aatchik's Insects) and
-  its own Demon or Devils where "you control a Demon" is asked (Unholy Annex, Ob Nixilis, the Adversary) feed no line yet: `fed` holds counters, draws, discards and
+  its own Demon or Devils where "you control a Demon" is asked (Ob Nixilis, the Adversary; a Room's other door is read, Unholy Annex) feed no line yet: `fed` holds counters, draws, discards and
   sacrifices of its own.
 - **Two numbers of one trigger other cards set off**, each family at its own rate (Sharp-Eyed Rookie's counter 1.17, its Clue .61; Clement's return .86 beside 2.10 events).
 - **The size of a hit, a loss or a graveyard for cards and life** ("you gain that much life", "exile up to that many cards": Bloodthirsty Conqueror, Froghemoth). Tokens have it now.
@@ -9830,3 +9830,13 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   turns after the one it came on (`draw_impact`): two readings of one condition.
 - **Zimone, Paradox Sculptor** doubles the counters there are, but phase types it so that no counter is read: named here, not mended.
 - **Depthshaker Titan** goes the wrong way outside limited (.84 to .60) by the share of an artifact sent on.
+
+## Left by `open-top-4a` (2027-01-01; a row a card in `~/mtg/tuner-work/cause-graph/impact/open-top-4a/left.tsv`)
+
+- **A token that can't attack or block alone** (Toby, Beastie Befriender, `CombatAlone`) has the presence of one that can: about 10.6 points
+  for 13.8. Wanted: a flag on `CreatureBody`, and its rent times the turns another creature of yours fights beside it.
+- **Springheart Nantuko's copy of its bearer** stands at the 1/1's figure and says LOW: how often it is bestowed and paid wants a count.
+- **A card that re-enters takes its "when this enters" again** in the draw number: Fortune's second scry 2, about .27 cards.
+- **Creatures that strike back together** (Polukranos) are read one at a time, and the counters the card has by then not at all.
+- **A creature that exiles itself as it attacks and comes back a turn later** (Meandering Towershell, .79 a copy) keeps the presence of one
+  that stays: HIGH, and still says that its number does not count the exile.

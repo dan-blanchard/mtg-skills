@@ -82,6 +82,7 @@ from mtg_utils._analysis.links.deaths import (
     sacrificer_unread,
     waits_on_an_unpaid_cost,
 )
+from mtg_utils._analysis.links.having import GAINED
 from mtg_utils._analysis.links.outcomes import (
     CONDITIONED,
     LINE,
@@ -3406,6 +3407,8 @@ def with_count(
         from mtg_utils._analysis.links.how_many import makes_its_own, one_use
 
         own_turn, amount = max(1, round(turn)), link.amount_at or ("", 1)
+        if amount[0] == GAINED and link.reach == "one" and not _repeats(link, board):
+            return _by_life_gained(card, link, board)
         size = one_use(amount, link, card, board, own_turn)
         if not _repeats(link, board):
             # a kill of ONE waits for the size it needs
@@ -3422,6 +3425,33 @@ def with_count(
 
     size = count_on(link.counts, board, max(1, round(turn)), card)
     return replace(link, count_size=max(size, 1e-9))
+
+
+def _by_life_gained(card: dict, link: DeathLink, board: Board) -> DeathLink:
+    """A removal made once by the life you gained THIS turn: at the share of such casts
+    made on a turn with a gain (``turn_events.as_cast``: HIGH for a creature somebody
+    casts without one), at the size of the gain the card's other lines or its Adventure
+    make (a Food's 3), else of ONE, the least a gain is (LOW)."""
+    from mtg_utils._analysis.links import turn_events
+    from mtg_utils._analysis.links.life import card_life_links
+
+    gains = [
+        one.amount or 0
+        for half in filter(None, (card, card.get(gates.SPELL_HALF)))
+        for one in card_life_links(half)
+        if one.route == "gain" and one.whose == "yours" and not one.counts
+    ]
+    casts = cast_turns(printed_value(card), board, stays_as(card))
+    every = sum(share for _turn, share in casts)
+    met = sum(
+        share * (turn_events.as_cast(GAINED, 1, max(1, round(turn))) or 0.0)
+        for turn, share in casts
+    )
+    met = met / every if every else 0.0
+    if link.conditional:
+        met *= board.conditional if link.held_share is None else link.held_share
+    size = max([1, *gains])
+    return replace(link, count_size=size, conditional=True, held_share=met)
 
 
 def own_power_dealt(link: DeathLink, card: dict, board: Board, turn: int) -> float:
@@ -6527,13 +6557,14 @@ def body_worth(
     made on an own turn is worth, each at the turn it is made (``token_body_impact``):
     the uses are the count's own. A number the text counts is read on that turn too
     (``token_counts.number_on``)."""
-    from mtg_utils._analysis.links.token_counts import number_on
+    from mtg_utils._analysis.links.token_counts import its_own_times, number_on
 
     body, used = _body_as_used(card, body, board, held=held)
     number = number_on(card, body, as_it_ends(card, body, board))
     # of a number nobody counts one is taken ("for each opponent who controlled a
     # creature returned this way, you create two"), and that one makes its two
     made = body.count or (1 if body.counts else body.count_times)
+    made *= its_own_times(card, body)
     return made * sum(
         uses * (number(turn) if number else 1.0) * (price(turn) if price else 1.0)
         for turn, uses in used
@@ -7250,6 +7281,28 @@ def spell_class(link: DeathLink, board: Board, stays: Stays) -> Stays:
     return stays
 
 
+def struck_back(card: dict, link: DeathLink, board: Board) -> float:
+    """Of the uses in which the creatures ``card`` hit deal it damage equal to their
+    power ("each of those creatures deals damage equal to its power to Polukranos"), the
+    share that kills it (CR 704.5g): that ONE creature of the board's sizes has the
+    power for its printed toughness. LOW where several strike at once, HIGH by the
+    counters it has by then. 1 for any other link."""
+    from mtg_utils._analysis.links.creature_body import card_body
+
+    hits_itself = (link.whose, link.route, link.role) == ("self", "damage", "effect")
+    if not hits_itself or link.amount_at != (_EACH_ONES_POWER, 1):
+        return 1.0
+    toughness = card_body(card).toughness
+    if toughness is None:
+        return 1.0
+    weaker = (0.0, *board.power_at_most)
+    return 1 - weaker[min(toughness, len(board.power_at_most))]
+
+
+#: The power of the creature that deals the damage, as ``DeathLink.amount_at`` says it.
+_EACH_ONES_POWER = "n:power"
+
+
 def card_link_impact(
     card: dict,
     link: DeathLink,
@@ -7284,6 +7337,7 @@ def card_link_impact(
     paid = 1.0
     if not is_counted(link):
         paid = price_share(card, link) * as_cycled(card, link, board)
+    paid *= struck_back(card, link, board)
     link, card = as_chosen(card, link, board), whole(card)
     return paid * card_value(
         card,
