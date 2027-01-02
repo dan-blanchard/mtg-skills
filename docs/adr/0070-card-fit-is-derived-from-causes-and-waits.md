@@ -556,11 +556,17 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-31: [what a line asks, whose sweep waits, and the tokens a token leaves](0070/2026-12-31-open-top-3a.md)
 - 2026-12-31: [what a card eats of its own, and effects read on no more than they reach](0070/2026-12-31-what-a-card-eats-of-its-own.md)
 - 2026-12-31: [what your own sweep takes of yours, three lines counted anew, and an Adventure's halves](0070/2026-12-31-what-your-own-sweep-takes.md)
+- 2026-12-31: [counters already there, and the state a body or a line is in](0070/2026-12-31-counters-there-and-a-bodys-state.md)
+- 2026-12-31: [counted bounds, a kind counted as its kind, and what an opponent loses](0070/2026-12-31-open-top-4b.md)
+- 2026-12-31: [what ends a token your card made, what it is made as, and what a card brings back of itself](0070/2026-12-31-what-ends-a-made-token-and-comes-back.md)
 - 2027-01-01: [the last mends of round 3 before the blind check](0070/2026-12-31-the-last-mends-of-round-3.md)
 - 2027-01-01: [phase v0.155.0: what it says itself now, and what reads worse](0070/2027-01-01-phase-v0-155-0.md)
 - 2027-01-01: [Two slices laid together: a log counts an untap's uses, a handed trigger draws what its creature is, a learned line says its unit](0070/2027-01-01-mend-next-93.md)
 - 2027-01-01: [six shapes a blind check found](0070/2027-01-01-mend-found-six.md)
 - 2027-01-01: [the learned lines: nothing counted twice, each mode apart, each event where it can happen](0070/2027-01-01-mend-learned-rows.md)
+- 2027-01-01: [saves by the turns they are there, a group's lock, and mills the library decides](0070/2027-01-01-unread-5u.md)
+- 2027-01-01: [thirteen more patterns the parser reads, and a token that is made by a card's name](0070/2027-01-01-xmage-trial.md)
+- 2027-01-02: [Two kickers of two colours: how often both colours stand, by the set's counted land types](0070/2027-01-02-two-kickers-of-two-colours.md)
 
 ## Consequences
 
