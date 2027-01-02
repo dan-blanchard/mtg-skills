@@ -558,6 +558,9 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-31: [what your own sweep takes of yours, three lines counted anew, and an Adventure's halves](0070/2026-12-31-what-your-own-sweep-takes.md)
 - 2027-01-01: [the last mends of round 3 before the blind check](0070/2026-12-31-the-last-mends-of-round-3.md)
 - 2027-01-01: [phase v0.155.0: what it says itself now, and what reads worse](0070/2027-01-01-phase-v0-155-0.md)
+- 2027-01-01: [Two slices laid together: a log counts an untap's uses, a handed trigger draws what its creature is, a learned line says its unit](0070/2027-01-01-mend-next-93.md)
+- 2027-01-01: [six shapes a blind check found](0070/2027-01-01-mend-found-six.md)
+- 2027-01-01: [the learned lines: nothing counted twice, each mode apart, each event where it can happen](0070/2027-01-01-mend-learned-rows.md)
 
 ## Consequences
 
