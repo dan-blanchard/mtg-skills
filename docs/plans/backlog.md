@@ -9848,6 +9848,9 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   colour equally likely (`how_many.named_types`: LOW, a deck picks its colours for the card); four sets have that count, any other card
   the stated .3 (`ways._COLOUR_MORE`), which no figure asks today. A count of the decks' own colours would settle both.
 - **Life an opponent pays on your turn, or loses to what you drain, is no hit** (`how_often.LIFE_TAKEN`): LOW for Bloodthirsty Conqueror.
+- **A body's own hits come as an average creature's** (`Board.combat_rate`, read by `fed._own_combat`): LOW for one that flies. How often
+  such an attack is blocked stands counted by size and flying (`body_presence.blocked_share`, read by nobody); how often such a body attacks
+  does not, so a 5/5 flier's .8 hits a copy read .30.
 - **"For each card exiled this way, that player loses 1 life and you gain 1 life"** (Suffer the Past): phase hands the "for each" to the loss
   alone, so the gain is 1 a use where the loss is 2.5.
 

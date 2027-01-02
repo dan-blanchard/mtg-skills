@@ -7,8 +7,12 @@ import pytest
 
 from mtg_utils import testkit
 from mtg_utils._analysis.links import errs, how_many, ways
+from mtg_utils._analysis.links.cost_changes import card_cost_links
 from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._analysis.links.draws import card_draw_links
+from mtg_utils._analysis.links.graveyard_moves import card_graveyard_links
 from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.life import card_life_links
 
 COUNTED = BOARDS["limited"]
 ANGEL = "Archangel of Wrath"
@@ -54,3 +58,38 @@ def test_the_stated_step_says_that_it_is_stated(monkeypatch):
     said = errs.of_link(twice, card, COUNTED)
     assert errs.TWO_COLOURS_STATED in said
     assert errs.TWO_COLOURS_MORE not in said
+
+
+# ── Which way a figure errs ──────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "links", "word"),
+    [
+        ("The Bath Song", card_graveyard_links, errs.ALL_THAT_LIE_THERE),
+        ("Quintorius Kand", card_graveyard_links, errs.ALL_THAT_LIE_THERE),
+        ("Curator of Sun's Creation", card_cost_links, errs.NO_BOUND_TAKEN),
+        ("Bloodthirsty Conqueror", card_life_links, errs.HITS_ALONE),
+        ("Kefka, Court Mage // Kefka, Ruler of Ruin", card_draw_links, errs.HITS_ALONE),
+    ],
+)
+def test_a_number_taken_at_its_most_or_short_says_so(name, links, word):
+    card = testkit.test_card(name)
+    said = [errs.of_link(link, card, COUNTED) for link in links(card)]
+    assert [word in one for one in said].count(True) == 1
+
+
+# invariant: a printed number, a printed bound and a counted loss carry none of them
+@pytest.mark.parametrize(
+    ("name", "links"),
+    [
+        ("Tymaret, Chosen from Death", card_graveyard_links),
+        ("Geological Appraiser", card_cost_links),
+        ("Valgavoth, Harrower of Souls", card_draw_links),
+    ],
+)
+def test_what_is_printed_or_counted_needs_no_such_word(name, links):
+    card = testkit.test_card(name)
+    words = {errs.ALL_THAT_LIE_THERE, errs.NO_BOUND_TAKEN, errs.HITS_ALONE}
+    assert links(card)
+    assert not any(words & {*errs.of_link(one, card, COUNTED)} for one in links(card))

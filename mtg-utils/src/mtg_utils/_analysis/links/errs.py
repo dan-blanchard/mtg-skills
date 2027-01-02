@@ -48,6 +48,7 @@ from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.deaths import DeathLink, card_leave_links
 from mtg_utils._analysis.links.effect_events import DEFENSE, THEIR_GIFT
 from mtg_utils._analysis.links.fed import PREDEFINED
+from mtg_utils._analysis.links.graveyard_moves import ANY_NUMBER
 from mtg_utils._analysis.links.mana import ManaLink, card_mana_links
 from mtg_utils._analysis.links.supplies import COST_WORDS
 from mtg_utils._card_ir.crosswalk.core import tag_of
@@ -160,6 +161,28 @@ def _met(
                 break
     return tuple(out.values())
 
+
+#: "Any number of target cards from your graveyard" (The Bath Song, Quintorius Kand).
+ALL_THAT_LIE_THERE = Err(
+    "CR 107.1c",
+    HIGH,
+    "any number of cards is read as all that lie there, and a player may leave some",
+)
+#: "Discover again for the same value" (Curator of Sun's Creation).
+NO_BOUND_TAKEN = Err(
+    "CR 701.57a",
+    HIGH,
+    "another discover's number is taken as no bound at all, and those a deck plays say"
+    " 3 to 5",
+)
+#: "Whenever an opponent loses life" (``how_often.LIFE_TAKEN``).
+HITS_ALONE = Err(
+    "CR 120.3a",
+    LOW,
+    "of an opponent's losses on your turn your creatures' hits alone are counted: what"
+    " they pay then and what you drain is left out, and the card's own hits come as"
+    " often as an average creature's, whatever keeps blockers off it",
+)
 
 #: An event asked of a colour the card itself is: the file counts the colour among
 #: every deck's creatures, a deck that casts the card holds more of it.
@@ -563,6 +586,15 @@ def _of_its_line(link: object, card: dict, board: Board) -> list[Err]:
         for n in nodes
     )
     return [ONE_OF_THE_LEFT] if several and "FilteredTrackedSetSize" in tags else []
+
+
+def _of_its_count(link: object) -> list[Err]:
+    """The rows of a number ``link`` takes at its most, and of an opponent's loss."""
+    most, bound = getattr(link, "most_at", None), getattr(link, "bound_at", None)
+    found = [ALL_THAT_LIE_THERE] if most == ANY_NUMBER else []
+    found += [NO_BOUND_TAKEN] if bound and bound[0] == how_many.ANOTHER_DISCOVER else []
+    event = getattr(getattr(link, "rate_event", None), "row", "")
+    return [*found, HITS_ALONE] if event == how_often.LIFE_TAKEN else found
 
 
 def _asks_its_colour(link: object, card: dict) -> bool:
@@ -1033,6 +1065,7 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
         found.append(A_BODY_THAT_HOLDS)
     found += [AN_EXILE_THERE] if _copies_another_exile(link, card) else []
     found += _of_its_line(link, card, board)
+    found += _of_its_count(link)
     found += [THE_COUNTERS_BEFORE] if _reads_its_power_grown(link, card) else []
     hit = getattr(link, "lent_waits", "") == ITS_HIT
     # (counted on the card's own casts, it is the creature you did pick)
