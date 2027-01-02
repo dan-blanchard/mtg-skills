@@ -138,6 +138,7 @@ def test_a_removal_handed_for_one_turn_waits_for_its_hit():
     assert lows == {"brawl", "commander"}
 
 
+# invariant: a trigger handed to a token for good is no one turn's
 @pytest.mark.parametrize("name", ["Make Mischief", "Devils' Playground"])
 def test_a_removal_handed_for_good_waits_for_no_one_turn(name):
     """ "When this token dies, it deals 1 damage to any target", handed to the Devils
