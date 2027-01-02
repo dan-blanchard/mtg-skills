@@ -889,6 +889,43 @@
     "token body"
    ],
    "mended": "whose creatures are chosen, up to one of each opponent, is written"
+  },
+  {
+   "card": "Nurgle's Conscription",
+   "field": "abilities",
+   "said": "Put target creature card from an opponent's graveyard onto the battlefield tapped under your control, then exile that player's graveyard.",
+   "read": "e2940f21e2c7cd8832b43202f45ae21cade417200156b937d58c252a1e39ea51",
+   "word": "the graveyard exiled whole is read as the creature just put down: no player is named",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Call of the Death-Dweller",
+   "field": "abilities",
+   "said": "Return up to two target creature cards with total mana value 3 or less from your graveyard to the battlefield. Put a deathtouch counter on either of them. Then put a menace counter on either of them.",
+   "read": "e0bc6a5dc530ce378d36501b352111046090596c3561b33b1bf312b12e0f7090",
+   "word": "each counter goes on either of the two, chosen anew: read as on all of them, no choice",
+   "stands": [
+    "enters"
+   ]
+  },
+  {
+   "card": "Cannibalize",
+   "field": "abilities",
+   "said": "Choose two target creatures controlled by the same player. Exile one of those creatures and put two +1/+1 counters on the other.",
+   "read": "aa54ec64dde375ed11d1d1201ab9e127a943bd930fb80444f79fc4af806fcd3b",
+   "word": "the two +1/+1 counters are read on the exiled creature; they go on the other one",
+   "stands": [
+    "leave"
+   ]
+  },
+  {
+   "card": "Worldheart Phoenix",
+   "field": "static_abilities",
+   "said": "You may cast this card from your graveyard by paying {W}{U}{B}{R}{G} rather than paying its mana cost. If you do, it enters with two +1/+1 counters on it.",
+   "read": "a2527e9a5915022cfe94c8adb611956b5b9a4c440e8c45ec1e0fcca03999191c",
+   "word": "a cast of this card from the graveyard is read as another cost for your spells; its two counters are unread"
   }
  ]
 }
