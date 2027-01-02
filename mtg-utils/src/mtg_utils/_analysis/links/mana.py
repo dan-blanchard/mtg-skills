@@ -883,6 +883,10 @@ class ManaLink:
     #: the battlefield": Coiling Oracle): the number reads a deck's share of lands in
     #: place of a condition's value.
     if_it_is_one: bool = False
+    #: Of a land taken from among cards another player has just discarded ("put up to
+    #: one land card discarded this way onto the battlefield"): how many the same
+    #: ability has them discard, 0 for any other land.
+    discarded: int = 0
     #: For a ``land``: whether it can find only a basic land (or a land of a
     #: basic land type).
     basic: bool = False
@@ -2136,7 +2140,26 @@ def _land_put(
     )
     if every and link.whose == "yours" and not extra:
         link = replace(link, counts=YOUR_BURIED_LANDS)
+    if theirs := land_of_their_discards(unit, node):
+        link = replace(link, discarded=theirs)
     return replace(link, dug=_dug(unit, node)) if origin == "Graveyard" else link
+
+
+def land_of_their_discards(unit: AbilityUnit, node: object) -> int:
+    """:attr:`ManaLink.discarded`: the cards another player discards by ``unit``, where
+    ``node`` puts a land card of them onto the battlefield; 0 for anything else, a count
+    nobody printed and cards of your own hand among it."""
+    target = getattr(node, "target", None)
+    if (
+        getattr(target, "caused_by", None) != "Discarded"
+        or getattr(node, "destination", None) != "Battlefield"
+        or filter_core_types(getattr(target, "filter", None)) != ("Land",)
+    ):
+        return 0
+    given = [one.node for one in unit.effects if tag_of(one.node) == "Discard"]
+    if any(tag_of(getattr(one, "target", None)) == "Controller" for one in given):
+        return 0
+    return sum(fixed_count(getattr(one, "count", None)) or 0 for one in given)
 
 
 #: A look that keeps one card for each of its filters ("a creature card and/or a land

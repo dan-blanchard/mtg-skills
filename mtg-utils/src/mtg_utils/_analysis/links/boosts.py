@@ -2063,6 +2063,10 @@ def _placement_link(
         counts, times = _boost_count(getattr(put, "count", MISSING))
         counts = _taken_from(unit, counts)
         counts = _after_its_mill(unit, node, counts)
+        taken = how_many.of_the_taken(
+            getattr(put, "count", MISSING), _before(unit, node)
+        )
+        counts, times = taken if taken[0] else (counts, times)
         counts = how_many.of_the_paid(counts, _before(unit, node), base.delivery)
         times = times or int(bool(counts))
         if _one_a_card(unit, getattr(put, "count", MISSING)):

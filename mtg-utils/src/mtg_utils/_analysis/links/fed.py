@@ -51,6 +51,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     activated_ability_units,
     effect_owner_optional,
     effect_owner_player_scope,
+    effect_wrapper_field,
     filter_controller,
     filter_core_types,
     filter_predicates,
@@ -73,7 +74,7 @@ if TYPE_CHECKING:
 
     from mtg_utils._analysis.links import how_often
     from mtg_utils._analysis.links.deaths import DeathLink
-    from mtg_utils._analysis.links.impact import Board
+    from mtg_utils._analysis.links.impact import Board, Side
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 _ARTIFACT, _TOKEN, _PERMANENT = "Artifact", "Token", "Permanent"
@@ -109,6 +110,8 @@ _SUSPECTED = "WithKeyword:Menace"
 _COUNTERS, _PLUS_ONE = "counter_added", "P1P1"
 #: ... for the cards a permanent exiled.
 _WITH_IT = "CardsExiledBySource"
+#: ... for a permanent its own ability has made monstrous, once for good (CR 701.37b).
+_MONSTROUS = "monstrous"
 #: phase's events a sacrifice of yours brings.
 _LEAVES = "leaves"
 _GOES = frozenset({"sacrificed", _LEAVES, "dies"})
@@ -914,13 +917,65 @@ def _cast_from_elsewhere(
     return let + _cast_again(card, board, lines)
 
 
-def _cast_again(card: dict, board: Board, lines: frozenset[str]) -> float:
-    """The creatures of yours the card's own lines exile with leave for their owner to
-    cast them ("airbend any number of other target nonland permanents you control": CR
-    701.65a), as the removal number counts them aimed at your own, less those counted
-    never to come back (``impact.bounce_away_input``). A permanent that is no creature
-    is left out: nobody counted how often its owner pays for it again (stated; the
-    figure errs low)."""
+def awaits_an_entry_from_exile(unit: AbilityUnit) -> bool:
+    """Whether a trigger waits for a permanent that enters and asks that it came from
+    exile or was cast from there: the condition says which entries are its event."""
+    cond = getattr(unit.node, "condition", None)
+    arms = cast("tuple[Any, ...]", list_field(cond, "conditions"))
+    asked = {
+        (tag_of(arm), str(getattr(arm, "zone", getattr(arm, "origin", ""))))
+        for arm in arms
+    }
+    return _awaited(unit) == "enters" and asked == {
+        ("ZoneChangeObjectMatchesFilter", _EXILE),
+        ("WasCast", _EXILE),
+    }
+
+
+def _entered_from_exile(
+    card: dict, _unit: AbilityUnit, board: Board, lines: frozenset[str]
+) -> float:
+    """The creatures the card's own lines exile with leave for their owner to play them
+    again and that come back (:func:`_cast_again`), on the side it takes more of: for
+    each target its use may have ("exile up to X target creatures")."""
+    from mtg_utils._analysis.links import how_many
+    from mtg_utils._analysis.links.impact import cast_turns, printed_value, stays_as
+
+    back = max(
+        _cast_again(card, board, lines),
+        _cast_again(card, board, lines, theirs=True),
+    )
+    casts = cast_turns(printed_value(card), board, stays_as(card))
+    targets = 1.0
+    for tree in trees_for(dict(card)):
+        for index, one in enumerate(tree.units):
+            if f"{tree.name}|{index}" not in lines:
+                continue
+            multi = [
+                effect_wrapper_field(one.node, effect.node, "multi_target")
+                for effect in one.effects
+            ]
+            most = next((m for m in multi if m is not None), None)
+            key = how_many.bound_key(getattr(most, "max", None), (), one)
+            if key == how_many.X:
+                paid = math.fsum(
+                    share * n * p
+                    for turn, share in casts
+                    for n, p in how_many.x_of_the_cost(card, board, turn)
+                )
+                targets = paid / math.fsum(share for _turn, share in casts)
+    return back * max(1.0, targets)
+
+
+def _cast_again(
+    card: dict, board: Board, lines: frozenset[str], *, theirs: bool = False
+) -> float:
+    """The creatures of yours (``theirs``: an opponent's) the card's own lines exile
+    with leave for their owner to cast them ("airbend any number of other target nonland
+    permanents you control": CR 701.65a), as the removal number counts them aimed at
+    your own, less those counted never to come back (``impact.bounce_away_input``). A
+    permanent that is no creature is left out: nobody counted how often its owner pays
+    for it again (stated; the figure errs low)."""
     from mtg_utils._analysis.links import impact as im
     from mtg_utils._analysis.links.deaths import card_leave_links
     from mtg_utils._analysis.links.impact import _side_value
@@ -928,7 +983,7 @@ def _cast_again(card: dict, board: Board, lines: frozenset[str]) -> float:
     away = im.bounce_away_input()
     casts = im.cast_turns(im.printed_value(card), board, im.stays_as(card))
     got = 0.0
-    for link in card_leave_links(card, "you"):
+    for link in card_leave_links(card, None if theirs else "you"):
         if not link.recast or link.ability not in lines:
             continue
         bands = away["away"]["recast" if link.recast_paid else "hand"]
@@ -936,7 +991,8 @@ def _cast_again(card: dict, board: Board, lines: frozenset[str]) -> float:
             share * (1 - min(bands[sum(turn > n for n in away["last_turn_of_band"])]))
             for turn, share in casts
         )
-        took = _side_value(card, link, board, "yours", blinks=True)
+        side: Side = "theirs" if theirs else "yours"
+        took = _side_value(card, link, board, side, blinks=True)
         got += took * back / math.fsum(share for _turn, share in casts)
     return got
 
@@ -1067,6 +1123,11 @@ _KINDS = (
         _awaits_a_cast_from_elsewhere,
         frozenset({"CastFromZone", "GrantCastingPermission"}),
         _cast_from_elsewhere,
+    ),
+    _Kind(
+        awaits_an_entry_from_exile,
+        frozenset({"GrantCastingPermission"}),
+        _entered_from_exile,
     ),
     _Kind(_awaits_a_rising, frozenset({"ChangeZone"}), _risen),
     _Kind(
@@ -1204,6 +1265,7 @@ def may_be(tree: ConceptTree, unit: AbilityUnit) -> bool:
         or its_bearer_dies(tree, unit)
         or _asks_its_own_kind(tree, unit)
         or drinks(tree, unit)
+        or draws_blood(tree, unit)
         or _by_a_family(tree, unit)
         or any(_by_a_family(door, unit) for door in _doors_of(tree))
     )
@@ -1696,6 +1758,15 @@ def drinks(tree: ConceptTree, unit: AbilityUnit) -> bool:
     return waits_for_it and gains_as_it_hits(tree)
 
 
+def draws_blood(tree: ConceptTree, unit: AbilityUnit) -> bool:
+    """Whether the card is a creature whose trigger waits for an opponent to lose life:
+    each hit of its own is one (CR 120.3a), beside the average deck's."""
+    from mtg_utils._analysis.links.how_often import loses_by_your_hits
+
+    hits = _is_trigger(unit) and loses_by_your_hits(unit.node)
+    return hits and tree.is_type("Creature") and tree.power != 0
+
+
 def gains_as_it_hits(tree: ConceptTree) -> bool:
     """Whether the card is a creature with lifelink and a power to deal damage with."""
     return (
@@ -1716,7 +1787,7 @@ def _own_combat(
     card: dict, unit: AbilityUnit, tree: ConceptTree, board: Board
 ) -> float:
     """How often over a game the card's own body, as it fights, brings what the trigger
-    ``unit`` waits for (:func:`fights_itself`, :func:`drinks`), by
+    ``unit`` waits for (:func:`fights_itself`, :func:`drinks`, :func:`draws_blood`), by
     ``Board.combat_rate``: its hits on a player as "when this creature deals combat
     damage to a player" reads them; with lifelink each attack and each block, damage
     either way (CR 510.1). It attacks from the turn after it comes, sooner with haste
@@ -1740,6 +1811,8 @@ def _own_combat(
     event, hits = cast("Any", how_often.event_of(tree, unit)), fights_itself(tree, unit)
     does = _OF_ITS_OWN.get(str(_awaited(unit)), "")
     fights = "attacks" if event.own else "blocks" if event.after else "attacksorblocks"
+    if draws_blood(tree, unit):
+        does = fights = "damage_player"
     twice = _DOUBLE_STRIKE in {normalised_keyword_name(k) for k in tree.card_keywords}
     each = 1 + (twice and not event.once and does == "damage_player")
     asked = _of_its_kind(tree, unit, event)
@@ -1754,7 +1827,7 @@ def _own_combat(
                 every = how_often.sides(event.row, board, turn, once=event.once)[0]
                 share = how_often.narrow_share(asked, turn, board)
                 its = its * each - share * min(its, every)
-            elif hits:
+            elif hits or fights == "damage_player":
                 its *= each
             elif event.once and turn > came:
                 its *= 1 - how_often.on_turn(event, board, turn)[0]
@@ -1772,9 +1845,16 @@ def fed_event(
     """``event``, the one the trigger ``unit`` waits for, with what the card's own lines
     bring of it beside; where the card is itself of the kind that must hit, the kind,
     counted or not."""
+    from mtg_utils._analysis.links import how_often
+
     often = beside(card, tree, unit, board)
     if not often:
         return event
+    if awaits_an_entry_from_exile(unit):
+        # no row counts such an entry: what the card's own lines bring alone (LOW in a
+        # deck with other cards it casts from exile)
+        own = how_often.ITS_OWN_ALONE
+        return how_often.Event(own, once=event.once, fed=True, beside=often)
     return replace(_of_its_kind(tree, unit, event), beside=often)
 
 
@@ -1816,7 +1896,7 @@ def beside(card: dict, tree: ConceptTree, unit: AbilityUnit, board: Board) -> fl
     family = _by_a_family(tree, unit)
     # its tokens as they enter, its own body as it fights
     here = _tokens(card, tree, unit, board)
-    if fights_itself(tree, unit) or drinks(tree, unit):
+    if any(one(tree, unit) for one in (fights_itself, drinks, draws_blood)):
         here += _own_combat(card, unit, tree, board)
     if dies_itself(tree, unit):
         here += _own_death(_dying(card, tree, board), card, tree, unit, board)
@@ -1872,17 +1952,20 @@ def tally_asked(unit: AbilityUnit) -> tuple[str, int] | None:
     """What the condition of ``unit`` asks of its own permanent that the card's own
     LINES put there, with how many: the counters of a kind on it ("five or more growth
     counters"; a +1/+1 counter other cards put there too), the cards exiled with it (CR
-    607.2a). It is counted from those lines' events, whoever brings them (G779): what
-    the card does itself (Veteran Survivor), or what the average deck does (Comforting
-    Counsel's "whenever you gain life", .40 times a copy; the decks that chose it, 3.11:
-    :data:`TALLIED_LOW`). Of a line that asks nothing itself, what an effect of it asks
-    as it resolves ("put a quest counter on this enchantment. When you do, if it has
-    four or more quest counters on it"). ``None`` for any other condition."""
+    607.2a), or that it is monstrous (one use, CR 701.37a). It is counted from those
+    lines' events, whoever brings them (G779): what the card does itself (Veteran
+    Survivor), or what the average deck does (Comforting Counsel's "whenever you gain
+    life", .40 times a copy; the decks that chose it, 3.11: :data:`TALLIED_LOW`). Of a
+    line that asks nothing itself, what an effect of it asks as it resolves ("put a
+    quest counter on this enchantment. When you do, if it has four or more quest
+    counters on it"). ``None`` for any other condition."""
     from mtg_utils._analysis.links import holds
 
     cond = cast("Any", holds.unwrapped(getattr(unit.node, "condition", None)))
     if cond is None or cond is MISSING:
         return _asked_as_it_resolves(unit)
+    if tag_of(cond) == "SourceIsMonstrous":
+        return _MONSTROUS, 1
     if tag_of(cond) == "HasCounters":
         kind = str(getattr(cond.counters, "data", ""))
         capped = isinstance(getattr(cond, "maximum", None), int)
@@ -1930,6 +2013,8 @@ def _adds_one(
     if asked is None:
         return None
     kind, least = asked
+    if kind == _MONSTROUS:
+        return None
     if kind != _WITH_IT:
         nth = nth_event.of_its_own(tree, kind, least)
         return None if nth is None else lambda turn: nth.rate(board, turn)
@@ -1947,6 +2032,15 @@ def _adds_one(
     return lambda _turn: each
 
 
+def _puts_one(unit: AbilityUnit, kind: str) -> bool:
+    """Whether a use of ``unit`` brings one of what :func:`tally_asked` counts."""
+    from mtg_utils._analysis.links.nth_event import puts_its_own
+
+    if kind == _MONSTROUS:
+        return any(tag_of(effect.node) == "Monstrosity" for effect in unit.effects)
+    return puts_its_own(unit, kind)
+
+
 class _Logged(NamedTuple):
     """What the logs hold of a line that puts counters on its own card."""
 
@@ -1960,18 +2054,25 @@ class _Logged(NamedTuple):
 def _logged(card: dict, link: object, board: Board) -> _Logged | None:
     """The counters the condition of ``link`` asks for (:func:`tally_asked`) by the
     logged uses of the card's own lines that put them there, and its logged copies
-    (``own_counts``); ``None`` on a board that reads no card's own counts, and where one
-    of those lines has no count that holds (what other cards set off, as Comforting
-    Counsel's life gained, is the average deck's: G779)."""
+    (``own_counts``; of a creature that becomes monstrous the copies of its kind, for
+    nobody logs how long a creature stays); ``None`` on a board that reads no card's own
+    counts, and where one of those lines has no count that holds (what other cards set
+    off, as Comforting Counsel's life gained, is the average deck's: G779)."""
     from mtg_utils._analysis.links import gates, own_counts
-    from mtg_utils._analysis.links.nth_event import puts_its_own
+    from mtg_utils._analysis.links.impact import (
+        arrival_profiles,
+        printed_value,
+        stays_as,
+    )
 
     at = gates.unit_of(card, link) if board.own_counts else None
     asked = None if at is None else tally_asked(at[0].units[at[1]])
     own, stays = own_counts.of(card), own_counts.stay(card)
-    if at is None or asked is None or own is None or stays is None:
+    if at is None or asked is None or own is None:
         return None
-    lines = [n for n, unit in enumerate(at[0].units) if puts_its_own(unit, asked[0])]
+    if stays is None and asked[0] != _MONSTROUS:
+        return None
+    lines = [n for n, unit in enumerate(at[0].units) if _puts_one(unit, asked[0])]
     counts = [own_counts.use(card, f"{at[0].name}|{n}") for n in lines]
     if not counts or not all(one is not None and one.holds for one in counts):
         return None
@@ -1979,11 +2080,14 @@ def _logged(card: dict, link: object, board: Board) -> _Logged | None:
     for one in counts:
         for turn, uses in enumerate(one.uses if one else (), start=1):
             puts[turn] = puts.get(turn, 0.0) + uses * (one.taken if one else 1)
-    copies = tuple(
-        (came, tuple((came + later, casts * out) for later, out in enumerate(stay)))
-        for came, (casts, stay) in enumerate(zip(own.casts, stays, strict=False), 1)
-    )
-    return _Logged(lambda turn: puts.get(turn, 0.0), copies)
+    if stays is None:
+        copies = arrival_profiles(printed_value(card), board, stays_as(card))
+    else:
+        copies = tuple(
+            (came, tuple((came + later, casts * out) for later, out in enumerate(stay)))
+            for came, (casts, stay) in enumerate(zip(own.casts, stays, strict=False), 1)
+        )
+    return _Logged(lambda turn: puts.get(turn, 0.0), tuple(copies))
 
 
 def is_logged(link: object, card: dict, board: Board) -> bool:
@@ -1995,10 +2099,11 @@ def is_logged(link: object, card: dict, board: Board) -> bool:
 def tallied(link: object, card: dict, board: Board) -> Callable[[int], float] | None:
     """The chance on each own turn that the card's own lines have brought as many as the
     condition of ``link`` asks (:func:`tally_asked`): of the copies out on that turn,
-    each from the turn after it came (``nth_event.reached``); of the logged copies, from
-    the turn they came, where those lines are read by their logged uses
-    (:func:`_logged`: a land the card fetches as it enters is among them). ``None`` for
-    a condition that asks another thing, or where nothing counts one of those lines."""
+    each from the turn after it came (``nth_event.reached``; a use no copy makes twice,
+    the sum of its shares); of the logged copies, from the turn they came, where those
+    lines are read by their logged uses (:func:`_logged`: a land the card fetches as it
+    enters is among them). ``None`` for a condition that asks another thing, or where
+    nothing counts one of those lines."""
     from mtg_utils._analysis.links import gates, nth_event
     from mtg_utils._analysis.links.impact import (
         arrival_profiles,
@@ -2032,7 +2137,10 @@ def tallied(link: object, card: dict, board: Board) -> Callable[[int], float] | 
     held: dict[int, float] = {}
     for came, turns in copies:
         for turn, weight in turns:
-            there = nth_event.reached(asked[1], rate, came - bool(logged), turn)
+            if asked[0] == _MONSTROUS:
+                there = min(1.0, math.fsum(map(rate, range(came, turn + 1))))
+            else:
+                there = nth_event.reached(asked[1], rate, came - bool(logged), turn)
             held[turn] = held.get(turn, 0.0) + weight * there
     return lambda turn: held[turn] / out[turn] if out.get(turn) else 0.0
 
@@ -2082,7 +2190,10 @@ def on[L](link: L, card: dict, board: Board) -> L:
     fed_one = fed_event(card, at[0], unit, event, board)
     if fed_one is event:
         return link
-    if _says_its_event_again(unit):
+    asks_its_event = awaits_an_entry_from_exile(unit)
+    if _says_its_event_again(unit) or asks_its_event:
         words = tuple(w for w in one.unpriced if w != _A_CONDITION)
         one = replace(one, unpriced=words)
+    if asks_its_event:
+        one = replace(one, conditional=False)
     return replace(one, rate_event=fed_one)

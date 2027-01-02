@@ -306,18 +306,36 @@ def _of_its_kind(
     return (held * fits / there if there else 0) + milled * _milled_there(link, card)
 
 
-def _per_use(link: GraveyardLink, held: float, asked: float | None = None) -> float:
+def _most(link: GraveyardLink, card: dict, board: Board, turn: int) -> float:
+    """The most cards one use of ``link`` takes on own turn ``turn``: its printed
+    number; what its text counts ("that many", X: ``how_many.bound_of``), or ONE where
+    nobody answers it."""
+    from mtg_utils._analysis.links.graveyard_moves import ANY_NUMBER
+    from mtg_utils._analysis.links.how_many import bound_of
+
+    if link.amount or not link.most_at:
+        return link.amount or 1
+    if link.most_at == ANY_NUMBER:
+        return math.inf
+    return max(1.0, bound_of(link.most_at, link, card, board, turn) or 1)
+
+
+def _per_use(
+    link: GraveyardLink, held: float, asked: float | None, most: float
+) -> float:
     """The cards one use moves from one graveyard holding ``held``: a whole
     graveyard all of it, else its number (the most, for "up to N"), never more
     than the graveyard holds. ``asked``: how many there are of the kind it takes
-    (:func:`_of_its_kind`), none of them perhaps (Poisson's)."""
+    (:func:`_of_its_kind`), none of them perhaps (Poisson's). ``most``:
+    :func:`_most`."""
     from mtg_utils._analysis.links.body_presence import mean_share
 
     there = held if asked is None else asked
-    most = link.amount or 1
-    if link.reach == "all":
+    if link.reach == "all" or math.isinf(most):
         return there
-    return min(float(most), held) if asked is None else most * mean_share(there, most)
+    if asked is None:
+        return min(float(most), held)
+    return most * mean_share(there, round(most))
 
 
 def _on_sides(link: GraveyardLink, got: float, board: Board) -> Cards:
@@ -341,7 +359,8 @@ def link_cards(
     given: :func:`graveyard_size`)."""
     held = graveyard_size(board, turn, since)
     asked = _of_its_kind(link, card, board, turn, held)
-    return _on_sides(link, _per_use(link, held, asked), board)
+    most = _most(link, card, board, turn)
+    return _on_sides(link, _per_use(link, held, asked, most), board)
 
 
 def _replacement(link: GraveyardLink, card: dict, board: Board) -> Cards:
@@ -435,6 +454,22 @@ def link_moved(link: GraveyardLink, card: dict, board: Board, since: int = 0) ->
             here = count if link.conditional else count * holds_on(turn)
             total += link_cards(read, card, turn, board, since).times(here)
         return total.times(chance(_as_life(read)))
+    for _turn, _count, got in _drained(link, read, profile, holds_on, card, board):
+        total += _on_sides(read, got, board)
+    return total.times(chance(_as_life(read)))
+
+
+def _drained(
+    link: GraveyardLink,
+    read: GraveyardLink,
+    profile: Iterable[tuple[int, float]],
+    holds_on: Callable[[int], float],
+    card: dict,
+    board: Board,
+) -> list[tuple[int, float, float]]:
+    """``(turn, uses, cards)`` of a repeating link: what its uses on each own turn take
+    of one graveyard, those of the turns before gone from it."""
+    out_of: list[tuple[int, float, float]] = []
     held = _held(card, board)
     taken = 0.0
     for turn, uses_then in sorted(profile):
@@ -446,12 +481,49 @@ def link_moved(link: GraveyardLink, card: dict, board: Board, since: int = 0) ->
         # than those games hold
         got = 0.0
         if out > 0:
-            asked = _of_its_kind(read, card, board, turn, left / out)
-            most = left if asked is None else min(left, asked * out)
-            got = min(_per_use(read, left / out, asked) * count, most)
+            # what lay there as a copy left is counted in the sum: no graveyard of a
+            # game still on holds more than the board's
+            lies = min(left / out, graveyard_size(board, turn))
+            asked = _of_its_kind(read, card, board, turn, lies)
+            whole = left if asked is None else min(left, asked * out)
+            each = _per_use(read, lies, asked, _most(read, card, board, turn))
+            got = min(each * count, whole)
         taken += got
-        total += _on_sides(read, got, board)
-    return total.times(chance(_as_life(read)))
+        out_of.append((turn, count, got))
+    return out_of
+
+
+def of_one_use(
+    link: GraveyardLink, card: dict, board: Board, turn: int, kind: str = ""
+) -> float:
+    """The cards of ``kind`` (``graveyard_moves.taken_from_grave``) one use of ``link``
+    takes out of one graveyard on own turn ``turn``, as :func:`link_moved` counts them:
+    a second use of the same copy finds what was put there since."""
+    got = link_cards(link, card, turn, board)
+    each = max(got.theirs, got.yours)
+    if link.repeatable and link.delivery != _FROM_THE_GRAVEYARD:
+        ours, holds_on = own_counts.by_turn(card, link, board)
+        read = cast("GraveyardLink", reading(_as_life(ours), card, board))
+        profile = own_counts.level(
+            read,
+            uses(_as_life(read), printed_value(card), board, stays_as(card)),
+            own_counts.left_of(read, holds_on),
+        )
+        took = {
+            on: cards / count
+            for on, count, cards in _drained(ours, read, profile, holds_on, card, board)
+            if count
+        }
+        each = took.get(turn, each)
+    if not kind:
+        return each
+    held = graveyard_size(board, turn)
+    whole = _of_its_kind(link, card, board, turn, held)
+    what = (*link.narrowed, kind) if kind.startswith("Non:") else link.narrowed
+    of_it = link if kind.startswith("Non:") else replace(link, what=(kind,))
+    some = _of_its_kind(replace(of_it, narrowed=what), card, board, turn, held)
+    there = held if whole is None else whole
+    return each * min(1.0, some / there) if some is not None and there else each
 
 
 def _held(

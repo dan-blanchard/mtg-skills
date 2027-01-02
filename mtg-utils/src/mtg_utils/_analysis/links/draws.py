@@ -5463,18 +5463,29 @@ def second_of(unit: AbilityUnit, node: object) -> str:
         for held in (getattr(step, "condition", None),)
         for cond in (held, getattr(held, "inner", None))
     )
-    if not asked or unit.trigger_event != "enters":
+    return watched_kind(unit) if asked else ""
+
+
+def watched_kind(unit: AbilityUnit) -> str:
+    """The one kind of permanent of yours whose entering sets ``unit`` off, where a
+    file counts how many of it enter in a turn (``having.second_counted``): a type, a
+    subtype, or any token ("a token you control enters": phase's property); else
+    ``""``."""
+    if unit.trigger_event != "enters":
         return ""
     from mtg_utils._analysis.links import having
 
     watched = getattr(unit.node, "valid_card", None)
     arms = (watched, *list_field(watched, "filters"))
+    mine = [
+        one for one in arms if (tag_of(one), filter_controller(one)) == ("Typed", "You")
+    ]
     kinds = {
         f"Subtype:{word.inner}" if isinstance(word, MirrorVariant) else str(word)
-        for arm in arms
-        if tag_of(arm) == "Typed" and filter_controller(arm) == "You"
+        for arm in mine
         for word in list_field(arm, "type_filters")
     }
+    kinds |= {having.TOKEN for arm in mine if having.TOKEN in filter_predicates(arm)}
     kind = kinds.pop() if len(kinds) == 1 else ""
     return kind if having.second_counted(kind) else ""
 

@@ -127,20 +127,14 @@ def test_up_to_two_creatures_are_two() -> None:
     assert 0.5 < arrivals(card, BRAWL).yours_creature.value < 0.59
 
 
-@pytest.mark.parametrize(
-    "name",
-    ["Mind Roots", "Falco Spara, Pactweaver"],
-)
-def test_a_line_read_wrongly_is_open(name: str) -> None:
-    words = {line.word for line in op.open_lines(test_card(name)).values()}
-    assert len(words) == 1
-    assert next(iter(words)) in {
-        op.DISCARDED_KIND,
-        (
-            "a cast off your library that takes a counter off a creature each time: "
-            "the counters are uncounted"
-        ),
-    }
+# invariant: the line beside Mind Roots', which is read now, stays open
+def test_a_line_read_wrongly_is_open() -> None:
+    lines = op.open_lines(test_card("Falco Spara, Pactweaver")).values()
+    (word,) = {line.word for line in lines}
+    assert word == (
+        "a cast off your library that takes a counter off a creature each time: "
+        "the counters are uncounted"
+    )
 
 
 @pytest.mark.parametrize(

@@ -1439,7 +1439,7 @@ def tallied_words(card: dict, board: Board) -> tuple[str, ...]:
     """What a lifted link's figure says where its condition is counted from the events
     of the card's own lines (``fed.tally_word``), each once."""
     words = {
-        fed.tally_word(link, card): None
+        fed.tally_word(link, card, board): None
         for link, row in _quick_links(card)
         if gates.share(replace(link, conditional=True), card, board) is None
         and _held(link, row, card, board) is not None

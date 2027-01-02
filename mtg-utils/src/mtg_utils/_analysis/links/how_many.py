@@ -437,10 +437,33 @@ def tapped_this_way(count: object, before: tuple[object, ...]) -> str:
     return having.YOURS + named[0] if len(named) == 1 and named[0] in lands else ""
 
 
+#: The life an opponent has just lost to one creature of yours that hit them: its power.
+THEIR_LOSS_AT_ONCE = NEW + "their_loss_at_once"
+
+
+def _lost_at_once(link: object, card: dict, board: Board, turn: int) -> float:
+    """The mean of :data:`THEIR_LOSS_AT_ONCE` on own turn ``turn``: the power of your
+    average creature, and the card's own for the hits its own body brings beside them
+    (``fed.beside``)."""
+    from mtg_utils._analysis.links import fed, gates, how_often
+    from mtg_utils._analysis.links.boost_impact import stated_amount
+
+    others = how_often.sides(how_often.LIFE_TAKEN, board, turn)[0]
+    at = gates.unit_of(card, link)
+    own = fed.beside(card, at[0], at[0].units[at[1]], board) if at else 0.0
+    whole = others * board.mean_power() + own * stated_amount(having.OWN_POWER, card)
+    return whole / (others + own) if others + own else board.mean_power()
+
+
 def of_the_given(key: str, trigger: object, before: tuple[object, ...] = ()) -> str:
     """``key``, or :data:`SACRIFICED_SOME` for "that much" of what the trigger's own
-    condition counts: the permanents you sacrificed this turn, one or more."""
+    condition counts: the permanents you sacrificed this turn, one or more; or
+    :data:`THEIR_LOSS_AT_ONCE` for the life an opponent has just lost."""
+    from mtg_utils._analysis.links.how_often import loses_by_your_hits
+
     condition: Any = getattr(trigger, "condition", None)
+    if key == SOME and not before and loses_by_your_hits(trigger):
+        return THEIR_LOSS_AT_ONCE
     if key != SOME or before or tag_of(condition) != "QuantityComparison":
         return key
     counted = _of_this_turn(getattr(condition.lhs, "qty", None)) == SACRIFICED
@@ -474,6 +497,32 @@ def aimed_there(count: object, before: tuple[object, ...], aims: int) -> str:
     if _more_asked(q.filter) or filter_core_types(last.target) not in ((), ("Card",)):
         return ""
     return f"{AIMED_THERE}{aims}:{having.GRAVEYARD}{having.EVERY}:creature"
+
+
+#: The cards an instruction has just taken out of a graveyard, each of them or those of
+#: one kind: :data:`TAKEN`, then the kind as ``graveyard_moves`` says it.
+TAKEN = NEW + "taken:"
+
+
+def of_the_taken(count: object, before: tuple[object, ...]) -> tuple[str, int]:
+    """(the key of "for each creature card exiled this way", how many times it) where an
+    instruction before it takes cards out of a graveyard (:data:`TAKEN`); ``("", 0)``
+    for a kind nobody counts there and any other count."""
+    node, times = cast("Any", count), 1
+    if tag_of(node) == "Multiply":
+        node, times = node.inner, node.factor
+    q = cast("Any", getattr(node, "qty", None))
+    left = any(
+        tag_of(one) in ("ChangeZone", "ChangeZoneAll")
+        and filter_inzone_zones(getattr(one, "target", None)) == ("Graveyard",)
+        for one in before
+    )
+    if tag_of(q) != "FilteredTrackedSetSize" or not left or _more_asked(q.filter):
+        return "", 0
+    words = list_field(q.filter, "type_filters")
+    non = [f"Non:{w.inner}" for w in words if getattr(w, "key", "") == "Non"]
+    kinds = non or [kind for kind in filter_core_types(q.filter) if kind != "Card"]
+    return (TAKEN + "".join(kinds), times) if len(kinds) <= 1 else ("", 0)
 
 
 #: phase's instructions that do something to each creature of a group.
@@ -747,6 +796,54 @@ def _left_over(dealt: int, board: Board) -> float:
     return sum((dealt - t) * share for t, share in enumerate(killed)) / whole
 
 
+#: What bounds the mana value of a card cast free, beside :func:`amount_key`'s keys:
+#: the greatest power among your creatures, and the number of another discover.
+GREATEST_POWER, ANOTHER_DISCOVER = NEW + "greatest_power", NEW + "another_discover"
+
+
+def bound_key(value: object, before: tuple[object, ...], unit: AbilityUnit) -> str:
+    """The key of an amount that bounds a mana value ("mana value X or less", "where X
+    is that spell's mana value") in ``unit``, after the instructions ``before``; ``""``
+    where nothing answers (:func:`bound_of`). A spell just countered is a spell as one
+    just cast is."""
+    q = cast("Any", getattr(value, "qty", None) if tag_of(value) == "Ref" else None)
+    tag = tag_of(q)
+    if tag == "TriggeringDiscoverValue":
+        return ANOTHER_DISCOVER
+    if tag == "PropertyAggregate":
+        filt = getattr(q.source, "filter", None)
+        greatest = (str(q.function), str(q.property)) == ("Max", "Power")
+        mine = filter_controller(filt) == "You"
+        creatures = filter_core_types(filt) == ("Creature",)
+        return GREATEST_POWER if greatest and mine and creatures else ""
+    if tag == "ObjectManaValue" and any(tag_of(done) == "Counter" for done in before):
+        return VALUE + SPELL
+    event = f"triggered:{unit.trigger_event}" if unit.trigger_event else ""
+    key, times = amount_key(value, before, event)
+    # the damage its trigger names, whatever an instruction before has done with it
+    return of_its_own_hit(key, unit.node) if times == 1 else ""
+
+
+def bound_of(
+    key: str, link: object, card: dict, board: Board, turn: int
+) -> float | None:
+    """The mana value an open bound ``key`` (:func:`bound_key`) comes to on own turn
+    ``turn``, for the use ``link`` reads: the X paid in the card's own cost, its power,
+    the damage it deals, the mean spell's mana value, the number of its uses so far.
+    Another discover's number is taken as no bound at all (HIGH: those limited decks
+    play say 3 to 5); ``None`` where nobody answers."""
+    if key == ANOTHER_DISCOVER:
+        return math.inf
+    if key == GREATEST_POWER:
+        # (HIGH: the creature of the greatest power is not always among the attackers)
+        return board.on_turn(board.your_greatest_power, turn)
+    if key == X:
+        face = str(getattr(link, "unit", "")).rpartition("|")[0]
+        paid = x_of_the_cost(card, board, turn, face)
+        return sum(n * share for n, share in paid) if paid else None
+    return one_use((key, 1), link, card, board, turn)
+
+
 def amount_on(
     key: str, link: LifeLink, card: dict, board: Board, turn: int
 ) -> float | None:
@@ -783,6 +880,12 @@ def amount_on(
     if key == having.YOURS + "ColorCount:EQ:0":
         # your lands are colourless (CR 105.2c): a floor
         return board.on_turn(board.your_lands, turn)
+    if key == THEIR_LOSS_AT_ONCE:
+        return _lost_at_once(link, card, board, turn)
+    if key.startswith(TAKEN):
+        from mtg_utils._analysis.links.graveyard_moves import taken_from_grave
+
+        return taken_from_grave(link, card, board, turn, key.removeprefix(TAKEN))
     if key in (PARTY, IN_COMMON) or key.startswith(ANYONES):
         return 1.0 if _is_counted(key, link, card) else None
     if key.startswith(VALUE):
@@ -1696,6 +1799,11 @@ def levels_of(
     from mtg_utils._analysis.links import body_presence as bp
     from mtg_utils._analysis.links import own_deck
 
+    if key.startswith(TAKEN):
+        from mtg_utils._analysis.links.graveyard_moves import taken_from_grave
+
+        took = taken_from_grave(asker, card, board, turn, key.removeprefix(TAKEN))
+        return bp.split_levels(took) if took is not None else ()
     if counted := own_deck.levels(key, card, board, turn):
         return counted
     held = _beside_its_own(key, card, board, turn, out=out, itself=itself)

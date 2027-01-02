@@ -766,12 +766,13 @@ def _tapped_by_its_own(link: ManaLink, card: dict) -> ManaLink:
     every creature of yours, by the average deck's count of them (HIGH: one that attacks
     is not tapped for mana); so is one handed to a kind the card itself is, by the card
     alone ("Each land and Ally you control has ..." on an Ally; LOW by the others of the
-    kind), and two mana handed to each of your lands, by one of them, on every own turn
-    (LOW: a dear spell is paid with more). Handed to any other kind the card does not
-    make, or by one of its options alone, it stays one tap a game. "Whenever you tap a
-    creature for mana" on a card that makes a land of yours a creature goes off as that
-    land is tapped, once on every own turn (Badgermole Cub); "whenever you tap a land
-    for mana" as each of your lands is, all of them on every own turn."""
+    kind), and two mana handed to each of your lands, by all of them, one each past the
+    one it gives already, on every own turn (LOW in a deck built to spend it). Handed to
+    any other kind the card does not make, or by one of its options alone, it stays one
+    tap a game. "Whenever you tap a creature for mana" on a card that makes a land of
+    yours a creature goes off as that land is tapped, once on every own turn
+    (Badgermole Cub); "whenever you tap a land for mana" as each of your lands is,
+    all of them on every own turn."""
     from mtg_utils._analysis.links import token_counts
     from mtg_utils._analysis.links.deaths import _narrowing
 
@@ -787,6 +788,10 @@ def _tapped_by_its_own(link: ManaLink, card: dict) -> ManaLink:
     handed = (link.delivery, link.kind) == ("granted:activated", "mana")
     if not handed or not link.tap or link.back_face:
         return link
+    if hands_your_lands_more(link, card):
+        # one of each land, whose own mana is taken off already
+        link = replace(link, amount=None, counts="lands", on_land=False)
+        return replace(link, unpriced=(), rated_by="enchanted")
     if link.on_land and _held_by_your_lands(link, card):
         return replace(link, unpriced=(), rated_by="enchanted")
     if link.amount != 1:
@@ -819,6 +824,13 @@ def _tapped_by_its_own(link: ManaLink, card: dict) -> ManaLink:
             if its_own:
                 return replace(link, unpriced=(), delivery="activated", sick=True)
     return link
+
+
+def hands_your_lands_more(link: ManaLink, card: dict) -> bool:
+    """Whether the mana ability ``link`` hands every land of yours gives one mana past
+    the one the land gives already ("Lands you control have '{T}: Add two mana'")."""
+    more = link.amount is not None and link.amount - 1 == 1
+    return link.on_land and more and _held_by_your_lands(link, card)
 
 
 def _held_by_your_lands(link: ManaLink, card: dict) -> bool:
@@ -1065,7 +1077,17 @@ def grave_land(
     onto the battlefield: there at the end of the turn before, as every return asks it
     (``body_presence.buried_share``; low: nothing waits for one), or among the cards the
     same ability mills or surveils first, each a land as often as a deck's cards are. A
-    counted use of a line that targets one had it (CR 602.2b, 601.2c)."""
+    counted use of a line that targets one had it (CR 602.2b, 601.2c). A land from among
+    cards an opponent has just discarded is there where one of the cards their hand
+    gave up is one, each as often as a held card is (what they choose may err either
+    way)."""
+    if link.discarded:
+
+        def given(turn: int) -> float:
+            cards = min(link.discarded, board.on_turn(board.their_hand, turn))
+            return worth(turn) * (1 - (1 - board.hand_land_share) ** cards)
+
+        return given
     if link.kind != "land" or link.from_zone != "Graveyard" or not link.amount:
         return worth
     if own_counts.aimed(card, link, "Graveyard"):

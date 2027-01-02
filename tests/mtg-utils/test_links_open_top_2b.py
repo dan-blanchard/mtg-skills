@@ -127,10 +127,10 @@ def test_a_mana_ability_handed_to_its_own_kind_is_its_own():
 
 
 def test_two_mana_from_each_of_your_lands_is_there_every_turn():
-    """Resonating Lute: three turns out, .35 of them with an instant or sorcery, 1.15
-    lands saved by it, .36 of that mana used: .43."""
+    """Resonating Lute: .8 casts, three turns out, .35 of them with an instant or sorcery,
+    1.7 mana beyond the lands: 1.5; its own decks spend 3.0."""
     lute = testkit.test_card("Resonating Lute")
-    assert 0.35 < _figure(lute, MANA, HAD_A_USE) < 0.75
+    assert 1.2 < _figure(lute, MANA, HAD_A_USE) < 3.2
 
 
 # invariant: an ability handed to a permanent that is not the card's own kind

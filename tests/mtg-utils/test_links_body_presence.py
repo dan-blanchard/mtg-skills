@@ -415,6 +415,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/boost_impact.py",
         # the share of copies cast, for a token copy's own lines (packet p3-bodies)
         "_analysis/links/copy_again.py",
+        # the two whole mana values round a counted bound (``split_levels`` alone)
+        "_analysis/links/cost_impact.py",
         # a cast from a graveyard reads the graveyard counts and the back face's
         # type alone, never the number (row CG.1)
         "_analysis/links/draw_impact.py",

@@ -1396,12 +1396,13 @@ def _types(read: _Read, node: TypedMirrorNode, found: _Found) -> tuple[str, ...]
         asked = revealed_card_types(effect_owner_condition(read.root, node))
         if asked and (not named or set(asked) <= set(named)):
             return asked
-        # "put all land cards revealed this way ..." (Zimone's Experiment)
-        own = getattr(node, "target", None)
-        if tag_of(own) == "TrackedSetFiltered":
-            kept = filter_core_types(getattr(own, "filter", None))
-            if kept:
-                return tuple(kept)
+    own = getattr(node, "target", None)
+    if found.named_by == "found" or not named:
+        # "put all land cards revealed this way ..." (Zimone's Experiment), "one land
+        # card discarded this way" (Mind Roots)
+        kept = filter_core_types(getattr(own, "filter", None))
+        if kept and tag_of(own) == "TrackedSetFiltered":
+            return tuple(kept)
     if named:
         return named
     # "a permanent card", with no type of its own that rules a creature out

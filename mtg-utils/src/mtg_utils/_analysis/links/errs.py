@@ -34,6 +34,7 @@ from mtg_utils._analysis.links import (
     holds,
     how_many,
     how_often,
+    mana_impact,
     mana_use,
     own_casts,
     own_counts,
@@ -58,6 +59,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_wrapper_field,
     iter_typed_nodes,
 )
+from mtg_utils._card_ir.mirror.runtime import MISSING
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -641,6 +643,14 @@ HANDED_TO_ITS_KIND = Err(
     "an ability handed to a kind of yours, read on the card alone: the others of the"
     " kind are tapped for mana too",
 )
+#: "Lands you control have '{T}: Add two mana ...'" for a kind of spell: three mana of
+#: each of Resonating Lute's 14,002 copies had a use by the log, 1.6 read.
+MORE_OF_EACH_LAND = Err(
+    "CR 106.12",
+    LOW,
+    "more mana of each of your lands, spent as the average deck's turn can: a deck"
+    " built for what it pays spends about twice as much",
+)
 #: "Whenever you tap an artifact token for mana, add one mana" on a card that makes one:
 #: .61 a copy of Roxanne spent beyond the lands, both her mana together .90 read.
 TAPPED_FOR_MORE = Err(
@@ -726,6 +736,30 @@ def _only_if_kicked(link: object, card: dict, board: Board) -> bool:
         if any(gates.does(link, node) for node in nodes)
     }
     return done == {True}
+
+
+#: "If it was kicked twice", its two kickers of two colours the card has not.
+TWO_COLOURS_MORE = Err(
+    "CR 702.33d",
+    HIGH,
+    "both kickers paid on a stated .3 of the casts that pay the rarer one: no file"
+    " counts a third colour, and most limited decks have two",
+)
+
+
+def _if_kicked_twice(link: object, card: dict, board: Board) -> bool:
+    """Whether ``link``'s line waits for both of two kickers, each of a colour outside
+    the card's own (``ways._joint``)."""
+    from mtg_utils._analysis.links import ways
+
+    at = gates.unit_of(card, link) if ways.measured(board) else None
+    asked = gates.conditions_of_the_line(at[0].units[at[1]]) if at else ()
+    twice = any(
+        tag_of(one) == _KICKED
+        and getattr(one, "min_count", MISSING) not in (MISSING, None)
+        for one in asked
+    )
+    return twice and any(len(one.extra.colours) > 1 for one in ways.card_casts(card))
 
 
 #: "If X is 6 or more" (Zero Point Ballad): every card that prints it asks 4 or more,
@@ -859,6 +893,8 @@ def _read_by_the_average(link: object, card: dict) -> Err | None:
     if isinstance(link, ManaLink):
         if mana_use.handed_to_its_kind(link, card):
             return HANDED_TO_ITS_KIND
+        if mana_impact.hands_your_lands_more(link, card):
+            return MORE_OF_EACH_LAND
         own = any(one.kind == "token" for one in card_mana_links(card))
         return TAPPED_FOR_MORE if own and adds_to_a_tap(link) else None
     if isinstance(link, DeathLink):
@@ -1046,6 +1082,7 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
             found += _met("amounts", [kind])
     found += _of_what_it_does(link, card, board)
     found += [SELDOM_KICKED] if _only_if_kicked(link, card, board) else []
+    found += [TWO_COLOURS_MORE] if _if_kicked_twice(link, card, board) else []
     if board.name == LIMITED.name:
         found = [one for one in found if one.row not in _COUNTED_ON_LIMITED]
     if getattr(own_counts.where_read(card, link, board), "own_use", None) is not None:

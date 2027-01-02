@@ -867,6 +867,9 @@ class CostLink:
     #: an amount nothing sizes (X, the damage dealt, another spell's mana value).
     most: int | None = None
     open_bound: bool = False
+    #: What such an amount is (``how_many.bound_key``) and how much less the card's mana
+    #: value must be ("with lesser mana value": 1); ``("", 0)`` where nothing sizes it.
+    bound_at: tuple[str, int] = ("", 0)
     #: The zone the card is cast from; :data:`ITSELF` or :data:`OTHER_FACE`.
     from_zone: str = ""
     #: Whose card it is, by the target's controller (``""`` not said); its types
@@ -892,9 +895,12 @@ def _zone_prop(filt: object) -> str:
     return zones[0] if zones else ""
 
 
-def _bound_of(node: object, unit_node: object) -> tuple[int | None, bool]:
-    """``(most, open)``: the largest mana value the cast may have, and whether the
-    text bounds it by an amount nothing sizes. Discover's N (CR 701.57a); a cast's
+def _bound_of(
+    node: object, unit: AbilityUnit
+) -> tuple[int | None, bool, tuple[str, int]]:
+    """``(most, open, at)``: the largest mana value the cast may have, whether the text
+    bounds it by an amount no printed number says, and that amount's key with what it
+    is less by (:attr:`CostLink.bound_at`). Discover's N (CR 701.57a); a cast's
     own mana value constraint or its target's mana value; where the cast names an
     earlier choice, that choice's."""
     said: list[tuple[str, object]] = []
@@ -910,7 +916,7 @@ def _bound_of(node: object, unit_node: object) -> tuple[int | None, bool]:
         own = getattr(node, "target", None)
         nodes = [own]
         if tag_of(own) in ("TrackedSet", "ParentTarget", None):
-            nodes = [n for n in iter_typed_nodes(unit_node) if tag_of(n) == "Typed"]
+            nodes = [n for n in iter_typed_nodes(unit.node) if tag_of(n) == "Typed"]
         said += [
             (str(getattr(p, "comparator", "")), getattr(p, "value", None))
             for n in nodes
@@ -920,12 +926,29 @@ def _bound_of(node: object, unit_node: object) -> tuple[int | None, bool]:
     for compared, value in said:
         fixed = value if isinstance(value, int) else fixed_count(value)
         if fixed is None:
-            return None, True
+            key = how_many.bound_key(value, _before(node, unit), unit)
+            return None, True, (key, int(compared == "LT"))
         if compared in ("LE", "EQ"):
-            return fixed, False
+            return fixed, False, ("", 0)
         if compared == "LT":
-            return fixed - 1, False
-    return None, False
+            return fixed - 1, False, ("", 0)
+    return None, False, ("", 0)
+
+
+def _before(node: object, unit: AbilityUnit) -> tuple[object, ...]:
+    """The instructions of ``unit`` that resolve before ``node``, in order."""
+    nodes = [effect.node for effect in unit.effects]
+    at = next((i for i, one in enumerate(nodes) if one is node), 0)
+    return tuple(nodes[:at])
+
+
+def _paid_at_its_value(node: object, unit: AbilityUnit, key: str) -> bool:
+    """Whether the card ``node`` casts costs the {X} the same ability has just had paid
+    ("you may pay {X}. When you do, you may cast target ... card with mana value X ...
+    without paying its mana cost"): what the cast saves was paid."""
+    return key == how_many.X and any(
+        tag_of(done) == "PayCost" for done in _before(node, unit)
+    )
 
 
 def _plots_a_card(unit: AbilityUnit, node: object) -> bool:
@@ -942,17 +965,19 @@ def _plots_a_card(unit: AbilityUnit, node: object) -> bool:
 
 
 def _free_link(
-    node: object, unit_node: object, facts: dict[str, Any]
+    node: object, unit: AbilityUnit, facts: dict[str, Any]
 ) -> CostLink | None:
     """The free cast an instruction makes (CR 118.9: an alternative cost of
-    nothing), ``None`` for one that asks its cost."""
+    nothing), ``None`` for one that asks its cost (:func:`_paid_at_its_value`)."""
     tag = tag_of(node) or ""
     if tag == "CastFromZone" and (
         getattr(node, "without_paying_mana_cost", False) is not True
     ):
         return None
     target = getattr(node, "target", None)
-    most, open_bound = _bound_of(node, unit_node)
+    most, open_bound, bound_at = _bound_of(node, unit)
+    if _paid_at_its_value(node, unit, bound_at[0]):
+        return None
     kinds: list[str] = []
     for word in list_field(target, "type_filters"):
         inner = getattr(word, "inner", word)
@@ -977,6 +1002,7 @@ def _free_link(
         types=tuple(kinds),
         most=most,
         open_bound=open_bound,
+        bound_at=bound_at,
         from_zone=zone,
         cast_of=str(getattr(target, "controller", "") or ""),
     )
@@ -1603,7 +1629,7 @@ def _unit_links(tree: ConceptTree, unit: AbilityUnit) -> list[CostLink]:
             continue
         tag = tag_of(node)
         if tag in _FREE_EFFECTS or _plots_a_card(unit, node):
-            free = _free_link(node, unit.node, common)
+            free = _free_link(node, unit, common)
             if free is not None:
                 out.append(replace(free, **_record_facts(tree, node)))
         if tag == "ReduceNextSpellCost":

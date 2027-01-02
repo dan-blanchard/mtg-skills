@@ -22,6 +22,7 @@ from mtg_utils._analysis.links.draws import (
     unchosen_to,
 )
 from mtg_utils._analysis.links.having import land_kind
+from mtg_utils._analysis.links.mana import land_of_their_discards
 from mtg_utils._card_ir import unit_text
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -233,6 +234,7 @@ def _shape(unit: AbilityUnit) -> Opened | None:
         tag_of(n) == "ChangeZone"
         and getattr(n, "destination", None) == "Battlefield"
         and getattr(getattr(n, "target", None), "caused_by", None) == "Discarded"
+        and not land_of_their_discards(unit, n)
         for n in nodes
     ):
         return Opened(DISCARDED_KIND, ("draw",))

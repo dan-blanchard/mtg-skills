@@ -277,11 +277,9 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   (h) April, Reporter of the Weird: "that many" is the DAMAGE, but `per_discarded` says the discard: 1 card where it is 2; unmoved by the slice, LOW.
   (a) to (c) are one piece: its population and design are in section 6 of
   `~/mtg/tuner-work/cause-graph/drafts/work-order-read-tenth-B.md`.
-- **Free casts: what stays a word** (2026-12-24; ADR-0070's amendment "a card cast without paying saves its mana"). No figure for a bound
-  nothing sizes (X: Halo Forager, Cosmic Cube, Ziatora's Envoy), for a cast no draw link counts (Beseech the Mirror, a card from
-  your hand: Electrodominance, Baral and Kari Zev), or for the card's own cast (a Siege's back face). Eleven cards whose card is counted and
-  whose saving is only a word still read as answered (`draw:Discover` answers the line): Villainous Wealth, Curator of Sun's Creation, Hurl into
-  History and Kotis, the Fangkeeper among them.
+- **Free casts: what stays a word** (2026-12-24; ADR-0070's amendment "a card cast without paying saves its mana"). No figure for a
+  cast no draw link counts (Beseech the Mirror, a card from your hand: Electrodominance, Baral and Kari Zev), for an opponent's discover
+  (Zoyowa's Justice), or for the card's own cast (a Siege's back face).
 - **Free casts: what reads wrong** (2026-12-24). The kind is lost on a card chosen earlier (`_bound_of` takes its bound, not its types):
   Roving Actuator, Mizzix's Mastery, Hidetsugu and Kairi. Solstice Revelations' bound (fewer than your Mountains) reads as none. Powerbalance's
   condition (the same mana value) is not counted. Lobelia, Defender of Bag End's cost link has no mode, so the saving is missing from her
@@ -6958,8 +6956,8 @@ the 52 lines are in `~/mtg/tuner-work/cause-graph/impact/unread-top-numbers/`.
 
 Its rows (ADR-0070, "what the second full reading found"). The first part mended 29 of 92, the second 13 more; five were no misreading.
 
-- **Rows not reached**, heaviest first: Honorbound Page (a sorcery's lone evasion: no count of an attacker made unblocked), Oltec
-  Archaeologists (an artifact taken out of the graveyard as if one always lay there), Sizzling Soloist and Astrologian's Planisphere
+- **Rows not reached**, heaviest first: Honorbound Page (a sorcery's lone evasion: no count of an attacker made unblocked),
+  Sizzling Soloist and Astrologian's Planisphere
   (two events, the best of the two taken), The Super Hero Civil War (up to two targets read as one; its own fighter's loss), Nyx Weaver
   (its own exile as a price), Fractal Tender (a counter rarer than what it sets off), Turncoat Kunoichi (a sneak dearer than the card),
   Aang, Swift Savior, Warden of the Grove, Zimone, All-Questioning (a legendary token made again), Abyssal Harvester, Ghostly Dancers,
@@ -9611,7 +9609,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **Between the holders' count and the product our own figure stands** (26 lines): what the average deck would do with more is seen nowhere.
   Warren Soultrader's price stands at .835 creatures beside mana for .997 of them, since each number has its own figure in between.
 - **The number of a prepared spell reads no line's count** (Emeritus of Woe: .19 end steps logged, about .5 read, HIGH; Emeritus of Abundance).
-- **Counted lines whose AMOUNT no number reads**: Froghemoth, Chasm Skulker, Bristly Bill, Spine Sower, The Mycotyrant, Ojer Kaslem, Deepest Growth.
+- **Counted lines whose AMOUNT no number reads**: Chasm Skulker, Bristly Bill, Spine Sower, The Mycotyrant, Ojer Kaslem, Deepest Growth.
 - **The tokens of a line that other cards set off read under their count without a word**: Akroan Crusader's Soldiers (.99 a copy counted, .17 read),
   Baron Bertram Graywater, Brimstone Roundup. A sheet says it of cards, life and counters, and of tokens only where the line is a cap.
 
@@ -9648,8 +9646,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   from them (Niv-Mizzet, Guildpact is read by the cards of the same X).
 - **The most played rows still read wrong** (left-rest-1; .39% of limited's play in 48 rows, each under .02%): a static or an "if you control" on
   tokens the card's OTHER half made (At the Door's Dwarfs, Ritual Chamber's Demon); two effects of one trigger on two counts (Sharp-Eyed
-  Rookie's counter and Clue: no shared gate for "bigger than this creature"); a number read as one ("that many": Madame Null; every land gives
-  two: Resonating Lute; nest counters: Twitching Doll); creatures with no abilities in a graveyard (Rise from the Wreck); a land put tapped
+  Rookie's counter and Clue: no shared gate for "bigger than this creature"); a number read as one ("that many": Madame Null; nest counters: Twitching Doll); creatures with no abilities in a graveyard (Rise from the Wreck); a land put tapped
   with a stun counter (Magmatic Hellkite); only the turn's attackers among the tapped ones (Thousand Winds, Caetus);
   a life paid for a card on a condition the card waits for and the life does not (Call of the Ring, by G48).
 - **Eight kicked spells** whose log cannot tell a kicked cast from a plain one keep the lands' and colours' reading (`data/kicked_spells.json`, `meta`).
@@ -9673,9 +9670,9 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   its own Demon or Devils where "you control a Demon" is asked (Ob Nixilis, the Adversary; a Room's other door is read, Unholy Annex) feed no line yet: `fed` holds counters, draws, discards and
   sacrifices of its own.
 - **Two numbers of one trigger other cards set off**, each family at its own rate (Sharp-Eyed Rookie's counter 1.17, its Clue .61; Clement's return .86 beside 2.10 events).
-- **The size of a hit, a loss or a graveyard for cards and life** ("you gain that much life", "exile up to that many cards": Bloodthirsty Conqueror, Froghemoth). Tokens have it now.
+- **The size of a hit, a loss or a graveyard for cards and life** ("you gain that much life", "exile up to that many cards") is read since `open-top-4b` (Bloodthirsty Conqueror, Froghemoth), as the tokens' was.
 - **A price paid as the line resolves** (evidence 4: Lamplight Phoenix), **a creature that goes with the boost** (Scrappy Bruiser, Attack-in-the-Box, Faunsbane Troll's Role), **a state from its own
-  line** (Fleecemane Lion monstrous, the Case solved, Sephiroth's fourth resolution), **a legendary or a replaced token** (Zimone, Abyssal Harvester).
+  line** (the Case solved, Sephiroth's fourth resolution), **a legendary or a replaced token** (Zimone, Abyssal Harvester).
 - **The X of a prepared spell** (Infirmary Healer: 1.09 life read, about 1.45 logged). The spell's life is an X, which reads no counted size, and no program counts
   a copy's X.
 - **The holders' own Caves** (Bat Colony): its Bats are read at the average deck's Caves; how many its own decks hold is not counted beside them.
@@ -9840,3 +9837,14 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **Creatures that strike back together** (Polukranos) are read one at a time, and the counters the card has by then not at all.
 - **A creature that exiles itself as it attacks and comes back a turn later** (Meandering Towershell, .79 a copy) keeps the presence of one
   that stays: HIGH, and still says that its number does not count the exile.
+
+## Left by `open-top-4b` (2027-01-01; ADR-0070's amendment "counted bounds, a kind counted as its kind, and what an opponent loses"; a row a card in `~/mtg/tuner-work/cause-graph/impact/open-top-4b/left.tsv`)
+
+- **A free cast from your hand saves mana nobody counts** (Electrodominance, Buster Sword, Glamdring, Kellan, the Kid): no draw link, so no
+  cost link; their count of effects holds the cast. The mean at or under the bound is read for the others now (`how_many.bound_of`).
+- **What a card takes from a graveyard is not yet asked by mana** (Quintorius Kand: "{R} for each card exiled this way" is one {R}).
+- **"Any number of target cards" is all that lies there** (The Bath Song, Quintorius Kand): HIGH where its player keeps some.
+- **No file counts a third colour in limited's decks**: a card that asks two beside its own reads a stated .3 (`ways._COLOUR_MORE`).
+- **Life an opponent pays on your turn, or loses to what you drain, is no hit** (`how_often.LIFE_TAKEN`): LOW for Bloodthirsty Conqueror.
+- **"For each card exiled this way, that player loses 1 life and you gain 1 life"** (Suffer the Past): phase hands the "for each" to the loss
+  alone, so the gain is 1 a use where the loss is 2.5.

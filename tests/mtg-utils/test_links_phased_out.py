@@ -49,9 +49,10 @@ def _open(name: str) -> dict[str, str]:
         # by hand: the row "a lasting boost, aimed answers" keeps .0611 a seen copy, the
         # fight it is taken out of too, at about 8.7 a creature
         ("Slip Out the Back", (0.058, 0.064), (0.50, 0.57)),
-        # by hand: .062 casts kicked once and .019 kicked twice, a creature there each
-        # time: .10; about 6 points a creature on turns 8 to 10
-        ("Temporal Firestorm", (0.085, 0.105), (0.42, 0.65)),
+        # by hand: .075 casts kicked once and .006 twice (the mana of two on .019, both
+        # colours on .3 of those), a creature there each time, .95 delivered: .083;
+        # about 6 points a creature on turns 8 to 10
+        ("Temporal Firestorm", (0.075, 0.09), (0.42, 0.65)),
     ],
 )
 def test_yours_phased_out_is_kept(name, kept, points):

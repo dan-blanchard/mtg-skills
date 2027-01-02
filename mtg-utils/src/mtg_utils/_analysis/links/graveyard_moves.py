@@ -91,6 +91,7 @@ from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirro
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
+    from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.own_counts import Use
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
@@ -401,6 +402,10 @@ class GraveyardLink:
     #: Where they go: ``exile``, ``library`` (a shuffle into it), ``library_top``,
     #: ``library_bottom``.
     to: str
+    #: What the most is where no number is printed, :attr:`amount` then ``None``: a key
+    #: of ``how_many.bound_key`` ("up to that many target cards"), or
+    #: :data:`ANY_NUMBER`; ``""`` where nothing answers.
+    most_at: str = ""
     #: Whether its player picks the cards at random (phase's ``random``).
     random: bool = False
     targeted: bool = False
@@ -663,6 +668,21 @@ def _each_player_aimed(read: _Read, node: object) -> bool:
     return _of_a_player(node) and multi is not None and not isinstance(most, int)
 
 
+#: "Any number of target cards": every one there (HIGH: a player may choose fewer).
+ANY_NUMBER = "any number"
+
+
+def _most_at(read: _Read, node: object) -> str:
+    """What :attr:`GraveyardLink.most_at` says of an "up to" with no printed number."""
+    from mtg_utils._analysis.links.how_many import bound_key
+
+    multi = effect_wrapper_field(read.root, node, "multi_target")
+    most = getattr(multi, "max", None)
+    if most is None or most is MISSING:
+        return ANY_NUMBER
+    return bound_key(most, (), read.unit)
+
+
 def _reach(read: _Read, node: object) -> tuple[str, int | None]:
     if tag_of(node) == "ChangeZoneAll" or _of_a_player(node):
         return "all", None
@@ -709,6 +729,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> GraveyardLink | None:
         whose=whose,
         reach=reach,
         amount=amount,
+        most_at=_most_at(read, node) if (reach, amount) == ("up_to", None) else "",
         amount_kind="all" if reach == "all" else "fixed",
         what=types,
         narrowed=_narrowing(filt),
@@ -944,3 +965,18 @@ def card_graveyard_links(card: dict) -> tuple[GraveyardLink, ...]:
         for tree in trees_for(dict(card))
         for link in graveyard_links(tree)
     )
+
+
+def taken_from_grave(
+    link: object, card: dict, board: Board, turn: int, kind: str = ""
+) -> float | None:
+    """How many cards of ``kind`` (a core type, "Non:Creature", ``""`` any card) the
+    ability ``link`` is of takes out of one graveyard at a use on own turn ``turn``: no
+    more than it may take (the damage dealt, a printed number, any number) and than lie
+    there on the counted board (``graveyard_impact.of_one_use``), for every line that
+    counts what was taken. ``None`` where the ability takes none."""
+    from mtg_utils._analysis.links.graveyard_impact import of_one_use
+
+    unit = getattr(link, "unit", "")
+    moves = [one for one in card_graveyard_links(card) if one.unit == unit and unit]
+    return of_one_use(moves[0], card, board, turn, kind) if moves else None

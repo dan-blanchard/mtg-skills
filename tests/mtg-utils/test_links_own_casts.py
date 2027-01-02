@@ -564,9 +564,10 @@ def test_an_ambush_is_worth_its_own_casts_over_those_of_the_rows_cards():
         # .656 casts: the row "a lasting boost, aimed answers" keeps .0611 on its .692
         # casts a copy, .0883 a cast: .058
         ("Slip Out the Back", ("protection", KEPT), 0.055, 0.061),
-        # .602 casts on turn 8.4: .0725 with the mana of one kick, .026 of two, a
-        # creature saved a kick, at the .95 delivered: .115
-        ("Temporal Firestorm", ("protection", KEPT), 0.108, 0.122),
+        # .602 casts on turn 8.4: .0985 with the mana of one kick, .026 of them of two,
+        # whose two colours are there on .3 of those (stated): a creature saved a kick,
+        # at the .95 delivered: .101
+        ("Temporal Firestorm", ("protection", KEPT), 0.094, 0.107),
         # .721 casts: "a lasting boost, destruction" keeps .0429 on .680, .0631 a cast.
         # Each logged cast gave its creature up: .0455, and no .92 of it
         ("Duty Beyond Death", ("protection", KEPT), 0.043, 0.048),

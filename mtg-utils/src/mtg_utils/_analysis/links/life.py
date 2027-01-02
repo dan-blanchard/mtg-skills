@@ -1247,6 +1247,8 @@ def _counted_amount(read: _Read, step: _Step, count: object) -> dict[str, Any]:
         aims = effect_target_count(read.unit.node, before[-1])
         key = how_many.aimed_there(count, tuple(before), aims)
         key = key or how_many.of_the_group(count, tuple(before))
+    if before and not key:
+        key, times = how_many.of_the_taken(count, tuple(before))
     if key == how_many.POWER and _its_own(read, count, before):
         key = having.OWN_POWER
     made = 0

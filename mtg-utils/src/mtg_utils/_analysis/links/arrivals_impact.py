@@ -979,7 +979,7 @@ def link_word(link: EnterLink) -> str:
             return LIBRARY
         if puts_their_own(link):
             return HAND if link.from_zone == "hand" else LIBRARY
-        return NO_VIEW
+        return LAND_PUT if set(link.types) == {_LAND} else NO_VIEW
     zones = set(link.from_zone.split("+"))
     if each and zones == {"hand"}:
         return HAND

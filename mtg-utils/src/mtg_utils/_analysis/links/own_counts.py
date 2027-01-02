@@ -161,6 +161,7 @@ from mtg_utils._card_ir.trees import trees_for
 from mtg_utils._card_ir.unit_text import unit_key
 
 if TYPE_CHECKING:
+    from mtg_utils._analysis.links.choices import Option
     from mtg_utils._analysis.links.deaths import DeathLink
     from mtg_utils._analysis.links.impact import Board
 
@@ -557,17 +558,20 @@ def swept_yours(link: DeathLink, board: Board) -> SweptYours | None:
     return SweptYours(of_ours=kinds.get(_sweep_kind(link, board), 1))
 
 
+def _is_one_of_its_modes(taken: Option | None) -> bool:
+    """Whether an option is one of an ability's own modes ("When Orcus enters, choose
+    one", its choice named by its unit), which ``modal``, a spell's word, does not say;
+    a card's halves and its castings are no modes."""
+    by_unit = taken is not None and taken.choice.rpartition("|")[2].isdigit()
+    return by_unit and taken.chosen < taken.printed
+
+
 def _sweep_kind(link: DeathLink, board: Board) -> str:
     """The kind a sweep's own side was counted by (the file's ``sweep_yours``): one of a
     spell's modes; one sized by an X or a count; one that names some creatures alone;
     one that takes every creature; else its route and size (``damage:2``)."""
     sized = link.route in ("damage", "shrink")
-    taken = link.option
-    # an ability's modes too ("When Orcus enters, choose one", its choice named by
-    # its unit), which ``modal``, a spell's word, does not say; a card's halves and
-    # its castings are no modes
-    by_unit = taken is not None and taken.choice.rpartition("|")[2].isdigit()
-    if link.modal or (by_unit and taken.chosen < taken.printed):
+    if link.modal or _is_one_of_its_modes(link.option):
         return "mode"
     at_x = any(token.endswith(":X") for token in link.narrowed)
     if link.counts or link.counted_amount or link.chosen_amount or at_x:
@@ -2243,10 +2247,13 @@ def return_was_there(card: dict, link: object) -> bool:
     holds that the card was there: the line names it as a target (:func:`aimed`); or
     a price is paid for a return that names none, which nobody pays for an empty
     graveyard (G770 (4), G791 (3)). Never where the ability mills first: its use is
-    logged before the card has to be there."""
+    logged before the card has to be there; nor for one of an ability's modes, which is
+    logged for another mode where this one has no target (CR 700.2b)."""
     counted: Use | None = getattr(link, "own_use", None)
     seen = cast("Any", link)
     if counted is None or not counted.holds or seen.mills_first:
+        return False
+    if _is_one_of_its_modes(seen.option):
         return False
     if aimed(card, link, "Graveyard"):
         return True

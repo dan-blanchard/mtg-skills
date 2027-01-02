@@ -624,6 +624,10 @@ def when(gate: Gate, mana_value: float, board: Board, stays: Stays) -> When | No
         return _at_max_speed(gate.when, mana_value, board, stays)
     if kind in rare_conditions.KEYS:
         return rare_conditions.chance(kind, least, board)
+    if kind.startswith(FIRST_TIME):
+        # what comes beyond the first of a turn is the second time's, or a later one's
+        again = kind.removeprefix(FIRST_TIME)
+        return lambda turn: 1 - having.second_share(again, turn)
     if kind == holds.HAND and gate.own is not None and board.own_counts:
         return lambda _turn: cast("float", gate.own)
     if kind == holds.HAND:
@@ -1552,6 +1556,22 @@ def _of_the_price_alone(cond: object, card: dict, link: object) -> bool:
     return any(tag_of(cost.node) == "Discard" for cost in costs)
 
 
+#: "If this is the first time this ability has resolved this turn", on a trigger on a
+#: kind of permanent of yours entering: this and the kind (``draws.watched_kind``).
+FIRST_TIME = "first time this turn:"
+
+
+def _first_of_its_turn(cond: object, card: dict, link: object) -> Gate | None:
+    """The gate of :data:`FIRST_TIME`; ``None`` for any other condition."""
+    from mtg_utils._analysis.links.draws import watched_kind
+
+    if tag_of(cond) != "AbilityUseCountThisTurn" or getattr(cond, "n", None) != 1:
+        return None
+    at = unit_of(card, link)
+    kind = watched_kind(at[0].units[at[1]]) if at is not None else ""
+    return Gate(FIRST_TIME + kind) if kind else None
+
+
 def _gate(cond: object, card: dict, link: object) -> Gate | None:
     """The gate of a typed condition as ``link`` asks it; ``None`` where ``holds`` names
     none or no file answers it."""
@@ -1559,6 +1579,8 @@ def _gate(cond: object, card: dict, link: object) -> Gate | None:
     from mtg_utils._analysis.links.impact import LIMITED, printed_value, stays_as
 
     asks = holds.turn_asks(cond)
+    if asks is None and (first := _first_of_its_turn(cond, card, link)) is not None:
+        return first
     if asks is None:
         return _left_as_it_came(cond, card, link)
     if _of_the_price_alone(cond, card, link):
@@ -2754,6 +2776,7 @@ _ANEW_KINDS = (
     having.ENTERS,
     having.TARGET,
     ON_TOP,
+    FIRST_TIME,
 )
 
 

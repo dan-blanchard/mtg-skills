@@ -51,6 +51,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     list_field,
     names_attached_object,
     removes_its_card,
+    trigger_counter_filter,
     trigger_def_event,
     unit_repeats,
     watches_its_bearer_leave,
@@ -101,6 +102,10 @@ _YOUR_CAST, _OPPONENTS, _ANYONES = "cast", "theirs", "any"
 HITS, _IN_COMBAT, _PAST_COMBAT = "hits_player", "CombatOnly", "NoncombatOnly"
 #: An opponent's creature that deals combat damage to YOU: your own hits, mirrored.
 HIT_YOU = f"{_MIRRORED}{HITS}"
+#: The life an opponent loses to your creatures, each hit a loss of its own (CR 120.3a):
+#: the counted hits, on the turn the asking card comes too (it is cast before combat),
+#: and what they lose on their own turn.
+LIFE_TAKEN = "life_taken"
 #: An opponent's creature becoming tapped, as often as it attacks you.
 ATTACKS_YOU = "attacked_you"
 _JOINED = aimed.JOINED
@@ -698,13 +703,17 @@ def let_go(watched: object, trig: object, seen: Iterable[str]) -> bool:
     with flash or haste", "an equipped creature", "an attacking Elf" where it dies; or
     the event an amount ("is dealt 3 or more damage"). What says whose it is or which
     event it is asks nothing more."""
-    if any(getattr(trig, name, None) not in (None, MISSING) for name in _AMOUNTS):
+    if _asks_an_amount(trig):
         return True
     known = {"Another", *(part for token in seen for part in _split(token))}
     if trigger_def_event(cast("Any", trig)) not in _GONE:
         known |= {"Attacking", "Blocking"}
     arms = arms_of(watched)
     return bool(arms) and all(asks_more(one, known) for one in arms)
+
+
+def _asks_an_amount(trig: object) -> bool:
+    return any(getattr(trig, name, None) not in (None, MISSING) for name in _AMOUNTS)
 
 
 def asks_more(one: object, known: Iterable[str] = ()) -> bool:
@@ -912,13 +921,34 @@ def widened(tree: ConceptTree, unit: AbilityUnit, others: object) -> str:
         return THEIR_LAND
     if event in _LIFE:
         whose = whose_event(trig)
+        if loses_by_your_hits(trig):
+            return LIFE_TAKEN
         return _JOINED.join(of_players(row, whose) for row in _LIFE[event])
     if fed.alone(tree, unit):
         return ITS_OWN_ALONE
     own = fed.puts_on_it(tree, unit) or (
         event in _BROUGHT_BY_THE_ASKING and fed.does_it(tree, unit)
     )
-    return _ladder(f"{event}{BESIDE_ITS_OWN}" if own else event)
+    others = own or _left_to_other_cards(tree, unit)
+    return _ladder(f"{event}{BESIDE_ITS_OWN}" if others else event)
+
+
+def _left_to_other_cards(tree: ConceptTree, unit: AbilityUnit) -> bool:
+    """Whether the trigger ``unit`` waits for a +1/+1 counter on the card itself and no
+    other line of the card puts one on anything: what other cards put on this ONE
+    creature, as seldom as beside lines of its own. (A charge counter comes by the
+    card's own station, CR 702.184a.)"""
+    return (
+        unit.trigger_event == "counter_added"
+        and trigger_counter_filter(cast("Any", unit.node))[0] == "P1P1"
+        and tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
+        and not any(
+            tag_of(node) == "PutCounter"
+            for one in tree.units
+            if one is not unit
+            for node in one.iter_typed()
+        )
+    )
 
 
 def _arms(filt: object) -> tuple[object, ...]:
@@ -1092,6 +1122,20 @@ def on_your_side(event: Event) -> Event:
         if not one.removeprefix(DYING).startswith((_MIRRORED, "theirs:"))
     ]
     return replace(event, row=_JOINED.join(parts)) if parts else event
+
+
+def loses_by_your_hits(trig: object) -> bool:
+    """Whether a trigger waits for an opponent to lose life: each creature of yours that
+    hits them makes them lose its own damage (CR 120.3a), so its event is the counted
+    hits (LOW: what they pay, and what you drain, is not among them). Not where it asks
+    how much ("exactly 1 life": few creatures deal just that) or the loser's own turn
+    ("for the first time during each of their turns"), where none of yours attacks."""
+    waits_for = trigger_def_event(cast("Any", trig))
+    theirs = waits_for == "life_lost" and whose_event(trig) == "theirs"
+    asked = getattr(trig, "condition", None)
+    loser = tag_of(getattr(asked, "player", None)) == "TriggeringPlayer"
+    on_theirs = tag_of(asked) == "DuringPlayersTurn" and loser
+    return theirs and not (_asks_an_amount(trig) or on_theirs)
 
 
 def whose_event(trig: object) -> str:
@@ -1334,6 +1378,9 @@ def _sides(row: str, board: Board, turn: int, *, once: bool, colours: int) -> Si
         return _together_or_added(each, row, board, once=once)
     if row == ITS_OWN_ALONE:
         counted = 0.0, 0.0
+    elif row == LIFE_TAKEN:
+        paid = sides(f"{_MIRRORED}you_lose_life", board, turn, once=once)[1]
+        counted = sides(HITS, board, turn, once=once)[0], paid
     elif row == UNLOCKS:
         counted = _unlocks(turn), 0.0
     elif row == ANY_DIED:
@@ -1565,7 +1612,7 @@ def over(
             # sees that turn's attack (LOW all the same: of the copies of HYDRA
             # Infiltration that came .51 saw one on that turn, here .33)
             whole = turn > came or event.row == TAPPED_FOR_MANA
-            whole = whole or counts_attackers(event)
+            whole = whole or counts_attackers(event) or event.row == LIFE_TAKEN
             here = own if whole else float(event.itself) + event.beside
             here += 0.0 if whole else own * _seen_early(event, came, early)
             if warped:

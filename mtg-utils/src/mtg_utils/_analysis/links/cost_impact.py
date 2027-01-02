@@ -75,6 +75,7 @@ from __future__ import annotations
 
 import functools
 import json
+import math
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from importlib.resources import files
@@ -1695,7 +1696,7 @@ def _free_word(link: CostLink) -> str:
     """The word of a free cast the number cannot size, ``""`` for one it can."""
     if link.from_zone in (cc.ITSELF, cc.OTHER_FACE):
         return OWN_OTHER_FACE if link.from_zone == cc.OTHER_FACE else OWN_CAST
-    return OPEN_BOUND if link.open_bound else ""
+    return OPEN_BOUND if link.open_bound and not link.bound_at[0] else ""
 
 
 def _free_uses(card: dict, link: CostLink) -> list[DrawLink]:
@@ -1718,14 +1719,37 @@ def _free_uses(card: dict, link: CostLink) -> list[DrawLink]:
 
 def figured_links(card: dict) -> tuple[CostLink, ...]:
     """The cost links the registry builds: every one, but of the free casts only
-    those a figure can come of. One with no bound or no use count stays off the
-    line, so that who read the line before still does (its word is the meter's
-    own, silent)."""
+    those a figure can come of and those with a bound nothing answers, which say that
+    word. One with no use count, a card of your hand among them, stays off the line, so
+    that who read the line before still does (its word is the meter's own, silent)."""
     return tuple(
         link
         for link in card_cost_links(card)
         if link.what != cc.FREE_CAST
+        or (_free_word(link) == OPEN_BOUND and link.from_zone != "Hand")
         or (not _free_word(link) and _free_uses(card, link))
+    )
+
+
+def _mean_saved_on(
+    link: CostLink, one: DrawLink, card: dict, board: Board, turn: int
+) -> float | None:
+    """:func:`_mean_saved` of a cast on own turn ``turn``: at a bound no printed number
+    says, the two levels around what it comes to that turn (``how_many.bound_of``);
+    ``None`` where nobody answers it."""
+    from mtg_utils._analysis.links.body_presence import split_levels
+
+    key, less = link.bound_at
+    if not key:
+        return _mean_saved(link)
+    most = how_many.bound_of(key, one, card, board, turn)
+    if most is None:
+        return None
+    if math.isinf(most):
+        return _mean_saved(link)
+    return sum(
+        share * _mean_saved(replace(link, most=at))
+        for at, share in split_levels(max(0.0, most - less))
     )
 
 
@@ -1762,11 +1786,17 @@ def _free_cast(card: dict, link: CostLink, board: Board) -> list[tuple[str, Part
     found = [] if word else _free_uses(card, link)
     if not word and not found:
         word = NO_USES
+    means = {
+        turn: _mean_saved_on(link, one, card, board, turn)
+        for one in found
+        for turn, _q in di.card_use_turns(one, card, board)
+    }
+    if None in means.values():
+        word = OPEN_BOUND
     if word:
         part = Part(status="unsized", why=(word,))
         return [("yours", part), (USED["yours"], part)]
     shares = mu.saved_share(board)
-    mean = _mean_saved(link)
     cards = 0.0
     casts: list[tuple[int, float]] = []
     later = 0
@@ -1791,8 +1821,11 @@ def _free_cast(card: dict, link: CostLink, board: Board) -> list[tuple[str, Part
         count = sum(q for _turn, q in played)
         if 0 < count < cards:
             cards, casts = count, list(played)
-    whole = sum(q for _turn, q in casts) * mean
-    held = sum(q * shares.spent(turn + later, mean) for turn, q in casts)
+    on = {turn: means.get(turn) or _mean_saved(link) for turn, _q in casts}
+    whole = sum(q * on[turn] for turn, q in casts)
+    held = sum(q * shares.spent(turn + later, on[turn]) for turn, q in casts)
+    counted = sum(q for _turn, q in casts)
+    mean = whole / counted if counted else _mean_saved(link)
     gross = qp.factor(row) * cards * mean
     words = (row["id"], FREE_CAST)
     if _board_status(board) == "carried":

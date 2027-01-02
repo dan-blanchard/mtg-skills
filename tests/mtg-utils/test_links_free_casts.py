@@ -69,11 +69,12 @@ def test_a_discovered_card_is_saved_for_once_and_drawn_once():
     )
 
 
+# invariant: an opponent's discover, and a search, keep the word they had
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Halo Forager", "unsized: a free cast of a card no bound sizes"),
-        ("Cosmic Cube", "unsized: a free cast of a card no bound sizes"),
+        # the permanent's owner discovers its mana value
+        ("Zoyowa's Justice", "unsized: a free cast of a card no bound sizes"),
         # found by a search, cast if bargained: no draw line says how often
         ("Beseech the Mirror", "unsized: a free cast no use count reads"),
     ],
@@ -101,7 +102,7 @@ def test_the_saving_answers_for_the_free_cast_on_its_line():
 
 # invariant: a free cast no figure comes of leaves its line to who read it before
 def test_a_free_cast_with_no_figure_adds_no_link_to_its_line():
-    row = fm.card_row(test_card("Cosmic Cube"), LIMITED)
+    row = fm.card_row(test_card("Beseech the Mirror"), LIMITED)
     links = [lk for unit in row["units"] for lk in unit["links"]]
     assert not [lk for lk in links if lk["family"] == "cost" and lk["role"] != "cost"]
 
