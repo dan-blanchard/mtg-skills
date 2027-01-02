@@ -1682,13 +1682,39 @@ def basic_types(card: Mapping[str, Any] | None, turn: int) -> Spread:
     plays. None before your first turn."""
     if turn < 1:
         return ((0, 1.0),)
-    counted = board_counts()["basic_types"]
-    plays = counted["askers"].get(str((card or {}).get("name"))) or {_PLAIN_SETS: 1}
+    askers = board_counts()["basic_types"]["askers"]
+    return _types_in(
+        askers.get(str((card or {}).get("name"))) or {_PLAIN_SETS: 1}, turn
+    )
+
+
+def _types_in(plays: Mapping[str, float], turn: int) -> Spread:
+    """The counted number of basic land types on own turn ``turn`` in the sets
+    ``plays``, each by its share."""
+    counted = board_counts()["basic_types"]["sets"]
     return _merged(
         (n, share * part)
         for at, part in plays.items()
-        for n, share in having.or_more(counted["sets"][at], turn)
+        for n, share in having.or_more(counted[at], turn)
     )
+
+
+def named_types(card: Mapping[str, Any], turn: int, named: int) -> float | None:
+    """How often ``named`` given colours outside ``card``'s own ALL stand as basic land
+    types among your lands at the end of own turn ``turn`` (CR 305.6), in the sets that
+    play it; ``None`` where one of those has no ``basic_types`` counted.
+
+    The count says how many types stand, nobody counted which. ASSUMED: one of them is
+    the card's own colour, and each of the others is any of the rest, equally likely.
+    LOW where a deck takes up a colour for the card's sake, and for a land that makes
+    the colour and has no basic type."""
+    plays = dict(card_kinds.sets_of(str(card.get("name") or "")))
+    if not plays or not set(plays) <= set(board_counts()["basic_types"]["sets"]):
+        return None
+    types = _types_in(plays, turn)
+    others = max(n for n, _share in types) - 1
+    found = sum(share * math.comb(n - 1, named) for n, share in types if n)
+    return found / math.comb(others, named)
 
 
 def their_loss(least: int, board: Board, turn: int) -> float:

@@ -207,10 +207,11 @@ def test_your_own_loss_of_life_keeps_its_row():
 
 
 def test_two_kickers_of_two_colours_ask_a_colour_more():
-    """Archangel of Wrath: its second trigger asks {B} and {R} in a white deck, .05 to
-    .10 creatures beside the .29 of the first, where the mana alone gave it .20."""
-    assert 0.3 < _figure("Archangel of Wrath", "removal", "theirs") < 0.4
-    assert 0.8 < _figure("Archangel of Wrath", LIFE, "aimed") < 1.1
+    """Archangel of Wrath: its second trigger asks {B} and {R} in a white deck, paid on
+    .16 casts (the types its set's lands show), not on the .30 the mana alone is there:
+    .09 creatures beside the .29 of the first, and 2 damage on .57 triggers in all."""
+    assert 0.345 < _figure("Archangel of Wrath", "removal", "theirs") < 0.41
+    assert 1.0 < _figure("Archangel of Wrath", LIFE, "aimed") < 1.15
     card = testkit.test_card("Archangel of Wrath")
     said = {
         link.ability: errs.TWO_COLOURS_MORE in errs.of_link(link, card, COUNTED)

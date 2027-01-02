@@ -738,12 +738,19 @@ def _only_if_kicked(link: object, card: dict, board: Board) -> bool:
     return done == {True}
 
 
-#: "If it was kicked twice", its two kickers of two colours the card has not.
+#: "If it was kicked twice", its two kickers of two colours the card has not, in a set
+#: whose basic land types are counted (``ways._all_of_them``), and in one where not.
 TWO_COLOURS_MORE = Err(
     "CR 702.33d",
+    LOW,
+    "both kickers paid as often as two named colours stand among your lands where one"
+    " does, each colour as likely as the next: a deck picks its colours for the card",
+)
+TWO_COLOURS_STATED = Err(
+    "CR 702.33d",
     HIGH,
-    "both kickers paid on a stated .3 of the casts that pay the rarer one: no file"
-    " counts a third colour, and most limited decks have two",
+    "both kickers paid on a stated .3 of the casts that pay the rarer one: nobody"
+    " counted the colours of its set's decks, and most limited decks have two",
 )
 
 
@@ -1082,7 +1089,9 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
             found += _met("amounts", [kind])
     found += _of_what_it_does(link, card, board)
     found += [SELDOM_KICKED] if _only_if_kicked(link, card, board) else []
-    found += [TWO_COLOURS_MORE] if _if_kicked_twice(link, card, board) else []
+    if _if_kicked_twice(link, card, board):
+        counted = how_many.named_types(card, 1, 1) is not None
+        found.append(TWO_COLOURS_MORE if counted else TWO_COLOURS_STATED)
     if board.name == LIMITED.name:
         found = [one for one in found if one.row not in _COUNTED_ON_LIMITED]
     if getattr(own_counts.where_read(card, link, board), "own_use", None) is not None:

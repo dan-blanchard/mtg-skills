@@ -1,0 +1,56 @@
+"""The small mends of round 4 on the joined version (ADR-0070's amendment "two kickers
+of two colours", and the batches' own amendments of 2026-12-31 and 2027-01-01)."""
+
+from __future__ import annotations
+
+import pytest
+
+from mtg_utils import testkit
+from mtg_utils._analysis.links import errs, how_many, ways
+from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._analysis.links.impact import BOARDS
+
+COUNTED = BOARDS["limited"]
+ANGEL = "Archangel of Wrath"
+
+
+# ── Two kickers of two colours ───────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("turn", "both"),
+    [
+        # DMU's turn 5: two, three, four and five types on .372 .364 .185 .063 of the
+        # turns, one of them white: (2 x .364 + 6 x .185 + 12 x .063) over
+        # 3 x (.372 + 2 x .364 + 3 x .185 + 4 x .063)
+        (5, 0.453),
+        (8, 0.535),
+    ],
+)
+def test_both_kicker_colours_stand_by_the_types_counted_in_the_set(turn, both):
+    got = ways._all_of_them(testkit.test_card(ANGEL), turn, 2)
+    assert both - 0.002 < got < both + 0.002
+
+
+def test_one_named_type_is_a_quarter_of_the_others_there():
+    """.25 x (.372 + 2 x .364 + 3 x .185 + 4 x .063) on turn 5."""
+    card = testkit.test_card(ANGEL)
+    assert how_many.named_types(card, 5, 1) == pytest.approx(0.477, abs=0.001)
+    assert how_many.named_types(card, 5, 2) == pytest.approx(0.216, abs=0.001)
+
+
+def test_a_set_whose_land_types_nobody_counted_keeps_the_stated_step():
+    """Wastescape Battlemage is played in a set of no such count."""
+    card = testkit.test_card("Wastescape Battlemage")
+    assert how_many.named_types(card, 5, 1) is None
+    assert ways._all_of_them(card, 5, 2) == pytest.approx(0.3)
+
+
+def test_the_stated_step_says_that_it_is_stated(monkeypatch):
+    card = testkit.test_card(ANGEL)
+    twice = next(n for n in card_leave_links(card) if n.ability.endswith("|2"))
+    assert errs.TWO_COLOURS_MORE in errs.of_link(twice, card, COUNTED)
+    monkeypatch.setattr(how_many, "named_types", lambda *_asked: None)
+    said = errs.of_link(twice, card, COUNTED)
+    assert errs.TWO_COLOURS_STATED in said
+    assert errs.TWO_COLOURS_MORE not in said

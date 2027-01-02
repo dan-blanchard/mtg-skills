@@ -762,24 +762,35 @@ def evidence_on(turn: int) -> dict[int, float]:
     }
 
 
-#: How often a deck has one colour more than its own and a kicker's: a step of the
-#: ladder, as a third basic land type beside two (.10 to .61 on turn 5, by the set).
+#: How often a deck has one colour more than its own and a kicker's, in a set whose
+#: basic land types nobody counted: a step of the ladder.
 _COLOUR_MORE = "sometimes"
+
+
+def _all_of_them(card: dict, turn: int, colours: int) -> float:
+    """Of the turns the rarer of ``colours`` kicker colours is there, those all of them
+    are: by the basic land types counted in the card's own sets, equally likely which
+    (``how_many.named_types``: LOW), else the stated :data:`_COLOUR_MORE` for each one
+    more (HIGH in a set of two-colour decks)."""
+    one = how_many.named_types(card, turn, 1)
+    every = how_many.named_types(card, turn, colours)
+    if one is None or every is None:
+        return qp.step(_COLOUR_MORE) ** (colours - 1)
+    return every / one if one else 0.0
 
 
 def _joint(card: dict, extra: Extra, turn: int, by_lands: float) -> float:
     """Of limited's turns with the card's own lands, those with the extra mana and the
     kicker's colour too: the counted cell of this colour, mana value and kicker, else
     ``by_lands`` times what the colour leaves of it over the counted cells. Two colours
-    at once (two kickers paid, CR 702.33b) are a colour more than the deck the lesser of
-    the two is there in: no file counts a third colour, so the stated
-    :data:`_COLOUR_MORE` of that (HIGH in a set of two-colour decks)."""
+    at once (two kickers paid, CR 702.33b) are there on a share of the turns the lesser
+    of the two is (:func:`_all_of_them`)."""
     if len(extra.colours) > 1:
         each = (
             _joint(card, extra._replace(colours=(one,)), turn, by_lands)
             for one in extra.colours
         )
-        return min(each) * qp.step(_COLOUR_MORE) ** (len(extra.colours) - 1)
+        return min(each) * _all_of_them(card, turn, len(extra.colours))
     value = int(card.get("cmc") or 0)
     colour = "".join(c for c in "WUBRG" if c in str(card.get("mana_cost") or ""))
     cells = [cell for rows in table()["off_colour"].values() for cell in rows]

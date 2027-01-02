@@ -9844,7 +9844,9 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   cost link; their count of effects holds the cast. The mean at or under the bound is read for the others now (`how_many.bound_of`).
 - **What a card takes from a graveyard is not yet asked by mana** (Quintorius Kand: "{R} for each card exiled this way" is one {R}).
 - **"Any number of target cards" is all that lies there** (The Bath Song, Quintorius Kand): HIGH where its player keeps some.
-- **No file counts a third colour in limited's decks**: a card that asks two beside its own reads a stated .3 (`ways._COLOUR_MORE`).
+- **Which colours stand beside a card's own is not counted**: two kickers of two colours take the basic land types of the card's set, each
+  colour equally likely (`how_many.named_types`: LOW, a deck picks its colours for the card); four sets have that count, any other card
+  the stated .3 (`ways._COLOUR_MORE`), which no figure asks today. A count of the decks' own colours would settle both.
 - **Life an opponent pays on your turn, or loses to what you drain, is no hit** (`how_often.LIFE_TAKEN`): LOW for Bloodthirsty Conqueror.
 - **"For each card exiled this way, that player loses 1 life and you gain 1 life"** (Suffer the Past): phase hands the "for each" to the loss
   alone, so the gain is 1 a use where the loss is 2.5.
