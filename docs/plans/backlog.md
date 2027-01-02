@@ -9809,8 +9809,9 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **A card for each kind of counter on the creature a card itself puts counters on** (Blitzball Stadium) has no figure: about .5 by hand.
 - **A body whose size counts the colours of what it was crafted with** (Sunbird Effigy) has no figure, so nothing says that its {T} is not
   taken off.
-- **The word of a removal handed for one turn** (Dreadmaw's Ire: LOW, since a spell is cast once the blocks are known) is given to "theirs",
-  and both its figures stand under a narrower part ("theirs: artifact"), so neither says it (`value_readout._said`).
+- **The word of a removal handed for one turn** (Dreadmaw's Ire on Brawl and Commander, where nobody counted it: LOW, since a spell is cast
+  once the blocks are known) is given to "theirs", and both its figures stand under a narrower part ("theirs: artifact"), so neither says it
+  (`value_readout._said`).
 - **How often an untap's target was tapped, where the log counts the line's uses** is the share of any creature of yours, .42: LOW for a card
   you put down to untap an attacker (Little Bear).
 - **A card found among as many as a count says** (Anzrag's Rampage) is found on every cast: HIGH, about twice.
