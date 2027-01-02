@@ -59,6 +59,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_targets_optional,
     effect_wrapper_field,
     iter_typed_nodes,
+    static_modes,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING
 
@@ -245,6 +246,23 @@ A_HIT_YOU_PICK = Err(
     LOW,
     "its creature hits as often as any of yours does on such a turn, though you pick"
     " it, at times once the blocks are known",
+)
+
+
+#: A removal made once, as large as the life you gained this turn.
+A_GAIN_WAITED_FOR = Err(
+    "turn_events.as_cast",
+    LOW,
+    "made on a turn you gained life as often as any card that asks for a gain is cast"
+    " on one, though its player waits for it, and picks a creature that small",
+)
+#: A condition counted on the card's own log, read where no log is counted.
+NOBODY_COUNTED_IT = Err(
+    "own.there",
+    EITHER,
+    "what it asks for is there as often as the one condition value says, and so is the"
+    ' lack of it where the line has an "otherwise": its card\'s own log is not counted'
+    " here, and nobody counted it else",
 )
 
 
@@ -588,11 +606,16 @@ def _of_its_line(link: object, card: dict, board: Board) -> list[Err]:
     return [ONE_OF_THE_LEFT] if several and "FilteredTrackedSetSize" in tags else []
 
 
-def _of_its_count(link: object) -> list[Err]:
-    """The rows of a number ``link`` takes at its most, and of an opponent's loss."""
+def _of_its_count(link: object, board: Board) -> list[Err]:
+    """The rows of a number ``link`` takes at its most, of a removal as large as your
+    gain, and of an opponent's loss."""
+    from mtg_utils._analysis.links.impact import sized_by_its_gain
+
     most, bound = getattr(link, "most_at", None), getattr(link, "bound_at", None)
     found = [ALL_THAT_LIE_THERE] if most == ANY_NUMBER else []
     found += [NO_BOUND_TAKEN] if bound and bound[0] == how_many.ANOTHER_DISCOVER else []
+    if isinstance(link, DeathLink) and sized_by_its_gain(link, board):
+        found.append(A_GAIN_WAITED_FOR)
     event = getattr(getattr(link, "rate_event", None), "row", "")
     return [*found, HITS_ALONE] if event == how_often.LIFE_TAKEN else found
 
@@ -888,9 +911,43 @@ BLOCKS_ONE_KIND = Err(
 )
 
 
+def _by_its_log_alone(
+    held: Iterable[Gate], link: object, card: dict, board: Board
+) -> Iterable[bool]:
+    """Of each gate ``link`` waits for, whether it is counted on the card's own log
+    alone and ``board`` counts none: of a Room as the door that has the line asks it
+    (``faces.reads``), for the other door may bring it."""
+    from mtg_utils._analysis.links import faces
+
+    asked = [*held]
+    if gates.in_an_arm(link) and faces.is_room(card) and not board.own_counts:
+        for door in faces.reads(card, board):
+            at = gates.unit_of(door.card, link)
+            asked += gates.unit_gates(door.card, *at, link)[0] if at else ()
+    return (gates.own_uncounted(gate, board) for gate in asked)
+
+
+#: A made token that "can't attack or block alone" (CR 508.1c, 509.1b).
+NEVER_ALONE = Err(
+    "CR 508.1c",
+    HIGH,
+    "its token can't attack or block alone: read as one that can, on the turns no other"
+    " creature of yours does so too",
+)
+
+
+def _never_alone(link: object, card: dict) -> bool:
+    """Whether the token ``link`` makes can neither attack nor block alone."""
+    from mtg_utils._analysis.links.token_bodies import TokenBodyLink
+
+    at = gates.unit_of(card, link) if isinstance(link, TokenBodyLink) else None
+    return at is not None and "CombatAlone" in static_modes(at[0].units[at[1]].node)
+
+
 def _of_what_it_does(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     """The rows of what ``link`` does that its number reads flat: a token held to one
-    kind of creature as it blocks and is blocked, a text backup hands
+    kind of creature as it blocks and is blocked, one that does neither alone, a text
+    backup hands
     on, a body sized by the card's own counters, a counter given to an opponent, a token
     another line may give up, or whose use asks as much mana as it gives, tokens that
     gain you life as they come, more mana at once than was measured, and those of
@@ -905,6 +962,8 @@ def _of_what_it_does(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     body = getattr(link, "body", None)
     if body is not None and body.cant_block and _by_one_kind(body):
         return (BLOCKS_ONE_KIND,)
+    if _never_alone(link, card):
+        return (NEVER_ALONE,)
     if isinstance(link, ManaLink) and mana_use.is_kept_for_later(link, card, board):
         own = own_counts.treasures_spent(card)[1]
         return (GROSS,) if own else (GROSS, POOLED_SPENT)
@@ -1065,7 +1124,7 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
         found.append(A_BODY_THAT_HOLDS)
     found += [AN_EXILE_THERE] if _copies_another_exile(link, card) else []
     found += _of_its_line(link, card, board)
-    found += _of_its_count(link)
+    found += _of_its_count(link, board)
     found += [THE_COUNTERS_BEFORE] if _reads_its_power_grown(link, card) else []
     hit = getattr(link, "lent_waits", "") == ITS_HIT
     # (counted on the card's own casts, it is the creature you did pick)
@@ -1093,6 +1152,8 @@ def of_link(link: object, card: dict, board: Board) -> tuple[Err, ...]:
     if let_off:
         of_held = [_of_its_loss(err) for err in of_held]
     found += of_held
+    if any(_by_its_log_alone(held, link, card, board)):
+        found.append(NOBODY_COUNTED_IT)
     waits = getattr(gates.on(link, card), "waits_for", None) or ()
     set_aside = any(gate.kind == gates.PLAYED_LATER for gate in waits)
     found += [A_CARD_SET_ASIDE] if set_aside else []

@@ -21,9 +21,13 @@ Limited alone: every number here is read on the counted board. What moves on Bra
   plain token, LOW. Nobody counted how often it is bestowed and paid.
 - **A Room's other door makes the kind this one asks for** (`gates._of_its_other_door`): of Unholy Annex's logged end steps, those on a turn
   the Ritual Chamber's Demon stands, made by that door's own count. Found on the way: the "otherwise" arm of a condition turned the
-  gate's kind round but not its counted share (`gates._otherwise`), so gain and loss stood at one chance.
+  gate's kind round but not its counted share (`gates._otherwise`), so gain and loss stood at one chance. Brawl and Commander count no log:
+  both arms stand at the one condition value there, your own gain and loss come to nothing, and the line says so (`errs.NOBODY_COUNTED_IT`).
 - **"The life you gained this turn" sizes a removal made once by the card's own gain** (`impact._by_life_gained`), and its Adventure is a line
-  of the same card (`gates.SPELL_HALF`): Gumdrop Poisoner. HIGH where players cast it without a gain.
+  of the same card (`gates.SPELL_HALF`): Gumdrop Poisoner. LOW: its player waits for the gain and picks a creature that small, where the share
+  read is that of every card that asks for a gain (`errs.A_GAIN_WAITED_FOR`). Its own log is not read for it.
+- **A shrink of -X/-X where X is the card's own power is that power** (`deaths._shrinks_by_its_own_power`), as it dies with the counters its
+  lines had put there (`impact.own_power_dealt`): Raffine's Silencer, .20 to .285 creatures at its .43 logged deaths.
 - **What a creature struck deals back kills the card only at its size** (`impact.struck_back`, CR 704.5g): Polukranos, World Eater .35 to .02
   of yours. One creature's printed power against the card's printed toughness: LOW where several strike at once.
 - **The "it" a delayed trigger exiles is the card its trigger watches**, where the line returned or made nothing before (`deaths._itself`): Fortune,
@@ -33,5 +37,5 @@ Limited alone: every number here is read on the counted board. What moves on Bra
   card's own stay, no made token's.
 - **A return that is paid with evidence comes as often as evidence is there** (`arriving_bodies.returns`): Lamplight Phoenix .55 to .35.
 
-Not read, and why: a token that can't attack or block alone (Toby's Beast: the body's own reading); the second scry as Fortune enters
-again (the draw number's); how many creatures strike Polukranos at once.
+Not read, and why: a token that can't attack or block alone (Toby's Beast: the body's own reading; its line says HIGH); the second scry as Fortune
+enters again (the draw number's); how many creatures strike Polukranos at once.

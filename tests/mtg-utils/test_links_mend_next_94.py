@@ -29,6 +29,18 @@ def _figure(name: str, family: str, part: str = "yours") -> float:
     )
 
 
+def _words(name: str, family: str, part: str, board: str = "limited") -> list[str]:
+    return [
+        word
+        for read in card_readout(testkit.test_card(name), BOARDS[board]).families
+        if read.family == family
+        for one in read.figures
+        if one.part == part
+        for word in one.words
+        if word.startswith(("LOW", "HIGH", "STATED"))
+    ]
+
+
 # ── Two kickers of two colours ───────────────────────────────────────────────
 
 
@@ -109,9 +121,48 @@ def test_what_is_printed_or_counted_needs_no_such_word(name, links):
 # ── An opponent's loss on your turn ──────────────────────────────────────────
 
 
+# invariant: 4b's figure, which no test held before
 def test_the_cards_a_loss_on_your_turn_draws():
     """Kefka, Ruler of Ruin: .113 losses a copy in its own log, all after it turned
     over, of 2.2 life (an average creature's hit) to 5 (its own): .30 cards. Our hits
     bring .074 of them, and a log that other cards set off lifts no reading."""
     name = "Kefka, Court Mage // Kefka, Ruler of Ruin"
     assert 0.15 < _figure(name, "card draw", "turned over: yours") < 0.40
+
+
+def test_a_removal_as_large_as_your_gain_says_it_is_low():
+    """Gumdrop Poisoner is cast on the turn of a gain, at a creature that small."""
+    (theirs,) = _words("Gumdrop Poisoner // Tempt with Treats", "removal", "theirs")
+    assert theirs.startswith("LOW")
+    assert "its player waits for it" in theirs
+
+
+def test_a_token_that_fights_beside_another_alone_says_it_is_high():
+    """Toby's 4/4 "can't attack or block alone" and has the presence of one that can."""
+    said = _words("Toby, Beastie Befriender", "creature tokens' bodies", "yours")
+    assert [one for one in said if one.startswith("HIGH")]
+    # invariant: a token with no such words says nothing of it
+    said = _words("Elder Gargaroth", "creature tokens' bodies", "yours")
+    assert not [one for one in said if "alone" in one]
+
+
+@pytest.mark.parametrize("board", ["brawl", "commander"])
+def test_what_a_rooms_other_door_brings_is_stated_where_no_log_is_counted(board):
+    """Unholy Annex: how often your Demon is there is counted on limited's log alone."""
+    name = "Unholy Annex // Ritual Chamber"
+    (said,) = _words(name, "life", "theirs", board)
+    assert said.startswith("STATED")
+    assert "nobody counted it" in said
+    # invariant: limited reads its own log
+    assert not [
+        one for one in _words(name, "life", "theirs") if one.startswith("STATED")
+    ]
+
+
+# invariant: one sentence or two, each static keeps its own part of the creature
+@pytest.mark.parametrize("name", ["Spectral Grasp", "Pacifism"])
+def test_two_statics_that_stop_two_things_keep_both_parts(name):
+    """Spectral Grasp, "can't attack you ..." and "can't block creatures you control" in
+    two sentences, and Pacifism in one: the creature is kept from both, .83 a copy."""
+    for part in ("theirs: kept from attacking", "theirs: kept from blocking"):
+        assert 0.75 < _figure(name, "locks", part) < 0.9

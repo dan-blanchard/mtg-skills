@@ -531,6 +531,12 @@ _ENTERED = {
 _CHOSEN = "IsChosen"
 
 
+def own_uncounted(gate: Gate, board: Board) -> bool:
+    """Whether ``gate`` is met as often as its card's own log says, on a board that
+    counts no log: it takes the one condition value on each turn."""
+    return gate.own is not None and gate.kind != holds.HAND and not board.own_counts
+
+
 def when(gate: Gate, mana_value: float, board: Board, stays: Stays) -> When | None:
     """The chance of ``gate`` on each own turn of a card that is out; ``None`` where no
     file answers its kind."""
@@ -538,8 +544,7 @@ def when(gate: Gate, mana_value: float, board: Board, stays: Stays) -> When | No
     if gate.when == ITS_EVENT:
         return lambda _turn: 1.0
     if gate.own is not None and kind != holds.HAND:
-        # (no other board has a count of it: the one condition value on each turn)
-        met = gate.own if board.own_counts else board.conditional
+        met = board.conditional if own_uncounted(gate, board) else gate.own
         return lambda _turn: met
     if kind == PLAYED_LATER:
         return _ever_met(gate, mana_value, board, stays)

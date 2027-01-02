@@ -9609,7 +9609,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 - **Between the holders' count and the product our own figure stands** (26 lines): what the average deck would do with more is seen nowhere.
   Warren Soultrader's price stands at .835 creatures beside mana for .997 of them, since each number has its own figure in between.
 - **The number of a prepared spell reads no line's count** (Emeritus of Woe: .19 end steps logged, about .5 read, HIGH; Emeritus of Abundance).
-- **Counted lines whose AMOUNT no number reads**: Chasm Skulker, Bristly Bill, Spine Sower, The Mycotyrant, Ojer Kaslem, Deepest Growth.
+- **Counted lines whose AMOUNT no number reads**: Chasm Skulker, The Mycotyrant, Ojer Kaslem, Deepest Growth.
 - **The tokens of a line that other cards set off read under their count without a word**: Akroan Crusader's Soldiers (.99 a copy counted, .17 read),
   Baron Bertram Graywater, Brimstone Roundup. A sheet says it of cards, life and counters, and of tokens only where the line is a cap.
 
@@ -9831,7 +9831,7 @@ Each as its reviewer said it on that day: look at the code before acting on one.
 ## Left by `open-top-4a` (2027-01-01; a row a card in `~/mtg/tuner-work/cause-graph/impact/open-top-4a/left.tsv`)
 
 - **A token that can't attack or block alone** (Toby, Beastie Befriender, `CombatAlone`) has the presence of one that can: about 10.6 points
-  for 13.8. Wanted: a flag on `CreatureBody`, and its rent times the turns another creature of yours fights beside it.
+  for 13.8, and its line says HIGH. Wanted: a flag on `CreatureBody`, and its rent times the turns another creature of yours fights beside it.
 - **Springheart Nantuko's copy of its bearer** stands at the 1/1's figure and says LOW: how often it is bestowed and paid wants a count.
 - **A card that re-enters takes its "when this enters" again** in the draw number: Fortune's second scry 2, about .27 cards.
 - **Creatures that strike back together** (Polukranos) are read one at a time, and the counters the card has by then not at all.
@@ -9853,6 +9853,16 @@ Each as its reviewer said it on that day: look at the code before acting on one.
   does not, so a 5/5 flier's .8 hits a copy read .30.
 - **"For each card exiled this way, that player loses 1 life and you gain 1 life"** (Suffer the Past): phase hands the "for each" to the loss
   alone, so the gain is 1 a use where the loss is 2.5.
+
+- **The second and third time an ability resolves in a turn** (Omnath, Locus of Creation: 1.6 mana, 1.2 life a copy) stand at a half of the
+  first's: next to nothing outside a deck of fetch lands. No row counts a second land of one turn.
+
+## Left by `mend-next-94` (2027-01-02; a row a card in `~/mtg/tuner-work/cause-graph/impact/mend-next-94/left.tsv`)
+
+- **Both arms of "if you control a Demon" on Brawl and Commander** (Unholy Annex) stand at the one condition value, .7 and .7, where a use has
+  one of them: theirs HIGH, your own loss HIGH, and the line says so. Wanted: the other door's own tokens counted on those boards.
+- **A copy of what set the line off feeds nothing** (Kambal, Profiteering Mayor: .21 life for about .5): `fed.token_made` finds no type on it.
+- **A removal as large as the life you gained this turn** (Gumdrop Poisoner, .34 for about .5) wants its own log's share of such turns.
 
 ## Left by `unread-5u` (2027-01-01; a row a card in `~/mtg/tuner-work/cause-graph/impact/unread-5u/left.tsv`)
 

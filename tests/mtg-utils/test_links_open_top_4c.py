@@ -116,7 +116,7 @@ def test_a_case_gives_nothing_before_it_is_solved():
     assert 0.6 < amount < 1.5
     assert word == SOLVED_STATED
     amount, word = _learned("Case of the Locked Hothouse")["N18"]
-    assert 0.5 < amount < 1.1
+    assert 0.6 < amount < 0.95
     assert not word
 
 

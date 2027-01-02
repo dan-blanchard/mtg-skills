@@ -1114,7 +1114,9 @@ def _leave_value(
             if lost < 1 and not pa.brings_itself_home(link):
                 note("stated")  # counted of the opponents' creatures, carried to yours
             return whole * lost
-        if link.reach != "all" and (link.any_size or link.counted_amount):
+        if im.sized_by_its_gain(link, board):
+            note(QUICK)  # at the gain's own size, not as a kill of any
+        elif link.reach != "all" and (link.any_size or link.counted_amount):
             note(str(qp.row(ANY_SIZE_ROW)["status"]))
         if im.size_wait_read(link, board)[1] and im.held_for_its_size(card, link):
             note(str(qp.row(SMALLEST_ROW)["status"]))

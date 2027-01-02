@@ -3407,7 +3407,7 @@ def with_count(
         from mtg_utils._analysis.links.how_many import makes_its_own, one_use
 
         own_turn, amount = max(1, round(turn)), link.amount_at or ("", 1)
-        if amount[0] == GAINED and link.reach == "one" and not _repeats(link, board):
+        if sized_by_its_gain(link, board):
             return _by_life_gained(card, link, board)
         size = one_use(amount, link, card, board, own_turn)
         if not _repeats(link, board):
@@ -3427,11 +3427,18 @@ def with_count(
     return replace(link, count_size=max(size, 1e-9))
 
 
+def sized_by_its_gain(link: DeathLink, board: Board) -> bool:
+    """Whether ``link`` is a removal of one creature, made once, whose size is the life
+    you gained this turn (:func:`_by_life_gained`)."""
+    sized = (link.amount_at or ("", 1))[0] == GAINED
+    return sized and link.reach == "one" and not _repeats(link, board)
+
+
 def _by_life_gained(card: dict, link: DeathLink, board: Board) -> DeathLink:
     """A removal made once by the life you gained THIS turn: at the share of such casts
-    made on a turn with a gain (``turn_events.as_cast``: HIGH for a creature somebody
-    casts without one), at the size of the gain the card's other lines or its Adventure
-    make (a Food's 3), else of ONE, the least a gain is (LOW)."""
+    made on a turn with a gain (``turn_events.as_cast``: LOW, for its player waits for
+    the gain and picks a creature that small), at the size of the gain the card's other
+    lines or its Adventure make (a Food's 3), else of ONE, the least a gain is (LOW)."""
     from mtg_utils._analysis.links import turn_events
     from mtg_utils._analysis.links.life import card_life_links
 
